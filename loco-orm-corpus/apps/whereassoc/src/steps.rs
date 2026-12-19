@@ -35,7 +35,7 @@ macro_rules! titles {
         // Rails plucks `(:id, :title)`: the ordering column is selected too (a `distinct` query needs it on PostgreSQL).
         $q.order(Book::id)
             .select((Book::id, Book::title))
-            .all()
+            .all($db)
             .await
             .unwrap()
             .into_iter()
@@ -48,7 +48,7 @@ macro_rules! names {
     ($q:expr, $db:expr $(,)?) => {
         $q.order(Author::id)
             .select((Author::id, Author::name))
-            .all()
+            .all($db)
             .await
             .unwrap()
             .into_iter()
@@ -62,17 +62,17 @@ fn a(id: i64) -> Id<Author> {
 }
 
 /// whereassoc.01 associated / missing over belongs_to and has_many.
-async fn w01(_db: &Db) -> Value {
+async fn w01(db: &Db) -> Value {
     let associated = titles!(Book::filter(Book::author.exists()), db);
     let missing_publisher = titles!(Book::filter(Book::publisher.missing()), db);
     let associated_publisher = titles!(Book::filter(Book::publisher.exists()), db);
     let count = json!([
         Book::filter(Book::publisher.exists())
-            .count()
+            .count(db)
             .await
             .unwrap(),
         Book::filter(Book::publisher.missing())
-            .count()
+            .count(db)
             .await
             .unwrap()
     ]);
@@ -83,7 +83,7 @@ async fn w01(_db: &Db) -> Value {
 }
 
 /// whereassoc.02 several associations at once, chained, with other conditions.
-async fn w02(_db: &Db) -> Value {
+async fn w02(db: &Db) -> Value {
     let both = titles!(
         Book::filter(Book::publisher.exists() & Book::reviews.exists()).distinct(),
         db
@@ -103,14 +103,14 @@ async fn w02(_db: &Db) -> Value {
     let ordered: Vec<i32> = Book::filter(Book::publisher.missing())
         .order(Book::year.desc())
         .select(Book::year)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"both": both, "neither": neither, "chained": chained, "with_cond": with_cond, "ordered": ordered})
 }
 
 /// whereassoc.03 has_many, has_many through, has_one.
-async fn w03(_db: &Db) -> Value {
+async fn w03(db: &Db) -> Value {
     let authors_with_books = names!(Author::filter(Author::books.exists()).distinct(), db);
     let authors_without = names!(Author::filter(Author::books.missing()), db);
     let through_associated = names!(Author::filter(Author::reviews.exists()).distinct(), db);
@@ -120,10 +120,13 @@ async fn w03(_db: &Db) -> Value {
     let publishers_without: Vec<String> = Publisher::filter(Publisher::books.missing())
         .order(Publisher::id)
         .select(Publisher::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let reviews_all = Review::filter(Review::book.exists()).count().await.unwrap();
+    let reviews_all = Review::filter(Review::book.exists())
+        .count(db)
+        .await
+        .unwrap();
     json!({"authors_with_books": authors_with_books, "authors_without": authors_without,
            "through_associated": through_associated, "through_missing": through_missing,
            "profile_associated": profile_associated, "profile_missing": profile_missing,
@@ -131,7 +134,7 @@ async fn w03(_db: &Db) -> Value {
 }
 
 /// whereassoc.04 nested joins: missing and present at the second level.
-async fn w04(_db: &Db) -> Value {
+async fn w04(db: &Db) -> Value {
     let nested_missing = names!(
         Author::query()
             .distinct()
@@ -169,7 +172,7 @@ async fn w04(_db: &Db) -> Value {
         .order(Author::name)
         .group(Author::name)
         .select((Author::name, count_of(Book::id)))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -180,7 +183,7 @@ async fn w04(_db: &Db) -> Value {
 }
 
 /// whereassoc.05 joins with conditions on the associated tables.
-async fn w05(_db: &Db) -> Value {
+async fn w05(db: &Db) -> Value {
     let us = titles!(
         Book::query()
             .joins(Book::author)
@@ -223,14 +226,14 @@ async fn w05(_db: &Db) -> Value {
     let sum = Author::query()
         .joins(Author::books)
         .filter(Author::country.eq("US"))
-        .sum(Book::year)
+        .sum(Book::year, db)
         .await
         .unwrap();
     json!({"us": us, "north": north, "both": both, "years": years, "not_us": not_us, "status": status, "sum": sum})
 }
 
 /// whereassoc.06 merge of an association's scope.
-async fn w06(_db: &Db) -> Value {
+async fn w06(db: &Db) -> Value {
     let author = titles!(
         Book::query()
             .joins(Book::author)
@@ -281,7 +284,7 @@ async fn w06(_db: &Db) -> Value {
 }
 
 /// whereassoc.07 `where(author: record)` and the forms around it on a belongs_to.
-async fn w07(_db: &Db) -> Value {
+async fn w07(db: &Db) -> Value {
     let record = titles!(Book::filter(Book::author_id.eq(a(1))), db);
     let records = titles!(Book::filter(Book::author_id.in_list([a(1), a(2)])), db);
     let ids = titles!(Book::filter(Book::author_id.in_list([a(1), a(3)])), db);
@@ -301,7 +304,7 @@ async fn w07(_db: &Db) -> Value {
         db,
     );
     let empty = Book::filter(Cond::any_of(Vec::<Cond<Book>>::new()))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let mixed_nil = titles!(
@@ -312,11 +315,11 @@ async fn w07(_db: &Db) -> Value {
            "nil": nil, "publisher": publisher, "publishers": publishers, "empty": empty, "mixed_nil": mixed_nil})
 }
 
-async fn bodies(cond: Cond<Comment>, _db: &Db) -> Vec<String> {
+async fn bodies(cond: Cond<Comment>, db: &Db) -> Vec<String> {
     Comment::filter(cond)
         .order(Comment::id)
         .select(Comment::body)
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
@@ -365,14 +368,14 @@ async fn w08(db: &Db) -> Value {
         [
             "Author",
             Comment::filter(Comment::commentable.is_a::<Author>())
-                .count()
+                .count(db)
                 .await
                 .unwrap()
         ],
         [
             "Book",
             Comment::filter(Comment::commentable.is_a::<Book>())
-                .count()
+                .count(db)
                 .await
                 .unwrap()
         ]
@@ -382,88 +385,88 @@ async fn w08(db: &Db) -> Value {
 }
 
 /// whereassoc.09 `exists?` through associations.
-async fn w09(_db: &Db) -> Value {
-    let ada = Author::find(1).await.unwrap();
+async fn w09(db: &Db) -> Value {
+    let ada = Author::find(1, db).await.unwrap();
     let author_books = ada
         .related(Author::books)
         .filter(Book::title.eq("Beta"))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let none = ada
         .related(Author::books)
         .filter(Book::title.eq("Nope"))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
-    let through = ada.related(Author::reviews).exists().await.unwrap();
+    let through = ada.related(Author::reviews).exists(db).await.unwrap();
     let through_cond = json!([
         ada.related(Author::reviews)
             .filter(Review::stars.eq(5))
-            .exists()
+            .exists(db)
             .await
             .unwrap(),
         ada.related(Author::reviews)
             .filter(Review::stars.eq(1))
-            .exists()
+            .exists(db)
             .await
             .unwrap()
     ]);
-    let bo = Author::find(2).await.unwrap();
+    let bo = Author::find(2, db).await.unwrap();
     let bo_through = bo
         .related(Author::reviews)
         .filter(Review::stars.eq(2))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
-    let ed = Author::find(5).await.unwrap();
+    let ed = Author::find(5, db).await.unwrap();
     let ed_json = json!([
-        ed.related(Author::books).exists().await.unwrap(),
-        ed.related(Author::reviews).exists().await.unwrap()
+        ed.related(Author::books).exists(db).await.unwrap(),
+        ed.related(Author::reviews).exists(db).await.unwrap()
     ]);
-    let book1 = Book::find(1).await.unwrap();
+    let book1 = Book::find(1, db).await.unwrap();
     let polymorphic = json!([
-        ada.related(Author::comments).exists().await.unwrap(),
-        bo.related(Author::comments).exists().await.unwrap(),
+        ada.related(Author::comments).exists(db).await.unwrap(),
+        bo.related(Author::comments).exists(db).await.unwrap(),
         book1
             .related(Book::comments)
             .filter(Comment::body.eq("second"))
-            .exists()
+            .exists(db)
             .await
             .unwrap()
     ]);
     let joined = Author::query()
         .joins(Author::books)
         .filter(Book::year.eq(1999))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let joined_no = Author::query()
         .joins(Author::books)
         .filter(Book::year.eq(1900))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let belongs = Book::filter(Book::author_id.eq(ada.id))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let belongs_id = Book::filter(Book::author_id.eq(a(99)))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let none_id = Book::filter(Book::id.eq(Id::<Book>::new(0)))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let assoc = Book::filter(Book::publisher.exists())
         .filter(Book::year.eq(2015))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let missing = Book::filter(Book::publisher.missing())
         .filter(Book::title.eq("Zeta"))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     json!({"author_books": author_books, "none": none, "through": through, "through_cond": through_cond,
@@ -472,7 +475,7 @@ async fn w09(_db: &Db) -> Value {
 }
 
 /// whereassoc.10 has_one.
-async fn w10(_db: &Db) -> Value {
+async fn w10(db: &Db) -> Value {
     let with_profile = names!(
         Author::query()
             .joins(Author::profile)
@@ -490,29 +493,29 @@ async fn w10(_db: &Db) -> Value {
     )
     .order(Profile::id)
     .select(Profile::bio)
-    .all()
+    .all(db)
     .await
     .unwrap();
     let profile_author: Vec<String> = Profile::query()
         .joins(Profile::author)
         .filter(Author::country.eq("DE"))
         .select(Profile::bio)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let ada_profile = Author::find(1)
+    let ada_profile = Author::find(1, db)
         .await
         .unwrap()
         .related(Author::profile)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .map(|p| p.bio);
-    let ed_profile = Author::find(5)
+    let ed_profile = Author::find(5, db)
         .await
         .unwrap()
         .related(Author::profile)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .map(|p| p.bio);
@@ -521,12 +524,12 @@ async fn w10(_db: &Db) -> Value {
 }
 
 /// whereassoc.11 grouping over associated tables.
-async fn w11(_db: &Db) -> Value {
+async fn w11(db: &Db) -> Value {
     let grouped: Vec<Value> = Book::filter(Book::reviews.exists())
         .order(Book::status)
         .group(Book::status)
         .select((Book::status, count_distinct(Book::id)))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -537,7 +540,7 @@ async fn w11(_db: &Db) -> Value {
         .order(Book::title)
         .group(Book::title)
         .select((Book::title, avg(Review::stars)))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -550,7 +553,7 @@ async fn w11(_db: &Db) -> Value {
         .group(Author::name)
         .having(count_of(Review::id).gt(2))
         .select((Author::name, count_of(Review::id)))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -560,7 +563,7 @@ async fn w11(_db: &Db) -> Value {
         .order(Author::country)
         .group(Author::country)
         .select((Author::country, count()))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -571,7 +574,7 @@ async fn w11(_db: &Db) -> Value {
         .joins(Book::publisher)
         .order(Book::id)
         .select((Author::name, Publisher::name))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -582,7 +585,7 @@ async fn w11(_db: &Db) -> Value {
 }
 
 /// whereassoc.12 combinations and subqueries.
-async fn w12(_db: &Db) -> Value {
+async fn w12(db: &Db) -> Value {
     let or_missing = titles!(
         Book::filter(Book::publisher.missing() | Book::status.eq("draft")),
         db
@@ -617,13 +620,13 @@ async fn w12(_db: &Db) -> Value {
 
 /// whereassoc.13 new rows show up in the same conditions.
 async fn w13(db: &Db) -> Value {
-    let bo = Author::find(2).await.unwrap();
+    let bo = Author::find(2, db).await.unwrap();
     let new_book = Book::new()
         .set(Book::author_id, bo.id)
         .set(Book::title, "Lambda")
         .set(Book::year, 2020)
         .set(Book::status, "draft")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let extra = Book::new()
@@ -632,13 +635,13 @@ async fn w13(db: &Db) -> Value {
         .set(Book::title, "Mu")
         .set(Book::year, 2021)
         .set(Book::status, "in_print")
-        .create()
+        .create(db)
         .await
         .unwrap();
     Comment::new()
         .set(Comment::commentable, new_book.id)
         .set(Comment::body, "new")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let bo_titles = titles!(Book::filter(Book::author_id.eq(bo.id)), db);
@@ -659,27 +662,27 @@ async fn w13(db: &Db) -> Value {
 }
 
 /// whereassoc.14 after deletes and updates.
-async fn w14(_db: &Db) -> Value {
+async fn w14(db: &Db) -> Value {
     Review::filter(Review::book_id.eq(Id::<Book>::new(4)))
-        .delete_all()
+        .delete_all(db)
         .await
         .unwrap();
     Book::filter(Book::id.eq(Id::<Book>::new(3)))
         .change()
         .set(Book::publisher_id, Some(Id::<Publisher>::new(1)))
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let reviewed = titles!(Book::filter(Book::reviews.exists()).distinct(), db);
     let unreviewed = titles!(Book::filter(Book::reviews.missing()), db);
     let no_publisher = titles!(Book::filter(Book::publisher.missing()), db);
     let authors_missing_reviews = names!(Author::filter(Author::reviews.missing()), db);
-    let delta = Book::find(4)
+    let delta = Book::find(4, db)
         .await
         .unwrap()
         .related(Book::reviews)
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let gamma = titles!(
@@ -691,12 +694,12 @@ async fn w14(_db: &Db) -> Value {
 }
 
 /// whereassoc.15 preloading what the conditions selected.
-async fn w15(_db: &Db) -> Value {
+async fn w15(db: &Db) -> Value {
     let authors = Author::filter(Author::books.exists())
         .distinct()
         .order(Author::id)
         .includes(Author::books)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let shapes: Vec<Value> = authors
@@ -710,7 +713,7 @@ async fn w15(_db: &Db) -> Value {
     let preload: Vec<Value> = Author::filter(Author::profile.missing())
         .order(Author::id)
         .includes(Author::books)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .iter()
@@ -722,7 +725,7 @@ async fn w15(_db: &Db) -> Value {
         .filter(Book::status.eq("in_print"))
         .order(Author::id)
         .includes(Author::books.filter(Book::status.eq("in_print")))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .iter()
@@ -735,7 +738,7 @@ async fn w15(_db: &Db) -> Value {
     let book_authors: Vec<Value> = Book::filter(Book::publisher.exists())
         .order(Book::id)
         .includes(Book::author)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .iter()
@@ -747,33 +750,36 @@ async fn w15(_db: &Db) -> Value {
         .order(Author::id)
         .group(Author::id)
         .select(count())
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"shapes": shapes, "preload": preload, "eager": eager, "book_authors": book_authors, "counts": counts})
 }
 
 /// whereassoc.16 destroying through a polymorphic condition.
-async fn w16(_db: &Db) -> Value {
+async fn w16(db: &Db) -> Value {
     let ada = a(1);
     let found = Comment::filter(Comment::commentable.eq(ada))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let destroyed = found.len();
     for c in found {
-        c.destroy().await.unwrap();
+        c.destroy(db).await.unwrap();
     }
     let left = Comment::filter(Comment::commentable.eq(ada))
-        .count()
+        .count(db)
         .await
         .unwrap();
-    let total = Comment::query().count().await.unwrap();
-    let books = Book::filter(Book::author_id.eq(ada)).count().await.unwrap();
+    let total = Comment::query().count(db).await.unwrap();
+    let books = Book::filter(Book::author_id.eq(ada))
+        .count(db)
+        .await
+        .unwrap();
     let assoc_exists = Author::filter(Author::comments.exists())
         .select(Author::id)
         .distinct()
-        .size()
+        .size(db)
         .await
         .unwrap();
     let missing_comments = names!(Author::filter(Author::comments.missing()), db);

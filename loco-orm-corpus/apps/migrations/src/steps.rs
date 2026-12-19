@@ -97,7 +97,7 @@ async fn reload(db: &Db) -> Value {
     }).await;
     if !pg {
         raw::execute("PRAGMA foreign_keys = OFF")
-            .run()
+            .run(db)
             .await
             .expect("pragma");
     }
@@ -106,13 +106,13 @@ async fn reload(db: &Db) -> Value {
             "DROP TABLE \"{t}\"{}",
             if pg { " CASCADE" } else { "" }
         ))
-        .run()
+        .run(db)
         .await
         .expect("drop");
     }
     if !pg {
         raw::execute("PRAGMA foreign_keys = ON")
-            .run()
+            .run(db)
             .await
             .expect("pragma");
     }
@@ -337,9 +337,9 @@ fn norm(sql: &str) -> String {
         .join(" ")
 }
 
-async fn lines(_db: &Db, sql: &str) -> Vec<String> {
+async fn lines(db: &Db, sql: &str) -> Vec<String> {
     raw::query::<(String,)>(sql)
-        .all()
+        .all(db)
         .await
         .expect("introspect")
         .into_iter()

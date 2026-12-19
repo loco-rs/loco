@@ -21,38 +21,6 @@ fn bin(l: Node, op: BinOp, r: Node) -> Node {
     Node::Binary(Box::new(l), op, Box::new(r))
 }
 
-fn order_by(expr: Node, desc: bool, nulls: Option<Nulls>) -> OrderAst {
-    OrderAst {
-        expr,
-        desc,
-        nulls,
-        bare: false,
-    }
-}
-
-/// `q` ordered by `posts.id ASC`.
-fn asc_by_id(mut q: SelectAst) -> SelectAst {
-    q.order.push(order_by(col("posts", "id"), false, None));
-    q
-}
-
-fn cte_of(
-    name: &'static str,
-    columns: Vec<&'static str>,
-    query: SelectAst,
-    recursive: bool,
-) -> CteAst {
-    CteAst {
-        name,
-        columns,
-        query,
-        recursive,
-        materialized: None,
-        text_named: false,
-        raw_body: None,
-    }
-}
-
 fn int(n: i64) -> Node {
     Node::Bind(Bind::I64(n))
 }
@@ -212,9 +180,24 @@ fn clauses_keys_aliases_limits() {
     ast.group_by = vec![col("posts", "id")];
     ast.having = Some(bin(Node::CountStar, BinOp::Gt, int(1)));
     ast.order = vec![
-        order_by(col("posts", "id"), false, None),
-        order_by(Node::AliasRef("n"), true, Some(Nulls::Last)),
-        order_by(Node::Key(0), false, Some(Nulls::First)),
+        OrderAst {
+            expr: col("posts", "id"),
+            desc: false,
+            nulls: None,
+            bare: false,
+        },
+        OrderAst {
+            expr: Node::AliasRef("n"),
+            desc: true,
+            nulls: Some(Nulls::Last),
+            bare: false,
+        },
+        OrderAst {
+            expr: Node::Key(0),
+            desc: false,
+            nulls: Some(Nulls::First),
+            bare: false,
+        },
     ];
     ast.limit = Some(5);
     ast.offset = Some(10);
@@ -294,7 +277,12 @@ fn golden_both(ast: &SelectAst, pg: &str, sqlite: &str) {
 
 fn ordered() -> SelectAst {
     let mut ast = posts();
-    ast.order.push(order_by(col("posts", "id"), true, None));
+    ast.order.push(OrderAst {
+        expr: col("posts", "id"),
+        desc: true,
+        nulls: None,
+        bare: false,
+    });
     ast
 }
 
@@ -357,8 +345,15 @@ fn compound_arms_and_wrapping_are_pinned() {
 #[test]
 fn materialized_ctes_are_pinned() {
     let mut ast = posts();
-    let mut cte = cte_of("c", vec![], posts(), false);
-    cte.materialized = Some(true);
+    let mut cte = CteAst {
+        name: "c",
+        columns: vec![],
+        query: posts(),
+        recursive: false,
+        materialized: Some(true),
+        text_named: false,
+        raw_body: None,
+    };
     ast.ctes.push(cte.clone());
     golden(
         &ast,
@@ -374,23 +369,32 @@ fn materialized_ctes_are_pinned() {
 
 #[test]
 fn with_clauses_are_pinned() {
+    let cte = |name, columns: Vec<&'static str>, query, recursive| CteAst {
+        name,
+        columns,
+        query,
+        recursive,
+        materialized: None,
+        text_named: false,
+        raw_body: None,
+    };
     let mut one = posts();
-    one.ctes.push(cte_of("c", vec![], posts(), false));
+    one.ctes.push(cte("c", vec![], posts(), false));
     golden(
         &one,
         r#"WITH "c" AS (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts""#,
     );
     // Columns that already carry the names are left out; others are listed.
     let mut named = posts();
-    named.ctes.push(cte_of("c", vec!["id"], posts(), false));
-    named.ctes.push(cte_of("d", vec!["x"], posts(), true));
+    named.ctes.push(cte("c", vec!["id"], posts(), false));
+    named.ctes.push(cte("d", vec!["x"], posts(), true));
     golden(
         &named,
         r#"WITH RECURSIVE "c" AS (SELECT "posts"."id" FROM "posts") , "d" ("x") AS (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts""#,
     );
     // A CTE on a compound select ends up inside the first arm's wrapper.
     let mut compound = posts();
-    compound.ctes.push(cte_of("c", vec![], posts(), false));
+    compound.ctes.push(cte("c", vec![], posts(), false));
     compound.set_ops.push((SetOp::Union, posts()));
     golden_both(
         &compound,
@@ -401,7 +405,7 @@ fn with_clauses_are_pinned() {
     let mut late = posts();
     let mut bad = posts();
     bad.invalid = Some("cte".into());
-    late.ctes.push(cte_of("c", vec![], bad, false));
+    late.ctes.push(cte("c", vec![], bad, false));
     let mut body_bad = late.clone();
     body_bad.filter = Some(Node::Bind(Bind::Unencodable("x".into())));
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
@@ -566,8 +570,15 @@ fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
                 let columns = (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect();
                 (columns, random_select(rng, depth - 1))
             };
-            ast.ctes
-                .push(cte_of(rng.pick(&TABLES), columns, query, rng.chance(30)));
+            ast.ctes.push(CteAst {
+                name: rng.pick(&TABLES),
+                columns,
+                query,
+                recursive: rng.chance(30),
+                materialized: None,
+                text_named: false,
+                raw_body: None,
+            });
         }
     }
     if depth > 0 && rng.chance(15) {
@@ -627,15 +638,16 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     ast.group_by = nodes(rng, 2, 2);
     ast.having = rng.chance(20).then(|| expr_node(rng, depth));
     for _ in 0..rng.below(3) {
-        ast.order.push(order_by(
-            node(rng, 2),
-            rng.chance(50),
-            match rng.below(3) {
+        ast.order.push(OrderAst {
+            expr: node(rng, 2),
+            desc: rng.chance(50),
+            nulls: match rng.below(3) {
                 0 => None,
                 1 => Some(Nulls::First),
                 _ => Some(Nulls::Last),
             },
-        ));
+            bare: false,
+        });
     }
     let limits = [0u64, 1, 25, i64::MAX as u64, i64::MAX as u64 + 1, u64::MAX];
     let limit = |rng: &mut Rng| {
@@ -710,7 +722,12 @@ fn annotations_are_written_on_every_select() {
         query: Box::new(inner),
         negated: false,
     });
-    let outer = asc_by_id(outer);
+    outer.order.push(OrderAst {
+        expr: col("posts", "id"),
+        desc: false,
+        nulls: None,
+        bare: false,
+    });
     assert_eq!(
         ours(&outer, Dialect::Sqlite).unwrap().sql,
         "SELECT \"posts\".\"id\" FROM \"posts\" WHERE EXISTS(SELECT \"posts\".\"id\" FROM \"posts\" /* * /x/ * */) /* y */ ORDER BY \"posts\".\"id\" ASC"
@@ -719,11 +736,28 @@ fn annotations_are_written_on_every_select() {
 
 #[test]
 fn annotations_on_compound_cte_and_derived_selects_write_one_note() {
-    let mut compound = asc_by_id(posts());
+    let ordered = |mut q: SelectAst| {
+        q.order.push(OrderAst {
+            expr: col("posts", "id"),
+            desc: false,
+            nulls: None,
+            bare: false,
+        });
+        q
+    };
+    let mut compound = ordered(posts());
     compound.set_ops.push((SetOp::Union, posts()));
     compound.annotate("note");
     let mut cte = posts();
-    cte.ctes.push(cte_of("c", vec![], posts(), false));
+    cte.ctes.push(CteAst {
+        name: "c",
+        columns: vec![],
+        query: posts(),
+        recursive: false,
+        materialized: None,
+        text_named: false,
+        raw_body: None,
+    });
     cte.annotate("note");
     let mut derived = SelectAst::new("posts", vec![col("posts", "id")]);
     derived.from = Some(Box::new(posts()));
@@ -846,22 +880,39 @@ fn seeded_insert_selects_snapshot() {
 /// (`SELECT * FROM (..) AS "__set0"`) is loco-orm's existing compound spelling.
 #[test]
 fn annotated_shapes_are_pinned_on_both_dialects() {
+    let ordered = |mut q: SelectAst| {
+        q.order.push(OrderAst {
+            expr: col("posts", "id"),
+            desc: false,
+            nulls: None,
+            bare: false,
+        });
+        q
+    };
     let mut arm = posts();
     arm.annotate("b");
-    let mut compound = asc_by_id(posts());
+    let mut compound = ordered(posts());
     compound.annotate("a");
-    compound.set_ops.push((SetOp::Union, asc_by_id(arm)));
+    compound.set_ops.push((SetOp::Union, ordered(arm)));
     let mut body = posts();
     body.annotate("body");
-    let mut cte = asc_by_id(posts());
+    let mut cte = ordered(posts());
     cte.annotate("main");
-    cte.ctes.push(cte_of("c", vec![], body, false));
+    cte.ctes.push(CteAst {
+        name: "c",
+        columns: vec![],
+        query: body,
+        recursive: false,
+        materialized: None,
+        text_named: false,
+        raw_body: None,
+    });
     let mut inner = posts();
     inner.annotate("inner");
     let mut derived = SelectAst::new("posts", vec![col("posts", "id")]);
     derived.from = Some(Box::new(inner));
     derived.annotate("outer");
-    let mut source = asc_by_id(posts());
+    let mut source = ordered(posts());
     source.annotate("src");
     let arm0 = r#"SELECT * FROM (SELECT "posts"."id" FROM "posts" /* a */ ORDER BY "posts"."id" ASC) AS "__set0""#;
     let arm1 = r#"SELECT * FROM (SELECT "posts"."id" FROM "posts" /* b */ ORDER BY "posts"."id" ASC) AS "__set1""#;

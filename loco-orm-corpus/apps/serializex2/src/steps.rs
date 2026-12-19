@@ -28,17 +28,17 @@ steps! { "V01" => v01, "V02" => v02, "V03" => v03, "V04" => v04, "V05" => v05, "
 const COLOR: Key<Profile, Settings, Option<String>> =
     Key::text_json(Profile::settings, |s| s.color.clone());
 
-async fn named(_db: &Db, name: &str) -> Profile {
+async fn named(db: &Db, name: &str) -> Profile {
     Profile::filter(Profile::name.eq(name))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap()
 }
 
-async fn raw(_db: &Db, id: Id<Profile>) -> Raw {
+async fn raw(db: &Db, id: Id<Profile>) -> Raw {
     Raw::query()
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -60,7 +60,7 @@ async fn v01(db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "v01")
         .set(Profile::prefs, AsText(Serialized(doc)))
-        .create()
+        .create(db)
         .await
         .unwrap();
     let again = named(db, "v01").await;
@@ -74,7 +74,7 @@ async fn v02(db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "v02")
         .set(Profile::notes, Coded(doc))
-        .create()
+        .create(db)
         .await
         .unwrap();
     let again = named(db, "v02").await;
@@ -87,41 +87,41 @@ async fn v02(db: &Db) -> Value {
 }
 
 /// V03 a stored document of the wrong type: Rails raises `SerializationTypeMismatch` on the read.
-async fn v03(_db: &Db) -> Value {
+async fn v03(db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "v03")
-        .create()
+        .create(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "UPDATE profiles SET prefs = '[1,2]' WHERE id = {}",
         p.id.get()
     ))
-    .run()
+    .run(db)
     .await
     .unwrap();
-    let read = Profile::find(p.id).await;
+    let read = Profile::find(p.id, db).await;
     json!({"mismatch": read.is_err()})
 }
 
 /// V04 the default of a serialized column is a new value each time: no state is shared.
-async fn v04(_db: &Db) -> Value {
+async fn v04(db: &Db) -> Value {
     let a = Profile::new()
         .set(Profile::name, "v04a")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let b = Profile::new()
         .set(Profile::name, "v04b")
-        .create()
+        .create(db)
         .await
         .unwrap();
-    let mut first = Profile::find(a.id).await.unwrap();
-    let second = Profile::find(b.id).await.unwrap();
+    let mut first = Profile::find(a.id, db).await.unwrap();
+    let second = Profile::find(b.id, db).await.unwrap();
     let mut tags = first.tags.take().map(|t| t.0 .0).unwrap_or_default();
     tags.push("x".to_owned());
     json!({"first": tags, "second": second.tags.map(|t| t.0 .0).unwrap_or_default(),
-           "again": Profile::find(b.id).await.unwrap().tags.map(|t| t.0 .0).unwrap_or_default()})
+           "again": Profile::find(b.id, db).await.unwrap().tags.map(|t| t.0 .0).unwrap_or_default()})
 }
 
 /// V05 changes inside a serialized value: any other document is a change; putting it back is none.
@@ -162,13 +162,13 @@ async fn v07(db: &Db) -> Value {
     let n = Profile::filter(Profile::name.eq("blank"))
         .change()
         .set(Profile::prefs, AsText(Serialized(doc)))
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let blank = named(db, "blank").await;
     let plucked: Vec<Option<Map>> = Profile::filter(Profile::name.eq("blank"))
         .select(Profile::prefs)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -183,13 +183,13 @@ async fn v08(db: &Db) -> Value {
     let empty = Profile::new()
         .set(Profile::name, "v08e")
         .set(Profile::csv, Coded(Vec::new()))
-        .create()
+        .create(db)
         .await
         .unwrap();
     let many = Profile::new()
         .set(Profile::name, "v08m")
         .set(Profile::csv, Coded(vec!["a".to_owned(), "b c".to_owned()]))
-        .create()
+        .create(db)
         .await
         .unwrap();
     json!({"empty_loaded": named(db, "v08e").await.csv.map(|c| c.0), "empty_stored": raw(db, empty.id).await.csv,

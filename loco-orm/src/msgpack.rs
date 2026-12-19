@@ -321,7 +321,17 @@ impl<S: BinaryScheme> Clone for EncryptedBinary<S> {
     }
 }
 
-crate::encryption::filtered_impls!(EncryptedBinary, BinaryScheme);
+impl<S: BinaryScheme> std::fmt::Debug for EncryptedBinary<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EncryptedBinary([FILTERED])")
+    }
+}
+
+impl<S: BinaryScheme> PartialEq for EncryptedBinary<S> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
 
 impl<S: BinaryScheme> SqlType for EncryptedBinary<S> {
     const LOGICAL: LogicalType = LogicalType::Bytes;

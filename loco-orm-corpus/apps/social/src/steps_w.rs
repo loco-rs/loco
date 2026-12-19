@@ -85,7 +85,7 @@ pub(crate) async fn notify<E: Primary>(
     if let Some(p) = post {
         n = n.set(Notification::post_id, pid(p));
     }
-    n.insert().on(e).await?;
+    n.insert(e).await?;
     Ok(())
 }
 
@@ -96,8 +96,7 @@ async fn fanout<E: Primary>(e: &E, post: i64, author: i64, vis: i64) -> Result<i
         .set(TimelineEntry::user_id, uid(author))
         .set(TimelineEntry::post_id, pid(post))
         .set(TimelineEntry::author_id, uid(author))
-        .insert()
-        .on(e)
+        .insert(e)
         .await?;
     let blocked = Block::query().correlate::<Follow>().filter(
         (Block::blocker_id.eq(Follow::follower_id) & Block::blocked_id.eq(uid(author)))
@@ -126,8 +125,7 @@ async fn fanout<E: Primary>(e: &E, post: i64, author: i64, vis: i64) -> Result<i
             val(e.now()),
         )),
     )
-    .run()
-    .on(e)
+    .run(e)
     .await?;
     Ok(n as i64)
 }
@@ -139,14 +137,12 @@ pub(crate) async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> R
         if id == a {
             User::counters([uid(id)])
                 .add(User::following_count, 1)
-                .update()
-                .on(e)
+                .update(e)
                 .await?;
         } else {
             User::counters([uid(id)])
                 .add(User::followers_count, 1)
-                .update()
-                .on(e)
+                .update(e)
                 .await?;
         }
     }
@@ -192,20 +188,18 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         (Block::blocker_id.eq(uid(a)) & Block::blocked_id.eq(uid(b)))
             | (Block::blocker_id.eq(uid(b)) & Block::blocked_id.eq(uid(a))),
     )
-    .exists()
-    .on(e)
+    .exists(e)
     .await?;
     if blocked {
         return Err("forbidden".into());
     }
-    let target = User::find(uid(b)).on(e).await?;
+    let target = User::find(uid(b), e).await?;
     if target.private {
         Follow::new()
             .set(Follow::follower_id, uid(a))
             .set(Follow::followee_id, uid(b))
             .set(Follow::status, "pending")
-            .create()
-            .on(e)
+            .create(e)
             .await?;
         notify(e, b, a, "follow_request", None).await?;
         return Ok(("pending".into(), 0));
@@ -215,8 +209,7 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         .set(Follow::followee_id, uid(b))
         .set(Follow::status, "accepted")
         .set(Follow::accepted_at, e.now())
-        .create()
-        .on(e)
+        .create(e)
         .await?;
     bump_follow_counters(e, a, b).await?;
     notify(e, b, a, "follow", None).await?;
@@ -239,8 +232,7 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         .select((val(uid(a)), Post::id, Post::author_id, Post::created_at)),
     )
     .on_conflict_ignore()
-    .run()
-    .on(e)
+    .run(e)
     .await?;
     Ok(("accepted".into(), added as i64))
 }
@@ -254,20 +246,19 @@ async fn accept_follow<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
     .change()
     .set(Follow::status, "accepted")
     .set(Follow::accepted_at, now1(e))
-    .update_all()
-    .on(e)
+    .update_all(e)
     .await?;
     bump_follow_counters(e, a, b).await?;
     notify(e, a, b, "follow", None).await
 }
 
-async fn followers_of(_db: &Db, id: i64) -> i64 {
-    i64::from(User::find(uid(id)).await.unwrap().followers_count)
+async fn followers_of(db: &Db, id: i64) -> i64 {
+    i64::from(User::find(uid(id), db).await.unwrap().followers_count)
 }
 
-async fn status_of(_db: &Db, a: i64, b: i64) -> String {
+async fn status_of(db: &Db, a: i64, b: i64) -> String {
     Follow::filter(Follow::follower_id.eq(uid(a)) & Follow::followee_id.eq(uid(b)))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap()
@@ -308,7 +299,7 @@ pub async fn s25(db: &Db) -> Value {
             .set(Follow::followee_id, uid(1))
             .set(Follow::status, "accepted")
             .set(Follow::accepted_at, tx.now())
-            .create().on(&tx)
+            .create(&tx)
             .await?;
         Ok(json!(null))
     })
@@ -324,36 +315,36 @@ fn pair(a: i64, b: i64) -> Cond<Follow> {
 pub async fn s26(db: &Db) -> Value {
     let (a, b) = (1, 2);
     in_tx!(db, tx => {
-        Block::new().set(Block::blocker_id, uid(a)).set(Block::blocked_id, uid(b)).insert().on(&tx).await?;
+        Block::new().set(Block::blocker_id, uid(a)).set(Block::blocked_id, uid(b)).insert(&tx).await?;
         let accepted = || Follow::status.eq("accepted") & pair(a, b);
         User::filter(User::id.in_query(Follow::filter(accepted()).select(Follow::follower_id)))
             .change()
             .set(User::following_count, User::following_count - 1)
             .set(User::updated_at, User::updated_at)
-            .update_all().on(&tx)
+            .update_all(&tx)
             .await?;
         User::filter(User::id.in_query(Follow::filter(accepted()).select(Follow::followee_id)))
             .change()
             .set(User::followers_count, User::followers_count - 1)
             .set(User::updated_at, User::updated_at)
-            .update_all().on(&tx)
+            .update_all(&tx)
             .await?;
-        let follows_removed = Follow::filter(pair(a, b)).delete_all().on(&tx).await?;
+        let follows_removed = Follow::filter(pair(a, b)).delete_all(&tx).await?;
         let between = (Like::user_id.eq(uid(a)) & Like::post_id.in_query(Post::filter(Post::author_id.eq(uid(b))).select(Post::id)))
             | (Like::user_id.eq(uid(b)) & Like::post_id.in_query(Post::filter(Post::author_id.eq(uid(a))).select(Post::id)));
         let mut per_post: BTreeMap<i64, i64> = BTreeMap::new();
-        for p in Like::filter(between.clone()).select(Like::post_id).all().on(&tx).await? {
+        for p in Like::filter(between.clone()).select(Like::post_id).all(&tx).await? {
             *per_post.entry(*p.get()).or_default() += 1;
         }
         for (p, n) in per_post {
-            Post::counters([pid(p)]).add(Post::likes_count, -n).update().on(&tx).await?;
+            Post::counters([pid(p)]).add(Post::likes_count, -n).update(&tx).await?;
         }
-        let likes_removed = Like::filter(between).delete_all().on(&tx).await?;
+        let likes_removed = Like::filter(between).delete_all(&tx).await?;
         let timeline_removed = TimelineEntry::filter(
             (TimelineEntry::user_id.eq(uid(a)) & TimelineEntry::author_id.eq(uid(b)))
                 | (TimelineEntry::user_id.eq(uid(b)) & TimelineEntry::author_id.eq(uid(a))),
         )
-        .delete_all().on(&tx)
+        .delete_all(&tx)
         .await?;
         Ok(json!({"follows_removed": follows_removed, "likes_removed": likes_removed, "timeline_removed": timeline_removed}))
     })
@@ -368,8 +359,7 @@ async fn count_tag<E: Primary>(e: &E, tag: &str) -> Result<Id<Hashtag>, Fail> {
     )
     .on_conflict(Hashtag::name)
     .set(Hashtag::posts_count, Hashtag::posts_count + 1)
-    .returning()
-    .on(e)
+    .returning(e)
     .await?
     .ok_or("not_found")?;
     Ok(h.id)
@@ -390,8 +380,7 @@ async fn create_post<E: Primary>(
     let parent = match reply_to {
         Some(p) => Some(
             Post::filter(Post::id.eq(pid(p)))
-                .first()
-                .on(e)
+                .first(e)
                 .await?
                 .ok_or("not_found")?,
         ),
@@ -408,8 +397,7 @@ async fn create_post<E: Primary>(
         .set(Post::reply_to_id, parent.as_ref().map(|p| p.id))
         .set(Post::root_id, root)
         .set(Post::repost_of_id, repost_of.map(pid))
-        .create()
-        .on(e)
+        .create(e)
         .await?;
     let pidv = *post.id.get();
     let (tags, names) = body.map_or((vec![], vec![]), crate::r#gen::parse);
@@ -418,15 +406,13 @@ async fn create_post<E: Primary>(
         PostHashtag::new()
             .set(PostHashtag::post_id, post.id)
             .set(PostHashtag::hashtag_id, hid)
-            .insert()
-            .on(e)
+            .insert(e)
             .await?;
     }
     let mut mentioned = Vec::new();
     for n in &names {
         let u = User::filter(lower(User::username).eq(n.clone()))
-            .first()
-            .on(e)
+            .first(e)
             .await?;
         if let Some(u) = u {
             if u.id == uid(author) {
@@ -435,8 +421,7 @@ async fn create_post<E: Primary>(
             Mention::new()
                 .set(Mention::post_id, post.id)
                 .set(Mention::user_id, u.id)
-                .insert()
-                .on(e)
+                .insert(e)
                 .await?;
             notify(e, *u.id.get(), author, "mention", Some(pidv)).await?;
             mentioned.push(u.username);
@@ -444,24 +429,21 @@ async fn create_post<E: Primary>(
     }
     User::counters([uid(author)])
         .add(User::posts_count, 1)
-        .update()
-        .on(e)
+        .update(e)
         .await?;
     if let Some(p) = &parent {
         Post::counters([p.id])
             .add(Post::replies_count, 1)
-            .update()
-            .on(e)
+            .update(e)
             .await?;
         notify(e, *p.author_id.get(), author, "reply", Some(pidv)).await?;
     }
     if let Some(r) = repost_of {
         Post::counters([pid(r)])
             .add(Post::reposts_count, 1)
-            .update()
-            .on(e)
+            .update(e)
             .await?;
-        let original = Post::find(pid(r)).on(e).await?;
+        let original = Post::find(pid(r), e).await?;
         notify(e, *original.author_id.get(), author, "repost", Some(r)).await?;
     }
     let fan = fanout(e, pidv, author, vis).await?;
@@ -493,12 +475,12 @@ pub async fn s28(db: &Db) -> Value {
     json!([a, b])
 }
 
-async fn post_row(_db: &Db, id: i64) -> Post {
-    Post::find(pid(id)).await.unwrap()
+async fn post_row(db: &Db, id: i64) -> Post {
+    Post::find(pid(id), db).await.unwrap()
 }
 
-async fn posts_count_of(_db: &Db, id: i64) -> i64 {
-    i64::from(User::find(uid(id)).await.unwrap().posts_count)
+async fn posts_count_of(db: &Db, id: i64) -> i64 {
+    i64::from(User::find(uid(id), db).await.unwrap().posts_count)
 }
 
 /// 29 reply.
@@ -533,12 +515,12 @@ pub async fn s30(db: &Db) -> Value {
     };
     in_tx!(db, tx => {
         let repost = Post::filter(Post::author_id.eq(uid(4)) & Post::repost_of_id.eq(pid(1)))
-            .first().on(&tx)
+            .first(&tx)
             .await?
             .ok_or("not_found")?;
-        repost.destroy().on(&tx).await?;
-        Post::counters([pid(1)]).add(Post::reposts_count, -1).update().on(&tx).await?;
-        User::counters([uid(4)]).add(User::posts_count, -1).update().on(&tx).await?;
+        repost.destroy(&tx).await?;
+        Post::counters([pid(1)]).add(Post::reposts_count, -1).update(&tx).await?;
+        User::counters([uid(4)]).add(User::posts_count, -1).update(&tx).await?;
         Ok(json!(null))
     });
     json!({"first": first, "second": second,
@@ -553,13 +535,13 @@ pub async fn s31(db: &Db) -> Value {
             let inserted = Like::upsert(Like::new().set(Like::user_id, uid(7)).set(Like::post_id, pid(6)))
                 .on_conflict((Like::user_id, Like::post_id))
                 .ignore()
-                .run().on(&tx)
+                .run(&tx)
                 .await?;
             if inserted == 0 {
                 Ok(json!("exists"))
             } else {
-                Post::counters([pid(6)]).add(Post::likes_count, 1).update().on(&tx).await?;
-                let post = Post::find(pid(6)).on(&tx).await?;
+                Post::counters([pid(6)]).add(Post::likes_count, 1).update(&tx).await?;
+                let post = Post::find(pid(6), &tx).await?;
                 notify(&tx, *post.author_id.get(), 7, "like", Some(6)).await?;
                 Ok(json!("created"))
             }
@@ -572,24 +554,24 @@ pub async fn s31(db: &Db) -> Value {
 /// 36 delete_post_tombstone.
 pub async fn s36(db: &Db) -> Value {
     in_tx!(db, tx => {
-        let post = Post::find(pid(1)).on(&tx).await?;
+        let post = Post::find(pid(1), &tx).await?;
         let tags = PostHashtag::filter(PostHashtag::post_id.eq(pid(1)));
-        let detached = tags.clone().count().on(&tx).await?;
+        let detached = tags.clone().count(&tx).await?;
         Hashtag::filter(Hashtag::id.in_query(tags.clone().select(PostHashtag::hashtag_id)))
             .change()
             .set(Hashtag::posts_count, Hashtag::posts_count - 1)
-            .update_all().on(&tx)
+            .update_all(&tx)
             .await?;
-        tags.delete_all().on(&tx).await?;
-        Mention::filter(Mention::post_id.eq(pid(1))).delete_all().on(&tx).await?;
+        tags.delete_all(&tx).await?;
+        Mention::filter(Mention::post_id.eq(pid(1))).delete_all(&tx).await?;
         let (author, parent) = (post.author_id, post.reply_to_id);
         let now = tx.now();
-        post.change().set(Post::body, None::<String>).set(Post::deleted_at, now).update().on(&tx).await?;
-        User::counters([author]).add(User::posts_count, -1).update().on(&tx).await?;
+        post.change().set(Post::body, None::<String>).set(Post::deleted_at, now).update(&tx).await?;
+        User::counters([author]).add(User::posts_count, -1).update(&tx).await?;
         if let Some(p) = parent {
-            Post::counters([p]).add(Post::replies_count, -1).update().on(&tx).await?;
+            Post::counters([p]).add(Post::replies_count, -1).update(&tx).await?;
         }
-        let removed = TimelineEntry::filter(TimelineEntry::post_id.eq(pid(1))).delete_all().on(&tx).await?;
+        let removed = TimelineEntry::filter(TimelineEntry::post_id.eq(pid(1))).delete_all(&tx).await?;
         Ok(json!({"hashtags_detached": detached, "timeline_removed": removed}))
     })
 }
@@ -598,18 +580,18 @@ pub async fn s36(db: &Db) -> Value {
 pub async fn s37(db: &Db) -> Value {
     in_tx!(db, tx => {
         let two = uid(2);
-        let posts_deleted = Post::filter(Post::author_id.eq(two)).count().on(&tx).await?;
-        let follows_deleted = Follow::filter(Follow::follower_id.eq(two) | Follow::followee_id.eq(two)).count().on(&tx).await?;
-        let likes_deleted = Like::filter(Like::user_id.eq(two)).count().on(&tx).await?;
+        let posts_deleted = Post::filter(Post::author_id.eq(two)).count(&tx).await?;
+        let follows_deleted = Follow::filter(Follow::follower_id.eq(two) | Follow::followee_id.eq(two)).count(&tx).await?;
+        let likes_deleted = Like::filter(Like::user_id.eq(two)).count(&tx).await?;
         User::filter(User::id.in_query(Follow::filter(Follow::follower_id.eq(two) & Follow::status.eq("accepted")).select(Follow::followee_id)))
             .change().set(User::followers_count, User::followers_count - 1).set(User::updated_at, User::updated_at)
-            .update_all().on(&tx).await?;
+            .update_all(&tx).await?;
         User::filter(User::id.in_query(Follow::filter(Follow::followee_id.eq(two) & Follow::status.eq("accepted")).select(Follow::follower_id)))
             .change().set(User::following_count, User::following_count - 1).set(User::updated_at, User::updated_at)
-            .update_all().on(&tx).await?;
+            .update_all(&tx).await?;
         Post::filter(Post::id.in_query(Like::filter(Like::user_id.eq(two)).select(Like::post_id)))
             .change().set(Post::likes_count, Post::likes_count - 1).set(Post::updated_at, Post::updated_at)
-            .update_all().on(&tx).await?;
+            .update_all(&tx).await?;
         // Replies and reposts by user 2 per parent/original: correlated self-counts (D929).
         let replies = correlate_alias::<Child, Post>()
             .filter(Child::col(Post::reply_to_id).eq(Post::id) & Child::col(Post::author_id).eq(two) & Child::col(Post::deleted_at).is_null())
@@ -621,14 +603,14 @@ pub async fn s37(db: &Db) -> Value {
             .set(Post::replies_count, Post::replies_count - cast::<i32, _>(coalesce(replies, 0i64)))
             .set(Post::reposts_count, Post::reposts_count - cast::<i32, _>(coalesce(reposts, 0i64)))
             .set(Post::updated_at, Post::updated_at)
-            .update_all().on(&tx).await?;
+            .update_all(&tx).await?;
         // Hashtag uses and the author counts below are correlated COUNTs (D947).
         let twos = || Post::filter(Post::author_id.eq(two)).select(Post::id);
         let uses = PostHashtag::query().correlate::<Hashtag>()
             .filter(PostHashtag::hashtag_id.eq(Hashtag::id) & PostHashtag::post_id.in_query(twos())).scalar(count());
         Hashtag::query().all_rows().change()
             .set(Hashtag::posts_count, Hashtag::posts_count - cast::<i32, _>(coalesce(uses, 0i64)))
-            .update_all().on(&tx).await?;
+            .update_all(&tx).await?;
         // Reposts by others of user 2's posts (not tombstoned) cost their authors a post.
         let others = PostChild::query().correlate::<User>().filter(
             PostChild::author_id.eq(User::id)
@@ -639,8 +621,8 @@ pub async fn s37(db: &Db) -> Value {
         User::query().all_rows().change()
             .set(User::posts_count, User::posts_count - cast::<i32, _>(coalesce(others, 0i64)))
             .set(User::updated_at, User::updated_at)
-            .update_all().on(&tx).await?;
-        User::filter(User::id.eq(two)).delete_all().on(&tx).await?;
+            .update_all(&tx).await?;
+        User::filter(User::id.eq(two)).delete_all(&tx).await?;
         Ok(json!({"posts_deleted": posts_deleted, "follows_deleted": follows_deleted, "likes_deleted": likes_deleted}))
     })
 }
@@ -650,7 +632,7 @@ pub async fn s38(db: &Db) -> Value {
     in_tx!(db, tx => {
         let top = Notification::filter(Notification::recipient_id.eq(uid(1)))
             .order(Notification::id.desc())
-            .first().on(&tx)
+            .first(&tx)
             .await?
             .map_or(0, |n| *n.id.get());
         let n = Notification::filter(
@@ -660,9 +642,9 @@ pub async fn s38(db: &Db) -> Value {
         )
         .change()
         .set(Notification::read_at, tx.now())
-        .update_all().on(&tx)
+        .update_all(&tx)
         .await?;
-        let left = Notification::filter(Notification::recipient_id.eq(uid(1)) & Notification::read_at.is_null()).count().on(&tx).await?;
+        let left = Notification::filter(Notification::recipient_id.eq(uid(1)) & Notification::read_at.is_null()).count(&tx).await?;
         Ok(json!({"updated": n, "unread_after": left}))
     })
 }
@@ -670,17 +652,17 @@ pub async fn s38(db: &Db) -> Value {
 /// 39 expire_mutes.
 pub async fn s39(db: &Db) -> Value {
     in_tx!(db, tx => {
-        let n = Mute::filter(Mute::expires_at.is_not_null() & Mute::expires_at.le(tx.now())).delete_all().on(&tx).await?;
+        let n = Mute::filter(Mute::expires_at.is_not_null() & Mute::expires_at.le(tx.now())).delete_all(&tx).await?;
         Ok(json!({"deleted": n}))
     })
 }
 
 type Counters = (i32, i32, i32, i32);
 
-async fn user_snapshot(_db: &Db) -> Vec<(i64, Counters)> {
+async fn user_snapshot(db: &Db) -> Vec<(i64, Counters)> {
     User::query()
         .order(User::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -693,10 +675,10 @@ async fn user_snapshot(_db: &Db) -> Vec<(i64, Counters)> {
         .collect()
 }
 
-async fn post_snapshot(_db: &Db) -> Vec<(i64, Counters)> {
+async fn post_snapshot(db: &Db) -> Vec<(i64, Counters)> {
     Post::query()
         .order(Post::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -729,7 +711,7 @@ pub async fn s40(db: &Db) -> Value {
             .set(User::following_count, cast::<i32, _>(coalesce(following, 0i64)))
             .set(User::posts_count, cast::<i32, _>(coalesce(posts, 0i64)))
             .set(User::updated_at, User::updated_at)
-            .update_all().on(&tx).await?;
+            .update_all(&tx).await?;
         // likes, replies and reposts: one UPDATE, each a correlated COUNT (D947). replies and
         // reposts read `posts` against itself, so the inner side goes through the `Child` alias (D928).
         let replies = correlate_alias::<Child, Post>()
@@ -744,7 +726,7 @@ pub async fn s40(db: &Db) -> Value {
             .set(Post::replies_count, cast::<i32, _>(coalesce(replies, 0i64)))
             .set(Post::reposts_count, cast::<i32, _>(coalesce(reposts, 0i64)))
             .set(Post::updated_at, Post::updated_at)
-            .update_all().on(&tx).await?;
+            .update_all(&tx).await?;
         Ok(json!(null))
     });
     let (u1, p1) = (user_snapshot(db).await, post_snapshot(db).await);
@@ -786,7 +768,7 @@ pub async fn s41(db: &Db) -> Value {
              (PARTITION BY user_id ORDER BY created_at DESC, post_id DESC) AS rn \
              FROM timeline_entries) AS ranked WHERE rn > 800)",
         )
-        .run().on(&tx)
+        .run(&tx)
         .await?;
         Ok(json!({"deleted": n}))
     })
@@ -795,7 +777,7 @@ pub async fn s41(db: &Db) -> Value {
 /// 42 timeline_backfill_insert_select.
 pub async fn s42(db: &Db) -> Value {
     in_tx!(db, tx => {
-        let cleared = TimelineEntry::filter(TimelineEntry::user_id.eq(uid(9))).delete_all().on(&tx).await?;
+        let cleared = TimelineEntry::filter(TimelineEntry::user_id.eq(uid(9))).delete_all(&tx).await?;
         let follows = Follow::query().correlate::<Post>().filter(
             Follow::follower_id.eq(uid(9)) & Follow::followee_id.eq(Post::author_id) & Follow::status.eq("accepted"),
         );
@@ -817,9 +799,9 @@ pub async fn s42(db: &Db) -> Value {
             .limit(800)
             .select((val(uid(9)), Post::id, Post::author_id, Post::created_at)),
         )
-        .run().on(&tx)
+        .run(&tx)
         .await?;
-        let inserted = TimelineEntry::filter(TimelineEntry::user_id.eq(uid(9))).count().on(&tx).await?;
+        let inserted = TimelineEntry::filter(TimelineEntry::user_id.eq(uid(9))).count(&tx).await?;
         Ok(json!({"cleared": cleared, "inserted": inserted}))
     })
 }
@@ -827,8 +809,7 @@ pub async fn s42(db: &Db) -> Value {
 /// Edit one post inside the 24h window and reconcile hashtags and mentions.
 async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Result<Value, Fail> {
     let p = Post::filter(Post::id.eq(pid(post)))
-        .first()
-        .on(e)
+        .first(e)
         .await?
         .ok_or("not_found")?;
     if p.created_at < e.now() - chrono::Duration::hours(24) {
@@ -839,28 +820,24 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         .set(Post::body, Some(body.to_string()))
         .set(Post::edited_at, Some(e.now()))
         .set(Post::updated_at, e.now())
-        .update_all()
-        .on(e)
+        .update_all(e)
         .await?;
     let (tags, names) = crate::r#gen::parse(body);
     let mut old_tags: Vec<Hashtag> = Hashtag::filter(Hashtag::id.in_query(
         PostHashtag::filter(PostHashtag::post_id.eq(p.id)).select(PostHashtag::hashtag_id),
     ))
     .order(Hashtag::name)
-    .all()
-    .on(e)
+    .all(e)
     .await?;
     old_tags.sort_by(|a, b| a.name.cmp(&b.name));
     for h in &old_tags {
         if !tags.contains(&h.name) {
             Hashtag::counters([h.id])
                 .add(Hashtag::posts_count, -1)
-                .update()
-                .on(e)
+                .update(e)
                 .await?;
             PostHashtag::filter(PostHashtag::post_id.eq(p.id) & PostHashtag::hashtag_id.eq(h.id))
-                .delete_all()
-                .on(e)
+                .delete_all(e)
                 .await?;
         }
     }
@@ -872,15 +849,13 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         PostHashtag::new()
             .set(PostHashtag::post_id, p.id)
             .set(PostHashtag::hashtag_id, hid)
-            .insert()
-            .on(e)
+            .insert(e)
             .await?;
     }
     let mut keep = Vec::new();
     for n in &names {
         if let Some(u) = User::filter(lower(User::username).eq(n.clone()))
-            .first()
-            .on(e)
+            .first(e)
             .await?
             && u.id != p.author_id
         {
@@ -889,14 +864,12 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
     }
     let old: Vec<Id<User>> = Mention::filter(Mention::post_id.eq(p.id))
         .select(Mention::user_id)
-        .all()
-        .on(e)
+        .all(e)
         .await?;
     for u in &old {
         if !keep.contains(u) {
             Mention::filter(Mention::post_id.eq(p.id) & Mention::user_id.eq(*u))
-                .delete_all()
-                .on(e)
+                .delete_all(e)
                 .await?;
         }
     }
@@ -907,16 +880,14 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         Mention::new()
             .set(Mention::post_id, p.id)
             .set(Mention::user_id, *u)
-            .insert()
-            .on(e)
+            .insert(e)
             .await?;
         notify(e, *u.get(), editor, "mention", Some(post)).await?;
     }
     let mut ms: Vec<String> = User::filter(
         User::id.in_query(Mention::filter(Mention::post_id.eq(p.id)).select(Mention::user_id)),
     )
-    .all()
-    .on(e)
+    .all(e)
     .await?
     .into_iter()
     .map(|u| u.username)
@@ -936,9 +907,9 @@ pub async fn s43(db: &Db) -> Value {
 /// 44 suspend_user.
 pub async fn s44(db: &Db) -> Value {
     in_tx!(db, tx => {
-        User::filter(User::id.eq(uid(4))).change().set(User::suspended_at, Some(tx.now())).set(User::updated_at, tx.now()).update_all().on(&tx).await?;
+        User::filter(User::id.eq(uid(4))).change().set(User::suspended_at, Some(tx.now())).set(User::updated_at, tx.now()).update_all(&tx).await?;
         let n = TimelineEntry::filter(TimelineEntry::author_id.eq(uid(4)) & TimelineEntry::user_id.ne(uid(4)))
-            .delete_all().on(&tx)
+            .delete_all(&tx)
             .await?;
         Ok(json!({"timeline_removed": n}))
     })

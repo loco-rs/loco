@@ -331,7 +331,7 @@ async fn i17(_: &Db) -> Value {
     json!({"full": m.full_messages_in(Post::comments, &t), "each": each})
 }
 
-async fn i18(_db: &Db) -> Value {
+async fn i18(db: &Db) -> Value {
     let invalid = || {
         Post::new()
             .set(Post::title, "")
@@ -344,7 +344,7 @@ async fn i18(_db: &Db) -> Value {
     };
     let default = Messages::new();
     let custom = Messages::new().record_invalid("Not saved: %{errors}");
-    json!({"default": text(&default, invalid().create().await),
-        "errors_scope": text(&default, invalid().create().await),
-        "activerecord_scope": text(&custom, invalid().create().await)})
+    json!({"default": text(&default, invalid().create(db).await),
+        "errors_scope": text(&default, invalid().create(db).await),
+        "activerecord_scope": text(&custom, invalid().create(db).await)})
 }

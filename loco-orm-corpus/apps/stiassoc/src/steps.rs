@@ -26,52 +26,62 @@ fn kind_of(a: &Animal) -> Value {
     json!(a.kind.map(|k| format!("{k:?}")))
 }
 
-async fn animal_rows(_db: &Db) -> Value {
+async fn animal_rows(db: &Db) -> Value {
     let rows = loco_orm::raw::query::<(i64, Option<String>, String, Option<i64>)>(
         "SELECT id, kind, name, keeper_id FROM animals ORDER BY id",
     )
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!(rows)
 }
 
-async fn toy_rows(_db: &Db) -> Value {
+async fn toy_rows(db: &Db) -> Value {
     let rows = loco_orm::raw::query::<(i64, String, String, i64)>(
         "SELECT id, name, owner_type, owner_id FROM toys ORDER BY id",
     )
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!(rows)
 }
 
-async fn s01(_db: &Db) -> Value {
-    let k = Keeper::find(Id::new(1)).await.unwrap();
+async fn s01(db: &Db) -> Value {
+    let k = Keeper::find(Id::new(1), db).await.unwrap();
     let animals = k
         .related(Keeper::animals)
         .order(Animal::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let dogs = k.related(Keeper::dogs).order(Dog::id).all().await.unwrap();
-    let cats = k.related(Keeper::cats).order(Cat::id).all().await.unwrap();
+    let dogs = k
+        .related(Keeper::dogs)
+        .order(Dog::id)
+        .all(db)
+        .await
+        .unwrap();
+    let cats = k
+        .related(Keeper::cats)
+        .order(Cat::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "animals": animals.iter().map(|a| a.id.into_inner()).collect::<Vec<_>>(),
         "dogs": dogs.iter().map(|a| a.id.into_inner()).collect::<Vec<_>>(),
         "cats": cats.iter().map(|a| a.id.into_inner()).collect::<Vec<_>>(),
-        "toys": Toy::query().count().await.unwrap(),
+        "toys": Toy::query().count(db).await.unwrap(),
     })
 }
 
 /// S02 preload across subclasses: `Keeper.includes(:animals, :dogs, :cats)`, each animal as its subclass.
-async fn s02(_db: &Db) -> Value {
+async fn s02(db: &Db) -> Value {
     let keepers = Keeper::query()
         .includes(Keeper::animals)
         .includes(Keeper::dogs)
         .includes(Keeper::cats)
         .order(Keeper::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(keepers
@@ -88,18 +98,18 @@ async fn s02(_db: &Db) -> Value {
 /// S03 a polymorphic reference to the STI base: the owner type column holds the base class name.
 async fn s03(db: &Db) -> Value {
     let before = toy_rows(db).await;
-    let toys = Toy::query().order(Toy::id).all().await.unwrap();
+    let toys = Toy::query().order(Toy::id).all(db).await.unwrap();
     let made = Toy::new()
         .set(Toy::name, "new")
         .set(Toy::owner, Id::<Animal>::new(2))
-        .create()
+        .create(db)
         .await
         .unwrap();
-    let rex = Animal::find(Id::new(1)).await.unwrap();
+    let rex = Animal::find(Id::new(1), db).await.unwrap();
     let own: Vec<i64> = rex
         .related(Animal::toys)
         .order(Toy::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .iter()
@@ -109,71 +119,71 @@ async fn s03(db: &Db) -> Value {
 }
 
 /// S04 has_many through an STI model: `keeper.bones` through `dogs`.
-async fn s04(_db: &Db) -> Value {
-    let k1 = Keeper::find(Id::new(1)).await.unwrap();
-    let k2 = Keeper::find(Id::new(2)).await.unwrap();
-    let k3 = Keeper::find(Id::new(3)).await.unwrap();
+async fn s04(db: &Db) -> Value {
+    let k1 = Keeper::find(Id::new(1), db).await.unwrap();
+    let k2 = Keeper::find(Id::new(2), db).await.unwrap();
+    let k3 = Keeper::find(Id::new(3), db).await.unwrap();
     let ids =
         |rows: Vec<crate::schema::Bone>| rows.iter().map(|b| b.id.into_inner()).collect::<Vec<_>>();
     let loaded = Keeper::query()
         .includes(Keeper::bones)
         .order(Keeper::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
-        "k1": ids(k1.related_through(Keeper::bones).order(crate::schema::Bone::id).all().await.unwrap()),
-        "k2": ids(k2.related_through(Keeper::bones).order(crate::schema::Bone::id).all().await.unwrap()),
-        "k3": ids(k3.related_through(Keeper::bones).order(crate::schema::Bone::id).all().await.unwrap()),
+        "k1": ids(k1.related_through(Keeper::bones).order(crate::schema::Bone::id).all(db).await.unwrap()),
+        "k2": ids(k2.related_through(Keeper::bones).order(crate::schema::Bone::id).all(db).await.unwrap()),
+        "k3": ids(k3.related_through(Keeper::bones).order(crate::schema::Bone::id).all(db).await.unwrap()),
         "preloaded": loaded.iter().map(|k| json!([k.id.into_inner(), k.bones().iter().map(|b| b.id.into_inner()).collect::<Vec<_>>()])).collect::<Vec<_>>(),
     })
 }
 
 /// S05 writes through the associations: the discriminator and the key are set by the association.
 async fn s05(db: &Db) -> Value {
-    let k3 = Keeper::find(Id::new(3)).await.unwrap();
+    let k3 = Keeper::find(Id::new(3), db).await.unwrap();
     k3.assoc(Keeper::dogs)
-        .create(Dog::new().set(Dog::name, "new dog"))
+        .create(Dog::new().set(Dog::name, "new dog"), db)
         .await
         .unwrap();
     k3.assoc(Keeper::cats)
-        .create(Cat::new().set(Cat::name, "new cat"))
+        .create(Cat::new().set(Cat::name, "new cat"), db)
         .await
         .unwrap();
     k3.assoc(Keeper::animals)
-        .create(Animal::new().set(Animal::name, "new base"))
+        .create(Animal::new().set(Animal::name, "new base"), db)
         .await
         .unwrap();
     json!({
         "rows": animal_rows(db).await,
-        "dogs": k3.related(Keeper::dogs).count().await.unwrap(),
-        "cats": k3.related(Keeper::cats).count().await.unwrap(),
-        "animals": k3.related(Keeper::animals).count().await.unwrap(),
+        "dogs": k3.related(Keeper::dogs).count(db).await.unwrap(),
+        "cats": k3.related(Keeper::cats).count(db).await.unwrap(),
+        "animals": k3.related(Keeper::animals).count(db).await.unwrap(),
     })
 }
 
 /// S06 joins across STI links: only the links' own kinds are joined.
-async fn s06(_db: &Db) -> Value {
-    let with_dogs = Keeper::query().joins(Keeper::dogs).count().await.unwrap();
-    let with_cats = Keeper::query().joins(Keeper::cats).count().await.unwrap();
+async fn s06(db: &Db) -> Value {
+    let with_dogs = Keeper::query().joins(Keeper::dogs).count(db).await.unwrap();
+    let with_cats = Keeper::query().joins(Keeper::cats).count(db).await.unwrap();
     let with_animals = Keeper::query()
         .joins(Keeper::animals)
-        .count()
+        .count(db)
         .await
         .unwrap();
-    let dogs = Dog::query().count().await.unwrap();
-    let cats = Cat::query().count().await.unwrap();
-    let all = Animal::query().count().await.unwrap();
+    let dogs = Dog::query().count(db).await.unwrap();
+    let cats = Cat::query().count(db).await.unwrap();
+    let all = Animal::query().count(db).await.unwrap();
     json!({"join_dogs": with_dogs, "join_cats": with_cats, "join_animals": with_animals,
            "dogs": dogs, "cats": cats, "animals": all})
 }
 
 /// S07 the polymorphic owner preloaded as its subclass, and a subclass reading the base's toys.
-async fn s07(_db: &Db) -> Value {
+async fn s07(db: &Db) -> Value {
     let toys = Toy::query()
         .includes(Toy::owner)
         .order(Toy::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let owners: Vec<Value> = toys
@@ -184,12 +194,12 @@ async fn s07(_db: &Db) -> Value {
             }
         })
         .collect();
-    let rex = Dog::find(Id::new(1)).await.unwrap();
-    let pip = Dog::find(Id::new(2)).await.unwrap();
+    let rex = Dog::find(Id::new(1), db).await.unwrap();
+    let pip = Dog::find(Id::new(2), db).await.unwrap();
     let ids = |rows: Vec<Toy>| rows.iter().map(|t| t.id.into_inner()).collect::<Vec<_>>();
     json!({
         "owners": owners,
-        "rex": ids(rex.related(Dog::toys).order(Toy::id).all().await.unwrap()),
-        "pip": ids(pip.related(Dog::toys).order(Toy::id).all().await.unwrap()),
+        "rex": ids(rex.related(Dog::toys).order(Toy::id).all(db).await.unwrap()),
+        "pip": ids(pip.related(Dog::toys).order(Toy::id).all(db).await.unwrap()),
     })
 }

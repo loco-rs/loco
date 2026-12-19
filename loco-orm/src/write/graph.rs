@@ -973,6 +973,9 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
 impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// Whether the record and what is attached pass their rules (Rails `valid?`); rules that
     /// need a query (`unique`) run when the records are written.
+    ///
+    /// # Errors
+    /// The failures, the associated ones filed under their relation.
     pub fn validate(&self) -> Result<(), ValidationErrors> {
         self.check(true)
     }
@@ -1222,6 +1225,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// then the records built and not saved, which a load never drops. An owner that is not saved
     /// reads nothing, and a `belongs_to` with a parent attached is already loaded: neither sends a
     /// statement.
+    ///
+    /// # Errors
+    /// The failure of the read.
     pub async fn load_target<R, E>(
         &self,
         relation: R,
@@ -1351,19 +1357,6 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         if let Some(db) = cur.__as_db() {
             return self.__in_save_saved(db).await;
         }
-        // An open transaction: its own (lazy) savepoint block, so a save that writes nothing
-        // sends nothing (Rails `assert_no_queries { ship.save! }`).
-        match cur.__tx_ref() {
-            Some(crate::exec::TxRef::Tx(tx)) => {
-                cur.__dirty_cache();
-                return self.__in_save_saved(tx).await;
-            }
-            Some(crate::exec::TxRef::Savepoint(sp)) => {
-                cur.__dirty_cache();
-                return self.__in_save_saved(sp).await;
-            }
-            None => {}
-        }
         if let Some(sp) = cur.__savepoint().await? {
             let saved = self.__in_save_saved(&sp).await;
             if saved.is_ok() {
@@ -1401,6 +1394,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// [`save`](Self::save), and the result also says what the write changed
     /// (Rails `saved_change_to_name` after `car.save`).
+    ///
+    /// # Errors
+    /// As [`save`](Self::save).
     pub fn save_saved(
         self,
     ) -> Run<

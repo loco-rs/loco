@@ -1,6 +1,7 @@
 //! SQLite through sqlx.
 
 use std::str::FromStr;
+use std::time::Duration;
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
 use sqlx::Row as _;
@@ -237,21 +238,62 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         })
     };
     // Every connection to `:memory:` is its own database: keep exactly one and never retire it.
-    let mut settings = super::slots::Settings::for_config(config);
-    if in_memory {
-        settings = super::slots::Settings {
+    let settings = if in_memory {
+        super::slots::Settings {
             max: Some(1),
             min: 1,
+            checkout_timeout: config.acquire_timeout,
             idle_timeout: None,
             max_age: None,
             keepalive: None,
             max_jitter: 0.0,
-            ..settings
-        };
-    }
-    // The first checkout opens the file now, so an unreadable one fails here.
+            always_verify: config.test_before_acquire,
+            automatic_reconnect: true,
+        }
+    } else {
+        super::slots::Settings {
+            max: (!config.unlimited).then_some(config.max_connections as usize),
+            min: config.min_connections as usize,
+            checkout_timeout: config.acquire_timeout,
+            idle_timeout: config.idle_timeout,
+            max_age: config.max_lifetime,
+            keepalive: config.keepalive,
+            max_jitter: config.max_age_jitter,
+            always_verify: config.test_before_acquire,
+            automatic_reconnect: true,
+        }
+    };
+    let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
     let started = std::time::Instant::now();
-    let pool = super::slots::SlotPool::open(settings, connect, config, in_memory, started).await?;
+    // The first connection opens now, so a bad URL or an unreadable file fails here.
+    // A pool of size zero has nothing to open.
+    if config.max_connections > 0 {
+        match pool
+            .checkout_within(config.acquire_timeout.max(Duration::from_secs(5)))
+            .await
+        {
+            Ok(mut first) => {
+                if config.lazy && !in_memory {
+                    first.discard();
+                }
+            }
+            Err(e) => {
+                return Err(super::with_wait(
+                    e,
+                    config.acquire_timeout,
+                    started.elapsed(),
+                ));
+            }
+        }
+    }
+    if config.lazy {
+        pool.set_activated(false);
+    } else {
+        // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
+        pool.set_activated(true);
+        pool.prepopulate().await.ok();
+    }
+    pool.start_reaper(config);
     // The first checkout above created the file: read connections can open it now.
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);
@@ -361,17 +403,13 @@ type LimitMemo = std::sync::Mutex<
     )>,
 >;
 
-/// A pool's mark (`SlotPool::marks`): a statement touched connection-local state (TEMP objects,
-/// ATTACH/DETACH). A read connection of its own cannot see that state, so from then on every read of
-/// that pool stays on sqlx. Never cleared: the cheap, conservative choice. Other pools are untouched.
-const SESSION_STATE: u8 = 1;
-/// A pool's mark: a read asked for state of the writing connection (`last_insert_rowid()`).
-const CONNECTION_STATE: u8 = 2;
+/// Set once any statement touches connection-local state (TEMP objects, ATTACH/DETACH). A read
+/// connection of its own cannot see that state, so from then on every read stays on sqlx. It is
+/// process-wide and never cleared: the cheap, conservative choice.
+static SESSION_STATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Mark `marks` (the pool the statement runs on) when `sql` makes connection-local state.
-pub(super) fn note_session_state(marks: &std::sync::atomic::AtomicU8, sql: &str) {
-    use std::sync::atomic::Ordering::Relaxed;
-    if marks.load(Relaxed) & SESSION_STATE != 0 || super::is_read(sql) {
+fn note_session_state(sql: &str) {
+    if SESSION_STATE.load(std::sync::atomic::Ordering::Relaxed) || super::is_read(sql) {
         return;
     }
     let lower = sql.to_ascii_lowercase();
@@ -379,18 +417,12 @@ pub(super) fn note_session_state(marks: &std::sync::atomic::AtomicU8, sql: &str)
         .iter()
         .any(|k| lower.contains(k))
     {
-        marks.fetch_or(SESSION_STATE, Relaxed);
-    }
-}
-
-/// [`note_session_state`] on the pool of a transaction's connection.
-pub(super) fn note_tx_state(tx: &super::opentx::SqliteTx, sql: &str) {
-    if let Some(marks) = tx.marks() {
-        note_session_state(marks, sql);
+        SESSION_STATE.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
 fn prepare(mut statement: Statement) -> Result<Query> {
+    note_session_state(statement.sql.as_str());
     let text = match inline_limit(&mut statement) {
         Some(text) => std::sync::Arc::<str>::from(text),
         None => statement.sql.shared(),
@@ -1464,6 +1496,9 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<Param<'a>>> {
     Some(out)
 }
 
+/// Set once a read asks for state of the writing connection (`last_insert_rowid()`).
+static CONNECTION_STATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// A plain INSERT / UPDATE / DELETE (not DDL, PRAGMA, ATTACH, transaction control).
 fn is_plain_write(sql: &str) -> bool {
     let head = sql.trim_start().as_bytes();
@@ -1503,8 +1538,7 @@ impl Handle {
         } else {
             return None;
         };
-        let marks = self.slots.marks();
-        if marks.load(Relaxed) & (SESSION_STATE | CONNECTION_STATE) != 0 {
+        if SESSION_STATE.load(Relaxed) || CONNECTION_STATE.load(Relaxed) {
             return None;
         }
         // Statements ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
@@ -1527,10 +1561,10 @@ impl Handle {
         let seen = conn.take_seen();
         pool.give_back(conn);
         if seen & SEEN_CONNECTION != 0 {
-            marks.fetch_or(CONNECTION_STATE, Relaxed);
+            CONNECTION_STATE.store(true, Relaxed);
         }
         if seen & SEEN_SESSION != 0 {
-            marks.fetch_or(SESSION_STATE, Relaxed);
+            SESSION_STATE.store(true, Relaxed);
         }
         result.ok().map(Arc::new)
     }

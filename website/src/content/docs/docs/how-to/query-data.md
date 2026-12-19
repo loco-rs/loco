@@ -24,17 +24,15 @@ For tenant-owned data, enable the `multi-tenancy` feature, declare `TenantModel`
 ## 2. Build a simple filter
 
 ```rust
-let user = User::find_by(User::email.eq("user1@example.com")).on(&db).await?;
+let user = User::find_by(User::email.eq("user1@example.com"), &db).await?;
 ```
-
-The samples on this page run outside a request, so they name the database with `.on(&db)`. In a handler, a worker or a task, leave `.on(..)` out: the statement runs on the database in scope (see [how a query finds its database](/docs/explanation/finding-the-database)).
 
 `find_by` returns `Option<User>`: not finding a row is an ordinary outcome. Add `.required()` to turn `None` into a not-found error (a 404 in a handler). This is the pattern the starter app's `users` model uses for all of its lookups, e.g. `User::find_by_email` in `src/models/users.rs`:
 
 ```rust
 impl User {
     pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::email.eq(email)).on(db).await
+        Self::find_by(Self::email.eq(email), db).await
     }
 }
 ```
@@ -47,8 +45,7 @@ Conditions combine with Rust's own operators — `&` (AND), `|` (OR), `!` (NOT) 
 let published = Post::filter(Post::title.contains("loco") | Post::title.contains("Loco"))
     .filter(Post::views.gt(10))
     .filter(Post::published_at.is_not_null())
-    .all()
-    .on(&db)
+    .all(&db)
     .await?;
 ```
 
@@ -59,8 +56,7 @@ Available operators (see the [reference](/docs/reference/query-pagination#operat
 ```rust
 let pattern = format!("%{}%", orm::sanitize_like(term, '!'));
 let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape('!')))
-    .all()
-    .on(&db)
+    .all(&db)
     .await?;
 ```
 
@@ -70,8 +66,7 @@ let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape
 let posts = Post::query()
     .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
     .filter(params.min_views.map(|v| Post::views.ge(v)))
-    .all()
-    .on(&db)
+    .all(&db)
     .await?;
 ```
 
@@ -88,7 +83,7 @@ let cond = Post::created_at.ge(from) & Post::created_at.lt(to);
 // from <= created_at <= to (BETWEEN, inclusive on both ends)
 let cond = Post::created_at.between(from, to);
 
-let posts = Post::filter(cond).all().on(&db).await?;
+let posts = Post::filter(cond).all(&db).await?;
 ```
 
 <div class="infobox">
@@ -103,8 +98,7 @@ Pick the bounds explicitly: <code>between</code> is inclusive at both ends, so f
 let recent = Post::filter(cond)
     .order(Post::created_at.desc())
     .order(Post::id.desc())
-    .all()
-    .on(&db)
+    .all(&db)
     .await?;
 ```
 
@@ -124,78 +118,8 @@ let order = match direction {
     SortDirection::Asc => Post::created_at.asc(),
     SortDirection::Desc => Post::created_at.desc(),
 };
-let posts = Post::query().order(order).all().on(&db).await?;
+let posts = Post::query().order(order).all(&db).await?;
 ```
-
-## 6. Name a query with a scope
-
-A filter you use in more than one place belongs on the model. Mark it `#[scope]` in a `#[scopes]` impl block; it takes the query so far and returns the refined query, and chains like any other method:
-
-```rust
-#[scopes(crate = loco_rs::orm)]
-impl Post {
-    #[scope]
-    pub fn published(q: ModelQuery<Post>) -> ModelQuery<Post> {
-        q.filter(Post::status.eq(PostStatus::Published))
-    }
-
-    #[scope]
-    pub fn newest(q: ModelQuery<Post>) -> ModelQuery<Post> {
-        q.order(Post::created_at.desc())
-    }
-}
-```
-
-```rust
-use crate::models::posts::PostScopes; // brings the chaining methods into scope
-
-let latest = Post::published().newest().limit(5).all().on(&db).await?;
-let mine = Post::filter(Post::user_id.eq(user.id))
-    .published()
-    .count()
-    .on(&db)
-    .await?;
-```
-
-<div class="infobox">
-Write <code>ModelQuery&lt;Post&gt;</code>, not <code>Query&lt;Post&gt;</code>: inside an app, <code>Query</code> from the prelude is axum's request extractor. A scope can also take arguments after the query. A <em>default</em> scope (applied to every query of the model) is covered in <code>loco-orm/docs/guide/querying.md</code> §15 and §50.
-</div>
-
-## 7. Walk a large table in batches
-
-`all` loads every matching row into memory. To process a whole table, walk it in primary-key order a slice at a time. `find_each` calls your closure per record; `find_in_batches` per slice:
-
-```rust
-let rows = Post::query()
-    .batch_size(500)
-    .find_each(async |post: Post| {
-        reindex(&post).await?; // your own function
-        Ok(())
-    })
-    .on(&db)
-    .await?;
-
-Post::query()
-    .batch_size(500)
-    .find_in_batches(async |posts: Vec<Post>| {
-        println!("got {} posts", posts.len());
-        Ok(())
-    })
-    .on(&db)
-    .await?;
-```
-
-`find_each` returns the number of rows it visited, and a closure error stops the walk. The default slice is 1000 rows. To change rows in slices instead of loading them, use `in_batches`, which hands you slices as relations you can update or delete:
-
-```rust
-let archived = Post::filter(Post::status.eq(PostStatus::Draft))
-    .in_batches()
-    .update_all(|c| c.set(Post::status, PostStatus::Archived))
-    .on(&db)
-    .await?;
-```
-
-Start-and-finish bounds, reverse order and batches over a composite key are in `loco-orm/docs/guide/querying.md` §2.2 and §65. For paging a result for a client, see [Paginate results](/docs/how-to/paginate).
 
 ## Result
 
@@ -204,6 +128,4 @@ You have a typed `Cond<Post>` built from readable method calls and operators, ch
 ## Next
 
 - [Paginate results](/docs/how-to/paginate) using the query you just built.
-- [Relate models](/docs/how-to/model-associations) to query across `has_many` and `belongs_to`.
-- The rest of the query surface (grouping, aggregates, subqueries, raw SQL) is in `loco-orm/docs/guide/querying.md`.
 - [Query DSL & pagination reference](/docs/reference/query-pagination) for every operator's exact SQL output.

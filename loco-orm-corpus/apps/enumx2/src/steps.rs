@@ -33,17 +33,17 @@ fn s(v: &Option<impl EnumLabels>) -> String {
     v.as_ref().map_or(String::new(), |e| e.label().to_owned())
 }
 
-async fn titles(_db: &Db, q: Query<Post>) -> Value {
-    json!(q.order(Post::id).select(Post::title).all().await.unwrap())
+async fn titles(db: &Db, q: Query<Post>) -> Value {
+    json!(q.order(Post::id).select(Post::title).all(db).await.unwrap())
 }
 
-async fn by_id(_db: &Db, id: i64) -> Post {
-    Post::find(Id::new(id)).await.unwrap()
+async fn by_id(db: &Db, id: i64) -> Post {
+    Post::find(Id::new(id), db).await.unwrap()
 }
 
-async fn rows4(_db: &Db, sql: &str) -> Vec<(String, Option<i64>, Option<String>, Option<String>)> {
+async fn rows4(db: &Db, sql: &str) -> Vec<(String, Option<i64>, Option<String>, Option<String>)> {
     raw::query::<(String, Option<i64>, Option<String>, Option<String>)>(sql)
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
@@ -99,7 +99,7 @@ async fn x02(db: &Db) -> Value {
         .change()
         .set(Post::state, Some(State::Archived))
         .set(Post::mood, Some(Mood::Calm))
-        .update_saved()
+        .update_saved(db)
         .await
         .unwrap();
     let l1 = take_history();
@@ -140,11 +140,11 @@ async fn x03(db: &Db) -> Value {
 }
 
 /// X04 in_order_of over an enum column keeps the rows named, in the order named.
-async fn x04(_db: &Db) -> Value {
+async fn x04(db: &Db) -> Value {
     let two = Post::query()
         .in_order_of(Post::state, [Some(State::Archived), Some(State::Draft)])
         .select(Post::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let three = Post::query()
@@ -159,24 +159,25 @@ async fn x04(_db: &Db) -> Value {
         .filter(Post::state.is_not_null())
         .order(Post::id)
         .select(Post::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let kind = Post::query()
         .in_order_of(Post::kind, [Some(Kind::Note), Some(Kind::Article)])
         .select(Post::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"two": two, "three": three, "kind": kind})
 }
 
 /// X05 find_or_create_by and create_with take labels.
-async fn x05(_db: &Db) -> Value {
+async fn x05(db: &Db) -> Value {
     let (a, ca) = Post::query()
         .find_or_create_by(
             Post::title.eq("alpha") & Post::state.eq(State::Archived),
             Post::new(),
+            db,
         )
         .await
         .unwrap();
@@ -184,6 +185,7 @@ async fn x05(_db: &Db) -> Value {
         .find_or_create_by(
             Post::title.eq("fresh1") & Post::state.eq(State::Published),
             Post::new(),
+            db,
         )
         .await
         .unwrap();
@@ -193,13 +195,14 @@ async fn x05(_db: &Db) -> Value {
                 .set(Post::kind, Some(Kind::Memo))
                 .set(Post::state, Some(State::Archived)),
         )
-        .find_or_create_by(Post::title.eq("fresh2"), Post::new())
+        .find_or_create_by(Post::title.eq("fresh2"), Post::new(), db)
         .await
         .unwrap();
     let (d, cd) = Post::query()
         .find_or_create_by(
             Post::title.eq("fresh1") & Post::state.eq(State::Published),
             Post::new(),
+            db,
         )
         .await
         .unwrap();
@@ -235,7 +238,7 @@ async fn x07(db: &Db) -> Value {
             .set(Post::kind, Some(Kind::Note))
             .set(Post::mood, Some(Mood::Sad)),
     ])
-    .run()
+    .run(db)
     .await
     .unwrap();
     Post::upsert_all([Post::new()
@@ -246,7 +249,7 @@ async fn x07(db: &Db) -> Value {
         .set(Post::mood, Some(Mood::Happy))])
     .on_conflict(Post::id)
     .update((Post::title, Post::state, Post::kind, Post::mood))
-    .run()
+    .run(db)
     .await
     .unwrap();
     let rows = rows4(
@@ -275,11 +278,11 @@ async fn x08(_db: &Db) -> Value {
 }
 
 /// X09 grouping, having and ordering by an enum column.
-async fn x09(_db: &Db) -> Value {
+async fn x09(db: &Db) -> Value {
     let grouped: Vec<(Option<State>, i64)> = Post::query()
         .group(Post::state)
         .select((Post::state, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let to_map = |v: Vec<(Option<State>, i64)>| {
@@ -293,13 +296,13 @@ async fn x09(_db: &Db) -> Value {
         .group(Post::state)
         .having(count().gt(1))
         .select((Post::state, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let kinds: Vec<(Option<Kind>, i64)> = Post::query()
         .group(Post::kind)
         .select((Post::kind, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut kinds: Vec<(String, i64)> = kinds.into_iter().map(|(k, n)| (s(&k), n)).collect();
@@ -307,7 +310,7 @@ async fn x09(_db: &Db) -> Value {
     let ordered = Post::filter(Post::state.is_not_null())
         .order((Post::state, Post::id))
         .select(Post::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"grouped": to_map(grouped), "having": to_map(having),
@@ -316,18 +319,22 @@ async fn x09(_db: &Db) -> Value {
 }
 
 /// X10 an explicit nil is stored as NULL, the default only fills what was not given.
-async fn x10(_db: &Db) -> Value {
-    let a = Post::new().set(Post::title, "x10a").create().await.unwrap();
+async fn x10(db: &Db) -> Value {
+    let a = Post::new()
+        .set(Post::title, "x10a")
+        .create(db)
+        .await
+        .unwrap();
     let b = Post::new()
         .set(Post::title, "x10b")
         .set(Post::state, None::<State>)
-        .create()
+        .create(db)
         .await
         .unwrap();
     let stored = raw::query::<(String, Option<i64>)>(
         "select title, state from posts where title like 'x10%' order by title",
     )
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({"a": lab(&a.state), "b": lab(&b.state), "c": Value::Null,
@@ -335,21 +342,21 @@ async fn x10(_db: &Db) -> Value {
 }
 
 /// X11 finders and counts by label.
-async fn x11(_db: &Db) -> Value {
+async fn x11(db: &Db) -> Value {
     let find_by = Post::filter(Post::state.eq(State::Published))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .map(|p| p.title);
     json!({
         "find_by": find_by,
-        "exists": [Post::filter(Post::state.eq(State::Archived)).exists().await.unwrap(), true],
+        "exists": [Post::filter(Post::state.eq(State::Archived)).exists(db).await.unwrap(), true],
         "count": [
-            Post::filter(Post::state.eq(State::Published)).count().await.unwrap(),
-            Post::filter(Post::state.is_not_null()).count().await.unwrap(),
-            Post::filter(Post::state.is_null()).count().await.unwrap(),
+            Post::filter(Post::state.eq(State::Published)).count(db).await.unwrap(),
+            Post::filter(Post::state.is_not_null()).count(db).await.unwrap(),
+            Post::filter(Post::state.is_null()).count(db).await.unwrap(),
         ],
-        "ids": Post::filter(Post::state.eq(State::Published)).order(Post::id).ids().await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
+        "ids": Post::filter(Post::state.eq(State::Published)).order(Post::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
         "first_or_init": "archived",
     })
 }
@@ -361,18 +368,18 @@ async fn x12(db: &Db) -> Value {
     let p = p
         .change()
         .set(Post::state, Some(State::Published))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let p = p
         .change()
         .set(Post::state, Some(State::Published))
-        .update()
+        .update(db)
         .await
         .unwrap();
     p.change()
         .set(Post::mood, Some(Mood::Happy))
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"log": take_history()})
@@ -385,7 +392,7 @@ async fn x13(db: &Db) -> Value {
     Post::filter(Post::id.eq(p.id))
         .change()
         .set(Post::state, Some(State::Archived))
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let l1 = take_history();
@@ -393,25 +400,25 @@ async fn x13(db: &Db) -> Value {
     p.change()
         .set(Post::state, Some(State::Draft))
         .skip_validation()
-        .update()
+        .update(db)
         .await
         .unwrap();
     let l2 = take_history();
     Post::filter(Post::id.eq(Id::<Post>::new(4)))
         .change()
         .set(Post::state, State::from_int(2))
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     json!({"columns": l1, "attribute": l2, "now": lab(&by_id(db, 4).await.state)})
 }
 
 /// X14 distinct and pluck of two enum columns.
-async fn x14(_db: &Db) -> Value {
+async fn x14(db: &Db) -> Value {
     let pairs: Vec<(Option<State>, Option<Kind>)> = Post::query()
         .distinct()
         .select((Post::state, Post::kind))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut pairs: Vec<(i64, String, String)> = pairs
@@ -422,7 +429,7 @@ async fn x14(_db: &Db) -> Value {
     let moods: Vec<Option<Mood>> = Post::query()
         .distinct()
         .select(Post::mood)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut moods: Vec<String> = moods.iter().map(s).collect();
@@ -431,13 +438,13 @@ async fn x14(_db: &Db) -> Value {
     let _ = max;
     let mx = Post::query()
         .select(loco_orm::expr::max(Post::state))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .flatten();
     let mn = Post::query()
         .select(loco_orm::expr::min(Post::state))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .flatten();
@@ -446,12 +453,12 @@ async fn x14(_db: &Db) -> Value {
 }
 
 /// X15 a scope builds with its label, a negative scope does not.
-async fn x15(_db: &Db) -> Value {
+async fn x15(db: &Db) -> Value {
     let published = || Post::filter(Post::state.eq(State::Published));
     let a = published().build(Post::new());
     let b = Post::filter(Post::state.ne(State::Published)).build(Post::new());
     let c = published()
-        .create(Post::new().set(Post::title, "x15"))
+        .create(Post::new().set(Post::title, "x15"), db)
         .await
         .unwrap();
     let d = Post::filter(Post::state.eq(State::Archived) & Post::kind.eq(Kind::Note))

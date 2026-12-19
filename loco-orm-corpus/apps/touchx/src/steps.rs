@@ -29,10 +29,10 @@ fn ts(t: Option<Timestamp>) -> Value {
     json!(t.map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string()))
 }
 
-async fn state(_db: &Db) -> Value {
-    let sites = Site::query().order(Site::id).all().await.unwrap();
-    let pages = Page::query().order(Page::id).all().await.unwrap();
-    let notes = Note::query().order(Note::id).all().await.unwrap();
+async fn state(db: &Db) -> Value {
+    let sites = Site::query().order(Site::id).all(db).await.unwrap();
+    let pages = Page::query().order(Page::id).all(db).await.unwrap();
+    let notes = Note::query().order(Note::id).all(db).await.unwrap();
     json!({
         "sites": sites.iter().map(|s| json!([s.id.get(), s.pages_count, ts(Some(s.updated_at)), ts(s.touched_at)])).collect::<Vec<_>>(),
         "pages": pages.iter().map(|p| json!([p.id.get(), p.notes_count, ts(Some(p.updated_at)), ts(p.edited_at), ts(p.reviewed_at)])).collect::<Vec<_>>(),
@@ -49,22 +49,24 @@ async fn u01(db: &Db) -> Value {
     let n = Note::new()
         .set(Note::page_id, Id::from(2))
         .set(Note::body, "n2")
-        .create()
+        .create(db)
         .await;
     done(db, json!(n.is_ok())).await
 }
 
 /// U02 a note destroyed: the counter down, both parents touched.
 async fn u02(db: &Db) -> Value {
-    let n = Note::find(1).await.unwrap();
-    let r = n.destroy().await;
+    let n = Note::find(1, db).await.unwrap();
+    let r = n.destroy(db).await;
     done(db, json!(r.is_ok())).await
 }
 
 /// U03 `touch(:edited_at, :reviewed_at)`: both columns and `updated_at`, the site touched, its `after_commit` too.
 async fn u03(db: &Db) -> Value {
-    let p = Page::find(2).await.unwrap();
-    let r = p.touch_columns((Page::edited_at, Page::reviewed_at)).await;
+    let p = Page::find(2, db).await.unwrap();
+    let r = p
+        .touch_columns((Page::edited_at, Page::reviewed_at), db)
+        .await;
     done(db, json!(r.is_ok())).await
 }
 
@@ -74,7 +76,7 @@ async fn u04(db: &Db) -> Value {
         .set(Page::site_id, Id::from(1))
         .set(Page::title, "p3")
         .set(Page::notes_count, 0)
-        .create()
+        .create(db)
         .await;
     done(db, json!(r.is_ok())).await
 }
@@ -85,16 +87,15 @@ async fn u05(db: &Db) -> Value {
     let r = Note::new()
         .set(Note::page_id, Id::from(2))
         .set(Note::body, "quiet")
-        .create()
-        .on(&guarded)
+        .create(&guarded)
         .await;
     done(db, json!(r.is_ok())).await
 }
 
 /// U06 a page destroyed with its notes: counters, touches, the `after_commit`.
 async fn u06(db: &Db) -> Value {
-    let p = Page::find(2).await.unwrap();
-    let r = p.destroy().await;
+    let p = Page::find(2, db).await.unwrap();
+    let r = p.destroy(db).await;
     done(db, json!(r.is_ok())).await
 }
 
@@ -103,11 +104,11 @@ async fn u07(db: &Db) -> Value {
     let n = Note::new()
         .set(Note::page_id, Id::from(1))
         .set(Note::body, "mv")
-        .create()
+        .create(db)
         .await
         .unwrap();
     take_log();
-    let r = n.change().set(Note::page_id, Id::from(3)).update().await;
+    let r = n.change().set(Note::page_id, Id::from(3)).update(db).await;
     done(db, json!(r.is_ok())).await
 }
 
@@ -115,10 +116,10 @@ async fn u07(db: &Db) -> Value {
 async fn u08(db: &Db) -> Value {
     let n = Note::query()
         .order(Note::id)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
-    let r = n.touch().await;
+    let r = n.touch(db).await;
     done(db, json!(r.is_ok())).await
 }

@@ -27,14 +27,17 @@ pub struct ListQueryParams {
 
 ## 2. Paginate a model query
 
-`.paginate(page, page_size)` is a terminal on every query, like `.all()`. Build the query with your filters and order first, then page it:
+`.paginate(page, page_size, db)` is a terminal on every query, like `.all(db)`. Build the query with your filters and order first, then page it:
 
 ```rust
-pub async fn list(Query(params): Query<ListQueryParams>) -> Result<Response> {
+pub async fn list(
+    State(ctx): State<AppContext>,
+    Query(params): Query<ListQueryParams>,
+) -> Result<Response> {
     let page = Post::query()
         .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
         .order(Post::id)
-        .paginate(params.pagination.page, params.pagination.page_size)
+        .paginate(params.pagination.page, params.pagination.page_size, &ctx.db)
         .await?;
 
     format::json(Pager::from(page.map(PostDto::from)))
@@ -50,7 +53,7 @@ Because `paginate` is just a terminal, there is nothing special about a query yo
 ```rust
 let page = Post::filter(Post::user_id.eq(user_id))
     .order(Post::created_at.desc())
-    .paginate(2, 25)
+    .paginate(2, 25, &ctx.db)
     .await?;
 ```
 
@@ -98,7 +101,7 @@ The metadata field names are `PagerMeta`'s, so there is one pagination vocabular
 ```rust
 let page = Post::query()
     .order(Post::id)
-    .paginate(pagination.page, pagination.page_size)
+    .paginate(pagination.page, pagination.page_size, &ctx.db)
     .await?;
 
 Ok(Json(Page::from_orm(page)))

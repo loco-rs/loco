@@ -73,8 +73,19 @@ impl InternalMetadata {
         self.enabled
     }
 
+    fn ph(dialect: Dialect, n: usize) -> String {
+        if dialect == Dialect::Postgres {
+            format!("${n}")
+        } else {
+            "?".to_owned()
+        }
+    }
+
     /// `CREATE TABLE IF NOT EXISTS`: `key`, `value`, `created_at`, `updated_at`. Nothing when
     /// the metadata is disabled.
+    ///
+    /// # Errors
+    /// The database error.
     pub async fn create_table<E: Primary>(&self, db: &E) -> Result<()> {
         if !self.enabled {
             return Ok(());
@@ -95,6 +106,9 @@ impl InternalMetadata {
     }
 
     /// `DROP TABLE IF EXISTS`.
+    ///
+    /// # Errors
+    /// The database error.
     pub async fn drop_table<E: Primary>(&self, db: &E) -> Result<()> {
         raw::execute(&format!("DROP TABLE IF EXISTS {}", quote(&self.table)))
             .__in_run(db)
@@ -103,6 +117,9 @@ impl InternalMetadata {
     }
 
     /// Whether the table is there. `false` when the metadata is disabled.
+    ///
+    /// # Errors
+    /// The database error.
     pub async fn table_exists<E: Executor>(&self, db: &E) -> Result<bool> {
         if !self.enabled {
             return Ok(false);
@@ -113,11 +130,14 @@ impl InternalMetadata {
 
     /// The value stored under `key` (Rails `metadata[:key]`). `None` when there is none, the
     /// table is missing, or the metadata is disabled.
+    ///
+    /// # Errors
+    /// The database error.
     pub async fn get<E: Executor>(&self, db: &E, key: &str) -> Result<Option<String>> {
         if !self.table_exists(db).await? {
             return Ok(None);
         }
-        let ph = super::runner::placeholder(db.dialect(), 1);
+        let ph = Self::ph(db.dialect(), 1);
         let row: Option<(Option<String>,)> = raw::query(&format!(
             "SELECT value FROM {} WHERE key = {ph}",
             quote(&self.table)
@@ -130,6 +150,9 @@ impl InternalMetadata {
 
     /// Store `value` under `key` (Rails `metadata[:key] = value`): added, changed, or left
     /// alone when it is already that value (`updated_at` stays). Nothing when disabled.
+    ///
+    /// # Errors
+    /// The database error.
     pub async fn set<E: Primary>(&self, db: &E, key: &str, value: &str) -> Result<()> {
         if !self.enabled {
             return Ok(());
@@ -141,9 +164,9 @@ impl InternalMetadata {
             Some(current) if current == value => Ok(()),
             Some(_) => raw::execute(&format!(
                 "UPDATE {table} SET value = {}, updated_at = {} WHERE key = {}",
-                super::runner::placeholder(dialect, 1),
-                super::runner::placeholder(dialect, 2),
-                super::runner::placeholder(dialect, 3)
+                Self::ph(dialect, 1),
+                Self::ph(dialect, 2),
+                Self::ph(dialect, 3)
             ))
             .bind(value.to_owned())
             .bind(now)
@@ -153,10 +176,10 @@ impl InternalMetadata {
             .map(|_| ()),
             None => raw::execute(&format!(
                 "INSERT INTO {table} (key, value, created_at, updated_at) VALUES ({}, {}, {}, {})",
-                super::runner::placeholder(dialect, 1),
-                super::runner::placeholder(dialect, 2),
-                super::runner::placeholder(dialect, 3),
-                super::runner::placeholder(dialect, 4)
+                Self::ph(dialect, 1),
+                Self::ph(dialect, 2),
+                Self::ph(dialect, 3),
+                Self::ph(dialect, 4)
             ))
             .bind(key.to_owned())
             .bind(value.to_owned())
@@ -169,6 +192,9 @@ impl InternalMetadata {
     }
 
     /// When `key` was last written (`updated_at`).
+    ///
+    /// # Errors
+    /// The database error.
     pub async fn updated_at<E: Executor>(
         &self,
         db: &E,
@@ -177,7 +203,7 @@ impl InternalMetadata {
         if !self.table_exists(db).await? {
             return Ok(None);
         }
-        let ph = super::runner::placeholder(db.dialect(), 1);
+        let ph = Self::ph(db.dialect(), 1);
         let row: Option<(chrono::NaiveDateTime,)> = raw::query(&format!(
             "SELECT updated_at FROM {} WHERE key = {ph}",
             quote(&self.table)
@@ -189,6 +215,9 @@ impl InternalMetadata {
     }
 
     /// `delete_all_entries`: every key.
+    ///
+    /// # Errors
+    /// The database error.
     pub async fn delete_all_entries<E: Primary>(&self, db: &E) -> Result<()> {
         if !self.table_exists(db).await? {
             return Ok(());

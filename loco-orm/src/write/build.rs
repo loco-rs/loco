@@ -190,11 +190,17 @@ impl<M: Model> Build<M> {
     /// Whether the row passes the model's `#[validate]` rules, without writing (Rails `valid?`
     /// on a new record). Only the declared rules run: a NOT NULL column left unset fails at
     /// `create`, as the insert would.
+    ///
+    /// # Errors
+    /// The rules that failed.
     pub fn validate(&self) -> std::result::Result<(), ValidationErrors> {
         self.check_in(None)
     }
 
     /// Like `validate`, and also the rules that query the database (`unique`), on `db`.
+    ///
+    /// # Errors
+    /// The rules that failed, or the query's error.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
         crate::write::validate_new_with::<M, E>(&self.generated(), db).await
     }
@@ -202,6 +208,9 @@ impl<M: Model> Build<M> {
     /// `validate` and the children this record would be saved with, checked against their
     /// relations' `validate` and `size(..)` (`valid?` with `validates_associated` /
     /// `validates_size_of`).
+    ///
+    /// # Errors
+    /// The rules that failed.
     pub fn validate_children(
         &self,
         children: impl ChildCheck,
@@ -211,6 +220,9 @@ impl<M: Model> Build<M> {
 
     /// [`validate_children`](Self::validate_children) in a named context (Rails `valid?(:name)`
     /// with `validates_associated`).
+    ///
+    /// # Errors
+    /// The rules that failed.
     pub fn validate_children_in(
         &self,
         context: impl ValidationContext,

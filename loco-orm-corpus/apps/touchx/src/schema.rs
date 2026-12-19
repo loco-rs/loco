@@ -89,9 +89,9 @@ impl Callbacks for Page {
         chain.after_commit(|row, op| log(format!("page:after_commit:{op:?}:{}", row.title)));
     }
 
-    async fn after_commit_in(&self, _op: Op, _db: &Db) -> Result<()> {
-        let site = Site::find(self.site_id).await?;
-        site.touch_columns(Site::touched_at).await?;
+    async fn after_commit_in(&self, _op: Op, db: &Db) -> Result<()> {
+        let site = Site::find(self.site_id, db).await?;
+        site.touch_columns(Site::touched_at, db).await?;
         Ok(())
     }
 }

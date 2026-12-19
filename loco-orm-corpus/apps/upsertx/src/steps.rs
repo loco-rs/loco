@@ -35,8 +35,8 @@ macro_rules! part {
     };
 }
 
-async fn rows(_db: &Db) -> Value {
-    let all = Part::query().order(Part::id.asc()).all().await.unwrap();
+async fn rows(db: &Db) -> Value {
+    let all = Part::query().order(Part::id.asc()).all(db).await.unwrap();
     json!(all
         .iter()
         .map(|p| json!([p.id.into_inner(), p.sku, p.code, p.name, p.qty, p.price]))
@@ -50,7 +50,7 @@ async fn x01(db: &Db) -> Value {
         part!("p4", "c4", "new4", 4, 40),
     ])
     .on_conflict_ignore()
-    .run()
+    .run(db)
     .await
     .unwrap();
     json!({"inserted": n, "rows": rows(db).await})
@@ -64,7 +64,7 @@ async fn x02(db: &Db) -> Value {
     ])
     .on_conflict(Part::sku)
     .update_all_columns()
-    .run()
+    .run(db)
     .await
     .unwrap();
     rows(db).await
@@ -78,7 +78,7 @@ async fn x03(db: &Db) -> Value {
     ])
     .on_conflict(Part::sku)
     .update((Part::qty,))
-    .run()
+    .run(db)
     .await
     .unwrap();
     rows(db).await
@@ -89,21 +89,21 @@ async fn x04(db: &Db) -> Value {
     Part::upsert_all([part!("zz", "c3", "viacode", 33, 330)])
         .on_conflict(Part::code)
         .update_all_columns()
-        .run()
+        .run(db)
         .await
         .unwrap();
     rows(db).await
 }
 
 /// X05 `returning`: the written rows' ids and skus; and no returning.
-async fn x05(_db: &Db) -> Value {
+async fn x05(db: &Db) -> Value {
     let back = Part::upsert_all([
         part!("p2", "c2", "gadget2", 22, 210),
         part!("p7", "c7", "new7", 7, 70),
     ])
     .on_conflict(Part::sku)
     .update_all_columns()
-    .returning()
+    .returning(db)
     .await
     .unwrap();
     let mut ids: Vec<Value> = back
@@ -114,7 +114,7 @@ async fn x05(_db: &Db) -> Value {
     let none = Part::upsert_all([part!("p8", "c8", "new8", 8, 80)])
         .on_conflict(Part::sku)
         .update_all_columns()
-        .run()
+        .run(db)
         .await
         .is_ok();
     json!({"returning": ids, "no_returning_ok": none})
@@ -125,7 +125,7 @@ async fn x06(db: &Db) -> Value {
     Part::upsert_all([part!("p1", "c1", "x", 5, 0), part!("p3", "zz", "x", 7, 0)])
         .on_conflict(Part::sku)
         .set(Part::qty, Part::qty + excluded(Part::qty))
-        .run()
+        .run(db)
         .await
         .unwrap();
     rows(db).await

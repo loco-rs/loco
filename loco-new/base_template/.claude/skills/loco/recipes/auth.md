@@ -64,7 +64,10 @@ async fn whoami(
 `JWTWithUser` saves you the lookup:
 
 ```rust
-async fn current(auth: auth::JWTWithUser<User>) -> Result<Response> {
+async fn current(
+    auth: auth::JWTWithUser<User>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
     format::json(UserResponse::from(&auth.user))
 }
 ```
@@ -78,7 +81,7 @@ find a user:
 #[async_trait]
 impl Authenticable for User {
     async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::api_key.eq(api_key)).on(db).await.required()?)
+        Ok(Self::find_by(Self::api_key.eq(api_key), db).await.required()?)
     }
     async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
         Self::find_by_pid(claims_key, db).await

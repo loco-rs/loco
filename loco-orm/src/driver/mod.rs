@@ -373,7 +373,6 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
                 let mut conn = sqlite_acquire(pool).await?;
-                sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 tokio::spawn(async move { sqlite::stream_into(&mut *conn, statement, tx).await })
             }
             #[cfg(feature = "postgres")]
@@ -523,7 +522,6 @@ impl Pool {
                     return Ok(rows);
                 }
                 let mut conn = sqlite_acquire(pool).await?;
-                sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 sqlite::fetch(&mut *conn, statement).await
             }
             #[cfg(feature = "postgres")]
@@ -553,7 +551,6 @@ impl Pool {
                 }
                 let mut conn = sqlite_acquire(pool).await?;
                 let waited = started.elapsed();
-                sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
             }
             #[cfg(feature = "postgres")]
@@ -580,7 +577,6 @@ impl Pool {
                     return Ok(rows.into_iter().next());
                 }
                 let mut conn = sqlite_acquire(pool).await?;
-                sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 sqlite::fetch_first(&mut *conn, statement).await
             }
             #[cfg(feature = "postgres")]
@@ -606,7 +602,6 @@ impl Pool {
                     return Ok(changed);
                 }
                 let mut conn = sqlite_acquire(pool).await?;
-                sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 sqlite::execute(&mut *conn, statement).await
             }
             #[cfg(feature = "postgres")]
@@ -911,10 +906,7 @@ impl Conn {
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => {
-                sqlite::note_session_state(conn.marks(), statement.sql.as_str());
-                sqlite::fetch(&mut **conn, statement).await
-            }
+            Self::Sqlite(conn) => sqlite::fetch(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(conn, o) => {
                 let out = bounded(
@@ -934,10 +926,7 @@ impl Conn {
     pub(crate) async fn execute(&mut self, statement: Statement) -> Result<u64> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => {
-                sqlite::note_session_state(conn.marks(), statement.sql.as_str());
-                sqlite::execute(&mut **conn, statement).await
-            }
+            Self::Sqlite(conn) => sqlite::execute(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {
@@ -1053,10 +1042,7 @@ impl Tx {
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => {
-                sqlite::note_tx_state(tx, statement.sql.as_str());
-                sqlite::fetch(&mut **tx, statement).await
-            }
+            Self::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(
@@ -1079,10 +1065,7 @@ impl Tx {
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => {
-                sqlite::note_tx_state(tx, statement.sql.as_str());
-                sqlite::execute(&mut **tx, statement).await
-            }
+            Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {

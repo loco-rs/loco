@@ -102,62 +102,62 @@ fn key<T: serde::Serialize>(v: &T) -> Value {
 }
 
 /// E01 calculations through an association of a record: count, sum, maximum, ids, and an empty one.
-async fn e01(_db: &Db) -> Value {
-    let three = Order::find(Id::new(3)).await.unwrap();
-    let four = Order::find(Id::new(4)).await.unwrap();
+async fn e01(db: &Db) -> Value {
+    let three = Order::find(Id::new(3), db).await.unwrap();
+    let four = Order::find(Id::new(4), db).await.unwrap();
     let items = || three.related(Order::line_items);
     json!({
-        "count": items().count().await.unwrap(),
-        "sum": o(zero(items().sum(LineItem::qty).await.unwrap())),
-        "max": o(items().maximum(LineItem::qty).await.unwrap()),
-        "avg": o(items().average(LineItem::qty).await.unwrap()),
-        "ids": items().order(LineItem::id).ids().await.unwrap().iter().map(|i| *i.get()).collect::<Vec<_>>(),
-        "empty_count": four.related(Order::line_items).count().await.unwrap(),
-        "empty_sum": o(zero(four.related(Order::line_items).sum(LineItem::qty).await.unwrap())),
-        "empty_max": o(four.related(Order::line_items).maximum(LineItem::qty).await.unwrap()),
+        "count": items().count(db).await.unwrap(),
+        "sum": o(zero(items().sum(LineItem::qty, db).await.unwrap())),
+        "max": o(items().maximum(LineItem::qty, db).await.unwrap()),
+        "avg": o(items().average(LineItem::qty, db).await.unwrap()),
+        "ids": items().order(LineItem::id).ids(db).await.unwrap().iter().map(|i| *i.get()).collect::<Vec<_>>(),
+        "empty_count": four.related(Order::line_items).count(db).await.unwrap(),
+        "empty_sum": o(zero(four.related(Order::line_items).sum(LineItem::qty, db).await.unwrap())),
+        "empty_max": o(four.related(Order::line_items).maximum(LineItem::qty, db).await.unwrap()),
     })
 }
 
 /// E02 a join duplicates rows: count, distinct count, count of a column, over a filter on the joined table.
-async fn e02(_db: &Db) -> Value {
+async fn e02(db: &Db) -> Value {
     let joined = || {
         Order::query()
             .joins(Order::line_items)
             .filter(LineItem::qty.le(5))
     };
     json!({
-        "count": joined().count().await.unwrap(),
-        "count_all": joined().select(count()).first().await.unwrap(),
-        "distinct_orders": joined().select(count_distinct(Order::id)).first().await.unwrap(),
-        "region": joined().select(count_of(Order::region)).first().await.unwrap(),
-        "distinct_customer": joined().select(count_distinct(Order::customer)).first().await.unwrap(),
-        "sum": o(zero(joined().sum(LineItem::qty).await.unwrap())),
-        "max": o(joined().maximum(LineItem::qty).await.unwrap()),
-        "min_customer": o(joined().minimum(Order::customer).await.unwrap()),
+        "count": joined().count(db).await.unwrap(),
+        "count_all": joined().select(count()).first(db).await.unwrap(),
+        "distinct_orders": joined().select(count_distinct(Order::id)).first(db).await.unwrap(),
+        "region": joined().select(count_of(Order::region)).first(db).await.unwrap(),
+        "distinct_customer": joined().select(count_distinct(Order::customer)).first(db).await.unwrap(),
+        "sum": o(zero(joined().sum(LineItem::qty, db).await.unwrap())),
+        "max": o(joined().maximum(LineItem::qty, db).await.unwrap()),
+        "min_customer": o(joined().minimum(Order::customer, db).await.unwrap()),
     })
 }
 
 /// E03 eager_load and a calculation: Rails counts distinct primary keys of the parent.
-async fn e03(_db: &Db) -> Value {
+async fn e03(db: &Db) -> Value {
     let eager = || Order::query().eager_load(Order::line_items);
     json!({
-        "count": eager().count().await.unwrap(),
-        "count_where": eager().filter(LineItem::qty.eq(10)).count().await.unwrap(),
-        "sum": o(zero(eager().sum(LineItem::qty).await.unwrap())),
-        "limit": eager().limit(2).count().await.unwrap(),
-        "ids": eager().order(Order::id).ids().await.unwrap().iter().map(|i| *i.get()).collect::<Vec<_>>(),
+        "count": eager().count(db).await.unwrap(),
+        "count_where": eager().filter(LineItem::qty.eq(10)).count(db).await.unwrap(),
+        "sum": o(zero(eager().sum(LineItem::qty, db).await.unwrap())),
+        "limit": eager().limit(2).count(db).await.unwrap(),
+        "ids": eager().order(Order::id).ids(db).await.unwrap().iter().map(|i| *i.get()).collect::<Vec<_>>(),
     })
 }
 
 /// E04 group, having, order by the aggregate, limit.
-async fn e04(_db: &Db) -> Value {
+async fn e04(db: &Db) -> Value {
     let rows = Product::query()
         .group(Product::category)
         .having(count().gt(1))
         .order(sum(Product::qty).desc())
         .limit(2)
         .select((Product::category, sum(Product::qty)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let by_count = Product::query()
@@ -165,7 +165,7 @@ async fn e04(_db: &Db) -> Value {
         .order(count().desc())
         .order(Product::category.asc())
         .select((Product::category, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let offset = Product::query()
@@ -174,7 +174,7 @@ async fn e04(_db: &Db) -> Value {
         .limit(1)
         .offset(1)
         .select((Product::category, count_of(Product::qty)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -185,39 +185,39 @@ async fn e04(_db: &Db) -> Value {
 }
 
 /// E05 grouped calculations and pluck over an empty set.
-async fn e05(_db: &Db) -> Value {
+async fn e05(db: &Db) -> Value {
     let none = || Product::filter(Product::id.lt(Id::new(0)));
     let grouped_count = none()
         .group(Product::category)
         .select((Product::category, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
         "group_count": grouped_count.len(),
-        "pluck": none().select(Product::name).all().await.unwrap().len(),
-        "ids": none().ids().await.unwrap().len(),
-        "avg": o(none().average(Product::qty).await.unwrap()),
-        "min": o(none().minimum(Product::price).await.unwrap()),
-        "max": o(none().maximum(Product::shipped_on).await.unwrap()),
-        "sum_int": o(zero(none().sum(Product::qty).await.unwrap())),
-        "sum_dec": o(zero(none().sum(Product::price).await.unwrap())),
-        "sum_float": o(zero(none().sum(Product::weight).await.unwrap())),
-        "count": none().count().await.unwrap(),
-        "exists": none().exists().await.unwrap(),
+        "pluck": none().select(Product::name).all(db).await.unwrap().len(),
+        "ids": none().ids(db).await.unwrap().len(),
+        "avg": o(none().average(Product::qty, db).await.unwrap()),
+        "min": o(none().minimum(Product::price, db).await.unwrap()),
+        "max": o(none().maximum(Product::shipped_on, db).await.unwrap()),
+        "sum_int": o(zero(none().sum(Product::qty, db).await.unwrap())),
+        "sum_dec": o(zero(none().sum(Product::price, db).await.unwrap())),
+        "sum_float": o(zero(none().sum(Product::weight, db).await.unwrap())),
+        "count": none().count(db).await.unwrap(),
+        "exists": none().exists(db).await.unwrap(),
     })
 }
 
 /// E06 `count(:all)` against `count(col)` over a left join that has NULLs.
-async fn e06(_db: &Db) -> Value {
+async fn e06(db: &Db) -> Value {
     let left = || Order::query().left_joins(Order::line_items);
     json!({
-        "count": left().count().await.unwrap(),
-        "all": left().select(count()).first().await.unwrap(),
-        "item_id": left().select(count_of(LineItem::id)).first().await.unwrap(),
-        "distinct_item": left().select(count_distinct(LineItem::product_id)).first().await.unwrap(),
-        "distinct_order": left().select(count_distinct(Order::id)).first().await.unwrap(),
-        "sum": o(zero(left().sum(LineItem::qty).await.unwrap())),
-        "min": o(left().minimum(LineItem::qty).await.unwrap()),
+        "count": left().count(db).await.unwrap(),
+        "all": left().select(count()).first(db).await.unwrap(),
+        "item_id": left().select(count_of(LineItem::id)).first(db).await.unwrap(),
+        "distinct_item": left().select(count_distinct(LineItem::product_id)).first(db).await.unwrap(),
+        "distinct_order": left().select(count_distinct(Order::id)).first(db).await.unwrap(),
+        "sum": o(zero(left().sum(LineItem::qty, db).await.unwrap())),
+        "min": o(left().minimum(LineItem::qty, db).await.unwrap()),
     })
 }

@@ -19,8 +19,7 @@ async fn can_query_movies() {
         .await
         .expect("Failed to boot test application");
 
-    Movie::count()
-        .on(&boot.app_context.db)
+    Movie::count(&boot.app_context.db)
         .await
         .expect("`movies` should be queryable: the model and its migration must agree");
 }

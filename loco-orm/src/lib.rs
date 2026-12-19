@@ -271,8 +271,6 @@ pub mod prelude {
         Alias as _, Array as _, ArrayFuncs as _, Bits as _, Compare as _, JsonDoc as _,
         RawKey as _, RowCompare as _, Text as _,
     };
-    #[cfg(feature = "fixtures")]
-    pub use crate::fixtures::Fixture as _;
     pub use crate::integration::{CacheKey as _, ToParam as _};
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;

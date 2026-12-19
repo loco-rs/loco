@@ -29,11 +29,11 @@ fn na(why: &str) -> Value {
     json!({"n_a": why})
 }
 
-async fn emails(_db: &Db) -> Vec<String> {
+async fn emails(db: &Db) -> Vec<String> {
     Member::query()
         .order(Member::id)
         .select(Member::email)
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
@@ -42,13 +42,13 @@ async fn emails(_db: &Db) -> Vec<String> {
 async fn t01(db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let acme = emails(db).await;
-    let acme_count = Member::query().count().await.unwrap();
+    let acme_count = Member::query().count(db).await.unwrap();
     set_tenant(Some(2));
     let beta = emails(db).await;
     let unscoped = Member::unscoped()
         .order(Member::id)
         .select((Member::tenant_id, Member::email))
-        .all()
+        .all(db)
         .await
         .unwrap();
     set_tenant(None);
@@ -58,7 +58,7 @@ async fn t01(db: &Db, _: &str) -> Value {
 }
 
 /// T02 writes are stamped with the tenant.
-async fn t02(_db: &Db, _: &str) -> Value {
+async fn t02(db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let fresh = Member::query().build(
         Member::new()
@@ -68,45 +68,45 @@ async fn t02(_db: &Db, _: &str) -> Value {
     let m = Member::new()
         .set(Member::email, "cat@x.io")
         .set(Member::name, "Cat")
-        .create()
+        .create(db)
         .await
         .unwrap();
     set_tenant(Some(2));
     Member::new()
         .set(Member::email, "dee@x.io")
         .set(Member::name, "Dee")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let moved = Member::query()
         .change()
         .set(Member::name, "renamed")
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     set_tenant(Some(1));
-    let again = Member::find(m.id).await.unwrap();
+    let again = Member::find(m.id, db).await.unwrap();
     let acme_names = Member::query()
         .order(Member::id)
         .select(Member::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     set_tenant(Some(2));
     let beta_names = Member::query()
         .order(Member::id)
         .select(Member::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let deleted = Member::filter(Member::email.eq("dee@x.io"))
-        .delete_all()
+        .delete_all(db)
         .await
         .unwrap();
     let raw = Member::unscoped()
         .order(Member::id)
         .select((Member::tenant_id, Member::email, Member::name))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"new_tenant": fresh.get(Member::tenant_id), "created": [m.tenant_id, again.tenant_id],
@@ -125,28 +125,28 @@ fn errors(e: &loco_orm::Error) -> Value {
 }
 
 /// T03 uniqueness is scoped to the tenant.
-async fn t03(_db: &Db, _: &str) -> Value {
+async fn t03(db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let dup = Member::new()
         .set(Member::email, "cat@x.io")
         .set(Member::name, "Dup")
-        .create()
+        .create(db)
         .await;
     let same_tenant = json!([dup.is_ok(), dup.as_ref().err().map_or(json!([]), errors)]);
     set_tenant(Some(2));
     let other = Member::new()
         .set(Member::email, "cat@x.io")
         .set(Member::name, "Other")
-        .create()
+        .create(db)
         .await;
     let other_tenant = json!([true, other.is_ok()]);
     set_tenant(Some(1));
     let bob = Member::filter(Member::email.eq("bob@x.io"))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
-    let taken = bob.change().set(Member::email, "ann@x.io").update().await;
+    let taken = bob.change().set(Member::email, "ann@x.io").update(db).await;
     let update_to_taken = json!([
         taken.is_ok(),
         taken.as_ref().err().map_or(json!([]), errors)
@@ -155,7 +155,7 @@ async fn t03(_db: &Db, _: &str) -> Value {
         .group(Member::tenant_id)
         .order(Member::tenant_id)
         .select((Member::tenant_id, loco_orm::expr::count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"same_tenant": same_tenant, "other_tenant": other_tenant, "update_to_taken": update_to_taken,
@@ -183,60 +183,60 @@ async fn t04(db: &Db, _: &str) -> Value {
 }
 
 /// T05 other tenants' rows are not found; unscoped finds them.
-async fn t05(_db: &Db, _: &str) -> Value {
+async fn t05(db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let other = Member::unscoped()
         .filter(Member::tenant_id.eq(2))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
-    let found = match Member::find(other.id).await {
+    let found = match Member::find(other.id, db).await {
         Ok(m) => json!(m.email),
         Err(loco_orm::Error::NotFound { .. }) => json!("not_found"),
         Err(e) => json!(format!("{e}")),
     };
     json!({"find_other": found,
-           "unscoped_find": Member::unscoped().filter(Member::id.eq(other.id)).first().await.unwrap().map(|m| m.email),
-           "exists": Member::filter(Member::id.eq(other.id)).exists().await.unwrap(),
-           "where": Member::filter(Member::id.eq(other.id)).count().await.unwrap(),
-           "find_by": Member::filter(Member::id.eq(other.id)).first().await.unwrap().map(|m| m.email)})
+           "unscoped_find": Member::unscoped().filter(Member::id.eq(other.id)).first(db).await.unwrap().map(|m| m.email),
+           "exists": Member::filter(Member::id.eq(other.id)).exists(db).await.unwrap(),
+           "where": Member::filter(Member::id.eq(other.id)).count(db).await.unwrap(),
+           "find_by": Member::filter(Member::id.eq(other.id)).first(db).await.unwrap().map(|m| m.email)})
 }
 
 /// T06 a table name prefix per tenant: one model per prefix.
-async fn t06(_db: &Db, _: &str) -> Value {
+async fn t06(db: &Db, _: &str) -> Value {
     let a_before = acme::Widget::query()
         .order(acme::Widget::id)
         .select(acme::Widget::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     acme::Widget::new()
         .set(acme::Widget::name, "new-acme_")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let a_after = acme::Widget::query()
         .order(acme::Widget::id)
         .select(acme::Widget::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let b_before = beta::Widget::query()
         .order(beta::Widget::id)
         .select(beta::Widget::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     beta::Widget::new()
         .set(beta::Widget::name, "new-beta_")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let b_after = beta::Widget::query()
         .order(beta::Widget::id)
         .select(beta::Widget::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"acme_": {"table": "acme_widgets", "before": a_before, "after": a_after.clone(), "count": a_after.len()},
@@ -255,8 +255,7 @@ async fn tenant_db(url: &str, schema: &str) -> Db {
 
 async fn show_path(db: &impl Executor) -> String {
     raw::query::<(String,)>("show search_path")
-        .one()
-        .on(db)
+        .one(db)
         .await
         .unwrap()
         .0
@@ -273,27 +272,23 @@ async fn t07(db: &Db, url: &str) -> Value {
         let before = Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all()
-            .on(&tdb)
+            .all(&tdb)
             .await
             .unwrap();
         let current = raw::query::<(String,)>("select current_schema()")
-            .one()
-            .on(&tdb)
+            .one(&tdb)
             .await
             .unwrap()
             .0;
         Doc::new()
             .set(Doc::title, format!("doc-{schema}"))
-            .create()
-            .on(&tdb)
+            .create(&tdb)
             .await
             .unwrap();
         let after = Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all()
-            .on(&tdb)
+            .all(&tdb)
             .await
             .unwrap();
         out.insert(schema.to_owned(), json!({"path": show_path(&tdb).await, "schema": current, "before": before, "after": after}));
@@ -304,8 +299,7 @@ async fn t07(db: &Db, url: &str) -> Value {
         json!(Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all()
-            .on(&acme)
+            .all(&acme)
             .await
             .unwrap()),
     );
@@ -323,7 +317,7 @@ async fn t07(db: &Db, url: &str) -> Value {
         "qualified".into(),
         json!(
             raw::query::<(i64,)>("select count(*) from t_beta.docs")
-                .one()
+                .one(db)
                 .await
                 .unwrap()
                 .0
@@ -334,11 +328,11 @@ async fn t07(db: &Db, url: &str) -> Value {
 
 /// `SET LOCAL search_path` inside a transaction block: the path is back when the block ends.
 async fn count_in(db: &Db, schema: &str) -> i64 {
-    db.transaction(async |_tx| -> Result<i64> {
+    db.transaction(async |tx| -> Result<i64> {
         raw::execute(&format!("SET LOCAL search_path TO {schema}"))
-            .run()
+            .run(tx)
             .await?;
-        Doc::query().count().await
+        Doc::query().count(tx).await
     })
     .await
     .unwrap()
@@ -354,30 +348,30 @@ async fn t08(db: &Db, _: &str) -> Value {
     let nested = db
         .transaction(async |tx| -> Result<Value> {
             raw::execute("SET LOCAL search_path TO t_acme")
-                .run()
+                .run(tx)
                 .await?;
-            let outer = Doc::query().count().await?;
+            let outer = Doc::query().count(tx).await?;
             let inner = tx
-                .transaction(async |_sp| -> Result<i64> {
+                .transaction(async |sp| -> Result<i64> {
                     raw::execute("SET LOCAL search_path TO t_beta")
-                        .run()
+                        .run(sp)
                         .await?;
-                    Doc::query().count().await
+                    Doc::query().count(sp).await
                 })
                 .await?;
             // The savepoint's SET LOCAL outlives its release: put the outer path back.
             raw::execute("SET LOCAL search_path TO t_acme")
-                .run()
+                .run(tx)
                 .await?;
-            Ok(json!([outer, inner, Doc::query().count().await?]))
+            Ok(json!([outer, inner, Doc::query().count(tx).await?]))
         })
         .await
         .unwrap();
     let path_before = show_path(db).await;
     let raised: Result<()> = db
-        .transaction(async |_tx| -> Result<()> {
+        .transaction(async |tx| -> Result<()> {
             raw::execute("SET LOCAL search_path TO t_beta")
-                .run()
+                .run(tx)
                 .await?;
             Err(loco_orm::Error::Configuration("boom".into()))
         })
@@ -388,7 +382,7 @@ async fn t08(db: &Db, _: &str) -> Value {
         Value::Null
     };
     let exists = raw::query::<(Option<String>,)>("select to_regclass('docs')::text")
-        .one()
+        .one(db)
         .await
         .unwrap()
         .0
@@ -402,15 +396,13 @@ async fn t09(db: &Db, _: &str) -> Value {
     let mut handles = Vec::new();
     for t in [1_i64, 2] {
         let db = db.clone();
-        handles.push(tokio::spawn(async move {
-            db.scope_with(move || {
-                CURRENT.scope(Cell::new(Some(t)), async move {
-                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    (t, tenant(), Member::query().count().await.unwrap())
-                })
-            })
-            .await
-        }));
+        handles.push(tokio::spawn(CURRENT.scope(
+            Cell::new(Some(t)),
+            async move {
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                (t, tenant(), Member::query().count(&db).await.unwrap())
+            },
+        )));
     }
     let mut results = Vec::new();
     for h in handles {

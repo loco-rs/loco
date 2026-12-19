@@ -37,6 +37,9 @@ use std::sync::Arc;
 /// `#[serde(serialize_with = "loco_orm::serializable::timestamp")]`: a `Timestamp` the way Rails'
 /// `as_json` writes a time, ISO 8601 UTC with three fraction digits (`2026-03-01T12:00:00.000Z`,
 /// `ActiveSupport::JSON::Encoding.time_precision`).
+///
+/// # Errors
+/// The serializer's own error.
 pub fn timestamp<S: serde::Serializer>(
     value: &crate::types::Timestamp,
     serializer: S,
@@ -47,6 +50,9 @@ pub fn timestamp<S: serde::Serializer>(
 /// `#[serde(serialize_with = "loco_orm::serializable::decimal_opt")]`: a decimal the way Rails'
 /// `as_json` writes a `BigDecimal`, a string without trailing zeros but with at least one fraction
 /// digit (`12.50` is `"12.5"`, `100.00` is `"100.0"`).
+///
+/// # Errors
+/// The serializer's own error.
 pub fn decimal<S: serde::Serializer>(
     value: &crate::types::Decimal,
     serializer: S,
@@ -59,6 +65,9 @@ pub fn decimal<S: serde::Serializer>(
 }
 
 /// [`decimal`] for an optional column (`None` is `null`).
+///
+/// # Errors
+/// The serializer's own error.
 pub fn decimal_opt<S: serde::Serializer>(
     value: &Option<crate::types::Decimal>,
     serializer: S,
@@ -70,6 +79,9 @@ pub fn decimal_opt<S: serde::Serializer>(
 }
 
 /// [`timestamp`] for an optional column (`None` is `null`).
+///
+/// # Errors
+/// The serializer's own error.
 pub fn timestamp_opt<S: serde::Serializer>(
     value: &Option<crate::types::Timestamp>,
     serializer: S,
@@ -229,7 +241,13 @@ impl<'a, M: Model + Serialize> Serializable<'a, M, M> {
     /// Wrap a model; every column, no relation.
     #[must_use]
     pub const fn new(value: &'a M) -> Self {
-        Self::of(value)
+        Self {
+            value,
+            spec: Spec::new(),
+            root: None,
+            include_root: false,
+            methods: Vec::new(),
+        }
     }
 }
 

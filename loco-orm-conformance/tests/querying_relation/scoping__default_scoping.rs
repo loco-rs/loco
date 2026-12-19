@@ -981,9 +981,6 @@ async fn scoping__default_scoping__test_unscoped_with_named_scope_should_not_hav
             .unwrap()
             .len(),
     );
-    // `DeveloperCalledJamis.poor`: the default scope (name = Jamis) and `poor` together.
-    let poor_jamis = poor(CalledJamis::query()).all().on(&tx).await.unwrap();
-    check("L575", &Rel("DeveloperCalledJamis", &poor_jamis));
 }
 
 // ---- aggregations, find_last ----------------------------------------------------------

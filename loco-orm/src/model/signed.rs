@@ -7,18 +7,16 @@
 //! `signed_id`).
 
 use std::future::Future;
-use std::sync::Arc;
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 use crate::error::{Error, Result};
-use crate::exec::{Clock, Current, Executor, Expiry, MessageVerifiers, Signing, SystemClock};
+use crate::exec::{Executor, Expiry, Signing};
 use crate::load::LoadSet;
 use crate::model::Keyed;
 use crate::query::Query;
-use crate::types::Timestamp;
 
 /// `snake_case(M::NAME)`, Rails' `base_class.name.underscore`.
 fn underscore(name: &str) -> String {
@@ -43,32 +41,23 @@ fn combined_purpose<M: Keyed>(purpose: Option<&str>) -> String {
     }
 }
 
-/// The verifiers in force for `db`: its pool's own when it was given any, else the process-wide
-/// ones ([`MessageVerifiers::install`]).
-fn verifiers_of<E: Executor>(db: &E) -> Arc<MessageVerifiers> {
+fn verifiers_of<E: Executor>(db: &E) -> std::sync::Arc<crate::exec::MessageVerifiers> {
     db.__hooks()
         .map(|hooks| hooks.verifiers())
-        .filter(|verifiers| !verifiers.is_empty())
-        .unwrap_or_else(MessageVerifiers::installed)
+        .unwrap_or_default()
 }
 
-/// What signing reads: the verifiers and the time of the database in scope when one resolves,
-/// else the process-wide verifiers and the system clock (Rails' `Time.now`). Signing touches no
-/// database, so it needs none in scope.
-fn signer() -> (Arc<MessageVerifiers>, Timestamp) {
-    match Current::get() {
-        Ok(db) => (verifiers_of(&db), db.now()),
-        Err(_) => (MessageVerifiers::installed(), SystemClock.now()),
-    }
-}
-
-fn expires_at(now: Timestamp, expiry: Option<Expiry>) -> Result<Option<Timestamp>> {
+fn expires_at<E: Executor>(
+    db: &E,
+    expiry: Option<Expiry>,
+) -> Result<Option<crate::types::Timestamp>> {
     Ok(match expiry {
         None => None,
         Some(Expiry::At(at)) => Some(at),
         Some(Expiry::In(span)) => Some(
-            now + chrono::Duration::from_std(span)
-                .map_err(|_| Error::Configuration("expires_in is too long".to_owned()))?,
+            db.now()
+                + chrono::Duration::from_std(span)
+                    .map_err(|_| Error::Configuration("expires_in is too long".to_owned()))?,
         ),
     })
 }
@@ -80,23 +69,23 @@ pub trait SignedId: Keyed
 where
     Self::Key: Serialize + DeserializeOwned,
 {
-    /// `record.signed_id`: a token for this record's key, signed with the process-wide verifiers
-    /// (or those of the pool in scope, when it has its own). Needs no database.
+    /// `record.signed_id`: a token for this record's key, signed with the verifiers of the
+    /// database in scope ([`Current`](crate::Current)).
     fn signed_id(&self) -> Result<String> {
         self.signed_id_with(Signing::new())
     }
 
     /// `record.signed_id(purpose: .., expires_in: .., expires_at: ..)`.
     fn signed_id_with(&self, options: Signing) -> Result<String> {
-        let (verifiers, now) = signer();
-        let verifier = verifiers.signed_id_for::<Self>()?;
+        let db = &crate::exec::Current::get()?;
+        let verifier = verifiers_of(db).signed_id_for::<Self>()?;
         let key = serde_json::to_value(self.key()).map_err(|e| {
             Error::Configuration(format!("a key that is not JSON cannot be signed: {e}"))
         })?;
         verifier.generate(
             &key,
             Some(&combined_purpose::<Self>(options.purpose)),
-            expires_at(now, options.expiry)?,
+            expires_at(db, options.expiry)?,
         )
     }
 
@@ -294,11 +283,11 @@ pub trait GeneratesTokens: Keyed
 where
     Self::Key: Serialize + DeserializeOwned,
 {
-    /// `record.generate_token_for(:purpose)`. Needs no database, as [`signed_id`](SignedId::signed_id).
+    /// `record.generate_token_for(:purpose)`.
     fn generate_token_for<P: TokenFor<Self>>(&self) -> Result<String> {
-        let (verifiers, now) = signer();
-        let verifier = verifiers.token_for()?;
-        let expires = expires_at(now, P::EXPIRES_IN.map(Expiry::In))?;
+        let db = &crate::exec::Current::get()?;
+        let verifier = verifiers_of(db).token_for()?;
+        let expires = expires_at(db, P::EXPIRES_IN.map(Expiry::In))?;
         verifier.generate(
             &payload::<Self, P>(self)?,
             Some(&full_purpose::<Self, P>()),

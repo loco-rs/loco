@@ -80,7 +80,7 @@ async fn rollback(db: &Db) {
 
 macro_rules! q {
     ($db:expr, $sql:expr, $($t:ty),+) => {{
-        let rows: Vec<($($t,)+)> = raw::query($sql).all().await.unwrap();
+        let rows: Vec<($($t,)+)> = raw::query($sql).all($db).await.unwrap();
         rows
     }};
 }
@@ -90,7 +90,7 @@ fn arr<T: serde::Serialize>(t: T) -> Value {
 }
 
 /// The columns, indexes, foreign keys and check constraints of a table, read from the catalog.
-async fn dump(_db: &Db, table: &str) -> Value {
+async fn dump(db: &Db, table: &str) -> Value {
     if PG.load(Ordering::Relaxed) {
         let cols = q!(db, &format!("SELECT column_name, data_type, COALESCE(character_maximum_length::text, '~'), is_nullable, COALESCE(column_default, '~') FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{table}' ORDER BY ordinal_position"), String, String, String, String, String);
         let idx = q!(db, &format!("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = '{table}' AND indexname NOT LIKE '%_pkey' ORDER BY indexname"), String, String);

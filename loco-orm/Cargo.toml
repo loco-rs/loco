@@ -61,7 +61,6 @@ base64 = "0.22.1"
 # `#[validate(format(with = "regex"))]`; in the lock through loco-rs and the macros.
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 flate2 = "1.1.11"
-loco-inflector = { path = "../loco-inflector" }
 
 [dev-dependencies]
 futures = "0.3"

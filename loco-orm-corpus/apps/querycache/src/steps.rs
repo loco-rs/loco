@@ -71,10 +71,10 @@ async fn q01(db: &Db) -> Value {
     watch(db);
     reset();
     db.cached(async |c| {
-        Item::query().count().on(c).await.unwrap();
-        Item::query().count().on(c).await.unwrap();
-        Item::filter(Item::code.eq("a")).all().on(c).await.unwrap();
-        Item::filter(Item::code.eq("a")).all().on(c).await.unwrap();
+        Item::query().count(c).await.unwrap();
+        Item::query().count(c).await.unwrap();
+        Item::filter(Item::code.eq("a")).all(c).await.unwrap();
+        Item::filter(Item::code.eq("a")).all(c).await.unwrap();
     })
     .await;
     counts()
@@ -85,17 +85,16 @@ async fn q02(db: &Db) -> Value {
     watch(db);
     reset();
     db.cached(async |c| {
-        Item::query().count().on(c).await.unwrap();
-        Item::query().count().on(c).await.unwrap();
+        Item::query().count(c).await.unwrap();
+        Item::query().count(c).await.unwrap();
         Item::filter(Item::code.eq("c"))
             .change()
             .set(Item::qty, 9)
-            .update_all()
-            .on(c)
+            .update_all(c)
             .await
             .unwrap();
-        Item::query().count().on(c).await.unwrap();
-        Item::query().count().on(c).await.unwrap();
+        Item::query().count(c).await.unwrap();
+        Item::query().count(c).await.unwrap();
     })
     .await;
     counts()
@@ -106,13 +105,13 @@ async fn q03(db: &Db) -> Value {
     watch(db);
     reset();
     db.cached(async |c| {
-        Item::query().count().on(c).await.unwrap();
+        Item::query().count(c).await.unwrap();
         c.uncached(async |u| {
-            Item::query().count().on(u).await.unwrap();
-            Item::query().count().on(u).await.unwrap();
+            Item::query().count(u).await.unwrap();
+            Item::query().count(u).await.unwrap();
         })
         .await;
-        Item::query().count().on(c).await.unwrap();
+        Item::query().count(c).await.unwrap();
     })
     .await;
     counts()
@@ -126,7 +125,7 @@ async fn q04(db: &Db) -> Value {
     Item::upsert(Item::new().set(Item::code, "q4a").set(Item::qty, 4))
         .on_conflict(Item::code)
         .update_all_columns()
-        .run()
+        .run(db)
         .await
         .unwrap();
     let cold = ALL_STATEMENTS.load(Ordering::SeqCst);
@@ -137,7 +136,7 @@ async fn q04(db: &Db) -> Value {
     Item::upsert(Item::new().set(Item::code, "q4b").set(Item::qty, 4))
         .on_conflict(Item::code)
         .update_all_columns()
-        .run()
+        .run(db)
         .await
         .unwrap();
     let loaded = ALL_STATEMENTS.load(Ordering::SeqCst);
@@ -148,7 +147,7 @@ async fn q04(db: &Db) -> Value {
 async fn q05(db: &Db) -> Value {
     watch(db);
     reset();
-    Item::query().first().await.unwrap();
+    Item::query().first(db).await.unwrap();
     let selected = SELECT_SQL
         .lock()
         .unwrap()
@@ -160,19 +159,19 @@ async fn q05(db: &Db) -> Value {
 
 /// Q06 `attr_readonly`: an update leaves the column. (The typed changeset has no setter for
 /// `code`: Rails' silently ignored assignment is a compile error here.)
-async fn q06(_db: &Db) -> Value {
-    let item = Item::filter(Item::code.eq("b")).sole().await.unwrap();
-    item.change().set(Item::qty, 7).update().await.unwrap();
-    let after = Item::find(item.id).await.unwrap();
+async fn q06(db: &Db) -> Value {
+    let item = Item::filter(Item::code.eq("b")).sole(db).await.unwrap();
+    item.change().set(Item::qty, 7).update(db).await.unwrap();
+    let after = Item::find(item.id, db).await.unwrap();
     json!({"code": after.code, "qty": after.qty})
 }
 
 /// Q07 readonly relation rows read fine.
-async fn q07(_db: &Db) -> Value {
+async fn q07(db: &Db) -> Value {
     let rows = Item::query()
         .order(Item::code)
         .readonly()
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"count": rows.len(), "readonly": true,
@@ -180,11 +179,11 @@ async fn q07(_db: &Db) -> Value {
 }
 
 /// Q08 totals.
-async fn q08(_db: &Db) -> Value {
+async fn q08(db: &Db) -> Value {
     let rows: Vec<(String, i32)> = Item::query()
         .order(Item::code)
         .select((Item::code, Item::qty))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows)

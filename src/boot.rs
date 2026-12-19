@@ -325,18 +325,21 @@ pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
 #[allow(clippy::cognitive_complexity)]
 pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
     match cmd {
-        // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
-            db::cli_migrator::<H>(&app_context.db).up().await?;
+            tracing::warn!("migrate:");
+            db::migrate::<H>(&app_context.db).await?;
         }
         RunDbCommand::Down(steps) => {
-            db::cli_migrator::<H>(&app_context.db).down(steps).await?;
+            tracing::warn!("down:");
+            db::down::<H>(&app_context.db, steps).await?;
         }
         RunDbCommand::Redo(steps) => {
-            db::cli_migrator::<H>(&app_context.db).redo(steps).await?;
+            tracing::warn!("redo:");
+            db::redo::<H>(&app_context.db, steps).await?;
         }
         RunDbCommand::Reset => {
-            db::cli_migrator::<H>(&app_context.db).reset().await?;
+            tracing::warn!("reset:");
+            db::reset::<H>(&app_context.db).await?;
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
@@ -344,18 +347,18 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
-            app_context.db_scope(|| H::truncate(app_context)).await?;
+            H::truncate(app_context).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
             tracing::warn!(reset = reset, from = %from.display(), "seed:");
 
             if dump {
-                app_context.db_scope(|| H::dump(app_context, &from)).await?;
+                H::dump(app_context, &from).await?;
             } else {
                 if reset {
-                    db::cli_migrator::<H>(&app_context.db).reset().await?;
+                    db::reset::<H>(&app_context.db).await?;
                 }
-                app_context.db_scope(|| H::seed(app_context, &from)).await?;
+                H::seed(app_context, &from).await?;
             }
         }
         RunDbCommand::Schema => {
@@ -395,9 +398,6 @@ pub async fn create_context<H: Hooks>(
     // named and no request, task or job scope is open.
     #[cfg(loco_db)]
     db.set_default();
-    // Signed ids and generated tokens sign with the app's secret, not the database's.
-    #[cfg(loco_db)]
-    db::install_message_verifiers(&config)?;
 
     #[cfg(feature = "mailer")]
     let mailer = if let Some(cfg) = config.mailer.as_ref() {
@@ -446,13 +446,6 @@ pub async fn create_context<H: Hooks>(
     #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 
-    // Scoped to this app's database: the process default belongs to the most
-    // recent boot, which may be another app's.
-    #[cfg(loco_db)]
-    let scope_db = ctx.db.clone();
-    #[cfg(loco_db)]
-    let ctx = scope_db.scope_with(|| H::after_context(ctx)).await?;
-    #[cfg(not(loco_db))]
     let ctx = H::after_context(ctx).await?;
     // Every process gets the route table, not just the server: a task, a
     // seed, the scheduler or the playground sends the same mail with the same
@@ -496,10 +489,8 @@ pub async fn create_app<H: Hooks>(
 ///
 /// When could not create the application
 pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Result<BootResult> {
-    app_context.db_scope(|| H::before_run(&app_context)).await?;
-    let initializers = app_context
-        .db_scope(|| H::initializers(&app_context))
-        .await?;
+    H::before_run(&app_context).await?;
+    let initializers = H::initializers(&app_context).await?;
 
     info!(
         initializers = ?initializers.iter().map(|init| init.name()).collect::<Vec<_>>().join(","),
@@ -507,9 +498,7 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
     );
 
     for initializer in &initializers {
-        app_context
-            .db_scope(|| initializer.before_run(&app_context))
-            .await?;
+        initializer.before_run(&app_context).await?;
     }
 
     match mode {
@@ -576,15 +565,6 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
 
 /// Sets up the application's routes based on the provided initializers and hooks.
 async fn setup_routes<H: Hooks>(
-    app_context: &AppContext,
-    initializers: &[Box<dyn Initializer>],
-) -> Result<Router> {
-    app_context
-        .db_scope(|| setup_routes_scoped::<H>(app_context, initializers))
-        .await
-}
-
-async fn setup_routes_scoped<H: Hooks>(
     app_context: &AppContext,
     initializers: &[Box<dyn Initializer>],
 ) -> Result<Router> {

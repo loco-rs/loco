@@ -124,7 +124,7 @@ pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/admin")
         .layer(SomeLayer::new())
-        .get("/", index)
+        .add("/", get(index))
 }
 ```
 

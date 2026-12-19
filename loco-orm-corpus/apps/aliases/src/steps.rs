@@ -31,64 +31,64 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 }
 
 /// A01 create and update through the alias names: the columns are written.
-async fn a01(_db: &Db) -> Value {
+async fn a01(db: &Db) -> Value {
     let a = Article::new()
         .set(Article::heading, "Hello")
         .set(Article::blurb, "b")
         .set(Article::reads, 3)
-        .create()
+        .create(db)
         .await
         .unwrap();
     let b = Article::new()
         .set(Article::heading, "Only")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let c = a
         .change()
         .set(Article::heading, "Bye")
         .set(Article::reads, Article::reads + 1)
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"created": row(&a), "defaults": row(&b), "updated": row(&c)})
 }
 
 /// A02 conditions, order, pluck, group and select with the alias.
-async fn a02(_db: &Db) -> Value {
+async fn a02(db: &Db) -> Value {
     let by_heading = Article::filter(Article::heading.eq("Alpha"))
         .order(Article::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let in_list = Article::filter(Article::heading.in_list(["Beta", "Gamma"]))
         .order(Article::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let ordered = Article::query()
         .order(Article::reads.desc())
         .order(Article::id)
         .limit(3)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let plucked: Vec<(String, i32)> = Article::query()
         .order(Article::id)
         .limit(3)
         .select((Article::heading, Article::reads))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let grouped: Vec<(String, i64)> = Article::query()
         .group(Article::heading)
         .order(Article::heading)
         .select((Article::heading, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let nulls = Article::filter(Article::blurb.is_null())
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     json!({"by_heading": ids(&by_heading), "in_list": ids(&in_list), "ordered": ids(&ordered), "pluck": plucked,
@@ -96,43 +96,43 @@ async fn a02(_db: &Db) -> Value {
 }
 
 /// A03 aggregates, exists and find_by with the alias.
-async fn a03(_db: &Db) -> Value {
+async fn a03(db: &Db) -> Value {
     let total: Option<i64> = Article::query()
         .select(sum(Article::reads))
-        .one()
+        .one(db)
         .await
         .unwrap();
     let top: Option<i32> = Article::query()
         .select(max(Article::reads))
-        .one()
+        .one(db)
         .await
         .unwrap();
-    let found = Article::find_by(Article::heading.eq("Gamma"))
+    let found = Article::find_by(Article::heading.eq("Gamma"), db)
         .await
         .unwrap()
         .map(|a| *a.id.get());
     let exists = Article::filter(Article::heading.eq("Delta"))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     let between = Article::filter(Article::reads.between(2, 6))
         .order(Article::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     json!({"sum": total, "max": top, "find_by": found, "exists": exists, "between": ids(&between)})
 }
 
 /// A04 bulk write through the alias.
-async fn a04(_db: &Db) -> Value {
+async fn a04(db: &Db) -> Value {
     let n = Article::filter(Article::heading.eq("Delta"))
         .change()
         .set(Article::blurb, "changed")
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
-    let after = Article::find(Id::new(4)).await.unwrap();
+    let after = Article::find(Id::new(4), db).await.unwrap();
     json!({"updated": n, "row": row(&after)})
 }
 
@@ -143,10 +143,10 @@ async fn a05(_db: &Db) -> Value {
 
 /// A06 errors are keyed by the column the rule is on (Rails keys by the name the rule was written
 /// with, so the Ruby side writes the rule on the column too).
-async fn a06(_db: &Db) -> Value {
+async fn a06(db: &Db) -> Value {
     let e = Article::new()
         .set(Article::heading, "")
-        .create()
+        .create(db)
         .await
         .unwrap_err();
     let on_title = match &e {
@@ -155,7 +155,7 @@ async fn a06(_db: &Db) -> Value {
     };
     let long = Article::new()
         .set(Article::heading, "way too long a heading")
-        .create()
+        .create(db)
         .await
         .unwrap_err();
     let full = match &long {
@@ -166,8 +166,8 @@ async fn a06(_db: &Db) -> Value {
 }
 
 /// A07 dirty tracking through the alias: the same column, so the same answers.
-async fn a07(_db: &Db) -> Value {
-    let a = Article::find(Id::new(1)).await.unwrap();
+async fn a07(db: &Db) -> Value {
+    let a = Article::find(Id::new(1), db).await.unwrap();
     let ch = a.clone().change().set(Article::heading, "Bye");
     let before = ch.will_save_change_to(Article::heading);
     let was = ch.attribute_was(Article::heading);
@@ -181,7 +181,7 @@ async fn a07(_db: &Db) -> Value {
     let saved = a
         .change()
         .set(Article::heading, "Bye")
-        .update_saved()
+        .update_saved(db)
         .await
         .unwrap();
     json!({"changed": before, "was": was, "change": change, "title_changed": title_changed, "same_value": same,
@@ -190,8 +190,8 @@ async fn a07(_db: &Db) -> Value {
 }
 
 /// A08 serialization carries the columns, not the alias names.
-async fn a08(_db: &Db) -> Value {
-    let a = Article::find(Id::new(2)).await.unwrap();
+async fn a08(db: &Db) -> Value {
+    let a = Article::find(Id::new(2), db).await.unwrap();
     let all = loco_orm::Serializable::new(&a).to_json().unwrap();
     let only = loco_orm::Serializable::new(&a)
         .only(Article::heading)

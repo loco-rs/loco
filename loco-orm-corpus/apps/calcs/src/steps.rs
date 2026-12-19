@@ -104,89 +104,89 @@ fn key<T: serde::Serialize>(v: &T) -> Value {
     json!(v)
 }
 
-async fn c01(_db: &Db) -> Value {
+async fn c01(db: &Db) -> Value {
     let none = || Product::filter(Product::id.lt(Id::new(0)));
     json!({
-        "count": Product::query().count().await.unwrap(),
-        "all": Product::query().count().await.unwrap(),
-        "qty": Product::query().select(count_of(Product::qty)).first().await.unwrap(),
-        "price": Product::query().select(count_of(Product::price)).first().await.unwrap(),
-        "distinct_category": Product::query().select(count_distinct(Product::category)).first().await.unwrap(),
-        "category": Product::query().select(count_of(Product::category)).first().await.unwrap(),
-        "active_qty": Product::filter(Product::active.eq(true)).select(count_of(Product::qty)).first().await.unwrap(),
-        "limit": Product::query().limit(3).count().await.unwrap(),
-        "select_qty": Product::query().select(count_of(Product::qty)).first().await.unwrap(),
-        "select_distinct": Product::query().select(count_distinct(Product::category)).first().await.unwrap(),
-        "none": none().count().await.unwrap(),
-        "distinct_active": Product::query().select(count_distinct(Product::active)).first().await.unwrap(),
+        "count": Product::query().count(db).await.unwrap(),
+        "all": Product::query().count(db).await.unwrap(),
+        "qty": Product::query().select(count_of(Product::qty)).first(db).await.unwrap(),
+        "price": Product::query().select(count_of(Product::price)).first(db).await.unwrap(),
+        "distinct_category": Product::query().select(count_distinct(Product::category)).first(db).await.unwrap(),
+        "category": Product::query().select(count_of(Product::category)).first(db).await.unwrap(),
+        "active_qty": Product::filter(Product::active.eq(true)).select(count_of(Product::qty)).first(db).await.unwrap(),
+        "limit": Product::query().limit(3).count(db).await.unwrap(),
+        "select_qty": Product::query().select(count_of(Product::qty)).first(db).await.unwrap(),
+        "select_distinct": Product::query().select(count_distinct(Product::category)).first(db).await.unwrap(),
+        "none": none().count(db).await.unwrap(),
+        "distinct_active": Product::query().select(count_distinct(Product::active)).first(db).await.unwrap(),
     })
 }
 
-async fn c02(_db: &Db) -> Value {
+async fn c02(db: &Db) -> Value {
     json!({
-        "qty": o(zero(Product::query().sum(Product::qty).await.unwrap())),
-        "price": o(zero(Product::query().sum(Product::price).await.unwrap())),
-        "weight": o(zero(Product::query().sum(Product::weight).await.unwrap())),
-        "big": o(zero(Product::query().sum(Product::big).await.unwrap())),
-        "expr": o(zero(Product::query().sum(Product::qty * 2).await.unwrap())),
-        "where": o(zero(Product::filter(Product::category.eq("office")).sum(Product::price).await.unwrap())),
+        "qty": o(zero(Product::query().sum(Product::qty, db).await.unwrap())),
+        "price": o(zero(Product::query().sum(Product::price, db).await.unwrap())),
+        "weight": o(zero(Product::query().sum(Product::weight, db).await.unwrap())),
+        "big": o(zero(Product::query().sum(Product::big, db).await.unwrap())),
+        "expr": o(zero(Product::query().sum(Product::qty * 2, db).await.unwrap())),
+        "where": o(zero(Product::filter(Product::category.eq("office")).sum(Product::price, db).await.unwrap())),
     })
 }
 
-async fn c03(_db: &Db) -> Value {
+async fn c03(db: &Db) -> Value {
     json!({
-        "qty": o(Product::query().select(avg_decimal(Product::qty)).first().await.unwrap().flatten()),
-        "price": o(Product::query().select(avg_decimal(Product::price)).first().await.unwrap().flatten()),
-        "weight": o(Product::query().average(Product::weight).await.unwrap()),
-        "big": o(Product::query().select(avg_decimal(Product::big)).first().await.unwrap().flatten()),
-        "office_qty": o(Product::filter(Product::category.eq("office")).select(avg_decimal(Product::qty)).first().await.unwrap().flatten()),
+        "qty": o(Product::query().select(avg_decimal(Product::qty)).first(db).await.unwrap().flatten()),
+        "price": o(Product::query().select(avg_decimal(Product::price)).first(db).await.unwrap().flatten()),
+        "weight": o(Product::query().average(Product::weight, db).await.unwrap()),
+        "big": o(Product::query().select(avg_decimal(Product::big)).first(db).await.unwrap().flatten()),
+        "office_qty": o(Product::filter(Product::category.eq("office")).select(avg_decimal(Product::qty)).first(db).await.unwrap().flatten()),
     })
 }
 
-async fn c04(_db: &Db) -> Value {
+async fn c04(db: &Db) -> Value {
     let q = || Product::query();
     json!({
-        "min_qty": o(q().minimum(Product::qty).await.unwrap()), "max_qty": o(q().maximum(Product::qty).await.unwrap()),
-        "min_price": o(q().minimum(Product::price).await.unwrap()), "max_price": o(q().maximum(Product::price).await.unwrap()),
-        "min_weight": o(q().minimum(Product::weight).await.unwrap()), "max_weight": o(q().maximum(Product::weight).await.unwrap()),
-        "min_big": o(q().minimum(Product::big).await.unwrap()), "max_big": o(q().maximum(Product::big).await.unwrap()),
-        "min_shipped_on": o(q().minimum(Product::shipped_on).await.unwrap()), "max_shipped_on": o(q().maximum(Product::shipped_on).await.unwrap()),
-        "min_seen_at": o(q().minimum(Product::seen_at).await.unwrap()), "max_seen_at": o(q().maximum(Product::seen_at).await.unwrap()),
-        "min_name": o(q().minimum(Product::name).await.unwrap()), "max_name": o(q().maximum(Product::name).await.unwrap()),
+        "min_qty": o(q().minimum(Product::qty, db).await.unwrap()), "max_qty": o(q().maximum(Product::qty, db).await.unwrap()),
+        "min_price": o(q().minimum(Product::price, db).await.unwrap()), "max_price": o(q().maximum(Product::price, db).await.unwrap()),
+        "min_weight": o(q().minimum(Product::weight, db).await.unwrap()), "max_weight": o(q().maximum(Product::weight, db).await.unwrap()),
+        "min_big": o(q().minimum(Product::big, db).await.unwrap()), "max_big": o(q().maximum(Product::big, db).await.unwrap()),
+        "min_shipped_on": o(q().minimum(Product::shipped_on, db).await.unwrap()), "max_shipped_on": o(q().maximum(Product::shipped_on, db).await.unwrap()),
+        "min_seen_at": o(q().minimum(Product::seen_at, db).await.unwrap()), "max_seen_at": o(q().maximum(Product::seen_at, db).await.unwrap()),
+        "min_name": o(q().minimum(Product::name, db).await.unwrap()), "max_name": o(q().maximum(Product::name, db).await.unwrap()),
     })
 }
 
-async fn c05(_db: &Db) -> Value {
+async fn c05(db: &Db) -> Value {
     let g = || Product::query().group(Product::category);
     json!({
-        "count": grouped(g().select((Product::category, count())).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
-        "count_all": grouped(g().select((Product::category, count())).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
-        "count_qty": grouped(g().select((Product::category, count_of(Product::qty))).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
-        "distinct_name": grouped(g().select((Product::category, count_distinct(Product::name))).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
-        "sum_qty": grouped(g().select((Product::category, sum(Product::qty))).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(zero(n)))).collect()),
-        "avg_price": grouped(g().select((Product::category, avg_decimal(Product::price))).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
-        "min_shipped": grouped(g().select((Product::category, min(Product::shipped_on))).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
-        "max_weight": grouped(g().select((Product::category, max(Product::weight))).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
+        "count": grouped(g().select((Product::category, count())).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
+        "count_all": grouped(g().select((Product::category, count())).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
+        "count_qty": grouped(g().select((Product::category, count_of(Product::qty))).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
+        "distinct_name": grouped(g().select((Product::category, count_distinct(Product::name))).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
+        "sum_qty": grouped(g().select((Product::category, sum(Product::qty))).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(zero(n)))).collect()),
+        "avg_price": grouped(g().select((Product::category, avg_decimal(Product::price))).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
+        "min_shipped": grouped(g().select((Product::category, min(Product::shipped_on))).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
+        "max_weight": grouped(g().select((Product::category, max(Product::weight))).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
     })
 }
 
-async fn c06(_db: &Db) -> Value {
+async fn c06(db: &Db) -> Value {
     let g = || Product::query().group((Product::category, Product::active));
     json!({
-        "count": grouped(g().select((Product::category, Product::active, count())).all().await.unwrap().into_iter().map(|(c, a, n)| (vec![key(&c), key(&a)], o(n))).collect()),
-        "sum": grouped(g().select((Product::category, Product::active, sum(Product::qty))).all().await.unwrap().into_iter().map(|(c, a, n)| (vec![key(&c), key(&a)], o(zero(n)))).collect()),
-        "avg": grouped(g().select((Product::category, Product::active, avg(Product::weight))).all().await.unwrap().into_iter().map(|(c, a, n)| (vec![key(&c), key(&a)], o(n))).collect()),
-        "date_key": grouped(Product::query().group((Product::shipped_on, Product::active)).select((Product::shipped_on, Product::active, count())).all().await.unwrap().into_iter().map(|(d, a, n)| (vec![key(&d.map(|d| d.format("%Y-%m-%d").to_string())), key(&a)], o(n))).collect()),
-        "where": grouped(Product::filter(Product::qty.is_not_null()).group((Product::active, Product::category)).select((Product::active, Product::category, max(Product::qty))).all().await.unwrap().into_iter().map(|(a, c, n)| (vec![key(&a), key(&c)], o(n))).collect()),
+        "count": grouped(g().select((Product::category, Product::active, count())).all(db).await.unwrap().into_iter().map(|(c, a, n)| (vec![key(&c), key(&a)], o(n))).collect()),
+        "sum": grouped(g().select((Product::category, Product::active, sum(Product::qty))).all(db).await.unwrap().into_iter().map(|(c, a, n)| (vec![key(&c), key(&a)], o(zero(n)))).collect()),
+        "avg": grouped(g().select((Product::category, Product::active, avg(Product::weight))).all(db).await.unwrap().into_iter().map(|(c, a, n)| (vec![key(&c), key(&a)], o(n))).collect()),
+        "date_key": grouped(Product::query().group((Product::shipped_on, Product::active)).select((Product::shipped_on, Product::active, count())).all(db).await.unwrap().into_iter().map(|(d, a, n)| (vec![key(&d.map(|d| d.format("%Y-%m-%d").to_string())), key(&a)], o(n))).collect()),
+        "where": grouped(Product::filter(Product::qty.is_not_null()).group((Product::active, Product::category)).select((Product::active, Product::category, max(Product::qty))).all(db).await.unwrap().into_iter().map(|(a, c, n)| (vec![key(&a), key(&c)], o(n))).collect()),
     })
 }
 
-async fn c07(_db: &Db) -> Value {
+async fn c07(db: &Db) -> Value {
     let by_region = Order::query()
         .joins(Order::line_items)
         .group(Order::region)
         .select((Order::region, sum(LineItem::qty)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let two = Order::query()
@@ -194,33 +194,33 @@ async fn c07(_db: &Db) -> Value {
         .joins(LineItem::product)
         .group((Order::region, Product::category))
         .select((Order::region, Product::category, sum(LineItem::qty)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let avg_cat = LineItem::query()
         .joins(LineItem::product)
         .group(Product::category)
         .select((Product::category, avg_decimal(LineItem::qty)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let left = Order::query()
         .left_joins(Order::line_items)
         .group(Order::customer)
         .select((Order::customer, count_of(LineItem::id)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let distinct = Order::query()
         .joins(Order::line_items)
         .group(Order::region)
         .select((Order::region, count_distinct(LineItem::product_id)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
         "sum_by_region": grouped(by_region.into_iter().map(|(r, n)| (vec![key(&r)], o(zero(n)))).collect()),
-        "count": Order::query().joins(Order::line_items).count().await.unwrap(),
+        "count": Order::query().joins(Order::line_items).count(db).await.unwrap(),
         "two_keys": grouped(two.into_iter().map(|(r, c, n)| (vec![key(&r), key(&c)], o(zero(n)))).collect()),
         "avg_by_category": grouped(avg_cat.into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
         "left": grouped(left.into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
@@ -228,26 +228,26 @@ async fn c07(_db: &Db) -> Value {
     })
 }
 
-async fn c08(_db: &Db) -> Value {
+async fn c08(db: &Db) -> Value {
     let count_rows = Product::query()
         .group(Product::category)
         .having(count().gt(1))
         .select((Product::category, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let sums = Product::query()
         .group(Product::category)
         .having(sum(Product::price).gt(Decimal::from(20)))
         .select((Product::category, sum(Product::price)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let maxes = Product::query()
         .group(Product::category)
         .having(max(Product::qty).ge(10))
         .select((Product::category, max(Product::qty)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let two = Product::query()
@@ -255,7 +255,7 @@ async fn c08(_db: &Db) -> Value {
         .having(count().ge(1))
         .having(sum(Product::qty).gt(5))
         .select((Product::category, Product::active, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -266,44 +266,44 @@ async fn c08(_db: &Db) -> Value {
     })
 }
 
-async fn c09(_db: &Db) -> Value {
+async fn c09(db: &Db) -> Value {
     let n4 = |v: Option<Decimal>| v.map(|d| format!("{:.4}", d.round_dp(4)));
     let pq = Product::query()
         .order(Product::id)
         .select(Product::price * Product::qty)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let up = Product::query()
         .order(Product::id)
         .select(upper(Product::name))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let co = Product::query()
         .order(Product::id)
         .select(coalesce(Product::qty, 0) + 1)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let pair = Product::query()
         .order(Product::id)
         .limit(3)
         .select((Product::name, length(Product::name)))
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let total = Product::query().select(count()).all().await.unwrap();
+    let total = Product::query().select(count()).all(db).await.unwrap();
     let mut distinct = Product::query()
         .distinct()
         .select(Product::category)
-        .all()
+        .all(db)
         .await
         .unwrap();
     distinct.sort();
     let sq = Product::query()
         .select(sum(Product::qty))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -313,48 +313,48 @@ async fn c09(_db: &Db) -> Value {
     })
 }
 
-async fn c10(_db: &Db) -> Value {
+async fn c10(db: &Db) -> Value {
     let e = || Product::filter(Product::id.lt(Id::new(0)));
     json!({
-        "count": e().count().await.unwrap(),
-        "sum_qty": o(zero(e().sum(Product::qty).await.unwrap())),
-        "sum_price": o(zero(e().sum(Product::price).await.unwrap())),
-        "sum_weight": o(zero(e().sum(Product::weight).await.unwrap())),
-        "sum_expr": o(zero(e().sum(Product::qty * 2).await.unwrap())),
-        "avg": o(e().select(avg_decimal(Product::qty)).first().await.unwrap().flatten()),
-        "min": o(e().minimum(Product::qty).await.unwrap()),
-        "max": o(e().maximum(Product::shipped_on).await.unwrap()),
-        "group": grouped(e().group(Product::category).select((Product::category, sum(Product::qty))).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(zero(n)))).collect()),
-        "group_count": grouped(e().group(Product::category).select((Product::category, count())).all().await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
-        "all_null_sum": o(zero(Product::filter(Product::name.eq("ink")).sum(Product::qty).await.unwrap())),
-        "all_null_avg": o(Product::filter(Product::name.eq("ink")).select(avg_decimal(Product::qty)).first().await.unwrap().flatten()),
+        "count": e().count(db).await.unwrap(),
+        "sum_qty": o(zero(e().sum(Product::qty, db).await.unwrap())),
+        "sum_price": o(zero(e().sum(Product::price, db).await.unwrap())),
+        "sum_weight": o(zero(e().sum(Product::weight, db).await.unwrap())),
+        "sum_expr": o(zero(e().sum(Product::qty * 2, db).await.unwrap())),
+        "avg": o(e().select(avg_decimal(Product::qty)).first(db).await.unwrap().flatten()),
+        "min": o(e().minimum(Product::qty, db).await.unwrap()),
+        "max": o(e().maximum(Product::shipped_on, db).await.unwrap()),
+        "group": grouped(e().group(Product::category).select((Product::category, sum(Product::qty))).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(zero(n)))).collect()),
+        "group_count": grouped(e().group(Product::category).select((Product::category, count())).all(db).await.unwrap().into_iter().map(|(c, n)| (vec![key(&c)], o(n))).collect()),
+        "all_null_sum": o(zero(Product::filter(Product::name.eq("ink")).sum(Product::qty, db).await.unwrap())),
+        "all_null_avg": o(Product::filter(Product::name.eq("ink")).select(avg_decimal(Product::qty)).first(db).await.unwrap().flatten()),
     })
 }
 
-async fn c11(_db: &Db) -> Value {
+async fn c11(db: &Db) -> Value {
     json!({
-        "sum": o(zero(Product::query().distinct().sum(Product::qty).await.unwrap())),
-        "avg": o(Product::query().select(avg_distinct_decimal(Product::qty)).first().await.unwrap().flatten()),
-        "count": Product::query().select(count_distinct(Product::qty)).first().await.unwrap(),
-        "sum_all": o(zero(Product::query().sum(Product::qty).await.unwrap())),
-        "kitchen_sum": o(zero(Product::filter(Product::category.eq("kitchen")).distinct().sum(Product::weight).await.unwrap())),
+        "sum": o(zero(Product::query().distinct().sum(Product::qty, db).await.unwrap())),
+        "avg": o(Product::query().select(avg_distinct_decimal(Product::qty)).first(db).await.unwrap().flatten()),
+        "count": Product::query().select(count_distinct(Product::qty)).first(db).await.unwrap(),
+        "sum_all": o(zero(Product::query().sum(Product::qty, db).await.unwrap())),
+        "kitchen_sum": o(zero(Product::filter(Product::category.eq("kitchen")).distinct().sum(Product::weight, db).await.unwrap())),
     })
 }
 
-async fn c12(_db: &Db) -> Value {
+async fn c12(db: &Db) -> Value {
     Product::new()
         .set(Product::name, "huge")
         .set(Product::category, "office")
         .set(Product::big, Some(9_000_000_000_000))
         .set(Product::qty, Some(2_000_000_000))
         .set(Product::active, true)
-        .create()
+        .create(db)
         .await
         .unwrap();
     json!({
-        "sum_big": o(zero(Product::query().sum(Product::big).await.unwrap())),
-        "sum_qty": o(zero(Product::query().sum(Product::qty).await.unwrap())),
-        "max_big": o(Product::query().maximum(Product::big).await.unwrap()),
-        "avg_big": o(Product::filter(Product::category.eq("office")).select(avg_decimal(Product::big)).first().await.unwrap().flatten()),
+        "sum_big": o(zero(Product::query().sum(Product::big, db).await.unwrap())),
+        "sum_qty": o(zero(Product::query().sum(Product::qty, db).await.unwrap())),
+        "max_big": o(Product::query().maximum(Product::big, db).await.unwrap()),
+        "avg_big": o(Product::filter(Product::category.eq("office")).select(avg_decimal(Product::big)).first(db).await.unwrap().flatten()),
     })
 }

@@ -31,16 +31,16 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn course(db: &Db, id: i64) -> Course {
-    Course::find(Id::<Course>::new(id)).on(db).await.unwrap()
+    Course::find(Id::<Course>::new(id), db).await.unwrap()
 }
 async fn student(db: &Db, id: i64) -> Student {
-    Student::find(Id::<Student>::new(id)).on(db).await.unwrap()
+    Student::find(Id::<Student>::new(id), db).await.unwrap()
 }
 async fn school(db: &Db, id: i64) -> School {
-    School::find(Id::<School>::new(id)).on(db).await.unwrap()
+    School::find(Id::<School>::new(id), db).await.unwrap()
 }
 async fn tag(db: &Db, id: i64) -> Tag {
-    Tag::find(Id::<Tag>::new(id)).on(db).await.unwrap()
+    Tag::find(Id::<Tag>::new(id), db).await.unwrap()
 }
 
 /// The student names of a course, by student id.
@@ -50,7 +50,7 @@ async fn students_of(db: &Db, c: i64) -> Vec<String> {
         .related(Course::students)
         .order(Student::id)
         .select(Student::name)
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
@@ -61,14 +61,14 @@ async fn courses_of(db: &Db, s: i64) -> Vec<String> {
         .related(Student::courses)
         .order(Course::id)
         .select(Course::title)
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
 
-async fn links(_db: &Db) -> Vec<(i64, i64)> {
+async fn links(db: &Db) -> Vec<(i64, i64)> {
     let mut v: Vec<(i64, i64)> = Link::query()
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -86,8 +86,8 @@ async fn hb01(db: &Db) -> Value {
 /// HB02: `<<` and duplicates.
 async fn hb02(db: &Db) -> Value {
     let (c, s) = (course(db, 4).await, student(db, 4).await);
-    c.assoc(Course::students).push(&s).await.unwrap();
-    c.assoc(Course::students).push(&s).await.unwrap();
+    c.assoc(Course::students).push(&s, db).await.unwrap();
+    c.assoc(Course::students).push(&s, db).await.unwrap();
     let after = (
         students_of(db, 4).await,
         courses_of(db, 4).await,
@@ -99,7 +99,7 @@ async fn hb02(db: &Db) -> Value {
 /// HB03: `delete` removes every join row of the pair.
 async fn hb03(db: &Db) -> Value {
     let (c, s) = (course(db, 4).await, student(db, 4).await);
-    let removed = c.assoc(Course::students).delete(&s).await.unwrap();
+    let removed = c.assoc(Course::students).delete(&s, db).await.unwrap();
     json!({"removed": removed, "students_of_4": students_of(db, 4).await, "join_rows": links(db).await.iter().filter(|l| l.0 == 4).count()})
 }
 
@@ -107,25 +107,27 @@ async fn hb03(db: &Db) -> Value {
 async fn hb04(db: &Db) -> Value {
     let c = course(db, 1).await;
     c.assoc(Course::students)
-        .set_ids([Id::<Student>::new(3), Id::<Student>::new(4)])
-        .on(db)
+        .set_ids([Id::<Student>::new(3), Id::<Student>::new(4)], db)
         .await
         .unwrap();
     let ids = students_of(db, 1).await;
     let (b, d) = (student(db, 2).await, student(db, 4).await);
-    c.assoc(Course::students).replace(&[b, d]).await.unwrap();
+    c.assoc(Course::students)
+        .replace(&[b, d], db)
+        .await
+        .unwrap();
     let replaced = students_of(db, 1).await;
-    c.assoc(Course::students).clear().await.unwrap();
+    c.assoc(Course::students).clear(db).await.unwrap();
     json!({"ids_set": ids, "replaced": replaced, "cleared": students_of(db, 1).await, "links": links(db).await})
 }
 
 /// HB05: destroying either side cleans the join rows.
 async fn hb05(db: &Db) -> Value {
     let before = links(db).await.len();
-    student(db, 4).await.destroy().await.unwrap();
+    student(db, 4).await.destroy(db).await.unwrap();
     let after_student = links(db).await.len();
     // Course 2 (Geometry) has no taggings, so it can go; its department keeps standing.
-    course(db, 2).await.destroy().await.unwrap();
+    course(db, 2).await.destroy(db).await.unwrap();
     json!({"before": before, "after_student": after_student, "after_course": links(db).await.len(), "links": links(db).await})
 }
 
@@ -136,12 +138,12 @@ async fn hb06(db: &Db) -> Value {
         .set(Course::department_id, Id::<Department>::new(1))
         .set(Course::title, "Calculus")
         .set(Course::active, false)
-        .create()
+        .create(db)
         .await
         .unwrap();
     for c in [course(db, 1).await, calculus] {
         c.assoc(Course::students)
-            .push(&student(db, 1).await)
+            .push(&student(db, 1).await, db)
             .await
             .unwrap();
     }
@@ -150,18 +152,17 @@ async fn hb06(db: &Db) -> Value {
         .related(School::courses)
         .order(Course::id)
         .select(Course::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let maths = Department::find(Id::<Department>::new(1))
-        .on(db)
+    let maths = Department::find(Id::<Department>::new(1), db)
         .await
         .unwrap();
     let students: Vec<String> = maths
         .related(Department::students)
         .order(Student::id)
         .select(Student::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"school_courses": courses, "dept_students": students})
@@ -174,7 +175,7 @@ async fn hb07(db: &Db) -> Value {
         .related(School::students)
         .order(Student::id)
         .select(Student::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let distinct: Vec<String> = north
@@ -182,10 +183,10 @@ async fn hb07(db: &Db) -> Value {
         .distinct()
         .order(Student::name)
         .select(Student::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    json!({"students": all, "distinct": distinct, "count": north.related(School::students).count().await.unwrap()})
+    json!({"students": all, "distinct": distinct, "count": north.related(School::students).count(db).await.unwrap()})
 }
 
 /// HB08: source and source_type.
@@ -197,10 +198,10 @@ async fn hb08(db: &Db) -> Value {
             .order(Course::id)
             .select(Course::title)
     };
-    json!({"hard_courses": titles(&hard).all().await.unwrap(), "fun_courses": titles(&fun).all().await.unwrap(),
-           "hard_students": hard.related(Tag::students).order(Student::id).select(Student::name).all().await.unwrap(),
-           "fun_students": fun.related(Tag::students).order(Student::id).select(Student::name).all().await.unwrap(),
-           "course_tags": course(db, 1).await.related(Course::tags).order(Tag::id).select(Tag::name).all().await.unwrap()})
+    json!({"hard_courses": titles(&hard).all(db).await.unwrap(), "fun_courses": titles(&fun).all(db).await.unwrap(),
+           "hard_students": hard.related(Tag::students).order(Student::id).select(Student::name).all(db).await.unwrap(),
+           "fun_students": fun.related(Tag::students).order(Student::id).select(Student::name).all(db).await.unwrap(),
+           "course_tags": course(db, 1).await.related(Course::tags).order(Tag::id).select(Tag::name).all(db).await.unwrap()})
 }
 
 /// HB09: the writes Rails refuses (`HasManyThroughNestedAssociationsAreReadonly` for `school.students << s`, whose through is itself a
@@ -218,14 +219,14 @@ async fn hb10(db: &Db) -> Value {
         .related(School::active_courses)
         .order(Course::id)
         .select(Course::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let all: Vec<String> = north
         .related(School::courses)
         .order(Course::id)
         .select(Course::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"active": active, "all": all})
@@ -240,12 +241,12 @@ async fn hb11(db: &Db) -> Value {
         .group(School::name)
         .select((School::name, count()))
         .order(School::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    json!({"north_courses": north.related(School::courses).count().await.unwrap(),
-           "south_courses": south.related(School::courses).count().await.unwrap(),
-           "north_students_exist": north.related(School::students).exists().await.unwrap(),
+    json!({"north_courses": north.related(School::courses).count(db).await.unwrap(),
+           "south_courses": south.related(School::courses).count(db).await.unwrap(),
+           "north_students_exist": north.related(School::students).exists(db).await.unwrap(),
            "joined": joined.iter().map(|(n, c)| json!([n, c])).collect::<Vec<_>>()})
 }
 
@@ -254,30 +255,30 @@ async fn hb12(db: &Db) -> Value {
     let c = course(db, 3).await;
     let t = c
         .assoc(Course::tags)
-        .create(Tag::new().set(Tag::name, "new"))
+        .create(Tag::new().set(Tag::name, "new"), db)
         .await
         .unwrap();
     let taggings = Tagging::filter(Tagging::tag_id.eq(t.id))
-        .count()
+        .count(db)
         .await
         .unwrap();
-    json!({"tag": t.name, "taggings_for_tag": taggings, "course_tags": course(db, 3).await.related(Course::tags).order(Tag::id).select(Tag::name).all().await.unwrap()})
+    json!({"tag": t.name, "taggings_for_tag": taggings, "course_tags": course(db, 3).await.related(Course::tags).order(Tag::id).select(Tag::name).all(db).await.unwrap()})
 }
 
 /// HB13: write through a source_type association.
 async fn hb13(db: &Db) -> Value {
     let fun = tag(db, 2).await;
     let c5 = course(db, 5).await;
-    fun.assoc(Tag::courses).push(&c5).await.unwrap();
+    fun.assoc(Tag::courses).push(&c5, db).await.unwrap();
     let courses: Vec<String> = fun
         .related(Tag::courses)
         .order(Course::id)
         .select(Course::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let rows = Tagging::filter(Tagging::tag_id.eq(fun.id))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"fun_courses": courses, "taggings": rows})
@@ -290,7 +291,7 @@ async fn hb14(db: &Db) -> Value {
         .related(Student::courses)
         .order(Course::id)
         .select(Course::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let sids: Vec<Id<Student>> = course(db, 3)
@@ -298,20 +299,20 @@ async fn hb14(db: &Db) -> Value {
         .related(Course::students)
         .order(Student::id)
         .select(Student::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"ann_course_ids": ids.iter().map(|i| i.into_inner()).collect::<Vec<_>>(), "painting_student_ids": sids.iter().map(|i| i.into_inner()).collect::<Vec<_>>()})
 }
 
 /// HB15: joins and grouping over habtm.
-async fn hb15(_db: &Db) -> Value {
+async fn hb15(db: &Db) -> Value {
     let per: Vec<(String, i64)> = Student::query()
         .joins(Student::courses)
         .group(Student::name)
         .select((Student::name, count()))
         .order(Student::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let busy: Vec<String> = Student::query()
@@ -320,7 +321,7 @@ async fn hb15(_db: &Db) -> Value {
         .having(count().gt(1))
         .select(Student::name)
         .order(Student::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"per_student": per.iter().map(|(n, c)| json!([n, c])).collect::<Vec<_>>(), "busy": busy})
@@ -328,6 +329,6 @@ async fn hb15(_db: &Db) -> Value {
 
 /// HB16: tallies.
 async fn hb16(db: &Db) -> Value {
-    json!({"courses": Course::query().count().await.unwrap(), "students": Student::query().count().await.unwrap(),
-           "links": links(db).await.len(), "taggings": Tagging::query().count().await.unwrap(), "tags": Tag::query().count().await.unwrap()})
+    json!({"courses": Course::query().count(db).await.unwrap(), "students": Student::query().count(db).await.unwrap(),
+           "links": links(db).await.len(), "taggings": Tagging::query().count(db).await.unwrap(), "tags": Tag::query().count(db).await.unwrap()})
 }

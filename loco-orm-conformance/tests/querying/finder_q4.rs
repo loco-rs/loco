@@ -610,18 +610,4 @@ async fn finder__test_find_one_message_on_primary_key() {
         _ => "",
     };
     check("L1911", &model);
-    // `e.id` (0), `e.primary_key` ("id") and `e.message` of the same `RecordNotFound`.
-    let lookup = match &missing {
-        Err(Error::NotFound {
-            lookup: Some(lookup),
-            ..
-        }) => Some(lookup),
-        _ => None,
-    };
-    check(
-        "L1909",
-        &lookup.and_then(|l| l.ids.first().and_then(|id| id.parse::<i64>().ok())),
-    );
-    check("L1910", &lookup.and_then(|l| l.columns.first().copied()));
-    check("L1912", &missing.as_ref().err().map(ToString::to_string));
 }

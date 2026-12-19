@@ -180,12 +180,12 @@ impl Callbacks for Post {
     fn after_write_in<E: loco_orm::exec::Primary + loco_orm::query::Lockable>(
         &self,
         op: Op,
-        _db: &E,
+        db: &E,
     ) -> impl std::future::Future<Output = Result<()>> + Send {
         let msg = format!("{:?} {}", op, self.title);
         async move {
             if op != Op::Delete {
-                Entry::new().set(Entry::msg, msg).create().await?;
+                Entry::new().set(Entry::msg, msg).create(db).await?;
             }
             Ok(())
         }

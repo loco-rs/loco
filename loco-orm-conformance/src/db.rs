@@ -443,26 +443,6 @@ impl Cx {
         cx
     }
 
-    /// Rails' second pool on the same database (`Tag2`, `Dog` of `transaction_isolation_test.rb`:
-    /// classes with a connection of their own): a pool with its own identity on this test's
-    /// PostgreSQL database, so a block open on [`Cx::db`] never joins its statements. A handle made
-    /// with `Db::with_default_isolation` is a view of the same pool, not this.
-    ///
-    /// # Panics
-    /// Off PostgreSQL, or when the pool cannot connect.
-    pub async fn second_pool(&self) -> Db {
-        assert!(
-            self.dialect == Dialect::Postgres,
-            "oracle: `Cx::second_pool` is for PostgreSQL rows"
-        );
-        let name = self.private.clone().unwrap_or_else(pg_database_name);
-        let options =
-            ConnectOptions::new(pg_url_on(self.private_cluster, &name, "")).max_connections(2);
-        Db::connect_with(with_clock(options, &ClockChoice::System))
-            .await
-            .unwrap_or_else(|e| panic!("oracle: cannot open a second pool on {name}: {e}"))
-    }
-
     /// The second database of a [`Cx::with_second`] test.
     ///
     /// # Panics

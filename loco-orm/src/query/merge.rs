@@ -165,10 +165,10 @@ fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'stat
         };
         if taken(ast, name) {
             let source = joined_to(&join.on, name).unwrap_or("join");
-            let mut alias = crate::load::intern(format!("{}_{source}", join.table));
+            let mut alias = alias_name(format!("{}_{source}", join.table));
             let mut n = 1;
             while taken(ast, alias) {
-                alias = crate::load::intern(format!("{}_{source}_{n}", join.table));
+                alias = alias_name(format!("{}_{source}_{n}", join.table));
                 n += 1;
             }
             match join.on.retable(name, alias) {
@@ -184,6 +184,22 @@ fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'stat
         }
         ast.joins.push(join);
     }
+}
+
+/// An alias name that lives as long as the program (one allocation per distinct name).
+fn alias_name(name: String) -> &'static str {
+    static NAMES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+        std::sync::OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(existing) = names.get(name.as_str()) {
+        return existing;
+    }
+    let leaked: &'static str = Box::leak(name.into_boxed_str());
+    names.insert(leaked);
+    leaked
 }
 
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).

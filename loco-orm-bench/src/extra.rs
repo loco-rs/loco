@@ -100,15 +100,14 @@ fn loco_work(db: &loco_orm::Db, op: usize) -> Work {
             match op {
                 0 => {
                     let id = ((task * 31 + i) % SEEDED_POSTS as usize) as i64 + 1;
-                    let post = Post::find(Id::<Post>::new(id)).on(&db).await.map_err(e)?;
+                    let post = Post::find(Id::<Post>::new(id), &db).await.map_err(e)?;
                     std::hint::black_box(post);
                 }
                 1 => {
                     let posts = Post::query()
                         .order(Post::id)
                         .limit(100)
-                        .all()
-                        .on(&db)
+                        .all(&db)
                         .await
                         .map_err(e)?;
                     std::hint::black_box(posts);
@@ -117,23 +116,20 @@ fn loco_work(db: &loco_orm::Db, op: usize) -> Work {
                     let post = Post::new()
                         .set(Post::user_id, Id::<User>::new(sink))
                         .set(Post::title, format!("c{task}-{i}"))
-                        .create()
-                        .on(&db)
+                        .create(&db)
                         .await
                         .map_err(e)?;
                     std::hint::black_box(post);
                 }
                 _ => {
                     // One post per task: tasks never fight over a row, they fight over the pool.
-                    let post = Post::find(Id::<Post>::new(task as i64 + 1))
-                        .on(&db)
+                    let post = Post::find(Id::<Post>::new(task as i64 + 1), &db)
                         .await
                         .map_err(e)?;
                     let post = post
                         .change()
                         .set(Post::title, format!("u{task}-{i}"))
-                        .update()
-                        .on(&db)
+                        .update(&db)
                         .await
                         .map_err(e)?;
                     std::hint::black_box(post);
@@ -295,8 +291,7 @@ async fn loco_bulk(db: &loco_orm::Db, batch: usize) -> Result<(), String> {
             .set(Post::title, format!("bulk {batch}-{row}"))
     });
     let inserted = Post::insert_all(rows)
-        .run()
-        .on(db)
+        .run(db)
         .await
         .map_err(|e| e.to_string())?;
     if inserted == BULK_ROWS as u64 {

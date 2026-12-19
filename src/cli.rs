@@ -94,10 +94,6 @@ enum Commands {
     #[cfg(loco_db)]
     /// Perform DB operations
     Db {
-        /// Also log every SQL statement (by default only one line per migration
-        /// is printed, unless the log level is `trace`)
-        #[arg(short, long, global = true)]
-        verbose: bool,
         #[command(subcommand)]
         command: DbCommands,
     },
@@ -814,7 +810,6 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
     // connection goes to the maintenance database inside `db::create`).
     if let Commands::Db {
         command: DbCommands::Create,
-        ..
     } = &cli.command
     {
         logger::init::<H>(&config.logger)?;
@@ -825,13 +820,7 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
     let app_context = create_context::<H>(&environment, config).await?;
 
     if !H::init_logger(&app_context)? {
-        match &cli.command {
-            // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
-            Commands::Db { verbose, .. } => {
-                logger::init_for_db_command::<H>(&app_context.config.logger, *verbose)?;
-            }
-            _ => logger::init::<H>(&app_context.config.logger)?,
-        }
+        logger::init::<H>(&app_context.config.logger)?;
     }
 
     let task_span = create_root_span(&environment);
@@ -862,7 +851,7 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
             };
             start::<H>(boot_result, serve_params, no_banner).await?;
         }
-        Commands::Db { command, .. } => {
+        Commands::Db { command } => {
             run_db::<H>(&app_context, command.into()).await?;
         }
         command => dispatch_common::<H>(command, &environment, app_context).await?,
@@ -1234,19 +1223,6 @@ mod tests {
     fn command_tree_is_well_formed() {
         Cli::command().debug_assert();
         Playground::command().debug_assert();
-    }
-
-    #[cfg(loco_db)]
-    #[rstest]
-    #[case::after(&["loco", "db", "migrate", "--verbose"], true)]
-    #[case::before(&["loco", "db", "-v", "migrate"], true)]
-    #[case::absent(&["loco", "db", "migrate"], false)]
-    fn db_verbose_flag_parses_in_either_position(#[case] args: &[&str], #[case] want: bool) {
-        let cli = Cli::try_parse_from(args).expect("parses");
-        match cli.command {
-            Commands::Db { verbose, .. } => assert_eq!(verbose, want),
-            _ => panic!("expected db"),
-        }
     }
 
     #[test]

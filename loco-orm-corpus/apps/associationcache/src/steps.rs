@@ -51,28 +51,28 @@ async fn titles_of(rows: &[Post]) -> Vec<String> {
 /// C01 collection lifecycle.
 async fn c01(db: &Db) -> Value {
     watch(db);
-    let a = Author::find(1).await.unwrap();
+    let a = Author::find(1, db).await.unwrap();
     take();
     let posts = a.assoc(Author::posts);
     let mut c = posts.collection();
     let mut out = Vec::new();
     out.push(json!({"op": "start", "loaded": c.loaded(), "selects": take(), "size": null}));
-    let n = c.load().await.unwrap().len();
+    let n = c.load(db).await.unwrap().len();
     out.push(json!({"op": "load", "loaded": c.loaded(), "selects": take(), "size": n}));
-    let n = c.size().await.unwrap();
+    let n = c.size(db).await.unwrap();
     out.push(json!({"op": "size", "loaded": c.loaded(), "selects": take(), "size": n}));
     let n = c.len();
     out.push(json!({"op": "to_a", "loaded": c.loaded(), "selects": take(), "size": n}));
     c.reset();
     out.push(json!({"op": "reset", "loaded": c.loaded(), "selects": take(), "size": null}));
-    let n = c.reload().await.unwrap().len();
+    let n = c.reload(db).await.unwrap().len();
     out.push(json!({"op": "reload", "loaded": c.loaded(), "selects": take(), "size": n}));
-    let n = a.related(Author::posts).count().await.unwrap();
+    let n = a.related(Author::posts).count(db).await.unwrap();
     out.push(json!({"op": "count", "loaded": c.loaded(), "selects": take(), "size": n}));
     let n = a
         .related(Author::posts)
         .filter(Post::title.eq("p2"))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .len();
@@ -83,27 +83,27 @@ async fn c01(db: &Db) -> Value {
 /// C02 writes on a loaded collection.
 async fn c02(db: &Db) -> Value {
     watch(db);
-    let a = Author::find(1).await.unwrap();
+    let a = Author::find(1, db).await.unwrap();
     let posts = a.assoc(Author::posts);
     let mut c = posts.collection();
-    c.load().await.unwrap();
+    c.load(db).await.unwrap();
     take();
     let created = posts
-        .create(Post::new().set(Post::title, "n1"))
+        .create(Post::new().set(Post::title, "n1"), db)
         .await
         .unwrap();
     c.append(created.clone());
     let n_create = take();
-    let size = c.size().await.unwrap();
+    let size = c.size(db).await.unwrap();
     let n_size = take();
     let titles = titles_of(c.as_slice()).await;
     let n_titles = take();
-    posts.destroy(&created).await.unwrap();
+    posts.destroy(&created, db).await.unwrap();
     c.remove(&created);
     let n_delete = take();
     let after = titles_of(c.as_slice()).await;
     let n_after = take();
-    let fresh = titles_of(c.reload().await.unwrap()).await;
+    let fresh = titles_of(c.reload(db).await.unwrap()).await;
     let n_fresh = take();
     json!({"create_selects": n_create, "size": size, "size_selects": n_size, "titles": titles,
            "titles_selects": n_titles, "delete_selects": n_delete, "after_delete": after,
@@ -115,16 +115,16 @@ async fn c02(db: &Db) -> Value {
 /// record the caller assigns (the key is the assigned record's).
 async fn c03(db: &Db) -> Value {
     watch(db);
-    let post = Post::find(1).await.unwrap();
+    let post = Post::find(1, db).await.unwrap();
     take();
-    let author = post.related(Post::author).first().await.unwrap().unwrap();
+    let author = post.related(Post::author).first(db).await.unwrap().unwrap();
     let first = (author.name.clone(), take());
     let again = (author.name.clone(), take());
     // `post.author_id = 2`: the next read looks the new key up.
-    let moved = Author::find(2).await.unwrap();
+    let moved = Author::find(2, db).await.unwrap();
     let moved = (moved.name.clone(), take());
     // `post.author = ann`: the key is ann's, no statement.
-    let ann = Author::find(1).await.unwrap();
+    let ann = Author::find(1, db).await.unwrap();
     take();
     let replaced = (json!([ann.name.clone(), i64::from(*ann.id.get())]), take());
     json!({"first": [first.0, first.1], "again": [again.0, again.1],
@@ -138,7 +138,7 @@ async fn c04(db: &Db) -> Value {
     let a = Author::query()
         .includes(Author::posts)
         .filter(Author::id.eq(Id::new(1)))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
@@ -151,14 +151,14 @@ async fn c04(db: &Db) -> Value {
     let wh = a
         .related(Author::posts)
         .filter(Post::title.eq("p2"))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .len();
     let wh = (wh, take());
-    let count = a.related(Author::posts).count().await.unwrap();
+    let count = a.related(Author::posts).count(db).await.unwrap();
     let count = (count, take());
-    let exists = a.related(Author::posts).exists().await.unwrap();
+    let exists = a.related(Author::posts).exists(db).await.unwrap();
     let exists = (exists, take());
     json!({"load_selects": n_load, "to_a": [to_a.0, to_a.1], "size": [size.0, size.1],
            "any": [any.0, any.1], "first": [first.0, first.1], "where": [wh.0, wh.1],

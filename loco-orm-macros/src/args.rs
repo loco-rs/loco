@@ -122,7 +122,10 @@ pub(crate) fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     for meta in metas {
         match &meta {
             Meta::NameValue(pair) if pair.path.is_ident("base") => {
-                base = Some(path_value(&pair.value, "`base = Product`")?);
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`base = Product`"));
+                };
+                base = Some(path.path.clone());
             }
             Meta::NameValue(pair) if pair.path.is_ident("default") => {
                 default = Some(pair.value.clone());
@@ -224,28 +227,6 @@ pub(crate) fn crate_tokens(path: Option<&syn::Path>) -> Tokens {
     path.map_or_else(|| quote!(::loco_orm), |path| quote!(#path))
 }
 
-/// The path of `key = path`, or an error with `message` at the value.
-pub(crate) fn path_value(expr: &Expr, message: &str) -> Result<syn::Path> {
-    match expr {
-        Expr::Path(path) => Ok(path.path.clone()),
-        other => Err(Error::new(other.span(), message)),
-    }
-}
-
-/// The integer of `key = n`, or an error with `message` at the value.
-pub(crate) fn int_value<N>(expr: &Expr, message: &str) -> Result<N>
-where
-    N: std::str::FromStr,
-    N::Err: std::fmt::Display,
-{
-    match expr {
-        Expr::Lit(ExprLit {
-            lit: Lit::Int(n), ..
-        }) => n.base10_parse(),
-        other => Err(Error::new(other.span(), message)),
-    }
-}
-
 pub(crate) fn string_value(expr: &Expr) -> Result<String> {
     match expr {
         Expr::Lit(ExprLit {
@@ -269,7 +250,13 @@ pub(crate) fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, 
             ));
         };
         if pair.path.is_ident("with") {
-            with = Some(path_value(&pair.value, "`with` takes a function path")?);
+            let Expr::Path(path) = &pair.value else {
+                return Err(Error::new(
+                    pair.value.span(),
+                    "`with` takes a function path",
+                ));
+            };
+            with = Some(path.path.clone());
         } else if pair.path.is_ident("on") {
             contexts.extend(context_variants(&pair.value)?);
         } else {
@@ -607,11 +594,13 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 ));
             }
             ("validate", Meta::NameValue(pair)) => {
-                let path = path_value(
-                    &pair.value,
-                    "`validate` takes the path of a `fn(&Validator<Self>)`",
-                )?;
-                out.validators.push((path, Vec::new()));
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`validate` takes the path of a `fn(&Validator<Self>)`",
+                    ));
+                };
+                out.validators.push((path.path.clone(), Vec::new()));
             }
             ("validate", Meta::List(list)) => out.validators.push(parse_model_validator(list)?),
             ("schema", _) => {

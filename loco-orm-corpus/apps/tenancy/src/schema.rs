@@ -40,7 +40,7 @@ pub async fn migrate(db: &Db) {
                 format!("CREATE SCHEMA IF NOT EXISTS {schema}"),
                 format!("CREATE TABLE IF NOT EXISTS {schema}.docs (id bigserial PRIMARY KEY, title varchar(30) NOT NULL)"),
             ] {
-                raw::execute(&sql).run().await.expect("schema");
+                raw::execute(&sql).run(db).await.expect("schema");
             }
         }
     }

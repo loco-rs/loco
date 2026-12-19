@@ -37,24 +37,24 @@ and a guessed name fails as "no method named X". Check this table, then
 | `.is_in(list)` | `.in_list(list)` |
 | `Cond::or(a, b)`, `a.or(b)` | `a \| b` or `Cond::any_of([..])`; AND is `a & b` / `Cond::all_of`, NOT is `!a` |
 | `.order_by_desc(Post::id)` | `.order(Post::id.desc())` |
-| `Post::find_by_id(id)` | `Post::find(id)` — errors `NotFound` on a miss |
-| `post.destroy!()`, `post.save!` | `post.destroy()`: a write under its Rails name is the bang form and returns `Result` |
-| `post.destroy()` expecting `false` back | `post.try_destroy()` → `Ok(false)` when a `restrict` relation refuses |
-| `Post::first!()`, `.take!()` | `.first_or_fail()`, `.take_or_fail()`; `first()` answers `Option` |
-| `post.increment!(..)`, `toggle!` | `post.increment_now(Post::views, 1)`, `toggle_now(..)` |
+| `Post::find_by_id(id)` | `Post::find(id, db)` — errors `NotFound` on a miss |
+| `post.destroy!(db)`, `post.save!` | `post.destroy(db)`: a write under its Rails name is the bang form and returns `Result` |
+| `post.destroy(db)` expecting `false` back | `post.try_destroy(db)` → `Ok(false)` when a `restrict` relation refuses |
+| `Post::first!(db)`, `.take!(db)` | `.first_or_fail(db)`, `.take_or_fail(db)`; `first(db)` answers `Option` |
+| `post.increment!(..)`, `toggle!` | `post.increment_now(Post::views, 1, db)`, `toggle_now(..)` |
 | `post.is_new()`, `is_persisted()`, `is_changed()` | `new_record()`, `persisted()`, `has_changes_to_save()`: a predicate drops `?`, not adds `is_` |
-| `post.delete()` expecting callbacks | `post.destroy()`; `delete` is one `DELETE` with no callbacks or `dependent`, as in Rails |
+| `post.delete(db)` expecting callbacks | `post.destroy(db)`; `delete` is one `DELETE` with no callbacks or `dependent`, as in Rails |
 
 A few Rails names are answered by the compiler itself: the message is not
 "no method named", it says what to write.
 
 | Compiler says | Write |
 |---|---|
-| a record has no `save`: it is a value, and a change is a statement | `post.change().set(Post::title, "x").update().await?`; `Post::new().set(Post::title, "x").create()` for a new row |
-| a record has no `update()`: say what changes first | `post.change().set(Post::title, "x").update().await?` |
-| `destroy_all` is not a method of the model | `Post::filter(..).delete_all()` (see §6 for deleting every row) |
-| `pluck` takes no column name text here | `Post::query().select(Post::title).all()`; `ids()` for ids |
-| a query has no `update_all()`: say what to set | `Post::filter(..).change().set(Post::votes, 0).update_all()` |
+| a record has no `save`: it is a value, and a change is a statement | `post.change().set(Post::title, "x").update(db).await?`; `Post::new().set(Post::title, "x").create(db)` for a new row |
+| a record has no `update(db)`: say what changes first | `post.change().set(Post::title, "x").update(db).await?` |
+| `destroy_all` is not a method of the model | `Post::filter(..).delete_all(db)` (see §6 for deleting every row) |
+| `pluck` takes no column name text here | `Post::query().select(Post::title).all(db)`; `ids(db)` for ids |
+| a query has no `update_all(db)`: say what to set | `Post::filter(..).change().set(Post::votes, 0).update_all(db)` |
 
 The column operators (`eq`, `like`, `in_list`, `asc`, ...) are trait methods,
 and `loco_rs::prelude::*` imports those traits. Every file the generators write
@@ -139,16 +139,18 @@ Every finder in the starter app does. Reaching for `&ctx` to dodge a signature
 problem drags the queue, mailer, storage, and cache into the model layer to
 run one query.
 
-A model method that takes `db: &Db` and runs its statements with `.on(db)` is
-safe to call from inside `db.transaction(async |tx| ..)`: `.on(..)` on the same
-database joins the transaction instead of opening a second connection. See
-[how a query finds its database](/docs/explanation/finding-the-database).
+A model method called both on its own and inside `db.transaction(async |tx| ..)`
+cannot take `&Db`: `&Db` is the pool only, and `tx` is a `Transaction`. Take an
+executor bound instead — `db: &impl orm::Executor` for a read,
+`&impl orm::Primary` for a one-statement write, `&impl orm::Transact` for a
+write that sends several statements (a model with `dependent` children, or
+callbacks that write).
 
 The same `?` family, at runtime rather than compile time:
 
 | Error | Cause |
 |---|---|
-| `delete_all on a query with no filter would write every row; call .all_rows() to mean it` | `Post::query().delete_all()` (or `update_all`), or a `.filter(None)` that added nothing. Add `.all_rows()` if every row is meant. |
+| `delete_all on a query with no filter would write every row; call .all_rows() to mean it` | `Post::query().delete_all(db)` (or `update_all`), or a `.filter(None)` that added nothing. Add `.all_rows()` if every row is meant. |
 | `NotFound` from `find` / `.required()` | `find` errors on a miss; `find_by` and `first` answer `Option`. In a handler `.or_404()?` (or `?` on the `NotFound`) is a 404. |
 
 ## 7. Your model does not have the field you just added
@@ -209,9 +211,9 @@ PostgreSQL), and every value is a bind:
 
 ```rust no-syntax-check="call fragments side by side; db is any executor"
 orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
-    .bind(status).bind(id).run().on(db).await?;       // -> rows affected
+    .bind(status).bind(id).run(db).await?;            // -> rows affected
 let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, votes FROM posts")
-    .all().on(db).await?;                             // also .first(), .sole()
+    .all(db).await?;                                  // also .first(db), .sole(db)
 ```
 
 An app that runs on both dialects writes `?` and adds `.portable()`, which
@@ -219,7 +221,7 @@ rewrites the placeholders for PostgreSQL:
 
 ```rust no-syntax-check="call fragment; db is any executor"
 orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
-    .portable().bind(status).bind(id).run().on(db).await?;
+    .portable().bind(status).bind(id).run(db).await?;
 ```
 
 `format!` a value into the text and it is an injection hole; `.bind` it.

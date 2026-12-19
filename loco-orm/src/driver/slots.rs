@@ -130,23 +130,6 @@ pub(crate) struct Settings {
     pub automatic_reconnect: bool,
 }
 
-impl Settings {
-    /// The settings `config` asks for.
-    pub(crate) fn for_config(config: &super::PoolConfig) -> Self {
-        Self {
-            max: (!config.unlimited).then_some(config.max_connections as usize),
-            min: config.min_connections as usize,
-            checkout_timeout: config.acquire_timeout,
-            idle_timeout: config.idle_timeout,
-            max_age: config.max_lifetime,
-            keepalive: config.keepalive,
-            max_jitter: config.max_age_jitter,
-            always_verify: config.test_before_acquire,
-            automatic_reconnect: true,
-        }
-    }
-}
-
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -344,10 +327,6 @@ struct Inner<C: SlotConn> {
     closing: std::sync::atomic::AtomicUsize,
     next_id: AtomicU64,
     rng: AtomicU64,
-    /// Bits the driver keeps about what the pool's connections have been asked to do
-    /// ([`SlotPool::marks`]). They belong to this pool, never to the process.
-    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
-    marks: std::sync::atomic::AtomicU8,
 }
 
 /// The pool.
@@ -567,46 +546,8 @@ impl<C: SlotConn> SlotPool<C> {
                 closing: std::sync::atomic::AtomicUsize::new(0),
                 next_id: AtomicU64::new(1),
                 rng: AtomicU64::new(seed),
-                marks: std::sync::atomic::AtomicU8::new(0),
             }),
         }
-    }
-
-    /// The driver's pool for `config`. The first connection opens now, so a bad URL or a refused
-    /// login fails here (a pool of size zero has nothing to open); a lazy pool closes it again
-    /// unless `keep_first`. An eager pool makes `min_connections` slots (Rails `prepopulate`).
-    /// `started` is when the caller began waiting, for a timeout's `waited`.
-    pub(crate) async fn open(
-        settings: Settings,
-        connect: Connector<C>,
-        config: &super::PoolConfig,
-        keep_first: bool,
-        started: Instant,
-    ) -> Result<Self> {
-        let pool = Self::new(settings, connect, monotonic());
-        if config.max_connections > 0 {
-            let probe = config.acquire_timeout.max(Duration::from_secs(5));
-            match pool.checkout_within(probe).await {
-                Ok(mut first) => {
-                    if config.lazy && !keep_first {
-                        first.discard();
-                    }
-                }
-                Err(e) => {
-                    return Err(super::with_wait(
-                        e,
-                        config.acquire_timeout,
-                        started.elapsed(),
-                    ));
-                }
-            }
-        }
-        pool.set_activated(!config.lazy);
-        if !config.lazy {
-            pool.prepopulate().await.ok();
-        }
-        pool.start_reaper(config);
-        Ok(pool)
     }
 
     pub(crate) fn settings(&self) -> Settings {
@@ -748,12 +689,6 @@ impl<C: SlotConn> SlotPool<C> {
         stat
     }
 
-    /// Driver bits shared by every lease of this pool (SQLite: connection-local state was seen).
-    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
-    pub(crate) fn marks(&self) -> &std::sync::atomic::AtomicU8 {
-        &self.inner.marks
-    }
-
     /// The pool's counts with no lock taken: as of the last change to the pool, so a caller racing a checkout sees
     /// the counts just before or just after it.
     pub(crate) fn gauge(&self) -> PoolGauge {
@@ -813,7 +748,11 @@ impl<C: SlotConn> SlotPool<C> {
     /// Rails `lease_connection`: the slot this task holds, checked out (not connected) on first ask, and kept
     /// until [`release_connection`](Self::release_connection) or the connection's `close`.
     pub(crate) async fn lease_connection(&self) -> Result<u64> {
-        self.check_reconnect()?;
+        if !self.inner.settings().automatic_reconnect && self.inner.state().metas.is_empty() {
+            return Err(Error::ConnectionLost {
+                phase: crate::error::Phase::BeforeSend,
+            });
+        }
         let owner = Self::owner();
         if let Some(id) = self.pinned_id() {
             self.ensure_pinned_connected().await?;
@@ -824,43 +763,28 @@ impl<C: SlotConn> SlotPool<C> {
             entry.sticky = true;
             return Ok(entry.lease.id);
         }
-        self.lease_new(owner, true).await
-    }
-
-    /// A disconnected pool without `automatic_reconnect` refuses a lease.
-    fn check_reconnect(&self) -> Result<()> {
-        if !self.inner.settings().automatic_reconnect && self.inner.state().metas.is_empty() {
-            return Err(Error::ConnectionLost {
-                phase: crate::error::Phase::BeforeSend,
-            });
-        }
-        Ok(())
-    }
-
-    /// Check out a slot (not connected) and lease it to `owner`.
-    async fn lease_new(&self, owner: u64, sticky: bool) -> Result<u64> {
         let lease = self.checkout_lazy().await?;
         self.run_after_checkout()?;
         let id = lease.id;
-        lock(&self.inner.leases).insert(owner, LeaseEntry { lease, sticky });
+        lock(&self.inner.leases).insert(
+            owner,
+            LeaseEntry {
+                lease,
+                sticky: true,
+            },
+        );
         Ok(id)
-    }
-
-    /// Take the lease of slot `id` from whoever holds it, with its holder.
-    fn take_lease_of(&self, id: u64) -> Option<(u64, LeaseEntry<C>)> {
-        let mut leases = lock(&self.inner.leases);
-        let owner = leases
-            .iter()
-            .find(|(_, e)| e.lease.id == id)
-            .map(|(owner, _)| *owner)?;
-        leases.remove(&owner).map(|e| (owner, e))
     }
 
     /// Rails `with_connection`, the first half: the slot this task holds, leased for the block if it holds none.
     /// Returns its id and whether this call leased it.
     pub(crate) async fn begin_with_connection(&self) -> Result<(u64, bool)> {
         let owner = Self::owner();
-        self.check_reconnect()?;
+        if !self.inner.settings().automatic_reconnect && self.inner.state().metas.is_empty() {
+            return Err(Error::ConnectionLost {
+                phase: crate::error::Phase::BeforeSend,
+            });
+        }
         if let Some(id) = self.pinned_id() {
             self.ensure_pinned_connected().await?;
             return Ok((id, false));
@@ -868,7 +792,17 @@ impl<C: SlotConn> SlotPool<C> {
         if let Some(entry) = lock(&self.inner.leases).get(&owner) {
             return Ok((entry.lease.id, false));
         }
-        Ok((self.lease_new(owner, false).await?, true))
+        let lease = self.checkout_lazy().await?;
+        self.run_after_checkout()?;
+        let id = lease.id;
+        lock(&self.inner.leases).insert(
+            owner,
+            LeaseEntry {
+                lease,
+                sticky: false,
+            },
+        );
+        Ok((id, true))
     }
 
     /// Rails `with_connection`, the second half: a lease the block made and did not make sticky goes back.
@@ -1103,18 +1037,48 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Rails `connection.close` of a leased connection: the lease of slot `id` goes back, whoever holds it.
     pub(crate) fn close_leased(&self, id: u64) {
-        drop(self.take_lease_of(id));
+        let entry = {
+            let mut leases = lock(&self.inner.leases);
+            let owner = leases
+                .iter()
+                .find(|(_, e)| e.lease.id == id)
+                .map(|(owner, _)| *owner);
+            let entry = owner.and_then(|o| leases.remove(&o));
+            drop(leases);
+            entry
+        };
+        drop(entry);
     }
 
     /// Rails `pool.remove(conn)` of a leased slot: it leaves the pool and its holder loses the lease.
     pub(crate) fn remove_leased(&self, id: u64) {
         self.remove(id);
-        drop(self.take_lease_of(id));
+        let entry = {
+            let mut leases = lock(&self.inner.leases);
+            let owner = leases
+                .iter()
+                .find(|(_, e)| e.lease.id == id)
+                .map(|(owner, _)| *owner);
+            let entry = owner.and_then(|o| leases.remove(&o));
+            drop(leases);
+            entry
+        };
+        drop(entry);
     }
 
     /// Rails `connect!` on a leased connection.
     pub(crate) async fn connect_leased(&self, id: u64) -> Result<()> {
-        let Some((owner, mut entry)) = self.take_lease_of(id) else {
+        let taken = {
+            let mut leases = lock(&self.inner.leases);
+            let owner = leases
+                .iter()
+                .find(|(_, e)| e.lease.id == id)
+                .map(|(owner, _)| *owner);
+            let taken = owner.and_then(|o| leases.remove(&o).map(|e| (o, e)));
+            drop(leases);
+            taken
+        };
+        let Some((owner, mut entry)) = taken else {
             return Ok(());
         };
         let out = entry.lease.connect().await;
@@ -2097,12 +2061,6 @@ pub(crate) struct Lease<C: SlotConn> {
 }
 
 impl<C: SlotConn> Lease<C> {
-    /// The driver bits of the pool this lease came from ([`SlotPool::marks`]).
-    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
-    pub(crate) fn marks(&self) -> &std::sync::atomic::AtomicU8 {
-        self.pool.marks()
-    }
-
     /// Give the slot up instead of returning it: a connection that is known dead (sqlx `detach`,
     /// `close_on_drop`): its place is free at once and the connection closes in the background.
     pub(crate) fn discard(&mut self) {

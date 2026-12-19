@@ -49,19 +49,19 @@ fn state_s(s: State) -> &'static str {
     }
 }
 
-async fn counts(_db: &Db) -> Value {
-    json!({"projects": Project::query().count().await.unwrap(), "tasks": Task::query().count().await.unwrap()})
+async fn counts(db: &Db) -> Value {
+    json!({"projects": Project::query().count(db).await.unwrap(), "tasks": Task::query().count(db).await.unwrap()})
 }
 
-async fn pstate(_db: &Db, id: i64) -> Value {
-    let p = Project::find(id).await.unwrap();
+async fn pstate(db: &Db, id: i64) -> Value {
+    let p = Project::find(id, db).await.unwrap();
     json!([p.name, status_s(p.status), p.priority, p.lock_version])
 }
 
-async fn tasks_of(_db: &Db, id: i64) -> Vec<Value> {
+async fn tasks_of(db: &Db, id: i64) -> Vec<Value> {
     Task::filter(Task::project_id.eq(Id::<Project>::new(id)))
         .order(Task::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -74,12 +74,12 @@ fn task(title: &str, state: State, hours: i32) -> TaskParams {
 }
 
 /// workflow.01 enum scopes, predicates and groupings.
-async fn w01(_db: &Db) -> Value {
+async fn w01(db: &Db) -> Value {
     let counts: Vec<Value> = Project::query()
         .order(Project::status)
         .group(Project::status)
         .select((Project::status, count()))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -87,16 +87,16 @@ async fn w01(_db: &Db) -> Value {
         .collect();
     let names = |q: Query<Project>| q.order(Project::id).select(Project::name);
     let active = names(Project::filter(Project::status.eq(Status::Active)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let not_archived: Vec<String> = names(Project::filter(Project::status.ne(Status::Archived)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let predicates: Vec<Value> = Project::query()
         .order(Project::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -113,32 +113,32 @@ async fn w01(_db: &Db) -> Value {
         .order(Task::state)
         .group(Task::state)
         .select((Task::state, count()))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
         .map(|(s, n): (State, i64)| json!([state_s(s), n]))
         .collect();
     let done = Task::filter(Task::state.eq(State::Done))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let not_done: Vec<String> = Task::filter(Task::state.ne(State::Done))
         .order(Task::id)
         .select(Task::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let active_or_draft: Vec<String> = names(Project::filter(
         Project::status.eq(Status::Active) | Project::status.eq(Status::Draft),
     ))
-    .all()
+    .all(db)
     .await
     .unwrap();
     let combo: Vec<String> = names(Project::filter(
         Project::status.ne(Status::Archived) & Project::priority.ge(2),
     ))
-    .all()
+    .all(db)
     .await
     .unwrap();
     let summed: Vec<Value> = Project::query()
@@ -146,7 +146,7 @@ async fn w01(_db: &Db) -> Value {
         .order(Project::status)
         .group(Project::status)
         .select((Project::status, sum(Task::hours)))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -159,11 +159,11 @@ async fn w01(_db: &Db) -> Value {
 
 /// workflow.02 enum writes: a bang transition, a bulk update, an update.
 async fn w02(db: &Db) -> Value {
-    let p = Project::find(2).await.unwrap();
+    let p = Project::find(2, db).await.unwrap();
     let p = p
         .change()
         .set(Project::status, Status::Active)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let mid = json!([status_s(p.status), p.lock_version, pstate(db, 2).await]);
@@ -171,21 +171,25 @@ async fn w02(db: &Db) -> Value {
         .change()
         .set(Project::status, Status::Archived)
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
-    p.change().set(Project::priority, 7).update().await.unwrap();
-    Project::find(4)
+    p.change()
+        .set(Project::priority, 7)
+        .update(db)
+        .await
+        .unwrap();
+    Project::find(4, db)
         .await
         .unwrap()
         .change()
         .set(Project::status, Status::Archived)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let after: Vec<Value> = Project::query()
         .order(Project::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -194,21 +198,21 @@ async fn w02(db: &Db) -> Value {
     let archived: Vec<String> = Project::filter(Project::status.eq(Status::Archived))
         .order(Project::id)
         .select(Project::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let t = Task::find(1)
+    let t = Task::find(1, db)
         .await
         .unwrap()
         .change()
         .set(Task::state, State::Doing)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let doing: Vec<i64> = Task::filter(Task::state.eq(State::Doing))
         .order(Task::id)
         .select(Task::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -219,54 +223,54 @@ async fn w02(db: &Db) -> Value {
 
 /// workflow.03 two copies of one row: the second write is stale, so is a destroy.
 async fn w03(db: &Db) -> Value {
-    let a = Project::find(1).await.unwrap();
-    let b = Project::find(1).await.unwrap();
+    let a = Project::find(1, db).await.unwrap();
+    let b = Project::find(1, db).await.unwrap();
     let a = a
         .change()
         .set(Project::name, "Alpha A")
-        .update()
+        .update(db)
         .await
         .unwrap();
     let stale = match b
         .clone()
         .change()
         .set(Project::name, "Alpha B")
-        .update()
+        .update(db)
         .await
     {
         Ok(_) => "ok",
         Err(Error::Stale { .. }) => "stale",
         Err(e) => panic!("{e}"),
     };
-    let del = match b.destroy().await {
+    let del = match b.destroy(db).await {
         Ok(_) => "ok",
         Err(Error::Stale { .. }) => "stale",
         Err(e) => panic!("{e}"),
     };
     let tasks_left = Task::filter(Task::project_id.eq(Id::<Project>::new(1)))
-        .count()
+        .count(db)
         .await
         .unwrap();
-    let b = Project::find(1).await.unwrap();
+    let b = Project::find(1, db).await.unwrap();
     let b = b
         .change()
         .set(Project::name, "Alpha B")
-        .update()
+        .update(db)
         .await
         .unwrap();
-    let c = Project::find(1).await.unwrap();
+    let c = Project::find(1, db).await.unwrap();
     let c = c
         .change()
         .set(Project::name, "Alpha B")
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"a_lock": a.lock_version, "stale": stale, "del": del, "tasks_left": tasks_left, "final": pstate(db, 1).await,
            "b_lock": b.lock_version, "same_value": c.lock_version})
 }
 
-async fn lock_of(_db: &Db, id: i64) -> i32 {
-    Project::find(id).await.unwrap().lock_version
+async fn lock_of(db: &Db, id: i64) -> i32 {
+    Project::find(id, db).await.unwrap().lock_version
 }
 
 /// workflow.04 what bulk writes, touch, counters and an unlocked write do to lock_version.
@@ -276,7 +280,7 @@ async fn w04(db: &Db) -> Value {
         .change()
         .set(Project::priority, 9)
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let l1 = lock_of(db, 4).await;
@@ -285,19 +289,19 @@ async fn w04(db: &Db) -> Value {
         .set(Project::priority, Project::priority + 1)
         .keep_version()
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let l2 = lock_of(db, 4).await;
-    let p = Project::find(4).await.unwrap();
-    let p = p.touch().await.unwrap();
+    let p = Project::find(4, db).await.unwrap();
+    let p = p.touch(db).await.unwrap();
     let l3 = json!([p.lock_version, lock_of(db, 4).await]);
     by_id()
         .change()
         .set(Project::priority, 0)
         .keep_version()
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let l4 = json!([p.lock_version, lock_of(db, 4).await]);
@@ -305,30 +309,30 @@ async fn w04(db: &Db) -> Value {
         .change()
         .set(Project::priority, 4)
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let l5 = lock_of(db, 4).await;
     Project::counters([4])
         .add(Project::priority, 1)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let l6 = lock_of(db, 4).await;
     Project::counters([4])
         .add(Project::priority, 1)
-        .update()
+        .update(db)
         .await
         .unwrap();
-    let after = Project::find(4).await.unwrap();
+    let after = Project::find(4, db).await.unwrap();
     let l7 = json!([after.lock_version, after.lock_version, after.priority]);
     Project::counters([4])
         .add(Project::priority, 1)
         .touch()
-        .update()
+        .update(db)
         .await
         .unwrap();
-    let after2 = Project::find(4).await.unwrap();
+    let after2 = Project::find(4, db).await.unwrap();
     let l8 = json!([
         after2.lock_version,
         after2.updated_at.format("%H:%M").to_string()
@@ -354,8 +358,7 @@ async fn w05(db: &Db) -> Value {
             task("  ", State::Done, 9),
         ]),
     )
-    .save()
-    .on(db)
+    .save(db)
     .await
     .unwrap();
     let log = take_log();
@@ -368,23 +371,23 @@ async fn w05(db: &Db) -> Value {
     let task_ids: Vec<i64> = Task::filter(Task::project_id.eq(p.id))
         .order(Task::id)
         .select(Task::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
         .map(Id::into_inner)
         .collect();
     json!({"id": id, "tasks": tasks, "task_ids": task_ids, "log": log, "counts": counts(db).await,
-           "lock": Project::find(id).await.unwrap().lock_version})
+           "lock": Project::find(id, db).await.unwrap().lock_version})
 }
 
 /// workflow.06 nested update: by id, `_destroy`, a rejected update, a new record, an unknown id, the lock.
 async fn w06(db: &Db) -> Value {
-    let p = Project::find(4).await.unwrap();
+    let p = Project::find(4, db).await.unwrap();
     let t: Vec<Id<Task>> = Task::filter(Task::project_id.eq(p.id))
         .order(Task::id)
         .select(Task::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let lock0 = p.lock_version;
@@ -399,18 +402,17 @@ async fn w06(db: &Db) -> Value {
                 task("extra", State::Todo, 1),
             ]),
         )
-        .save()
-        .on(db)
+        .save(db)
         .await
         .unwrap();
     let log = take_log();
     let after_children = json!([lock_of(db, 4).await, tasks_of(db, 4).await]);
-    let p = Project::find(4).await.unwrap();
+    let p = Project::find(4, db).await.unwrap();
     let _ = &p;
     take_log();
-    let p = Project::find(4).await.unwrap();
+    let p = Project::find(4, db).await.unwrap();
     Graph::update(
-        Project::find(4)
+        Project::find(4, db)
             .await
             .unwrap()
             .change()
@@ -420,19 +422,17 @@ async fn w06(db: &Db) -> Value {
         Project::tasks,
         NestedMany::from(vec![TaskParams::new().id(t[0]).hours(41)]),
     )
-    .save()
-    .on(db)
+    .save(db)
     .await
     .unwrap();
     let _ = p;
     let log2 = take_log();
-    let missing = match Graph::of(&Project::find(4).await.unwrap())
+    let missing = match Graph::of(&Project::find(4, db).await.unwrap())
         .nested(
             Project::tasks,
             NestedMany::from(vec![TaskParams::new().id(Id::new(99_999)).hours(1)]),
         )
-        .save()
-        .on(db)
+        .save(db)
         .await
     {
         Ok(_) => "ok",
@@ -452,11 +452,10 @@ async fn w07(db: &Db) -> Value {
                 .collect::<Vec<_>>(),
         )
     };
-    let p = Project::find(1).await.unwrap();
+    let p = Project::find(1, db).await.unwrap();
     let five = match Graph::of(&p)
         .nested(Project::tasks, batch("n", 5))
-        .save()
-        .on(db)
+        .save(db)
         .await
     {
         Ok(_) => "ok",
@@ -465,8 +464,7 @@ async fn w07(db: &Db) -> Value {
     };
     let four = match Graph::of(&p)
         .nested(Project::tasks, batch("m", 4))
-        .save()
-        .on(db)
+        .save(db)
         .await
     {
         Ok(_) => "ok",
@@ -476,7 +474,7 @@ async fn w07(db: &Db) -> Value {
     let titles: Vec<String> = Task::filter(Task::project_id.eq(p.id))
         .order(Task::id)
         .select(Task::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"five": five, "four": four, "tasks": titles.len(), "titles": titles})
@@ -504,11 +502,11 @@ async fn w08(db: &Db) -> Value {
             k
         }
     };
-    let saved = graph.save().on(db).await.is_ok();
+    let saved = graph.save(db).await.is_ok();
     let empty = Project::new()
         .set(Project::name, "")
         .set(Project::status, Status::Draft)
-        .create()
+        .create(db)
         .await;
     let empty_keys: Vec<String> = match &empty {
         Err(Error::Validation(e)) => {
@@ -528,7 +526,7 @@ async fn w09(db: &Db) -> Value {
     let p = Project::new()
         .set(Project::name, "Zeta")
         .set(Project::status, Status::Active)
-        .create()
+        .create(db)
         .await
         .unwrap();
     let log = take_log();
@@ -541,8 +539,7 @@ async fn w09(db: &Db) -> Value {
         Project::tasks,
         NestedMany::from(vec![task("t1", State::Todo, 1), task("t2", State::Todo, 2)]),
     )
-    .save()
-    .on(db)
+    .save(db)
     .await
     .unwrap();
     let nested = take_log();
@@ -551,20 +548,30 @@ async fn w09(db: &Db) -> Value {
 
 /// workflow.10 callback order on update, a no-change update, touch, save with no change.
 async fn w10(db: &Db) -> Value {
-    let p = Project::find(3).await.unwrap();
+    let p = Project::find(3, db).await.unwrap();
     take_log();
-    let p = p.change().set(Project::priority, 8).update().await.unwrap();
+    let p = p
+        .change()
+        .set(Project::priority, 8)
+        .update(db)
+        .await
+        .unwrap();
     let upd = take_log();
-    let p = p.change().set(Project::priority, 8).update().await.unwrap();
+    let p = p
+        .change()
+        .set(Project::priority, 8)
+        .update(db)
+        .await
+        .unwrap();
     let same = take_log();
-    let p = p.touch().await.unwrap();
+    let p = p.touch(db).await.unwrap();
     let touched = take_log();
-    let p = p.change().update().await.unwrap();
+    let p = p.change().update(db).await.unwrap();
     let save = take_log();
     p.change()
         .set(Project::name, "Gamma 2")
         .set(Project::status, Status::Active)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let bumped = take_log();
@@ -573,20 +580,20 @@ async fn w10(db: &Db) -> Value {
 
 /// workflow.11 callback order on destroy, with and without dependent tasks.
 async fn w11(db: &Db) -> Value {
-    let p = Project::find(2).await.unwrap();
+    let p = Project::find(2, db).await.unwrap();
     let tasks = Task::filter(Task::project_id.eq(p.id))
-        .count()
+        .count(db)
         .await
         .unwrap();
     take_log();
-    p.destroy().await.unwrap();
+    p.destroy(db).await.unwrap();
     let log = take_log();
-    let p2 = Project::find(1).await.unwrap();
+    let p2 = Project::find(1, db).await.unwrap();
     let n = Task::filter(Task::project_id.eq(p2.id))
-        .count()
+        .count(db)
         .await
         .unwrap();
-    p2.destroy().await.unwrap();
+    p2.destroy(db).await.unwrap();
     let log2 = take_log();
     json!({"log": log, "tasks": tasks, "log2": log2, "n": n, "counts": counts(db).await, "destroyed": [true, true]})
 }
@@ -599,22 +606,19 @@ async fn w12(db: &Db) -> Value {
             let a = Project::new()
                 .set(Project::name, "Theta")
                 .set(Project::status, Status::Draft)
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             let b = Project::new()
                 .set(Project::name, "Iota")
                 .set(Project::status, Status::Draft)
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Task::new()
                 .set(Task::project_id, a.id)
                 .set(Task::title, "inner")
                 .set(Task::state, State::Todo)
                 .set(Task::hours, 1)
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             ev("block_end");
             Ok((a.id, b.id))
@@ -632,16 +636,14 @@ async fn w13(db: &Db) -> Value {
         let c = Project::new()
             .set(Project::name, "Kappa")
             .set(Project::status, Status::Draft)
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
         Task::new()
             .set(Task::project_id, c.id)
             .set(Task::title, "gone")
             .set(Task::state, State::Todo)
             .set(Task::hours, 1)
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
         tx.set_rollback_only();
         Ok(())
@@ -650,7 +652,7 @@ async fn w13(db: &Db) -> Value {
     .unwrap();
     let log = take_log();
     let found = Project::filter(Project::name.eq("Kappa"))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     json!({"log": log, "before": before, "after": counts(db).await, "found": found})
@@ -664,23 +666,20 @@ async fn w14(db: &Db) -> Value {
         Project::new()
             .set(Project::name, "Lambda")
             .set(Project::status, Status::Draft)
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
         tx.transaction::<_, _, Error>(async |sp| {
             let mu = Project::new()
                 .set(Project::name, "Mu")
                 .set(Project::status, Status::Draft)
-                .create()
-                .on(sp)
+                .create(sp)
                 .await?;
             Task::new()
                 .set(Task::project_id, mu.id)
                 .set(Task::title, "inner")
                 .set(Task::state, State::Todo)
                 .set(Task::hours, 1)
-                .create()
-                .on(sp)
+                .create(sp)
                 .await?;
             sp.set_rollback_only();
             Ok(())
@@ -689,8 +688,7 @@ async fn w14(db: &Db) -> Value {
         Project::new()
             .set(Project::name, "Nu")
             .set(Project::status, Status::Draft)
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
         ev("block_end");
         Ok(())
@@ -701,7 +699,7 @@ async fn w14(db: &Db) -> Value {
     let names: Vec<String> = Project::filter(Project::name.in_list(["Lambda", "Mu", "Nu"]))
         .order(Project::name)
         .select(Project::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"log": log, "names": names, "counts": [before, counts(db).await]})
@@ -712,16 +710,16 @@ async fn w15(db: &Db) -> Value {
     let before = counts(db).await;
     take_log();
     let r: Result<()> = db
-        .transaction(async |_tx| {
+        .transaction(async |tx| {
             Project::new()
                 .set(Project::name, "Xi")
                 .set(Project::status, Status::Draft)
-                .create()
+                .create(tx)
                 .await?;
             Project::new()
                 .set(Project::name, "")
                 .set(Project::status, Status::Draft)
-                .create()
+                .create(tx)
                 .await?;
             Ok(())
         })
@@ -732,11 +730,11 @@ async fn w15(db: &Db) -> Value {
     };
     let log = take_log();
     let r: Result<()> = db
-        .transaction(async |_tx| {
+        .transaction(async |tx| {
             Project::new()
                 .set(Project::name, "Omicron")
                 .set(Project::status, Status::Draft)
-                .create()
+                .create(tx)
                 .await?;
             Err(Error::aborted::<Project>(Op::Create))
         })
@@ -753,22 +751,19 @@ async fn w16(db: &Db) -> Value {
         Project::new()
             .set(Project::name, "Pi")
             .set(Project::status, Status::Draft)
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
         let a = tx.savepoint("a").await?;
         Project::new()
             .set(Project::name, "Rho")
             .set(Project::status, Status::Draft)
-            .create()
-            .on(&a)
+            .create(&a)
             .await?;
         a.rollback_to().await?;
         Project::new()
             .set(Project::name, "Sigma")
             .set(Project::status, Status::Draft)
-            .create()
-            .on(&a)
+            .create(&a)
             .await?;
         a.release().await?;
         Ok(())
@@ -779,7 +774,7 @@ async fn w16(db: &Db) -> Value {
     let names: Vec<String> = Project::filter(Project::name.in_list(["Pi", "Rho", "Sigma"]))
         .order(Project::name)
         .select(Project::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"log": log, "names": names})
@@ -787,12 +782,12 @@ async fn w16(db: &Db) -> Value {
 
 /// workflow.17 a nested change with a parent change bumps the lock once; the stale copy is refused.
 async fn w17(db: &Db) -> Value {
-    let p = Project::find(4).await.unwrap();
-    let stale = Project::find(4).await.unwrap();
+    let p = Project::find(4, db).await.unwrap();
+    let stale = Project::find(4, db).await.unwrap();
     let first = Task::filter(Task::project_id.eq(p.id))
         .order(Task::id)
         .select(Task::id)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
@@ -802,12 +797,11 @@ async fn w17(db: &Db) -> Value {
             Project::tasks,
             NestedMany::from(vec![TaskParams::new().id(first).hours(1)]),
         )
-        .save()
-        .on(db)
+        .save(db)
         .await
         .unwrap();
     let log = take_log();
-    let r = match stale.change().set(Project::priority, 66).update().await {
+    let r = match stale.change().set(Project::priority, 66).update(db).await {
         Ok(_) => "ok",
         Err(Error::Stale { .. }) => "stale",
         Err(e) => panic!("{e}"),
@@ -819,7 +813,7 @@ async fn w17(db: &Db) -> Value {
 async fn w18(db: &Db) -> Value {
     let projects: Vec<Value> = Project::query()
         .order(Project::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -829,14 +823,14 @@ async fn w18(db: &Db) -> Value {
         .order(Task::state)
         .group(Task::state)
         .select((Task::state, count()))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
         .map(|(s, n): (State, i64)| json!([state_s(s), n]))
         .collect();
     let hours = Task::filter(Task::state.eq(State::Done))
-        .sum(Task::hours)
+        .sum(Task::hours, db)
         .await
         .unwrap()
         .unwrap_or(0);

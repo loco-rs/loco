@@ -26,8 +26,7 @@ async fn can_query_{{plural_snake}}() {
         .await
         .expect("Failed to boot test application");
 
-    {{model}}::count()
-        .on(&boot.app_context.db)
+    {{model}}::count(&boot.app_context.db)
         .await
         .expect("`{{plural_snake}}` should be queryable: the model and its migration must agree");
 }

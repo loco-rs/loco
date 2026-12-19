@@ -104,7 +104,7 @@ def run(tree)
   when "agg", "gagg"
     col = t.arel_table[tree["col"]]
     fn = {"sum" => :sum, "min" => :minimum, "max" => :maximum, "avg" => :average}.fetch(tree["fn"])
-    norm = ->(v) { v.nil? ? nil : (tree["fn"] == "avg" ? avg6(v) : v.to_i) }
+    norm = ->(v) { v.nil? ? nil : (tree["fn"] == "avg" ? (v.to_f * 1e6).round / 1e6 : v.to_i) }
     if tree["op"] == "agg"
       v = rel.except(:order).public_send(fn, tree["col"])
       return norm.(v)
@@ -121,13 +121,6 @@ def run(tree)
   when "exists" then rel.exists?
   else raise "op #{tree["op"]}"
   end
-end
-
-# Averages are compared to six places, but at ~1e9 that is 16 significant digits: past what an f64 holds, so
-# the last place depends on how each side converts the same double. Round to 14 significant digits first.
-def avg6(v)
-  x = format("%.13e", v.to_f).to_f
-  (x * 1e6).round / 1e6
 end
 
 def row_json(table, r)

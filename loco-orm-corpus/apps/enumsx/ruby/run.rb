@@ -68,7 +68,7 @@ end
 
 # S05 predicates and bang setters.
 STEPS["S05"] = lambda do
-  p = Post.order(:id).find_by!(title: "beta")
+  p = Post.find_by!(title: "beta")
   before = [p.draft?, p.published?, p.archived?]
   p.archived!
   after = [p.draft?, p.published?, p.archived?, Post.find(p.id).archived?]
@@ -79,7 +79,7 @@ end
 
 # S06 prefix: true.
 STEPS["S06"] = lambda do
-  p = Post.order(:id).find_by!(title: "alpha")
+  p = Post.find_by!(title: "alpha")
   { "high" => titles(Post.level_high), "not_low" => titles(Post.not_level_low),
     "pred" => [p.level_low?, p.level_high?],
     "bang" => (p.level_high!; [Post.find(p.id).level, p.level_high?]) }
@@ -87,7 +87,7 @@ end
 
 # S07 suffix: true, custom prefix and custom suffix.
 STEPS["S07"] = lambda do
-  p = Post.order(:id).find_by!(title: "gamma")
+  p = Post.find_by!(title: "gamma")
   { "free_tier" => titles(Post.free_tier), "not_paid_tier" => titles(Post.not_paid_tier),
     "phase_late" => titles(Post.phase_late), "not_phase_early" => titles(Post.not_phase_early),
     "silver_medal" => titles(Post.silver_medal), "not_gold_medal" => titles(Post.not_gold_medal),
@@ -98,7 +98,7 @@ end
 
 # S08 scopes: false and instance_methods: false: the attribute still maps, where works, nothing is generated.
 STEPS["S08"] = lambda do
-  p = Post.order(:id).find_by!(title: "alpha")
+  p = Post.find_by!(title: "alpha")
   p.update!(visibility: :priv)
   { "pub" => titles(Post.where(visibility: :pub)), "priv" => titles(Post.where(visibility: :priv)),
     "value" => Post.find(p.id).visibility,
@@ -153,7 +153,7 @@ end
 # S13 update_all and update_columns with labels; a scope's create attributes.
 STEPS["S13"] = lambda do
   moved = Post.published.update_all(state: :archived)
-  cols = Post.order(:id).find_by!(title: "alpha").update_columns(kind: :note, level: :low)
+  cols = Post.find_by!(title: "alpha").update_columns(kind: :note, level: :low)
   built = Post.published.build
   made = Post.not_draft.new
   { "moved" => moved, "cols" => cols, "stored" => rows("select id, state, kind, level from posts where id <= 6 order by id"),
@@ -163,7 +163,7 @@ end
 # S14 an invalid integer in the table: Rails reads it as nil.
 STEPS["S14"] = lambda do
   Post.connection.execute("insert into posts (title, state, level) values ('s14', 9, 7)")
-  p = Post.order(:id).find_by!(title: "s14")
+  p = Post.find_by!(title: "s14")
   { "state" => p.state, "level" => p.level, "stored" => rows("select state, level from posts where title = 's14'") }
 end
 

@@ -263,7 +263,7 @@ fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
     Statement::new(crate::ast::SqlText::from(sql.into()), binds)
 }
 
-pub(super) const fn placeholder(dialect: Dialect, n: usize) -> &'static str {
+const fn placeholder(dialect: Dialect, n: usize) -> &'static str {
     match (dialect, n) {
         (Dialect::Postgres, 1) => "$1",
         (Dialect::Postgres, 2) => "$2",
@@ -275,51 +275,6 @@ pub(super) const fn placeholder(dialect: Dialect, n: usize) -> &'static str {
 
 fn millis(d: Duration) -> i64 {
     i64::try_from(d.as_millis()).unwrap_or(i64::MAX)
-}
-
-/// `drop_everything` on PostgreSQL: the views, tables and enum types of the current schema.
-const POSTGRES_DROPS: &[(&str, &str)] = &[
-    (
-        "VIEW",
-        "SELECT table_name::text FROM information_schema.views \
-         WHERE table_schema = current_schema()",
-    ),
-    (
-        "TABLE",
-        "SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()",
-    ),
-    (
-        "TYPE",
-        "SELECT t.typname::text FROM pg_type t \
-         JOIN pg_namespace n ON n.oid = t.typnamespace \
-         WHERE n.nspname = current_schema() AND t.typtype = 'e'",
-    ),
-];
-
-/// `drop_everything` on SQLite: the views and tables, leaving SQLite's own.
-const SQLITE_DROPS: &[(&str, &str)] = &[
-    ("VIEW", "SELECT name FROM sqlite_master WHERE type = 'view'"),
-    (
-        "TABLE",
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
-    ),
-];
-
-/// The ledger table's `CREATE TABLE IF NOT EXISTS`.
-fn ledger_ddl(ledger: &str, dialect: Dialect) -> String {
-    let (applied_type, dirty_default) = match dialect {
-        Dialect::Postgres => ("timestamp(6)", "false"),
-        Dialect::Sqlite => ("timestamp", "0"),
-    };
-    format!(
-        "CREATE TABLE IF NOT EXISTS {} (\
-         version bigint NOT NULL PRIMARY KEY, \
-         name varchar(255) NOT NULL, \
-         applied_at {applied_type} NOT NULL, \
-         dirty boolean NOT NULL DEFAULT {dirty_default}, \
-         completed_operations integer NOT NULL DEFAULT 0)",
-        quote(ledger)
-    )
 }
 
 fn count(n: usize) -> u32 {
@@ -341,16 +296,6 @@ impl Session {
 
     const fn ph(&self, n: usize) -> &'static str {
         placeholder(self.dialect, n)
-    }
-
-    /// A boolean literal: `true`/`false` on PostgreSQL, `1`/`0` on SQLite.
-    const fn bool_sql(&self, b: bool) -> &'static str {
-        match (self.dialect, b) {
-            (Dialect::Postgres, true) => "true",
-            (Dialect::Postgres, _) => "false",
-            (_, true) => "1",
-            _ => "0",
-        }
     }
 
     async fn rows(&self) -> Result<BTreeMap<i64, Recorded>> {
@@ -400,7 +345,12 @@ impl Session {
 
     async fn insert_row(&self, entry: &Entry, now: NaiveDateTime, dirty: bool) -> Result<()> {
         let table = quote(&self.table);
-        let dirty_sql = self.bool_sql(dirty);
+        let dirty_sql = match (self.dialect, dirty) {
+            (Dialect::Postgres, true) => "true",
+            (Dialect::Postgres, _) => "false",
+            (_, true) => "1",
+            _ => "0",
+        };
         self.execute_with(
             format!(
                 "INSERT INTO {table} (version, name, applied_at, dirty, completed_operations) \
@@ -431,7 +381,12 @@ impl Session {
 
     async fn set_progress(&self, version: i64, done: u32, dirty: bool) -> Result<()> {
         let table = quote(&self.table);
-        let dirty_sql = self.bool_sql(dirty);
+        let dirty_sql = match (self.dialect, dirty) {
+            (Dialect::Postgres, true) => "true",
+            (Dialect::Postgres, _) => "false",
+            (_, true) => "1",
+            _ => "0",
+        };
         self.execute_with(
             format!(
                 "UPDATE {table} SET completed_operations = {}, dirty = {dirty_sql} \
@@ -550,6 +505,9 @@ impl AdvisoryLock {
     }
 
     /// Rails `release_advisory_lock(id)` on the migrator's connection: `false` when the lock was not held.
+    ///
+    /// # Errors
+    /// The database's.
     pub async fn release(&self) -> Result<bool> {
         self.0.unlock().await
     }
@@ -761,12 +719,26 @@ impl<'a> Migrator<'a> {
             lock_id: 0,
             cancel,
         };
+        let (dirty_default, applied_type) = match dialect {
+            Dialect::Postgres => ("false", "timestamp(6)"),
+            _ => ("0", "timestamp"),
+        };
         if dialect == Dialect::Postgres && self.db.advisory_locks_enabled() {
             self.take_advisory_lock(&mut session).await?;
         } else {
             self.set_busy_timeout(&mut session).await?;
         }
-        let created = session.execute(ledger_ddl(&self.ledger, dialect)).await;
+        let table = quote(&self.ledger);
+        let created = session
+            .execute(format!(
+                "CREATE TABLE IF NOT EXISTS {table} (\
+                 version bigint NOT NULL PRIMARY KEY, \
+                 name varchar(255) NOT NULL, \
+                 applied_at {applied_type} NOT NULL, \
+                 dirty boolean NOT NULL DEFAULT {dirty_default}, \
+                 completed_operations integer NOT NULL DEFAULT 0)"
+            ))
+            .await;
         match created {
             Ok(_) => Ok(session),
             Err(Error::LockTimeout | Error::StatementTimeout { .. }) => {
@@ -843,6 +815,9 @@ impl<'a> Migrator<'a> {
 
     /// Rails `with_advisory_lock { .. }`: run `f` holding the migrator's lock (PostgreSQL), and
     /// fail with `Error::ConcurrentMigration` when the lock is not there to release afterwards.
+    ///
+    /// # Errors
+    /// `f`'s, or `Error::ConcurrentMigration`.
     pub async fn with_advisory_lock<T>(
         &self,
         f: impl AsyncFnOnce(&AdvisoryLock) -> Result<T>,
@@ -1485,12 +1460,12 @@ impl<'a> Migrator<'a> {
     }
 
     async fn drop_everything(&self, s: &Session) -> Result<()> {
-        let sqlite = s.dialect == Dialect::Sqlite;
-        let statements = if sqlite {
-            Self::drops(s, SQLITE_DROPS, "").await?
+        let statements = if s.dialect == Dialect::Postgres {
+            Self::postgres_drops(s).await?
         } else {
-            Self::drops(s, POSTGRES_DROPS, " CASCADE").await?
+            Self::sqlite_drops(s).await?
         };
+        let sqlite = s.dialect == Dialect::Sqlite;
         if sqlite {
             s.foreign_keys(false).await?;
         }
@@ -1500,20 +1475,80 @@ impl<'a> Migrator<'a> {
             s.foreign_keys(true).await?;
         }
         dropped?;
-        s.execute(ledger_ddl(&self.ledger, s.dialect)).await?;
+        let table = quote(&self.ledger);
+        s.execute(format!(
+            "CREATE TABLE IF NOT EXISTS {table} (\
+             version bigint NOT NULL PRIMARY KEY, \
+             name varchar(255) NOT NULL, \
+             applied_at {} NOT NULL, \
+             dirty boolean NOT NULL DEFAULT {}, \
+             completed_operations integer NOT NULL DEFAULT 0)",
+            if sqlite { "timestamp" } else { "timestamp(6)" },
+            if sqlite { "0" } else { "false" },
+        ))
+        .await?;
         Ok(())
     }
 
-    /// `DROP <kind> IF EXISTS <name><suffix>` for each non-`NULL` name each `(kind, query)`
-    /// lists in its first column.
-    async fn drops(s: &Session, queries: &[(&str, &str)], suffix: &str) -> Result<Vec<String>> {
-        let mut statements = Vec::new();
-        for (kind, sql) in queries {
-            for row in s.fetch(*sql, Vec::new()).await? {
-                if let Some(name) = row.get_string(0)? {
-                    statements.push(format!("DROP {kind} IF EXISTS {}{suffix}", quote(&name)));
-                }
+    /// The names the first column of `sql`'s rows holds, skipping `NULL`s.
+    async fn names(s: &Session, sql: &str) -> Result<Vec<String>> {
+        let rows = s.fetch(sql, Vec::new()).await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in rows {
+            if let Some(name) = row.get_string(0)? {
+                out.push(name);
             }
+        }
+        Ok(out)
+    }
+
+    /// `drop_everything` on PostgreSQL: the views, tables and enum types of the current schema.
+    async fn postgres_drops(s: &Session) -> Result<Vec<String>> {
+        let mut statements = Vec::new();
+        for view in Self::names(
+            s,
+            "SELECT table_name::text FROM information_schema.views \
+             WHERE table_schema = current_schema()",
+        )
+        .await?
+        {
+            statements.push(format!("DROP VIEW IF EXISTS {} CASCADE", quote(&view)));
+        }
+        for table in Self::names(
+            s,
+            "SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()",
+        )
+        .await?
+        {
+            statements.push(format!("DROP TABLE IF EXISTS {} CASCADE", quote(&table)));
+        }
+        for ty in Self::names(
+            s,
+            "SELECT t.typname::text FROM pg_type t \
+             JOIN pg_namespace n ON n.oid = t.typnamespace \
+             WHERE n.nspname = current_schema() AND t.typtype = 'e'",
+        )
+        .await?
+        {
+            statements.push(format!("DROP TYPE IF EXISTS {} CASCADE", quote(&ty)));
+        }
+        Ok(statements)
+    }
+
+    /// `drop_everything` on SQLite: the views and tables, leaving SQLite's own.
+    async fn sqlite_drops(s: &Session) -> Result<Vec<String>> {
+        let mut statements = Vec::new();
+        for view in Self::names(s, "SELECT name FROM sqlite_master WHERE type = 'view'").await? {
+            statements.push(format!("DROP VIEW IF EXISTS {}", quote(&view)));
+        }
+        for table in Self::names(
+            s,
+            "SELECT name FROM sqlite_master WHERE type = 'table' \
+             AND name NOT LIKE 'sqlite_%'",
+        )
+        .await?
+        {
+            statements.push(format!("DROP TABLE IF EXISTS {}", quote(&table)));
         }
         Ok(statements)
     }

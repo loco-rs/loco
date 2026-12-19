@@ -307,26 +307,6 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "no uniqueness query ran"
     );
 
-    // `valid()` on a stored record is the full check (Rails `valid?`): the unique rules run too,
-    // leaving the record's own row out; `valid_without_queries()` cannot see the duplicate.
-    let twin = User::query()
-        .filter(User::email.eq("ann@example.com"))
-        .order(User::id.desc())
-        .first()
-        .on(db)
-        .await?
-        .expect("the skip_validation twin");
-    let sync = twin.valid_without_queries().err().unwrap_or_default();
-    assert_eq!(sync.kinds_on(User::email).count(), 0);
-    let found = twin.valid().on(db).await.unwrap_err();
-    assert_eq!(kinds(&found, User::email), vec![ErrorKind::Taken]);
-    let lone = user!("lone@example.com").create().on(db).await?;
-    let own = lone.valid().on(db).await.err();
-    assert!(
-        own.is_none_or(|e| kinds(&e, User::email).is_empty()),
-        "a record is not a duplicate of itself"
-    );
-
     // The check runs inside the write's transaction: a duplicate made in it is seen.
     let result = db
         .transaction(async |tx| {

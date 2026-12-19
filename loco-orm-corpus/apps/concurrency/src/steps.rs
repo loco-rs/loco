@@ -37,47 +37,47 @@ fn immediate() -> TxOptions {
     TxOptions::new().immediate()
 }
 
-async fn version(_db: &Db, id: i64) -> i32 {
-    Account::find(Id::new(id)).await.unwrap().lock_version
+async fn version(db: &Db, id: i64) -> i32 {
+    Account::find(Id::new(id), db).await.unwrap().lock_version
 }
 
 /// C01 a second copy loses: update and touch name the model and the attempted action.
 async fn c01(db: &Db) -> Value {
-    let one = Account::find(Id::new(1)).await.unwrap();
-    let two = Account::find(Id::new(1)).await.unwrap();
+    let one = Account::find(Id::new(1), db).await.unwrap();
+    let two = Account::find(Id::new(1), db).await.unwrap();
     one.change()
         .set(Account::balance, 101)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let upd = two
         .change()
         .set(Account::balance, 102)
-        .update()
+        .update(db)
         .await
         .map(|_| ())
         .unwrap_err();
-    let touch = two.touch().await.map(|_| ()).unwrap_err();
-    json!({"update": detail(&upd), "touch": detail(&touch), "version": version(db, 1).await, "balance": Account::find(Id::new(1)).await.unwrap().balance})
+    let touch = two.touch(db).await.map(|_| ()).unwrap_err();
+    json!({"update": detail(&upd), "touch": detail(&touch), "version": version(db, 1).await, "balance": Account::find(Id::new(1), db).await.unwrap().balance})
 }
 
 /// C02 a stale destroy fails and leaves the row; a fresh one deletes it.
-async fn c02(_db: &Db) -> Value {
-    let one = Account::find(Id::new(6)).await.unwrap();
-    let two = Account::find(Id::new(6)).await.unwrap();
+async fn c02(db: &Db) -> Value {
+    let one = Account::find(Id::new(6), db).await.unwrap();
+    let two = Account::find(Id::new(6), db).await.unwrap();
     one.change()
         .set(Account::balance, 1)
-        .update()
+        .update(db)
         .await
         .unwrap();
-    let del = two.destroy().await.unwrap_err();
-    let still = Account::find_by(Account::id.eq(Id::new(6)))
+    let del = two.destroy(db).await.unwrap_err();
+    let still = Account::find_by(Account::id.eq(Id::new(6)), db)
         .await
         .unwrap()
         .is_some();
-    let fresh = Account::find(Id::new(6)).await.unwrap();
-    fresh.destroy().await.unwrap();
-    let gone = Account::find_by(Account::id.eq(Id::new(6)))
+    let fresh = Account::find(Id::new(6), db).await.unwrap();
+    fresh.destroy(db).await.unwrap();
+    let gone = Account::find_by(Account::id.eq(Id::new(6)), db)
         .await
         .unwrap()
         .is_none();
@@ -85,24 +85,24 @@ async fn c02(_db: &Db) -> Value {
 }
 
 /// C03 the retry loop: a rival writes between the read and the write of the first attempt.
-async fn c03(_db: &Db) -> Value {
+async fn c03(db: &Db) -> Value {
     let mut attempts = 0;
     let done = loop {
         attempts += 1;
-        let rec = Account::find(Id::new(2)).await.unwrap();
+        let rec = Account::find(Id::new(2), db).await.unwrap();
         if attempts == 1 {
-            let rival = Account::find(Id::new(2)).await.unwrap();
+            let rival = Account::find(Id::new(2), db).await.unwrap();
             rival
                 .change()
                 .set(Account::balance, rival.balance + 10)
-                .update()
+                .update(db)
                 .await
                 .unwrap();
         }
         match rec
             .change()
             .set(Account::balance, rec.balance + 5)
-            .update()
+            .update(db)
             .await
         {
             Ok(done) => break done,
@@ -123,16 +123,16 @@ async fn c04(db: &Db) -> Value {
         .set(Account::balance, 5)
         .keep_version()
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     seen.push(("update_columns", version(db, 3).await));
-    let rec = Account::find(id).await.unwrap();
-    rec.touch().await.unwrap();
+    let rec = Account::find(id, db).await.unwrap();
+    rec.touch(db).await.unwrap();
     seen.push(("touch", version(db, 3).await));
     Account::counters([id])
         .add(Account::hits, 1)
-        .update()
+        .update(db)
         .await
         .unwrap();
     seen.push(("increment", version(db, 3).await));
@@ -140,7 +140,7 @@ async fn c04(db: &Db) -> Value {
         .change()
         .set(Account::balance, 9)
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     seen.push(("update_all_hash", version(db, 3).await));
@@ -149,15 +149,15 @@ async fn c04(db: &Db) -> Value {
         .set(Account::balance, Account::balance + 1)
         .keep_version()
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     seen.push(("update_all_sql", version(db, 3).await));
-    let fresh = Account::find(id).await.unwrap();
+    let fresh = Account::find(id, db).await.unwrap();
     fresh
         .change()
         .set(Account::balance, 11)
-        .update()
+        .update(db)
         .await
         .unwrap();
     seen.push(("update", version(db, 3).await));
@@ -166,12 +166,12 @@ async fn c04(db: &Db) -> Value {
 
 /// C05 a record that says which version the row must hold.
 async fn c05(db: &Db) -> Value {
-    let rec = Account::find(Id::new(4)).await.unwrap();
+    let rec = Account::find(Id::new(4), db).await.unwrap();
     let wrong = rec
         .change()
         .set(Account::balance, 1)
         .expect_lock_version(99)
-        .update()
+        .update(db)
         .await
         .map(|_| ())
         .unwrap_err();
@@ -180,7 +180,7 @@ async fn c05(db: &Db) -> Value {
         .change()
         .set(Account::balance, 2)
         .expect_lock_version(i64::from(rec.lock_version))
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"wrong": detail(&wrong), "version_after_wrong": after_wrong, "ok_balance": ok.balance, "ok_version": ok.lock_version})
@@ -188,7 +188,7 @@ async fn c05(db: &Db) -> Value {
 
 /// C06 two tasks upsert the same keys: one row per key, every increment counted.
 async fn c06(db: &Db) -> Value {
-    async fn task(_db: &Db) {
+    async fn task(db: &Db) {
         for _ in 0..10 {
             for name in ["hot", "existing"] {
                 Setting::upsert(
@@ -198,14 +198,14 @@ async fn c06(db: &Db) -> Value {
                 )
                 .on_conflict(Setting::name)
                 .set(Setting::hits, Setting::hits + excluded(Setting::hits))
-                .run()
+                .run(db)
                 .await
                 .unwrap();
             }
         }
     }
     tokio::join!(task(db), task(db));
-    let rows = Setting::query().order(Setting::name).all().await.unwrap();
+    let rows = Setting::query().order(Setting::name).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|s| json!([s.name, s.hits]))
@@ -214,12 +214,12 @@ async fn c06(db: &Db) -> Value {
 
 /// C07 `with_lock` re-reads the row under the lock: the in-memory copy was stale.
 async fn c07(db: &Db) -> Value {
-    let mem = Account::find(Id::new(5)).await.unwrap();
-    let other = Account::find(Id::new(5)).await.unwrap();
+    let mem = Account::find(Id::new(5), db).await.unwrap();
+    let other = Account::find(Id::new(5), db).await.unwrap();
     other
         .change()
         .set(Account::balance, 77)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let seen: Result<(i32, i32)> = db
@@ -227,21 +227,20 @@ async fn c07(db: &Db) -> Value {
             let updated = locked
                 .change()
                 .set(Account::balance, locked.balance + 1)
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             Ok((locked.balance, updated.balance))
         })
         .await;
     let (locked_balance, written) = seen.unwrap();
-    json!({"in_memory": mem.balance, "locked": locked_balance, "written": written, "stored": Account::find(Id::new(5)).await.unwrap().balance})
+    json!({"in_memory": mem.balance, "locked": locked_balance, "written": written, "stored": Account::find(Id::new(5), db).await.unwrap().balance})
 }
 
 /// C08 two tasks add to one balance under `with_lock`: nothing is lost.
 async fn c08(db: &Db) -> Value {
     async fn task(db: &Db) {
         for _ in 0..10 {
-            let row = Account::find(Id::new(5)).await.unwrap();
+            let row = Account::find(Id::new(5), db).await.unwrap();
             let r: Result<()> = db
                 .with_lock(
                     &row,
@@ -250,8 +249,7 @@ async fn c08(db: &Db) -> Value {
                         locked
                             .change()
                             .set(Account::balance, locked.balance + 1)
-                            .update()
-                            .on(tx)
+                            .update(tx)
                             .await?;
                         Ok(())
                     },
@@ -260,9 +258,9 @@ async fn c08(db: &Db) -> Value {
             r.unwrap();
         }
     }
-    let before = Account::find(Id::new(5)).await.unwrap();
+    let before = Account::find(Id::new(5), db).await.unwrap();
     tokio::join!(task(db), task(db));
-    let after = Account::find(Id::new(5)).await.unwrap();
+    let after = Account::find(Id::new(5), db).await.unwrap();
     json!({"added": after.balance - before.balance, "versions": after.lock_version - before.lock_version})
 }
 

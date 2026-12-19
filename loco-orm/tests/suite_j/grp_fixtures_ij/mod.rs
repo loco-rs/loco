@@ -4,7 +4,6 @@ use crate::scratch;
 
 use crate::common;
 
-mod app_paths;
 mod fixtures_accessors;
 mod fixtures_assoc;
 mod fixtures_cache;

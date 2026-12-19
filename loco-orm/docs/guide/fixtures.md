@@ -127,9 +127,8 @@ connection's clock; `Fixtures::at(ts)` fixes the time.
 `load().on(&db)` writes the rows through the connection `.on` names (the ambient one without it), one multi-row `INSERT` per table
 as Rails' bulk insert does, and returns how many rows it wrote (join rows included). A label
 that names no row fails the load with Rails' message, `Error::Configuration` ("Foreign key
-violations found in your fixture data. ..."), naming the table. `Model::fixture(&fx, label)` (Rails' `authors(:david)`)
-reads a row back by label (`Model::find(identify(label))`); `fx.get::<Model>(label)` is the same read with the model
-named on the call. `labels::<Model>()` lists a table's labels.
+violations found in your fixture data. ..."), naming the table. `get::<Model>(label)` reads a row back by label (`Model::find(identify(label))`),
+and `labels::<Model>()` lists a table's labels.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -140,8 +139,8 @@ named on the call. `labels::<Model>()` lists a table's labels.
 # async fn run(db: &Db, fx: Fixtures) -> Result<()> {
 let tx = db.begin().await?;     // dropped without commit = rolled back
 fx.load().on(&tx).await?;
-let david = Author::fixture(&fx, "david").on(&tx).await?;
-assert_eq!(fx.get::<Author>("david").on(&tx).await?.name, david.name);
+let david: Author = fx.get("david").on(&tx).await?;
+# let _ = david;
 # Ok(()) }
 ```
 

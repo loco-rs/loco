@@ -49,7 +49,7 @@ The model file looks like this — the struct is the schema as Rust sees it, so 
 use super::users::User;
 use loco_rs::prelude::*;
 
-#[model(crate = loco_rs::orm, timestamps)]
+#[model(crate = loco_rs::orm)]
 #[derive(serde::Deserialize)]
 #[belongs_to(user: User)]
 pub struct Post {
@@ -58,10 +58,10 @@ pub struct Post {
     #[validate(presence)]
     pub title: String,
     pub content: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 ```
-
-`timestamps` stands for the `created_at` and `updated_at` columns the migration made: the model fills them in on create and update, and you read them as `post.created_at`.
 
 ## 2. Read the field syntax
 
@@ -93,7 +93,7 @@ Apply it, then add the matching field to the struct in `src/models/posts.rs` you
 $ cargo loco db migrate
 ```
 
-```rust no-syntax-check="a struct field to paste, not a whole item"
+```rust
 pub views: Option<i64>,
 ```
 
@@ -103,108 +103,9 @@ Removing columns follows the mirror-image naming convention, `Remove<Columns>Fro
 $ cargo loco generate migration RemoveViewsFromPosts views:int
 ```
 
-A test that snapshots a whole model (`assert_debug_snapshot!(user)`) changes its output when a column is added; the generated tests snapshot only the fields they check for that reason. If one of your own does, re-accept it in the same commit as the migration — see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots#verify-it).
+Expect a few test failures right after adding a field: a generated app's tests snapshot whole models (`assert_debug_snapshot!(user)`), so an added column changes their output. Re-accept the snapshots in the same commit as the migration — see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots#verify-it).
 
-## 4. Link two models many-to-many
-
-A post has many tags and a tag has many posts. Generate the second model and a join table (the migration name `CreateJoinTable<A>And<B>` makes the generator write it):
-
-```sh
-$ cargo loco generate model tags name:string^
-$ cargo loco generate migration CreateJoinTablePostsAndTags
-$ cargo loco db migrate
-```
-
-The join table is `posts_tags` (both table names, sorted), with `post_id` and `tag_id` columns and no model of its own. Declare the relation on both models:
-
-```rust
-// src/models/posts.rs
-#[has_and_belongs_to_many(tags: crate::models::tags::Tag, join_table = "posts_tags")]
-pub struct Post { /* .. */ }
-
-// src/models/tags.rs
-#[has_and_belongs_to_many(posts: crate::models::posts::Post, join_table = "posts_tags")]
-pub struct Tag { /* .. */ }
-```
-
-Then link, read and unlink through the post:
-
-```rust
-post.assoc(Post::tags).push(&tag).await?;      // one join row
-let tags = post.related(Post::tags).order(Tag::name).all().await?;
-let tagged = Post::query()
-    .joins(Post::tags)
-    .filter(Tag::name.eq("rust"))
-    .all()
-    .await?;
-post.assoc(Post::tags).delete(&tag).await?;    // removes the join row only
-```
-
-Destroying a post or a tag deletes its own join rows. `has_many .. through`, preloading and counter caches are in [Relate models](/docs/how-to/model-associations); the loco-orm guide (`loco-orm/docs/guide/associations-loading.md`) covers the rest.
-
-## 5. Store an enum column
-
-A column that holds one of a fixed set of values (a post's status) is a Rust enum, declared with `#[db_enum]` next to the model. It is stored as text (`draft`, `published`, ...), and `#[column(default)]` lets the database default fill it in on create:
-
-```rust
-#[db_enum(crate = loco_rs::orm)]
-#[derive(serde::Deserialize)]
-pub enum PostStatus {
-    Draft,
-    Published,
-    Archived,
-}
-
-#[model(crate = loco_rs::orm, timestamps)]
-pub struct Post {
-    // ..
-    #[column(default)]
-    pub status: PostStatus,
-}
-```
-
-Generate the migration with the `string!` type, then add the default by hand — the generator writes a `NOT NULL` column with no default, which fails on a table that already has rows:
-
-```sh
-$ cargo loco generate migration AddStatusToPosts status:string!
-```
-
-```rust
-s.add_column("posts", "status", |c| {
-    c.string().default("draft");
-});
-```
-
-Values are typed in queries and writes, so a misspelled status is a compile error:
-
-```rust
-let post = Post::new()
-    .set(Post::user_id, user.id)
-    .set(Post::title, "p")
-    .create()
-    .await?;
-assert_eq!(post.status, PostStatus::Draft);
-
-let post = post
-    .change()
-    .set(Post::status, PostStatus::Published)
-    .update()
-    .await?;
-
-let live = Post::filter(Post::status.eq(PostStatus::Published))
-    .count()
-    .await?;
-let not_archived = Post::filter(Post::status.ne(PostStatus::Archived))
-    .count()
-    .await?;
-
-assert_eq!(post.status.as_db(), "published"); // the stored text
-assert_eq!(PostStatus::from_db("archived"), Some(PostStatus::Archived));
-```
-
-Integer-backed enums, enums with custom stored names and PostgreSQL native enums are in `loco-orm/docs/guide/models-and-types.md` §17 and §93. For [named queries over a status](/docs/how-to/query-data#6-name-a-query-with-a-scope), use a scope.
-
-## 6. Generate without timestamps (optional)
+## 4. Generate without timestamps (optional)
 
 By default every table generated through the DSL gets `created_at`/`updated_at` columns. To opt out, pass `--without-tz` to `model`, `migration`, or `scaffold`:
 
@@ -216,7 +117,7 @@ $ cargo loco generate model posts title:string! content:text --without-tz
 The flag is <code>--without-tz</code>, not <code>--without-timestamps</code> — an older spelling that no longer works.
 </div>
 
-## 7. Verify
+## 5. Verify
 
 Confirm the migration applied:
 
@@ -235,7 +136,7 @@ let boot = boot_test::<App>().await?;
 let post = Post::new()
     .set(Post::user_id, Id::new(1))
     .set(Post::title, "hello")
-    .create().on(&boot.app_context.db)
+    .create(&boot.app_context.db)
     .await?;
 
 assert_eq!(post.title, "hello");
@@ -246,5 +147,4 @@ assert_eq!(post.title, "hello");
 ## Next
 
 - [Query data](/docs/how-to/query-data) with typed column conditions.
-- [Relate models](/docs/how-to/model-associations), [add validations and callbacks](/docs/how-to/model-validations-callbacks) and [use transactions and locks](/docs/how-to/transactions-locking).
 - [Foreign-key relationships](/docs/reference/schema-dsl#table-level-operations) and [request/model validation](/docs/how-to/validate-requests) beyond a single table.

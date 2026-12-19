@@ -100,39 +100,9 @@ seed::<App>(&boot.app_context).await.expect("failed to seed");
 
 This is the same fixture format used by `cargo loco db seed` — see the [`db seed` CLI reference](/docs/reference/cli#2-2-db-subcommands) for the on-disk layout and the `--from <DIR>` flag if you keep fixtures elsewhere.
 
-## 4. Label fixtures for one test (loco-orm)
+## 4. Generated model tests already do this for you
 
-`seed` loads Loco's `src/fixtures` folder. For rows a single test needs, loco-orm has its own YAML fixtures keyed by *label*: a row's id comes from its label, so files refer to each other by name instead of by number. Build a set from YAML strings (or `include_str!` of a file), load it inside a transaction, and drop the transaction to roll everything back:
-
-```rust
-use loco_rs::orm::fixtures::Fixtures;
-
-let fixtures = Fixtures::new()
-    .table::<Tag>("rust:\n  name: rust\nweb:\n  name: web\n")?
-    .table::<Post>("welcome:\n  title: Welcome\n  user_id: 1\n  tags: [rust, web]\n")?
-    .habtm(Post::tags); // `tags: [..]` lists labels, one join row each
-
-let tx = db.begin().await?;
-fixtures.load().on(&tx).await?;
-let welcome: Post = fixtures.get("welcome").on(&tx).await?;
-assert_eq!(welcome.related(Post::tags).count().on(&tx).await?, 2);
-drop(tx); // never committed: the rows are gone
-```
-
-`user_id: 1` stands for a `users` row the test created first. To avoid numbers, load a users fixture in the same set and mark the key with `refer`: `user: ann` then becomes the id of the `ann` row.
-
-```rust
-let fixtures = Fixtures::new()
-    .table::<User>("ann:\n  pid: 11111111-1111-1111-1111-111111111111\n  api_key: lo-ann\n  email: ann@example.com\n  password: x\n  name: Ann\n")?
-    .table::<Post>("welcome:\n  title: Welcome\n  user: ann\n")?
-    .refer(Post::user);
-```
-
-Defaults, `$LABEL`, polymorphic references, join-table files, loading from a directory and one-transaction loads are in `loco-orm/docs/guide/fixtures.md`.
-
-## 5. Generated model tests already do this for you
-
-`cargo loco generate model <name> ...` (and `scaffold`) scaffold a starter test in `tests/models/<name>.rs`, marked `#[serial]`, that boots the app and runs `<Model>::count().on(&boot.app_context.db)` — a query over the table that fails if the migration never ran or the model and the schema disagree. Extend it with `seed::<App>()` and your own assertions as the model grows. See [Using generators](/docs/how-to/use-generators).
+`cargo loco generate model <name> ...` (and `scaffold`) scaffold a starter test in `tests/models/<name>.rs`, marked `#[serial]`, that boots the app and runs `<Model>::count(&boot.app_context.db)` — a query over the table that fails if the migration never ran or the model and the schema disagree. Extend it with `seed::<App>()` and your own assertions as the model grows. See [Using generators](/docs/how-to/use-generators).
 
 ## Verify it
 

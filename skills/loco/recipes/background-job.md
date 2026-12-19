@@ -44,7 +44,7 @@ impl BackgroundWorker<OnboardingWorkerArgs> for OnboardingWorker {
     }
 
     async fn perform(&self, args: OnboardingWorkerArgs) -> Result<()> {
-        let user = User::find(args.user_id).await?;
+        let user = User::find(args.user_id, &self.ctx.db).await?;
         tracing::info!(user_id = %user.id, "running onboarding");
         Ok(())
     }

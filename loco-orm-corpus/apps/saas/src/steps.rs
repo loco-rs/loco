@@ -77,11 +77,11 @@ fn person(u: &User) -> Value {
     json!({"id": u.id.get(), "name": u.name})
 }
 
-async fn s01(_db: &Db) -> Value {
+async fn s01(db: &Db) -> Value {
     let mut out = Vec::new();
     for s in ["acme", "ACME", "defunct", "nope", "globex"] {
         let a = Account::filter(Account::subdomain.eq(s.to_lowercase()))
-            .first()
+            .first(db)
             .await
             .unwrap();
         out.push(match a {
@@ -92,7 +92,7 @@ async fn s01(_db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s02(_db: &Db) -> Value {
+async fn s02(db: &Db) -> Value {
     let rows: Vec<(Id<Account>, String, Role)> = Membership::query()
         .joins(Membership::account)
         .filter(
@@ -102,7 +102,7 @@ async fn s02(_db: &Db) -> Value {
         )
         .order(Account::subdomain)
         .select((Membership::account_id, Account::subdomain, Membership::role))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -112,12 +112,12 @@ async fn s02(_db: &Db) -> Value {
     )
 }
 
-async fn s03(_db: &Db) -> Value {
+async fn s03(db: &Db) -> Value {
     let ps = Project::filter(Project::account_id.eq(Id::new(1)) & Project::archived_at.is_null())
         .includes(Project::lead)
         .order(Project::position)
         .order(Project::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -130,11 +130,11 @@ async fn s03(_db: &Db) -> Value {
     )
 }
 
-async fn s04(_db: &Db) -> Value {
+async fn s04(db: &Db) -> Value {
     let mut out = Vec::new();
     for id in [5i64, 1, 3] {
         let p = Project::filter(Project::id.eq(Id::new(id)) & Project::account_id.eq(Id::new(1)))
-            .first()
+            .first(db)
             .await
             .unwrap();
         out.push(match p {
@@ -145,7 +145,7 @@ async fn s04(_db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s05(_db: &Db) -> Value {
+async fn s05(db: &Db) -> Value {
     let cond = Issue::account_id.eq(Id::new(1))
         & Issue::project_id.eq(Id::new(1))
         & Issue::status.in_list([
@@ -153,14 +153,14 @@ async fn s05(_db: &Db) -> Value {
             IssueStatus::InProgress,
             IssueStatus::Blocked,
         ]);
-    let total = Issue::filter(cond.clone()).count().await.unwrap();
+    let total = Issue::filter(cond.clone()).count(db).await.unwrap();
     let items = Issue::filter(cond)
         .order(Issue::priority)
         .order(Issue::created_at.desc())
         .order(Issue::id.desc())
         .limit(25)
         .offset(25)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"total": total, "page": 2, "per_page": 25, "items": items.iter().map(|i| json!({
@@ -168,7 +168,7 @@ async fn s05(_db: &Db) -> Value {
         "assignee_id": i.assignee_id.as_ref().map(|a| *a.get()), "created_at": ts(&i.created_at)})).collect::<Vec<_>>()})
 }
 
-async fn s06(_db: &Db) -> Value {
+async fn s06(db: &Db) -> Value {
     let mut out = Vec::new();
     for q in ["50%_off", "50% ", "OFF"] {
         let issues = Issue::filter(
@@ -178,7 +178,7 @@ async fn s06(_db: &Db) -> Value {
         )
         .includes(Issue::project)
         .order(Issue::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
         out.push(Value::Array(
@@ -197,9 +197,9 @@ fn escape_like(q: &str) -> String {
         .replace('_', "\\_")
 }
 
-async fn s07(_db: &Db) -> Value {
+async fn s07(db: &Db) -> Value {
     let p = Project::filter(Project::account_id.eq(Id::new(1)) & Project::pkey.eq("OPS"))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
@@ -215,7 +215,7 @@ async fn s07(_db: &Db) -> Value {
             .order(Comment::id)
             .includes(Comment::author),
     )
-    .first()
+    .first(db)
     .await
     .unwrap()
     .unwrap();
@@ -227,7 +227,7 @@ async fn s07(_db: &Db) -> Value {
             "created_at": ts(&c.created_at), "author": c.author().map(person)})).collect::<Vec<_>>()})
 }
 
-async fn s08(_db: &Db) -> Value {
+async fn s08(db: &Db) -> Value {
     let rows: Vec<(String, i32, Option<Date>)> = Issue::query()
         .joins(Issue::project)
         .filter(
@@ -240,7 +240,7 @@ async fn s08(_db: &Db) -> Value {
         .order(Issue::due_on.asc().nulls_last())
         .order(Issue::id)
         .select((Project::pkey, Issue::number, Issue::due_on))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -250,11 +250,11 @@ async fn s08(_db: &Db) -> Value {
     )
 }
 
-async fn s09(_db: &Db) -> Value {
+async fn s09(db: &Db) -> Value {
     let rows: Vec<(IssueStatus, i64)> = Issue::filter(Issue::account_id.eq(Id::new(1)))
         .group(Issue::status)
         .select((Issue::status, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut m = serde_json::Map::new();
@@ -269,17 +269,17 @@ async fn s09(_db: &Db) -> Value {
     Value::Object(m)
 }
 
-async fn s10(_db: &Db) -> Value {
+async fn s10(db: &Db) -> Value {
     let labels = Label::filter(Label::account_id.eq(Id::new(1)))
         .order(Label::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut out = Vec::new();
     for l in &labels {
         let n =
             Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::labels.any(Label::id.eq(l.id)))
-                .count()
+                .count(db)
                 .await
                 .unwrap();
         out.push((l.id, l.name.clone(), n));
@@ -292,7 +292,7 @@ async fn s10(_db: &Db) -> Value {
     )
 }
 
-async fn s11(_db: &Db) -> Value {
+async fn s11(db: &Db) -> Value {
     let today: Date = "2025-03-10".parse().unwrap();
     let rows: Vec<(Option<Id<User>>, i64, Option<Date>)> = Issue::filter(
         Issue::account_id.eq(Id::new(1))
@@ -306,7 +306,7 @@ async fn s11(_db: &Db) -> Value {
     .group(Issue::assignee_id)
     .having(count().ge(1))
     .select((Issue::assignee_id, count(), min(Issue::due_on)))
-    .all()
+    .all(db)
     .await
     .unwrap();
     let mut rows = rows;
@@ -324,20 +324,20 @@ async fn s11(_db: &Db) -> Value {
     )
 }
 
-async fn s22(_db: &Db) -> Value {
+async fn s22(db: &Db) -> Value {
     let a = Id::new(1);
     let live = Project::filter(Project::account_id.eq(a))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let all = Project::filter(Project::account_id.eq(a))
         .with_deleted()
-        .count()
+        .count(db)
         .await
         .unwrap();
     let only = Project::filter(Project::account_id.eq(a))
         .only_deleted()
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"live": live, "with_deleted": all, "only_deleted": only})
@@ -351,14 +351,14 @@ fn now() -> Timestamp {
     parse_ts("2025-03-10T15:30:00Z")
 }
 
-async fn s12(_db: &Db) -> Value {
+async fn s12(db: &Db) -> Value {
     let acct = Some(1i64);
     let _ = acct;
     let page1 = AuditEvent::filter(AuditEvent::account_id.eq(1i64))
         .order(AuditEvent::created_at.desc())
         .order(AuditEvent::id.desc())
         .limit(50)
-        .all()
+        .all(db)
         .await
         .unwrap();
     if page1.len() < 50 {
@@ -374,20 +374,20 @@ async fn s12(_db: &Db) -> Value {
     .order(AuditEvent::created_at.desc())
     .order(AuditEvent::id.desc())
     .limit(50)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({"page1": page1.iter().map(|e| e.id.get()).collect::<Vec<_>>(), "cursor": cursor,
            "page2": page2.iter().map(|e| e.id.get()).collect::<Vec<_>>()})
 }
 
-async fn s13(_db: &Db) -> Value {
+async fn s13(db: &Db) -> Value {
     let events = AuditEvent::filter(
         AuditEvent::auditable_type.eq("Issue") & AuditEvent::auditable_id.eq(1i64),
     )
     .order(AuditEvent::created_at)
     .order(AuditEvent::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     let uids: Vec<Id<User>> = events
@@ -405,13 +405,13 @@ async fn s13(_db: &Db) -> Value {
     let users = if uids.is_empty() {
         vec![]
     } else {
-        User::filter(User::id.in_list(uids)).all().await.unwrap()
+        User::filter(User::id.in_list(uids)).all(db).await.unwrap()
     };
     let keys = if kids.is_empty() {
         vec![]
     } else {
         ApiKey::filter(ApiKey::id.in_list(kids))
-            .all()
+            .all(db)
             .await
             .unwrap()
     };
@@ -431,7 +431,7 @@ async fn s13(_db: &Db) -> Value {
     )
 }
 
-async fn s14(_db: &Db) -> Value {
+async fn s14(db: &Db) -> Value {
     let rank = case()
         .when(Membership::role.eq(Role::Owner), 0)
         .when(Membership::role.eq(Role::Admin), 1)
@@ -441,7 +441,7 @@ async fn s14(_db: &Db) -> Value {
         .includes(Membership::user)
         .order(rank)
         .order(Membership::user_id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -454,11 +454,11 @@ async fn s14(_db: &Db) -> Value {
     )
 }
 
-async fn s15(_db: &Db) -> Value {
+async fn s15(db: &Db) -> Value {
     let accts = Account::filter(Account::id.in_list((1..=6).map(Id::new)))
         .with_deleted()
         .order(Account::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut out = Vec::new();
@@ -468,7 +468,7 @@ async fn s15(_db: &Db) -> Value {
                 & Membership::accepted_at.is_not_null()
                 & Membership::role.ne(Role::Guest),
         )
-        .count()
+        .count(db)
         .await
         .unwrap();
         let over = a.seats_limit.map(|l| used > i64::from(l)).unwrap_or(false);
@@ -477,37 +477,37 @@ async fn s15(_db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s16(_db: &Db) -> Value {
+async fn s16(db: &Db) -> Value {
     let a = Id::new(1);
     let empty = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list(Vec::<Id<Issue>>::new()))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let one = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list([Id::new(1)]))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let huge =
         Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list((1000..=70999).map(Id::new)))
-            .count()
+            .count(db)
             .await
             .unwrap();
     json!({"empty": empty, "one": one, "huge": huge})
 }
 
-async fn s17(_db: &Db) -> Value {
+async fn s17(db: &Db) -> Value {
     let mut out = Vec::new();
     for d in ['1', '2', '3', '4', '8', '0'] {
         let digest: String = std::iter::repeat_n(d, 64).collect();
         let k = ApiKey::filter(ApiKey::token_digest.eq(digest))
-            .first()
+            .first(db)
             .await
             .unwrap();
         let ok = match k {
             Some(k)
                 if k.revoked_at.is_none() && k.expires_at.map(|e| e > now()).unwrap_or(true) =>
             {
-                let acct = Account::find(k.account_id).await.ok();
+                let acct = Account::find(k.account_id, db).await.ok();
                 match acct {
                     Some(a) if a.status == AccountStatus::Active => Some((k, a)),
                     _ => None,
@@ -532,7 +532,7 @@ async fn s17(_db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s18(_db: &Db) -> Value {
+async fn s18(db: &Db) -> Value {
     let today: Date = "2025-03-10".parse().unwrap();
     let mut out = Vec::new();
     for aid in [1i64, 3] {
@@ -546,13 +546,13 @@ async fn s18(_db: &Db) -> Value {
                     IssueStatus::Blocked,
                 ]),
         )
-        .exists()
+        .exists(db)
         .await
         .unwrap();
         let urgent = Issue::filter(
             Issue::account_id.eq(a) & Issue::assignee_id.is_null() & Issue::priority.eq(0i16),
         )
-        .exists()
+        .exists(db)
         .await
         .unwrap();
         out.push(
@@ -562,19 +562,19 @@ async fn s18(_db: &Db) -> Value {
     Value::Array(out)
 }
 
-async fn s19(_db: &Db) -> Value {
+async fn s19(db: &Db) -> Value {
     let (r, a): (i64, i64) = Issue::filter(Issue::account_id.eq(Id::new(1)))
         .select((
             count_distinct(Issue::reporter_id),
             count_distinct(Issue::assignee_id),
         ))
-        .one()
+        .one(db)
         .await
         .unwrap();
     json!({"reporters": r, "assignees": a})
 }
 
-async fn s20(_db: &Db) -> Value {
+async fn s20(db: &Db) -> Value {
     let from = parse_ts("2025-02-24T00:00:00Z");
     let to = parse_ts("2025-03-10T00:00:00Z");
     let rows = Issue::filter(
@@ -590,7 +590,7 @@ async fn s20(_db: &Db) -> Value {
         coalesce(sum(Issue::estimate_points), Decimal::from(0)),
     ))
     .order(date(Issue::closed_at))
-    .all()
+    .all(db)
     .await
     .unwrap();
     Value::Array(
@@ -600,14 +600,14 @@ async fn s20(_db: &Db) -> Value {
     )
 }
 
-async fn s21(_db: &Db) -> Value {
+async fn s21(db: &Db) -> Value {
     let from = parse_ts("2025-03-09T05:00:00Z");
     let to = parse_ts("2025-03-10T04:00:00Z");
     let ids = Issue::filter(
         Issue::account_id.eq(Id::new(1)) & Issue::created_at.ge(from) & Issue::created_at.lt(to),
     )
     .order(Issue::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({"from": ts(&from), "to": ts(&to), "issue_ids": ids.iter().map(|i| i.id.get()).collect::<Vec<_>>()})
@@ -675,8 +675,7 @@ async fn audit(
         .set(AuditEvent::auditable_type, Some(subject.0.to_string()))
         .set(AuditEvent::auditable_id, Some(subject.1))
         .set(AuditEvent::audited_changes, changes.map(Json))
-        .create()
-        .on(tx)
+        .create(tx)
         .await
 }
 
@@ -691,7 +690,7 @@ async fn create_issue(
 ) -> Result<(Issue, Project), E> {
     let project = Project::filter(Project::id.eq(Id::new(project_id)))
         .lock()
-        .one()
+        .one(tx)
         .await?;
     let number = project.next_issue_number;
     let next = i64::from(number) + 1;
@@ -704,16 +703,14 @@ async fn create_issue(
         .set(Issue::priority, priority)
         .set(Issue::status, IssueStatus::Open)
         .set(Issue::reporter_id, Id::new(reporter_id))
-        .create()
-        .on(tx)
+        .create(tx)
         .await?;
     let issues_count = project.issues_count + 1;
     let project = project
         .change()
         .set(Project::next_issue_number, next)
         .set(Project::issues_count, issues_count)
-        .update()
-        .on(tx)
+        .update(tx)
         .await?;
     Ok((issue, project))
 }
@@ -763,13 +760,12 @@ async fn s24(db: &Db) -> Value {
 async fn s25(db: &Db) -> Value {
     let r = db
         .transaction_with(imm(), async |tx| {
-            let issue = Issue::find(Id::new(1)).on(tx).await?;
+            let issue = Issue::find(Id::new(1), tx).await?;
             let closed = issue
                 .change()
                 .set(Issue::status, IssueStatus::Done)
                 .set(Issue::closed_at, Some(now()))
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             audit(
                 tx,
@@ -791,26 +787,26 @@ async fn s25(db: &Db) -> Value {
     r.unwrap_or_else(|e| err_value(&e))
 }
 
-async fn s26(_db: &Db) -> Value {
+async fn s26(db: &Db) -> Value {
     let r: Result<Value, E> = async {
-        let issue = Issue::find(Id::new(1)).await?;
+        let issue = Issue::find(Id::new(1), db).await?;
         let changed = issue.title != "Login fails with SSO" || issue.status != IssueStatus::Open;
         issue
             .change()
             .set(Issue::title, "Login fails with SSO".to_string())
             .set(Issue::status, IssueStatus::Open)
-            .update()
+            .update(db)
             .await?;
-        let back = Issue::find(Id::new(1)).await?;
+        let back = Issue::find(Id::new(1), db).await?;
         Ok(json!({"changed": changed, "lock_version": back.lock_version, "updated_at": ts(&back.updated_at)}))
     }
     .await;
     r.unwrap_or_else(|e| err_value(&e))
 }
 
-async fn s27(_db: &Db) -> Value {
-    let a = Issue::find(Id::new(3)).await.unwrap();
-    let b = Issue::find(Id::new(3)).await.unwrap();
+async fn s27(db: &Db) -> Value {
+    let a = Issue::find(Id::new(3), db).await.unwrap();
+    let b = Issue::find(Id::new(3), db).await.unwrap();
     let one = |r: Result<Issue, Error>| match r {
         Ok(i) => json!({"lock_version": i.lock_version}),
         Err(e) => json!({"error": e.label()}),
@@ -818,30 +814,28 @@ async fn s27(_db: &Db) -> Value {
     let first = one(a
         .change()
         .set(Issue::title, "Write runbook v2".to_string())
-        .update()
+        .update(db)
         .await);
-    let second = one(b.change().set(Issue::priority, 0).update().await);
+    let second = one(b.change().set(Issue::priority, 0).update(db).await);
     json!({"first": first, "second": second})
 }
 
 async fn s29(db: &Db) -> Value {
     let r = db
         .transaction_with(imm(), async |tx| {
-            let project = Project::find(Id::new(2)).on(tx).await?;
+            let project = Project::find(Id::new(2), tx).await?;
             let account = *project.account_id.get();
             let n = Issue::filter(Issue::project_id.eq(Id::new(2)))
                 .change()
                 .set(Issue::deleted_at, Some(now()))
                 .set(Issue::updated_at, now())
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
             project
                 .change()
                 .set(Project::deleted_at, Some(now()))
                 .set(Project::issues_count, 0)
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             audit(
                 tx,
@@ -864,33 +858,28 @@ async fn s30(db: &Db) -> Value {
             let p = Project::query()
                 .with_deleted()
                 .filter(Project::id.eq(Id::new(3)))
-                .sole()
-                .on(tx)
+                .sole(tx)
                 .await?;
-            p.change()
-                .set(Project::deleted_at, None)
-                .update()
-                .on(tx)
-                .await?;
+            p.change().set(Project::deleted_at, None).update(tx).await?;
             Ok::<_, E>(json!({"restored": true}))
         })
         .await;
     r.unwrap_or_else(|e| err_value(&e))
 }
 
-async fn s31(_db: &Db) -> Value {
+async fn s31(db: &Db) -> Value {
     let r: Result<Value, E> = async {
         let open: Vec<Id<Issue>> =
             Issue::filter(Issue::project_id.eq(Id::new(1)) & Issue::status.eq(IssueStatus::Open))
                 .order(Issue::id)
                 .select(Issue::id)
-                .all()
+                .all(db)
                 .await?;
         let have: Vec<Id<Issue>> = IssueLabel::filter(
             IssueLabel::label_id.eq(Id::new(2)) & IssueLabel::issue_id.in_list(open.clone()),
         )
         .select(IssueLabel::issue_id)
-        .all()
+        .all(db)
         .await?;
         let rows: Vec<_> = open
             .into_iter()
@@ -903,7 +892,7 @@ async fn s31(_db: &Db) -> Value {
             .collect();
         let n = rows.len();
         if n > 0 {
-            IssueLabel::insert_all(rows).run().await?;
+            IssueLabel::insert_all(rows).run(db).await?;
         }
         Ok(json!({"inserted": n}))
     }
@@ -914,11 +903,10 @@ async fn s31(_db: &Db) -> Value {
 async fn s32(db: &Db) -> Value {
     let r = db
         .transaction_with(imm(), async |tx| {
-            let m = Membership::find(Id::new(2)).on(tx).await?;
+            let m = Membership::find(Id::new(2), tx).await?;
             m.change()
                 .set(Membership::deleted_at, Some(now()))
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             let unassigned =
                 Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::assignee_id.eq(Id::new(2)))
@@ -927,8 +915,7 @@ async fn s32(db: &Db) -> Value {
                     .set(Issue::updated_at, now())
                     .bump_lock_version()
                     .set(Issue::updated_at, now())
-                    .update_all()
-                    .on(tx)
+                    .update_all(tx)
                     .await?;
             let unled = Project::filter(
                 Project::account_id.eq(Id::new(1)) & Project::lead_id.eq(Id::new(2)),
@@ -936,8 +923,7 @@ async fn s32(db: &Db) -> Value {
             .change()
             .set(Project::lead_id, None)
             .set(Project::updated_at, now())
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
             audit(
                 tx,
@@ -963,8 +949,7 @@ async fn s33(db: &Db) -> Value {
                     & Membership::accepted_at.is_not_null()
                     & Membership::id.ne(Id::new(8)),
             )
-            .count()
-            .on(tx)
+            .count(tx)
             .await?;
             if others == 0 {
                 return Err(E::Abort("forbidden"));
@@ -1061,8 +1046,7 @@ fn role_of(s: &str) -> Role {
 async fn accept(db: &Db, token: &str) -> Result<Value, E> {
     db.transaction_with(imm(), async |tx| {
         let inv = Invitation::filter(Invitation::token.eq(token.to_string()))
-            .first()
-            .on(tx)
+            .first(tx)
             .await?
             .ok_or(E::Abort("not_found"))?;
         if inv.accepted_at.is_some() || inv.expires_at <= now() {
@@ -1072,16 +1056,14 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
             .change()
             .set(Invitation::accepted_at, Some(now()))
             .set(Invitation::updated_at, now())
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
         if n == 0 {
             return Err(E::Abort("validation"));
         }
         let found = User::filter(lower(User::email).eq(inv.email.to_lowercase()))
             .order(User::id)
-            .first()
-            .on(tx)
+            .first(tx)
             .await?;
         let created = found.is_none();
         let user = match found {
@@ -1095,8 +1077,7 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
                     )
                     .set(User::time_zone, "Etc/UTC".to_string())
                     .set(User::sign_in_count, 0)
-                    .create()
-                    .on(tx)
+                    .create(tx)
                     .await?
             }
         };
@@ -1106,8 +1087,7 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
             .set(Membership::role, role_of(&inv.role))
             .set(Membership::invited_by_id, Some(inv.invited_by_id))
             .set(Membership::accepted_at, Some(now()))
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
         audit(
             tx,
@@ -1174,16 +1154,14 @@ async fn s37(db: &Db) -> Value {
             )
             .order(ApiKey::id)
             .select(ApiKey::id)
-            .all()
-            .on(tx)
+            .all(tx)
             .await?;
             if !ids.is_empty() {
                 ApiKey::filter(ApiKey::id.in_list(ids.clone()))
                     .change()
                     .set(ApiKey::revoked_at, Some(now()))
                     .set(ApiKey::updated_at, now())
-                    .update_all()
-                    .on(tx)
+                    .update_all(tx)
                     .await?;
                 let rows: Vec<_> = ids
                     .iter()
@@ -1198,7 +1176,7 @@ async fn s37(db: &Db) -> Value {
                             .set(AuditEvent::audited_changes, None)
                     })
                     .collect();
-                AuditEvent::insert_all(rows).run().on(tx).await?;
+                AuditEvent::insert_all(rows).run(tx).await?;
             }
             let raw: Vec<i64> = ids.iter().map(|i| *i.get()).collect();
             Ok::<_, E>(json!({"revoked": raw, "audit_rows": raw.len()}))
@@ -1207,15 +1185,15 @@ async fn s37(db: &Db) -> Value {
     r.unwrap_or_else(|e| err_value(&e))
 }
 
-async fn s38(_db: &Db) -> Value {
+async fn s38(db: &Db) -> Value {
     let r: Result<Value, E> = async {
         let n = Account::query()
             .with_deleted()
             .filter(Account::id.eq(Id::new(4)))
-            .force_delete_all()
+            .force_delete_all(db)
             .await?;
         let left = AuditEvent::filter(AuditEvent::account_id.eq(4i64))
-            .count()
+            .count(db)
             .await?;
         Ok(json!({"deleted": n, "audit_rows_remaining": left}))
     }
@@ -1249,7 +1227,7 @@ async fn s39(db: &Db) -> Value {
                                 // must be the one to reject it.
                                 let project = Project::filter(Project::id.eq(Id::new(1)))
                                     .lock()
-                                    .one().on(sp)
+                                    .one(sp)
                                     .await?;
                                 // One `?` spelling on both dialects (`portable`).
                                 let sql = "INSERT INTO issues (account_id, project_id, number, title, status, priority, \
@@ -1263,7 +1241,7 @@ async fn s39(db: &Db) -> Value {
                                 .bind(title.to_string())
                                 .bind(now())
                                 .bind(now())
-                                .run()
+                                .run(sp)
                                 .await?;
                                 Ok(project.next_issue_number)
                             }
@@ -1286,8 +1264,7 @@ async fn new_label(tx: &impl Tx, name: &str) -> Result<Label, Error> {
         .set(Label::account_id, Id::new(2))
         .set(Label::name, name.to_string())
         .set(Label::color, "#cccccc".to_string())
-        .create()
-        .on(tx)
+        .create(tx)
         .await
 }
 
@@ -1317,7 +1294,7 @@ async fn s40(db: &Db) -> Value {
     }
     let mut names: Vec<String> = Label::filter(Label::account_id.eq(Id::new(2)))
         .select(Label::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     names.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
@@ -1327,7 +1304,7 @@ async fn s40(db: &Db) -> Value {
 async fn s41(db: &Db) -> Value {
     let r = db
         .transaction_with(imm(), async |tx| {
-            let acct = Account::find(Id::new(1)).on(tx).await?;
+            let acct = Account::find(Id::new(1), tx).await?;
             let mut s = acct.settings.0.clone();
             let obj = s.as_object_mut().expect("settings is an object");
             let features = obj
@@ -1340,8 +1317,7 @@ async fn s41(db: &Db) -> Value {
             obj.shift_remove("legacy_theme"); // Hash#delete keeps order
             acct.change()
                 .set(Account::settings, Json(s))
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1349,18 +1325,18 @@ async fn s41(db: &Db) -> Value {
     if let Err(e) = r {
         return err_value(&e);
     }
-    let a = Account::find(Id::new(1)).await.unwrap();
+    let a = Account::find(Id::new(1), db).await.unwrap();
     json!({"settings": a.settings.0})
 }
 
 /// One `UPDATE` that moves `sign_in_count` as an SQL expression and leaves `updated_at` alone
 /// (`no_touch`).
-async fn touch_sign_in(_db: &Db) -> Result<(), E> {
+async fn touch_sign_in(db: &Db) -> Result<(), E> {
     User::filter(User::id.eq(Id::new(1)))
         .change()
         .set(User::last_sign_in_at, Some(now()))
         .set(User::sign_in_count, User::sign_in_count + 1)
-        .update_all()
+        .update_all(db)
         .await?;
     Ok(())
 }
@@ -1369,7 +1345,7 @@ async fn s42(db: &Db) -> Value {
     if let Err(e) = touch_sign_in(db).await {
         return err_value(&e);
     }
-    let u = User::find(Id::new(1)).await.unwrap();
+    let u = User::find(Id::new(1), db).await.unwrap();
     json!({
         "sign_in_count": u.sign_in_count,
         "last_sign_in_at": u.last_sign_in_at.as_ref().map(ts),
@@ -1387,11 +1363,11 @@ async fn s43(db: &Db) -> Value {
     if let Some(Err(e)) = results.into_iter().find(Result::is_err) {
         return err_value(&e);
     }
-    let u = User::find(Id::new(1)).await.unwrap();
+    let u = User::find(Id::new(1), db).await.unwrap();
     json!({"sign_in_count": u.sign_in_count})
 }
 
-async fn s44(_db: &Db) -> Value {
+async fn s44(db: &Db) -> Value {
     let mut out = Vec::new();
     for (id, text) in [(1i64, "2.25"), (3, "2.35"), (13, "9999.95")] {
         let d: Decimal = text.parse().unwrap();
@@ -1399,13 +1375,13 @@ async fn s44(_db: &Db) -> Value {
         let ten = Decimal::from(10);
         let rounded = ((d * ten) + Decimal::new(5, 1)).floor() / ten;
         let r: Result<Value, E> = async {
-            let issue = Issue::find(Id::new(id)).await?;
+            let issue = Issue::find(Id::new(id), db).await?;
             issue
                 .change()
                 .set(Issue::estimate_points, Some(rounded))
-                .update()
+                .update(db)
                 .await?;
-            let back = Issue::find(Id::new(id)).await?;
+            let back = Issue::find(Id::new(id), db).await?;
             Ok(json!({
                 "issue_id": id,
                 "estimate_points": back.estimate_points.map(|p| format!("{p:.1}")),
@@ -1427,19 +1403,19 @@ async fn s45(db: &Db) -> Value {
     let (mut batches, mut deleted) = (0u64, 0u64);
     loop {
         let r: Result<u64, E> = db
-            .transaction(async |_tx| {
+            .transaction(async |tx| {
                 let ids: Vec<Id<AuditEvent>> =
                     AuditEvent::filter(AuditEvent::created_at.lt(cutoff))
                         .order(AuditEvent::id)
                         .limit(1000)
                         .select(AuditEvent::id)
-                        .all()
+                        .all(tx)
                         .await?;
                 if ids.is_empty() {
                     return Ok::<_, E>(0);
                 }
                 Ok(AuditEvent::filter(AuditEvent::id.in_list(ids))
-                    .delete_all()
+                    .delete_all(tx)
                     .await?)
             })
             .await;
@@ -1455,7 +1431,7 @@ async fn s45(db: &Db) -> Value {
     json!({"batches": batches, "deleted": deleted})
 }
 
-async fn s46(_db: &Db) -> Value {
+async fn s46(db: &Db) -> Value {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     let (mut rows, mut batches, mut sum, mut last) = (0u64, 0u64, 0i64, 0i64);
@@ -1465,7 +1441,7 @@ async fn s46(_db: &Db) -> Value {
             .filter(Issue::account_id.eq(Id::new(1)) & Issue::id.gt(Id::new(last)))
             .order(Issue::id)
             .limit(500)
-            .all()
+            .all(db)
             .await
             .unwrap();
         if b.is_empty() {

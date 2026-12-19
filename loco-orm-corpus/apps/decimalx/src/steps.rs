@@ -56,23 +56,23 @@ fn tf(v: Option<f64>) -> Value {
 fn ti(v: i64) -> Value {
     json!(["Integer", v])
 }
-async fn ids(_db: &Db, q: Query<Line>) -> Vec<i64> {
+async fn ids(db: &Db, q: Query<Line>) -> Vec<i64> {
     q.order(Line::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap()
         .into_iter()
         .map(Id::into_inner)
         .collect()
 }
-async fn line(_db: &Db, id: i64) -> Line {
-    Line::find(Id::new(id)).await.unwrap()
+async fn line(db: &Db, id: i64) -> Line {
+    Line::find(Id::new(id), db).await.unwrap()
 }
-async fn raw_row(_db: &Db, id: i64) -> Value {
+async fn raw_row(db: &Db, id: i64) -> Value {
     let r = raw::query::<(Option<String>, Option<String>, Option<f64>)>(&format!(
         "SELECT CAST(price AS TEXT), CAST(rate AS TEXT), ratio FROM lines WHERE id = {id}"
     ))
-    .all()
+    .all(db)
     .await
     .unwrap();
     let r = &r[0];
@@ -107,7 +107,7 @@ fn from_f(f: f64) -> Decimal {
     f.to_string().parse().unwrap()
 }
 
-async fn c01(_db: &Db) -> Value {
+async fn c01(db: &Db) -> Value {
     let mut out = Map::new();
     let inputs = [
         ("up", cast::decimal("12.345")),
@@ -126,7 +126,7 @@ async fn c01(_db: &Db) -> Value {
             .set(Line::qty, 0)
             .set(Line::price, v)
             .skip_validation()
-            .create()
+            .create(db)
             .await
             .unwrap();
         out.insert(k.to_owned(), tv(l.price));
@@ -136,7 +136,7 @@ async fn c01(_db: &Db) -> Value {
         .set(Line::qty, 0)
         .set(Line::rate, cast::decimal("1234567.8912345"))
         .skip_validation()
-        .create()
+        .create(db)
         .await
         .unwrap();
     out.insert("rate".into(), tv(l.rate));
@@ -150,7 +150,7 @@ async fn c02(db: &Db) -> Value {
         .set(Line::rate, cast::decimal("3.1415926535"))
         .set(Line::qty, 1)
         .set(Line::ratio, 0.1 + 0.2)
-        .create()
+        .create(db)
         .await
         .unwrap();
     let r = line(db, l.id.into_inner()).await;
@@ -161,8 +161,8 @@ async fn c03(db: &Db) -> Value {
     let r = line(db, 3).await;
     let four = line(db, 4).await;
     let both = || Line::filter(Line::id.in_list([Id::new(3), Id::new(4)]));
-    let float_sum: Option<f64> = both().sum(Line::ratio).await.unwrap();
-    let dec_sum: Option<Decimal> = both().sum(Line::price).await.unwrap();
+    let float_sum: Option<f64> = both().sum(Line::ratio, db).await.unwrap();
+    let dec_sum: Option<Decimal> = both().sum(Line::price, db).await.unwrap();
     json!({
         "float_sum": tf(float_sum), "decimal_sum": tv(dec_sum),
         "float_eq": ids(db, Line::filter(Line::ratio.eq(0.3))).await,
@@ -174,46 +174,49 @@ async fn c03(db: &Db) -> Value {
 
 async fn c04(db: &Db) -> Value {
     let avg = |q: Query<Line>, db: &Db| {
-        let _db = db.clone();
+        let db = db.clone();
         async move {
             q.select(avg_decimal(Line::price))
-                .first()
+                .first(&db)
                 .await
                 .unwrap()
                 .flatten()
         }
     };
     let sum_p: Decimal = Line::query()
-        .sum(Line::price)
+        .sum(Line::price, db)
         .await
         .unwrap()
         .unwrap_or(Decimal::ZERO);
     let sum_r: Decimal = Line::query()
-        .sum(Line::rate)
+        .sum(Line::rate, db)
         .await
         .unwrap()
         .unwrap_or(Decimal::ZERO);
-    let sum_q: i64 = Line::query().sum(Line::qty).await.unwrap().unwrap_or(0);
+    let sum_q: i64 = Line::query().sum(Line::qty, db).await.unwrap().unwrap_or(0);
     let sum_empty: Decimal = Line::filter(Line::id.eq(Id::new(0)))
-        .sum(Line::price)
+        .sum(Line::price, db)
         .await
         .unwrap()
         .unwrap_or(Decimal::ZERO);
     let n: i64 = Line::filter(Line::price.is_not_null())
-        .count()
+        .count(db)
         .await
         .unwrap();
     let avg_qty: Option<Decimal> = Line::query()
         .select(avg_decimal(Line::qty))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .flatten();
-    let avg_ratio: Option<f64> = Line::query().average(Line::ratio).await.unwrap();
-    let sum_expr: Option<Decimal> = Line::query().sum(Line::price * Line::qty).await.unwrap();
+    let avg_ratio: Option<f64> = Line::query().average(Line::ratio, db).await.unwrap();
+    let sum_expr: Option<Decimal> = Line::query()
+        .sum(Line::price * Line::qty, db)
+        .await
+        .unwrap();
     json!({
         "sum": tv(Some(sum_p)), "avg": tv(avg(Line::query(), db).await),
-        "min": tv(Line::query().minimum(Line::price).await.unwrap()), "max": tv(Line::query().maximum(Line::price).await.unwrap()),
+        "min": tv(Line::query().minimum(Line::price, db).await.unwrap()), "max": tv(Line::query().maximum(Line::price, db).await.unwrap()),
         "count": n, "sum_rate": tv(Some(sum_r)), "avg_ratio": tf(avg_ratio), "sum_qty": ti(sum_q), "avg_qty": tv(avg_qty),
         "sum_empty": tv(Some(sum_empty)), "avg_empty": tv(avg(Line::filter(Line::id.eq(Id::new(0))), db).await),
         "sum_expr": json!(["Float", (rust_decimal::prelude::ToPrimitive::to_f64(&sum_expr.unwrap_or(Decimal::ZERO)).unwrap() * 1e6).round() / 1e6]),
@@ -275,7 +278,7 @@ async fn c07(db: &Db) -> Value {
             .set(Line::qty, 0)
             .set(Line::price, v.and_then(cast::decimal))
             .skip_validation()
-            .create()
+            .create(db)
             .await
             .unwrap();
         out.insert(k.to_owned(), tv(line(db, l.id.into_inner()).await.price));
@@ -287,14 +290,14 @@ async fn c08(db: &Db) -> Value {
     Line::filter(Line::id.eq(Id::new(1)))
         .change()
         .set(Line::price, Line::price * d("1.1"))
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let a = tv(line(db, 1).await.price);
     Line::filter(Line::id.eq(Id::new(2)))
         .change()
         .set(Line::price, Line::price + d("0.005"))
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let b = tv(line(db, 2).await.price);
@@ -302,7 +305,7 @@ async fn c08(db: &Db) -> Value {
     let tripled = l.price.unwrap() * Decimal::from(3);
     l.change()
         .set(Line::price, Some(tripled))
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"times": a, "plus": b, "ruby": tv(line(db, 3).await.price), "raw": [raw_row(db, 1).await, raw_row(db, 2).await]})
@@ -311,34 +314,34 @@ async fn c08(db: &Db) -> Value {
 async fn c09(db: &Db) -> Value {
     let order: Vec<i64> = Line::query()
         .order((Line::price, Line::id))
-        .ids()
+        .ids(db)
         .await
         .unwrap()
         .into_iter()
         .map(Id::into_inner)
         .collect();
-    let all = Line::query().order(Line::id).all().await.unwrap();
+    let all = Line::query().order(Line::id).all(db).await.unwrap();
     let distinct: Vec<Option<Decimal>> = Line::filter(Line::price.is_not_null())
         .distinct()
         .order(Line::price)
-        .pluck(Line::price)
+        .pluck(Line::price, db)
         .await
         .unwrap();
     let mut grouped: Vec<(Decimal, i64)> = Line::filter(Line::price.is_not_null())
         .group(Line::price)
         .order(Line::price)
-        .count()
+        .count(db)
         .await
         .unwrap()
         .into_iter()
         .map(|(k, n)| (k.unwrap(), n))
         .collect();
     grouped.sort();
-    let max = Line::query().maximum(Line::price).await.unwrap();
+    let max = Line::query().maximum(Line::price, db).await.unwrap();
     let plucked: Vec<Option<Decimal>> = Line::query()
         .order(Line::id)
         .select(Line::price)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({

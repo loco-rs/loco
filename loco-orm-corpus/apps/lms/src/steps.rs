@@ -42,23 +42,23 @@ fn mid(n: i64) -> Id<Module> {
     Id::new(n)
 }
 
-async fn slugs(_db: &Db, ids: Vec<Id<Course>>) -> Vec<String> {
+async fn slugs(db: &Db, ids: Vec<Id<Course>>) -> Vec<String> {
     Course::filter(Course::id.in_list(ids))
         .order(Course::id)
         .select(Course::slug)
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
 
 /// L01 catalogue: every course with its prerequisite slug, module count and total points.
-async fn l01(_db: &Db) -> Value {
-    let courses = Course::query().order(Course::id).all().await.unwrap();
+async fn l01(db: &Db) -> Value {
+    let courses = Course::query().order(Course::id).all(db).await.unwrap();
     let agg: Vec<(Id<Course>, i64, Option<i64>)> = Module::query()
         .group(Module::course_id)
         .select((Module::course_id, count(), sum(Module::max_points)))
         .order(Module::course_id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let out: Vec<Value> = courses
@@ -79,14 +79,14 @@ async fn l01(_db: &Db) -> Value {
 }
 
 /// L02 enroll: a new enrollment, the same pair again, an unknown user.
-async fn l02(_db: &Db) -> Value {
+async fn l02(db: &Db) -> Value {
     let make = |user: i64| {
         Enrollment::new()
             .set(Enrollment::user_id, Id::new(user))
             .set(Enrollment::course_id, cid(1))
             .set(Enrollment::status, "active")
             .set(Enrollment::enrolled_at, now())
-            .create()
+            .create(db)
     };
     let first = make(6).await;
     let dup = make(6).await;
@@ -103,12 +103,12 @@ async fn l02(_db: &Db) -> Value {
     ])
 }
 
-async fn progress_of(_db: &Db, enrollment: i64) -> Value {
+async fn progress_of(db: &Db, enrollment: i64) -> Value {
     let rows: Vec<(Id<Module>, i32, i32)> =
         Progress::filter(Progress::enrollment_id.eq(eid(enrollment)))
             .order(Progress::module_id)
             .select((Progress::module_id, Progress::points, Progress::attempts))
-            .all()
+            .all(db)
             .await
             .unwrap();
     json!(rows
@@ -134,7 +134,7 @@ async fn l03(db: &Db) -> Value {
         Progress::upsert(row!(e, m, p, a))
             .on_conflict((Progress::enrollment_id, Progress::module_id))
             .update_all_columns()
-            .run()
+            .run(db)
             .await
             .unwrap();
     }
@@ -150,7 +150,7 @@ async fn l04(db: &Db) -> Value {
                 Progress::attempts,
                 Progress::attempts + excluded(Progress::attempts),
             )
-            .run()
+            .run(db)
             .await
             .unwrap();
     }
@@ -163,7 +163,7 @@ async fn l05(db: &Db) -> Value {
         Progress::upsert(row!(e, m, p, a))
             .on_conflict((Progress::enrollment_id, Progress::module_id))
             .ignore()
-            .run()
+            .run(db)
             .await
             .unwrap();
     }
@@ -176,7 +176,7 @@ fn grade(answers: &Value) -> i32 {
 }
 
 /// L06 quiz_attempts: JSON answers written, read back, graded and aggregated.
-async fn l06(_db: &Db) -> Value {
+async fn l06(db: &Db) -> Value {
     for (e, m, doc) in [
         (5, 1, json!({"q1": "b", "q2": "z", "q3": "a"})),
         (
@@ -193,11 +193,11 @@ async fn l06(_db: &Db) -> Value {
             .set(Attempt::answers, Json(doc))
             .set(Attempt::score, score)
             .set(Attempt::submitted_at, now())
-            .create()
+            .create(db)
             .await
             .unwrap();
     }
-    let all = Attempt::query().order(Attempt::id).all().await.unwrap();
+    let all = Attempt::query().order(Attempt::id).all(db).await.unwrap();
     type Row = (Id<Enrollment>, Id<Module>, i64, Option<i32>);
     let best: Vec<Row> = Attempt::query()
         .group((Attempt::enrollment_id, Attempt::module_id))
@@ -208,7 +208,7 @@ async fn l06(_db: &Db) -> Value {
             max(Attempt::score),
         ))
         .order((Attempt::enrollment_id, Attempt::module_id))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -218,7 +218,7 @@ async fn l06(_db: &Db) -> Value {
 }
 
 /// L07 leaderboard: course 1 totals with rank and dense_rank over the totals.
-async fn l07(_db: &Db) -> Value {
+async fn l07(db: &Db) -> Value {
     let in_course = Progress::enrollment_id
         .in_query(Enrollment::filter(Enrollment::course_id.eq(cid(1))).select(Enrollment::id));
     let by_total = || Window::new().order(sum(Progress::points).desc());
@@ -232,14 +232,14 @@ async fn l07(_db: &Db) -> Value {
             dense_rank().over(by_total()),
         ))
         .order((sum(Progress::points).desc(), Progress::enrollment_id))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows.iter().map(|r| json!({"enrollment": r.0.into_inner(), "total": r.1, "rank": r.2, "dense_rank": r.3})).collect::<Vec<_>>())
 }
 
 /// L08 top_per_module: the best two scores of each module of course 1 (row_number per partition).
-async fn l08(_db: &Db) -> Value {
+async fn l08(db: &Db) -> Value {
     type Row = (Id<Module>, Id<Enrollment>, i32, i64);
     let rows: Vec<Row> = Progress::filter(Progress::module_id.in_list([mid(1), mid(2), mid(3)]))
         .select((
@@ -257,7 +257,7 @@ async fn l08(_db: &Db) -> Value {
             Progress::points.desc(),
             Progress::enrollment_id,
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows
@@ -269,20 +269,20 @@ async fn l08(_db: &Db) -> Value {
 
 /// Complete an enrollment and issue its certificate in one transaction, or report why not.
 async fn complete(db: &Db, enrollment: i64) -> Result<Value> {
-    db.transaction(async |_tx| {
+    db.transaction(async |tx| {
         let e = Enrollment::filter(Enrollment::id.eq(eid(enrollment)))
-            .sole()
+            .sole(tx)
             .await?;
         if e.status == "completed" {
             return Ok(json!({"result": "already"}));
         }
         let modules = Module::filter(Module::course_id.eq(e.course_id))
             .order(Module::id)
-            .all()
+            .all(tx)
             .await?;
         let done: Vec<(Id<Module>, i32)> = Progress::filter(Progress::enrollment_id.eq(e.id))
             .select((Progress::module_id, Progress::points))
-            .all()
+            .all(tx)
             .await?;
         let missing: Vec<i64> = modules
             .iter()
@@ -300,14 +300,14 @@ async fn complete(db: &Db, enrollment: i64) -> Result<Value> {
         e.change()
             .set(Enrollment::status, "completed")
             .set(Enrollment::completed_at, now())
-            .update()
+            .update(tx)
             .await?;
         let code = format!("CERT-{}-{}", course.into_inner(), user.into_inner());
         Certificate::new()
             .set(Certificate::enrollment_id, id)
             .set(Certificate::code, code.clone())
             .set(Certificate::issued_at, now())
-            .create()
+            .create(tx)
             .await?;
         Ok(json!({"result": "completed", "code": code}))
     })
@@ -323,7 +323,7 @@ async fn l09(db: &Db) -> Value {
     let certs: Vec<(Id<Enrollment>, String)> = Certificate::query()
         .order(Certificate::id)
         .select((Certificate::enrollment_id, Certificate::code))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"results": out, "certificates": certs.iter().map(|c| json!([c.0.into_inner(), c.1])).collect::<Vec<_>>()})
@@ -332,31 +332,33 @@ async fn l09(db: &Db) -> Value {
 /// L10 certificate_rollback: a clashing certificate code rolls the completion back with it.
 async fn l10(db: &Db) -> Value {
     let attempt: Result<()> = db
-        .transaction(async |_tx| {
-            let e = Enrollment::filter(Enrollment::id.eq(eid(5))).sole().await?;
+        .transaction(async |tx| {
+            let e = Enrollment::filter(Enrollment::id.eq(eid(5)))
+                .sole(tx)
+                .await?;
             e.change()
                 .set(Enrollment::status, "completed")
                 .set(Enrollment::completed_at, now())
-                .update()
+                .update(tx)
                 .await?;
             Certificate::new()
                 .set(Certificate::enrollment_id, eid(5))
                 .set(Certificate::code, "CERT-1-1")
                 .set(Certificate::issued_at, now())
-                .create()
+                .create(tx)
                 .await?;
             Ok(())
         })
         .await;
     let e = Enrollment::filter(Enrollment::id.eq(eid(5)))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
-    let n = Certificate::query().count().await.unwrap();
+    let n = Certificate::query().count(db).await.unwrap();
     json!({"error": attempt.err().map(|e| e.label()), "status": e.status, "completed_at": e.completed_at.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()), "certificates": n})
 }
 
-async fn chain(_db: &Db, start: i64, upward: bool, distinct: bool) -> Vec<Id<Course>> {
+async fn chain(db: &Db, start: i64, upward: bool, distinct: bool) -> Vec<Id<Course>> {
     let base =
         || Course::filter(Course::id.eq(cid(start))).select((Course::id, Course::prerequisite_id));
     macro_rules! walk {
@@ -384,7 +386,7 @@ async fn chain(_db: &Db, start: i64, upward: bool, distinct: bool) -> Vec<Id<Cou
         .filter(Course::id.in_query(Lineage::query().select(Lineage::id)))
         .order(Course::id)
         .select(Course::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
@@ -404,7 +406,7 @@ async fn l12(db: &Db) -> Value {
         let done: Vec<Id<Course>> = Enrollment::filter(Enrollment::user_id.eq(Id::new(user)))
             .filter(Enrollment::status.eq("completed"))
             .select(Enrollment::course_id)
-            .all()
+            .all(db)
             .await
             .unwrap();
         let missing: Vec<Id<Course>> = required
@@ -419,10 +421,13 @@ async fn l12(db: &Db) -> Value {
 
 /// L13 prerequisite_cycle: a cycle in the data ends the distinct walk; a plain walk would not.
 async fn l13(db: &Db) -> Value {
-    let c1 = Course::filter(Course::id.eq(cid(1))).sole().await.unwrap();
+    let c1 = Course::filter(Course::id.eq(cid(1)))
+        .sole(db)
+        .await
+        .unwrap();
     c1.change()
         .set(Course::prerequisite_id, Some(cid(3)))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let seen = chain(db, 1, true, true).await;
@@ -430,7 +435,7 @@ async fn l13(db: &Db) -> Value {
 }
 
 /// L14 completion_stats: enrollments per course, with conditional counts.
-async fn l14(_db: &Db) -> Value {
+async fn l14(db: &Db) -> Value {
     type Row = (Id<Course>, i64, i64, i64);
     let rows: Vec<Row> = Enrollment::query()
         .group(Enrollment::course_id)
@@ -441,7 +446,7 @@ async fn l14(_db: &Db) -> Value {
             count().filter(Enrollment::status.eq("active")),
         ))
         .order(Enrollment::course_id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows.iter().map(|r| json!({"course": r.0.into_inner(), "enrollments": r.1, "completed": r.2, "active": r.3})).collect::<Vec<_>>())

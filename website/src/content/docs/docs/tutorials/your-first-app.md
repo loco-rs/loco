@@ -98,15 +98,6 @@ The generator writes files; it doesn't touch the database. Apply the new migrati
 cargo loco db migrate
 ```
 
-It prints one line per migration, with the migration's version, name and how long it took (yours will carry a different version for `posts`, and different timings):
-
-```
-== 20220101000001 users: migrated (0.0009s)
-== 20261219074813 posts: migrated (0.0007s)
-```
-
-Add `--verbose` to also see every SQL statement.
-
 You should now have:
 
 ```
@@ -155,7 +146,7 @@ In a few minutes, without writing a line of Rust yourself, you:
 
 - Installed the Loco CLI.
 - Generated a new app with an explicit, reproducible `loco new` command.
-- Started it and hit the built-in `/_ping` endpoint.
+- Started it and hit two built-in endpoints (`/api`, `/_ping`).
 - Generated a complete CRUD API for a `posts` resource and exercised it with `curl`.
 
 ## Next

@@ -66,58 +66,62 @@ fn ids(rows: &[Thing]) -> Vec<i64> {
 }
 
 /// NR01: reads through `none` send nothing and answer the empty values.
-async fn nr01(_db: &Db) -> Value {
-    let all = ids(&none().all().await.unwrap());
-    let count = none().count().await.unwrap();
-    let sum = none().sum(Thing::qty).await.unwrap().unwrap_or(0);
-    let average = none().average(Thing::qty).await.unwrap();
-    let minimum = none().minimum(Thing::qty).await.unwrap();
-    let maximum = none().maximum(Thing::qty).await.unwrap();
-    let pluck = none().select(Thing::name).all().await.unwrap();
+async fn nr01(db: &Db) -> Value {
+    let all = ids(&none().all(db).await.unwrap());
+    let count = none().count(db).await.unwrap();
+    let sum = none().sum(Thing::qty, db).await.unwrap().unwrap_or(0);
+    let average = none().average(Thing::qty, db).await.unwrap();
+    let minimum = none().minimum(Thing::qty, db).await.unwrap();
+    let maximum = none().maximum(Thing::qty, db).await.unwrap();
+    let pluck = none().select(Thing::name).all(db).await.unwrap();
     let id_list: Vec<i64> = none()
-        .ids()
+        .ids(db)
         .await
         .unwrap()
         .iter()
         .map(|i| i.into_inner())
         .collect();
-    let exists = none().exists().await.unwrap();
-    let first = none().first().await.unwrap().map(|t| t.id.into_inner());
-    let last = none().last().await.unwrap().map(|t| t.id.into_inner());
+    let exists = none().exists(db).await.unwrap();
+    let first = none().first(db).await.unwrap().map(|t| t.id.into_inner());
+    let last = none().last(db).await.unwrap().map(|t| t.id.into_inner());
     json!({"all": all, "count": count, "sum": sum, "average": average, "minimum": minimum, "maximum": maximum,
            "pluck": pluck, "ids": id_list, "exists": exists, "first": first, "last": last, "sent": sent()})
 }
 
 /// NR02: chaining on `none` keeps it empty and sends nothing.
-async fn nr02(_db: &Db) -> Value {
+async fn nr02(db: &Db) -> Value {
     let a = none()
         .filter(Thing::qty.eq(3))
         .order(Thing::id)
         .limit(1)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let b = none().offset(1).distinct().all().await.unwrap();
-    let c = none().filter(Thing::name.eq("a")).count().await.unwrap();
-    let d = none().select((Thing::id, Thing::name)).all().await.unwrap();
+    let b = none().offset(1).distinct().all(db).await.unwrap();
+    let c = none().filter(Thing::name.eq("a")).count(db).await.unwrap();
+    let d = none()
+        .select((Thing::id, Thing::name))
+        .all(db)
+        .await
+        .unwrap();
     json!({"where_order_limit": ids(&a), "offset_distinct": ids(&b), "where_count": c, "select_pairs": d.len(), "sent": sent()})
 }
 
 /// NR03: `or` with `none` is the other side.
-async fn nr03(_db: &Db) -> Value {
+async fn nr03(db: &Db) -> Value {
     let left = none()
         .or(Thing::filter(Thing::qty.eq(3)))
         .order(Thing::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let right = Thing::filter(Thing::qty.eq(3))
         .or(none())
         .order(Thing::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let both = none().or(none()).all().await.unwrap();
+    let both = none().or(none()).all(db).await.unwrap();
     json!({"none_or_where": ids(&left), "where_or_none": ids(&right), "none_or_none": ids(&both), "sent": sent()})
 }
 
@@ -127,11 +131,11 @@ async fn nr04(db: &Db) -> Value {
         .change()
         .set(Thing::qty, 9)
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
-    let deleted = none().delete_all().await.unwrap();
-    let touched = none().change().touch_all(None).on(db).await.unwrap();
+    let deleted = none().delete_all(db).await.unwrap();
+    let touched = none().change().touch_all(None, db).await.unwrap();
     json!({"update_all": updated, "delete_all": deleted, "touch_all": touched, "sent": sent()})
 }
 
@@ -144,8 +148,8 @@ async fn nr05(db: &Db) -> Value {
         tail(&empty.to_sql_inline(d).unwrap()),
         tail(&not_empty.to_sql_inline(d).unwrap())
     ]);
-    let n_empty = empty.count().await.unwrap();
-    let n_not = not_empty.count().await.unwrap();
+    let n_empty = empty.count(db).await.unwrap();
+    let n_not = not_empty.count(db).await.unwrap();
     json!({"to_sql": sql, "empty": n_empty, "not_empty": n_not, "sent": sent()})
 }
 
@@ -161,32 +165,32 @@ async fn nr06(db: &Db) -> Value {
         tail(&nulls.to_sql_inline(d).unwrap())
     ]);
     let (a, b, c) = (
-        one.count().await.unwrap(),
-        many.count().await.unwrap(),
-        nulls.count().await.unwrap(),
+        one.count(db).await.unwrap(),
+        many.count(db).await.unwrap(),
+        nulls.count(db).await.unwrap(),
     );
     json!({"to_sql": sql, "counts": [a, b, c], "sent": sent(), "dialect_pg": d == Dialect::Postgres})
 }
 
 /// NR07: grouped counts and pluck of pairs through `none`.
-async fn nr07(_db: &Db) -> Value {
+async fn nr07(db: &Db) -> Value {
     let pairs = none()
         .select((Thing::name, Thing::qty))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let grouped = none()
         .group(Thing::qty)
         .select((Thing::qty, loco_orm::sql::count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"pairs": pairs.len(), "grouped": grouped.len(), "sent": sent()})
 }
 
 /// NR08: the table.
-async fn nr08(_db: &Db) -> Value {
-    let rows = Thing::query().order(Thing::id).all().await.unwrap();
+async fn nr08(db: &Db) -> Value {
+    let rows = Thing::query().order(Thing::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|t| json!([t.id.into_inner(), t.name, t.qty]))

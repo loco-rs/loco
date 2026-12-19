@@ -116,7 +116,7 @@ async fn posts_stream(State(ctx): State<AppContext>) -> Result<Response> {
 }
 
 pub fn routes() -> Routes {
-    Routes::new().prefix("streams").get("/posts", posts_stream)
+    Routes::new().prefix("streams").add("/posts", get(posts_stream))
 }
 ```
 

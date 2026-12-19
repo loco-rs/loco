@@ -26,58 +26,58 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 /// R01 computed columns read back.
-async fn r01(_db: &Db) -> Value {
+async fn r01(db: &Db) -> Value {
     let rows: Vec<(String, i32, String)> = Book::query()
         .order(Book::id.asc())
         .limit(4)
         .select((Book::title, Book::pages * 2, upper(Book::title)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows)
 }
 
 /// R02 pluck over a join, qualified names.
-async fn r02(_db: &Db) -> Value {
+async fn r02(db: &Db) -> Value {
     let rows: Vec<(String, String)> = Book::query()
         .joins(Book::author)
         .filter(Author::country.eq("us"))
         .order(Book::id.asc())
         .select((Author::name, Book::title))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows)
 }
 
 /// R03 pick.
-async fn r03(_db: &Db) -> Value {
+async fn r03(db: &Db) -> Value {
     let one: Option<String> = Book::filter(Book::genre.eq("sci"))
         .order(Book::id.asc())
         .select(Book::title)
-        .first()
+        .first(db)
         .await
         .unwrap();
     let two: Option<(String, i32)> = Book::query()
         .order(Book::pages.desc())
         .select((Book::title, Book::pages))
-        .first()
+        .first(db)
         .await
         .unwrap();
     let none: Option<String> = Book::filter(Book::genre.eq("cooking"))
         .select(Book::title)
-        .first()
+        .first(db)
         .await
         .unwrap();
     json!({"one": one, "two": two, "none": none})
 }
 
 /// R04 ids over a join: duplicated, then distinct.
-async fn r04(_db: &Db) -> Value {
+async fn r04(db: &Db) -> Value {
     let dup: Vec<i64> = Author::query()
         .joins(Author::books)
         .order(Author::id.asc())
-        .ids()
+        .ids(db)
         .await
         .unwrap()
         .into_iter()
@@ -87,7 +87,7 @@ async fn r04(_db: &Db) -> Value {
         .joins(Author::books)
         .distinct()
         .order(Author::id.asc())
-        .ids()
+        .ids(db)
         .await
         .unwrap()
         .into_iter()
@@ -97,19 +97,19 @@ async fn r04(_db: &Db) -> Value {
 }
 
 /// R05 distinct pluck.
-async fn r05(_db: &Db) -> Value {
+async fn r05(db: &Db) -> Value {
     let genres: Vec<String> = Book::query()
         .distinct()
         .order(Book::genre.asc())
         .select(Book::genre)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let pairs: Vec<(i64, String)> = Book::query()
         .distinct()
         .order((Book::author_id.asc(), Book::genre.asc()))
         .select((Book::author_id, Book::genre))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -123,28 +123,26 @@ async fn r06(db: &Db) -> Value {
     let sync: Vec<String> = Book::query()
         .order(Book::id.asc())
         .select(Book::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut loading = Book::query()
         .order(Book::id.asc())
         .select(Book::title)
-        .load_async()
-        .on(db)
-        .await
+        .load_async(db)
         .unwrap();
     let async_rows = loading.get().await.unwrap().clone();
     json!({"equal": async_rows == sync, "count": async_rows.len()})
 }
 
 /// R07 select and count.
-async fn r07(_db: &Db) -> Value {
-    let all = Book::query().count().await.unwrap();
+async fn r07(db: &Db) -> Value {
+    let all = Book::query().count(db).await.unwrap();
     let genres: i64 = Book::query()
         .select(count_distinct(Book::genre))
-        .one()
+        .one(db)
         .await
         .unwrap();
-    let plain: i64 = Book::query().select(count()).one().await.unwrap();
+    let plain: i64 = Book::query().select(count()).one(db).await.unwrap();
     json!({"count": all, "count_distinct_genre": genres, "count_star": plain})
 }

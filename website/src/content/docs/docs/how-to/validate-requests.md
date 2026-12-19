@@ -87,7 +87,7 @@ rules.finish()?;
 
 ## 4. What the client sees on failure
 
-`errors.validation_response` in `config/<env>.yaml` picks the response. The default, and what new apps are generated with, is `unprocessable_entity`:
+`errors.validation_response` in `config/<env>.yaml` picks the response. New apps are generated with `unprocessable_entity`:
 
 ```yaml
 errors:
@@ -105,7 +105,7 @@ errors:
 }
 ```
 
-with status `422`. An app upgraded from 1.x that wants the old answer sets `validation_response: bad_request` (`legacy` is accepted too); the status is then `400` and the body is the 1.x one:
+with status `422`. Without the block (an app upgraded from 1.x), the status is `400` and the body is the 1.x one:
 
 ```json
 {

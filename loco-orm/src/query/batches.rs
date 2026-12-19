@@ -541,7 +541,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     }
 
     /// Visit every batch; `each` answers whether to go on. Answers how many batches ran.
-    pub(crate) async fn drive<E: Executor>(
+    async fn drive<E: Executor>(
         self,
         db: &E,
         mut each: impl AsyncFnMut(Batch<M>) -> Result<bool>,
@@ -658,7 +658,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         mut each: impl AsyncFnMut(Batch<M>) -> Result<()>,
     ) -> Result<u64> {
         self.drive(db, async |batch| {
-            crate::exec::in_caller(each(batch)).await?;
+            each(batch).await?;
             Ok(true)
         })
         .await
@@ -705,7 +705,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         self.load(true)
             .drive(db, async |batch| {
                 for row in batch.rows.unwrap_or_default() {
-                    crate::exec::in_caller(each(row)).await?;
+                    each(row).await?;
                     n += 1;
                 }
                 Ok(true)

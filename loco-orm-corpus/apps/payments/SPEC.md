@@ -31,4 +31,5 @@ doubles see the same ties as exact decimals (the caveat on `round_mode`). The CH
   digits, RoundMode::{HalfDown, HalfEven, TowardZero, Floor, Ceiling})` now renders on both dialects
   (the SQL is built in `render/`), and is checked against `rust_decimal`'s strategies on SQLite and
   PostgreSQL (`tests/d1551_round_mode.rs`). No step uses `raw::query`.
-- **G2** (SQLite precision): decimals are doubles there, so `round_mode` rounds the scaled absolute value to nine places before truncating (`19.99 * 100` is `1998.9999999999998`, which still floors to 1999); ties that are exact in decimal but not in binary are seen as ties. PostgreSQL's `numeric` is exact. The seed keeps binary-exact rates and amounts, plus inexact ones checked by P04.
+- **G2** (documented limit): on SQLite decimals are doubles, so a tie that is not exact in binary is
+  not seen as a tie by `round_mode`; PostgreSQL's `numeric` is exact. The seed uses binary-exact rates and amounts.

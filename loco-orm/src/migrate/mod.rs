@@ -551,6 +551,9 @@ fn plan_entry(
 
 /// Rails `connection.type_to_sql(type)`: the column type as `dialect` spells it, with the default precision. A
 /// [`ColType::Raw`] (a type the dialect has no name for) is returned as given.
+///
+/// # Errors
+/// A type the dialect cannot express.
 pub fn type_to_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
     crate::render::ddl::type_sql(ty, Precision::Default, dialect)
 }

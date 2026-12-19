@@ -26,40 +26,40 @@ fn is_readonly<T>(_: &T) -> bool {
 }
 
 /// R01 `readonly?` of a record by how it was loaded.
-async fn r01(_db: &Db) -> Value {
-    let plain = Book::find(Id::new(1)).await.unwrap();
-    let readonly = Book::query().readonly().first().await.unwrap().unwrap();
+async fn r01(db: &Db) -> Value {
+    let plain = Book::find(Id::new(1), db).await.unwrap();
+    let readonly = Book::query().readonly().first(db).await.unwrap().unwrap();
     let joined = Book::query()
         .joins(Book::author)
         .order(Book::id)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
     let writable = Book::query()
         .readonly()
         .writable()
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
-    let ann = Author::find(Id::new(1)).await.unwrap();
+    let ann = Author::find(Id::new(1), db).await.unwrap();
     let scoped = ann
         .related(Author::frozen_books)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
     let strict = Book::query()
         .strict_loading()
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
     let both = Book::query()
         .strict_loading()
         .readonly()
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
@@ -71,42 +71,42 @@ async fn r01(_db: &Db) -> Value {
 }
 
 /// R02 a record loaded through a join is writable, as is a `readonly(false)` one.
-async fn r02(_db: &Db) -> Value {
+async fn r02(db: &Db) -> Value {
     let joined = Book::query()
         .joins(Book::author)
         .order(Book::id)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
-    let a = joined.change().set(Book::qty, 9).update().await.unwrap();
+    let a = joined.change().set(Book::qty, 9).update(db).await.unwrap();
     let writable = Book::query()
         .readonly()
         .writable()
         .order(Book::id)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
     let b = writable
         .change()
         .set(Book::title, "renamed")
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"joined_qty": a.qty, "writable_title": b.title})
 }
 
 /// R03 strict_loading and readonly together: the lazy read is refused with Rails' message.
-async fn r03(_db: &Db) -> Value {
+async fn r03(db: &Db) -> Value {
     let both = Book::query()
         .strict_loading()
         .readonly()
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
-    let err = both.related(Book::author).sole().await.err();
+    let err = both.related(Book::author).sole(db).await.err();
     json!({
         "readonly": is_readonly(&both),
         "error": err.as_ref().map(|e| json!({"label": e.label(), "message": e.to_string()})),
@@ -116,30 +116,22 @@ async fn r03(_db: &Db) -> Value {
 /// R04 writes through `preventing_writes()`: the error class and message.
 async fn r04(db: &Db) -> Value {
     let ro = db.preventing_writes();
-    let book = Book::find(Id::new(1)).await.unwrap();
+    let book = Book::find(Id::new(1), db).await.unwrap();
     let show = |e: &Error| json!({"label": e.label(), "message": rails_form(&e.to_string())});
-    let updated = book
-        .clone()
-        .change()
-        .set(Book::qty, 1)
-        .update()
-        .on(&ro)
-        .await;
-    let deleted = book.destroy().on(&ro).await;
+    let updated = book.clone().change().set(Book::qty, 1).update(&ro).await;
+    let deleted = book.destroy(&ro).await;
     let created = Book::new()
         .set(Book::author_id, Id::new(1))
         .set(Book::title, "x")
-        .create()
-        .on(&ro)
+        .create(&ro)
         .await;
     let update_all = Book::query()
         .all_rows()
         .change()
         .set(Book::qty, 2)
-        .update_all()
-        .on(&ro)
+        .update_all(&ro)
         .await;
-    let delete_all = Book::query().all_rows().delete_all().on(&ro).await;
+    let delete_all = Book::query().all_rows().delete_all(&ro).await;
     json!({
         "update": updated.as_ref().err().map(show),
         "destroy": deleted.as_ref().err().map(show),

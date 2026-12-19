@@ -125,19 +125,19 @@ fn pg() -> bool {
 /// L01 reads: the log line of a find, a string bind, exists, count, pluck, an IN list, a miss.
 async fn l01(db: &Db) -> Value {
     arm(db);
-    let _ = Item::find(Id::new(1)).on(db).await;
-    let _ = Item::filter(Item::title.eq("alpha")).all().await;
+    let _ = Item::find(Id::new(1), db).await;
+    let _ = Item::filter(Item::title.eq("alpha")).all(db).await;
     let _ = Item::filter(Item::title.eq("it's \"quoted\""))
-        .exists()
+        .exists(db)
         .await;
-    let _ = Item::query().count().await;
+    let _ = Item::query().count(db).await;
     let _ = Item::query()
         .order(Item::id)
         .select(Item::title)
-        .all()
+        .all(db)
         .await;
-    let _ = Item::filter(Item::qty.in_list([1, 2])).all().await;
-    let _ = Item::find(Id::new(99)).await;
+    let _ = Item::filter(Item::qty.in_list([1, 2])).all(db).await;
+    let _ = Item::find(Id::new(99), db).await;
     json!(take_lines())
 }
 
@@ -154,23 +154,23 @@ async fn l02(db: &Db) -> Value {
         .set(Item::qty, 5)
         .set(Item::price, "1.50".parse::<Decimal>().unwrap())
         .set(Item::flag, true)
-        .create()
+        .create(db)
         .await
         .unwrap();
     let _ = Item::new()
         .set(Item::title, "plain")
         .set(Item::at, db.now())
-        .create()
+        .create(db)
         .await
         .unwrap();
     let _ = made
         .change()
         .set(Item::title, "renamed")
         .set(Item::qty, 6)
-        .update()
+        .update(db)
         .await
         .unwrap();
-    let _ = made.destroy().await;
+    let _ = made.destroy(db).await;
     json!(take_lines())
 }
 
@@ -178,7 +178,7 @@ async fn l02(db: &Db) -> Value {
 /// `:cached`, `:async`, `:row_count`).
 async fn l03(db: &Db) -> Value {
     arm(db);
-    let _ = Item::filter(Item::qty.ge(0)).all().await;
+    let _ = Item::filter(Item::qty.ge(0)).all(db).await;
     let loads: Vec<Value> = take_seen()
         .into_iter()
         .map(|s| json!({"name": s.name, "cached": s.cached, "async": s.is_async, "row_count": s.row_count}))
@@ -186,7 +186,7 @@ async fn l03(db: &Db) -> Value {
     let _ = Item::filter(Item::qty.ge(100))
         .change()
         .set(Item::flag, true)
-        .update_all()
+        .update_all(db)
         .await;
     let writes: Vec<Value> = take_seen()
         .into_iter()
@@ -199,8 +199,8 @@ async fn l03(db: &Db) -> Value {
 async fn l04(db: &Db) -> Value {
     arm(db);
     db.cached(async |db| {
-        let _ = Item::find(Id::new(1)).on(db).await;
-        let _ = Item::find(Id::new(1)).on(db).await;
+        let _ = Item::find(Id::new(1), db).await;
+        let _ = Item::find(Id::new(1), db).await;
     })
     .await;
     let seen = take_seen();
@@ -216,7 +216,7 @@ async fn l05(db: &Db) -> Value {
     arm(db);
     let _ = ItemTags::new()
         .set(ItemTags::tags, vec!["a".to_string(), "b c".to_string()])
-        .create()
+        .create(db)
         .await;
     json!(take_lines())
 }
@@ -234,10 +234,10 @@ async fn l06(db: &Db) -> Value {
         .set(Item::qty, 2)
         .set(Item::price, "2.00".parse::<Decimal>().unwrap())
         .set(Item::flag, true)
-        .create()
+        .create(db)
         .await
         .unwrap();
-    let _ = Item::filter(Item::title.eq("cast")).all().await;
+    let _ = Item::filter(Item::title.eq("cast")).all(db).await;
     json!(take_seen()
         .into_iter()
         .filter(|s| s.name.is_some())

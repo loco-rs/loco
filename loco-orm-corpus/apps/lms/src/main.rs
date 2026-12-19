@@ -47,7 +47,7 @@ async fn main() {
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
                     let started = stats.as_ref().map(stats::Stats::start);
-                    let value = db.scope(f(&db)).await;
+                    let value = f(&db).await;
                     if let (Some(s), Some(t)) = (&stats, started) {
                         s.report(id, t);
                     }

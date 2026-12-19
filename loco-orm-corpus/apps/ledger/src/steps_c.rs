@@ -106,9 +106,9 @@ async fn wallet_locked(
 ) -> std::result::Result<Account, PostError> {
     let q = Account::filter(Account::book_id.eq(book) & Account::code.eq(code));
     let found = if is_pg() {
-        q.lock().first().on(tx).await?
+        q.lock().first(tx).await?
     } else {
-        q.first().on(tx).await?
+        q.first(tx).await?
     };
     Ok(found.expect("wallet"))
 }
@@ -176,8 +176,7 @@ async fn g38(db: &Db) -> Value {
                     let members = Account::filter(
                         Account::book_id.eq(book) & Account::code.starts_with("W-JOINT-"),
                     )
-                    .all()
-                    .on(tx)
+                    .all(tx)
                     .await?;
                     let sum: Decimal = members.iter().map(|a| display(&a.kind, a.balance)).sum();
                     if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
@@ -210,8 +209,7 @@ async fn g38(db: &Db) -> Value {
     outs.sort_unstable();
     let group: Decimal =
         Account::filter(Account::book_id.eq(book) & Account::code.starts_with("W-JOINT-"))
-            .all()
-            .on(&db)
+            .all(&db)
             .await
             .unwrap()
             .iter()
@@ -298,8 +296,7 @@ async fn g40(db: &Db) -> Value {
     .await;
     outs.sort_unstable();
     let journals = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq("race-1"))
-        .count()
-        .on(&db)
+        .count(&db)
         .await
         .unwrap();
     json!({
@@ -327,7 +324,7 @@ async fn g41(db: &Db) -> Value {
                     .set(Hold::amount, d("150.0000"))
                     .set(Hold::status, "active".to_string())
                     .set(Hold::expires_at, posting::now() + chrono::Duration::days(7))
-                    .create()
+                    .create(tx)
                     .await?;
                 Ok(())
             })
@@ -390,7 +387,7 @@ async fn g42(db: &Db) -> Value {
     };
     // A fresh connection (the caller's pool, not the cut one).
     let journals = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq("cut-1"))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let after = (
@@ -401,7 +398,7 @@ async fn g42(db: &Db) -> Value {
         [] => after == before,
         [j] => {
             let legs = Entry::filter(Entry::journal_id.eq(*j.id.get()))
-                .count()
+                .count(db)
                 .await
                 .unwrap();
             legs == 2 && after.0 == before.0 + d("1.00") && after.1 == before.1 - d("1.00")
@@ -425,8 +422,7 @@ async fn g43(db: &Db) -> Value {
                     .join_as::<Other, _, _>(Entry::account_id.eq(Other::col(Entry::account_id)))
                     .filter(Journal::book_id.eq(book) & Journal::status.eq("posted"))
                     .select(count_of(Entry::id))
-                    .one()
-                    .on(tx)
+                    .one(tx)
                     .await
             },
         )
@@ -435,7 +431,7 @@ async fn g43(db: &Db) -> Value {
         Ok(n) => json!({"rows": n}),
         Err(e) => json!({"error": e.label()}),
     };
-    let after = Journal::query().count().await.unwrap();
+    let after = Journal::query().count(db).await.unwrap();
     json!({"report": report, "after": after})
 }
 
@@ -447,15 +443,13 @@ async fn g43(db: &Db) -> Value {
 async fn ledger_check(db: &Db) -> Value {
     use std::collections::{BTreeMap, BTreeSet};
     let entries = Entry::filter(Entry::line_no.gt(0_i16))
-        .all()
-        .on(db)
+        .all(db)
         .await
         .unwrap();
     let mut per_journal: BTreeMap<i64, (Decimal, usize)> = BTreeMap::new();
     let mut per_account: BTreeMap<i64, Decimal> = BTreeMap::new();
     let all_journals = Journal::filter(Journal::book_id.gt(0_i64))
-        .all()
-        .on(db)
+        .all(db)
         .await
         .unwrap();
     let posted: BTreeSet<i64> = all_journals
@@ -483,7 +477,7 @@ async fn ledger_check(db: &Db) -> Value {
         .filter(|j| !per_journal.contains_key(j))
         .count();
     let mismatched = Account::filter(Account::book_id.gt(0_i64))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .iter()
@@ -510,8 +504,7 @@ async fn period_of(tx: &impl Executor, book: i64) -> i64 {
             & Period::starts_on.le(day("2026-03-01"))
             & Period::ends_on.ge(day("2026-03-01")),
     )
-    .first()
-    .on(tx)
+    .first(tx)
     .await
     .unwrap()
     .unwrap()
@@ -521,8 +514,7 @@ async fn period_of(tx: &impl Executor, book: i64) -> i64 {
 
 async fn count_ref(db: &Db, book: i64, r: &str) -> i64 {
     Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
-        .count()
-        .on(db)
+        .count(db)
         .await
         .unwrap()
 }
@@ -545,7 +537,7 @@ async fn g44(db: &Db) -> Value {
     );
     let period = period_of(db, book).await;
     let r = through
-        .transaction(async |_tx| -> loco_orm::Result<()> {
+        .transaction(async |tx| -> loco_orm::Result<()> {
             let j = Journal::new()
                 .set(Journal::book_id, book)
                 .set(Journal::period_id, period)
@@ -555,7 +547,7 @@ async fn g44(db: &Db) -> Value {
                 .set(Journal::status, "posted".to_string())
                 .set(Journal::posted_at, Some(posting::now()))
                 .set(Journal::reverses_id, None)
-                .create()
+                .create(tx)
                 .await?;
             Entry::new()
                 .set(Entry::journal_id, *j.id.get())
@@ -563,7 +555,7 @@ async fn g44(db: &Db) -> Value {
                 .set(Entry::account_id, *alice.id.get())
                 .set(Entry::amount, d("5.00"))
                 .set(Entry::currency, "USD".to_string())
-                .create()
+                .create(tx)
                 .await?;
             proxy.close_all();
             Entry::new()
@@ -572,7 +564,7 @@ async fn g44(db: &Db) -> Value {
                 .set(Entry::account_id, *carol.id.get())
                 .set(Entry::amount, d("-5.00"))
                 .set(Entry::currency, "USD".to_string())
-                .create()
+                .create(tx)
                 .await?;
             Ok(())
         })
@@ -602,7 +594,7 @@ async fn g45(db: &Db) -> Value {
         "CREATE CONSTRAINT TRIGGER ledger_balanced AFTER INSERT ON entries DEFERRABLE \
          INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_balanced()",
     ] {
-        loco_orm::raw::execute(sql).run().await.expect("setup");
+        loco_orm::raw::execute(sql).run(db).await.expect("setup");
     }
     let (alice, carol) = (
         crate::steps::wallet(db, book, "W-ALICE").await,
@@ -610,7 +602,7 @@ async fn g45(db: &Db) -> Value {
     );
     let period = period_of(db, book).await;
     let bad = db
-        .transaction(async |_tx| -> loco_orm::Result<()> {
+        .transaction(async |tx| -> loco_orm::Result<()> {
             let j = Journal::new()
                 .set(Journal::book_id, book)
                 .set(Journal::period_id, period)
@@ -620,7 +612,7 @@ async fn g45(db: &Db) -> Value {
                 .set(Journal::status, "posted".to_string())
                 .set(Journal::posted_at, Some(posting::now()))
                 .set(Journal::reverses_id, None)
-                .create()
+                .create(tx)
                 .await?;
             for (i, (a, amt)) in [(&alice, d("10.00")), (&carol, d("-5.00"))]
                 .iter()
@@ -632,7 +624,7 @@ async fn g45(db: &Db) -> Value {
                     .set(Entry::account_id, *a.id.get())
                     .set(Entry::amount, *amt)
                     .set(Entry::currency, "USD".to_string())
-                    .create()
+                    .create(tx)
                     .await?;
             }
             Ok(())
@@ -656,7 +648,7 @@ async fn g45(db: &Db) -> Value {
         "DROP TRIGGER ledger_balanced ON entries",
         "DROP FUNCTION ledger_balanced()",
     ] {
-        loco_orm::raw::execute(sql).run().await.expect("teardown");
+        loco_orm::raw::execute(sql).run(db).await.expect("teardown");
     }
     json!({
         "bad": bad.map_or_else(|e| e.label().to_string(), |()| "committed".to_string()),
@@ -762,21 +754,21 @@ macro_rules! rate {
 
 /// G47 bulk_rate_import: `insert_all` with `ON CONFLICT DO NOTHING` counts only the rows
 /// inserted; `upsert_all` with `DO UPDATE` counts inserted and updated rows; decimal sum.
-async fn g47(_db: &Db) -> Value {
+async fn g47(db: &Db) -> Value {
     let first = ExchangeRate::insert_all((1..=5).map(|n| rate!(n, "1.2500")).collect::<Vec<_>>())
         .on_conflict_ignore()
-        .run()
+        .run(db)
         .await
         .unwrap();
     let second = ExchangeRate::insert_all((3..=9).map(|n| rate!(n, "1.3000")).collect::<Vec<_>>())
         .on_conflict_ignore()
-        .run()
+        .run(db)
         .await
         .unwrap();
     let third = ExchangeRate::upsert_all((8..=11).map(|n| rate!(n, "1.4000")).collect::<Vec<_>>())
         .on_conflict((ExchangeRate::base, ExchangeRate::quote, ExchangeRate::as_of))
         .update_all_columns()
-        .run()
+        .run(db)
         .await
         .unwrap();
     let mine = || {
@@ -784,8 +776,8 @@ async fn g47(_db: &Db) -> Value {
             ExchangeRate::base.eq("GBP") & ExchangeRate::as_of.ge(day("2030-01-01")),
         )
     };
-    let rows = mine().order(ExchangeRate::as_of).all().await.unwrap();
-    let total = mine().sum(ExchangeRate::rate).await.unwrap();
+    let rows = mine().order(ExchangeRate::as_of).all(db).await.unwrap();
+    let total = mine().sum(ExchangeRate::rate, db).await.unwrap();
     json!({
         "inserted": first, "ignored_batch_inserted": second, "upserted": third,
         "rows": rows.iter().map(|r| json!({"as_of": r.as_of.to_string(), "rate": dec(r.rate, 8)})).collect::<Vec<_>>(),
@@ -804,7 +796,7 @@ async fn g48(db: &Db) -> Value {
     let aid = *crate::steps::wallet(db, book, "W-ALICE").await.id.get();
     let jid = *Journal::filter(Journal::book_id.eq(book))
         .order(Journal::id)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap()
@@ -828,24 +820,24 @@ async fn g48(db: &Db) -> Value {
             .set(Hold::journal_id, None)
     };
     let (e0, h0, r0) = (
-        Entry::count().await.unwrap(),
-        Hold::count().await.unwrap(),
-        ExchangeRate::count().await.unwrap(),
+        Entry::count(db).await.unwrap(),
+        Hold::count(db).await.unwrap(),
+        ExchangeRate::count(db).await.unwrap(),
     );
     let out = json!({
-        "zero_entry": lab(entry(98, aid, "0").create().await),
-        "orphan_entry": lab(entry(97, 999_999, "1.00").create().await),
-        "duplicate_line": lab(entry(1, aid, "1.00").create().await),
-        "negative_hold": lab(hold("G48-NEG", "-1.00", "active").create().await),
-        "bad_status": lab(hold("G48-BAD", "1.00", "bogus").create().await),
-        "hold_ok": lab(hold("G48-OK", "1.00", "active").create().await),
-        "hold_dup": lab(hold("G48-OK", "2.00", "active").create().await),
-        "zero_rate": lab(rate!(20, "0").create().await),
+        "zero_entry": lab(entry(98, aid, "0").create(db).await),
+        "orphan_entry": lab(entry(97, 999_999, "1.00").create(db).await),
+        "duplicate_line": lab(entry(1, aid, "1.00").create(db).await),
+        "negative_hold": lab(hold("G48-NEG", "-1.00", "active").create(db).await),
+        "bad_status": lab(hold("G48-BAD", "1.00", "bogus").create(db).await),
+        "hold_ok": lab(hold("G48-OK", "1.00", "active").create(db).await),
+        "hold_dup": lab(hold("G48-OK", "2.00", "active").create(db).await),
+        "zero_rate": lab(rate!(20, "0").create(db).await),
     });
     let (e1, h1, r1) = (
-        Entry::count().await.unwrap(),
-        Hold::count().await.unwrap(),
-        ExchangeRate::count().await.unwrap(),
+        Entry::count(db).await.unwrap(),
+        Hold::count(db).await.unwrap(),
+        ExchangeRate::count(db).await.unwrap(),
     );
     json!({"labels": out, "added": {"entries": e1 - e0, "holds": h1 - h0, "rates": r1 - r0}})
 }
@@ -873,7 +865,7 @@ async fn g49(db: &Db) -> Value {
             sum(Entry::amount),
             count_of(Entry::id),
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     plain.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
@@ -887,7 +879,7 @@ async fn g49(db: &Db) -> Value {
                 sum(Entry::amount),
                 count_of(Entry::id),
             ))
-            .all()
+            .all(db)
             .await
             .unwrap();
         rows.sort_by(|a, b| {
@@ -914,13 +906,13 @@ async fn g50(db: &Db) -> Value {
     let pairs: Vec<(Date, Decimal)> = base()
         .order(Entry::id)
         .select((Journal::effective_date, Entry::amount))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let last = base()
         .order(Entry::id.desc())
         .select(Entry::amount)
-        .first()
+        .first(db)
         .await
         .unwrap();
     let accounts: Vec<String> = Entry::query()
@@ -931,7 +923,7 @@ async fn g50(db: &Db) -> Value {
         .distinct()
         .select(Account::code)
         .order(Account::code)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -979,23 +971,23 @@ async fn g51(db: &Db) -> Value {
             .set(Hold::journal_id, Some(888_888))
     };
     let repaired = db
-        .transaction(async |_tx| -> loco_orm::Result<()> {
-            hold("G51-A").create().await?;
+        .transaction(async |tx| -> loco_orm::Result<()> {
+            hold("G51-A").create(tx).await?;
             Hold::filter(Hold::reference.eq("G51-A"))
-                .delete_all()
+                .delete_all(tx)
                 .await?;
             Ok(())
         })
         .await;
     let dangling = db
-        .transaction(async |_tx| -> loco_orm::Result<()> {
-            hold("G51-B").create().await?;
+        .transaction(async |tx| -> loco_orm::Result<()> {
+            hold("G51-B").create(tx).await?;
             Ok(())
         })
         .await;
     json!({
         "repaired": lab(repaired),
         "dangling": lab(dangling),
-        "left": Hold::filter(Hold::reference.starts_with("G51-")).count().await.unwrap(),
+        "left": Hold::filter(Hold::reference.starts_with("G51-")).count(db).await.unwrap(),
     })
 }

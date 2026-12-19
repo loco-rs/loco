@@ -55,7 +55,7 @@ cargo loco generate model comments content:text! post:references user:references
 use super::users::User;
 use loco_rs::prelude::*;
 
-#[model(crate = loco_rs::orm, timestamps)]
+#[model(crate = loco_rs::orm)]
 #[derive(serde::Deserialize)]
 #[belongs_to(user: User)]
 pub struct Post {
@@ -68,6 +68,8 @@ pub struct Post {
     pub content: Option<String>,
     pub published: Option<bool>,
     pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 ```
 
@@ -104,12 +106,12 @@ named finder on the model, not a raw query in a controller.
 ```rust
 impl Post {
     pub async fn find_by_slug(slug: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::slug.eq(slug)).on(db).await
+        Self::find_by(Self::slug.eq(slug), db).await
     }
 }
 ```
 
-`Post::find(id)` is the by-key finder and is already a `NotFound` (404) on a
+`Post::find(id, db)` is the by-key finder and is already a `NotFound` (404) on a
 miss; append `.required()` to an `Option` finder for the same.
 
 **Named query conditions → scopes** (Rails `scope :published, -> { .. }`). Mark
@@ -127,7 +129,7 @@ impl Post {
         q.order(Post::created_at.desc())
     }
 }
-// Post::visible().newest().limit(5).all().await?
+// Post::visible().newest().limit(5).all(&ctx.db).await?
 ```
 
 A scope cannot reuse a column's name (`Post::published` is the column). Outside
@@ -144,15 +146,14 @@ impl Post {
         self.change()
             .set(Post::published, Some(true))
             .set(Post::published_at, Some(db.now()))
-            .update()
-            .on(db)
+            .update(db)
             .await
     }
 }
 ```
 
 Call it as `post.publish(&ctx.db).await?`. Creation is
-`Post::new().set(Post::title, ..).set(Post::slug, ..).set(Post::user_id, user.id).create().await?`.
+`Post::new().set(Post::title, ..).set(Post::slug, ..).set(Post::user_id, user.id).create(db).await?`.
 Set every required column: one left out fails `create`, by its `presence`
 validation or the database's `NOT NULL`. `created_at` and
 `updated_at` are not set by hand: `create` fills both, and every `update`
@@ -178,10 +179,11 @@ let post = Post::create(
         published: None,
         published_at: None,
     },
+    &ctx.db,
 )
 .await?;
 let post = post
-    .update(PostChanges { title: Some("Hello again".into()), ..Default::default() })
+    .update(PostChanges { title: Some("Hello again".into()), ..Default::default() }, &ctx.db)
     .await?;
 ```
 
@@ -191,15 +193,15 @@ one is a race, not a validation:
 ```rust
 impl Post {
     pub async fn create_unique(title: &str, slug: &str, user_id: Id<User>) -> ModelResult<Self> {
-        transaction(async |_tx| {
-            if Self::find_by(Self::slug.eq(slug)).await?.is_some() {
+        transaction(async |cur| {
+            if Self::find_by(Self::slug.eq(slug), cur).await?.is_some() {
                 return Err(ModelError::EntityAlreadyExists);
             }
             Ok(Self::new()
                 .set(Self::title, title)
                 .set(Self::slug, slug)
                 .set(Self::user_id, user_id)
-                .create()
+                .create(cur)
                 .await?)
         })
         .await
@@ -208,10 +210,9 @@ impl Post {
 ```
 
 `transaction(..)` (in the prelude) opens it on the database of the request,
-task or job that calls it. It scopes itself: every statement inside that names
-no database runs in the transaction. `db.transaction(async |tx| ..)` does the
-same on a `Db` you hold. `Ok` commits, `Err` rolls back. See
-[how a query finds its database](/docs/explanation/finding-the-database).
+task or job that calls it, and hands the block `cur`, the executor every
+statement in it takes. `db.transaction(async |tx| ..)` does the same on a `Db`
+you hold. `Ok` commits, `Err` rolls back.
 
 ## Validation
 
@@ -243,54 +244,6 @@ handler — see `endpoint.md`.
 
 `src/models/users.rs` in the starter app is a working instance.
 
-## Relations, enums and locks
-
-Declare both sides by hand (import the other model so the attribute can name
-it) and read through `related` / `includes` / `joins`; nothing loads lazily:
-
-```rust
-#[belongs_to(user: User)]
-#[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
-#[has_many(attachments: crate::models::attachments::Attachment, as = attachable)]
-#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
-pub struct Post { /* .. */ }
-
-let comments = post.related(Post::comments).order(Comment::created_at.desc()).all().await?;
-let posts = Post::query().includes(Post::comments).all().await?; // then post.comments()
-let commented = Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all().await?;
-```
-
-- A polymorphic column (`#[polymorphic(Post, Comment)] attachable: Attachable`)
-  is `t.morph("attachable")` in the migration, written by hand: the generator
-  has no field type for it. The generated `Attachable` enum is not
-  `Deserialize`, so remove `#[derive(serde::Deserialize)]` from that model.
-- A `lock_version` or enum column needs `.default(..)` in its
-  migration. `generate migration ... status:string!` and `lock_version:int!`
-  write `NOT NULL` with no default; edit the migration before it first runs
-  (`c.string().default("draft")`, `c.bigint().default(0)`).
-- An enum is `#[db_enum(crate = loco_rs::orm)] enum PostStatus { Draft, .. }`
-  stored as text; the field is `#[column(default)] pub status: PostStatus`, and
-  queries are typed: `Post::status.eq(PostStatus::Published)`.
-- `#[lock_version] pub lock_version: i64` makes a stale update fail with
-  `orm::Error::Stale` (a 409). `Post::filter(..).lock().one()` inside
-  `transaction(..)` is `FOR UPDATE` (no-op on SQLite; use
-  `db.transaction_with(TxOptions::new().immediate(), ..)` there). A
-  transaction block returning `loco_rs::Result` infers its error type;
-  `transaction_with` needs `orm::Result`. A `transaction(..)` inside a
-  transaction joins it (no savepoint); `tx.transaction(..)` on a
-  `db.transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens
-  one. Never call `db.transaction(..)` inside a transaction: it starts a
-  separate transaction on a second connection that commits on its own.
-- `Error::Validation` and `Error::Aborted` (a `before_*` callback returned
-  `Err(orm::Error::aborted::<Self>(Op::Create))`) answer 422; `Stale` and
-  `UniqueViolation` answer 409.
-
-The docs site has a how-to for each: `model-associations`,
-`model-validations-callbacks` and `transactions-locking`. Scopes and batches
-(`find_each`, `find_in_batches`) are in `query-data`, label fixtures in
-`model-tests`. Niche features (encryption, STI, composite keys, soft delete,
-upsert, JSON stores, PostgreSQL types) are in `loco-orm/docs/guide/`.
-
 ## Changing an existing schema
 
 Never edit a migration that has already run. Generate a new one:
@@ -312,6 +265,3 @@ cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
 ```
-
-`db migrate`, `down`, `redo` and `reset` print one line per migration and no SQL;
-add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.

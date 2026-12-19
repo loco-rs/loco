@@ -19,24 +19,24 @@ macro_rules! steps {
 
 steps! { "Q01" => q01, "Q02" => q02, "Q03" => q03, "Q04" => q04, "Q05" => q05, "Q06" => q06 }
 
-async fn stored(_db: &Db) -> Value {
+async fn stored(db: &Db) -> Value {
     let rows: Vec<(i64, String, i64, i64)> = loco_orm::raw::query::<(i64, String, i64, i64)>(
         "SELECT id, holder_kind, holder_ref, user_id FROM comments ORDER BY id",
     )
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!(rows)
 }
 
 /// Q01 `post.commenters`: users through the post's polymorphic comments (one per comment, repeats kept).
-async fn q01(_db: &Db) -> Value {
-    let p = Post::find(Id::new(1)).await.unwrap();
+async fn q01(db: &Db) -> Value {
+    let p = Post::find(Id::new(1), db).await.unwrap();
     let all: Vec<String> = p
         .related(Post::commenters)
         .order(User::id)
         .select(User::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let distinct: Vec<String> = p
@@ -44,10 +44,10 @@ async fn q01(_db: &Db) -> Value {
         .distinct()
         .order(User::name)
         .select(User::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let count = p.related(Post::commenters).count().await.unwrap();
+    let count = p.related(Post::commenters).count(db).await.unwrap();
     json!({"all": all, "distinct": distinct, "count": count})
 }
 
@@ -56,7 +56,7 @@ async fn q02(db: &Db) -> Value {
     let posts = Post::query()
         .includes(Post::commenters)
         .order(Post::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let per: Vec<usize> = posts.iter().map(|p| p.commenters().len()).collect();
@@ -64,31 +64,31 @@ async fn q02(db: &Db) -> Value {
 }
 
 /// Q03 `joins(:commenters)` with a condition on the joined user, distinct and counted.
-async fn q03(_db: &Db) -> Value {
+async fn q03(db: &Db) -> Value {
     let titles: Vec<String> = Post::query()
         .joins(Post::commenters)
         .filter(User::name.eq("cy"))
         .order(Post::id)
         .select(Post::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let n = Post::query()
         .joins(Post::commenters)
         .distinct()
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"titles": titles, "posts_with_commenters": n})
 }
 
 /// Q04 comments with a condition, the holder preloaded across types.
-async fn q04(_db: &Db) -> Value {
+async fn q04(db: &Db) -> Value {
     let rows = Comment::query()
         .filter(Comment::body.ne("again"))
         .includes(Comment::holder)
         .order(Comment::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let held: Vec<Value> = rows
@@ -102,19 +102,19 @@ async fn q04(_db: &Db) -> Value {
 }
 
 /// Q05 `where(holder: [record, record])` with a mixed array and its negation.
-async fn q05(_db: &Db) -> Value {
+async fn q05(db: &Db) -> Value {
     use crate::schema::Holder;
     let any = Comment::query()
         .filter(Comment::holder.any_of([Holder::Post(Id::new(2)), Holder::Page(Id::new(1))]))
         .order(Comment::id)
         .select(Comment::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let not = Comment::query()
         .filter(Comment::holder.any_of([Holder::Post(Id::new(1))]))
         .invert_where()
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"any": any.iter().map(|i: &Id<Comment>| i.into_inner()).collect::<Vec<_>>(), "not_post1": not})
@@ -122,14 +122,14 @@ async fn q05(_db: &Db) -> Value {
 
 /// Q06 `post.commenters << user`: the comment row is made with the holder's type and key.
 async fn q06(db: &Db) -> Value {
-    let p = Post::find(Id::new(2)).await.unwrap();
-    let u = User::find(Id::new(1)).await.unwrap();
+    let p = Post::find(Id::new(2), db).await.unwrap();
+    let u = User::find(Id::new(1), db).await.unwrap();
     let made = p
         .assoc(Post::commenters)
-        .push(&u)
+        .push(&u, db)
         .await
         .map(|_| "ok".to_string())
         .map_err(|e| e.label().to_string());
-    let _ = Page::find(Id::new(1)).await.unwrap();
+    let _ = Page::find(Id::new(1), db).await.unwrap();
     json!({"push": made.unwrap_or_else(|e| e), "stored": stored(db).await})
 }

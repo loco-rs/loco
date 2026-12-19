@@ -42,7 +42,7 @@ fn row(u: &User) -> Value {
 }
 
 /// N01 every normalizer runs on create (several attributes, nullable ones included).
-async fn n01(_db: &Db) -> Value {
+async fn n01(db: &Db) -> Value {
     let u = User::new()
         .set(User::email, "  Grace@Example.ORG ")
         .set(User::name, "  Grace   Brewster\tHopper ")
@@ -50,7 +50,7 @@ async fn n01(_db: &Db) -> Value {
         .set(User::first_name, "  gRACE ")
         .set(User::last_name, "hopper")
         .set(User::country, " us ")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let blank = User::new()
@@ -60,52 +60,52 @@ async fn n01(_db: &Db) -> Value {
         .set(User::first_name, "b")
         .set(User::last_name, "b")
         .set(User::country, "   ")
-        .create()
+        .create(db)
         .await
         .unwrap();
     json!({"messy": row(&u), "to_null": row(&blank)})
 }
 
 /// N02 a changeset normalizes; writing a value that normalizes to the stored one changes nothing.
-async fn n02(_db: &Db) -> Value {
-    let ada = User::find(Id::new(1)).await.unwrap();
+async fn n02(db: &Db) -> Value {
+    let ada = User::find(Id::new(1), db).await.unwrap();
     let same = ada
         .change()
         .set(User::email, "  ADA@example.org ")
-        .update()
+        .update(db)
         .await
         .unwrap();
     let moved = same
         .change()
         .set(User::name, " Ada   King ")
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"same_updated_at": ts(same.updated_at), "same_email": same.email, "moved": row(&moved), "moved_updated_at": ts(moved.updated_at)})
 }
 
 /// N03 finders compare with the normalized value.
-async fn n03(_db: &Db) -> Value {
-    let by_find = User::find_by(User::email.eq("  LINUS@Example.org"))
+async fn n03(db: &Db) -> Value {
+    let by_find = User::find_by(User::email.eq("  LINUS@Example.org"), db)
         .await
         .unwrap()
         .map(|u| *u.id.get());
     let by_filter = User::filter(User::email.eq(" Ada@Example.org "))
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let in_list = User::filter(User::email.in_list(["  ADA@example.org", "LINUS@example.org "]))
         .order(User::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let ne = User::filter(User::email.ne(" ADA@example.org"))
         .order(User::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let by_phone = User::filter(User::phone.eq("555-1234"))
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     json!({"find_by": by_find, "filter": by_filter.iter().map(|i| *i.get()).collect::<Vec<_>>(),
@@ -120,13 +120,13 @@ async fn n04(_db: &Db) -> Value {
 }
 
 /// N05 uniqueness is checked on the normalized value; a row nobody normalized is not matched.
-async fn n05(_db: &Db) -> Value {
+async fn n05(db: &Db) -> Value {
     let dup = User::new()
         .set(User::email, " ADA@example.org")
         .set(User::name, "x")
         .set(User::first_name, "x")
         .set(User::last_name, "x")
-        .create()
+        .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
@@ -135,7 +135,7 @@ async fn n05(_db: &Db) -> Value {
         .set(User::name, "x")
         .set(User::first_name, "x")
         .set(User::last_name, "x")
-        .create()
+        .create(db)
         .await
         .map(|u| *u.id.get())
         .map_err(|e| label(&e));
@@ -143,12 +143,12 @@ async fn n05(_db: &Db) -> Value {
 }
 
 /// N06 bulk writes normalize too (Rails' normalizes decorates the attribute type).
-async fn n06(_db: &Db) -> Value {
+async fn n06(db: &Db) -> Value {
     let n = User::filter(User::id.eq(Id::new(3)))
         .change()
         .set(User::country, "  de ")
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let ins = User::insert_all([User::new()
@@ -156,21 +156,21 @@ async fn n06(_db: &Db) -> Value {
         .set(User::name, " b  k ")
         .set(User::first_name, "bulk")
         .set(User::last_name, "k")])
-    .run()
+    .run(db)
     .await
     .unwrap();
-    let bulk = User::find_by(User::email.eq("bulk@example.org"))
+    let bulk = User::find_by(User::email.eq("bulk@example.org"), db)
         .await
         .unwrap()
         .map(|u| row(&u));
-    let three = User::find(Id::new(3)).await.unwrap();
+    let three = User::find(Id::new(3), db).await.unwrap();
     json!({"update_all": n, "insert_many": ins, "bulk": bulk, "country": three.country})
 }
 
 /// N07 rows read from the database are not normalized.
-async fn n07(_db: &Db) -> Value {
-    let legacy = User::find(Id::new(2)).await.unwrap();
-    let miss = User::find_by(User::email.eq(" Legacy@Example.org "))
+async fn n07(db: &Db) -> Value {
+    let legacy = User::find(Id::new(2), db).await.unwrap();
+    let miss = User::find_by(User::email.eq(" Legacy@Example.org "), db)
         .await
         .unwrap()
         .map(|u| *u.id.get());
@@ -179,14 +179,14 @@ async fn n07(_db: &Db) -> Value {
 
 /// N09 `encrypts :tax_id, deterministic: true` with `normalizes`: the normalized value is encrypted,
 /// so a differently written equal value finds the row and the stored text is one ciphertext.
-async fn n09(_db: &Db) -> Value {
+async fn n09(db: &Db) -> Value {
     let a = User::new()
         .set(User::email, "tax1@example.org")
         .set(User::name, "t")
         .set(User::first_name, "t")
         .set(User::last_name, "t")
         .set(User::tax_id, Encrypted::<Det>::new("12-34-56"))
-        .create()
+        .create(db)
         .await
         .unwrap();
     let b = User::new()
@@ -195,23 +195,23 @@ async fn n09(_db: &Db) -> Value {
         .set(User::first_name, "t")
         .set(User::last_name, "t")
         .set(User::tax_id, Encrypted::<Det>::new("123456"))
-        .create()
+        .create(db)
         .await
         .unwrap();
     let dashed = User::filter(User::tax_id.eq(Encrypted::<Det>::new("12-34-56")))
         .order(User::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let plain = User::filter(User::tax_id.eq(Encrypted::<Det>::new("123456")))
         .order(User::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let stored: Vec<(String,)> = loco_orm::raw::query::<(String,)>(
         "SELECT tax_id FROM users WHERE email LIKE 'tax%@example.org' ORDER BY id",
     )
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({"read": [a.tax_id.map(|t| t.0), b.tax_id.map(|t| t.0)],
@@ -220,7 +220,7 @@ async fn n09(_db: &Db) -> Value {
 }
 
 /// N08 `apply_to_nil: true`: an explicit nil goes through the normalizer, an unset attribute does not.
-async fn n08(_db: &Db) -> Value {
+async fn n08(db: &Db) -> Value {
     let base = || {
         User::new()
             .set(User::name, "n")
@@ -229,30 +229,30 @@ async fn n08(_db: &Db) -> Value {
     };
     let unset = base()
         .set(User::email, "n1@example.org")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let nil = base()
         .set(User::email, "n2@example.org")
         .set(User::nickname, None::<String>)
-        .create()
+        .create(db)
         .await
         .unwrap();
     let padded = base()
         .set(User::email, "n3@example.org")
         .set(User::nickname, "  x ")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let cleared = padded
         .change()
         .set(User::nickname, None::<String>)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let null_rows = User::filter(User::nickname.is_null())
         .order(User::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     json!({"unset": unset.nickname, "nil": nil.nickname, "padded": padded.nickname,

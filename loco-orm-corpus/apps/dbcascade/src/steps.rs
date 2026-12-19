@@ -30,7 +30,7 @@ macro_rules! rows {
         let rows = $model::query()
             .order($model::id)
             .select(($model::id, $model::parent_id))
-            .all()
+            .all($db)
             .await
             .unwrap();
         rows.into_iter()
@@ -62,11 +62,11 @@ impl ParentRef for Option<Id<Parent>> {
     }
 }
 
-async fn parents(_db: &Db) -> Vec<i64> {
+async fn parents(db: &Db) -> Vec<i64> {
     Parent::query()
         .order(Parent::id)
         .select(Parent::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -82,7 +82,7 @@ fn label<T>(out: Result<T>) -> String {
 /// D01 ON DELETE CASCADE.
 async fn d01(db: &Db) -> Value {
     Parent::filter(Parent::id.eq(Id::new(1)))
-        .delete_all()
+        .delete_all(db)
         .await
         .unwrap();
     json!({"parents": parents(db).await, "kids": rows!(KidCascade, db)})
@@ -90,12 +90,12 @@ async fn d01(db: &Db) -> Value {
 
 /// D02 ON UPDATE CASCADE.
 async fn d02(db: &Db) -> Value {
-    Parent::find(2)
+    Parent::find(2, db)
         .await
         .unwrap()
         .change()
         .rekey(Id::new(20))
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"parents": parents(db).await, "kids": rows!(KidCascade, db)})
@@ -104,7 +104,7 @@ async fn d02(db: &Db) -> Value {
 /// D03 ON DELETE SET NULL.
 async fn d03(db: &Db) -> Value {
     Parent::filter(Parent::id.eq(Id::new(3)))
-        .delete_all()
+        .delete_all(db)
         .await
         .unwrap();
     json!({"parents": parents(db).await, "kids": rows!(KidNullify, db)})
@@ -112,24 +112,28 @@ async fn d03(db: &Db) -> Value {
 
 /// D04 RESTRICT: the class, the rows stay.
 async fn d04(db: &Db) -> Value {
-    let out = Parent::filter(Parent::id.eq(Id::new(4))).delete_all().await;
+    let out = Parent::filter(Parent::id.eq(Id::new(4)))
+        .delete_all(db)
+        .await;
     json!({"delete": label(out), "parents": parents(db).await, "kids": rows!(KidRestrict, db)})
 }
 
 /// D05 NO ACTION: the class, the rows stay.
 async fn d05(db: &Db) -> Value {
     let out = KidNoAction::filter(KidNoAction::id.eq(Id::new(1)))
-        .delete_all()
+        .delete_all(db)
         .await;
-    let out2 = Parent::filter(Parent::id.eq(Id::new(5))).delete_all().await;
+    let out2 = Parent::filter(Parent::id.eq(Id::new(5)))
+        .delete_all(db)
+        .await;
     json!({"kid_delete": label(out), "parent_delete": label(out2), "parents": parents(db).await,
            "kids": rows!(KidNoAction, db)})
 }
 
 /// D06 the model's `dependent` and a database cascade on the same relation.
 async fn d06(db: &Db) -> Value {
-    let p = Parent::find(5).await.unwrap();
-    let out = p.destroy().await;
+    let p = Parent::find(5, db).await.unwrap();
+    let out = p.destroy(db).await;
     json!({"delete": label(out), "parents": parents(db).await, "kids": rows!(KidBoth, db)})
 }
 
@@ -139,8 +143,7 @@ async fn d07(db: &Db) -> Value {
         .transaction::<_, (), Error>(async |tx| {
             KidDeferred::new()
                 .set(KidDeferred::parent_id, Id::new(999))
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok(())
         })
@@ -149,14 +152,12 @@ async fn d07(db: &Db) -> Value {
         .transaction::<_, (), Error>(async |tx| {
             KidDeferred::new()
                 .set(KidDeferred::parent_id, Id::new(77))
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Parent::new()
                 .set(Parent::name, "p77")
                 .set(Parent::id, Id::new(77))
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok(())
         })
@@ -170,8 +171,7 @@ async fn d08(db: &Db) -> Value {
     let inside = disable_referential_integrity_pinned::<_, Error, _>(db, async |conn| {
         KidRestrict::new()
             .set(KidRestrict::parent_id, Id::new(555))
-            .create()
-            .on(conn)
+            .create(conn)
             .await?;
         Ok(())
     })
@@ -180,23 +180,23 @@ async fn d08(db: &Db) -> Value {
     // enforcement is back
     let after = KidRestrict::new()
         .set(KidRestrict::parent_id, Id::new(556))
-        .create()
+        .create(db)
         .await;
     json!({"inside": label(inside), "check": label(check), "after": label(after)})
 }
 
 /// D09 the class of an orphan insert and of a parent key change under each action.
-async fn d09(_db: &Db) -> Value {
+async fn d09(db: &Db) -> Value {
     let orphan = KidCascade::new()
         .set(KidCascade::parent_id, Id::new(888))
-        .create()
+        .create(db)
         .await;
-    let key_change = Parent::find(4)
+    let key_change = Parent::find(4, db)
         .await
         .unwrap()
         .change()
         .rekey(Id::new(104))
-        .update()
+        .update(db)
         .await;
     let _ = raw::execute("SELECT 1");
     json!({"orphan": label(orphan), "restrict_key_change": label(key_change)})

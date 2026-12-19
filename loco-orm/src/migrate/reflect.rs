@@ -1083,6 +1083,9 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `connection.database_version`: the server's version as one number. PostgreSQL's own `server_version_num`
     /// (`160016` for 16.16); on SQLite `major * 10000 + minor * 100 + patch` (`3.45.1` is `34501`).
+    ///
+    /// # Errors
+    /// The database does not answer.
     pub async fn database_version(&self) -> Result<u32> {
         let postgres = self.postgres();
         let sql = if postgres {
@@ -1329,6 +1332,9 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a
     /// composite key (it has no single sequence).
+    ///
+    /// # Errors
+    /// The database does not answer.
     pub async fn sequence_name<M: crate::model::Model>(&self) -> Result<Option<String>> {
         if !self.postgres() {
             return Ok(None);
@@ -1385,6 +1391,9 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `collation` (PostgreSQL): the database's `datcollate`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn collation(&self) -> Result<String> {
         self.pg_database_setting(
             "SELECT datcollate::text FROM pg_database WHERE datname = current_database()",
@@ -1394,6 +1403,9 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `ctype` (PostgreSQL): the database's `datctype`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn ctype(&self) -> Result<String> {
         self.pg_database_setting(
             "SELECT datctype::text FROM pg_database WHERE datname = current_database()",
@@ -1403,6 +1415,9 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails `client_min_messages` (PostgreSQL): the connection's `SHOW client_min_messages`.
+    ///
+    /// # Errors
+    /// The read failed, or the dialect is not PostgreSQL.
     pub async fn client_min_messages(&self) -> Result<String> {
         self.pg_database_setting("SHOW client_min_messages", "client_min_messages")
             .await
@@ -2934,6 +2949,9 @@ impl PgType {
 impl<E: Executor> SchemaReader<'_, E> {
     /// Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
     /// read from the catalog. `None` when the oid names no type.
+    ///
+    /// # Errors
+    /// The catalog read failed, or the dialect is not PostgreSQL.
     pub fn pg_type<'a>(
         &'a self,
         oid: u32,

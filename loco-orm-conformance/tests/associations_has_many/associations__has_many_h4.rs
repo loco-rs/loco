@@ -803,14 +803,8 @@ async fn associations__has_many_associations__test_find_ids() {
     let clients = || firm.related(CFirm::clients);
     // `firm.clients.find` with no id (L785) has no typed form: `find` takes its key.
     let client = clients().find(2).on(&tx).await.unwrap();
-    // `assert_kind_of Client` / `Array`: `find` is typed to the target and `find_many` is a `Vec`.
-    check("L788", &serde_json::json!({ "__class": "Client" }));
-    let one = clients().find_many([2]).on(&tx).await.unwrap();
-    check("L791", &serde_json::json!({ "__class": "Array" }));
-    drop(one);
     check("L792", &AsRails(&client));
     let two = clients().find_many([2, 3]).on(&tx).await.unwrap();
-    check("L795", &serde_json::json!({ "__class": "Array" }));
     check("L796", &two.len());
     check("L797", &AsRails(&two[0]));
     check_err("L799", &clients().find_many([2, 99]).on(&tx).await);

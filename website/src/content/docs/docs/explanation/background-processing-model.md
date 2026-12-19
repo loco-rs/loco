@@ -70,8 +70,8 @@ Each request, task and job runs with the app's database as the one ORM calls use
 
 ```rust
 let handle = loco_rs::spawn(async move {
-    // runs on the handler's database, not the process default
-    Post::find(id).await
+    let db = Current::get()?; // the handler's database, not the process default
+    Post::find(id, &db).await
 });
 ```
 

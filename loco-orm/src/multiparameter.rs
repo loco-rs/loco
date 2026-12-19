@@ -240,6 +240,9 @@ pub fn zoned(stamp: NaiveDateTime, zone: Tz) -> chrono::DateTime<Tz> {
 /// The positional values of a `composed_of` attribute (`address(1)`, `address(2)` ..): the parts in position
 /// order, a blank one `None`. Rails calls `Address.new(*values)`, so a count other than `arity` is an
 /// `ArgumentError`; the position check of [`extract`] has already run.
+///
+/// # Errors
+/// The number of parts is not the constructor's arity.
 pub fn positional(
     attribute: &str,
     parts: &Parts,

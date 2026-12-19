@@ -192,9 +192,4 @@ async fn relations__test_distinct() {
     check("L1855", &names);
     let (_, sql) = capture(query().distinct().all().on(&tx)).await;
     check_sql("L1856", &sql);
-    // `query.distinct(true).map(&:name)` is the same DISTINCT statement as `distinct`.
-    check_sql("L1859", &sql);
-    // `query.distinct(true).distinct(false)` switches it off again: the plain query.
-    let plain = query().all().on(&tx).await.unwrap();
-    check("L1862", &plain);
 }

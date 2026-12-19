@@ -205,12 +205,59 @@ fn order(o: &OrderAst) -> DotNode {
 }
 
 /// The graph of an expression.
-#[allow(clippy::too_many_lines)]
 pub(crate) fn node(n: &Node) -> DotNode {
+    match n {
+        Node::Column { .. }
+        | Node::Bind(_)
+        | Node::Flat(_)
+        | Node::Const(_)
+        | Node::NoRows
+        | Node::Fragment { .. }
+        | Node::Call(..) => atom_node(n),
+        Node::CountStar
+        | Node::Keyed(..)
+        | Node::Key(_)
+        | Node::Aliased(..)
+        | Node::AliasRef(_)
+        | Node::Cast(..)
+        | Node::Collate(..)
+        | Node::Star
+        | Node::TableStar(_) => alias_node(n),
+        Node::Binary(..)
+        | Node::BitNot(_)
+        | Node::Not(_)
+        | Node::IsNull(_)
+        | Node::IsNotNull(_)
+        | Node::In { .. }
+        | Node::InQuery { .. }
+        | Node::Between { .. } => predicate_node(n),
+        Node::Like { .. }
+        | Node::StartsWith { .. }
+        | Node::EndsWith { .. }
+        | Node::Contains { .. }
+        | Node::Regexp { .. }
+        | Node::Distinct { .. }
+        | Node::Exists { .. } => pattern_node(n),
+        Node::Case { .. }
+        | Node::Func(..)
+        | Node::Over { .. }
+        | Node::Filter { .. }
+        | Node::Row(_)
+        | Node::Grouping(..)
+        | Node::Scalar(_) => compound_node(n),
+    }
+}
+
+/// The graph of an expression no family above claims; routing never sends one here.
+fn misrouted_node() -> DotNode {
+    nil()
+}
+
+fn atom_node(n: &Node) -> DotNode {
     match n {
         Node::Column { table, column } => attribute(table, column),
         Node::Bind(b) => bind_param(b),
-        Node::Flat(e) | Node::Keyed(e, _) | Node::Cast(e, _) | Node::Collate(e, _) => node(e),
+        Node::Flat(inner) => node(inner),
         Node::Const(b) => leaf(if *b { "TrueClass" } else { "FalseClass" }, &b.to_string()),
         Node::NoRows => DotNode::new("Arel::Nodes::Equality")
             .edge("left", leaf("Integer", "1"))
@@ -220,7 +267,14 @@ pub(crate) fn node(n: &Node) -> DotNode {
             .edge("name", string(name))
             .edge("expressions", array(args.iter().map(node).collect()))
             .edge("distinct", leaf("FalseClass", "false")),
+        _ => misrouted_node(),
+    }
+}
+
+fn alias_node(n: &Node) -> DotNode {
+    match n {
         Node::CountStar => function("Arel::Nodes::Count", &[], false),
+        Node::Keyed(e, _) => node(e),
         Node::Key(i) => leaf("Arel::Nodes::SqlLiteral", &format!("__k{i}")),
         Node::Aliased(e, name) => binary(
             "Arel::Nodes::As",
@@ -228,162 +282,10 @@ pub(crate) fn node(n: &Node) -> DotNode {
             leaf("Arel::Nodes::SqlLiteral", name),
         ),
         Node::AliasRef(name) => leaf("Arel::Nodes::SqlLiteral", name),
+        Node::Cast(e, _) | Node::Collate(e, _) => node(e),
         Node::Star => leaf("Arel::Nodes::SqlLiteral", "*"),
         Node::TableStar(t) => leaf("Arel::Nodes::SqlLiteral", &format!("{t}.*")),
-        Node::Binary(l, op, r) => binary_node(n, l, *op, r),
-        Node::Not(e) => match &**e {
-            // `not_in` / `does_not_match`: Arel has a node of its own for each.
-            Node::In {
-                expr,
-                list,
-                negated: false,
-            } => binary(
-                "Arel::Nodes::NotIn",
-                node(expr),
-                array(list.iter().map(node).collect()),
-            ),
-            Node::Like {
-                expr,
-                pattern,
-                negated: false,
-                ..
-            } => binary("Arel::Nodes::DoesNotMatch", node(expr), node(pattern)),
-            other => DotNode::new("Arel::Nodes::Not").edge("expr", node(other)),
-        },
-        Node::BitNot(e) => DotNode::new("Arel::Nodes::UnaryOperation")
-            .edge("operator", leaf("Symbol", "~"))
-            .edge("expr", node(e)),
-        Node::IsNull(e) => binary("Arel::Nodes::Equality", node(e), nil()),
-        Node::IsNotNull(e) => binary("Arel::Nodes::NotEqual", node(e), nil()),
-        Node::In {
-            expr,
-            list,
-            negated,
-        } => binary(
-            if *negated {
-                "Arel::Nodes::NotIn"
-            } else {
-                "Arel::Nodes::In"
-            },
-            node(expr),
-            array(list.iter().map(node).collect()),
-        ),
-        Node::InQuery {
-            expr,
-            query,
-            negated,
-        } => binary(
-            if *negated {
-                "Arel::Nodes::NotIn"
-            } else {
-                "Arel::Nodes::In"
-            },
-            node(expr),
-            select(query),
-        ),
-        Node::Between { expr, low, high } => binary(
-            "Arel::Nodes::Between",
-            node(expr),
-            DotNode::new("Arel::Nodes::And")
-                .edge("0", node(low))
-                .edge("1", node(high)),
-        ),
-        Node::Like {
-            expr,
-            pattern,
-            negated,
-            ..
-        } => binary(
-            if *negated {
-                "Arel::Nodes::DoesNotMatch"
-            } else {
-                "Arel::Nodes::Matches"
-            },
-            node(expr),
-            node(pattern),
-        ),
-        Node::StartsWith { expr, literal }
-        | Node::EndsWith { expr, literal }
-        | Node::Contains { expr, literal } => {
-            binary("Arel::Nodes::Matches", node(expr), string(literal))
-        }
-        Node::Regexp {
-            expr,
-            pattern,
-            negated,
-            case_insensitive,
-        } => DotNode::new(if *negated {
-            "Arel::Nodes::NotRegexp"
-        } else {
-            "Arel::Nodes::Regexp"
-        })
-        .edge("left", node(expr))
-        .edge("right", node(pattern))
-        .edge(
-            "case_sensitive",
-            if *case_insensitive {
-                leaf("FalseClass", "false")
-            } else {
-                leaf("TrueClass", "true")
-            },
-        ),
-        Node::Distinct {
-            left,
-            right,
-            negated,
-        } => binary(
-            if *negated {
-                "Arel::Nodes::IsNotDistinctFrom"
-            } else {
-                "Arel::Nodes::IsDistinctFrom"
-            },
-            node(left),
-            node(right),
-        ),
-        Node::Exists { query, negated } => {
-            let exists = DotNode::new("Arel::Nodes::Exists")
-                .edge("expressions", select(query))
-                .edge("distinct", leaf("FalseClass", "false"));
-            if *negated {
-                DotNode::new("Arel::Nodes::Not").edge("expr", exists)
-            } else {
-                exists
-            }
-        }
-        Node::Case {
-            operand,
-            arms,
-            otherwise,
-        } => DotNode::new("Arel::Nodes::Case")
-            .edge("case", opt(operand.as_deref().map(node)))
-            .edge(
-                "conditions",
-                array(
-                    arms.iter()
-                        .map(|(c, v)| binary("Arel::Nodes::When", node(c), node(v)))
-                        .collect(),
-                ),
-            )
-            .edge(
-                "default",
-                opt(otherwise
-                    .as_deref()
-                    .map(|e| DotNode::new("Arel::Nodes::Else").edge("expr", node(e)))),
-            ),
-        Node::Func(f, args) => func(*f, args),
-        Node::Over { func, window: w } => binary("Arel::Nodes::Over", node(func), window(w)),
-        Node::Filter { aggregate, cond } => {
-            binary("Arel::Nodes::Filter", node(aggregate), node(cond))
-        }
-        Node::Row(items) => DotNode::new("Arel::Nodes::Grouping")
-            .edge("expr", array(items.iter().map(node).collect())),
-        Node::Grouping(kind, items) => DotNode::new(match kind {
-            GroupingKind::Cube => "Arel::Nodes::Cube",
-            GroupingKind::Rollup => "Arel::Nodes::RollUp",
-            GroupingKind::Sets => "Arel::Nodes::GroupingSet",
-        })
-        .edge("expr", array(items.iter().map(node).collect())),
-        Node::Scalar(q) => DotNode::new("Arel::Nodes::Grouping").edge("expr", select(q)),
+        _ => misrouted_node(),
     }
 }
 
@@ -450,6 +352,178 @@ fn binary_node(n: &Node, l: &Node, op: BinOp, r: &Node) -> DotNode {
         return binary(class, node(l), node(r));
     }
     infix(infix_symbol(op).unwrap_or(""), node(l), node(r))
+}
+
+fn predicate_node(n: &Node) -> DotNode {
+    match n {
+        Node::Binary(l, op, r) => binary_node(n, l, *op, r),
+        Node::Not(e) => match &**e {
+            // `not_in` / `does_not_match`: Arel has a node of its own for each.
+            Node::In {
+                expr,
+                list,
+                negated: false,
+            } => binary(
+                "Arel::Nodes::NotIn",
+                node(expr),
+                array(list.iter().map(node).collect()),
+            ),
+            Node::Like {
+                expr,
+                pattern,
+                negated: false,
+                ..
+            } => binary("Arel::Nodes::DoesNotMatch", node(expr), node(pattern)),
+            other => DotNode::new("Arel::Nodes::Not").edge("expr", node(other)),
+        },
+        Node::BitNot(e) => DotNode::new("Arel::Nodes::UnaryOperation")
+            .edge("operator", leaf("Symbol", "~"))
+            .edge("expr", node(e)),
+        Node::IsNull(e) => binary("Arel::Nodes::Equality", node(e), nil()),
+        Node::IsNotNull(e) => binary("Arel::Nodes::NotEqual", node(e), nil()),
+        Node::In {
+            expr,
+            list,
+            negated,
+        } => binary(
+            if *negated {
+                "Arel::Nodes::NotIn"
+            } else {
+                "Arel::Nodes::In"
+            },
+            node(expr),
+            array(list.iter().map(node).collect()),
+        ),
+        Node::InQuery {
+            expr,
+            query,
+            negated,
+        } => binary(
+            if *negated {
+                "Arel::Nodes::NotIn"
+            } else {
+                "Arel::Nodes::In"
+            },
+            node(expr),
+            select(query),
+        ),
+        Node::Between { expr, low, high } => binary(
+            "Arel::Nodes::Between",
+            node(expr),
+            DotNode::new("Arel::Nodes::And")
+                .edge("0", node(low))
+                .edge("1", node(high)),
+        ),
+        _ => misrouted_node(),
+    }
+}
+
+fn pattern_node(n: &Node) -> DotNode {
+    match n {
+        Node::Like {
+            expr,
+            pattern,
+            negated,
+            ..
+        } => binary(
+            if *negated {
+                "Arel::Nodes::DoesNotMatch"
+            } else {
+                "Arel::Nodes::Matches"
+            },
+            node(expr),
+            node(pattern),
+        ),
+        Node::StartsWith { expr, literal }
+        | Node::EndsWith { expr, literal }
+        | Node::Contains { expr, literal } => {
+            binary("Arel::Nodes::Matches", node(expr), string(literal))
+        }
+        Node::Regexp {
+            expr,
+            pattern,
+            negated,
+            case_insensitive,
+        } => DotNode::new(if *negated {
+            "Arel::Nodes::NotRegexp"
+        } else {
+            "Arel::Nodes::Regexp"
+        })
+        .edge("left", node(expr))
+        .edge("right", node(pattern))
+        .edge(
+            "case_sensitive",
+            if *case_insensitive {
+                leaf("FalseClass", "false")
+            } else {
+                leaf("TrueClass", "true")
+            },
+        ),
+        Node::Distinct {
+            left,
+            right,
+            negated,
+        } => binary(
+            if *negated {
+                "Arel::Nodes::IsNotDistinctFrom"
+            } else {
+                "Arel::Nodes::IsDistinctFrom"
+            },
+            node(left),
+            node(right),
+        ),
+        Node::Exists { query, negated } => {
+            let exists = DotNode::new("Arel::Nodes::Exists")
+                .edge("expressions", select(query))
+                .edge("distinct", leaf("FalseClass", "false"));
+            if *negated {
+                DotNode::new("Arel::Nodes::Not").edge("expr", exists)
+            } else {
+                exists
+            }
+        }
+        _ => misrouted_node(),
+    }
+}
+
+fn compound_node(n: &Node) -> DotNode {
+    match n {
+        Node::Case {
+            operand,
+            arms,
+            otherwise,
+        } => DotNode::new("Arel::Nodes::Case")
+            .edge("case", opt(operand.as_deref().map(node)))
+            .edge(
+                "conditions",
+                array(
+                    arms.iter()
+                        .map(|(c, v)| binary("Arel::Nodes::When", node(c), node(v)))
+                        .collect(),
+                ),
+            )
+            .edge(
+                "default",
+                opt(otherwise
+                    .as_deref()
+                    .map(|e| DotNode::new("Arel::Nodes::Else").edge("expr", node(e)))),
+            ),
+        Node::Func(f, args) => func(*f, args),
+        Node::Over { func, window: w } => binary("Arel::Nodes::Over", node(func), window(w)),
+        Node::Filter { aggregate, cond } => {
+            binary("Arel::Nodes::Filter", node(aggregate), node(cond))
+        }
+        Node::Row(items) => DotNode::new("Arel::Nodes::Grouping")
+            .edge("expr", array(items.iter().map(node).collect())),
+        Node::Grouping(kind, items) => DotNode::new(match kind {
+            GroupingKind::Cube => "Arel::Nodes::Cube",
+            GroupingKind::Rollup => "Arel::Nodes::RollUp",
+            GroupingKind::Sets => "Arel::Nodes::GroupingSet",
+        })
+        .edge("expr", array(items.iter().map(node).collect())),
+        Node::Scalar(q) => DotNode::new("Arel::Nodes::Grouping").edge("expr", select(q)),
+        _ => misrouted_node(),
+    }
 }
 
 /// The graph of a `SELECT`: a `SelectStatement` over one `SelectCore`.

@@ -49,13 +49,11 @@ async fn extra(admin: Option<&Db>, name: &str, dir: &std::path::Path, names: &[&
     let url = url_of(name, dir);
     if let Some(admin) = admin {
         raw::execute(&format!("DROP SCHEMA IF EXISTS mdb_{name} CASCADE"))
-            .run()
-            .on(admin)
+            .run(admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA mdb_{name}"))
-            .run()
-            .on(admin)
+            .run(admin)
             .await
             .unwrap();
     }
@@ -68,15 +66,13 @@ async fn extra(admin: Option<&Db>, name: &str, dir: &std::path::Path, names: &[&
     raw::execute(&format!(
         "CREATE TABLE widgets (id {pk}, name varchar(20) NOT NULL)"
     ))
-    .run()
-    .on(&db)
+    .run(&db)
     .await
     .unwrap();
     for n in names {
         Widget::new()
             .set(Widget::name, *n)
-            .create()
-            .on(&db)
+            .create(&db)
             .await
             .unwrap();
     }
@@ -116,8 +112,7 @@ async fn names(scope: &Scope) -> Vec<String> {
     let routed = registry().route(PRIMARY, scope).unwrap();
     Widget::query()
         .order(Widget::id)
-        .all()
-        .on(&routed)
+        .all(&routed)
         .await
         .unwrap()
         .into_iter()
@@ -137,13 +132,7 @@ fn refusal(result: Result<Widget>) -> Value {
 
 async fn create(scope: &Scope, name: &str) -> Value {
     let routed = registry().route(PRIMARY, scope).unwrap();
-    refusal(
-        Widget::new()
-            .set(Widget::name, name)
-            .create()
-            .on(&routed)
-            .await,
-    )
+    refusal(Widget::new().set(Widget::name, name).create(&routed).await)
 }
 
 fn writing() -> Scope {
@@ -224,8 +213,7 @@ async fn md07(_db: &Db) -> Value {
     for n in rows.iter().filter(|n| !have.contains(n)) {
         Widget::new()
             .set(Widget::name, n.as_str())
-            .create()
-            .on(&own)
+            .create(&own)
             .await
             .unwrap();
     }
@@ -241,12 +229,7 @@ fn replica_url() -> String {
 
 /// MD08: the primary's table.
 async fn md08(db: &Db) -> Value {
-    let rows = Widget::query()
-        .order(Widget::id)
-        .all()
-        .on(db)
-        .await
-        .unwrap();
+    let rows = Widget::query().order(Widget::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|w| json!([w.id.into_inner(), w.name]))

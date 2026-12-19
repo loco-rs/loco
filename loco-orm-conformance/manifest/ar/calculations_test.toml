@@ -768,8 +768,8 @@ area = "querying"
 ruby = "test_should_not_overshadow_enumerable_sum"
 class = "CalculationsTest"
 kind = "def"
-status = "port"
-decision = "D3840"
+status = "na(R09)"
+decision = "D3606"
 
 [[test]]
 id = "calculations__test_should_sum_scoped_field"
@@ -1092,8 +1092,8 @@ area = "querying"
 ruby = "test_count_with_block"
 class = "CalculationsTest"
 kind = "def"
-status = "port"
-decision = "D3840"
+status = "na(R09)"
+decision = "D3606"
 
 [[test]]
 id = "calculations__test_count_with_empty_in"

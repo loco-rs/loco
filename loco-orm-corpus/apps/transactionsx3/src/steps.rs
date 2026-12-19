@@ -24,19 +24,15 @@ pub const ALL: &[(&str, Step)] = &[
     ("T07", |db| Box::pin(t07(db))),
 ];
 
-async fn exists(_db: &Db, name: &str) -> bool {
+async fn exists(db: &Db, name: &str) -> bool {
     Account::filter(Account::name.eq(name))
-        .exists()
+        .exists(db)
         .await
         .unwrap()
 }
 
 async fn mk(e: &impl Transact, name: &str) -> Result<()> {
-    Account::new()
-        .set(Account::name, name)
-        .create()
-        .on(e)
-        .await?;
+    Account::new().set(Account::name, name).create(e).await?;
     Ok(())
 }
 
@@ -141,13 +137,12 @@ async fn t04(db: &Db) -> Value {
         let v = db
             .transaction_with::<_, _, Error>(TxOptions::new().isolation(level), async |tx| {
                 if db.dialect() == Dialect::Sqlite {
-                    Account::query().count().on(tx).await?;
+                    Account::query().count(tx).await?;
                     return Ok("ran".to_owned());
                 }
                 let (level,): (String,) =
                     raw::query("SELECT current_setting('transaction_isolation')")
-                        .one()
-                        .on(tx)
+                        .one(tx)
                         .await?;
                 Ok(level)
             })
@@ -174,16 +169,15 @@ async fn ledger(e: &impl Transact, delta: i32, memo: &str) -> Result<()> {
         .set(Ledger::account_id, Id::new(1))
         .set(Ledger::delta, delta)
         .set(Ledger::memo, memo)
-        .create()
-        .on(e)
+        .create(e)
         .await?;
     Ok(())
 }
 
-async fn ledger_rows(_db: &Db, memos: &[&str]) -> usize {
+async fn ledger_rows(db: &Db, memos: &[&str]) -> usize {
     let mut n = 0;
     for m in memos {
-        n += Ledger::filter(Ledger::memo.eq(*m)).count().await.unwrap() as usize;
+        n += Ledger::filter(Ledger::memo.eq(*m)).count(db).await.unwrap() as usize;
     }
     n
 }
@@ -228,5 +222,5 @@ async fn t07(db: &Db) -> Value {
         .await
         .unwrap();
     db.flush_idle(0).await;
-    json!({"value": value, "a": exists(db, "t7a").await, "count": Account::query().count().await.unwrap()})
+    json!({"value": value, "a": exists(db, "t7a").await, "count": Account::query().count(db).await.unwrap()})
 }

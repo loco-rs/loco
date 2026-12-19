@@ -29,11 +29,11 @@ fn messages<T>(r: &Result<T>) -> Vec<String> {
     }
 }
 
-async fn make(_db: &Db, title: &str) -> Post {
+async fn make(db: &Db, title: &str) -> Post {
     let p = Post::new()
         .set(Post::title, title)
         .set(Post::hits, 0)
-        .create()
+        .create(db)
         .await
         .unwrap();
     take_log();
@@ -41,50 +41,50 @@ async fn make(_db: &Db, title: &str) -> Post {
 }
 
 /// O01 a valid create: initialization, validation callbacks, save, create, commit.
-async fn o01(_db: &Db) -> Value {
+async fn o01(db: &Db) -> Value {
     take_log();
     let p = Post::new()
         .set(Post::title, "one")
         .set(Post::hits, 0)
-        .create()
+        .create(db)
         .await;
     let title = p.as_ref().map(|p| p.title.clone()).ok();
     json!({"log": take_log(), "ok": p.is_ok(), "title": title})
 }
 
 /// O02 `before_validation` rewrites the title; the rewritten value is stored.
-async fn o02(_db: &Db) -> Value {
+async fn o02(db: &Db) -> Value {
     take_log();
     let p = Post::new()
         .set(Post::title, "  spaced out ")
         .set(Post::hits, 0)
-        .create()
+        .create(db)
         .await
         .unwrap();
     let log = take_log();
-    let stored = Post::find(p.id).await.unwrap().title;
+    let stored = Post::find(p.id, db).await.unwrap().title;
     take_log();
     json!({"log": log, "ok": true, "stored": stored})
 }
 
 /// O03 a create that fails validation: no save callbacks, nothing stored.
-async fn o03(_db: &Db) -> Value {
+async fn o03(db: &Db) -> Value {
     take_log();
     let p = Post::new()
         .set(Post::title, "bad")
         .set(Post::hits, 0)
-        .create()
+        .create(db)
         .await;
     let log = take_log();
-    json!({"log": log, "ok": p.is_ok(), "errors": messages(&p), "count": Post::query().count().await.unwrap()})
+    json!({"log": log, "ok": p.is_ok(), "errors": messages(&p), "count": Post::query().count(db).await.unwrap()})
 }
 
 /// O04 an update that fails validation keeps the stored title.
 async fn o04(db: &Db) -> Value {
     let p = make(db, "four").await;
-    let r = p.clone().change().set(Post::title, "bad").update().await;
+    let r = p.clone().change().set(Post::title, "bad").update(db).await;
     let log = take_log();
-    json!({"log": log, "ok": r.is_ok(), "errors": messages(&r), "stored": Post::find(p.id).await.unwrap().title})
+    json!({"log": log, "ok": r.is_ok(), "errors": messages(&r), "stored": Post::find(p.id, db).await.unwrap().title})
 }
 
 /// O05 `valid?` alone runs the validation callbacks and nothing else.
@@ -96,11 +96,16 @@ async fn o05(_db: &Db) -> Value {
 }
 
 /// O06 a read: `after_find` then `after_initialize` per row.
-async fn o06(_db: &Db) -> Value {
+async fn o06(db: &Db) -> Value {
     take_log();
-    Post::query().order(Post::id).limit(2).all().await.unwrap();
+    Post::query()
+        .order(Post::id)
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap();
     let all = take_log();
-    Post::find(Id::new(1)).await.unwrap();
+    Post::find(Id::new(1), db).await.unwrap();
     let one = take_log();
     json!({"all": all, "one": one})
 }
@@ -112,16 +117,16 @@ async fn o07(db: &Db) -> Value {
         .clone()
         .change()
         .set(Post::title, "  changed ")
-        .update()
+        .update(db)
         .await;
     let log = take_log();
     let title = r.as_ref().map(|p| p.title.clone()).ok();
-    json!({"log": log, "ok": r.is_ok(), "title": title, "stored": Post::find(p.id).await.unwrap().title})
+    json!({"log": log, "ok": r.is_ok(), "title": title, "stored": Post::find(p.id, db).await.unwrap().title})
 }
 
 /// O08 destroy.
 async fn o08(db: &Db) -> Value {
     let p = make(db, "eight").await;
-    let r = p.destroy().await;
+    let r = p.destroy(db).await;
     json!({"log": take_log(), "ok": r.is_ok()})
 }

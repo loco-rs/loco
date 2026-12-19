@@ -27,11 +27,11 @@ async fn stored(db: &Db) -> Vec<Value> {
     rows.into_iter().map(|(i, t, n)| json!([i, t, n])).collect()
 }
 
-async fn raw_rows(_db: &Db) -> Vec<(i64, Option<String>, String)> {
+async fn raw_rows(db: &Db) -> Vec<(i64, Option<String>, String)> {
     loco_orm::raw::query::<(i64, Option<String>, String)>(
         "SELECT id, type, name FROM staff ORDER BY id",
     )
-    .all()
+    .all(db)
     .await
     .unwrap()
 }
@@ -46,10 +46,10 @@ fn kind_name(k: &Option<Kind>) -> Value {
 }
 
 /// I01 reading through the base: the stored type and the class each row is.
-async fn i01(_db: &Db) -> Value {
+async fn i01(db: &Db) -> Value {
     let rows = Employee::query()
         .order(Employee::id.asc())
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows
@@ -59,11 +59,11 @@ async fn i01(_db: &Db) -> Value {
 }
 
 /// I02 counts through the base and each subclass (a subclass query includes its own subclasses).
-async fn i02(_db: &Db) -> Value {
+async fn i02(db: &Db) -> Value {
     json!({
-        "employees": Employee::query().count().await.unwrap(),
-        "bosses": Boss::query().count().await.unwrap(),
-        "workers": Worker::query().count().await.unwrap(),
+        "employees": Employee::query().count(db).await.unwrap(),
+        "bosses": Boss::query().count(db).await.unwrap(),
+        "workers": Worker::query().count(db).await.unwrap(),
     })
 }
 
@@ -72,24 +72,24 @@ async fn i03(db: &Db) -> Value {
     Boss::new()
         .set(Boss::name, "barb")
         .set(Boss::level, 6)
-        .create()
+        .create(db)
         .await
         .unwrap();
     json!(stored(db).await)
 }
 
 /// I04 `where(type:)` is exact, a subclass query includes the subclasses of the subclass.
-async fn i04(_db: &Db) -> Value {
+async fn i04(db: &Db) -> Value {
     let exact: Vec<String> = Employee::filter(Employee::r#type.eq(Kind::Boss))
         .order(Employee::id.asc())
         .select(Employee::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let via_subclass: Vec<String> = Boss::query()
         .order(Boss::id.asc())
         .select(Boss::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"where_type_boss": exact, "boss_query": via_subclass})
@@ -97,12 +97,12 @@ async fn i04(_db: &Db) -> Value {
 
 /// I05 `becomes!`: a worker becomes a boss and the stored type changes.
 async fn i05(db: &Db) -> Value {
-    let wanda = Worker::find(Id::<Worker>::new(2)).on(db).await.unwrap();
+    let wanda = Worker::find(Id::<Worker>::new(2), db).await.unwrap();
     wanda
         .becomes_as_changes::<Boss>()
         .unwrap()
         .set(Boss::level, 7)
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!(stored(db)
@@ -113,14 +113,14 @@ async fn i05(db: &Db) -> Value {
 }
 
 /// I06 `inheritance_column = nil`: `type` is an ordinary column, whatever it holds.
-async fn i06(_db: &Db) -> Value {
+async fn i06(db: &Db) -> Value {
     Note::new()
         .set(Note::r#type, "Other::Thing")
         .set(Note::body, "made")
-        .create()
+        .create(db)
         .await
         .unwrap();
-    let rows = Note::query().order(Note::id.asc()).all().await.unwrap();
+    let rows = Note::query().order(Note::id.asc()).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|n| json!([n.id.into_inner(), n.r#type, n.body]))

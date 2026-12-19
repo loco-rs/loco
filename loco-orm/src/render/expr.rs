@@ -549,17 +549,6 @@ fn binary<S: Sink>(
     operand(out, needs_parens(right.0, op, Side::Right), right.1)
 }
 
-/// `left op right` over two expressions.
-#[inline]
-fn binary_nodes<D: SqlDialect, S: Sink>(out: &mut S, op: Op, left: &Node, right: &Node) -> R {
-    binary(
-        out,
-        op,
-        (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
-        (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
-    )
-}
-
 fn operand<S: Sink>(out: &mut S, parens: bool, f: impl FnOnce(&mut S) -> R) -> R {
     if parens {
         out.push_char('(');
@@ -832,60 +821,141 @@ pub(crate) fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     }
 }
 
-/// Writes one expression. The match is exhaustive, so a new [`Node`] variant must get an arm here;
-/// `NOT`, `IS NULL`, `IN` and `BETWEEN` go on to [`predicate_node`].
-#[allow(clippy::too_many_lines)]
+/// Writes one expression. Routes by node family so no function has more than a dozen arms; the
+/// match is exhaustive, so a new [`Node`] variant must be placed in a family here.
 pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     match node {
-        // Columns, values, fragments, stars and names.
-        Node::Column { table, column } => col_ref(out, table, column),
-        Node::Bind(bind) => return bind_atom(out, bind),
-        Node::Flat(inner) | Node::Keyed(inner, _) | Node::Aliased(inner, _) => {
-            return expr::<D, S>(inner, out)
+        Node::Column { .. }
+        | Node::Bind(_)
+        | Node::Flat(_)
+        | Node::Const(_)
+        | Node::NoRows
+        | Node::Fragment { .. }
+        | Node::CountStar
+        | Node::Star
+        | Node::TableStar(_)
+        | Node::AliasRef(_)
+        | Node::Key(_)
+        | Node::Keyed(..)
+        | Node::Aliased(..) => leaf_node::<D, S>(node, out),
+        Node::Call(..)
+        | Node::Func(..)
+        | Node::Over { .. }
+        | Node::Filter { .. }
+        | Node::Grouping(..)
+        | Node::Row(_)
+        | Node::Case { .. } => call_node::<D, S>(node, out),
+        Node::Exists { .. } | Node::Scalar(_) | Node::Cast(..) | Node::Collate(..) => {
+            wrapped_node::<D, S>(node, out)
         }
-        Node::Const(value) => out.push(if *value { "TRUE" } else { "FALSE" }),
-        Node::NoRows => out.push("(1=0)"),
+        Node::Binary(left, op, right) => binary_node::<D, S>(left, *op, right, out),
+        Node::BitNot(_)
+        | Node::Not(_)
+        | Node::IsNull(_)
+        | Node::IsNotNull(_)
+        | Node::In { .. }
+        | Node::InQuery { .. }
+        | Node::Between { .. } => predicate_node::<D, S>(node, out),
+        Node::Like { .. }
+        | Node::Regexp { .. }
+        | Node::Distinct { .. }
+        | Node::Contains { .. }
+        | Node::StartsWith { .. }
+        | Node::EndsWith { .. } => match_node::<D, S>(node, out),
+    }
+}
+
+/// The error for a node handed to the wrong family function: `expr` routes exhaustively, so this
+/// is not reachable from a caller.
+fn misrouted() -> Error {
+    Error::Configuration("internal error: expression node routed to the wrong renderer".into())
+}
+
+/// Columns, values, fragments, stars and names.
+fn leaf_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
+        Node::Column { table, column } => {
+            col_ref(out, table, column);
+            Ok(())
+        }
+        Node::Bind(bind) => bind_atom(out, bind),
+        Node::Flat(inner) => expr::<D, S>(inner, out),
+        Node::Const(value) => {
+            out.push(if *value { "TRUE" } else { "FALSE" });
+            Ok(())
+        }
+        Node::NoRows => {
+            out.push("(1=0)");
+            Ok(())
+        }
         // Rails wraps an interpolated string condition in parentheses.
-        Node::Fragment { text, binds, .. } => return fragment(text, binds, out),
-        Node::CountStar => out.push("COUNT(*)"),
-        Node::Star => out.push_char('*'),
+        Node::Fragment { text, binds, .. } => fragment(text, binds, out),
+        Node::CountStar => {
+            out.push("COUNT(*)");
+            Ok(())
+        }
+        Node::Star => {
+            out.push_char('*');
+            Ok(())
+        }
         Node::TableStar(table) => {
             out.ident(table);
             out.push(".*");
+            Ok(())
         }
-        Node::AliasRef(name) => out.ident(name),
+        Node::Keyed(inner, _) | Node::Aliased(inner, _) => expr::<D, S>(inner, out),
+        Node::AliasRef(name) => {
+            out.ident(name);
+            Ok(())
+        }
         Node::Key(n) => {
             out.push("\"__k");
             out.uint(*n as u64);
             out.push_char('"');
+            Ok(())
         }
-        // Function calls, windows, groupings, row values and `CASE`.
+        _ => Err(misrouted()),
+    }
+}
+
+/// Function calls, windows, groupings, row values and `CASE`.
+fn call_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
         Node::Case {
             operand,
             arms,
             otherwise,
-        } => return case_node::<D, S>(operand.as_deref(), arms, otherwise.as_deref(), out),
+        } => case_node::<D, S>(operand.as_deref(), arms, otherwise.as_deref(), out),
         Node::Call(name, args) => {
             out.push(name);
             out.push_char('(');
             list_w(out, args, |o, arg| expr::<D, S>(arg, o))?;
             out.push_char(')');
+            Ok(())
         }
-        Node::Func(func, args) => return function::<D, S>(*func, args, out),
-        Node::Over { func, window } => return over::<D, S>(func, window, out),
+        Node::Func(func, args) => function::<D, S>(*func, args, out),
+        Node::Over { func, window } => over::<D, S>(func, window, out),
         Node::Filter { aggregate, cond } => {
             expr::<D, S>(aggregate, out)?;
             out.push(" FILTER (WHERE ");
             expr::<D, S>(cond, out)?;
             out.push_char(')');
+            Ok(())
         }
-        Node::Grouping(kind, items) => return grouping_node::<D, S>(*kind, items, out),
+        Node::Grouping(kind, items) => grouping_node::<D, S>(*kind, items, out),
         Node::Row(items) => {
             out.push_char('(');
             list_w(out, items, |out, item| expr::<D, S>(item, out))?;
             out.push_char(')');
+            Ok(())
         }
-        // Subqueries, `CAST` and `COLLATE`.
+        _ => Err(misrouted()),
+    }
+}
+
+/// Subqueries, `CAST` and `COLLATE`.
+fn wrapped_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
         Node::Exists { query, negated } => {
             if *negated {
                 out.push("NOT ");
@@ -893,63 +963,18 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push("EXISTS(");
             select_into::<D, S>(query, out)?;
             out.push_char(')');
+            Ok(())
         }
         Node::Scalar(query) => {
             out.push_char('(');
             select_into::<D, S>(query, out)?;
             out.push_char(')');
+            Ok(())
         }
-        Node::Collate(inner, collation) => return collate_node::<D, S>(inner, collation, out),
-        Node::Cast(inner, to) => return cast_node::<D, S>(inner, to, out),
-        Node::Binary(left, op, right) => return binary_node::<D, S>(left, *op, right, out),
-        Node::BitNot(_)
-        | Node::Not(_)
-        | Node::IsNull(_)
-        | Node::IsNotNull(_)
-        | Node::In { .. }
-        | Node::InQuery { .. }
-        | Node::Between { .. } => return predicate_node::<D, S>(node, out),
-        // `LIKE`, regexp, `IS DISTINCT FROM` and the text matches.
-        Node::Like {
-            expr: inner,
-            pattern,
-            negated,
-            case_insensitive,
-            escape,
-        } => return like::<D, S>(inner, pattern, *negated, *case_insensitive, *escape, out),
-        Node::Regexp {
-            expr: inner,
-            pattern,
-            negated,
-            case_insensitive,
-        } => return regexp_node::<D, S>(inner, pattern, *negated, *case_insensitive, out),
-        Node::Distinct {
-            left,
-            right,
-            negated,
-        } => return distinct_node::<D, S>(left, right, *negated, out),
-        // D56: these three never use LIKE, so they need no escaping and are
-        // case-sensitive on both dialects.
-        Node::Contains {
-            expr: inner,
-            literal,
-        } => return contains_node::<D, S>(inner, literal, out),
-        Node::StartsWith {
-            expr: inner,
-            literal,
-        } => return affix_node::<D, S>(inner, literal, Affix::Starts, out),
-        Node::EndsWith {
-            expr: inner,
-            literal,
-        } => return affix_node::<D, S>(inner, literal, Affix::Ends, out),
+        Node::Collate(inner, collation) => collate_node::<D, S>(inner, collation, out),
+        Node::Cast(inner, to) => cast_node::<D, S>(inner, to, out),
+        _ => Err(misrouted()),
     }
-    Ok(())
-}
-
-/// The error for a node handed to the wrong family function: `expr` routes exhaustively, so this
-/// is not reachable from a caller.
-fn misrouted() -> Error {
-    Error::Configuration("internal error: expression node routed to the wrong renderer".into())
 }
 
 /// `CASE`, simple (`CASE x WHEN ..`) or searched (`(CASE WHEN .. END)`).
@@ -1079,14 +1104,25 @@ fn binary_unsupported(op: BinOp, dialect: Dialect) -> Option<Error> {
 
 /// SQLite has no XOR operator: the bits of either side less the bits of both.
 fn sqlite_xor<D: SqlDialect, S: Sink>(left: &Node, right: &Node, out: &mut S) -> R {
+    let (lp, rp) = (prec::<D>(left), prec::<D>(right));
     binary(
         out,
         Op::Sub,
         (Prec::Binary(Op::BitOr), |o: &mut S| {
-            binary_nodes::<D, S>(o, Op::BitOr, left, right)
+            binary(
+                o,
+                Op::BitOr,
+                (lp, |o: &mut S| expr::<D, S>(left, o)),
+                (rp, |o: &mut S| expr::<D, S>(right, o)),
+            )
         }),
         (Prec::Binary(Op::BitAnd), |o: &mut S| {
-            binary_nodes::<D, S>(o, Op::BitAnd, left, right)
+            binary(
+                o,
+                Op::BitAnd,
+                (lp, |o: &mut S| expr::<D, S>(left, o)),
+                (rp, |o: &mut S| expr::<D, S>(right, o)),
+            )
         }),
     )
 }
@@ -1143,7 +1179,12 @@ fn text_array_operator<D: SqlDialect, S: Sink>(
     out: &mut S,
 ) -> R {
     let cast = Node::Cast(Box::new(left.clone()), LogicalType::Array(Element::Text));
-    binary_nodes::<D, S>(out, bin_op(op), &cast, right)
+    binary(
+        out,
+        bin_op(op),
+        (prec::<D>(&cast), |o: &mut S| expr::<D, S>(&cast, o)),
+        (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+    )
 }
 
 /// `value = ANY(array)` / `value = ALL(array)`.
@@ -1181,7 +1222,12 @@ fn binary_node<D: SqlDialect, S: Sink>(left: &Node, op: BinOp, right: &Node, out
         {
             inline_arithmetic::<D, S>(left, op, right, out)
         }
-        _ => binary_nodes::<D, S>(out, bin_op(op), left, right),
+        _ => binary(
+            out,
+            bin_op(op),
+            (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
+            (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+        ),
     }
 }
 
@@ -1247,6 +1293,45 @@ fn predicate_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push(" AND ");
             atom::<D, S>(high, out)
         }
+        _ => Err(misrouted()),
+    }
+}
+
+/// `LIKE`, regexp, `IS DISTINCT FROM` and the text matches.
+fn match_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
+        Node::Like {
+            expr: inner,
+            pattern,
+            negated,
+            case_insensitive,
+            escape,
+        } => like::<D, S>(inner, pattern, *negated, *case_insensitive, *escape, out),
+        Node::Regexp {
+            expr: inner,
+            pattern,
+            negated,
+            case_insensitive,
+        } => regexp_node::<D, S>(inner, pattern, *negated, *case_insensitive, out),
+        Node::Distinct {
+            left,
+            right,
+            negated,
+        } => distinct_node::<D, S>(left, right, *negated, out),
+        // D56: these three never use LIKE, so they need no escaping and are
+        // case-sensitive on both dialects.
+        Node::Contains {
+            expr: inner,
+            literal,
+        } => contains_node::<D, S>(inner, literal, out),
+        Node::StartsWith {
+            expr: inner,
+            literal,
+        } => affix_node::<D, S>(inner, literal, Affix::Starts, out),
+        Node::EndsWith {
+            expr: inner,
+            literal,
+        } => affix_node::<D, S>(inner, literal, Affix::Ends, out),
         _ => Err(misrouted()),
     }
 }
@@ -1351,9 +1436,12 @@ fn distinct_node<D: SqlDialect, S: Sink>(
 ) -> R {
     match D::DIALECT {
         // SQLite's `IS` and `IS NOT` compare any two values NULL-safely.
-        Dialect::Sqlite => {
-            binary_nodes::<D, S>(out, if negated { Op::Is } else { Op::IsNot }, left, right)
-        }
+        Dialect::Sqlite => binary(
+            out,
+            if negated { Op::Is } else { Op::IsNot },
+            (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
+            (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+        ),
         Dialect::Postgres => {
             atom::<D, S>(left, out)?;
             out.push(if negated {

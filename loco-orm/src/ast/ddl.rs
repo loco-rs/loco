@@ -256,7 +256,7 @@ pub struct CheckDef {
 }
 
 /// A table definition.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TableDef {
     pub name: String,
     pub columns: Vec<ColumnDef>,

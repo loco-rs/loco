@@ -115,8 +115,7 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
                 InventoryLevel::warehouse_id.asc(),
             ))
             .select(InventoryLevel::id)
-            .all()
-            .on(tx)
+            .all(tx)
             .await?;
         for level in levels {
             if remaining == 0 {
@@ -126,8 +125,7 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
             for _attempt in 0..2 {
                 let (on_hand, reserved) = InventoryLevel::filter(InventoryLevel::id.eq(level))
                     .select((InventoryLevel::on_hand, InventoryLevel::reserved))
-                    .one()
-                    .on(tx)
+                    .one(tx)
                     .await?;
                 let take = remaining.min(i64::from(on_hand - reserved));
                 if take <= 0 {
@@ -141,8 +139,7 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
                 .change()
                 .set(InventoryLevel::reserved, InventoryLevel::reserved + take32)
                 .set(InventoryLevel::updated_at, now_ts())
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
                 if n > 0 {
                     taken = take;
@@ -156,8 +153,7 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
                     .set(StockMovement::reason, "reserve".to_string())
                     .set(StockMovement::order_id, Some(Id::new(order_id)))
                     .set(StockMovement::note, None)
-                    .create()
-                    .on(tx)
+                    .create(tx)
                     .await?;
                 remaining -= taken;
             }
@@ -179,8 +175,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
     // (1) idempotency
     if let Some(id) = Order::filter(Order::idempotency_key.eq(p.key.clone()))
         .select(Order::id)
-        .first()
-        .on(tx)
+        .first(tx)
         .await?
     {
         return Ok(*id.get());
@@ -194,14 +189,13 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
                     & DiscountCode::starts_at.le(now_ts())
                     & (DiscountCode::ends_at.is_null() | DiscountCode::ends_at.gt(now_ts())),
             )
-            .first()
-            .on(tx)
+            .first(tx)
             .await?;
             Some(row.ok_or(Fail::Validation)?)
         }
     };
     let email = match (p.customer, &p.email) {
-        (Some(c), _) => Customer::find(Id::new(c)).on(tx).await?.email,
+        (Some(c), _) => Customer::find(Id::new(c), tx).await?.email,
         (None, Some(e)) => e.clone(),
         (None, None) => return Err(Fail::Validation),
     };
@@ -221,8 +215,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
                 Product::price,
                 Product::title,
             ))
-            .first()
-            .on(tx)
+            .first(tx)
             .await?
             .ok_or(Fail::NotFound)?;
         lines.push((*id.get(), sku.clone(), title, *q, over.unwrap_or(price)));
@@ -271,8 +264,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         .set(Order::note, None)
         .set(Order::placed_at, Some(now_ts()))
         .set(Order::cancelled_at, None)
-        .create()
-        .on(tx)
+        .create(tx)
         .await?;
     let order_id = *order.id.get();
     // (4) lines
@@ -288,8 +280,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
             .set(LineItem::tax_rate, p.tax_rate)
             .set(LineItem::line_total, pr.total)
             .set(LineItem::tax_amount, pr.tax)
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
     }
     // (5) ALLOC
@@ -307,8 +298,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         .change()
         .set(DiscountCode::times_used, DiscountCode::times_used + 1)
         .set(DiscountCode::updated_at, now_ts())
-        .update_all()
-        .on(tx)
+        .update_all(tx)
         .await?;
         if n == 0 {
             return Err(Fail::Validation);
@@ -317,8 +307,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
             .set(OrderDiscount::order_id, order.id)
             .set(OrderDiscount::discount_code_id, c.id)
             .set(OrderDiscount::amount, discount_total)
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
     }
     // (7) totals and number
@@ -333,8 +322,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         .set(Order::total, total)
         .keep_version()
         .set(Order::updated_at, now_ts())
-        .update_all()
-        .on(tx)
+        .update_all(tx)
         .await?;
     // (8) customer counter
     if let Some(c) = p.customer {
@@ -342,19 +330,18 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
             .change()
             .set(Customer::orders_count, Customer::orders_count + 1)
             .set(Customer::updated_at, now_ts())
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
     }
     Ok(order_id)
 }
 
 /// The commerce.18 result shape of order `id`.
-async fn load_placed(_db: &Db, id: i64) -> Value {
-    let o = Order::find(Id::new(id)).await.unwrap();
+async fn load_placed(db: &Db, id: i64) -> Value {
+    let o = Order::find(Id::new(id), db).await.unwrap();
     let lines = LineItem::filter(LineItem::order_id.eq(o.id))
         .order(LineItem::sku.asc())
-        .all()
+        .all(db)
         .await
         .unwrap();
     let allocs = StockMovement::query()
@@ -365,7 +352,7 @@ async fn load_placed(_db: &Db, id: i64) -> Value {
         .group((Variant::sku, Warehouse::code, Warehouse::priority))
         .select((Variant::sku, Warehouse::code, sum(StockMovement::delta)))
         .order((Variant::sku.asc(), Warehouse::priority.asc()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -389,7 +376,7 @@ async fn place(db: &Db, p: &Place) -> R<Value> {
         Err(Fail::Db(e)) if e.is_unique_violation() => {
             let id = Order::filter(Order::idempotency_key.eq(p.key.clone()))
                 .select(Order::id)
-                .one()
+                .one(db)
                 .await?;
             Ok(load_placed(db, *id.get()).await)
         }
@@ -404,7 +391,7 @@ fn out(r: R<Value>) -> Value {
 // ---------------------------------------------------------------- 17-20
 
 pub async fn s17(db: &Db) -> Value {
-    async fn create(_db: &Db, raw_email: &str) -> Value {
+    async fn create(db: &Db, raw_email: &str) -> Value {
         let email = raw_email.trim().to_lowercase();
         let r = Customer::new()
             .set(Customer::email, email.clone())
@@ -415,7 +402,7 @@ pub async fn s17(db: &Db) -> Value {
             .set(Customer::default_address_id, None)
             .set(Customer::orders_count, 0)
             .set(Customer::total_spent, Decimal::ZERO)
-            .create()
+            .create(db)
             .await;
         match r {
             Ok(c) => json!({"id": c.id.get(), "email": email}),
@@ -453,14 +440,19 @@ pub async fn s19(db: &Db) -> Value {
     let first = place(db, &p).await.unwrap();
     let second = place(db, &p).await.unwrap();
     let n = Order::filter(Order::idempotency_key.eq(p.key.clone()))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"first_number": first["number"], "second_number": second["number"], "orders_with_key": n})
 }
 
-async fn reserved(_db: &Db, level: i64) -> i64 {
-    i64::from(InventoryLevel::find(Id::new(level)).await.unwrap().reserved)
+async fn reserved(db: &Db, level: i64) -> i64 {
+    i64::from(
+        InventoryLevel::find(Id::new(level), db)
+            .await
+            .unwrap()
+            .reserved,
+    )
 }
 
 pub async fn s20(db: &Db) -> Value {
@@ -537,7 +529,7 @@ pub async fn s22(db: &Db) -> Value {
         })
         .collect();
     let n = Order::filter(Order::idempotency_key.eq("dup-key"))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"distinct_numbers_returned": numbers.len(), "orders_with_key": n})
@@ -565,7 +557,7 @@ pub async fn s23(db: &Db) -> Value {
 // ---------------------------------------------------------------- 24-30 order lifecycle
 
 /// The succeeded payment of `kind` of the order (lowest id).
-async fn payment_of<E: Executor>(_db: &E, order: i64, kind: &str) -> R<Option<(i64, String)>> {
+async fn payment_of<E: Executor>(db: &E, order: i64, kind: &str) -> R<Option<(i64, String)>> {
     let row = Payment::filter(
         Payment::order_id.eq(Id::new(order))
             & Payment::kind.eq(kind.to_string())
@@ -573,7 +565,7 @@ async fn payment_of<E: Executor>(_db: &E, order: i64, kind: &str) -> R<Option<(i
     )
     .order(Payment::id.asc())
     .select((Payment::id, Payment::gateway))
-    .first()
+    .first(db)
     .await?;
     Ok(row.map(|(id, g)| (*id.get(), g)))
 }
@@ -596,15 +588,14 @@ async fn insert_payment<E: Primary>(
         .set(Payment::gateway_ref, gateway_ref)
         .set(Payment::error_code, None)
         .set(Payment::parent_payment_id, parent.map(Id::new))
-        .create()
-        .on(tx)
+        .create(tx)
         .await?;
     Ok(())
 }
 
 async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value> {
     db.transaction_with(retry(), async |tx| -> R<()> {
-        let o = Order::find(Id::new(order)).on(tx).await?;
+        let o = Order::find(Id::new(order), tx).await?;
         let (total, customer) = (o.total, o.customer_id);
         let (auth, gateway) = payment_of(tx, order, "authorization")
             .await?
@@ -623,8 +614,7 @@ async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value
             .change()
             .set(Order::status, "paid".to_string())
             .set(Order::updated_at, now_ts())
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
         if n == 0 {
             return Err(Fail::Stale);
@@ -634,16 +624,15 @@ async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value
                 .change()
                 .set(Customer::total_spent, Customer::total_spent + total)
                 .set(Customer::updated_at, now_ts())
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
         }
         Ok(())
     })
     .await?;
-    let o = Order::find(Id::new(order)).await?;
+    let o = Order::find(Id::new(order), db).await?;
     let spent = match o.customer_id {
-        Some(c) => m(Customer::find(c).await?.total_spent),
+        Some(c) => m(Customer::find(c, db).await?.total_spent),
         None => Value::Null,
     };
     Ok(
@@ -651,8 +640,8 @@ async fn capture(db: &Db, order: i64, loaded: i64, gateway_ref: &str) -> R<Value
     )
 }
 
-async fn lock_version(_db: &Db, order: i64) -> i64 {
-    i64::from(Order::find(Id::new(order)).await.unwrap().lock_version)
+async fn lock_version(db: &Db, order: i64) -> i64 {
+    i64::from(Order::find(Id::new(order), db).await.unwrap().lock_version)
 }
 
 pub async fn s24(db: &Db) -> Value {
@@ -667,20 +656,20 @@ pub async fn s25(db: &Db) -> Value {
     json!({"first": first, "second": second})
 }
 
-async fn captured_total<E: Executor>(_db: &E, order: i64) -> R<Decimal> {
+async fn captured_total<E: Executor>(db: &E, order: i64) -> R<Decimal> {
     Ok(Payment::filter(
         Payment::order_id.eq(Id::new(order))
             & Payment::kind.eq("capture".to_string())
             & Payment::status.eq("succeeded".to_string()),
     )
-    .sum(Payment::amount)
+    .sum(Payment::amount, db)
     .await?
     .unwrap_or(Decimal::ZERO))
 }
 
 /// Refund `amount` of the order inside `tx`; returns (status, refunded_total).
 async fn refund_tx<E: Primary>(tx: &E, order: i64, amount: Decimal) -> R<(String, Decimal)> {
-    let o = Order::find(Id::new(order)).on(tx).await?;
+    let o = Order::find(Id::new(order), tx).await?;
     let (total, refunded, customer) = (o.total, o.refunded_total, o.customer_id);
     let captured = captured_total(tx, order).await?;
     if refunded + amount > captured {
@@ -699,16 +688,14 @@ async fn refund_tx<E: Primary>(tx: &E, order: i64, amount: Decimal) -> R<(String
     o.change()
         .set(Order::refunded_total, new_refunded)
         .set(Order::status, status.to_string())
-        .update()
-        .on(tx)
+        .update(tx)
         .await?;
     if let Some(c) = customer {
         Customer::filter(Customer::id.eq(c))
             .change()
             .set(Customer::total_spent, Customer::total_spent - amount)
             .set(Customer::updated_at, now_ts())
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
     }
     Ok((status.to_string(), new_refunded))
@@ -721,7 +708,10 @@ async fn refund(db: &Db, order: i64, amount: Decimal) -> R<(String, Decimal)> {
 
 async fn remaining_refund(db: &Db, order: i64) -> Decimal {
     let c = captured_total(db, order).await.unwrap();
-    c - Order::find(Id::new(order)).await.unwrap().refunded_total
+    c - Order::find(Id::new(order), db)
+        .await
+        .unwrap()
+        .refunded_total
 }
 
 pub async fn s26(db: &Db) -> Value {
@@ -746,8 +736,7 @@ pub async fn s27(db: &Db) -> Value {
                 LineItem::order_id.eq(Id::new(4)) & LineItem::variant_id.is_not_null(),
             )
             .order(LineItem::id.asc())
-            .all()
-            .on(tx)
+            .all(tx)
             .await?;
             let mut restocked = Vec::new();
             for li in lines {
@@ -762,8 +751,7 @@ pub async fn s27(db: &Db) -> Value {
                         InventoryLevel::warehouse_id.asc(),
                     ))
                     .select((InventoryLevel::id, Warehouse::code))
-                    .first()
-                    .on(tx)
+                    .first(tx)
                     .await?
                 else {
                     continue;
@@ -774,8 +762,7 @@ pub async fn s27(db: &Db) -> Value {
                     .set(StockMovement::reason, "return".to_string())
                     .set(StockMovement::order_id, Some(Id::new(4)))
                     .set(StockMovement::note, None)
-                    .create()
-                    .on(tx)
+                    .create(tx)
                     .await?;
                 InventoryLevel::filter(InventoryLevel::id.eq(level))
                     .change()
@@ -784,8 +771,7 @@ pub async fn s27(db: &Db) -> Value {
                         InventoryLevel::on_hand + li.quantity,
                     )
                     .set(InventoryLevel::updated_at, now_ts())
-                    .update_all()
-                    .on(tx)
+                    .update_all(tx)
                     .await?;
                 restocked.push(
                     json!({"sku": li.sku, "warehouse": wh, "quantity": i64::from(li.quantity)}),
@@ -821,8 +807,7 @@ async fn outstanding<E: Executor>(tx: &E, order: i64) -> R<Vec<(i64, String, Str
         .having(net().gt(0))
         .select((InventoryLevel::id, Variant::sku, Warehouse::code, net()))
         .order(InventoryLevel::id.asc())
-        .all()
-        .on(tx)
+        .all(tx)
         .await?;
     Ok(rows
         .into_iter()
@@ -843,15 +828,14 @@ async fn movement<E: Primary>(
         .set(StockMovement::reason, reason.to_string())
         .set(StockMovement::order_id, order.map(Id::new))
         .set(StockMovement::note, None)
-        .create()
-        .on(tx)
+        .create(tx)
         .await?;
     Ok(())
 }
 
 /// The cancellation of commerce.28 inside `tx`.
 async fn cancel_tx<E: Primary>(tx: &E, order: i64) -> R<Vec<Value>> {
-    let o = Order::find(Id::new(order)).on(tx).await?;
+    let o = Order::find(Id::new(order), tx).await?;
     if o.status != "pending" {
         return Err(Fail::Validation);
     }
@@ -859,8 +843,7 @@ async fn cancel_tx<E: Primary>(tx: &E, order: i64) -> R<Vec<Value>> {
     o.change()
         .set(Order::status, "cancelled".to_string())
         .set(Order::cancelled_at, Some(now_ts()))
-        .update()
-        .on(tx)
+        .update(tx)
         .await?;
     let mut released = Vec::new();
     for (level, sku, wh, q) in outstanding(tx, order).await? {
@@ -872,8 +855,7 @@ async fn cancel_tx<E: Primary>(tx: &E, order: i64) -> R<Vec<Value>> {
                 InventoryLevel::reserved - q as i32,
             )
             .set(InventoryLevel::updated_at, now_ts())
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
         released.push(json!({"sku": sku, "warehouse": wh, "quantity": q}));
     }
@@ -885,8 +867,7 @@ async fn cancel_tx<E: Primary>(tx: &E, order: i64) -> R<Vec<Value>> {
             .change()
             .set(Customer::orders_count, Customer::orders_count - 1)
             .set(Customer::updated_at, now_ts())
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
     }
     Ok(released)
@@ -898,7 +879,7 @@ pub async fn s28(db: &Db) -> Value {
         .await;
     match r {
         Ok(released) => {
-            let status = Order::find(Id::new(1)).await.unwrap().status;
+            let status = Order::find(Id::new(1), db).await.unwrap().status;
             json!({"status": status, "released": released})
         }
         Err(e) => e.json(),
@@ -931,15 +912,13 @@ pub async fn s30(db: &Db) -> Value {
                         InventoryLevel::reserved - q as i32,
                     )
                     .set(InventoryLevel::updated_at, now_ts())
-                    .update_all()
-                    .on(tx)
+                    .update_all(tx)
                     .await?;
             }
-            let o = Order::find(Id::new(2)).on(tx).await?;
+            let o = Order::find(Id::new(2), tx).await?;
             o.change()
                 .set(Order::status, "fulfilled".to_string())
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             Ok(movements)
         })
@@ -974,8 +953,7 @@ pub async fn s31(db: &Db) -> Value {
                                     .change()
                                     .set(InventoryLevel::on_hand, InventoryLevel::on_hand + 1)
                                     .set(InventoryLevel::updated_at, now_ts())
-                                    .update_all()
-                                    .on(tx)
+                                    .update_all(tx)
                                     .await?;
                                 if k == 0 && n == 0 {
                                     barrier.wait().await;
@@ -1017,11 +995,7 @@ pub async fn s33(db: &Db) -> Value {
                         std::sync::Mutex::new(Some(done_rx)),
                     );
                     db.transaction(async |tx| {
-                        InventoryLevel::query()
-                            .lock()
-                            .find(Id::new(1))
-                            .on(tx)
-                            .await?;
+                        InventoryLevel::query().lock().find(Id::new(1), tx).await?;
                         if let Some(t) = ready_tx.lock().unwrap().take() {
                             let _ = t.send(());
                         }
@@ -1040,8 +1014,7 @@ pub async fn s33(db: &Db) -> Value {
                     Ok(InventoryLevel::query()
                         .lock()
                         .nowait()
-                        .find(Id::new(1))
-                        .on(tx)
+                        .find(Id::new(1), tx)
                         .await?)
                 })
                 .await;
@@ -1059,7 +1032,7 @@ pub async fn s33(db: &Db) -> Value {
 pub async fn s32(db: &Db) -> Value {
     let r: R<(i64, i64)> = db
         .transaction_with(retry(), async |tx| {
-            let lv = InventoryLevel::find(Id::new(1)).on(tx).await?;
+            let lv = InventoryLevel::find(Id::new(1), tx).await?;
             let (on_hand, reserved) = (i64::from(lv.on_hand), i64::from(lv.reserved));
             if 7 < reserved {
                 return Err(Fail::Validation);
@@ -1071,8 +1044,7 @@ pub async fn s32(db: &Db) -> Value {
                     .change()
                     .set(InventoryLevel::on_hand, 7)
                     .set(InventoryLevel::updated_at, now_ts())
-                    .update_all()
-                    .on(tx)
+                    .update_all(tx)
                     .await?;
             }
             Ok((7, delta))
@@ -1084,7 +1056,7 @@ pub async fn s32(db: &Db) -> Value {
     }
 }
 
-pub async fn s34(_db: &Db) -> Value {
+pub async fn s34(db: &Db) -> Value {
     let scope =
         || Product::filter(Product::status.eq("active") & Product::vendor.eq("Acme Apparel"));
     let updated = scope()
@@ -1094,21 +1066,21 @@ pub async fn s34(_db: &Db) -> Value {
             round(Product::price * Decimal::new(1075, 3), 2),
         )
         .set(Product::updated_at, now_ts())
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let sum = scope()
-        .sum(Product::price)
+        .sum(Product::price, db)
         .await
         .unwrap()
         .unwrap_or(Decimal::ZERO);
     json!({"updated": updated, "price_sum": m(sum)})
 }
 
-pub async fn s35(_db: &Db) -> Value {
+pub async fn s35(db: &Db) -> Value {
     let skus: Vec<String> = (0..50).map(|n| format!("SKU-UP-{n:02}")).collect();
     let existing = Variant::filter(Variant::sku.in_list(skus.clone()))
-        .count()
+        .count(db)
         .await
         .unwrap() as usize;
     let rows = skus.iter().enumerate().map(|(n, sku)| {
@@ -1128,7 +1100,7 @@ pub async fn s35(_db: &Db) -> Value {
     Variant::upsert_all(rows)
         .on_conflict(Variant::sku)
         .update((Variant::title, Variant::price_override))
-        .run()
+        .run(db)
         .await
         .unwrap();
     json!({"inserted": 50 - existing, "updated": existing})
@@ -1141,20 +1113,17 @@ pub async fn s36(db: &Db) -> Value {
                 .change()
                 .set(Order::customer_id, Id::new(3))
                 .keep_version()
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
             Address::filter(Address::customer_id.eq(Id::new(4)))
                 .change()
                 .set(Address::customer_id, Id::new(3))
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
             let mine = || Order::filter(Order::customer_id.eq(Id::new(3)));
             let count = mine()
                 .filter(Order::status.ne("cancelled"))
-                .count()
-                .on(tx)
+                .count(tx)
                 .await?;
             let spent = mine()
                 .filter(Order::status.in_list([
@@ -1163,8 +1132,7 @@ pub async fn s36(db: &Db) -> Value {
                     "partially_refunded",
                     "refunded",
                 ]))
-                .sum(Order::total - Order::refunded_total)
-                .on(tx)
+                .sum(Order::total - Order::refunded_total, tx)
                 .await?
                 .unwrap_or(Decimal::ZERO)
                 .round_dp(2);
@@ -1173,12 +1141,10 @@ pub async fn s36(db: &Db) -> Value {
                 .set(Customer::orders_count, count as i32)
                 .set(Customer::total_spent, spent)
                 .set(Customer::updated_at, now_ts())
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
             Customer::filter(Customer::id.eq(Id::new(4)))
-                .delete_all()
-                .on(tx)
+                .delete_all(tx)
                 .await?;
             Ok(())
         })
@@ -1186,9 +1152,9 @@ pub async fn s36(db: &Db) -> Value {
     if let Err(e) = r {
         return e.json();
     }
-    let c = Customer::find(Id::new(3)).await.unwrap();
+    let c = Customer::find(Id::new(3), db).await.unwrap();
     let addresses = Address::filter(Address::customer_id.eq(Id::new(3)))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"orders_count": c.orders_count, "total_spent": m(c.total_spent), "addresses": addresses})
@@ -1200,27 +1166,23 @@ pub async fn s37(db: &Db) -> Value {
             let levels_of = || InventoryLevel::filter(InventoryLevel::variant_id.eq(Id::new(10)));
             if levels_of()
                 .filter(InventoryLevel::on_hand.gt(0))
-                .count()
-                .on(tx)
+                .count(tx)
                 .await?
                 > 0
             {
                 return Err(Fail::Validation);
             }
             let lines = LineItem::filter(LineItem::variant_id.eq(Id::new(10)))
-                .count()
-                .on(tx)
+                .count(tx)
                 .await?;
-            let levels = levels_of().count().on(tx).await?;
+            let levels = levels_of().count(tx).await?;
             let movements = StockMovement::filter(
                 StockMovement::inventory_level_id.in_query(levels_of().select(InventoryLevel::id)),
             )
-            .count()
-            .on(tx)
+            .count(tx)
             .await?;
             Variant::filter(Variant::id.eq(Id::new(10)))
-                .delete_all()
-                .on(tx)
+                .delete_all(tx)
                 .await?;
             Ok((lines as i64, levels as i64, movements as i64))
         })
@@ -1238,8 +1200,7 @@ async fn receive<E: Primary>(sp: &E, sku: &str, wh: &str, qty: i64) -> R<()> {
         .joins(InventoryLevel::variant)
         .joins(InventoryLevel::warehouse)
         .filter(Variant::sku.eq(sku) & Warehouse::code.eq(wh))
-        .first()
-        .on(sp)
+        .first(sp)
         .await?
         .ok_or(Fail::NotFound)?;
     movement(sp, *level.id.get(), qty, "receive", None).await?;
@@ -1250,8 +1211,7 @@ async fn receive<E: Primary>(sp: &E, sku: &str, wh: &str, qty: i64) -> R<()> {
             InventoryLevel::on_hand + qty as i32,
         )
         .set(InventoryLevel::updated_at, now_ts())
-        .update_all()
-        .on(sp)
+        .update_all(sp)
         .await?;
     Ok(())
 }
@@ -1317,7 +1277,7 @@ pub async fn s41(db: &Db) -> Value {
     json!({"tax_amount": v["lines"][0]["tax_amount"]})
 }
 
-pub async fn s42(_db: &Db) -> Value {
+pub async fn s42(db: &Db) -> Value {
     let run = |reasons: [&'static str; 4]| {
         sum(case()
             .when(StockMovement::reason.in_list(reasons), StockMovement::delta)
@@ -1333,7 +1293,7 @@ pub async fn s42(_db: &Db) -> Value {
             run(["reserve", "release", "release", "release"]),
         ))
         .order((StockMovement::created_at, StockMovement::id))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -1358,7 +1318,7 @@ pub async fn s43(db: &Db) -> Value {
                 .order(Order::id)
                 .limit(200)
                 .select(Order::id)
-                .all()
+                .all(db)
                 .await
                 .unwrap();
         if ids.is_empty() {
@@ -1379,14 +1339,14 @@ pub async fn s43(db: &Db) -> Value {
     json!({"batches": batches, "cancelled": cancelled})
 }
 
-pub async fn s44(_db: &Db) -> Value {
+pub async fn s44(db: &Db) -> Value {
     let (mut rows, mut last) = (0u64, 0i64);
     let mut hasher = Sha256::new();
     loop {
         let page = Customer::filter(Customer::id.gt(Id::<Customer>::new(last)))
             .order(Customer::id.asc())
             .limit(1000)
-            .all()
+            .all(db)
             .await
             .unwrap();
         let Some(tail) = page.last() else { break };
@@ -1404,11 +1364,11 @@ pub async fn s44(_db: &Db) -> Value {
     json!({"rows": rows, "sha256": format!("{:x}", hasher.finalize())})
 }
 
-pub async fn s45(_db: &Db) -> Value {
+pub async fn s45(db: &Db) -> Value {
     let counts: BTreeMap<i64, i64> = Order::filter(Order::status.ne("cancelled"))
         .group(Order::customer_id)
         .select((Order::customer_id, count()))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -1425,13 +1385,13 @@ pub async fn s45(_db: &Db) -> Value {
         Order::customer_id,
         sum(Order::total - Order::refunded_total),
     ))
-    .all()
+    .all(db)
     .await
     .unwrap()
     .into_iter()
     .filter_map(|(c, t)| c.map(|c| (*c.get(), t.unwrap_or(Decimal::ZERO))))
     .collect();
-    let customers = Customer::query().order(Customer::id).all().await.unwrap();
+    let customers = Customer::query().order(Customer::id).all(db).await.unwrap();
     let want = |c: &Customer| {
         let id = *c.id.get();
         (
@@ -1454,11 +1414,11 @@ pub async fn s45(_db: &Db) -> Value {
             .change()
             .set(Customer::orders_count, n as i32)
             .set(Customer::total_spent, t)
-            .update_all()
+            .update_all(db)
             .await
             .unwrap();
     }
-    let updated = Customer::query().count().await.unwrap();
-    let after_rows = Customer::query().order(Customer::id).all().await.unwrap();
+    let updated = Customer::query().count(db).await.unwrap();
+    let after_rows = Customer::query().order(Customer::id).all(db).await.unwrap();
     json!({"mismatched_before": before, "updated": updated, "mismatched_after": mismatched(&after_rows)})
 }

@@ -12,14 +12,22 @@ impl<'a> Generator<'a> {
         let mut items = Vec::new();
         let mut decoys = Vec::new();
         let mut col_aliases = Vec::new();
-        let column_impl = |field: &FieldInfo, column: &str, post_read: Option<Tokens>| {
-            let (ident, ty) = (&field.ident, &field.ty);
-            let null = if field.nullable {
+        let null_of = |nullable: bool| {
+            if nullable {
                 quote!(#p::Nullable)
             } else {
                 quote!(#p::NotNull)
-            };
-            quote! {
+            }
+        };
+
+        for field in self.transients {
+            let ident = &field.ident;
+            col_aliases.push(quote! { pub type #ident = super::#ident; });
+            let ty = &field.ty;
+            let column = format!("~{}", field.ident.unraw());
+            let null = null_of(field.nullable);
+            decoys.push(quote! { pub enum #ident {} });
+            items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #ident;
                 impl #p::Column for #ident {
@@ -28,23 +36,17 @@ impl<'a> Generator<'a> {
                     type Null = #null;
                     type Label = Self;
                     const NAME: &'static str = #column;
-                    #post_read
                 }
-            }
-        };
-
-        for field in self.transients {
-            let ident = &field.ident;
-            col_aliases.push(quote! { pub type #ident = super::#ident; });
-            decoys.push(quote! { pub enum #ident {} });
-            items.push(column_impl(field, &format!("~{}", ident.unraw()), None));
+            });
         }
         for field in self.fields {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
             decoys.push(quote! { pub enum #ident {} });
-            col_aliases.push(quote! { pub type #ident = super::#ident; });
+            if !field.spike_plain() {
+                col_aliases.push(quote! { pub type #ident = super::#ident; });
+            }
             match &field.kind {
                 FieldKind::Plain if field.spike_plain() => {
                     let index = self
@@ -54,6 +56,7 @@ impl<'a> Generator<'a> {
                         .position(|f| std::ptr::eq(f, field))
                         .unwrap_or(0);
                     let (group, slot) = (index / 32, index % 32);
+                    col_aliases.push(quote! { pub type #ident = super::#ident; });
                     items.push(quote! {
                         pub type #ident = #p::Col<#model, __names::#ident, #group, #slot>;
                         #[allow(non_upper_case_globals)]
@@ -61,6 +64,7 @@ impl<'a> Generator<'a> {
                     });
                 }
                 FieldKind::Plain => {
+                    let null = null_of(field.nullable);
                     // A `#[column(decimal(p, s))]` column casts what a projection reads to its scale.
                     let post_read = field.decimal_pq.map(|(precision, scale)| {
                         quote! {
@@ -69,7 +73,18 @@ impl<'a> Generator<'a> {
                             }
                         }
                     });
-                    items.push(column_impl(field, column, post_read));
+                    items.push(quote! {
+                        #[derive(Clone, Copy, Debug)]
+                        pub struct #ident;
+                        impl #p::Column for #ident {
+                            type Model = #model;
+                            type Type = #ty;
+                            type Null = #null;
+                    type Label = Self;
+                            const NAME: &'static str = #column;
+                            #post_read
+                        }
+                    });
                     {
                         let operand = format_ident!("__{}_operand", ident.unraw());
                         let message = format!(
@@ -82,14 +97,14 @@ impl<'a> Generator<'a> {
                             format!("expected `{}` or an expression of that type", type_text(ty));
                         let ordered = format_ident!("__{}_ordered", ident.unraw());
                         let methods = [
-                            ("eq", "Eq", "="),
-                            ("ne", "Ne", "<>"),
-                            ("gt", "Gt", ">"),
-                            ("ge", "Ge", ">="),
-                            ("lt", "Lt", "<"),
-                            ("le", "Le", "<="),
+                            ("eq", "Eq", "=", true),
+                            ("ne", "Ne", "<>", true),
+                            ("gt", "Gt", ">", true),
+                            ("ge", "Ge", ">=", true),
+                            ("lt", "Lt", "<", true),
+                            ("le", "Le", "<=", true),
                         ]
-                        .map(|(name, op, sign)| {
+                        .map(|(name, op, sign, order)| {
                             let method = format_ident!("{}", name);
                             let op = format_ident!("{}", op);
                             let doc = format!("`self {sign} v`; see `Compare::{name}`.");
@@ -97,13 +112,24 @@ impl<'a> Generator<'a> {
                                 // `#[column(normalize = ..)]`: `eq` / `ne` are generated with the
                                 // normalizer (`normalize_cmp`).
                                 quote! {}
-                            } else {
+                            } else if order {
                                 quote! {
                                     #[doc = #doc]
                                     #[allow(clippy::should_implement_trait)]
                                     pub fn #method<V, O, W>(self, __rhs: V) -> #p::Cond<O>
                                     where
                                         V: #ordered<O, W>,
+                                    {
+                                        __rhs.__cond(#p::Cmp::#op)
+                                    }
+                                }
+                            } else {
+                                quote! {
+                                    #[doc = #doc]
+                                    #[allow(clippy::should_implement_trait)]
+                                    pub fn #method<V, O>(self, __rhs: V) -> #p::Cond<O>
+                                    where
+                                        V: #operand<O>,
                                     {
                                         __rhs.__cond(#p::Cmp::#op)
                                     }
@@ -139,11 +165,6 @@ impl<'a> Generator<'a> {
                         });
                     }
                     if is_numeric(ty) {
-                        let null = if field.nullable {
-                            quote!(#p::Nullable)
-                        } else {
-                            quote!(#p::NotNull)
-                        };
                         for (op_trait, method, op) in [
                             (quote!(Add), quote!(add), quote!(Add)),
                             (quote!(Sub), quote!(sub), quote!(Sub)),
@@ -167,15 +188,6 @@ impl<'a> Generator<'a> {
                     }
                 }
                 FieldKind::Morph(morph) => {
-                    let has = format_ident!("__has_{}", ident.unraw());
-                    let record = &morph.record_enum;
-                    // An optional reference loads as `Option<Record>`: NULL, or a
-                    // target that is gone, is `None` (D207).
-                    let value = if field.nullable {
-                        quote!(::core::option::Option<#record>)
-                    } else {
-                        quote!(#record)
-                    };
                     items.push(self.morph_marker(field, morph));
                     // A polymorphic `belongs_to` declares no `inverse_of` (Rails' own
                     // `has_inverse?` is false for it): the marker answers the reflection.
@@ -200,11 +212,27 @@ impl<'a> Generator<'a> {
                         &quote!(T: #p::LoadSet<#model>),
                         &quote!(),
                         &quote!(#p::One),
-                        &value,
+                        &{
+                            let record = &morph.record_enum;
+                            if field.nullable {
+                                // An optional reference loads as `Option<Record>`: NULL, or a
+                                // target that is gone, is `None` (D207).
+                                quote!(::core::option::Option<#record>)
+                            } else {
+                                quote!(#record)
+                            }
+                        },
                     ));
                     {
                         // `.with(field.under::<Target, _>(..))` (D449): the same accessor over
                         // the loaded value that carries what was loaded below the targets.
+                        let has = format_ident!("__has_{}", ident.unraw());
+                        let record = &morph.record_enum;
+                        let value = if field.nullable {
+                            quote!(::core::option::Option<#record>)
+                        } else {
+                            quote!(#record)
+                        };
                         items.push(quote! {
                             impl<N, T> #has<#p::Here> for (#p::MorphWith<#ident, N>, T)
                             where
@@ -235,6 +263,13 @@ impl<'a> Generator<'a> {
                     {
                         // The inverse of an `as =` relation (D1913): the reference seeded from the owner reads
                         // through the same accessor as a loaded one.
+                        let has = format_ident!("__has_{}", ident.unraw());
+                        let record = &morph.record_enum;
+                        let value = if field.nullable {
+                            quote!(::core::option::Option<#record>)
+                        } else {
+                            quote!(#record)
+                        };
                         items.push(quote! {
                             impl<__S, T> #has<#p::Here> for (#p::SeededMorph<#ident, __S>, T)
                             where
@@ -265,25 +300,36 @@ impl<'a> Generator<'a> {
                         });
                     }
                     if !field.nullable {
-                        for (head, item) in [
-                            ("seeded", quote!(#record)),
-                            ("optional", quote!(::core::option::Option<#record>)),
-                        ] {
-                            let head = format_ident!("{}_{}", ident.unraw(), head);
-                            items.push(quote! {
-                                impl<T> #has<#p::Here> for (#head, T)
-                                where
-                                    T: #p::LoadSet<#model>,
-                                {
-                                    type Item = #item;
-                                    fn __get(
-                                        __values: &<Self as #p::LoadSet<#model>>::Values,
-                                    ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
-                                        &__values.0
-                                    }
+                        let has = format_ident!("__has_{}", ident.unraw());
+                        let optional_ident = format_ident!("{}_optional", ident.unraw());
+                        let seeded_ident = format_ident!("{}_seeded", ident.unraw());
+                        let record = &morph.record_enum;
+                        items.push(quote! {
+                            impl<T> #has<#p::Here> for (#seeded_ident, T)
+                            where
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = #record;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
                                 }
-                            });
-                        }
+                            }
+                        });
+                        items.push(quote! {
+                            impl<T> #has<#p::Here> for (#optional_ident, T)
+                            where
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = ::core::option::Option<#record>;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+                        });
                     }
                 }
             }
@@ -387,20 +433,20 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let nullable = field.nullable;
-        let value_ty = if nullable {
-            quote!(::core::option::Option<#record_enum>)
-        } else {
-            quote!(#record_enum)
-        };
+        let seed_value_nullable = field.nullable;
         let morph_to_impls = morph.targets.iter().map(|target| {
             let ty = &target.ty;
             let variant = &target.variant;
-            let value = &value_ty;
-            let mut seeded = quote!(#record_enum::#variant(::core::clone::Clone::clone(__owner)));
-            if nullable {
-                seeded = quote!(::core::option::Option::Some(#seeded));
-            }
+            let value = if seed_value_nullable {
+                quote!(::core::option::Option<#record_enum>)
+            } else {
+                quote!(#record_enum)
+            };
+            let seeded = if seed_value_nullable {
+                quote!(::core::option::Option::Some(#record_enum::#variant(::core::clone::Clone::clone(__owner))))
+            } else {
+                quote!(#record_enum::#variant(::core::clone::Clone::clone(__owner)))
+            };
             quote! {
                 impl #p::MorphTo<#ty> for #ident {
                     const STORED: &'static str = <#ty as #target_trait>::STORED;
@@ -506,61 +552,20 @@ impl<'a> Generator<'a> {
                 }
             })
             .collect();
-        // The arms that read a parent's target out of the loaded `maps` into `out` (required,
-        // optional), and the match over a parent's reference that uses them.
-        let attach_arms = |out: &Ident, maps: &[Ident]| -> (Vec<Tokens>, Vec<Tokens>) {
-            morph
-                .targets
-                .iter()
-                .zip(maps)
-                .map(|(target, map)| {
-                    let variant = &target.variant;
-                    let ty = &target.ty;
-                    let required = quote! {
-                        #key_enum::#variant(__id) => match #map.get(__id) {
-                            ::core::option::Option::Some(__row) => {
-                                #out::#variant(::core::clone::Clone::clone(__row))
-                            }
-                            ::core::option::Option::None => {
-                                return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
-                            }
-                        }
-                    };
-                    let optional = quote! {
-                        #key_enum::#variant(__id) => #map
-                            .get(__id)
-                            .map(|__row| #out::#variant(::core::clone::Clone::clone(__row)))
-                    };
-                    (required, optional)
-                })
-                .unzip()
-        };
-        let parent_match = |(required, optional): &(Vec<Tokens>, Vec<Tokens>)| {
-            if nullable {
-                quote! {
-                    match &__parent.#ident {
-                        ::core::option::Option::Some(__morph) => match __morph { #(#optional,)* },
-                        ::core::option::Option::None => ::core::option::Option::None,
+        let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
+            let variant = &target.variant;
+            let ty = &target.ty;
+            quote! {
+                #key_enum::#variant(__id) => match #map.get(__id) {
+                    ::core::option::Option::Some(__row) => {
+                        #record_enum::#variant(::core::clone::Clone::clone(__row))
+                    }
+                    ::core::option::Option::None => {
+                        return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
                     }
                 }
-            } else {
-                quote! { match &__parent.#ident { #(#required,)* } }
             }
-        };
-        let mark_adopt = |head: &Tokens| {
-            quote! {
-                impl<__Mk> #p::MarkHead<#model, __Mk> for #head  {
-                    type Out = Self;
-                    fn mark_head(self, _mark: &__Mk) -> Self { self }
-                }
-                impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #head  {
-                    type Out = __X;
-                    fn adopt(&self, added: __X) -> __X { added }
-                }
-            }
-        };
-        let arms = attach_arms(record_enum, &maps);
-        let attach_optional = &arms.1;
+        }).collect::<Vec<_>>();
 
         // One `MorphTarget` / `MorphVariant` per target model (D449); a model listed twice
         // answers once.
@@ -590,6 +595,26 @@ impl<'a> Generator<'a> {
         }
 
         let optional_ident = format_ident!("{}_optional", ident.unraw());
+        let attach_optional = morph
+            .targets
+            .iter()
+            .zip(&maps)
+            .map(|(target, map)| {
+                let variant = &target.variant;
+                quote! {
+                    #key_enum::#variant(__id) => #map
+                        .get(__id)
+                        .map(|__row| #record_enum::#variant(::core::clone::Clone::clone(__row)))
+                }
+            })
+            .collect::<Vec<_>>();
+
+        let nullable = field.nullable;
+        let value_ty = if nullable {
+            quote!(::core::option::Option<#record_enum>)
+        } else {
+            quote!(#record_enum)
+        };
         let collect_parent = if nullable {
             quote! {
                 if let ::core::option::Option::Some(__morph) = &__parent.#ident {
@@ -599,7 +624,16 @@ impl<'a> Generator<'a> {
         } else {
             quote! { match &__parent.#ident { #(#collect,)* } }
         };
-        let attach_parent = parent_match(&arms);
+        let attach_parent = if nullable {
+            quote! {
+                match &__parent.#ident {
+                    ::core::option::Option::Some(__morph) => match __morph { #(#attach_optional,)* },
+                    ::core::option::Option::None => ::core::option::Option::None,
+                }
+            }
+        } else {
+            quote! { match &__parent.#ident { #(#attach,)* } }
+        };
         // The conditions on a NULL reference exist for an optional field only.
         let null_conds = nullable.then(|| {
             quote! {
@@ -658,8 +692,6 @@ impl<'a> Generator<'a> {
             }
         };
         let seeded_ident = format_ident!("{}_seeded", ident.unraw());
-        let mark_seeded = mark_adopt(&quote!(#seeded_ident));
-        let mark_optional = mark_adopt(&quote!(#optional_ident));
         let optional_items = if nullable {
             quote!()
         } else {
@@ -678,7 +710,14 @@ impl<'a> Generator<'a> {
                 }
             }
 
-            #mark_seeded
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #seeded_ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #seeded_ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
 
             impl #p::Load<#model> for #seeded_ident {
                 type Value = #record_enum;
@@ -720,7 +759,14 @@ impl<'a> Generator<'a> {
                 type Step<S: #p::ScopeOf> = S;
             }
 
-            #mark_optional
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #optional_ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #optional_ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
 
 
             impl #p::Load<#model> for #optional_ident {
@@ -755,7 +801,6 @@ impl<'a> Generator<'a> {
             }
         };
 
-        let mark_ident = mark_adopt(&quote!(#ident));
         let nested_items = {
             let n = morph.targets.len();
             let nested = format_ident!("{}Nested", key_enum);
@@ -778,7 +823,8 @@ impl<'a> Generator<'a> {
                 .zip(&outputs)
                 .map(|(v, out)| quote!(#v(#out)));
             let units: Vec<Tokens> = (0..n).map(|_| quote!(())).collect();
-            let (builders, marker_builders): (Vec<Tokens>, Vec<Tokens>) = (0..n).map(|i| {
+            let unit_values: Vec<Tokens> = (0..n).map(|_| quote!(())).collect();
+            let builders = (0..n).map(|i| {
                 let ty = tys[i];
                 let method = format_ident!(
                     "on_{}",
@@ -804,7 +850,22 @@ impl<'a> Generator<'a> {
                         }
                     })
                     .collect();
-                let marker_gens: Vec<Tokens> = (0..n)
+                quote! {
+                    /// Also load a relation of the rows that are this target (Rails
+                    /// `preload(field: [{ rel: :nested }, ..])`).
+                    #[must_use]
+                    pub fn #method<__P: #p::Preload<#ty>>(self, __spec: __P) -> #nested<#(#ret_gens),*> {
+                        #nested(#(#fields),*)
+                    }
+                }
+            }).collect::<Vec<_>>();
+            let marker_builders = (0..n).map(|i| {
+                let ty = tys[i];
+                let method = format_ident!(
+                    "on_{}",
+                    snake_case(&morph.targets[i].variant.to_string())
+                );
+                let ret_gens: Vec<Tokens> = (0..n)
                     .map(|j| {
                         if j == i {
                             quote!((<__P as #p::Preload<#ty>>::Spec, ()))
@@ -813,32 +874,22 @@ impl<'a> Generator<'a> {
                         }
                     })
                     .collect();
-                (quote! {
-                    /// Also load a relation of the rows that are this target (Rails
-                    /// `preload(field: [{ rel: :nested }, ..])`).
-                    #[must_use]
-                    pub fn #method<__P: #p::Preload<#ty>>(self, __spec: __P) -> #nested<#(#ret_gens),*> {
-                        #nested(#(#fields),*)
-                    }
-                }, quote! {
+                quote! {
                     /// Preload the reference and, under the rows that are this target, a
                     /// relation of theirs (Rails `preload(field: [{ rel: :nested }])`).
                     #[must_use]
-                    pub fn #method<__P: #p::Preload<#ty>>(self, __spec: __P) -> #nested<#(#marker_gens),*> {
-                        #nested::<#(#units),*>(#(#units),*).#method(__spec)
+                    pub fn #method<__P: #p::Preload<#ty>>(self, __spec: __P) -> #nested<#(#ret_gens),*> {
+                        #nested::<#(#units),*>(#(#unit_values),*).#method(__spec)
                     }
-                })
-            }).unzip();
-            let dones: Vec<Ident> = (0..n).map(|i| format_ident!("__done_{}", i)).collect();
-            // Each target's block shadows `__ids` / `__rows` / `__vals`; wrap in a scope that
-            // yields only the map.
-            let done_scoped: Vec<Tokens> = (0..n).map(|i| {
+                }
+            }).collect::<Vec<_>>();
+            let done_decls: Vec<Tokens> = (0..n).map(|i| {
                 let ty = tys[i];
                 let g = &gens[i];
                 let map = &maps[i];
                 let idx = syn::Index::from(i);
-                let done = &dones[i];
-                quote! { let #done = {
+                let done = format_ident!("__done_{}", i);
+                quote! {
                     let mut __ids = ::std::vec::Vec::new();
                     let mut __rows: ::std::vec::Vec<#ty> = ::std::vec::Vec::new();
                     for (__k, __v) in #map.iter() {
@@ -851,15 +902,65 @@ impl<'a> Generator<'a> {
                         .zip(__rows.into_iter().zip(__vals))
                         .map(|(__k, (__r, __v))| (__k, <#g as #p::LoadSet<#ty>>::wrap(__r, __v)))
                         .collect();
-                    #done
-                }; }
+                }
             }).collect();
+            let nested_attach = morph.targets.iter().enumerate().map(|(i, target)| {
+                let variant = &target.variant;
+                let done = format_ident!("__done_{}", i);
+                let ty = &target.ty;
+                (
+                    quote! {
+                        #key_enum::#variant(__id) => match #done.get(__id) {
+                            ::core::option::Option::Some(__row) => {
+                                #loaded::#variant(::core::clone::Clone::clone(__row))
+                            }
+                            ::core::option::Option::None => {
+                                return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
+                            }
+                        }
+                    },
+                    quote! {
+                        #key_enum::#variant(__id) => #done
+                            .get(__id)
+                            .map(|__row| #loaded::#variant(::core::clone::Clone::clone(__row)))
+                    },
+                )
+            }).collect::<Vec<_>>();
+            let required_arms = nested_attach.iter().map(|(a, _)| a);
+            let optional_arms = nested_attach.iter().map(|(_, b)| b);
             let nested_value = if nullable {
                 quote!(::core::option::Option<#loaded<#(#gens),*>>)
             } else {
                 quote!(#loaded<#(#gens),*>)
             };
-            let nested_attach_parent = parent_match(&attach_arms(&loaded, &dones));
+            let nested_attach_parent = if nullable {
+                quote! {
+                    match &__parent.#ident {
+                        ::core::option::Option::Some(__morph) => match __morph { #(#optional_arms,)* },
+                        ::core::option::Option::None => ::core::option::Option::None,
+                    }
+                }
+            } else {
+                quote! { match &__parent.#ident { #(#required_arms,)* } }
+            };
+            let done_blocks: Vec<Tokens> = done_decls
+                .iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    let _ = i;
+                    quote! { #d }
+                })
+                .collect();
+            // Each target's block shadows `__ids` / `__rows` / `__vals`; wrap in a scope that
+            // yields only the map.
+            let done_scoped: Vec<Tokens> = done_blocks
+                .iter()
+                .enumerate()
+                .map(|(i, block)| {
+                    let done = format_ident!("__done_{}", i);
+                    quote! { let #done = { #block #done }; }
+                })
+                .collect();
             let ser_nested = quote! {
                 impl<#(#gens),*> #p::SerHead<#model> for #nested<#(#gens),*>
                 where
@@ -1089,7 +1190,14 @@ impl<'a> Generator<'a> {
                 }
             }
 
-            #mark_ident
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
 
 
             impl #p::Load<#model> for #ident {

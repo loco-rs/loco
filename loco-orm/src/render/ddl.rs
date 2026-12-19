@@ -240,6 +240,33 @@ fn write_array_float(out: &mut String, v: f64) -> std::fmt::Result {
 
 /// A value written into DDL (defaults, backfills).
 pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    match bind {
+        Bind::Null(_)
+        | Bind::Bool(_)
+        | Bind::I16(_)
+        | Bind::I32(_)
+        | Bind::I64(_)
+        | Bind::F32(_)
+        | Bind::F64(_)
+        | Bind::Decimal(_)
+        | Bind::Numeric(_) => numeric_literal(bind, dialect),
+        Bind::Text(_) | Bind::Bytes(_) | Bind::Uuid(_) | Bind::Json(_) | Bind::Enum(..) => {
+            textual_literal(bind, dialect)
+        }
+        Bind::Timestamp(_) | Bind::NaiveDateTime(_) | Bind::Date(_) | Bind::Time(_) => {
+            temporal_literal(bind, dialect)
+        }
+        Bind::Pg(..) | Bind::Array(..) | Bind::Unencodable(_) | Bind::Held(_) | Bind::Row(_) => {
+            special_literal(bind, dialect)
+        }
+    }
+}
+
+fn misrouted_literal() -> Error {
+    Error::Configuration("a value was routed to the wrong literal renderer".to_owned())
+}
+
+fn numeric_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     let sqlite = dialect == Dialect::Sqlite;
     Ok(match bind {
         Bind::Null(_) => "NULL".to_owned(),
@@ -252,18 +279,32 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::I16(v) => v.to_string(),
         Bind::I32(v) => v.to_string(),
         Bind::I64(v) => v.to_string(),
-        Bind::F32(v) if v.is_finite() => format!("{v:?}"),
-        Bind::F64(v) if v.is_finite() => format!("{v:?}"),
-        // PostgreSQL spells them as quoted words (Rails `quote(Float::NAN)` is `'NaN'`).
-        Bind::F32(_) | Bind::F64(_) if sqlite => {
-            return Err(unsupported("a non-finite float in DDL", dialect));
-        }
-        Bind::F32(v) => non_finite(f64::from(*v)),
-        Bind::F64(v) => non_finite(*v),
+        Bind::F32(_) | Bind::F64(_) => return float_literal(bind, dialect),
         Bind::Decimal(v) if sqlite => text_literal(&v.to_string()),
         Bind::Decimal(v) => v.to_string(),
         // A bare literal on both dialects, as Rails writes a `BigDecimal` or a big integer.
         Bind::Numeric(v) => v.clone(),
+        _ => return Err(misrouted_literal()),
+    })
+}
+
+fn float_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    Ok(match bind {
+        Bind::F32(v) if v.is_finite() => format!("{v:?}"),
+        Bind::F64(v) if v.is_finite() => format!("{v:?}"),
+        // PostgreSQL spells them as quoted words (Rails `quote(Float::NAN)` is `'NaN'`).
+        Bind::F32(_) | Bind::F64(_) if dialect == Dialect::Sqlite => {
+            return Err(unsupported("a non-finite float in DDL", dialect));
+        }
+        Bind::F32(v) => nonfinite_literal(f64::from(*v)),
+        Bind::F64(v) => nonfinite_literal(*v),
+        _ => return Err(misrouted_literal()),
+    })
+}
+
+fn textual_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    let sqlite = dialect == Dialect::Sqlite;
+    Ok(match bind {
         Bind::Text(v) => text_literal(v),
         Bind::Bytes(v) => {
             let mut out = String::from(if sqlite { "X'" } else { "'\\x" });
@@ -277,6 +318,13 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Json(v) => text_literal(&v.to_string()),
         Bind::Enum(_, label) if sqlite => text_literal(label),
         Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
+        _ => return Err(misrouted_literal()),
+    })
+}
+
+fn temporal_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    let sqlite = dialect == Dialect::Sqlite;
+    Ok(match bind {
         Bind::Timestamp(v) if sqlite => text_literal(&quoted_date(&v.naive_utc())),
         Bind::Timestamp(v) => text_literal(&v.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()),
         Bind::NaiveDateTime(v) => text_literal(&quoted_date(v)),
@@ -284,6 +332,13 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         // Rails' SQLite spelling of a `time` (ActiveModel::Type::Time serialises onto 2000-01-01).
         Bind::Time(v) if sqlite => text_literal(&quoted_time(*v)),
         Bind::Time(v) => text_literal(&v.format("%H:%M:%S%.6f").to_string()),
+        _ => return Err(misrouted_literal()),
+    })
+}
+
+fn special_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    let sqlite = dialect == Dialect::Sqlite;
+    Ok(match bind {
         Bind::Pg(kind, _) if sqlite => return Err(unsupported(kind.feature(), dialect)),
         Bind::Pg(kind, held) => format!("{}::{}", text_literal(held.message()), kind.cast()),
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
@@ -295,7 +350,18 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
                 "a row value is not a column default".to_owned(),
             ));
         }
+        _ => return Err(misrouted_literal()),
     })
+}
+
+fn nonfinite_literal(v: f64) -> String {
+    if v.is_nan() {
+        "'NaN'".to_owned()
+    } else if v > 0.0 {
+        "'Infinity'".to_owned()
+    } else {
+        "'-Infinity'".to_owned()
+    }
 }
 
 /// A value in a migration's DDL or backfill: Rails writes it with `quote`, and a boolean is
@@ -1309,9 +1375,9 @@ fn rebuild(
     Ok(out)
 }
 
-/// The statements for one operation, as text.
+/// Renders the table operations.
 #[allow(clippy::too_many_lines)]
-pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+fn render_table_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
     let pg = dialect == Dialect::Postgres;
     Ok(match op {
         DdlOp::CreateTable { def, indexes, cond } => {
@@ -1346,6 +1412,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             }
             out
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the column operations.
+#[allow(clippy::too_many_lines)]
+fn render_column_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::AddColumn {
             table,
             column,
@@ -1391,6 +1466,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 }
             )]
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the default, backfill and comment operations.
+#[allow(clippy::too_many_lines)]
+fn render_default_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::ChangeDefault { table, column, to } => {
             pg_only("change_default without a rebuild", dialect)?;
             vec![match to {
@@ -1452,6 +1536,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 return Err(unsupported("change_column_comment", dialect));
             }
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the index operations.
+#[allow(clippy::too_many_lines)]
+fn render_index_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, index.if_exists)?,
         DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
         DdlOp::RenameIndex { from, to } if pg => vec![format!(
@@ -1474,6 +1567,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 dialect,
             ))
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the foreign key and constraint-name operations.
+#[allow(clippy::too_many_lines)]
+fn render_foreign_key_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::AddForeignKey(fk) => {
             pg_only("add_foreign_key without a rebuild", dialect)?;
             vec![add_foreign_key(fk, dialect)]
@@ -1491,6 +1593,14 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             quote(to)
         )],
         DdlOp::RenameConstraint { .. } => return Err(unsupported("rename_constraint", dialect)),
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the unique, exclusion and check operations.
+#[allow(clippy::too_many_lines)]
+fn render_key_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    Ok(match op {
         DdlOp::AddUnique(u) => {
             pg_only("unique constraints", dialect)?;
             vec![add_unique(u)]
@@ -1523,6 +1633,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 quote(name)
             )]
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the enum operations.
+#[allow(clippy::too_many_lines)]
+fn render_enum_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::CreateEnum { name, values } if pg => {
             let list: Vec<String> = values.iter().map(|v| text_literal(v)).collect();
             // Rails' `create_enum` creates the type only when it is not there (a guarded `DO` block).
@@ -1562,6 +1681,14 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         | DdlOp::AddEnumValue { .. }
         | DdlOp::RenameEnum { .. }
         | DdlOp::RenameEnumValue { .. } => Vec::new(),
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the type and domain operations.
+#[allow(clippy::too_many_lines)]
+fn render_type_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    Ok(match op {
         DdlOp::CreateType { name, fields } => {
             pg_only("create_type", dialect)?;
             let list = fields
@@ -1596,6 +1723,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             pg_only("drop_domain", dialect)?;
             vec![format!("DROP DOMAIN {}", quote_table(name))]
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the views, raw SQL, virtual tables and rebuilds.
+#[allow(clippy::too_many_lines)]
+fn render_raw_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::Bulk { table, ops } => render_bulk(table, ops, dialect)?,
         DdlOp::Rebuild { def, indexes, copy } => rebuild(def, indexes, copy, dialect)?,
 
@@ -1618,6 +1754,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::DropView { name } => vec![format!("DROP VIEW {}", quote(name))],
         DdlOp::Execute(sql) => vec![sql.clone()],
         DdlOp::Data { .. } => Vec::new(),
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the extension and range type operations.
+#[allow(clippy::too_many_lines)]
+fn render_extension_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::CreateRangeType {
             name,
             subtype,
@@ -1661,6 +1806,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         )],
         DdlOp::EnableExtension { .. } => return Err(unsupported("enable_extension", dialect)),
         DdlOp::DisableExtension { .. } => return Err(unsupported("disable_extension", dialect)),
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the schema operations.
+#[allow(clippy::too_many_lines)]
+fn render_schema_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::CreateSchema {
             name,
             if_not_exists,
@@ -1690,17 +1844,71 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),
         DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
         DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
+        _ => return Err(misrouted_op()),
     })
 }
 
-pub(crate) fn non_finite(v: f64) -> String {
-    if v.is_nan() {
-        "'NaN'".to_owned()
-    } else if v > 0.0 {
-        "'Infinity'".to_owned()
-    } else {
-        "'-Infinity'".to_owned()
+/// The statements for one operation, as text.
+pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    match op {
+        DdlOp::CreateTable { .. }
+        | DdlOp::DropTable { .. }
+        | DdlOp::DropTableCascade { .. }
+        | DdlOp::CreateTableAs { .. }
+        | DdlOp::RenameTable { .. } => render_table_op(op, dialect),
+        DdlOp::AddColumn { .. }
+        | DdlOp::RemoveColumn { .. }
+        | DdlOp::RenameColumn { .. }
+        | DdlOp::ChangeColumn { .. }
+        | DdlOp::ChangeNull { .. } => render_column_op(op, dialect),
+        DdlOp::ChangeDefault { .. }
+        | DdlOp::Backfill { .. }
+        | DdlOp::SetTableComment { .. }
+        | DdlOp::SetColumnComment { .. } => render_default_op(op, dialect),
+        DdlOp::AddIndex(_)
+        | DdlOp::RemoveIndex(_)
+        | DdlOp::RenameIndex { .. }
+        | DdlOp::RenameIndexTo { .. } => render_index_op(op, dialect),
+        DdlOp::AddForeignKey(_)
+        | DdlOp::RemoveForeignKey(_)
+        | DdlOp::ValidateForeignKey(_)
+        | DdlOp::ValidateConstraint { .. }
+        | DdlOp::RenameConstraint { .. } => render_foreign_key_op(op, dialect),
+        DdlOp::AddUnique(_)
+        | DdlOp::RemoveUnique(_)
+        | DdlOp::AddExclusion(_)
+        | DdlOp::RemoveExclusion(_)
+        | DdlOp::AddCheck { .. }
+        | DdlOp::RemoveCheck { .. }
+        | DdlOp::ValidateCheck { .. } => render_key_op(op, dialect),
+        DdlOp::CreateEnum { .. }
+        | DdlOp::DropEnum { .. }
+        | DdlOp::AddEnumValue { .. }
+        | DdlOp::RenameEnum { .. }
+        | DdlOp::RenameEnumValue { .. } => render_enum_op(op, dialect),
+        DdlOp::CreateType { .. }
+        | DdlOp::DropType { .. }
+        | DdlOp::CreateDomain { .. }
+        | DdlOp::DropDomain { .. } => render_type_op(op, dialect),
+        DdlOp::CreateView { .. }
+        | DdlOp::DropView { .. }
+        | DdlOp::Execute(_)
+        | DdlOp::Data { .. }
+        | DdlOp::CreateVirtualTable { .. }
+        | DdlOp::DropVirtualTable { .. }
+        | DdlOp::Rebuild { .. }
+        | DdlOp::Bulk { .. } => render_raw_op(op, dialect),
+        DdlOp::EnableExtension { .. }
+        | DdlOp::DisableExtension { .. }
+        | DdlOp::CreateRangeType { .. } => render_extension_op(op, dialect),
+        DdlOp::CreateSchema { .. } | DdlOp::DropSchema { .. } | DdlOp::RenameSchema { .. } => {
+            render_schema_op(op, dialect)
+        }
     }
+}
+
+fn misrouted_op() -> Error {
+    Error::Configuration("an operation was routed to the wrong renderer".to_owned())
 }
 
 #[cfg(test)]
@@ -1748,6 +1956,7 @@ mod tests {
         TableDef {
             name: "posts".to_owned(),
             columns: vec![id, ColumnDef::new("user_id", ColType::BigInt)],
+            primary_key: Vec::new(),
             foreign_keys: vec![fk(fk_name)],
             checks: vec![CheckDef {
                 validate: true,
@@ -1756,7 +1965,9 @@ mod tests {
                 if_exists: false,
                 undo: false,
             }],
-            ..Default::default()
+            temporary: false,
+            unlogged: false,
+            options: None,
         }
     }
 
@@ -1768,7 +1979,11 @@ mod tests {
                 ColumnDef::new("tag", ColType::Text),
             ],
             primary_key: vec!["post_id".to_owned(), "tag".to_owned()],
-            ..Default::default()
+            foreign_keys: Vec::new(),
+            checks: Vec::new(),
+            temporary: false,
+            unlogged: false,
+            options: None,
         }
     }
 
@@ -1783,7 +1998,11 @@ mod tests {
             ..Default::default()
         };
         let ops = [
-            create(posts("posts_user_fk")),
+            DdlOp::CreateTable {
+                def: posts("posts_user_fk"),
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
             DdlOp::CreateTable {
                 def: tags(),
                 indexes: vec![index.clone()],
@@ -1829,7 +2048,11 @@ mod tests {
     #[test]
     fn foreign_key_name_with_a_quote_is_a_capability_check() {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let op = create(posts("bad\"name"));
+            let op = DdlOp::CreateTable {
+                def: posts("bad\"name"),
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            };
             assert!(matches!(
                 render(&op, dialect),
                 Err(Error::Unsupported { .. })
@@ -1842,7 +2065,11 @@ mod tests {
     /// the catalog keeps them, and removing one on SQLite is a rebuild (§10.6).
     #[test]
     fn sqlite_inline_foreign_key_keeps_its_name() {
-        let op = create(posts("posts_user_fk"));
+        let op = DdlOp::CreateTable {
+            def: posts("posts_user_fk"),
+            indexes: Vec::new(),
+            cond: Presence::default(),
+        };
         let sqlite = render(&op, Dialect::Sqlite).unwrap_or_default().join(";");
         let pg = render(&op, Dialect::Postgres).unwrap_or_default().join(";");
         assert!(
@@ -1871,15 +2098,12 @@ mod tests {
         TableDef {
             name: name.to_owned(),
             columns,
-            ..Default::default()
-        }
-    }
-
-    fn create(def: TableDef) -> DdlOp {
-        DdlOp::CreateTable {
-            def,
-            indexes: Vec::new(),
-            cond: Presence::default(),
+            primary_key: Vec::new(),
+            foreign_keys: Vec::new(),
+            checks: Vec::new(),
+            temporary: false,
+            unlogged: false,
+            options: None,
         }
     }
 
@@ -1909,7 +2133,11 @@ mod tests {
             "it's".to_owned(),
         )));
         pin_each(
-            &create(table_def("sch.t", vec![weird, full, quoted])),
+            &DdlOp::CreateTable {
+                def: table_def("sch.t", vec![weird, full, quoted]),
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
             r#"CREATE TABLE "sch"."t" ("we""ird" text DEFAULT (lower('X')) NOT NULL, "full" text GENERATED ALWAYS AS (a || b) STORED, "n" text DEFAULT 'it''s' NOT NULL)"#,
             r#"CREATE TABLE "sch"."t" ( "we""ird" text DEFAULT (lower('X')) NOT NULL, "full" text GENERATED ALWAYS AS (a || b) STORED, "n" text DEFAULT 'it''s' NOT NULL )"#,
         );
@@ -1921,7 +2149,11 @@ mod tests {
     fn dotted_table_names_split_on_the_first_dot() {
         let t = || "a.b.c".to_owned();
         pin_each(
-            &create(table_def("a.b.c", vec![col("x")])),
+            &DdlOp::CreateTable {
+                def: table_def("a.b.c", vec![col("x")]),
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
             r#"CREATE TABLE "a"."b.c" ("x" text NOT NULL)"#,
             r#"CREATE TABLE "a"."b.c" ( "x" text NOT NULL )"#,
         );
@@ -1993,7 +2225,11 @@ mod tests {
         f.ref_table = "s.r".to_owned();
         let mut t = posts("x");
         t.foreign_keys = vec![f];
-        let op = create(t);
+        let op = DdlOp::CreateTable {
+            def: t,
+            indexes: Vec::new(),
+            cond: Presence::default(),
+        };
         assert!(show(&op, Dialect::Sqlite).contains(
             "FOREIGN KEY (\"user_id\")\n  REFERENCES \"r\" (\"id\")\n ON DELETE CASCADE"
         ));
@@ -2066,15 +2302,12 @@ mod golden {
         TableDef {
             name: s(name),
             columns,
-            ..Default::default()
-        }
-    }
-
-    fn create(def: TableDef) -> DdlOp {
-        DdlOp::CreateTable {
-            def,
-            indexes: Vec::new(),
-            cond: Presence::default(),
+            primary_key: Vec::new(),
+            foreign_keys: Vec::new(),
+            checks: Vec::new(),
+            temporary: false,
+            unlogged: false,
+            options: None,
         }
     }
 
@@ -2339,7 +2572,11 @@ mod golden {
         ];
         for column in &all {
             let t = table("cols", vec![column.clone()]);
-            let op = create(t);
+            let op = DdlOp::CreateTable {
+                def: t,
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            };
             one(out, &format!("column {}", column.name), &op);
             let op = DdlOp::AddColumn {
                 table: s("cols"),
@@ -2357,10 +2594,26 @@ mod golden {
                 col("d", ColType::String(Some(5))),
             ],
         );
-        one(out, "long_table", &create(t));
+        one(
+            out,
+            "long_table",
+            &DdlOp::CreateTable {
+                def: t,
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
+        );
         let mut nopk = col("v", ColType::Integer);
         nopk.identity = true;
-        one(out, "identity_not_key", &create(table("t", vec![nopk])));
+        one(
+            out,
+            "identity_not_key",
+            &DdlOp::CreateTable {
+                def: table("t", vec![nopk]),
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
+        );
         let mut id = col("id", ColType::BigInt);
         id.identity = true;
         id.primary_key = true;

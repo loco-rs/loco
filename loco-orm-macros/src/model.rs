@@ -31,7 +31,6 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
     item.attrs = kept;
-    let target_aliases = alias_relative_targets(&item.ident, &mut relations)?;
 
     let Fields::Named(named) = &mut item.fields else {
         return Err(Error::new(
@@ -319,68 +318,7 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
         #[derive(::core::clone::Clone, #derive_debug ::core::cmp::PartialEq)]
         #item
-        #target_aliases
         #generated
-    })
-}
-
-/// A relation target written relative to this module (`super::authors::Author`) is named
-/// through a private alias module, so the path resolves the same inside the generated module
-/// as it does here. The alias keeps the target's own last name (`__post_targets::Author`).
-fn alias_relative_targets(model: &syn::Ident, relations: &mut [RelationDecl]) -> Result<Tokens> {
-    let module = format_ident!("__{}_targets", snake_case(&model.to_string()));
-    let mut aliases: Vec<(syn::Ident, Type)> = Vec::new();
-    for relation in relations.iter_mut() {
-        let Type::Path(target) = &relation.target else {
-            continue;
-        };
-        let Some(first) = target.path.segments.first() else {
-            continue;
-        };
-        if target.qself.is_some()
-            || target.path.leading_colon.is_some()
-            || !(first.ident == "super" || first.ident == "self")
-        {
-            continue;
-        }
-        let Some(last) = target.path.segments.last() else {
-            continue;
-        };
-        let name = last.ident.clone();
-        // One level deeper: `super::x` is `super::super::x`, `self::x` is `super::x`.
-        let mut deeper = target.clone();
-        if first.ident == "self" {
-            deeper.path.segments[0].ident = format_ident!("super");
-        } else {
-            deeper.path.segments.insert(0, syn::parse_quote!(super));
-        }
-        let deeper = Type::Path(deeper);
-        match aliases.iter().find(|(n, _)| *n == name) {
-            Some((_, earlier)) if earlier != &deeper => {
-                return Err(Error::new(
-                    relation.target.span(),
-                    format!(
-                        "two relation targets named `{name}` by relative paths; bring one in with `use`"
-                    ),
-                ));
-            }
-            Some(_) => {}
-            None => aliases.push((name.clone(), deeper)),
-        }
-        relation.target = syn::parse_quote!(#module::#name);
-    }
-    if aliases.is_empty() {
-        return Ok(quote!());
-    }
-    let items = aliases
-        .iter()
-        .map(|(name, ty)| quote!(pub(super) type #name = #ty;));
-    Ok(quote! {
-        #[doc(hidden)]
-        #[allow(non_snake_case, dead_code)]
-        mod #module {
-            #(#items)*
-        }
     })
 }
 

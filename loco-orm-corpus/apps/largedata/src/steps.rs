@@ -52,12 +52,12 @@ fn ids(rows: &[Doc]) -> Vec<i64> {
     rows.iter().map(|d| d.id.into_inner()).collect()
 }
 
-async fn put(_db: &Db, title: &str, body: String, data: Option<Vec<u8>>) -> Doc {
+async fn put(db: &Db, title: &str, body: String, data: Option<Vec<u8>>) -> Doc {
     Doc::new()
         .set(Doc::title, title)
         .set(Doc::body, body)
         .set(Doc::data, data)
-        .create()
+        .create(db)
         .await
         .unwrap()
 }
@@ -68,7 +68,7 @@ async fn d01(db: &Db) -> Value {
     for n in [0usize, 1, 255, 65_535, 65_536, 1_000_000] {
         let text = text_of(n);
         let doc = put(db, &format!("text {n}"), text.clone(), None).await;
-        let back = Doc::find(doc.id).await.unwrap();
+        let back = Doc::find(doc.id, db).await.unwrap();
         out.push(json!({"n": n, "same": back.body == text, "digest": text_digest(&back.body)}));
     }
     json!(out)
@@ -87,16 +87,16 @@ async fn d02(db: &Db) -> Value {
     let mut out = Vec::new();
     for (name, bytes) in cases {
         let doc = put(db, name, String::new(), Some(bytes.clone())).await;
-        let back = Doc::find(doc.id).await.unwrap();
+        let back = Doc::find(doc.id, db).await.unwrap();
         let same = back.data.as_deref() == Some(&bytes[..]);
         let found = Doc::filter(Doc::data.eq(bytes.clone()))
-            .count()
+            .count(db)
             .await
             .unwrap();
         out.push(json!({"case": name, "same": same, "digest": blob_digest(back.data.as_deref().unwrap_or(&[])), "found": found}));
     }
     let null = put(db, "null", String::new(), None).await;
-    json!({"cases": out, "null_is_none": Doc::find(null.id).await.unwrap().data.is_none()})
+    json!({"cases": out, "null_is_none": Doc::find(null.id, db).await.unwrap().data.is_none()})
 }
 
 /// D03 a very long string in `where`: equality, LIKE with the needle last, and a miss.
@@ -106,42 +106,42 @@ async fn d03(db: &Db) -> Value {
     doc_text.push_str("NEEDLE-xyz");
     let doc = put(db, "long", doc_text.clone(), None).await;
     let eq = Doc::filter(Doc::body.eq(doc_text.clone()))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let eq_miss = Doc::filter(Doc::body.eq(long.clone()))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let contains =
         Doc::filter(Doc::body.like(LikePattern::new("%NEEDLE-xyz".to_string()).escape('\\')))
-            .count()
+            .count(db)
             .await
             .unwrap();
     let starts =
         Doc::filter(Doc::body.like(LikePattern::new(format!("{}%", &long[..40])).escape('\\')))
-            .count()
+            .count(db)
             .await
             .unwrap();
     let len = Doc::filter(Doc::id.eq(doc.id))
         .select(loco_orm::sql::length(Doc::body))
-        .first()
+        .first(db)
         .await
         .unwrap();
     json!({"eq": eq, "eq_miss": eq_miss, "like_end": contains, "like_start": starts, "length": len})
 }
 
 /// D04 unicode in `where`, LIKE and `length`: emoji, combining marks, CJK, a zero-width space.
-async fn d04(_db: &Db) -> Value {
+async fn d04(db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in [
         "😀", "e\u{301}", "é", "日本", "ÄÖÜ", "ß", "\u{200b}", "🇵🇹", "zèbre",
     ] {
-        let eq = Doc::filter(Doc::title.eq(needle)).all().await.unwrap();
+        let eq = Doc::filter(Doc::title.eq(needle)).all(db).await.unwrap();
         let like =
             Doc::filter(Doc::title.like(LikePattern::new(format!("%{needle}%")).escape('\\')))
                 .order(Doc::id)
-                .all()
+                .all(db)
                 .await
                 .unwrap();
         out.push(json!({"needle": needle, "eq": ids(&eq), "like": ids(&like)}));
@@ -150,26 +150,26 @@ async fn d04(_db: &Db) -> Value {
         .filter(Doc::id.le(Id::new(14)))
         .order(Doc::id)
         .select((Doc::id, loco_orm::sql::length(Doc::title)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"needles": out, "lengths": lengths.iter().map(|(i, n)| json!([i.into_inner(), n])).collect::<Vec<_>>()})
 }
 
 /// D05 ordering of mixed-script titles: the adapter's default collation and a lowercased key.
-async fn d05(_db: &Db) -> Value {
+async fn d05(db: &Db) -> Value {
     let default = Doc::query()
         .filter(Doc::id.le(Id::new(14)))
         .order(Doc::title)
         .order(Doc::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let lower = Doc::query()
         .filter(Doc::id.le(Id::new(14)))
         .order(loco_orm::sql::lower(Doc::title))
         .order(Doc::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"default": ids(&default), "lower": ids(&lower)})
@@ -177,13 +177,13 @@ async fn d05(_db: &Db) -> Value {
 
 /// D06 `like` on a pattern that differs from the stored text only in ASCII case: Rails'
 /// `matches(pattern, nil, true)` (case-sensitive: `GLOB` on SQLite, `LIKE` on PostgreSQL), D49.
-async fn d06(_db: &Db) -> Value {
+async fn d06(db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe"] {
         let hits =
             Doc::filter(Doc::title.like(LikePattern::new(format!("%{needle}%")).escape('\\')))
                 .order(Doc::id)
-                .all()
+                .all(db)
                 .await
                 .unwrap();
         out.push(json!({"needle": needle, "like": ids(&hits)}));
@@ -192,7 +192,7 @@ async fn d06(_db: &Db) -> Value {
 }
 
 /// D07 the case-insensitive match (Rails `matches`: `ILIKE` on PostgreSQL, `LIKE` on SQLite).
-async fn d07(_db: &Db) -> Value {
+async fn d07(db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in [
         "alpha", "ALPHA", "lPh", "STRASSE", "straSSe", "é", "É", "ä", "Ä",
@@ -200,7 +200,7 @@ async fn d07(_db: &Db) -> Value {
         let hits =
             Doc::filter(Doc::title.ilike(LikePattern::new(format!("%{needle}%")).escape('\\')))
                 .order(Doc::id)
-                .all()
+                .all(db)
                 .await
                 .unwrap();
         out.push(json!({"needle": needle, "ilike": ids(&hits)}));
@@ -221,7 +221,7 @@ async fn d08(db: &Db) -> Value {
             "SELECT id FROM docs WHERE title LIKE {marker} ORDER BY id"
         ))
         .bind(format!("%{needle}%"))
-        .all()
+        .all(db)
         .await
         .unwrap();
         out.push(json!({"needle": needle, "like": rows.iter().map(|r| r.0).collect::<Vec<_>>()}));

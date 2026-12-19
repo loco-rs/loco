@@ -44,28 +44,6 @@ Mark tests `#[serial]` (from the `serial_test` crate) whenever they share app-le
 
 If your test needs a real, freshly created database (registering a user, then reading it back), use `request_with_create_db` instead — see [DB model tests](/docs/how-to/model-tests) for the full story on DB-backed tests and cleanup.
 
-An app generated with a database already has its own pair in `tests/support/mod.rs`: `crate::support::request(|request, ctx| ..)` and `crate::support::boot_test()`. They boot the app on a SQLite file of its own per test binary (or, with `ORM_PG_URL`, a PostgreSQL database made for the test and dropped after it), and the generated tests use them. `tests/requests/prepare_data.rs` has `init_user_login` (register, verify and log in a user, returning its token) and `auth_header(token)` for calling routes that need a JWT:
-
-```rust
-use super::prepare_data::{auth_header, init_user_login};
-
-#[tokio::test]
-#[serial]
-async fn can_create_a_post() {
-    crate::support::request(|request, ctx| async move {
-        let user = init_user_login(&request, &ctx).await;
-        let (key, value) = auth_header(&user.token);
-        let res = request
-            .post("/api/posts")
-            .add_header(key, value)
-            .json(&serde_json::json!({ "title": "Hello", "content": "World" }))
-            .await;
-        assert_eq!(res.status_code(), 201);
-    })
-    .await;
-}
-```
-
 ## 3. Assert on the response
 
 `request`/`response` come straight from axum-test — the common assertions:

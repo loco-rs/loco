@@ -35,11 +35,11 @@ fn ts(t: &Timestamp) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
 }
 
-async fn job_counts(_db: &Db) -> Value {
+async fn job_counts(db: &Db) -> Value {
     let rows: Vec<(Id<Job>, i32)> = Job::query()
         .order(Job::id)
         .select((Job::id, Job::applications_count))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -50,19 +50,22 @@ async fn job_counts(_db: &Db) -> Value {
 }
 
 /// recruiting.01 habtm_attach_detach: skills of a candidate, then who has a skill.
-async fn r01(_db: &Db) -> Value {
-    let cy = Candidate::find(3).await.unwrap();
-    let sql = Skill::find(2).await.unwrap();
-    let python = Skill::find(4).await.unwrap();
-    let figma = Skill::find(3).await.unwrap();
-    cy.assoc(Candidate::skills).push(&sql).await.unwrap();
-    cy.assoc(Candidate::skills).push(&python).await.unwrap();
-    cy.assoc(Candidate::skills).delete(&figma).await.unwrap();
+async fn r01(db: &Db) -> Value {
+    let cy = Candidate::find(3, db).await.unwrap();
+    let sql = Skill::find(2, db).await.unwrap();
+    let python = Skill::find(4, db).await.unwrap();
+    let figma = Skill::find(3, db).await.unwrap();
+    cy.assoc(Candidate::skills).push(&sql, db).await.unwrap();
+    cy.assoc(Candidate::skills).push(&python, db).await.unwrap();
+    cy.assoc(Candidate::skills)
+        .delete(&figma, db)
+        .await
+        .unwrap();
     let mine: Vec<String> = cy
         .related(Candidate::skills)
         .order(Skill::name)
         .select(Skill::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let with_sql: Vec<String> = Candidate::query()
@@ -70,7 +73,7 @@ async fn r01(_db: &Db) -> Value {
         .filter(Skill::name.eq("sql"))
         .order(Candidate::name)
         .select(Candidate::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let per_skill: Vec<(String, i64)> = Skill::query()
@@ -78,7 +81,7 @@ async fn r01(_db: &Db) -> Value {
         .order(Skill::name)
         .group(Skill::name)
         .select((Skill::name, count_of(Candidate::id)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"cy": mine, "with_sql": with_sql,
@@ -92,27 +95,27 @@ async fn r02(db: &Db) -> Value {
         .set(Application::job_id, Id::from(3))
         .set(Application::status, "open")
         .set(Application::applied_at, now())
-        .create()
+        .create(db)
         .await
         .unwrap();
     let after_create = job_counts(db).await;
-    Application::find(14)
+    Application::find(14, db)
         .await
         .unwrap()
-        .destroy()
+        .destroy(db)
         .await
         .unwrap();
     let after_delete = job_counts(db).await;
     Job::filter(Job::id.eq(Id::from(1)))
         .change()
         .set(Job::applications_count, 99)
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let corrupt = job_counts(db).await;
     Job::counters([Id::from(1)])
         .reset(Job::applications)
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"new_id": a.id.into_inner(), "create": after_create, "delete": after_delete,
@@ -120,7 +123,7 @@ async fn r02(db: &Db) -> Value {
 }
 
 /// recruiting.03 window_rank: rating rank inside each job.
-async fn r03(_db: &Db) -> Value {
+async fn r03(db: &Db) -> Value {
     type Row = (Id<Job>, Id<Candidate>, Option<i32>, i64);
     let rows: Vec<Row> = Application::query()
         .filter(Application::rating.is_not_null())
@@ -135,7 +138,7 @@ async fn r03(_db: &Db) -> Value {
             ),
         ))
         .order((Application::job_id, Application::id))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -146,14 +149,14 @@ async fn r03(_db: &Db) -> Value {
 }
 
 /// recruiting.04 group_having: jobs with at least two rated applications, with counts and total.
-async fn r04(_db: &Db) -> Value {
+async fn r04(db: &Db) -> Value {
     let rows: Vec<(Id<Job>, i64, Option<i64>)> = Application::query()
         .filter(Application::rating.is_not_null())
         .order(Application::job_id)
         .group(Application::job_id)
         .having(count().ge(2))
         .select((Application::job_id, count(), sum(Application::rating)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -164,7 +167,7 @@ async fn r04(_db: &Db) -> Value {
 }
 
 /// recruiting.05 find_or_create_by: an existing email is found, a new one is created.
-async fn r05(_db: &Db) -> Value {
+async fn r05(db: &Db) -> Value {
     let (ada, made_ada): (Candidate, bool) = Candidate::query()
         .find_or_create_by(
             Candidate::email.eq("ada@x.io"),
@@ -172,6 +175,7 @@ async fn r05(_db: &Db) -> Value {
                 .set(Candidate::name, "Ada Dup")
                 .set(Candidate::email, "ada@x.io")
                 .set(Candidate::stage, "applied"),
+            db,
         )
         .await
         .unwrap();
@@ -182,22 +186,23 @@ async fn r05(_db: &Db) -> Value {
                 .set(Candidate::name, "Zed")
                 .set(Candidate::email, "zed@x.io")
                 .set(Candidate::stage, "applied"),
+            db,
         )
         .await
         .unwrap();
-    let total = Candidate::query().count().await.unwrap();
+    let total = Candidate::query().count(db).await.unwrap();
     json!({"ada": [ada.id.into_inner(), ada.name, made_ada],
            "zed": [zed.id.into_inner(), zed.name, made_zed, zed.stage, ts(&zed.created_at)], "total": total})
 }
 
 /// recruiting.06 through_distinct: candidates of a job through applications, and jobs that hired someone.
-async fn r06(_db: &Db) -> Value {
-    let job = Job::find(1).await.unwrap();
+async fn r06(db: &Db) -> Value {
+    let job = Job::find(1, db).await.unwrap();
     let names: Vec<String> = job
         .related(Job::candidates)
         .order(Candidate::name)
         .select(Candidate::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let hired: Vec<String> = Job::query()
@@ -206,38 +211,38 @@ async fn r06(_db: &Db) -> Value {
         .distinct()
         .order(Job::title)
         .select(Job::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let multi: i64 = Candidate::query()
         .joins(Candidate::applications)
         .distinct()
         .select(Candidate::id)
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"job1": names, "hired_jobs": hired, "applicants": multi})
 }
 
 /// recruiting.07 nulls_last: candidates by score descending with unscored last, then ascending nulls first.
-async fn r07(_db: &Db) -> Value {
+async fn r07(db: &Db) -> Value {
     let desc: Vec<String> = Candidate::query()
         .order((Candidate::score.desc().nulls_last(), Candidate::name))
         .select(Candidate::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let asc: Vec<String> = Candidate::query()
         .order((Candidate::score.asc().nulls_first(), Candidate::name))
         .select(Candidate::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"desc": desc, "asc": asc})
 }
 
 /// recruiting.08 upsert: update an existing email in place, insert a new one.
-async fn r08(_db: &Db) -> Value {
+async fn r08(db: &Db) -> Value {
     let t = now();
     Candidate::upsert(
         Candidate::new()
@@ -250,7 +255,7 @@ async fn r08(_db: &Db) -> Value {
     )
     .on_conflict(Candidate::email)
     .update_all_columns()
-    .run()
+    .run(db)
     .await
     .unwrap();
     Candidate::upsert(
@@ -263,10 +268,14 @@ async fn r08(_db: &Db) -> Value {
     )
     .on_conflict(Candidate::email)
     .update_all_columns()
-    .run()
+    .run(db)
     .await
     .unwrap();
-    let rows: Vec<Candidate> = Candidate::query().order(Candidate::id).all().await.unwrap();
+    let rows: Vec<Candidate> = Candidate::query()
+        .order(Candidate::id)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.iter()
             .map(|c| {
@@ -283,7 +292,7 @@ async fn r08(_db: &Db) -> Value {
 }
 
 /// recruiting.09 subquery_bulk_update: promote candidates with a 9+ rating who are still in progress.
-async fn r09(_db: &Db) -> Value {
+async fn r09(db: &Db) -> Value {
     let strong = Application::filter(Application::rating.ge(9)).select(Application::candidate_id);
     let n = Candidate::filter(
         Candidate::stage.in_list(["applied", "screening", "interview"])
@@ -291,32 +300,36 @@ async fn r09(_db: &Db) -> Value {
     )
     .change()
     .set(Candidate::stage, "offer")
-    .update_all()
+    .update_all(db)
     .await
     .unwrap();
-    let rows: Vec<Candidate> = Candidate::query().order(Candidate::id).all().await.unwrap();
+    let rows: Vec<Candidate> = Candidate::query()
+        .order(Candidate::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({"updated": n,
            "rows": rows.iter().map(|c| json!([c.name, c.stage, ts(&c.updated_at)])).collect::<Vec<_>>()})
 }
 
 /// recruiting.10 interview_totals: points per candidate through the application, and who has none.
-async fn r10(_db: &Db) -> Value {
+async fn r10(db: &Db) -> Value {
     let rows: Vec<(Id<Candidate>, Option<i64>, i64)> = Interview::query()
         .joins(Interview::application)
         .order(Application::candidate_id)
         .group(Application::candidate_id)
         .select((Application::candidate_id, sum(Interview::points), count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let none: Vec<String> = Candidate::filter(!Candidate::applications.exists())
         .order(Candidate::name)
         .select(Candidate::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let any = Application::filter(Application::id.eq(Id::from(1)))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
     json!({"totals": rows.iter().map(|(c, s, n)| json!([c.into_inner(), s, n])).collect::<Vec<_>>(),

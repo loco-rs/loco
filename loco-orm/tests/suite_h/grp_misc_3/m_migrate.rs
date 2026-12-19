@@ -781,26 +781,3 @@ async fn guide_index_example_round_trips() {
         .await;
     }
 }
-
-// ---------------------------------------------------------------------------
-// Inferred foreign-key columns singularize like Rails (`status` is `status_id`, not `statu_id`).
-
-#[test]
-fn inferred_foreign_key_columns_use_the_shared_inflector() {
-    let ops = recorded(|s| {
-        for table in ["status", "analysis", "mice", "people"] {
-            s.add_foreign_key("things", table);
-        }
-    });
-    let columns: Vec<String> = ops
-        .iter()
-        .map(|op| match op {
-            RecordedOp::AddForeignKey(fk) => fk.columns.join(","),
-            other => panic!("{other:?}"),
-        })
-        .collect();
-    assert_eq!(
-        columns,
-        ["status_id", "analysis_id", "mouse_id", "person_id"]
-    );
-}

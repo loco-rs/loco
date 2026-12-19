@@ -34,7 +34,7 @@ static VERBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static HOOK: Once = Once::new();
 
 /// The value of `f` and the verbs of the statements it sent (SELECT, INSERT, UPDATE, DELETE), in order.
-async fn logged<T>(db: &Db, f: impl IntoFuture<Output = T>) -> (T, Vec<String>) {
+async fn logged<T>(db: &Db, f: impl Future<Output = T>) -> (T, Vec<String>) {
     HOOK.call_once(|| {
         db.on_statement(|event| {
             let verb = event
@@ -76,8 +76,8 @@ fn pair(v: Value, verbs: Vec<String>) -> Value {
     json!([v, verbs])
 }
 
-async fn find(_db: &Db, id: i64) -> Account {
-    Account::find(Id::new(id)).await.unwrap()
+async fn find(db: &Db, id: i64) -> Account {
+    Account::find(Id::new(id), db).await.unwrap()
 }
 
 /// The attributes of a record without the timestamps: Rails `attributes.except("created_at", "updated_at")`.
@@ -119,9 +119,9 @@ async fn a01(db: &Db) -> Value {
         true,
         true
     ]);
-    let (saved, v) = logged(db, shape.create()).await;
+    let (saved, v) = logged(db, shape.create(db)).await;
     let a = saved.unwrap();
-    json!({"before": before, "saved": pair(json!(true), v), "after": acct(&a), "count": Account::query().count().await.unwrap()})
+    json!({"before": before, "saved": pair(json!(true), v), "after": acct(&a), "count": Account::query().count(db).await.unwrap()})
 }
 
 /// A column's change as Rails prints it: `[was, now]`, or nil.
@@ -173,7 +173,7 @@ async fn a02(db: &Db) -> Value {
         let r = find(db, 1).await;
         json!([r.name, r.age, r.bio])
     };
-    let (saved, v) = logged(db, c.update_saved()).await;
+    let (saved, v) = logged(db, c.update_saved(db)).await;
     let saved = saved.unwrap();
     let mut keys: Vec<&str> = saved
         .saved_changes()
@@ -194,7 +194,7 @@ async fn a03(db: &Db) -> Value {
         .set(Account::age, Some(28))
         .set(Account::bio, Some(String::new()));
     let (is, ch) = (c.has_changes_to_save(), changes!(c));
-    let (r, v) = logged(db, c.update()).await;
+    let (r, v) = logged(db, c.update(db)).await;
     let noop = json!({"changed": is, "changes": ch, "save": pair(json!(true), v), "row": acct(&r.unwrap())});
     let row = find(db, 2).await;
     let c = row
@@ -202,7 +202,7 @@ async fn a03(db: &Db) -> Value {
         .set(Account::nickname, Some("bo".to_owned()))
         .set(Account::nickname, None);
     let is = c.has_changes_to_save();
-    let (r, v) = logged(db, c.update()).await;
+    let (r, v) = logged(db, c.update(db)).await;
     r.unwrap();
     json!({"noop": noop, "back": {"changed": is, "save": pair(json!(true), v)}})
 }
@@ -224,9 +224,9 @@ async fn a04(db: &Db) -> Value {
     let mut names: Vec<&str> = c.changed().iter().map(|c| c.name()).collect();
     names.sort_unstable();
     let pending = json!({"changed": names, "changes": changes!(c)});
-    let (r, v) = logged(db, c.update()).await;
+    let (r, v) = logged(db, c.update(db)).await;
     let row = r.unwrap();
-    let (r2, v2) = logged(db, row.change().update()).await;
+    let (r2, v2) = logged(db, row.change().update(db)).await;
     r2.unwrap();
     json!({"reads": reads, "pending": pending, "saved": pair(json!(true), v), "row": acct(&row), "second": pair(json!(true), v2)})
 }
@@ -239,12 +239,12 @@ async fn a05(db: &Db) -> Value {
         row.change()
             .set(Account::name, "Dee")
             .set(Account::score, 10)
-            .update(),
+            .update(db),
     )
     .await;
     let row = r.unwrap();
     let updated = pair(json!(true), v);
-    let (r, v) = logged(db, row.change().set(Account::score, 10).update()).await;
+    let (r, v) = logged(db, row.change().set(Account::score, 10).update(db)).await;
     let row = r.unwrap();
     let bang = pair(json!(true), v);
     let (r, v) = logged(db, async {
@@ -252,7 +252,7 @@ async fn a05(db: &Db) -> Value {
             .await
             .change()
             .set(Account::nickname, Some("e".to_owned()))
-            .update()
+            .update(db)
             .await
     })
     .await;
@@ -267,7 +267,7 @@ async fn a06(db: &Db) -> Value {
     let partial = Account::query()
         .order(Account::id)
         .select_partial((Account::id, Account::name))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
@@ -287,8 +287,8 @@ async fn a06(db: &Db) -> Value {
 }
 
 /// attrassign.07 attribute_present? and the predicate form over blank values.
-async fn a07(_db: &Db) -> Value {
-    let rows = Account::query().order(Account::id).all().await.unwrap();
+async fn a07(db: &Db) -> Value {
+    let rows = Account::query().order(Account::id).all(db).await.unwrap();
     Value::Array(
         rows.iter()
             .map(|a| {
@@ -340,7 +340,7 @@ macro_rules! first_partial {
         Account::query()
             .order(Account::id)
             .select_partial($cols)
-            .first()
+            .first($db)
             .await
             .unwrap()
             .unwrap()
@@ -348,11 +348,11 @@ macro_rules! first_partial {
 }
 
 /// attrassign.09 the attributes of records read with a `select` subset.
-async fn a09(_db: &Db) -> Value {
+async fn a09(db: &Db) -> Value {
     let rows = Account::query()
         .order(Account::id)
         .select_partial((Account::id, Account::name))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let id_name: Vec<Value> = rows
@@ -364,7 +364,7 @@ async fn a09(_db: &Db) -> Value {
     let age: Vec<Value> = Account::filter(Account::age.is_not_null())
         .order(Account::id)
         .select_partial((Account::id, Account::age))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .iter()
@@ -391,7 +391,7 @@ async fn a09(_db: &Db) -> Value {
 }
 
 /// attrassign.10 MissingAttributeError on a partial select.
-async fn a10(_db: &Db) -> Value {
+async fn a10(db: &Db) -> Value {
     let p = first_partial!(db, (Account::id, Account::name));
     let miss = |e: Error| raised(&e);
     json!({
@@ -408,7 +408,7 @@ async fn a10(_db: &Db) -> Value {
 }
 
 /// attrassign.11 writing to a partial record.
-async fn a11(_db: &Db) -> Value {
+async fn a11(db: &Db) -> Value {
     let mut p = first_partial!(db, (Account::id, Account::name));
     p.set(Account::age, 5);
     let after_write = json!([
@@ -450,13 +450,13 @@ async fn a12(db: &Db) -> Value {
         Account::new()
             .set(Account::name, "Made")
             .set(Account::nickname, Some("m".to_owned()))
-            .create(),
+            .create(db),
     )
     .await;
     let create = json!([acct(&r.unwrap()), v]);
     let d = Account::new()
         .set(Account::name, "Dflt")
-        .create()
+        .create(db)
         .await
         .unwrap();
     json!({"ctor": ctor, "defaults": defaults, "create": create, "create_default": [d.active, d.score], "attributes_eq": true})
@@ -470,7 +470,7 @@ async fn a13(db: &Db) -> Value {
         row.change()
             .set(Account::score, 4)
             .set(Account::nickname, Some("flo".to_owned()))
-            .update_saved(),
+            .update_saved(db),
     )
     .await;
     let saved = r.unwrap();

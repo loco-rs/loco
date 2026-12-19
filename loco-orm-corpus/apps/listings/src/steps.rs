@@ -61,7 +61,7 @@ fn n_a() -> Value {
 }
 
 /// R01 city stats over the active listings.
-async fn r01(_db: &Db) -> Value {
+async fn r01(db: &Db) -> Value {
     type Row = (String, i64, Option<i64>, Option<i64>, Option<i64>);
     let rows: Vec<Row> = Listing::filter(Listing::status.eq("active"))
         .group(Listing::city)
@@ -73,7 +73,7 @@ async fn r01(_db: &Db) -> Value {
             max(Listing::price_cents),
         ))
         .order(Listing::city)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows
@@ -83,20 +83,20 @@ async fn r01(_db: &Db) -> Value {
 }
 
 /// R02 search: filters, ordering, a page, and the unpaged total.
-async fn r02(_db: &Db) -> Value {
+async fn r02(db: &Db) -> Value {
     let cond = || {
         Listing::status.eq("active")
             & Listing::city.eq("Lisbon")
             & Listing::beds.ge(1)
             & Listing::price_cents.le(50_000_000_i64)
     };
-    let total = Listing::filter(cond()).count().await.unwrap();
+    let total = Listing::filter(cond()).count(db).await.unwrap();
     let page: Vec<(Id<Listing>, String, i64)> = Listing::filter(cond())
         .order((Listing::price_cents, Listing::id))
         .limit(2)
         .offset(1)
         .select((Listing::id, Listing::title, Listing::price_cents))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -106,7 +106,7 @@ async fn r02(_db: &Db) -> Value {
 }
 
 /// R03 map viewport: a lat/lon bounding box (portable, plain double columns).
-async fn r03(_db: &Db) -> Value {
+async fn r03(db: &Db) -> Value {
     let got: Vec<Id<Listing>> = Listing::filter(
         Listing::lat.between(38.69, 38.72)
             & Listing::lon.between(-9.21, -9.12)
@@ -114,7 +114,7 @@ async fn r03(_db: &Db) -> Value {
     )
     .order(Listing::id)
     .select(Listing::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!(ids(&got))
@@ -123,17 +123,20 @@ async fn r03(_db: &Db) -> Value {
 /// R04 reprice in one transaction with its history row; a sold listing is refused.
 async fn r04(db: &Db) -> Value {
     async fn reprice(db: &Db, id: i64, price: i64) -> Result<bool, loco_orm::Error> {
-        db.transaction(async |_tx| {
-            let l = Listing::find(lid(id)).await?;
+        db.transaction(async |tx| {
+            let l = Listing::find(lid(id), tx).await?;
             if l.status != "active" {
                 return Ok(false);
             }
-            l.change().set(Listing::price_cents, price).update().await?;
+            l.change()
+                .set(Listing::price_cents, price)
+                .update(tx)
+                .await?;
             PriceChange::new()
                 .set(PriceChange::listing_id, lid(id))
                 .set(PriceChange::price_cents, price)
                 .set(PriceChange::changed_at, now())
-                .create()
+                .create(tx)
                 .await?;
             Ok(true)
         })
@@ -144,10 +147,10 @@ async fn r04(db: &Db) -> Value {
     let hist: Vec<(Id<PriceChange>, i64)> = PriceChange::filter(PriceChange::listing_id.eq(lid(5)))
         .order(PriceChange::id)
         .select((PriceChange::id, PriceChange::price_cents))
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let cur = Listing::find(lid(5)).await.unwrap().price_cents;
+    let cur = Listing::find(lid(5), db).await.unwrap().price_cents;
     json!({
         "ok": ok.unwrap(),
         "sold": if sold.unwrap() { "repriced" } else { "conflict" },
@@ -157,7 +160,7 @@ async fn r04(db: &Db) -> Value {
 }
 
 /// R05 price drops: each change against the previous one (`lag` per listing).
-async fn r05(_db: &Db) -> Value {
+async fn r05(db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, i64, Option<i64>)> = PriceChange::query()
         .select((
             PriceChange::listing_id,
@@ -173,7 +176,7 @@ async fn r05(_db: &Db) -> Value {
             PriceChange::changed_at,
             PriceChange::id,
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows
@@ -187,7 +190,7 @@ async fn r05(_db: &Db) -> Value {
 }
 
 /// R06 saved searches: create (jsonb criteria), a duplicate name, read back.
-async fn r06(_db: &Db) -> Value {
+async fn r06(db: &Db) -> Value {
     let make = |name: &str| {
         SavedSearch::new()
             .set(SavedSearch::owner, "ines")
@@ -197,13 +200,13 @@ async fn r06(_db: &Db) -> Value {
                 Json(json!({"city": "Lisbon", "min_beds": 2, "tags": ["terrace"]})),
             )
             .set(SavedSearch::created_at, now())
-            .create()
+            .create(db)
     };
     let first = make("lisbon-big").await;
     let dup = make("lisbon-big").await;
     let mine: Vec<SavedSearch> = SavedSearch::filter(SavedSearch::owner.eq("ines"))
         .order(SavedSearch::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -214,10 +217,10 @@ async fn r06(_db: &Db) -> Value {
 }
 
 /// R07 run every saved search: its criteria become typed filters.
-async fn r07(_db: &Db) -> Value {
+async fn r07(db: &Db) -> Value {
     let all: Vec<SavedSearch> = SavedSearch::query()
         .order(SavedSearch::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut out = Vec::new();
@@ -239,7 +242,7 @@ async fn r07(_db: &Db) -> Value {
         let hits: Vec<Id<Listing>> = Listing::filter(cond)
             .order(Listing::id)
             .select(Listing::id)
-            .all()
+            .all(db)
             .await
             .unwrap();
         out.push(json!({"search": s.name, "listings": ids(&hits)}));
@@ -248,12 +251,12 @@ async fn r07(_db: &Db) -> Value {
 }
 
 /// R08 searching the saved criteria: a portable path read, and jsonb `@>` (PG only).
-async fn r08(_db: &Db) -> Value {
+async fn r08(db: &Db) -> Value {
     let by_city: Vec<Id<SavedSearch>> =
         SavedSearch::filter(SavedSearch::criteria.text_at(&["city"]).eq("Barcelona"))
             .order(SavedSearch::id)
             .select(SavedSearch::id)
-            .all()
+            .all(db)
             .await
             .unwrap();
     let cap: Vec<Id<SavedSearch>> = SavedSearch::filter(
@@ -263,7 +266,7 @@ async fn r08(_db: &Db) -> Value {
     )
     .order(SavedSearch::id)
     .select(SavedSearch::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     let contains = SavedSearch::filter(
@@ -271,7 +274,7 @@ async fn r08(_db: &Db) -> Value {
     )
     .order(SavedSearch::id)
     .select(SavedSearch::id)
-    .all()
+    .all(db)
     .await;
     json!({
         "barcelona": by_city.iter().map(|i| i.into_inner()).collect::<Vec<_>>(),
@@ -287,7 +290,7 @@ fn span(a: &str, b: &str) -> PgRange<Timestamp> {
     PgRange::from(t(a)..t(b))
 }
 
-async fn avail_rows(_db: &Db) -> Value {
+async fn avail_rows(db: &Db) -> Value {
     type Row = (
         Id<Availability>,
         Id<Listing>,
@@ -304,7 +307,7 @@ async fn avail_rows(_db: &Db) -> Value {
             Availability::period.lower_bound(),
             Availability::period.upper_bound(),
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows
@@ -334,7 +337,7 @@ async fn r09(db: &Db) -> Value {
             .set(Availability::listing_id, lid(l))
             .set(Availability::kind, k)
             .set(Availability::period, span(a, b))
-            .create()
+            .create(db)
             .await
             .unwrap();
     }
@@ -351,7 +354,7 @@ async fn r10(db: &Db) -> Value {
         Availability::filter(Availability::period.overlaps(want()))
             .order(Availability::id)
             .select((Availability::id, Availability::listing_id))
-            .all()
+            .all(db)
             .await
             .unwrap();
     let busy: Vec<Id<Listing>> = clash.iter().map(|c| c.1).collect();
@@ -360,7 +363,7 @@ async fn r10(db: &Db) -> Value {
     )
     .order(Listing::id)
     .select(Listing::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({
@@ -381,7 +384,7 @@ async fn r11(db: &Db) -> Value {
             Availability::period,
             span("2026-05-08T00:00:00Z", "2026-05-12T00:00:00Z"),
         )
-        .create()
+        .create(db)
         .await;
     let adjacent = Availability::new()
         .set(Availability::listing_id, lid(1))
@@ -390,7 +393,7 @@ async fn r11(db: &Db) -> Value {
             Availability::period,
             span("2026-05-20T00:00:00Z", "2026-05-25T00:00:00Z"),
         )
-        .create()
+        .create(db)
         .await;
     let other = Availability::new()
         .set(Availability::listing_id, lid(4))
@@ -399,7 +402,7 @@ async fn r11(db: &Db) -> Value {
             Availability::period,
             span("2026-05-08T00:00:00Z", "2026-05-12T00:00:00Z"),
         )
-        .create()
+        .create(db)
         .await;
     let label = |r: Result<Availability, loco_orm::Error>| match r {
         Ok(a) => json!(a.id.into_inner()),
@@ -411,7 +414,7 @@ async fn r11(db: &Db) -> Value {
         "clash": label(clash),
         "adjacent": label(adjacent),
         "other_listing": label(other),
-        "total": Availability::query().count().await.unwrap(),
+        "total": Availability::query().count(db).await.unwrap(),
     })
 }
 
@@ -424,7 +427,7 @@ async fn r12(db: &Db) -> Value {
         let v: Vec<Id<Availability>> = Availability::filter(c)
             .order(Availability::id)
             .select(Availability::id)
-            .all()
+            .all(db)
             .await
             .unwrap();
         v.iter().map(|i| i.into_inner()).collect::<Vec<_>>()
@@ -442,7 +445,7 @@ async fn r13(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    let all: Vec<Listing> = Listing::query().order(Listing::id).all().await.unwrap();
+    let all: Vec<Listing> = Listing::query().order(Listing::id).all(db).await.unwrap();
     for l in &all {
         ListingGeo::new()
             .set(ListingGeo::listing_id, l.id)
@@ -454,7 +457,7 @@ async fn r13(db: &Db) -> Value {
                     lower_left: Point::new(l.lon - 0.02, l.lat - 0.02),
                 },
             )
-            .create()
+            .create(db)
             .await
             .unwrap();
     }
@@ -463,7 +466,7 @@ async fn r13(db: &Db) -> Value {
         ListingGeo::filter(ListingGeo::area.contains_point(Point::new(-9.14, 38.70)))
             .order(ListingGeo::listing_id)
             .select(ListingGeo::listing_id)
-            .all()
+            .all(db)
             .await
             .unwrap();
     let viewport = Box2D {
@@ -473,13 +476,13 @@ async fn r13(db: &Db) -> Value {
     let inside: Vec<Id<Listing>> = ListingGeo::filter(ListingGeo::loc.lies_in(viewport))
         .order(ListingGeo::listing_id)
         .select(ListingGeo::listing_id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let touching: Vec<Id<Listing>> = ListingGeo::filter(ListingGeo::area.overlaps(viewport))
         .order(ListingGeo::listing_id)
         .select(ListingGeo::listing_id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let nearest: Vec<Id<Listing>> = ListingGeo::query()
@@ -489,7 +492,7 @@ async fn r13(db: &Db) -> Value {
         ))
         .limit(3)
         .select(ListingGeo::listing_id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -506,14 +509,14 @@ async fn r14(db: &Db) -> Value {
         .group(Listing::status)
         .select((Listing::status, count()))
         .order(Listing::status)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
         "listings": by_status.iter().map(|s| json!([s.0, s.1])).collect::<Vec<_>>(),
-        "history": PriceChange::query().count().await.unwrap(),
-        "searches": SavedSearch::query().count().await.unwrap(),
-        "availabilities": if is_pg(db) { json!(Availability::query().count().await.unwrap()) } else { n_a() },
-        "geo": if is_pg(db) { json!(ListingGeo::query().count().await.unwrap()) } else { n_a() },
+        "history": PriceChange::query().count(db).await.unwrap(),
+        "searches": SavedSearch::query().count(db).await.unwrap(),
+        "availabilities": if is_pg(db) { json!(Availability::query().count(db).await.unwrap()) } else { n_a() },
+        "geo": if is_pg(db) { json!(ListingGeo::query().count(db).await.unwrap()) } else { n_a() },
     })
 }

@@ -58,7 +58,12 @@ pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo
         let (path, stored) = match &meta {
             // `primary_key = name`: the previous target is referenced by that column.
             Meta::NameValue(pair) if pair.path.is_ident("primary_key") => {
-                let column = option_ident(pair.path.require_ident()?, pair.value.clone())?;
+                let key = pair
+                    .path
+                    .get_ident()
+                    .cloned()
+                    .unwrap_or_else(|| Ident::new("primary_key", pair.path.span()));
+                let column = option_ident(&key, pair.value.clone())?;
                 match targets.last_mut() {
                     Some(MorphTarget {
                         primary_key: slot @ None,
@@ -107,11 +112,13 @@ pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo
             }
             // `touch = wheels_owned_at`: the lower-case option names a column of the targets.
             Meta::NameValue(pair) if pair.path.is_ident("touch") => {
+                let key = pair
+                    .path
+                    .get_ident()
+                    .cloned()
+                    .unwrap_or_else(|| Ident::new("touch", pair.path.span()));
                 touch = true;
-                touch_columns.push(option_ident(
-                    pair.path.require_ident()?,
-                    pair.value.clone(),
-                )?);
+                touch_columns.push(option_ident(&key, pair.value.clone())?);
                 continue;
             }
             // `dependent = delete`: the target is destroyed with this record.
@@ -132,8 +139,12 @@ pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo
             Meta::NameValue(pair)
                 if pair.path.is_ident("foreign_type") || pair.path.is_ident("foreign_key") =>
             {
-                let key = pair.path.require_ident()?;
-                let column = option_ident(key, pair.value.clone())?.unraw().to_string();
+                let key = pair
+                    .path
+                    .get_ident()
+                    .cloned()
+                    .unwrap_or_else(|| Ident::new("foreign_key", pair.path.span()));
+                let column = option_ident(&key, pair.value.clone())?.unraw().to_string();
                 if key == "foreign_type" {
                     foreign_type = Some(column);
                 } else {
@@ -168,10 +179,12 @@ pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo
             }
             // `counter_cache = wheels_count`: the lower-case option names a column, not a model.
             Meta::NameValue(pair) if pair.path.is_ident("counter_cache") => {
-                counter_cache = Some(option_ident(
-                    pair.path.require_ident()?,
-                    pair.value.clone(),
-                )?);
+                let key = pair
+                    .path
+                    .get_ident()
+                    .cloned()
+                    .unwrap_or_else(|| Ident::new("counter_cache", pair.path.span()));
+                counter_cache = Some(option_ident(&key, pair.value.clone())?);
                 continue;
             }
             Meta::Path(path) if path.is_ident("no_from") => {
@@ -355,16 +368,22 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                     ("generated", Meta::Path(_)) => gen_col = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
                     ("generate", Meta::NameValue(pair)) => {
-                        generate = Some(Generate::Path(path_value(
-                            &pair.value,
-                            "`generate` takes the path of a `fn() -> T`, for example `generate = Uuid::new_v4`",
-                        )?));
+                        let Expr::Path(path) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`generate` takes the path of a `fn() -> T`, for example `generate = Uuid::new_v4`",
+                            ));
+                        };
+                        generate = Some(Generate::Path(path.path.clone()));
                     }
                     ("normalize", Meta::NameValue(pair)) => {
-                        normalize = Some(path_value(
-                            &pair.value,
-                            "`normalize` takes the path of a function, for example `normalize = str::trim`-like `fn(String) -> String`",
-                        )?);
+                        let Expr::Path(path) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`normalize` takes the path of a function, for example `normalize = str::trim`-like `fn(String) -> String`",
+                            ));
+                        };
+                        normalize = Some(path.path.clone());
                     }
                     ("apply_to_nil", Meta::Path(_)) => normalize_nil = true,
                     ("secure_password", Meta::Path(_)) => secure_password = Some(12),
@@ -375,7 +394,17 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                         {
                             match &inner {
                                 Meta::NameValue(pair) if pair.path.is_ident("cost") => {
-                                    cost = int_value(&pair.value, "the cost is an integer")?;
+                                    let Expr::Lit(syn::ExprLit {
+                                        lit: syn::Lit::Int(n),
+                                        ..
+                                    }) = &pair.value
+                                    else {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "the cost is an integer",
+                                        ));
+                                    };
+                                    cost = n.base10_parse()?;
                                     if !(4..=31).contains(&cost) {
                                         return Err(Error::new(
                                             pair.value.span(),
@@ -404,10 +433,17 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                                     )? {
                                         match &part {
                                             Meta::NameValue(pair) if pair.path.is_ident("expires_in") => {
-                                                secure_reset_expires = Some(int_value(
-                                                    &pair.value,
-                                                    "`expires_in` is a number of seconds",
-                                                )?);
+                                                let Expr::Lit(syn::ExprLit {
+                                                    lit: syn::Lit::Int(n),
+                                                    ..
+                                                }) = &pair.value
+                                                else {
+                                                    return Err(Error::new(
+                                                        pair.value.span(),
+                                                        "`expires_in` is a number of seconds",
+                                                    ));
+                                                };
+                                                secure_reset_expires = Some(n.base10_parse()?);
                                             }
                                             _ => {
                                                 return Err(Error::new(
@@ -429,19 +465,29 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                         secure_password = Some(cost);
                     }
                     ("initial", Meta::NameValue(pair)) => {
-                        initial = Some(path_value(
-                            &pair.value,
-                            "`initial` takes the path of a `fn() -> T`, for example `initial = default_name`",
-                        )?);
+                        let Expr::Path(path) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`initial` takes the path of a `fn() -> T`, for example `initial = default_name`",
+                            ));
+                        };
+                        initial = Some(path.path.clone());
                     }
                     ("precision", Meta::NameValue(pair)) => {
                         // `#[column(precision = n)]` (D266): a time column keeps `n` fractional
                         // digits, as Rails' `precision:` casts on assignment. It is a
                         // `normalize` with the type's truncation.
-                        let digits: u32 = int_value(
-                            &pair.value,
-                            "`precision` takes a number of fractional digits, `precision = 3`",
-                        )?;
+                        let Expr::Lit(syn::ExprLit {
+                            lit: syn::Lit::Int(digits),
+                            ..
+                        }) = &pair.value
+                        else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`precision` takes a number of fractional digits, `precision = 3`",
+                            ));
+                        };
+                        let digits: u32 = digits.base10_parse()?;
                         if digits > 6 {
                             return Err(Error::new(
                                 pair.value.span(),
@@ -461,8 +507,17 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                                     secure_initialize = true
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("length") => {
-                                    length =
-                                        int_value(&pair.value, "the token length is an integer")?;
+                                    let Expr::Lit(syn::ExprLit {
+                                        lit: syn::Lit::Int(n),
+                                        ..
+                                    }) = &pair.value
+                                    else {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "the token length is an integer",
+                                        ));
+                                    };
+                                    length = n.base10_parse()?;
                                     if length < 24 {
                                         return Err(Error::new(
                                             pair.value.span(),
@@ -484,8 +539,17 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                     // TODO(spec §2.3, §9): char(n), max_len and decimal(p, s) are accepted
                     // and not yet checked before send.
                     ("char", Meta::NameValue(pair)) => {
-                        let width: u32 =
-                            int_value(&pair.value, "`char` takes the column width, `char = 8`")?;
+                        let Expr::Lit(syn::ExprLit {
+                            lit: syn::Lit::Int(width),
+                            ..
+                        }) = &pair.value
+                        else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`char` takes the column width, `char = 8`",
+                            ));
+                        };
+                        let width: u32 = width.base10_parse()?;
                         if width == 0 {
                             return Err(Error::new(
                                 pair.value.span(),
@@ -702,24 +766,51 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
             "`#[column(generate)]` needs a NOT NULL column: a nullable one is already optional on create",
         ));
     }
-    // `precision`, `decimal(p, s)` and `char` are normalizers of their own (`helper[_opt]::<args>`).
-    for (args, helper, conflict) in [
-        (precision.map(|digits| format!("{digits}, _")), "truncate_to", "`precision` is a normalizer of its own; it does not go with `normalize = ..`"),
-        (decimal_scale.map(|scale| scale.to_string()), "round_decimal", "`decimal(p, s)` is a normalizer of its own; it does not go with `normalize = ..` or `precision`"),
-        (char_len.map(|width| width.to_string()), "pad_char", "`char` is a normalizer of its own; it does not go with `normalize = ..` or `precision`"),
-    ] {
-        let Some(args) = args else { continue };
+    if let Some(digits) = precision {
         if normalize.is_some() {
-            return Err(Error::new(field.span(), conflict));
+            return Err(Error::new(
+                field.span(),
+                "`precision` is a normalizer of its own; it does not go with `normalize = ..`",
+            ));
         }
-        if helper == "pad_char" && !is_string(&ty) {
+        let helper = if nullable {
+            "truncate_to_opt"
+        } else {
+            "truncate_to"
+        };
+        let text = format!("::loco_orm::types::{helper}::<{digits}, _>");
+        normalize = Some(syn::parse_str::<syn::Path>(&text)?);
+    }
+    if let Some(scale) = decimal_scale {
+        if normalize.is_some() {
+            return Err(Error::new(
+                field.span(),
+                "`decimal(p, s)` is a normalizer of its own; it does not go with `normalize = ..` or `precision`",
+            ));
+        }
+        let helper = if nullable {
+            "round_decimal_opt"
+        } else {
+            "round_decimal"
+        };
+        let text = format!("::loco_orm::types::{helper}::<{scale}>");
+        normalize = Some(syn::parse_str::<syn::Path>(&text)?);
+    }
+    if let Some(width) = char_len {
+        if normalize.is_some() {
+            return Err(Error::new(
+                field.span(),
+                "`char` is a normalizer of its own; it does not go with `normalize = ..` or `precision`",
+            ));
+        }
+        if !is_string(&ty) {
             return Err(Error::new(
                 field.ty.span(),
                 "`#[column(char = N)]` is for a `String` (or `Option<String>`) field",
             ));
         }
-        let opt = if nullable { "_opt" } else { "" };
-        let text = format!("::loco_orm::types::{helper}{opt}::<{args}>");
+        let helper = if nullable { "pad_char_opt" } else { "pad_char" };
+        let text = format!("::loco_orm::types::{helper}::<{width}>");
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
     let kind = match morph_attr {

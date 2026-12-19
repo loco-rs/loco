@@ -41,18 +41,18 @@ fn view(a: &Article) -> Value {
            "lock": a.lock_version, "created": iso(&a.created_at), "updated": iso(&a.updated_at), "persisted": true})
 }
 
-async fn raw_row(_db: &Db, id: i64) -> Value {
+async fn raw_row(db: &Db, id: i64) -> Value {
     let r = raw::query::<(Option<String>, String, String, i64, i64)>(&format!(
         "select kind, title, slug, views, lock_version from articles where id = {id}"
     ))
-    .one()
+    .one(db)
     .await
     .unwrap();
     json!([r.0, r.1, r.2, r.3, r.4])
 }
 
-async fn find(_db: &Db, id: i64) -> Article {
-    Article::find(Id::new(id)).await.unwrap()
+async fn find(db: &Db, id: i64) -> Article {
+    Article::find(Id::new(id), db).await.unwrap()
 }
 
 /// What the create shape of `Article::new_from(&record)` holds, as Rails shows a dup.
@@ -183,21 +183,21 @@ fn errors(e: &loco_orm::Error) -> Value {
 
 /// D06 saving a dup.
 async fn d06(db: &Db) -> Value {
-    let n0 = Article::query().count().await.unwrap();
+    let n0 = Article::query().count(db).await.unwrap();
     let orig = find(db, 1).await;
-    let plain = dup(&orig).create().await;
-    let count_after_fail = Article::query().count().await.unwrap();
+    let plain = dup(&orig).create(db).await;
+    let count_after_fail = Article::query().count(db).await.unwrap();
     HOOK.store(true, Ordering::Relaxed);
-    let saved = dup(&orig).create().await;
+    let saved = dup(&orig).create(db).await;
     HOOK.store(false, Ordering::Relaxed);
     let h = saved.as_ref().ok();
     let comments_orig = Comment::filter(Comment::article_id.eq(orig.id))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let comments_dup = match h {
         Some(h) => Comment::filter(Comment::article_id.eq(h.id))
-            .count()
+            .count(db)
             .await
             .unwrap(),
         None => -1,
@@ -206,20 +206,20 @@ async fn d06(db: &Db) -> Value {
            "count_after_fail": count_after_fail - n0, "hook_saved": saved.is_ok(),
            "saved_id_new": h.map(|h| h.id != orig.id), "created": h.map_or(Value::Null, |h| iso(&h.created_at)),
            "updated": h.map_or(Value::Null, |h| iso(&h.updated_at)), "lock": h.map(|h| h.lock_version),
-           "new_record": false, "persisted": true, "count": Article::query().count().await.unwrap() - n0,
+           "new_record": false, "persisted": true, "count": Article::query().count(db).await.unwrap() - n0,
            "comments_orig": comments_orig, "comments_dup": comments_dup,
            "raw": match h { Some(h) => raw_row(db, *h.id.get()).await, None => Value::Null }})
 }
 
 /// D07 an STI record dups as its own class and keeps its kind.
 async fn d07(db: &Db) -> Value {
-    let any = AnyArticle::find(Id::new(2)).await.unwrap();
+    let any = AnyArticle::find(Id::new(2), db).await.unwrap();
     let AnyArticle::FeaturedArticle(f) = any else {
         return json!({"error": "not featured"});
     };
     let d = FeaturedArticle::new_from(&f)
         .set(FeaturedArticle::slug, "beta-copy")
-        .create()
+        .create(db)
         .await
         .unwrap();
     json!({"orig_class": "FeaturedArticle", "dup_class": "FeaturedArticle", "kind": DbEnum::as_db(&d.kind),
@@ -228,7 +228,7 @@ async fn d07(db: &Db) -> Value {
 
 /// D08 becomes: the same row as another class; becomes! also writes the kind.
 async fn d08(db: &Db) -> Value {
-    let any = AnyArticle::find(Id::new(2)).await.unwrap();
+    let any = AnyArticle::find(Id::new(2), db).await.unwrap();
     let AnyArticle::FeaturedArticle(f) = any else {
         return json!({"error": "not featured"});
     };
@@ -257,23 +257,23 @@ async fn d08(db: &Db) -> Value {
             now.as_ref().map(DbEnum::as_db)
         ])
     });
-    let saved = change.update().await.unwrap();
+    let saved = change.update(db).await.unwrap();
     v["raw_kind"] = json!(raw_row(db, 1).await[0]);
     v["after_save_lock"] = json!(saved.lock_version);
     v
 }
 
 /// D09 dup of a destroyed record, and of a dup.
-async fn d09(_db: &Db) -> Value {
+async fn d09(db: &Db) -> Value {
     let x = Article::new()
         .set(Article::title, "gone")
         .set(Article::slug, "gone")
         .set(Article::views, 0)
-        .create()
+        .create(db)
         .await
         .unwrap();
     let title = x.title.clone();
-    x.destroy().await.unwrap();
+    x.destroy(db).await.unwrap();
     let d = Article::new()
         .set(Article::title, title.clone())
         .set(Article::slug, "gone2")

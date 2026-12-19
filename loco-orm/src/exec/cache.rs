@@ -580,10 +580,6 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__in_transaction()
     }
 
-    fn __bare_conn(&self) -> bool {
-        self.inner.__bare_conn()
-    }
-
     fn transaction_uuid(&self) -> Option<String> {
         self.inner.transaction_uuid()
     }

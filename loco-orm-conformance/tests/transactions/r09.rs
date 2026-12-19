@@ -98,14 +98,6 @@ async fn transactions__test_transaction_open() {
     // `Topic.transaction { assert_predicate current_transaction, :open? }` (L22). The
     // closed-outside checks (L18, L25, L35) have nothing to read: no transaction, no handle.
     check("L22", &(tx.state() == TransactionState::Open));
-    // `assert_predicate committed_transaction, :closed?` (L25) and the rolled-back one (L35).
-    let committed = tx.handle();
-    tx.commit().await.unwrap();
-    check("L25", &(committed.state() != TransactionState::Open));
-    let tx = cx.db().begin().await.unwrap();
-    let rolled_back = tx.handle();
-    tx.rollback().await.unwrap();
-    check("L35", &(rolled_back.state() != TransactionState::Open));
 }
 
 #[tokio::test]

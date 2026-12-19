@@ -31,17 +31,17 @@ steps! {
 const COLOR: Key<Profile, Settings, Option<String>> =
     Key::text_json(Profile::settings, |s| s.color.clone());
 
-async fn named(_db: &Db, name: &str) -> Profile {
+async fn named(db: &Db, name: &str) -> Profile {
     Profile::filter(Profile::name.eq(name))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap()
 }
 
-async fn raw(_db: &Db, id: Id<Profile>) -> Raw {
+async fn raw(db: &Db, id: Id<Profile>) -> Raw {
     Raw::query()
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -65,7 +65,7 @@ async fn s01(db: &Db) -> Value {
                 ("n".to_owned(), json!(1)),
             ]))),
         )
-        .create()
+        .create(db)
         .await
         .unwrap();
     let again = named(db, "s01").await;
@@ -79,7 +79,7 @@ async fn s02(db: &Db) -> Value {
     let cleared = seeded
         .change()
         .set(Profile::prefs, AsText(Serialized(Map::new())))
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"blank_prefs": blank.prefs.map(|p| p.0 .0), "blank_tags": blank.tags.map(|t| t.0 .0),
@@ -98,7 +98,7 @@ async fn s03(db: &Db) -> Value {
                 ("b".to_owned(), json!(["x", "z"])),
             ])),
         )
-        .create()
+        .create(db)
         .await
         .unwrap();
     let again = named(db, "s03").await;
@@ -114,7 +114,7 @@ async fn s04(db: &Db) -> Value {
             Profile::csv,
             Coded::<Csv>(vec!["p".to_owned(), "q".to_owned()]),
         )
-        .create()
+        .create(db)
         .await
         .unwrap();
     let blank = named(db, "blank").await;
@@ -126,7 +126,7 @@ async fn s04(db: &Db) -> Value {
 async fn s05(db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "s05")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let r = raw(db, p.id).await;
@@ -164,7 +164,7 @@ async fn s07(db: &Db) -> Value {
                 homepage: None,
             })),
         )
-        .create()
+        .create(db)
         .await
         .unwrap();
     let again = named(db, "s07").await;
@@ -188,7 +188,7 @@ async fn s09(db: &Db) -> Value {
     let c = p.change().set(Profile::settings, AsText(Json(s)));
     let before = json!({"changed": c.will_save_change_to_key(COLOR), "was": c.attribute_was_key(COLOR),
                         "change": c.attribute_change_key(COLOR).map(|(a, b)| json!([a, b]))});
-    let saved = c.update_saved().await.unwrap();
+    let saved = c.update_saved(db).await.unwrap();
     json!({"before": before, "saved_change": saved.saved_key_change(COLOR), "saved": saved.saved_change_to_key(COLOR),
            "before_last_save": saved.key_before_last_save(COLOR)})
 }
@@ -218,7 +218,7 @@ async fn s12(db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "s12")
         .set(Profile::meta, AsText(Json(json!({"n": 2, "l": [1, 2]}))))
-        .create()
+        .create(db)
         .await
         .unwrap();
     let again = named(db, "s12").await;

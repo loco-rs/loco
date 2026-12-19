@@ -42,8 +42,8 @@ pub fn quote_table_name(name: &str) -> String {
 /// (`quoted_true`/`quoted_false`, which the SQLite adapter inherits, D1174).
 pub fn quote(value: &Bind, dialect: Dialect) -> Result<String> {
     Ok(match value {
-        Bind::F32(v) if !v.is_finite() => ddl::non_finite(f64::from(*v)),
-        Bind::F64(v) if !v.is_finite() => ddl::non_finite(*v),
+        Bind::F32(v) if !v.is_finite() => non_finite(f64::from(*v)),
+        Bind::F64(v) if !v.is_finite() => non_finite(*v),
         Bind::Decimal(d) => d.to_string(),
         Bind::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_owned(),
         Bind::Time(t) => format!("'{}'", crate::types::quoted_time(*t)),
@@ -54,6 +54,9 @@ pub fn quote(value: &Bind, dialect: Dialect) -> Result<String> {
 /// [`quote`] under `ActiveRecord.default_timezone`: with `DefaultTimezone::Local` a timestamp is
 /// written as the wall time of the process zone (Rails `quoted_date` of `t.getlocal`), with
 /// `DefaultTimezone::Utc` as UTC; every other value is as [`quote`] writes it.
+///
+/// # Errors
+/// As [`quote`].
 pub fn quote_with_timezone(
     value: &Bind,
     dialect: Dialect,
@@ -65,6 +68,16 @@ pub fn quote_with_timezone(
             dialect,
         ),
         _ => quote(value, dialect),
+    }
+}
+
+fn non_finite(v: f64) -> String {
+    if v.is_nan() {
+        "'NaN'".to_owned()
+    } else if v > 0.0 {
+        "'Infinity'".to_owned()
+    } else {
+        "'-Infinity'".to_owned()
     }
 }
 

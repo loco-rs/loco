@@ -137,6 +137,9 @@ impl<M: Model> Built<M> {
 
     /// Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a
     /// new record); rules that need a query (`unique`) are not run.
+    ///
+    /// # Errors
+    /// The rules that failed.
     pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
         super::validate_new::<M>(&self.values)
     }
@@ -245,6 +248,9 @@ pub trait ThroughJoin: Relation {
 /// column values: Rails' `after_destroy` of `LessonStudent` (D2808). A keyed join model has the whole `Callbacks` chain.
 pub trait JoinHooks: Sized {
     /// Run after the association took `self` out of the join.
+    ///
+    /// # Errors
+    /// An `Err` fails the removal.
     fn after_destroy(&self) -> Result<()> {
         Ok(())
     }
@@ -3073,6 +3079,9 @@ where
     /// `CollectionProxy` does: with no unsaved record in the target the write runs and the collection is reset (it is no
     /// longer loaded); with unsaved records in the target the write still runs, they are kept, and the deprecation
     /// Rails reports (`ActiveRecord.deprecator`) comes back as `Written::deprecation`.
+    ///
+    /// # Errors
+    /// What the write returns.
     pub async fn write<E, W>(&mut self, write: W, db: &E) -> Result<Written<W::Output>>
     where
         E: Executor,

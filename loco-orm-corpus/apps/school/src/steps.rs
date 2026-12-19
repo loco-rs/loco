@@ -58,9 +58,9 @@ fn grade(mut d: Decimal) -> String {
     d.to_string()
 }
 
-async fn stu(_db: &Db, name: &str) -> i64 {
+async fn stu(db: &Db, name: &str) -> i64 {
     *Student::filter(Student::name.eq(name))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap()
@@ -68,9 +68,9 @@ async fn stu(_db: &Db, name: &str) -> i64 {
         .get()
 }
 
-async fn crs(_db: &Db, code: &str) -> i64 {
+async fn crs(db: &Db, code: &str) -> i64 {
     *Course::filter(Course::code.eq(code))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap()
@@ -78,8 +78,8 @@ async fn crs(_db: &Db, code: &str) -> i64 {
         .get()
 }
 
-async fn codes(_db: &Db) -> BTreeMap<i64, String> {
-    Course::all()
+async fn codes(db: &Db) -> BTreeMap<i64, String> {
+    Course::all(db)
         .await
         .unwrap()
         .into_iter()
@@ -92,11 +92,10 @@ async fn codes(_db: &Db) -> BTreeMap<i64, String> {
 async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail> {
     let term = term.to_string();
     db.transaction(async |tx| {
-        let course = Course::find(cid).await?;
+        let course = Course::find(cid, tx).await?;
         let course = Course::filter(Course::id.eq(course.id))
             .lock()
-            .one()
-            .on(tx)
+            .one(tx)
             .await?;
         let reqs: Vec<(i64, String, Decimal)> = Prerequisite::query()
             .join_on::<Course, _, _>(Course::id.raw().eq(Prerequisite::required_id))
@@ -107,7 +106,7 @@ async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail>
                 Course::code,
                 Prerequisite::min_grade,
             ))
-            .all()
+            .all(tx)
             .await?;
         let mut missing = Vec::new();
         for (rid, code, min) in reqs {
@@ -117,7 +116,7 @@ async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail>
                     & Enrollment::status.eq("completed")
                     & Enrollment::grade.ge(min),
             )
-            .exists()
+            .exists(tx)
             .await?;
             if !met {
                 missing.push(code);
@@ -131,7 +130,7 @@ async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail>
                 & Enrollment::term.eq(term.as_str())
                 & Enrollment::status.eq("enrolled"),
         )
-        .count()
+        .count(tx)
         .await?;
         let status = if taken < i64::from(course.capacity) {
             "enrolled"
@@ -143,7 +142,7 @@ async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail>
             .set(Enrollment::course_id, cid)
             .set(Enrollment::term, term.as_str())
             .set(Enrollment::status, status)
-            .insert()
+            .insert(tx)
             .await?;
         Ok(status.to_string())
     })
@@ -214,12 +213,12 @@ async fn l02(db: &Db) -> Value {
     let n = |s: &str| outs.iter().filter(|o| o.as_str() == s).count();
     let in_db =
         Enrollment::filter(Enrollment::course_id.eq(lab) & Enrollment::status.eq("enrolled"))
-            .count()
+            .count(db)
             .await
             .unwrap();
     let out = json!({"enrolled": n("enrolled"), "waitlisted": n("waitlisted"), "errors": n("error"), "seats_taken": in_db});
     Enrollment::filter(Enrollment::course_id.eq(lab))
-        .delete_all()
+        .delete_all(db)
         .await
         .unwrap();
     out
@@ -227,21 +226,21 @@ async fn l02(db: &Db) -> Value {
 
 async fn drop_and_promote(db: &Db, name: &str, code: &str) -> Result<String, Fail> {
     let (sid, cid) = (stu(db, name).await, crs(db, code).await);
-    db.transaction(async |_tx| {
+    db.transaction(async |tx| {
         let Some(e) = Enrollment::filter(
             Enrollment::student_id.eq(sid)
                 & Enrollment::course_id.eq(cid)
                 & Enrollment::term.eq("2026S")
                 & Enrollment::status.eq("enrolled"),
         )
-        .first()
+        .first(tx)
         .await?
         else {
             return Ok("not_enrolled".to_string());
         };
         e.change()
             .set(Enrollment::status, "dropped")
-            .update()
+            .update(tx)
             .await?;
         let next = Enrollment::filter(
             Enrollment::course_id.eq(cid)
@@ -249,14 +248,14 @@ async fn drop_and_promote(db: &Db, name: &str, code: &str) -> Result<String, Fai
                 & Enrollment::status.eq("waitlisted"),
         )
         .order(Enrollment::id)
-        .first()
+        .first(tx)
         .await?;
         match next {
             Some(w) => {
                 let who = w.student_id;
                 w.change()
                     .set(Enrollment::status, "enrolled")
-                    .update()
+                    .update(tx)
                     .await?;
                 Ok(format!("promoted:{who}"))
             }
@@ -276,7 +275,7 @@ async fn l03(db: &Db) -> Value {
         out.push(json!([n, c, r]));
     }
     let art = crs(db, "ART100").await;
-    let names: BTreeMap<i64, String> = Student::all()
+    let names: BTreeMap<i64, String> = Student::all(db)
         .await
         .unwrap()
         .into_iter()
@@ -284,7 +283,7 @@ async fn l03(db: &Db) -> Value {
         .collect();
     let mut state: Vec<(String, String)> =
         Enrollment::filter(Enrollment::course_id.eq(art) & Enrollment::term.eq("2026S"))
-            .all()
+            .all(db)
             .await
             .unwrap()
             .into_iter()
@@ -316,7 +315,7 @@ async fn required_of(db: &Db, code: &str) -> Vec<String> {
     let ids: Vec<i64> = Reach::query()
         .with_cte(&reach)
         .select(Reach::course_id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let names = codes(db).await;
@@ -334,7 +333,7 @@ async fn l04(db: &Db) -> Value {
     })
 }
 
-async fn l05(_db: &Db) -> Value {
+async fn l05(db: &Db) -> Value {
     let rows: Vec<(String, String, Decimal)> = Prerequisite::query()
         .join_on::<Course, _, _>(Course::id.raw().eq(Prerequisite::course_id))
         .join_as::<Req, _, _>(Req::col(Course::id).raw().eq(Prerequisite::required_id))
@@ -345,7 +344,7 @@ async fn l05(_db: &Db) -> Value {
             Req::col(Course::code),
             Prerequisite::min_grade,
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows
@@ -370,7 +369,7 @@ async fn l06(db: &Db) -> Value {
             Prerequisite::course_id,
             Pre2::col(Prerequisite::course_id),
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let names = codes(db).await;
@@ -384,7 +383,7 @@ async fn l06(db: &Db) -> Value {
 // L07-L08: grades
 // ------------------------------------------------------------------------------------------
 
-async fn l07(_db: &Db) -> Value {
+async fn l07(db: &Db) -> Value {
     let rows: Vec<(String, Option<Decimal>, Option<i64>)> = Enrollment::query()
         .join_on::<Student, _, _>(Student::id.raw().eq(Enrollment::student_id))
         .join_on::<Course, _, _>(Course::id.raw().eq(Enrollment::course_id))
@@ -396,7 +395,7 @@ async fn l07(_db: &Db) -> Value {
             sum(Course::credits),
         ))
         .order(Student::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows
@@ -405,7 +404,7 @@ async fn l07(_db: &Db) -> Value {
         .collect::<Vec<_>>())
 }
 
-async fn l08(_db: &Db) -> Value {
+async fn l08(db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<Decimal>)> = Enrollment::query()
         .join_on::<Student, _, _>(Student::id.raw().eq(Enrollment::student_id))
         .filter(Enrollment::status.eq("completed"))
@@ -413,7 +412,7 @@ async fn l08(_db: &Db) -> Value {
         .having(count().ge(2))
         .select((Student::name, count(), sum(Enrollment::grade)))
         .order((sum(Enrollment::grade).desc(), Student::name))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows
@@ -445,25 +444,25 @@ async fn l09(db: &Db) -> Value {
     let ana = stu(db, "Ana").await;
     let math = crs(db, "MATH101").await;
     json!({
-        "dup_email": tryit!(db, |tx| Student::new().set(Student::email, "ana@school.test").set(Student::name, "X").set(Student::standing, "good").insert().on(tx).await?),
-        "bad_standing": tryit!(db, |tx| Student::new().set(Student::email, "x@school.test").set(Student::name, "X").set(Student::standing, "expelled").insert().on(tx).await?),
-        "zero_credits": tryit!(db, |tx| Course::new().set(Course::code, "NEW1").set(Course::title, "New").set(Course::credits, 0).set(Course::capacity, 5).insert().on(tx).await?),
-        "self_prereq": tryit!(db, |tx| Prerequisite::new().set(Prerequisite::course_id, math).set(Prerequisite::required_id, math).set(Prerequisite::min_grade, Decimal::new(200, 2)).insert().on(tx).await?),
-        "dup_prereq": tryit!(db, |tx| Prerequisite::new().set(Prerequisite::course_id, 2).set(Prerequisite::required_id, 1).set(Prerequisite::min_grade, Decimal::new(100, 2)).insert().on(tx).await?),
-        "no_course": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, 9999).set(Enrollment::term, "2026S").set(Enrollment::status, "enrolled").insert().on(tx).await?),
-        "grade_range": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, math).set(Enrollment::term, "2030X").set(Enrollment::status, "completed").set(Enrollment::grade, Some(Decimal::new(450, 2))).insert().on(tx).await?),
-        "bad_status": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, math).set(Enrollment::term, "2030X").set(Enrollment::status, "ghost").insert().on(tx).await?),
+        "dup_email": tryit!(db, |tx| Student::new().set(Student::email, "ana@school.test").set(Student::name, "X").set(Student::standing, "good").insert(tx).await?),
+        "bad_standing": tryit!(db, |tx| Student::new().set(Student::email, "x@school.test").set(Student::name, "X").set(Student::standing, "expelled").insert(tx).await?),
+        "zero_credits": tryit!(db, |tx| Course::new().set(Course::code, "NEW1").set(Course::title, "New").set(Course::credits, 0).set(Course::capacity, 5).insert(tx).await?),
+        "self_prereq": tryit!(db, |tx| Prerequisite::new().set(Prerequisite::course_id, math).set(Prerequisite::required_id, math).set(Prerequisite::min_grade, Decimal::new(200, 2)).insert(tx).await?),
+        "dup_prereq": tryit!(db, |tx| Prerequisite::new().set(Prerequisite::course_id, 2).set(Prerequisite::required_id, 1).set(Prerequisite::min_grade, Decimal::new(100, 2)).insert(tx).await?),
+        "no_course": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, 9999).set(Enrollment::term, "2026S").set(Enrollment::status, "enrolled").insert(tx).await?),
+        "grade_range": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, math).set(Enrollment::term, "2030X").set(Enrollment::status, "completed").set(Enrollment::grade, Some(Decimal::new(450, 2))).insert(tx).await?),
+        "bad_status": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, math).set(Enrollment::term, "2030X").set(Enrollment::status, "ghost").insert(tx).await?),
     })
 }
 
-async fn l10(_db: &Db) -> Value {
+async fn l10(db: &Db) -> Value {
     // anti-join: students (anchors) with no enrolment at all
     let none: Vec<String> = Student::query()
         .left_join_on::<Enrollment, _, _>(Student::id.raw().eq(Enrollment::student_id))
         .filter(Enrollment::id.is_null() & Student::id.raw().lt(100))
         .order(Student::name)
         .select(Student::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     // every anchor course with its enrolment count, zero included
@@ -473,7 +472,7 @@ async fn l10(_db: &Db) -> Value {
         .group(Course::code)
         .select((Course::code, count_of(Enrollment::id)))
         .order(Course::code)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"no_enrollments": none, "per_course": per})
@@ -487,7 +486,7 @@ async fn l11(db: &Db) -> Value {
         crs(db, "ART100").await,
     );
     let out: Result<u64, Fail> = db
-        .transaction(async |_tx| {
+        .transaction(async |tx| {
             let rows =
                 [(cs, "enrolled"), (math, "enrolled"), (art, "waitlisted")].map(|(c, st)| {
                     Enrollment::new()
@@ -498,13 +497,13 @@ async fn l11(db: &Db) -> Value {
                 });
             Ok(Enrollment::insert_all(rows)
                 .on_conflict_ignore()
-                .run()
+                .run(tx)
                 .await?)
         })
         .await;
     let names = codes(db).await;
     let mut fays: Vec<(String, String)> = Enrollment::filter(Enrollment::student_id.eq(fay))
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -519,18 +518,18 @@ async fn l12(db: &Db) -> Value {
     let ben = stu(db, "Ben").await;
     let before = (
         Prerequisite::filter(Prerequisite::course_id.eq(cs4))
-            .count()
+            .count(db)
             .await
             .unwrap(),
         Enrollment::filter(Enrollment::student_id.eq(ben))
-            .count()
+            .count(db)
             .await
             .unwrap(),
     );
     let blocked: Result<u64, Fail> = db
-        .transaction(async |_tx| {
+        .transaction(async |tx| {
             Ok(Course::filter(Course::id.raw().eq(math))
-                .delete_all()
+                .delete_all(tx)
                 .await?)
         })
         .await;
@@ -538,22 +537,22 @@ async fn l12(db: &Db) -> Value {
         .transaction(async |tx| {
             Ok(
                 Course::filter(Course::id.raw().eq(*crs_id(tx, "CS301").await?.id.get()))
-                    .delete_all()
+                    .delete_all(tx)
                     .await?,
             )
         })
         .await;
     let gone: Result<u64, Fail> = db
-        .transaction(async |_tx| {
+        .transaction(async |tx| {
             Ok(Course::filter(Course::id.raw().eq(cs4))
-                .delete_all()
+                .delete_all(tx)
                 .await?)
         })
         .await;
     let ben_gone: Result<u64, Fail> = db
-        .transaction(async |_tx| {
+        .transaction(async |tx| {
             Ok(Student::filter(Student::id.raw().eq(ben))
-                .delete_all()
+                .delete_all(tx)
                 .await?)
         })
         .await;
@@ -563,13 +562,13 @@ async fn l12(db: &Db) -> Value {
         "free_course": lab(gone),
         "student": lab(ben_gone),
         "before": [before.0, before.1],
-        "prereqs_left": Prerequisite::filter(Prerequisite::course_id.eq(cs4)).count().await.unwrap(),
-        "ben_enrollments": Enrollment::filter(Enrollment::student_id.eq(ben)).count().await.unwrap(),
+        "prereqs_left": Prerequisite::filter(Prerequisite::course_id.eq(cs4)).count(db).await.unwrap(),
+        "ben_enrollments": Enrollment::filter(Enrollment::student_id.eq(ben)).count(db).await.unwrap(),
     })
 }
 
 async fn crs_id(tx: &impl Executor, code: &str) -> Result<Course, Error> {
-    Course::filter(Course::code.eq(code)).sole().on(tx).await
+    Course::filter(Course::code.eq(code)).sole(tx).await
 }
 
 async fn l13(db: &Db) -> Value {
@@ -590,7 +589,7 @@ async fn l13(db: &Db) -> Value {
             Enrollment::grade.desc(),
             Enrollment::student_id,
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let names = codes(db).await;
@@ -601,16 +600,16 @@ async fn l13(db: &Db) -> Value {
         .collect::<Vec<_>>())
 }
 
-async fn l14(_db: &Db) -> Value {
+async fn l14(db: &Db) -> Value {
     let page: Vec<String> = Student::query()
         .order(Student::email)
         .limit(4)
         .offset(4)
         .select(Student::email)
-        .all()
+        .all(db)
         .await
         .unwrap();
-    json!({"page": page, "total": Student::count().await.unwrap()})
+    json!({"page": page, "total": Student::count(db).await.unwrap()})
 }
 
 async fn l15(db: &Db) -> Value {
@@ -620,25 +619,25 @@ async fn l15(db: &Db) -> Value {
             .change()
             .set(Enrollment::status, "completed")
             .set(Enrollment::grade, Some(Decimal::new(350, 2)))
-            .update_all()
+            .update_all(db)
             .await
             .unwrap();
     let art = crs(db, "ART100").await;
     let bad: Result<u64, Fail> = db
-        .transaction(async |_tx| {
+        .transaction(async |tx| {
             Ok(Enrollment::filter(
                 Enrollment::course_id.eq(art) & Enrollment::status.eq("enrolled"),
             )
             .change()
             .set(Enrollment::status, "completed")
             .set(Enrollment::grade, Some(Decimal::new(500, 2)))
-            .update_all()
+            .update_all(tx)
             .await?)
         })
         .await;
     let art_done =
         Enrollment::filter(Enrollment::course_id.eq(art) & Enrollment::status.eq("completed"))
-            .count()
+            .count(db)
             .await
             .unwrap();
     json!({"finished": finished, "bad_grade": lab(bad), "art_completed": art_done})

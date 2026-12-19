@@ -29,9 +29,9 @@ fn na(why: &str) -> Value {
     json!({"n_a": why})
 }
 
-async fn named(_db: &Db, name: &str) -> Account {
+async fn named(db: &Db, name: &str) -> Account {
     Account::filter(Account::name.eq(name))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap()
@@ -40,11 +40,11 @@ async fn named(_db: &Db, name: &str) -> Account {
 pub static PG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The stored text of `settings`, `options` and `extras`.
-async fn raw_of(_db: &Db, id: i64) -> (Option<String>, Option<String>, Option<String>) {
+async fn raw_of(db: &Db, id: i64) -> (Option<String>, Option<String>, Option<String>) {
     loco_orm::raw::query::<(Option<String>, Option<String>, Option<String>)>(&format!(
         "select settings, cast(options as text), extras from accounts where id = {id}"
     ))
-    .one()
+    .one(db)
     .await
     .unwrap()
 }
@@ -77,7 +77,7 @@ async fn z01(db: &Db) -> Value {
     s.color = Some("blue".to_owned());
     a.change()
         .set(Account::settings, AsText(Serialized(s)))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let again = named(db, "seeded").await;
@@ -87,7 +87,7 @@ async fn z01(db: &Db) -> Value {
     s.size = Some("S".to_owned());
     b.change()
         .set(Account::settings, AsText(Serialized(s)))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let blank = named(db, "blank").await;
@@ -102,7 +102,7 @@ async fn z02(db: &Db) -> Value {
     o.language = Some("en".to_owned());
     a.change()
         .set(Account::options, Json(o))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let again = named(db, "seeded").await;
@@ -112,7 +112,7 @@ async fn z02(db: &Db) -> Value {
     again
         .change()
         .set(Account::options, Json(o))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let last = named(db, "seeded").await;
@@ -133,7 +133,7 @@ async fn z03(db: &Db) -> Value {
         c.will_save_change_to_key(SIZE),
         c.will_save_change_to(Account::settings)
     ]);
-    let saved = c.update_saved().await.unwrap();
+    let saved = c.update_saved(db).await.unwrap();
     let saved_json = json!([
         saved.saved_change_to_key(COLOR),
         saved.saved_key_change(COLOR),
@@ -156,7 +156,7 @@ async fn z04(db: &Db) -> Value {
     extras.shift_remove("a");
     a.change()
         .set(Account::extras, AsText(Serialized(extras)))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let again = named(db, "seeded").await;
@@ -180,7 +180,7 @@ async fn z05(db: &Db) -> Value {
                 size: None,
             })),
         )
-        .update()
+        .update(db)
         .await
         .unwrap();
     let r = named(db, "seeded").await;
@@ -191,7 +191,7 @@ async fn z05(db: &Db) -> Value {
     ]);
     r.change()
         .set(Account::settings, AsText(Serialized(Settings::default())))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let c = named(db, "seeded").await;

@@ -81,7 +81,7 @@ impl S {
         self.ctx = Some(c);
         self
     }
-    async fn validate(self, _db: &Db) -> Result<(), Error> {
+    async fn validate(self, db: &Db) -> Result<(), Error> {
         let b = Item::new()
             .set(Item::title, self.title)
             .set(Item::pages, self.pages)
@@ -94,8 +94,8 @@ impl S {
             .set(Item::reason, self.reason)
             .set(Item::note, self.note);
         match self.ctx {
-            Some(c) => b.context(c).validate_with().await,
-            None => b.validate_with().await,
+            Some(c) => b.context(c).validate_with(db).await,
+            None => b.validate_with(db).await,
         }
     }
 }
@@ -202,13 +202,13 @@ async fn v08(db: &Db) -> Value {
 
 /// V09 `presence: true, on: [:create, :special]`: the default context of a new record, a custom one, an update.
 async fn v09(db: &Db) -> Value {
-    let stored = Item::find(Id::<Item>::new(1)).on(db).await.unwrap();
+    let stored = Item::find(Id::<Item>::new(1), db).await.unwrap();
     let update = outcome(
         &stored
             .clone()
             .change()
             .set(Item::title, "updated")
-            .update()
+            .update(db)
             .await
             .map(|_| ()),
     );
@@ -216,7 +216,7 @@ async fn v09(db: &Db) -> Value {
         &stored
             .change()
             .set(Item::note, None::<String>)
-            .update()
+            .update(db)
             .await
             .map(|_| ()),
     );

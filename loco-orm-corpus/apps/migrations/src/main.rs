@@ -58,7 +58,7 @@ async fn main() {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
                     println!(
                         "{}",
-                        serde_json::json!({"step": id, "value": db.scope(f(&db, &url)).await})
+                        serde_json::json!({"step": id, "value": f(&db, &url).await})
                     );
                 }
             }

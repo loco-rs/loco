@@ -38,7 +38,7 @@ pub struct AppContext {
 | Field | Type | Feature gate | Purpose |
 |---|---|---|---|
 | `environment` | `Environment` | none | Which profile the app booted under (`Production` / `Development` / `Test` / `Any(String)`); drives config-file selection. |
-| `db` | `loco_rs::orm::Db` (loco-orm) | `#[cfg(feature = "with-db")]` | The cloneable, pooled loco-orm database handle that queries run on (`Post::find(id).await` in a handler picks it up from the request; see [how a query finds its database](/docs/explanation/finding-the-database)) and used by `db::converge` to run migrations. A handler can take it alone as `State(db): State<Db>`. Absent entirely from the struct when `with-db` is off. |
+| `db` | `loco_rs::orm::Db` (loco-orm) | `#[cfg(feature = "with-db")]` | The cloneable, pooled loco-orm database handle passed to every model query (`Post::find(id, &ctx.db)`, `Post::query()...all(&ctx.db)`) and used by `db::converge` to run migrations. A handler can take it alone as `State(db): State<Db>`. Absent entirely from the struct when `with-db` is off. |
 | `queue_provider` | `Option<Arc<bgworker::Queue>>` | none | The background-job queue (Redis / Postgres / SQLite / in-process), if the app was booted with one wired up. `None` for queue-less apps. |
 | `config` | `Config` | none | The fully loaded, deserialized `config/<environment>.yaml` (+ `.local.yaml` overlay). |
 | `mailer` | `Option<EmailSender>` | none | The configured email-sending backend (SMTP or stub), if the app enabled one. |

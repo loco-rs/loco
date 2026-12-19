@@ -91,9 +91,9 @@ fn eff_price(v: &Variant, p: &Product) -> Decimal {
 }
 
 /// 01 catalog_page: active products by published_at desc nulls last, id desc; variants preloaded.
-async fn s01(_db: &Db) -> Value {
+async fn s01(db: &Db) -> Value {
     let total = Product::filter(Product::status.eq("active"))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let products = Product::filter(Product::status.eq("active"))
@@ -102,13 +102,13 @@ async fn s01(_db: &Db) -> Value {
             Product::id.desc(),
         ))
         .limit(24)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let ids: Vec<Id<Product>> = products.iter().map(|p| p.id).collect();
     let variants = Variant::filter(Variant::product_id.in_list(ids))
         .order((Variant::position, Variant::id))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let items: Vec<Value> = products
@@ -126,7 +126,7 @@ async fn s01(_db: &Db) -> Value {
 }
 
 /// 02 product_stock: available per variant of `classic-tee`, grouped in SQL.
-async fn s02(_db: &Db) -> Value {
+async fn s02(db: &Db) -> Value {
     let stock = InventoryLevel::query()
         .joins(InventoryLevel::warehouse)
         .filter(Warehouse::active.eq(true))
@@ -142,7 +142,7 @@ async fn s02(_db: &Db) -> Value {
         .filter(Product::handle.eq("classic-tee"))
         .order((Variant::position.asc(), Variant::id.asc()))
         .select((Variant::sku, coalesce_joined(Stock::available, 0)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -153,7 +153,7 @@ async fn s02(_db: &Db) -> Value {
 }
 
 /// 03 legacy_compare_at: integer cents against a decimal price in SQL.
-async fn s03(_db: &Db) -> Value {
+async fn s03(db: &Db) -> Value {
     let handles: Vec<String> = Product::query()
         .filter(Product::status.eq("active"))
         .filter(
@@ -162,28 +162,28 @@ async fn s03(_db: &Db) -> Value {
         )
         .order(Product::id.asc())
         .select(Product::handle)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"count": handles.len(), "handles": handles.iter().take(10).collect::<Vec<_>>()})
 }
 
 /// 04 customer_order_history: orders with lines and payments for customer 1.
-async fn s04(_db: &Db) -> Value {
+async fn s04(db: &Db) -> Value {
     let orders = Order::filter(Order::customer_id.eq(Id::<Customer>::new(1)))
         .order((Order::placed_at.desc().nulls_last(), Order::id.desc()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let ids: Vec<Id<Order>> = orders.iter().map(|o| o.id).collect();
     let lines = LineItem::filter(LineItem::order_id.in_list(ids.clone()))
         .order(LineItem::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let pays = Payment::filter(Payment::order_id.in_list(ids))
         .order(Payment::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -213,10 +213,10 @@ async fn s04(_db: &Db) -> Value {
 }
 
 /// 05 order_lookup_exact: exact binary match on `number`.
-async fn s05(_db: &Db) -> Value {
+async fn s05(db: &Db) -> Value {
     let mut out = Vec::new();
     for n in ["#1001", "#1001 ", "IMP-000042", "#9999999", "imp-000042"] {
-        let o = Order::filter(Order::number.eq(n)).first().await.unwrap();
+        let o = Order::filter(Order::number.eq(n)).first(db).await.unwrap();
         out.push(match o {
             Some(o) => json!({"number": o.number, "status": o.status}),
             None => json!({"error": "not_found"}),
@@ -226,7 +226,7 @@ async fn s05(_db: &Db) -> Value {
 }
 
 /// 06 revenue_by_day: grouped by UTC date in SQL, net in the application.
-async fn s06(_db: &Db) -> Value {
+async fn s06(db: &Db) -> Value {
     let rows = Order::query()
         .filter(Order::status.in_list(CAPTURED_L))
         .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(14)))
@@ -239,7 +239,7 @@ async fn s06(_db: &Db) -> Value {
             sum(Order::refunded_total),
         ))
         .order(date(Order::placed_at).asc())
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -254,7 +254,7 @@ async fn s06(_db: &Db) -> Value {
 }
 
 /// 07 top_products_by_units: join lines to products, top 10 by units.
-async fn s07(_db: &Db) -> Value {
+async fn s07(db: &Db) -> Value {
     let rows = LineItem::query()
         .join_on::<Order, _, _>(Order::id.eq(LineItem::order_id))
         .join_on::<Variant, _, _>(Variant::id.eq(LineItem::variant_id))
@@ -271,7 +271,7 @@ async fn s07(_db: &Db) -> Value {
         ))
         .order((sum(LineItem::quantity).desc(), Product::id))
         .limit(10)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -284,7 +284,7 @@ async fn s07(_db: &Db) -> Value {
 }
 
 /// 08 customer_ltv_rank: RANK() over total_spent.
-async fn s08(_db: &Db) -> Value {
+async fn s08(db: &Db) -> Value {
     let rows = Customer::filter(Customer::orders_count.gt(0))
         .order((
             rank().over(Window::new().order(Customer::total_spent.desc())),
@@ -296,7 +296,7 @@ async fn s08(_db: &Db) -> Value {
             rank().over(Window::new().order(Customer::total_spent.desc())),
         ))
         .limit(20)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -307,15 +307,15 @@ async fn s08(_db: &Db) -> Value {
 }
 
 /// 09 average_order_value: count and sum in SQL, the ratio in the application.
-async fn s09(_db: &Db) -> Value {
+async fn s09(db: &Db) -> Value {
     let q = || {
         Order::filter(Order::status.in_list(CAPTURED_L))
             .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(30)))
             .filter(Order::placed_at.lt(now_ts()))
     };
-    let n = q().count().await.unwrap();
+    let n = q().count(db).await.unwrap();
     let sum = q()
-        .sum(Order::total)
+        .sum(Order::total, db)
         .await
         .unwrap()
         .unwrap_or(Decimal::ZERO);
@@ -328,7 +328,7 @@ async fn s09(_db: &Db) -> Value {
 }
 
 /// 10 low_stock: available below 5 in active warehouses.
-async fn s10(_db: &Db) -> Value {
+async fn s10(db: &Db) -> Value {
     let rows = InventoryLevel::query()
         .join_on::<Variant, _, _>(Variant::id.eq(InventoryLevel::variant_id))
         .join_on::<Warehouse, _, _>(Warehouse::id.eq(InventoryLevel::warehouse_id))
@@ -344,7 +344,7 @@ async fn s10(_db: &Db) -> Value {
             Warehouse::code,
             InventoryLevel::on_hand - InventoryLevel::reserved,
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -355,7 +355,7 @@ async fn s10(_db: &Db) -> Value {
 }
 
 /// 11 discount_lookup: case-insensitive match, classified at NOW.
-async fn s11(_db: &Db) -> Value {
+async fn s11(db: &Db) -> Value {
     let now = now_ts();
     let mut out = Vec::new();
     for input in [
@@ -375,7 +375,7 @@ async fn s11(_db: &Db) -> Value {
                 DiscountCode::starts_at,
                 DiscountCode::ends_at,
             ))
-            .first()
+            .first(db)
             .await
             .unwrap();
         out.push(match row {
@@ -398,7 +398,7 @@ async fn s11(_db: &Db) -> Value {
 }
 
 /// 12 orders_needing_capture: EXISTS and NOT EXISTS subqueries.
-async fn s12(_db: &Db) -> Value {
+async fn s12(db: &Db) -> Value {
     let auth = Payment::query().correlate::<Order>().filter(
         Payment::order_id.eq(Order::id)
             & Payment::kind.eq("authorization")
@@ -412,50 +412,50 @@ async fn s12(_db: &Db) -> Value {
         .filter(exists(auth) & not_exists(captured))
         .order(Order::id)
         .select(Order::number)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(rows.into_iter().map(|r| json!(r)).collect())
 }
 
 /// 13 guest_vs_registered.
-async fn s13(_db: &Db) -> Value {
+async fn s13(db: &Db) -> Value {
     let guest = Order::filter(Order::customer_id.is_null())
-        .count()
+        .count(db)
         .await
         .unwrap();
     let registered = Order::filter(Order::customer_id.is_not_null())
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"guest": guest, "registered": registered})
 }
 
 /// 14 in_list_skus: empty, single and 40,000-element IN lists.
-async fn s14(_db: &Db) -> Value {
+async fn s14(db: &Db) -> Value {
     let empty = Variant::filter(Variant::sku.in_list(Vec::<String>::new()))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let one = Variant::filter(Variant::sku.in_list(vec!["TEE-S".to_string()]))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let huge: Vec<String> = (0..40_000).map(|i| format!("BULK-{i:06}")).collect();
     let huge = Variant::filter(Variant::sku.in_list(huge))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"empty": empty, "one": one, "huge": huge})
 }
 
 /// 15 payment_reconciliation: succeeded payments by order status and kind.
-async fn s15(_db: &Db) -> Value {
+async fn s15(db: &Db) -> Value {
     let rows = Payment::filter(Payment::status.eq("succeeded"))
         .join_on::<Order, _, _>(Order::id.eq(Payment::order_id))
         .group((Order::status, Payment::kind))
         .select((Order::status, Payment::kind, sum(Payment::amount)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut by: BTreeMap<(String, String), Decimal> = BTreeMap::new();
@@ -485,7 +485,7 @@ async fn s15(_db: &Db) -> Value {
 }
 
 /// 16 paid_orders_keyset_walk: keyset on (placed_at desc, id desc), pages of 100.
-async fn s16(_db: &Db) -> Value {
+async fn s16(db: &Db) -> Value {
     let (mut pages, mut rows, mut id_sum) = (0i64, 0i64, 0i64);
     let mut first_ids = Vec::new();
     let mut after: Option<(Timestamp, Id<Order>)> = None;
@@ -502,7 +502,7 @@ async fn s16(_db: &Db) -> Value {
         let page = q
             .order((Order::placed_at.desc(), Order::id.desc()))
             .limit(100)
-            .all()
+            .all(db)
             .await
             .unwrap();
         let Some(last) = page.last() else { break };

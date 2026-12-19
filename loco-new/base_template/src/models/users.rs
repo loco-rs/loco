@@ -53,7 +53,7 @@ pub struct User {
 #[async_trait]
 impl Authenticable for User {
     async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::api_key.eq(api_key)).on(db)
+        Ok(Self::find_by(Self::api_key.eq(api_key), db)
             .await
             .required()?)
     }
@@ -70,7 +70,7 @@ impl User {
     ///
     /// On a DB query error
     pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::email.eq(email)).on(db).await
+        Self::find_by(Self::email.eq(email), db).await
     }
 
     /// finds a user by the provided verification token
@@ -79,7 +79,7 @@ impl User {
     ///
     /// On a DB query error
     pub async fn find_by_verification_token(token: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::email_verification_token.eq(token)).on(db).await
+        Self::find_by(Self::email_verification_token.eq(token), db).await
     }
 
     /// finds a user by the magic token and verify and token expiration
@@ -88,7 +88,7 @@ impl User {
     ///
     /// When could not find user by the given token or DB query error ot token expired
     pub async fn find_by_magic_token(token: &str, db: &Db) -> ModelResult<Self> {
-        let user = Self::find_by(Self::magic_link_token.eq(token)).on(db)
+        let user = Self::find_by(Self::magic_link_token.eq(token), db)
             .await
             .required()?;
         if let Some(expired_at) = user.magic_link_expiration {
@@ -117,7 +117,7 @@ impl User {
     ///
     /// When could not find user by the given token or DB query error
     pub async fn find_by_reset_token(token: &str, db: &Db) -> ModelResult<Self> {
-        let user = Self::find_by(Self::reset_token.eq(token)).on(db)
+        let user = Self::find_by(Self::reset_token.eq(token), db)
             .await
             .required()?;
         if let Some(sent_at) = user.reset_sent_at {
@@ -146,7 +146,7 @@ impl User {
     /// When could not find user  or DB query error
     pub async fn find_by_pid(pid: &str, db: &Db) -> ModelResult<Self> {
         let pid = Uuid::parse_str(pid).map_err(|e| ModelError::Any(e.into()))?;
-        Ok(Self::find_by(Self::pid.eq(pid)).on(db).await.required()?)
+        Ok(Self::find_by(Self::pid.eq(pid), db).await.required()?)
     }
 
     /// Verifies whether the provided plain password matches the hashed password
@@ -171,7 +171,7 @@ impl User {
                 .set(Self::email, params.email.as_str())
                 .set(Self::password, password_hash)
                 .set(Self::name, params.name.as_str())
-                .create().on(tx)
+                .create(tx)
                 .await
                 .map_err(|err| match err {
                     orm::Error::Validation(ref errors)
@@ -200,7 +200,7 @@ impl User {
                 Self::email_verification_token,
                 Some(Uuid::new_v4().to_string()),
             )
-            .update().on(db)
+            .update(db)
             .await
     }
 
@@ -214,7 +214,7 @@ impl User {
         self.change()
             .set(Self::reset_sent_at, Some(db.now()))
             .set(Self::reset_token, Some(Uuid::new_v4().to_string()))
-            .update().on(db)
+            .update(db)
             .await
     }
 
@@ -228,7 +228,7 @@ impl User {
             .set(Self::email_verified_at, Some(db.now()))
             // Invalidate the verification token so it cannot be replayed after use.
             .set(Self::email_verification_token, None)
-            .update().on(db)
+            .update(db)
             .await
     }
 
@@ -244,7 +244,7 @@ impl User {
             .set(Self::password, password)
             .set(Self::reset_token, None)
             .set(Self::reset_sent_at, None)
-            .update().on(db)
+            .update(db)
             .await?)
     }
 
@@ -258,7 +258,7 @@ impl User {
         self.change()
             .set(Self::magic_link_token, Some(random_str))
             .set(Self::magic_link_expiration, Some(expired))
-            .update().on(db)
+            .update(db)
             .await
     }
 
@@ -270,7 +270,7 @@ impl User {
         self.change()
             .set(Self::magic_link_token, None)
             .set(Self::magic_link_expiration, None)
-            .update().on(db)
+            .update(db)
             .await
     }
 

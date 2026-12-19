@@ -1006,6 +1006,9 @@ impl<M: Model> Query<M, M, ()> {
     /// most eleven rows (fewer under a smaller `limit`), annotated `/* loading for inspect */`,
     /// and writes the eleventh as `...`. Records already loaded are written by
     /// [`inspect::relation`](crate::inspect::relation) without a query.
+    ///
+    /// # Errors
+    /// A failed read.
     pub async fn inspect<E: Executor>(self, db: &E) -> Result<String> {
         let rows = self.for_inspect("loading for inspect").__in_all(db).await?;
         Ok(crate::inspect::relation_text(
@@ -1015,6 +1018,9 @@ impl<M: Model> Query<M, M, ()> {
 
     /// Ruby's `PP.pp` of the relation (Rails' `Relation#pretty_print`): at most eleven rows,
     /// annotated `/* loading for pp */`, the eleventh written as `"..."`.
+    ///
+    /// # Errors
+    /// A failed read.
     pub async fn pretty_print<E: Executor>(self, db: &E) -> Result<String> {
         let rows = self.for_inspect("loading for pp").__in_all(db).await?;
         Ok(crate::inspect::relation_pretty(
@@ -1147,7 +1153,17 @@ impl<M: Model, S, L> Query<M, S, L> {
         C: IntoCond<S, I>,
     {
         let (node, lifts) = condition.into_cond_parts();
-        and_cond(&mut self.ast, node, lifts);
+        for lift in lifts {
+            // Rails `where.associated` / `where.missing`: join the association, test the joined table (D1891).
+            let alias = (lift.push)(&mut self.ast, lift.missing);
+            let column = Node::column(alias, lift.column);
+            self.ast.and_filter(if lift.missing {
+                Node::IsNull(Box::new(column))
+            } else {
+                Node::IsNotNull(Box::new(column))
+            });
+        }
+        self.ast.and_filter(node);
         self
     }
 
@@ -2859,7 +2875,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         };
         walk.in_batches()
             .load(!eager)
-            .drive(db, async |batch| {
+            .__in_each(db, async |batch| {
                 if eager {
                     // A joined load reads the batch's rows again, through the batch's relation.
                     let mut relation = Query::<M, S, L> {
@@ -2870,19 +2886,17 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                     };
                     // The batch is handed over in key order, as the walk reads it.
                     default_order::<M>(&mut relation.ast);
-                    let rows = relation.__in_all(db).await?;
-                    crate::exec::in_caller(each(rows)).await?;
-                    return Ok(true);
+                    return each(relation.__in_all(db).await?).await;
                 }
                 let rows = batch.__in_all(db).await?;
                 let values = loads.load_together(&rows, db).await?;
-                let rows = rows
-                    .into_iter()
-                    .zip(values)
-                    .map(|(m, v)| L::wrap(m, v))
-                    .collect();
-                crate::exec::in_caller(each(rows)).await?;
-                Ok(true)
+                each(
+                    rows.into_iter()
+                        .zip(values)
+                        .map(|(m, v)| L::wrap(m, v))
+                        .collect(),
+                )
+                .await
             })
             .await
     }
@@ -3321,36 +3335,28 @@ pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
 fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec<Vec<usize>>)> {
     let mut parents: Vec<M> = Vec::new();
     let mut groups: Vec<Vec<usize>> = Vec::new();
-    let mut keys: Vec<(crate::types::Bind, usize)> = Vec::new();
-    // With a single primary-key column, read just that cell and build each parent once, on its
-    // first row (Rails' `parents[parent_key] ||= instantiate`). A keyless parent is its own.
-    let mut pk = M::COLUMNS.iter().enumerate().filter(|(_, c)| c.primary_key);
-    let key_at = match (pk.next(), pk.next()) {
-        (Some((at, _)), None) => Some(lead_len + at),
-        _ => None,
-    };
+    let mut keys: Vec<crate::types::Bind> = Vec::new();
+    let mut slots: Vec<usize> = Vec::new();
     for (index, row) in rows.iter().enumerate() {
-        let (key, mut parent) = match key_at.and_then(|at| row.get_key(at).ok()) {
-            Some(key) => (key, None),
+        let parent = M::__found(row, lead_len)?;
+        let slot = match parent.__key_bind().map(|(_, bind)| bind) {
+            Some(key) => match keys.iter().position(|k| *k == key) {
+                Some(at) => slots[at],
+                None => {
+                    keys.push(key);
+                    slots.push(parents.len());
+                    parents.push(parent);
+                    groups.push(Vec::new());
+                    parents.len() - 1
+                }
+            },
             None => {
-                let parent = M::__found(row, lead_len)?;
-                (parent.__key_bind().map(|(_, bind)| bind), Some(parent))
+                parents.push(parent);
+                groups.push(Vec::new());
+                parents.len() - 1
             }
         };
-        if let Some(key) = &key
-            && let Some((_, slot)) = keys.iter().rev().find(|(k, _)| k == key)
-        {
-            groups[*slot].push(index);
-            continue;
-        }
-        if let Some(key) = key {
-            keys.push((key, parents.len()));
-        }
-        parents.push(match parent.take() {
-            Some(parent) => parent,
-            None => M::__found(row, lead_len)?,
-        });
-        groups.push(vec![index]);
+        groups[slot].push(index);
     }
     Ok((parents, groups))
 }
@@ -4087,7 +4093,16 @@ impl<S, T> Select<S, T> {
         C: IntoCond<S, I>,
     {
         let (node, lifts) = condition.into_cond_parts();
-        and_cond(&mut self.ast, node, lifts);
+        for lift in lifts {
+            let alias = (lift.push)(&mut self.ast, lift.missing);
+            let column = Node::column(alias, lift.column);
+            self.ast.and_filter(if lift.missing {
+                Node::IsNull(Box::new(column))
+            } else {
+                Node::IsNotNull(Box::new(column))
+            });
+        }
+        self.ast.and_filter(node);
         self
     }
 
@@ -4321,6 +4336,9 @@ impl<M: Model> OrNew<M> {
 
     /// Rails `valid?`: a found row passes without being checked (it was written, and its rules are
     /// not run again); an unsaved one is checked against the model's `#[validate]` rules.
+    ///
+    /// # Errors
+    /// The rules that failed.
     pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
         match self {
             Self::Found(_) => Ok(()),
@@ -4589,6 +4607,9 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// not `update!`): every row is tried and answered with its own outcome, next to the record Rails
     /// would return: the row as stored when the write went through, the row with the new values
     /// assigned but not saved when it did not.
+    ///
+    /// # Errors
+    /// The failure of the read.
     pub async fn try_update<E, F>(self, db: &E, mut change: F) -> Result<Vec<(M, Result<M>)>>
     where
         M: crate::model::Record,
@@ -4850,6 +4871,10 @@ impl crate::exec::Db {
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
     /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
     /// (it numbers from `MAX(rowid)`).
+    ///
+    /// # Errors
+    ///
+    /// When the statement fails.
     pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>
     where
         M::Key: crate::expr::KeyType,
@@ -4924,6 +4949,9 @@ pub fn explain_collected(
 
 /// [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every
 /// collected statement is sent as `EXPLAIN (ANALYZE) <sql>`, one entry per query the read ran.
+///
+/// # Errors
+/// As [`explain_collected`].
 pub fn explain_collected_with<'a>(
     registry: &'a crate::exec::ExplainRegistry,
     options: &'a crate::exec::ExplainOptions,
@@ -5070,19 +5098,4 @@ fn dedup_order(order: &mut Vec<crate::ast::OrderAst>) {
         }
     }
     *order = kept;
-}
-
-/// `AND` a condition onto the filter; a lifted association (Rails `where.associated` /
-/// `where.missing`) is joined first and its joined table tested (D1891).
-fn and_cond(ast: &mut SelectAst, node: Node, lifts: Vec<crate::expr::Lift>) {
-    for lift in lifts {
-        let alias = (lift.push)(ast, lift.missing);
-        let column = Node::column(alias, lift.column);
-        ast.and_filter(if lift.missing {
-            Node::IsNull(Box::new(column))
-        } else {
-            Node::IsNotNull(Box::new(column))
-        });
-    }
-    ast.and_filter(node);
 }

@@ -39,7 +39,7 @@ use url::Url;
 /// ```
 pub async fn seed<H: Hooks>(ctx: &AppContext) -> Result<()> {
     let path = std::path::Path::new("src/fixtures");
-    ctx.db_scope(|| H::seed(ctx, path)).await
+    H::seed(ctx, path).await
 }
 
 /// Applies the app's migrations to the context's database, for tests that boot with

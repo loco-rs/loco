@@ -109,6 +109,15 @@ impl Hooks for App {
     }
 
     {%- if settings.auth %}
+    async fn truncate(ctx: &AppContext) -> Result<()> {
+        db::truncate::<User>(&ctx.db).await?;
+    {%- else %}
+    async fn truncate(_ctx: &AppContext) -> Result<()> {
+    {%- endif %}
+        Ok(())
+    }
+
+    {%- if settings.auth %}
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
     {%- else %}

@@ -35,8 +35,8 @@ async fn load(db: &Db) -> usize {
     // Replace what is there, as Rails' `create_fixtures` deletes the table's rows first.
     // One transaction: the foreign keys are deferred for the load and checked at its end.
     let tx = db.begin().await.unwrap();
-    fx.clear().on(&tx).await.unwrap();
-    let rows = fx.load().on(&tx).await.unwrap();
+    fx.clear(&tx).await.unwrap();
+    let rows = fx.load(&tx).await.unwrap();
     tx.commit().await.unwrap();
     rows
 }
@@ -45,9 +45,9 @@ fn ts(t: &Timestamp) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
 }
 
-async fn join_rows(_db: &Db) -> Vec<(i64, i64)> {
+async fn join_rows(db: &Db) -> Vec<(i64, i64)> {
     raw::query::<(i64, i64)>("SELECT post_id, tag_id FROM posts_tags ORDER BY post_id, tag_id")
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
@@ -56,18 +56,18 @@ fn pid(n: i64) -> Id<Post> {
     Id::from(n)
 }
 
-async fn posts(_db: &Db) -> Vec<Post> {
-    Post::query().order(Post::id).all().await.unwrap()
+async fn posts(db: &Db) -> Vec<Post> {
+    Post::query().order(Post::id).all(db).await.unwrap()
 }
 
 /// F01 loading: the rows of every table.
 async fn f01(db: &Db) -> Value {
     load(db).await;
     json!({
-        "authors": Author::query().count().await.unwrap(),
-        "posts": Post::query().count().await.unwrap(),
-        "tags": Tag::query().count().await.unwrap(),
-        "comments": Comment::query().count().await.unwrap(),
+        "authors": Author::query().count(db).await.unwrap(),
+        "posts": Post::query().count(db).await.unwrap(),
+        "tags": Tag::query().count(db).await.unwrap(),
+        "comments": Comment::query().count(db).await.unwrap(),
         "join": join_rows(db).await.len(),
     })
 }
@@ -88,7 +88,7 @@ async fn f02(_db: &Db) -> Value {
 async fn f03(db: &Db) -> Value {
     let mut out = Vec::new();
     for p in posts(db).await {
-        let author = Author::find(p.author_id).await.unwrap();
+        let author = Author::find(p.author_id, db).await.unwrap();
         out.push(json!([
             p.id.into_inner(),
             p.title,
@@ -100,18 +100,18 @@ async fn f03(db: &Db) -> Value {
 }
 
 /// F04 $LABEL.
-async fn f04(_db: &Db) -> Value {
+async fn f04(db: &Db) -> Value {
     let rows: Vec<String> = Post::filter(Post::id.eq(pid(identify("welcome"))))
         .select(Post::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows)
 }
 
 /// F05 a polymorphic label.
-async fn f05(_db: &Db) -> Value {
-    let comments = Comment::query().order(Comment::id).all().await.unwrap();
+async fn f05(db: &Db) -> Value {
+    let comments = Comment::query().order(Comment::id).all(db).await.unwrap();
     json!(comments
         .iter()
         .map(|c| {
@@ -126,9 +126,9 @@ async fn f05(_db: &Db) -> Value {
 
 /// F06 ERB tags.
 async fn f06(db: &Db) -> Value {
-    let by_id = Author::find(Id::<Author>::from(42)).on(db).await.unwrap();
+    let by_id = Author::find(Id::<Author>::from(42), db).await.unwrap();
     let erb = Post::filter(Post::title.eq("Erb id"))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
@@ -140,17 +140,17 @@ async fn f06(db: &Db) -> Value {
 }
 
 /// F07 DEFAULTS and the ignored template.
-async fn f07(_db: &Db) -> Value {
-    let authors = Author::query().order(Author::id).all().await.unwrap();
+async fn f07(db: &Db) -> Value {
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
     json!({
         "active": authors.iter().map(|a| json!([a.name, a.active])).collect::<Vec<_>>(),
-        "template": Author::filter(Author::name.eq("Template")).exists().await.unwrap(),
+        "template": Author::filter(Author::name.eq("Template")).exists(db).await.unwrap(),
     })
 }
 
 /// F08 timestamps filled with the load time.
 async fn f08(db: &Db) -> Value {
-    let authors = Author::query().order(Author::id).all().await.unwrap();
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
     let mut pairs: Vec<Value> = authors
         .iter()
         .map(|a| json!([ts(&a.created_at), ts(&a.updated_at)]))
@@ -167,11 +167,11 @@ async fn f08(db: &Db) -> Value {
 
 /// F09 habtm labels: the join rows.
 async fn f09(db: &Db) -> Value {
-    let welcome = Post::find(pid(identify("welcome"))).await.unwrap();
+    let welcome = Post::find(pid(identify("welcome")), db).await.unwrap();
     let mut names: Vec<String> = welcome
         .related(Post::tags)
         .select(Tag::name)
-        .all()
+        .all(db)
         .await
         .unwrap();
     names.sort();
@@ -181,10 +181,10 @@ async fn f09(db: &Db) -> Value {
 /// F10 accessors by label.
 async fn f10(db: &Db) -> Value {
     let fx = fixtures(now()).unwrap();
-    let david: Author = fx.get("david").on(db).await.unwrap();
-    let mary: Author = fx.get("mary").on(db).await.unwrap();
-    let welcome: Post = fx.get("welcome").on(db).await.unwrap();
-    let both: Vec<Author> = fx.get_all(&["mary", "david"]).on(db).await.unwrap();
+    let david: Author = fx.get("david", db).await.unwrap();
+    let mary: Author = fx.get("mary", db).await.unwrap();
+    let welcome: Post = fx.get("welcome", db).await.unwrap();
+    let both: Vec<Author> = fx.get_all(&["mary", "david"], db).await.unwrap();
     json!({
         "david": [david.id.into_inner(), david.name],
         "mary": mary.name,
@@ -194,14 +194,14 @@ async fn f10(db: &Db) -> Value {
 }
 
 /// F11 foreign keys: posts were loaded before their authors, and every reference resolves.
-async fn f11(_db: &Db) -> Value {
+async fn f11(db: &Db) -> Value {
     let (orphans,): (i64,) = raw::query(
         "SELECT COUNT(*) FROM posts LEFT JOIN authors ON authors.id = posts.author_id WHERE authors.id IS NULL",
     )
-    .one()
+    .one(db)
     .await
     .unwrap();
-    json!({"orphans": orphans, "posts": Post::query().count().await.unwrap()})
+    json!({"orphans": orphans, "posts": Post::query().count(db).await.unwrap()})
 }
 
 /// F12 loading again replaces the rows.
@@ -209,18 +209,21 @@ async fn f12(db: &Db) -> Value {
     Post::filter(Post::id.eq(pid(identify("welcome"))))
         .change()
         .set(Post::title, "changed")
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     load(db).await;
-    let title = Post::find(pid(identify("welcome"))).await.unwrap().title;
+    let title = Post::find(pid(identify("welcome")), db)
+        .await
+        .unwrap()
+        .title;
     json!({
         "title": title,
         "counts": [
-            Author::query().count().await.unwrap(),
-            Post::query().count().await.unwrap(),
-            Tag::query().count().await.unwrap(),
-            Comment::query().count().await.unwrap(),
+            Author::query().count(db).await.unwrap(),
+            Post::query().count(db).await.unwrap(),
+            Tag::query().count(db).await.unwrap(),
+            Comment::query().count(db).await.unwrap(),
         ],
         "join": join_rows(db).await.len(),
     })
@@ -230,7 +233,7 @@ async fn f12(db: &Db) -> Value {
 async fn f13(db: &Db) -> Value {
     let mut author_ids: Vec<i64> = Author::query()
         .select(Author::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .into_iter()
@@ -239,7 +242,7 @@ async fn f13(db: &Db) -> Value {
     author_ids.sort_unstable();
     json!({
         "ids": posts(db).await.iter().map(|p| p.id.into_inner()).collect::<Vec<_>>(),
-        "explicit": Post::find(pid(7)).await.unwrap().title,
+        "explicit": Post::find(pid(7), db).await.unwrap().title,
         "erb_id": author_ids,
     })
 }
@@ -261,12 +264,12 @@ async fn f14(_db: &Db) -> Value {
 }
 
 /// F15 rows read back as typed values.
-async fn f15(_db: &Db) -> Value {
-    let p = Post::find(pid(identify("welcome"))).await.unwrap();
-    let mary = Author::find(Id::from(identify("mary"))).await.unwrap();
+async fn f15(db: &Db) -> Value {
+    let p = Post::find(pid(identify("welcome")), db).await.unwrap();
+    let mary = Author::find(Id::from(identify("mary")), db).await.unwrap();
     let on_welcome = Comment::query()
         .order(Comment::id)
-        .all()
+        .all(db)
         .await
         .unwrap()
         .iter()

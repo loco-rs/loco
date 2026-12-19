@@ -6,6 +6,7 @@
 
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use loco_orm::password::{validate_password, PasswordInput};
 use loco_orm::prelude::*;
@@ -29,11 +30,13 @@ impl Clock for Moving {
 #[tokio::test]
 async fn a_signed_id_is_expired_at_its_expiry_instant() {
     let offset = Arc::new(AtomicI64::new(0));
-    MessageVerifiers::new("xa secret").unwrap().install();
-    let db =
-        Db::connect_with(ConnectOptions::new("sqlite::memory:").clock(Moving(Arc::clone(&offset))))
-            .await
-            .unwrap();
+    let db = Db::connect_with(
+        ConnectOptions::new("sqlite::memory:")
+            .clock(Moving(Arc::clone(&offset)))
+            .message_verifiers(MessageVerifiers::new("xa secret").unwrap()),
+    )
+    .await
+    .unwrap();
     raw::execute(
         "CREATE TABLE xa_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
@@ -47,12 +50,11 @@ async fn a_signed_id_is_expired_at_its_expiry_instant() {
         .on(&db)
         .await
         .unwrap();
-    // no scope: the signer has only the system clock, so the expiry is an absolute instant on
-    // `Moving`'s timeline (its base plus one hour)
-    let base: Timestamp =
-        chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2025, 1, 1, 0, 30, 0).unwrap();
-    let sid = person
-        .signed_id_with(Signing::new().expires_at(base + chrono::Duration::hours(1)))
+    let sid = db
+        .scope(async {
+            person.signed_id_with(Signing::new().expires_in(Duration::from_secs(3600)))
+        })
+        .await
         .unwrap();
     for (seconds, found) in [(0, true), (3599, true), (3600, false), (7200, false)] {
         offset.store(seconds, Ordering::SeqCst);

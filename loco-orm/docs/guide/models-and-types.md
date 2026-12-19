@@ -422,12 +422,9 @@ advice (use `foreign_key = (a, b)`). `tests/dt_features.rs` runs this page on SQ
 
 Rails' `signed_id` and `generates_token_for` hand out a short string that names a record and can
 not be forged. Both are built on one message verifier: HMAC-SHA256 over a JSON envelope (the
-message, its purpose and its expiry), base64url, compared in constant time. As in Rails
-(`ActiveRecord.message_verifiers`, derived from `secret_key_base`), the verifiers belong to the
-process: `MessageVerifiers::new(secret)?.install()` sets them once at boot (a Loco app does it from
-`auth.session.secret`), and signing then needs no database in scope. loco-orm never reads an
-environment variable. A pool given verifiers of its own (`ConnectOptions::message_verifiers`) uses
-those instead while it is in scope. With none anywhere, signing answers `Error::Configuration`.
+message, its purpose and its expiry), base64url, compared in constant time. The secret is a value
+you pass in (the Loco app builds it from `ctx.config` and gives it to the pool); loco-orm never
+reads an environment variable. A pool with no secret answers `Error::Configuration`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -438,11 +435,10 @@ those instead while it is in scope. With none anywhere, signing answers `Error::
 # async fn run(db: &Db) -> Result<()> {
 # let url: &str = any();
 # let secret: &str = any();
-MessageVerifiers::new(secret)?.install();                 // once, at boot (or in a test)
-// a database of its own, overriding the process-wide set while it is in scope:
 let db = Db::connect_with(
-    ConnectOptions::new(url).message_verifiers(MessageVerifiers::new("per-db secret")?),
+    ConnectOptions::new(url).message_verifiers(MessageVerifiers::new(secret)?),
 ).await?;
+// later, or in a test:
 db.set_message_verifiers(MessageVerifiers::new("another secret")?);
 # Ok(()) }
 ```
@@ -475,9 +471,8 @@ User::query().filter(User::active.eq(true)).find_signed(&token).on(db).await?;  
 ```
 
 The purpose a token carries is the model's name plus yours, so a token for one model never opens
-another. `expires_in` is measured on the clock of the database in scope (`ConnectOptions::clock`,
-the one that stamps `updated_at`), else the system clock; checking a token uses the clock of the
-database it runs `.on`. `expires_at` takes an instant. A verifier can
+another. `expires_in` is measured on the pool's clock (`ConnectOptions::clock`), the one that stamps
+`updated_at`, so a test moves both with one clock; `expires_at` takes an instant. A verifier can
 rotate: `MessageVerifier::new(new)?.rotate(old)?.on_rotation(|| ..)`; `Signing::on_rotation` is
 the per-call callback. `MessageVerifiers::new(root).for_model::<User>(verifier)` is Rails'
 `User.signed_id_verifier = ..`.

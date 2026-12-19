@@ -43,11 +43,10 @@ async fn w01(db: &Db) -> Value {
     let mut all = Vec::new();
     Post::query()
         .batch_size(2)
-        .find_each(async |p| {
+        .find_each(db, async |p| {
             all.push(short(&p.id));
             Ok(())
         })
-        .on(db)
         .await
         .unwrap();
     let mut bounded = Vec::new();
@@ -56,11 +55,10 @@ async fn w01(db: &Db) -> Value {
         .in_batches()
         .start(id(100, 2))
         .finish(id(100, 5))
-        .each_record(async |p| {
+        .each_record(db, async |p| {
             bounded.push(short(&p.id));
             Ok(())
         })
-        .on(db)
         .await
         .unwrap();
     json!({"all": all, "bounded": bounded})
@@ -72,9 +70,9 @@ async fn w02(db: &Db) -> Value {
     Post::query()
         .batch_size(4)
         .in_batches()
-        .each(async |b| {
+        .each(db, async |b| {
             batches.push(
-                b.all()
+                b.all(db)
                     .await
                     .unwrap()
                     .iter()
@@ -83,36 +81,34 @@ async fn w02(db: &Db) -> Value {
             );
             Ok(())
         })
-        .on(db)
         .await
         .unwrap();
     let n = Post::query()
         .batch_size(4)
         .in_batches()
-        .update_all(|c| c.set(Post::title, "renamed"))
-        .on(db)
+        .update_all(db, |c| c.set(Post::title, "renamed"))
         .await
         .unwrap();
     let titles = Post::query()
         .order(Post::id)
         .select(Post::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"batches": batches, "updated": n, "titles": titles})
 }
 
 /// W03 `first(2)`, `last(2)`, `ids`, `pluck` on a uuid key.
-async fn w03(_db: &Db) -> Value {
+async fn w03(db: &Db) -> Value {
     let first = Post::query()
-        .first_n(2)
+        .first_n(2, db)
         .await
         .unwrap()
         .iter()
         .map(|p| short(&p.id))
         .collect::<Vec<_>>();
     let last = Post::query()
-        .last_n(2)
+        .last_n(2, db)
         .await
         .unwrap()
         .iter()
@@ -120,7 +116,7 @@ async fn w03(_db: &Db) -> Value {
         .collect::<Vec<_>>();
     let ids = Post::query()
         .order(Post::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap()
         .iter()
@@ -129,33 +125,33 @@ async fn w03(_db: &Db) -> Value {
     let plucked = Tag::query()
         .order(Tag::label)
         .select(Tag::label)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"first": first, "last": last, "ids": ids, "labels": plucked})
 }
 
 /// W04 a polymorphic reference with uuid keys: write, read, preload.
-async fn w04(_db: &Db) -> Value {
-    let alpha = Post::find(id(100, 1)).await.unwrap();
+async fn w04(db: &Db) -> Value {
+    let alpha = Post::find(id(100, 1), db).await.unwrap();
     let made = Comment::new()
         .set(Comment::id, id(400, 9))
         .set(Comment::subject, CommentSubject::Post(alpha.id))
         .set(Comment::body, "new")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let on_alpha = alpha
         .related(Post::comments)
         .order(Comment::body)
         .select(Comment::body)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let loaded = Comment::query()
         .includes(Comment::subject)
         .order(Comment::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let subjects: Vec<Value> = loaded
@@ -169,53 +165,53 @@ async fn w04(_db: &Db) -> Value {
 }
 
 /// W05 group and count by a uuid foreign key.
-async fn w05(_db: &Db) -> Value {
+async fn w05(db: &Db) -> Value {
     let rows: Vec<(Uuid, i64)> = Post::query()
         .group(Post::account_id)
         .order(Post::account_id)
         .select((Post::account_id, loco_orm::sql::count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let owners = Account::query()
         .joins(Account::posts)
         .distinct()
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"groups": rows.iter().map(|(a, n)| json!([short(a), n])).collect::<Vec<_>>(), "owners": owners})
 }
 
 /// W06 has_many through with uuid keys.
-async fn w06(_db: &Db) -> Value {
-    let alpha = Post::find(id(100, 1)).await.unwrap();
+async fn w06(db: &Db) -> Value {
+    let alpha = Post::find(id(100, 1), db).await.unwrap();
     let tags = alpha
         .related(Post::tags)
         .order(Tag::label)
         .select(Tag::label)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let preloaded = Post::query()
         .includes(Post::tags)
         .order(Post::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let counts: Vec<usize> = preloaded.iter().map(|p| p.tags().len()).collect();
-    let t1 = Tag::find(id(200, 1)).await.unwrap();
-    let posts_of_t1 = t1.related(Tag::post_tags).count().await.unwrap();
+    let t1 = Tag::find(id(200, 1), db).await.unwrap();
+    let posts_of_t1 = t1.related(Tag::post_tags).count(db).await.unwrap();
     json!({"tags": tags, "counts": counts, "posts_of_t1": posts_of_t1})
 }
 
 /// W07 create with a given key, then touch / update_columns / destroy with dependent rows.
-async fn w07(_db: &Db) -> Value {
+async fn w07(db: &Db) -> Value {
     let a = Account::new()
         .set(Account::id, id(0, 9))
         .set(Account::name, "zed")
         .set(Account::created_at, now())
         .set(Account::updated_at, now())
-        .create()
+        .create(db)
         .await
         .unwrap();
     let p = Post::new()
@@ -224,33 +220,33 @@ async fn w07(_db: &Db) -> Value {
         .set(Post::title, "zp")
         .set(Post::created_at, now())
         .set(Post::updated_at, now())
-        .create()
+        .create(db)
         .await
         .unwrap();
-    let again = Post::find(p.id).await.unwrap();
-    a.destroy().await.unwrap();
+    let again = Post::find(p.id, db).await.unwrap();
+    a.destroy(db).await.unwrap();
     let removed = 1;
     let left = Post::query()
         .filter(Post::id.eq(id(100, 9)))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"same": again.title, "deleted": removed, "left": left})
 }
 
 /// W08 a key read back as text is the canonical lowercase form; `exists` and `find_by` by key.
-async fn w08(_db: &Db) -> Value {
+async fn w08(db: &Db) -> Value {
     let key = Uuid::parse_str("00000000-0000-4000-8000-000000000103").unwrap();
-    let found = Post::find_by(Post::id.eq(key))
+    let found = Post::find_by(Post::id.eq(key), db)
         .await
         .unwrap()
         .map(|p| p.title);
     let exists = Post::query()
         .filter(Post::id.eq(key))
-        .exists()
+        .exists(db)
         .await
         .unwrap();
-    let missing = Post::find_by(Post::id.eq(id(100, 77)))
+    let missing = Post::find_by(Post::id.eq(id(100, 77)), db)
         .await
         .unwrap()
         .is_none();
@@ -260,26 +256,26 @@ async fn w08(_db: &Db) -> Value {
 
 /// W09 `implicit_order_column = created_at` with every `created_at` equal: the key breaks the tie
 /// (Rails orders by the column, then by the primary key).
-async fn w09(_db: &Db) -> Value {
+async fn w09(db: &Db) -> Value {
     let first = DatedAccount::query()
-        .first()
+        .first(db)
         .await
         .unwrap()
         .map(|a| short(&a.id));
     let last = DatedAccount::query()
-        .last()
+        .last(db)
         .await
         .unwrap()
         .map(|a| short(&a.id));
     let two = DatedAccount::query()
-        .first_n(2)
+        .first_n(2, db)
         .await
         .unwrap()
         .iter()
         .map(|a| short(&a.id))
         .collect::<Vec<_>>();
     let two_last = DatedAccount::query()
-        .last_n(2)
+        .last_n(2, db)
         .await
         .unwrap()
         .iter()

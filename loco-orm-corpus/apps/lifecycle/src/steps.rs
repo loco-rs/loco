@@ -114,7 +114,7 @@ fn row(i: &Item) -> Value {
 }
 
 async fn item(db: &Db, id: i64) -> Item {
-    Item::find(Id::<Item>::new(id)).on(db).await.unwrap()
+    Item::find(Id::<Item>::new(id), db).await.unwrap()
 }
 
 /// What a step did: statements, callbacks, and the row after.
@@ -130,24 +130,24 @@ fn id(n: i64) -> Id<Item> {
 async fn lc01(db: &Db) -> Value {
     Item::counters([id(1)])
         .add(Item::views, 1)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let one = done(row(&item(db, 1).await));
     Item::counters([id(1)])
         .add(Item::views, 3)
-        .update()
+        .update(db)
         .await
         .unwrap();
     Item::counters([id(1)])
         .add(Item::views, -2)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let more = done(row(&item(db, 1).await));
     Item::counters([id(1)])
         .add(Item::score, 1)
-        .update()
+        .update(db)
         .await
         .unwrap();
     json!({"increment": one, "more": more, "null_column": done(row(&item(db, 1).await))})
@@ -158,7 +158,7 @@ async fn lc02(db: &Db) -> Value {
     Item::counters([id(3)])
         .add(Item::views, 1)
         .touch()
-        .update()
+        .update(db)
         .await
         .unwrap();
     done(row(&item(db, 3).await))
@@ -170,7 +170,7 @@ async fn lc03(db: &Db) -> Value {
     i.change()
         .set(Item::flagged, !i.flagged)
         .skip_validation()
-        .update()
+        .update(db)
         .await
         .unwrap();
     done(row(&item(db, 2).await))
@@ -182,12 +182,12 @@ async fn lc04(db: &Db) -> Value {
     i.change()
         .set(Item::title, "")
         .skip_validation()
-        .update()
+        .update(db)
         .await
         .unwrap();
     let attribute = done(row(&item(db, 3).await));
     let i = item(db, 3).await;
-    let refused = i.change().set(Item::title, "").update().await.is_err();
+    let refused = i.change().set(Item::title, "").update(db).await.is_err();
     json!({"update_attribute": attribute, "update_refused": refused, "after": done(row(&item(db, 3).await))})
 }
 
@@ -196,7 +196,7 @@ async fn lc05(db: &Db) -> Value {
     let i = item(db, 4).await;
     i.change()
         .set(Item::views, 50)
-        .update_columns()
+        .update_columns(db)
         .await
         .unwrap();
     let one = done(row(&item(db, 4).await));
@@ -204,7 +204,7 @@ async fn lc05(db: &Db) -> Value {
     i.change()
         .set(Item::title, "")
         .set(Item::score, Some(3))
-        .update_columns()
+        .update_columns(db)
         .await
         .unwrap();
     json!({"update_column": one, "update_columns": done(row(&item(db, 4).await))})
@@ -212,47 +212,50 @@ async fn lc05(db: &Db) -> Value {
 
 /// LC06: `destroy` runs the callbacks and destroys the `dependent: :destroy` children.
 async fn lc06(db: &Db) -> Value {
-    item(db, 1).await.destroy().await.unwrap();
-    let notes = Note::query().count().await.unwrap();
-    done(json!({"items": Item::query().count().await.unwrap(), "notes": notes}))
+    item(db, 1).await.destroy(db).await.unwrap();
+    let notes = Note::query().count(db).await.unwrap();
+    done(json!({"items": Item::query().count(db).await.unwrap(), "notes": notes}))
 }
 
 /// LC07: `delete` sends one `DELETE`: no callbacks and the children stay.
-async fn lc07(_db: &Db) -> Value {
-    Item::filter(Item::id.eq(id(3))).delete_all().await.unwrap();
+async fn lc07(db: &Db) -> Value {
+    Item::filter(Item::id.eq(id(3)))
+        .delete_all(db)
+        .await
+        .unwrap();
     done(
-        json!({"items": Item::query().count().await.unwrap(), "notes": Note::query().count().await.unwrap()}),
+        json!({"items": Item::query().count(db).await.unwrap(), "notes": Note::query().count(db).await.unwrap()}),
     )
 }
 
 /// LC08: `destroy_by` (callbacks per row, the children) and `delete_by` (one statement).
-async fn lc08(_db: &Db) -> Value {
-    for row in Item::filter(Item::title.eq("dup")).all().await.unwrap() {
-        row.destroy().await.unwrap();
+async fn lc08(db: &Db) -> Value {
+    for row in Item::filter(Item::title.eq("dup")).all(db).await.unwrap() {
+        row.destroy(db).await.unwrap();
     }
     let destroyed = done(
-        json!({"items": Item::query().count().await.unwrap(), "notes": Note::query().count().await.unwrap()}),
+        json!({"items": Item::query().count(db).await.unwrap(), "notes": Note::query().count(db).await.unwrap()}),
     );
     let n = Item::filter(Item::title.eq("gone"))
-        .delete_all()
+        .delete_all(db)
         .await
         .unwrap();
-    json!({"destroy_by": destroyed, "delete_by": done(json!({"n": n, "items": Item::query().count().await.unwrap()}))})
+    json!({"destroy_by": destroyed, "delete_by": done(json!({"n": n, "items": Item::query().count(db).await.unwrap()}))})
 }
 
 /// LC09: a failed create: validation callbacks only, no statement.
-async fn lc09(_db: &Db) -> Value {
-    let failed = Item::new().set(Item::title, "").create().await.is_err();
-    done(json!({"failed": failed, "items": Item::query().count().await.unwrap()}))
+async fn lc09(db: &Db) -> Value {
+    let failed = Item::new().set(Item::title, "").create(db).await.is_err();
+    done(json!({"failed": failed, "items": Item::query().count(db).await.unwrap()}))
 }
 
 /// LC10: a destroy in a transaction that rolls back: the row stays; commit and rollback callbacks.
 async fn lc10(db: &Db) -> Value {
     let i = item(db, 2).await;
     let tx = db.begin().await.unwrap();
-    i.destroy().on(&tx).await.unwrap();
+    i.destroy(&tx).await.unwrap();
     tx.rollback().await.unwrap();
-    done(json!({"still_there": Item::find(id(2)).await.is_ok()}))
+    done(json!({"still_there": Item::find(id(2), db).await.is_ok()}))
 }
 
 /// LC11: a create in a transaction that rolls back: no row; the rollback callback.
@@ -260,21 +263,20 @@ async fn lc11(db: &Db) -> Value {
     let tx = db.begin().await.unwrap();
     let made = Item::new()
         .set(Item::title, "ghost")
-        .create()
-        .on(&tx)
+        .create(&tx)
         .await
         .unwrap();
     let during = made.id.into_inner() > 0;
     tx.rollback().await.unwrap();
     done(
-        json!({"during": during, "rows": Item::filter(Item::title.eq("ghost")).count().await.unwrap()}),
+        json!({"during": during, "rows": Item::filter(Item::title.eq("ghost")).count(db).await.unwrap()}),
     )
 }
 
 /// LC12: the tables.
-async fn lc12(_db: &Db) -> Value {
-    let items = Item::query().order(Item::id).all().await.unwrap();
-    let notes = Note::query().order(Note::id).all().await.unwrap();
+async fn lc12(db: &Db) -> Value {
+    let items = Item::query().order(Item::id).all(db).await.unwrap();
+    let notes = Note::query().order(Note::id).all(db).await.unwrap();
     json!({"items": items.iter().map(row).collect::<Vec<_>>(),
            "notes": notes.iter().map(|n| json!([n.id.into_inner(), n.item_id.into_inner(), n.body])).collect::<Vec<_>>()})
 }
@@ -288,27 +290,26 @@ async fn lc13(db: &Db) -> Value {
     let born = json!({"new_record": true, "persisted": false});
     let created = Item::new()
         .set(Item::title, "state")
-        .create_saved()
+        .create_saved(db)
         .await
         .unwrap();
     let previously_new = created.has_saved_changes();
     let made = created.into_record();
-    let here = Item::find(made.id).await.is_ok();
+    let here = Item::find(made.id, db).await.is_ok();
     let saved =
         json!({"new_record": !here, "persisted": here, "previously_new_record": previously_new});
     let made_id = made.id;
-    made.destroy().await.unwrap();
-    let gone = Item::find(made_id).await.is_err();
+    made.destroy(db).await.unwrap();
+    let gone = Item::find(made_id, db).await.is_err();
     let destroyed = json!({"destroyed": gone, "frozen": gone, "persisted": !gone, "previously_persisted": true});
     let tx = db.begin().await.unwrap();
     let ghost = Item::new()
         .set(Item::title, "g2")
-        .create()
-        .on(&tx)
+        .create(&tx)
         .await
         .unwrap();
     tx.rollback().await.unwrap();
-    let there = Item::find(ghost.id).await.is_ok();
+    let there = Item::find(ghost.id, db).await.is_ok();
     let rolled_back =
         json!({"new_record": !there, "persisted": there, "id_nil": true, "destroyed": false});
     let _ = take();

@@ -50,7 +50,7 @@ impl User {
     /// # Errors
     /// On a database error. A missing user is `Ok(None)`.
     pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::email.eq(email)).on(db).await
+        Self::find_by(Self::email.eq(email), db).await
     }
 }
 ```
@@ -68,7 +68,7 @@ that says what changes and returns the updated record:
 ```rust
 impl User {
     pub async fn verified(self, db: &Db) -> orm::Result<Self> {
-        self.change().set(User::email_verified_at, Some(db.now())).update().on(db).await
+        self.change().set(User::email_verified_at, Some(db.now())).update(db).await
     }
 }
 ```
@@ -209,7 +209,7 @@ mode in agent-written Loco code.
 | store a file | `ctx.storage` | `std::fs`, an S3 SDK |
 | cache a value | `ctx.cache` | a `HashMap` in a `OnceLock` |
 | a unique public id | the generated `pid` (`Uuid`) | your own id scheme |
-| paginate | `Query<PaginationQuery>` in, `.paginate(page, page_size)` | manual `LIMIT`/`OFFSET` arithmetic |
+| paginate | `Query<PaginationQuery>` in, `.paginate(page, page_size, db)` | manual `LIMIT`/`OFFSET` arithmetic |
 | validate | `#[validate(..)]` on the model | `if` checks in a handler |
 | read a setting | one `AppSettings` struct: `Settings<T>` in a handler, `ctx.settings::<T>()` elsewhere; `.env` for local values | `std::env::var`, `dotenvy` |
 | the current time | `ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach | `Utc::now()`, `Local::now()`, `SystemTime::now()` |
@@ -287,7 +287,7 @@ If you produce any of these, the code is not idiomatic Loco:
 7. Check-then-insert with no transaction.
 8. Inline `if` validation duplicating a `#[validate]` rule.
 9. A field assigned on a record (`user.name = ..`) and expected to persist →
-   `user.change().set(User::name, ..).update()`.
+   `user.change().set(User::name, ..).update(db)`.
 10. `.unwrap()` / `.expect()` in a handler or worker.
 11. `Utc::now()` / `Local::now()` in app code → `ctx.clock.now()` (or
     `loco_rs::clock::now()`), so tests can travel the clock instead of sleeping.
@@ -295,7 +295,7 @@ If you produce any of these, the code is not idiomatic Loco:
     validated in `after_context`).
 13. `ctx.shared_store.get::<T>().ok_or(..)` in a handler → `Service<T>`.
 14. A hand-rolled uniqueness or existence query in a handler
-    (`Post::filter(..).count()` before an insert) → `Rules::unique` /
+    (`Post::filter(..).count(db)` before an insert) → `Rules::unique` /
     `Rules::exists` in a `ValidateWith` impl, extracted with `ValidWith`.
 15. A counter kept with `ctx.cache.get` then `insert` (loses updates when two
     requests overlap) → `ctx.cache.increment` / `increment_with_expiry`. The

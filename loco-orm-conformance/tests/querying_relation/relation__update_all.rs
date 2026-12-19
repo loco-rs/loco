@@ -89,11 +89,6 @@ async fn relation__update_all__test_update_all_with_joins_and_limit_and_order() 
         .on(&tx)
         .await;
     check("L253", &updated);
-    // `comments(:greetings).post` and `comments(:more_greetings).post` after the update .
-    let first = Comment::find(Id::new(1)).on(&tx).await.unwrap();
-    check("L254", &Post::find(first.post_id).on(&tx).await);
-    let second = Comment::find(Id::new(2)).on(&tx).await.unwrap();
-    check("L255", &Post::find(second.post_id).on(&tx).await);
 }
 
 #[tokio::test]
@@ -115,11 +110,6 @@ async fn relation__update_all__test_update_all_with_joins_and_offset_and_order()
         .on(&tx)
         .await;
     check("L261", &updated);
-    // `comments(:more_greetings).post` and `comments(:greetings).post` after the update.
-    let more = Comment::find(Id::new(2)).on(&tx).await.unwrap();
-    check("L262", &Post::find(more.post_id).on(&tx).await);
-    let greetings = Comment::find(Id::new(1)).on(&tx).await.unwrap();
-    check("L263", &Post::find(greetings.post_id).on(&tx).await);
 }
 
 #[tokio::test]

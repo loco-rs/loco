@@ -63,9 +63,9 @@ fn trim(s: &str) -> &str {
 }
 
 /// L01 find_customer_padded_key.
-async fn l01(_db: &Db) -> Value {
+async fn l01(db: &Db) -> Value {
     let key = "ACME".to_owned();
-    let c = Customer::find(key).await;
+    let c = Customer::find(key, db).await;
     match c {
         Ok(c) => json!({"CUSTNO": trim(&c.custno), "CUSTNAME": c.custname, "CITY": trim(&c.city),
             "CREDLIM": format!("{:.2}", c.credlim), "REP": c.rep, "OPENED": c.opened.map(|d| d.to_string())}),
@@ -91,8 +91,8 @@ fn date(d: Date) -> String {
 }
 
 /// L02 find_customer_missing.
-async fn l02(_db: &Db) -> Value {
-    match Customer::find("ZZZZ".to_owned()).await {
+async fn l02(db: &Db) -> Value {
+    match Customer::find("ZZZZ".to_owned(), db).await {
         Ok(_) => json!({"error": "unexpected"}),
         Err(Error::NotFound { .. }) => json!({"error": "not_found"}),
         Err(e) => json!({"error": e.to_string()}),
@@ -100,8 +100,8 @@ async fn l02(_db: &Db) -> Value {
 }
 
 /// L03 wide_row_read.
-async fn l03(_db: &Db) -> Value {
-    let c = Customer::find("C0000001".to_owned()).await.unwrap();
+async fn l03(db: &Db) -> Value {
+    let c = Customer::find("C0000001".to_owned(), db).await.unwrap();
     let mut m = serde_json::Map::new();
     m.insert("CUSTNO".into(), json!(trim(&c.custno)));
     m.insert("CUSTNAME".into(), json!(trim(&c.custname)));
@@ -227,12 +227,12 @@ async fn l03(_db: &Db) -> Value {
 }
 
 /// L04 customers_by_state.
-async fn l04(_db: &Db) -> Value {
+async fn l04(db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Customer::filter(Customer::status.eq("A"))
         .group(Customer::state)
         .select((Customer::state, count()))
         .order(Customer::state)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -243,27 +243,27 @@ async fn l04(_db: &Db) -> Value {
 }
 
 /// L05 city_trimmed_equality.
-async fn l05(_db: &Db) -> Value {
+async fn l05(db: &Db) -> Value {
     let rows: Vec<String> = Customer::filter(rtrim(Customer::city).eq("SPRINGFIELD"))
         .select(Customer::custno)
         .order(Customer::custno)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(rows.iter().map(|s| json!(trim(s))).collect())
 }
 
 /// L06 order_with_lines.
-async fn l06(_db: &Db) -> Value {
-    let o = Order::find(100001).await.unwrap();
+async fn l06(db: &Db) -> Value {
+    let o = Order::find(100001, db).await.unwrap();
     let lines = OrdLine::filter(OrdLine::order_no.eq(100001))
         .order(OrdLine::line_no)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut out = Vec::new();
     for l in lines {
-        let it = Item::find(l.itemno.clone()).await.unwrap();
+        let it = Item::find(l.itemno.clone(), db).await.unwrap();
         out.push(json!({"LINE_NO": l.line_no, "ITEMNO": l.itemno, "DESCR": it.descr, "QTY": format!("{:.3}", l.qty),
             "PRICE": dec4(l.price), "EXT": dec2(l.ext), "from": l.from_whse.as_deref().map(trim)}));
     }
@@ -272,28 +272,28 @@ async fn l06(_db: &Db) -> Value {
 }
 
 /// L07 cash_sales_2025.
-async fn l07(_db: &Db) -> Value {
+async fn l07(db: &Db) -> Value {
     let lo = Date::from_ymd_opt(2025, 1, 1).unwrap();
     let hi = Date::from_ymd_opt(2025, 12, 31).unwrap();
     let q = Order::filter(Order::cust_no.is_null() & Order::order_date.between(lo, hi));
-    let n = q.clone().count().await.unwrap();
-    let total: Option<Decimal> = q.sum(Order::total).await.unwrap();
+    let n = q.clone().count(db).await.unwrap();
+    let total: Option<Decimal> = q.sum(Order::total, db).await.unwrap();
     json!({"count": n, "total": dec2(total.unwrap_or_default())})
 }
 
 /// L08 recent_orders_with_customer.
-async fn l08(_db: &Db) -> Value {
+async fn l08(db: &Db) -> Value {
     let orders = Order::query()
         .order(Order::order_date.desc())
         .order(Order::order_no.desc())
         .limit(20)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut out = Vec::new();
     for o in orders {
         let name = match &o.cust_no {
-            Some(k) => Customer::find(k.clone()).await.ok().map(|c| c.custname),
+            Some(k) => Customer::find(k.clone(), db).await.ok().map(|c| c.custname),
             None => None,
         };
         out.push(
@@ -304,13 +304,13 @@ async fn l08(_db: &Db) -> Value {
 }
 
 /// L09 order_matrix_reserved.
-async fn l09(_db: &Db) -> Value {
+async fn l09(db: &Db) -> Value {
     let rows: Vec<(String, String, i64)> = Order::query()
         .group((Order::kind, Order::status))
         .select((Order::kind, Order::status, count()))
         .order(Order::kind)
         .order(Order::status)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -321,11 +321,11 @@ async fn l09(_db: &Db) -> Value {
 }
 
 /// L10 desc_contains_literal_percent.
-async fn l10(_db: &Db) -> Value {
+async fn l10(db: &Db) -> Value {
     let rows: Vec<i32> = Order::filter(Order::descr.contains("50%"))
         .select(Order::order_no)
         .order(Order::order_no)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(rows)
@@ -336,12 +336,15 @@ fn stock_json(s: &WhseStock) -> Value {
 }
 
 /// L11 stock_by_triple.
-async fn l11(_db: &Db) -> Value {
-    let s = WhseStock::find((
-        "BOLT-M6x20".to_owned(),
-        "MAI".to_owned(),
-        "A01-03".to_owned(),
-    ))
+async fn l11(db: &Db) -> Value {
+    let s = WhseStock::find(
+        (
+            "BOLT-M6x20".to_owned(),
+            "MAI".to_owned(),
+            "A01-03".to_owned(),
+        ),
+        db,
+    )
     .await
     .unwrap();
     json!({"ITEMNO": s.itemno, "WHSE": trim(&s.whse), "BIN": trim(&s.bin), "QTY": format!("{:.3}", s.qty),
@@ -349,7 +352,7 @@ async fn l11(_db: &Db) -> Value {
 }
 
 /// L12 stock_by_triple_list (row-value IN).
-async fn l12(_db: &Db) -> Value {
+async fn l12(db: &Db) -> Value {
     let k = |i: &str, w: &str, b: &str| (i.to_owned(), w.to_owned(), b.to_owned());
     let keys = vec![
         k("WIDGET-01", "MAI", "A01-01"),
@@ -361,34 +364,34 @@ async fn l12(_db: &Db) -> Value {
             .order(WhseStock::itemno)
             .order(WhseStock::whse)
             .order(WhseStock::bin)
-            .all()
+            .all(db)
             .await
             .unwrap();
     Value::Array(rows.iter().map(stock_json).collect())
 }
 
 /// L13 group_subtree_items: items in the subtree under HARDWARE (G-TREE closed: `descendants_of`).
-async fn l13(_db: &Db) -> Value {
+async fn l13(db: &Db) -> Value {
     let tree = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE");
     let q =
         Item::filter(Item::active.eq("Y") & Item::group_code.in_query(tree.select(Group::code)));
-    let count = q.clone().count().await.unwrap();
+    let count = q.clone().count(db).await.unwrap();
     let first: Vec<String> = q
         .select(Item::itemno)
         .order(Item::itemno)
         .limit(25)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"count": count, "first": first})
 }
 
 /// L14 group_path: `ancestors_of`, ordered root first in the app.
-async fn l14(_db: &Db) -> Value {
+async fn l14(db: &Db) -> Value {
     let rows: Vec<(String, Option<String>)> =
         Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6")
             .select((Group::code, Group::parent))
-            .all()
+            .all(db)
             .await
             .unwrap();
     let mut path = Vec::new();
@@ -404,11 +407,11 @@ async fn l14(_db: &Db) -> Value {
 }
 
 /// L15 rep_hierarchy: everyone under JMS by `descendants_of`; depth is read off the parent links.
-async fn l15(_db: &Db) -> Value {
+async fn l15(db: &Db) -> Value {
     let rows: Vec<(String, Option<String>)> =
         Query::<SalesRep>::descendants_of(SalesRep::rep_code, SalesRep::manager, "JMS".to_owned())
             .select((SalesRep::rep_code, SalesRep::manager))
-            .all()
+            .all(db)
             .await
             .unwrap();
     let mut out: Vec<(usize, String)> = Vec::new();
@@ -433,27 +436,27 @@ async fn l15(_db: &Db) -> Value {
 }
 
 /// L16 customers_without_orders.
-async fn l16(_db: &Db) -> Value {
+async fn l16(db: &Db) -> Value {
     let q = Customer::filter(
         Customer::custno
             .not_in_query(Order::filter(Order::cust_no.is_not_null()).select(Order::cust_no)),
     );
-    let count = q.clone().count().await.unwrap();
+    let count = q.clone().count(db).await.unwrap();
     let first: Vec<String> = q
         .select(Customer::custno)
         .order(Customer::custno)
         .limit(10)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"count": count, "first": first.iter().map(|s| trim(s)).collect::<Vec<_>>()})
 }
 
 /// L17 view_over_credit.
-async fn l17(_db: &Db) -> Value {
+async fn l17(db: &Db) -> Value {
     let rows = CustOpen::filter(CustOpen::open_total.gt(CustOpen::credlim))
         .order(CustOpen::custno)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -467,9 +470,9 @@ async fn l17(_db: &Db) -> Value {
 }
 
 /// L18 view_single.
-async fn l18(_db: &Db) -> Value {
+async fn l18(db: &Db) -> Value {
     let r = CustOpen::filter(CustOpen::custno.eq("ACME".to_owned()))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
     json!({"CUSTNO": trim(&r.custno), "CUSTNAME": r.custname, "OPEN_TOTAL": dec2(r.open_total),
@@ -477,10 +480,10 @@ async fn l18(_db: &Db) -> Value {
 }
 
 /// L19 notes_for_customer.
-async fn l19(_db: &Db) -> Value {
+async fn l19(db: &Db) -> Value {
     let rows = Note::filter(Note::note_type.eq("C") & Note::note_key.eq("ACME"))
         .order(Note::seq)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -491,11 +494,11 @@ async fn l19(_db: &Db) -> Value {
 }
 
 /// L20 notes_for_customer_orders.
-async fn l20(_db: &Db) -> Value {
+async fn l20(db: &Db) -> Value {
     let orders: Vec<i32> = Order::filter(Order::cust_no.eq("ACME".to_owned()))
         .select(Order::order_no)
         .order(Order::order_no)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let notes = Note::filter(
@@ -503,7 +506,7 @@ async fn l20(_db: &Db) -> Value {
     )
     .order(Note::note_key)
     .order(Note::seq)
-    .all()
+    .all(db)
     .await
     .unwrap();
     let mut out = Vec::new();
@@ -521,9 +524,9 @@ async fn l20(_db: &Db) -> Value {
 }
 
 /// L21 audit_trail_no_pk (multiset: sorted by its JSON text).
-async fn l21(_db: &Db) -> Value {
+async fn l21(db: &Db) -> Value {
     let rows = AuditLog::filter(AuditLog::table_name.eq("CUSTMAST") & AuditLog::keyval.eq("ACME"))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut out: Vec<Value> = rows
@@ -535,7 +538,7 @@ async fn l21(_db: &Db) -> Value {
 }
 
 /// L22 weight_buckets.
-async fn l22(_db: &Db) -> Value {
+async fn l22(db: &Db) -> Value {
     let (n, z, l, h): (i64, i64, i64, i64) = Item::query()
         .select((
             count().filter(Item::weight.is_null()),
@@ -543,27 +546,27 @@ async fn l22(_db: &Db) -> Value {
             count().filter(Item::weight.gt(0.0) & Item::weight.le(10.0)),
             count().filter(Item::weight.gt(10.0)),
         ))
-        .one()
+        .one(db)
         .await
         .unwrap();
     json!({"null_weight": n, "zero": z, "light": l, "heavy": h})
 }
 
 /// L23 customer_prices.
-async fn l23(_db: &Db) -> Value {
-    let c = Customer::find("ACME".to_owned()).await.unwrap();
-    let disc = PriceLevel::find(c.pricelvl.unwrap())
+async fn l23(db: &Db) -> Value {
+    let c = Customer::find("ACME".to_owned(), db).await.unwrap();
+    let disc = PriceLevel::find(c.pricelvl.unwrap(), db)
         .await
         .unwrap()
         .discount;
     let ids: Vec<String> = OrdLine::filter(OrdLine::order_no.eq(100001))
         .select(OrdLine::itemno)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let items = Item::filter(Item::itemno.in_list(ids))
         .order(Item::itemno)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -579,24 +582,24 @@ async fn l23(_db: &Db) -> Value {
 }
 
 /// L24 distinct_states.
-async fn l24(_db: &Db) -> Value {
+async fn l24(db: &Db) -> Value {
     let s: Vec<String> = Customer::query()
         .select(Customer::state)
         .distinct()
         .order(Customer::state)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!(s.iter().map(|s| trim(s)).collect::<Vec<_>>())
 }
 
 /// L25 items_by_group_nulls_first.
-async fn l25(_db: &Db) -> Value {
+async fn l25(db: &Db) -> Value {
     let rows: Vec<(Option<String>, i64)> = Item::query()
         .group(Item::group_code)
         .select((Item::group_code, count()))
         .order(Item::group_code.asc().nulls_first())
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -607,7 +610,7 @@ async fn l25(_db: &Db) -> Value {
 }
 
 /// L26 late_shipments_2025 (G2 closed: `days_between` is the typed day difference).
-async fn l26(_db: &Db) -> Value {
+async fn l26(db: &Db) -> Value {
     let lo = Date::from_ymd_opt(2025, 1, 1).unwrap();
     let hi = Date::from_ymd_opt(2025, 12, 31).unwrap();
     let late: Vec<i32> = Order::filter(
@@ -616,21 +619,21 @@ async fn l26(_db: &Db) -> Value {
     )
     .order(Order::order_no)
     .select(Order::order_no)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({"count": late.len(), "first": late.iter().take(10).collect::<Vec<_>>()})
 }
 
 /// L27 rep_sales_ytd.
-async fn l27(_db: &Db) -> Value {
+async fn l27(db: &Db) -> Value {
     let reps: Vec<(String, Option<Decimal>)> = SalesRep::query()
         .left_join_on::<Customer, _, _>(Customer::rep.eq(SalesRep::rep_code))
         .filter(SalesRep::active.eq("Y"))
         .group(SalesRep::rep_code)
         .select((SalesRep::rep_code, sum(Customer::sls01 + Customer::sls02)))
         .order(SalesRep::rep_code)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -669,18 +672,18 @@ fn stock_cond(item: &str, w: &str, b: &str) -> Cond<WhseStock> {
 /// L28 create_order_with_counter.
 async fn l28(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        let ctr = NextNum::query().lock().find("ORDER".to_owned()).on(tx).await?;
+        let ctr = NextNum::query().lock().find("ORDER".to_owned(), tx).await?;
         let no = ctr.value_n;
-        ctr.change().set(NextNum::value_n, no + 1).update().on(tx).await?;
+        ctr.change().set(NextNum::value_n, no + 1).update(tx).await?;
         let lines = [(1i16, "WIDGET-01", d("3.000"), d("12.3450")), (2, "BOLT-M6x20", d("100.000"), d("0.0725"))];
         let total: Decimal = lines.iter().map(|l| ext(l.2, l.3)).sum();
         Order::new().set(Order::order_no, no).set(Order::cust_no, "C0000001".to_owned()).set(Order::order_date, today()).set(Order::total, total).set(Order::entered_by, "JSMITH")
-            .create().on(tx).await?;
+            .create(tx).await?;
         for (n, item, q, p) in &lines {
-            OrdLine::new().set(OrdLine::order_no, no).set(OrdLine::line_no, *n).set(OrdLine::itemno, *item).set(OrdLine::qty, *q).set(OrdLine::price, *p).set(OrdLine::ext, ext(*q, *p)).create().on(tx).await?;
+            OrdLine::new().set(OrdLine::order_no, no).set(OrdLine::line_no, *n).set(OrdLine::itemno, *item).set(OrdLine::qty, *q).set(OrdLine::price, *p).set(OrdLine::ext, ext(*q, *p)).create(tx).await?;
         }
         AuditLog::new().set(AuditLog::ts_date, today()).set(AuditLog::ts_time, "120000").set(AuditLog::user_id, "JSMITH").set(AuditLog::table_name, "order").set(AuditLog::action, "A")
-            .set(AuditLog::keyval, no.to_string()).insert().on(tx).await?;
+            .set(AuditLog::keyval, no.to_string()).insert(tx).await?;
         Ok(json!({"order_no": no, "total": dec2(total),
             "lines": lines.iter().map(|l| json!({"LINE_NO": l.0, "EXT": dec2(ext(l.2, l.3))})).collect::<Vec<_>>(),
             "next_value": no + 1}))
@@ -691,18 +694,15 @@ async fn l28(db: &Db) -> Value {
 
 async fn recompute_total(tx: &impl loco_orm::exec::Primary, order_no: i32) -> Result<Decimal> {
     let t = OrdLine::filter(OrdLine::order_no.eq(order_no))
-        .sum(OrdLine::ext)
-        .on(tx)
+        .sum(OrdLine::ext, tx)
         .await?
         .unwrap_or(Decimal::ZERO);
     let t = ext(t, Decimal::ONE); // SQLite sums as float: round to the column scale before storing
-    Order::find(order_no)
-        .on(tx)
+    Order::find(order_no, tx)
         .await?
         .change()
         .set(Order::total, t)
-        .update()
-        .on(tx)
+        .update(tx)
         .await?;
     Ok(t)
 }
@@ -712,8 +712,7 @@ async fn l29(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
         let m: Option<i16> = OrdLine::filter(OrdLine::order_no.eq(100003))
             .select(max(OrdLine::line_no))
-            .one()
-            .on(tx)
+            .one(tx)
             .await?;
         let n = m.unwrap_or(0) + 1;
         let (q, p) = (d("1.000"), d("9.9950"));
@@ -724,8 +723,7 @@ async fn l29(db: &Db) -> Value {
             .set(OrdLine::qty, q)
             .set(OrdLine::price, p)
             .set(OrdLine::ext, ext(q, p))
-            .create()
-            .on(tx)
+            .create(tx)
             .await?;
         let total = recompute_total(tx, 100003).await?;
         Ok(json!({"LINE_NO": n, "EXT": dec2(ext(q, p)), "total": dec2(total)}))
@@ -737,13 +735,12 @@ async fn l29(db: &Db) -> Value {
 /// L30 update_line_by_composite_key.
 async fn l30(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        let l = OrdLine::find((100001, 2i16)).on(tx).await?;
+        let l = OrdLine::find((100001, 2i16), tx).await?;
         let e = ext(d("7.500"), l.price);
         l.change()
             .set(OrdLine::qty, d("7.500"))
             .set(OrdLine::ext, e)
-            .update()
-            .on(tx)
+            .update(tx)
             .await?;
         let total = recompute_total(tx, 100001).await?;
         Ok(json!({"EXT": dec2(e), "total": dec2(total)}))
@@ -755,18 +752,12 @@ async fn l30(db: &Db) -> Value {
 /// L31 delete_line_by_composite_key.
 async fn l31(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        OrdLine::find((100001, 3i16))
-            .on(tx)
-            .await?
-            .destroy()
-            .on(tx)
-            .await?;
+        OrdLine::find((100001, 3i16), tx).await?.destroy(tx).await?;
         let total = recompute_total(tx, 100001).await?;
         let lines: Vec<i16> = OrdLine::filter(OrdLine::order_no.eq(100001))
             .select(OrdLine::line_no)
             .order(OrdLine::line_no)
-            .all()
-            .on(tx)
+            .all(tx)
             .await?;
         Ok(json!({"lines": lines, "total": dec2(total)}))
     })
@@ -774,8 +765,8 @@ async fn l31(db: &Db) -> Value {
     .unwrap()
 }
 
-async fn stock_row(_db: &Db, item: &str, w: &str, b: &str) -> Value {
-    let s = WhseStock::find(wkey(item, w, b)).await.unwrap();
+async fn stock_row(db: &Db, item: &str, w: &str, b: &str) -> Value {
+    let s = WhseStock::find(wkey(item, w, b), db).await.unwrap();
     json!({"ITEMNO": s.itemno, "WHSE": trim(&s.whse), "BIN": trim(&s.bin), "QTY": format!("{:.3}", s.qty),
         "LASTCOUNT": s.lastcount.map(date)})
 }
@@ -797,7 +788,7 @@ async fn l32(db: &Db) -> Value {
     ])
     .on_conflict((WhseStock::itemno, WhseStock::whse, WhseStock::bin))
     .update((WhseStock::qty, WhseStock::lastcount))
-    .run()
+    .run(db)
     .await
     .unwrap();
     json!([
@@ -812,8 +803,7 @@ async fn transfer(db: &Db, n: Decimal) -> Result<()> {
             WhseStock::filter(stock_cond("WIDGET-01", "MAI", "A01-01") & WhseStock::qty.ge(n))
                 .change()
                 .set(WhseStock::qty, WhseStock::qty - n)
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
         if moved == 0 {
             let mut v = ValidationErrors::new();
@@ -830,18 +820,20 @@ async fn transfer(db: &Db, n: Decimal) -> Result<()> {
         )
         .on_conflict((WhseStock::itemno, WhseStock::whse, WhseStock::bin))
         .set(WhseStock::qty, WhseStock::qty + excluded(WhseStock::qty))
-        .run()
-        .on(tx)
+        .run(tx)
         .await?;
         Ok(())
     })
     .await
 }
 
-async fn qty_of(_db: &Db, w: &str, b: &str) -> String {
+async fn qty_of(db: &Db, w: &str, b: &str) -> String {
     format!(
         "{:.3}",
-        WhseStock::find(wkey("WIDGET-01", w, b)).await.unwrap().qty
+        WhseStock::find(wkey("WIDGET-01", w, b), db)
+            .await
+            .unwrap()
+            .qty
     )
 }
 
@@ -863,20 +855,16 @@ async fn l34(db: &Db) -> Value {
         let customers = Customer::filter(Customer::rep.eq("OLD"))
             .change()
             .set(Customer::rep, None::<String>)
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
         let orders = Order::filter(Order::rep.eq("OLD"))
             .change()
             .set(Order::rep, None::<String>)
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
-        SalesRep::find("OLD".to_owned())
-            .on(tx)
+        SalesRep::find("OLD".to_owned(), tx)
             .await?
-            .destroy()
-            .on(tx)
+            .destroy(tx)
             .await?;
         Ok(json!({"customers": customers, "orders": orders, "deleted": 1}))
     })
@@ -885,9 +873,9 @@ async fn l34(db: &Db) -> Value {
 }
 
 /// L35 delete_customer_restricted.
-async fn l35(_db: &Db) -> Value {
-    let c = Customer::find("ACME".to_owned()).await.unwrap();
-    match c.destroy().await {
+async fn l35(db: &Db) -> Value {
+    let c = Customer::find("ACME".to_owned(), db).await.unwrap();
+    match c.destroy(db).await {
         Err(Error::ForeignKeyViolation(_)) => json!({"error": "foreign_key_violation"}),
         Ok(_) => json!({"error": "unexpected"}),
         Err(e) => json!({"error": e.to_string()}),
@@ -898,14 +886,11 @@ async fn l35(_db: &Db) -> Value {
 async fn l36(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
         let notes = Note::filter(Note::note_type.eq("C") & Note::note_key.eq("C0000002"))
-            .delete_all()
-            .on(tx)
+            .delete_all(tx)
             .await?;
-        Customer::find("C0000002".to_owned())
-            .on(tx)
+        Customer::find("C0000002".to_owned(), tx)
             .await?
-            .destroy()
-            .on(tx)
+            .destroy(tx)
             .await?;
         Ok(json!({"notes_deleted": notes, "customer_deleted": 1}))
     })
@@ -917,7 +902,7 @@ async fn l36(db: &Db) -> Value {
 async fn l37(db: &Db) -> Value {
     let r = db
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            let old = Item::find("GADGET-10".to_owned()).on(tx).await?;
+            let old = Item::find("GADGET-10".to_owned(), tx).await?;
             Item::new()
                 .set(Item::itemno, "GADGET-010")
                 .set(Item::descr, old.descr.clone())
@@ -928,28 +913,24 @@ async fn l37(db: &Db) -> Value {
                 .set(Item::uom, old.uom.clone())
                 .set(Item::active, old.active.clone())
                 .set(Item::key_text, old.key_text.clone())
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             let lines = OrdLine::filter(OrdLine::itemno.eq("GADGET-10"))
                 .change()
                 .set(OrdLine::itemno, "GADGET-010")
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
             let stock = WhseStock::filter(WhseStock::itemno.eq("GADGET-10"))
                 .change()
                 .set(WhseStock::itemno, "GADGET-010")
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
             Note::filter(Note::note_type.eq("I") & Note::note_key.eq("GADGET-10"))
                 .change()
                 .set(Note::note_key, "GADGET-010")
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
-            old.destroy().on(tx).await?;
+            old.destroy(tx).await?;
             AuditLog::new()
                 .set(AuditLog::ts_date, today())
                 .set(AuditLog::ts_time, "120000")
@@ -957,20 +938,19 @@ async fn l37(db: &Db) -> Value {
                 .set(AuditLog::table_name, "ITEM")
                 .set(AuditLog::action, "C")
                 .set(AuditLog::keyval, "GADGET-10/GADGET-010")
-                .insert()
-                .on(tx)
+                .insert(tx)
                 .await?;
             Ok((lines, stock))
         })
         .await
         .unwrap();
     json!({"lines_moved": r.0, "stock_moved": r.1,
-        "old_exists": Item::filter(Item::itemno.eq("GADGET-10")).count().await.unwrap() > 0,
-        "new_exists": Item::filter(Item::itemno.eq("GADGET-010")).count().await.unwrap() > 0})
+        "old_exists": Item::filter(Item::itemno.eq("GADGET-10")).count(db).await.unwrap() > 0,
+        "new_exists": Item::filter(Item::itemno.eq("GADGET-010")).count(db).await.unwrap() > 0})
 }
 
 /// L38 audit_append_and_purge.
-async fn l38(_db: &Db) -> Value {
+async fn l38(db: &Db) -> Value {
     let rows = ["120001", "120002", "120003"].map(|t| {
         AuditLog::new()
             .set(AuditLog::ts_date, today())
@@ -981,14 +961,14 @@ async fn l38(_db: &Db) -> Value {
             .set(AuditLog::keyval, "WIDGET-01")
     });
     let inserted = rows.len();
-    AuditLog::insert_all(rows).run().await.unwrap();
+    AuditLog::insert_all(rows).run(db).await.unwrap();
     let purged = AuditLog::filter(AuditLog::ts_date.lt(Date::from_ymd_opt(1999, 1, 1).unwrap()))
-        .delete_all()
+        .delete_all(db)
         .await
         .unwrap();
     let remaining =
         AuditLog::filter(AuditLog::table_name.eq("ITEM") & AuditLog::keyval.eq("WIDGET-01"))
-            .count()
+            .count(db)
             .await
             .unwrap();
     json!({"inserted": inserted, "purged": purged, "remaining_for_widget": remaining})
@@ -997,13 +977,11 @@ async fn l38(_db: &Db) -> Value {
 /// L39 hold_customer_orders.
 async fn l39(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        Customer::find("C0000001".to_owned())
-            .on(tx)
+        Customer::find("C0000001".to_owned(), tx)
             .await?
             .change()
             .set(Customer::status, "H")
-            .update()
-            .on(tx)
+            .update(tx)
             .await?;
         let updated = Order::filter(
             Order::status.eq("OP")
@@ -1012,14 +990,12 @@ async fn l39(db: &Db) -> Value {
         )
         .change()
         .set(Order::status, "HD")
-        .update_all()
-        .on(tx)
+        .update_all(tx)
         .await?;
         let st: Vec<String> = Order::filter(Order::cust_no.eq("C0000001".to_owned()))
             .select(Order::status)
             .order(Order::order_no)
-            .all()
-            .on(tx)
+            .all(tx)
             .await?;
         Ok(json!({"updated": updated, "statuses": st.iter().map(|s| trim(s)).collect::<Vec<_>>()}))
     })
@@ -1028,31 +1004,31 @@ async fn l39(db: &Db) -> Value {
 }
 
 /// L40 user_login.
-async fn l40(_db: &Db) -> Value {
-    let u = User::find("ADMIN".to_owned())
+async fn l40(db: &Db) -> Value {
+    let u = User::find("ADMIN".to_owned(), db)
         .await
         .unwrap()
         .change()
         .set(User::last_login, today())
-        .update()
+        .update(db)
         .await
         .unwrap();
     let orders = Order::filter(Order::entered_by.eq("ADMIN"))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"UserID": u.user_id, "LastLogin": u.last_login.map(date), "orders": orders})
 }
 
 /// L41 update_one_wide_column.
-async fn l41(_db: &Db) -> Value {
-    let c = Customer::find("C0000001".to_owned())
+async fn l41(db: &Db) -> Value {
+    let c = Customer::find("C0000001".to_owned(), db)
         .await
         .unwrap()
         .change()
         .set(Customer::bal03, d("1234.56"))
         .set(Customer::udf17, "ROUTE-9")
-        .update()
+        .update(db)
         .await
         .unwrap();
     // UDF17 is char(10): PG hands the RETURNING row back blank-padded, SQLite as written.
@@ -1070,16 +1046,11 @@ async fn l42(db: &Db) -> Value {
                     .transaction_with::<_, _, loco_orm::Error>(
                         TxOptions::new().immediate(),
                         async |tx| {
-                            let ctr = NextNum::query()
-                                .lock()
-                                .find("ORDER".to_owned())
-                                .on(tx)
-                                .await?;
+                            let ctr = NextNum::query().lock().find("ORDER".to_owned(), tx).await?;
                             let no = ctr.value_n;
                             ctr.change()
                                 .set(NextNum::value_n, no + 1)
-                                .update()
-                                .on(tx)
+                                .update(tx)
                                 .await?;
                             Order::new()
                                 .set(Order::order_no, no)
@@ -1087,8 +1058,7 @@ async fn l42(db: &Db) -> Value {
                                 .set(Order::order_date, today())
                                 .set(Order::total, d("1.00"))
                                 .set(Order::entered_by, "JSMITH")
-                                .create()
-                                .on(tx)
+                                .create(tx)
                                 .await?;
                             OrdLine::new()
                                 .set(OrdLine::order_no, no)
@@ -1097,8 +1067,7 @@ async fn l42(db: &Db) -> Value {
                                 .set(OrdLine::qty, d("1.000"))
                                 .set(OrdLine::price, d("1.0000"))
                                 .set(OrdLine::ext, d("1.00"))
-                                .create()
-                                .on(tx)
+                                .create(tx)
                                 .await?;
                             Ok(no)
                         },
@@ -1118,7 +1087,7 @@ async fn l42(db: &Db) -> Value {
         nos.push(t.await.unwrap());
     }
     nos.sort();
-    let next = NextNum::find("ORDER".to_owned()).await.unwrap().value_n;
+    let next = NextNum::find("ORDER".to_owned(), db).await.unwrap().value_n;
     json!({"order_nos": nos, "next_value": next})
 }
 
@@ -1135,7 +1104,7 @@ async fn l43(db: &Db) -> Value {
     )
     .on_conflict((WhseStock::itemno, WhseStock::whse, WhseStock::bin))
     .set(WhseStock::qty, excluded(WhseStock::qty))
-    .run()
+    .run(db)
     .await
     .unwrap();
     let mv = |from: (&'static str, &'static str), to: (&'static str, &'static str)| {
@@ -1150,14 +1119,12 @@ async fn l43(db: &Db) -> Value {
                             WhseStock::filter(stock_cond("WIDGET-01", from.0, from.1))
                                 .change()
                                 .set(WhseStock::qty, WhseStock::qty - one)
-                                .update_all()
-                                .on(tx)
+                                .update_all(tx)
                                 .await?;
                             WhseStock::filter(stock_cond("WIDGET-01", to.0, to.1))
                                 .change()
                                 .set(WhseStock::qty, WhseStock::qty + one)
-                                .update_all()
-                                .on(tx)
+                                .update_all(tx)
                                 .await?;
                             Ok(())
                         },

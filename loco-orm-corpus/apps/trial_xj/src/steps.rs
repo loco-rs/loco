@@ -42,18 +42,18 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 }
 
 /// T01 projects with their counter cache, open and live counts. Order: total by code.
-async fn t01(_db: &Db) -> Value {
-    let projects = Project::query().order(Project::code).all().await.unwrap();
+async fn t01(db: &Db) -> Value {
+    let projects = Project::query().order(Project::code).all(db).await.unwrap();
     let open: Vec<(Id<Project>, i64)> = Issue::filter(Issue::state.eq(IssueState::Open))
         .group(Issue::project_id)
         .select((Issue::project_id, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let live: Vec<(Id<Project>, i64)> = Issue::query()
         .group(Issue::project_id)
         .select((Issue::project_id, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let get = |v: &Vec<(Id<Project>, i64)>, id: Id<Project>| {
@@ -70,12 +70,12 @@ async fn t01(_db: &Db) -> Value {
 }
 
 /// T02 issues with assignee and labels preloaded (no N+1). Order: total by id.
-async fn t02(_db: &Db) -> Value {
+async fn t02(db: &Db) -> Value {
     let issues = Issue::query()
         .includes(Issue::assignee)
         .includes(Issue::labels)
         .order(Issue::id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -91,30 +91,30 @@ async fn t02(_db: &Db) -> Value {
 }
 
 /// T03 search: case-insensitive match in title or description. Order: total by id.
-async fn t03(_db: &Db) -> Value {
+async fn t03(db: &Db) -> Value {
     let a = Issue::filter(Issue::title.ilike("%login%") | Issue::description.ilike("%login%"))
         .order(Issue::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let b = Issue::filter(Issue::title.ilike("%SEARCH%") | Issue::description.ilike("%SEARCH%"))
         .order(Issue::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let none = Issue::filter(Issue::title.ilike("%zzz%"))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({"login": ids(&a), "search": ids(&b), "none": none})
 }
 
 /// T04 pagination of the open issues. Order: total by id.
-async fn t04(_db: &Db) -> Value {
+async fn t04(db: &Db) -> Value {
     let q = || Issue::filter(Issue::state.eq(IssueState::Open)).order(Issue::id);
-    let p2 = q().paginate(2, 2).await.unwrap();
-    let past = q().paginate(9, 2).await.unwrap();
-    let zero = q().paginate(0, 0).await.unwrap();
+    let p2 = q().paginate(2, 2, db).await.unwrap();
+    let past = q().paginate(9, 2, db).await.unwrap();
+    let zero = q().paginate(0, 0, db).await.unwrap();
     let one = |p: &Page<Issue>| {
         json!({"page": p.page, "total_pages": p.total_pages, "total_items": p.total_items,
                                        "ids": ids(&p.items.iter().map(|i| i.id).collect::<Vec<_>>())})
@@ -153,7 +153,7 @@ impl Issue {
         self.change()
             .set(Issue::state, to)
             .set(Issue::closed_at, closed_at)
-            .update()
+            .update(db)
             .await
     }
 }
@@ -169,7 +169,7 @@ fn ts(t: Timestamp) -> String {
 /// T05 state machine on issue 3. Order: the call sequence.
 async fn t05(db: &Db) -> Value {
     let mut out = vec![];
-    let mut issue = Issue::find(Id::new(3)).await.unwrap();
+    let mut issue = Issue::find(Id::new(3), db).await.unwrap();
     for to in [
         IssueState::Resolved, // open -> resolved: illegal
         IssueState::InProgress,
@@ -191,64 +191,64 @@ async fn t05(db: &Db) -> Value {
 
 /// T06 soft delete: scope, restore, counter cache, bulk. Order: the call sequence.
 async fn t06(db: &Db) -> Value {
-    async fn count(_db: &Db) -> i64 {
-        Project::find(Id::new(1)).await.unwrap().issues_count
+    async fn count(db: &Db) -> i64 {
+        Project::find(Id::new(1), db).await.unwrap().issues_count
     }
     let before = count(db).await;
-    let five = Issue::find(Id::new(5)).await.unwrap();
-    five.destroy().await.unwrap();
+    let five = Issue::find(Id::new(5), db).await.unwrap();
+    five.destroy(db).await.unwrap();
     let after_delete = count(db).await;
-    let gone = Issue::find(Id::new(5)).await.map_err(|e| label(&e));
-    let live = Issue::query().count().await.unwrap();
-    let with_deleted = Issue::query().with_deleted().count().await.unwrap();
+    let gone = Issue::find(Id::new(5), db).await.map_err(|e| label(&e));
+    let live = Issue::query().count(db).await.unwrap();
+    let with_deleted = Issue::query().with_deleted().count(db).await.unwrap();
     let only_deleted = Issue::query()
         .only_deleted()
         .order(Issue::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     let back = Issue::query()
         .only_deleted()
         .filter(Issue::id.eq(Id::new(5)))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
-    let back = back.restore().await.unwrap();
+    let back = back.restore(db).await.unwrap();
     let after_restore = count(db).await;
     // bulk: soft-delete the closed issues of project 2
     let n = Issue::filter(Issue::project_id.eq(Id::new(2)) & Issue::state.eq(IssueState::Closed))
-        .delete_all()
+        .delete_all(db)
         .await
         .unwrap();
-    let p2 = Project::find(Id::new(2)).await.unwrap().issues_count;
+    let p2 = Project::find(Id::new(2), db).await.unwrap().issues_count;
     json!({"before": before, "after_delete": after_delete, "find_deleted": gone.err(), "live": live,
            "with_deleted": with_deleted, "only_deleted": ids(&only_deleted), "restored": back.deleted_at.is_none(),
            "after_restore": after_restore, "bulk": n, "p2_count": p2})
 }
 
 /// T07 comments and the counter cache. Order: total by issue id.
-async fn t07(_db: &Db) -> Value {
+async fn t07(db: &Db) -> Value {
     let c1 = Comment::new()
         .set(Comment::issue_id, Id::new(3))
         .set(Comment::author_id, Id::new(2))
         .set(Comment::body, "first")
-        .create()
+        .create(db)
         .await
         .unwrap();
     let _c2 = Comment::new()
         .set(Comment::issue_id, Id::new(3))
         .set(Comment::author_id, Id::new(4))
         .set(Comment::body, "second")
-        .create()
+        .create(db)
         .await
         .unwrap();
-    c1.destroy().await.unwrap();
-    let issues = Issue::query().order(Issue::id).all().await.unwrap();
+    c1.destroy(db).await.unwrap();
+    let issues = Issue::query().order(Issue::id).all(db).await.unwrap();
     let live_rows: Vec<(Id<Issue>, i64)> = Comment::query()
         .group(Comment::issue_id)
         .order(Comment::issue_id)
         .select((Comment::issue_id, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"cached": issues.iter().map(|i| json!([i.id.get(), i.comments_count])).collect::<Vec<_>>(),
@@ -256,13 +256,13 @@ async fn t07(_db: &Db) -> Value {
 }
 
 /// T08 labels (habtm): push, delete, replace, set_ids, clear, and counts through the join.
-async fn t08(_db: &Db) -> Value {
+async fn t08(db: &Db) -> Value {
     let names = |i: Id<Issue>| async move {
-        let mut v: Vec<String> = Issue::find(i)
+        let mut v: Vec<String> = Issue::find(i, db)
             .await
             .unwrap()
             .related(Issue::labels)
-            .all()
+            .all(db)
             .await
             .unwrap()
             .into_iter()
@@ -271,33 +271,33 @@ async fn t08(_db: &Db) -> Value {
         v.sort();
         v
     };
-    let i3 = Issue::find(Id::new(3)).await.unwrap();
-    let l1 = Label::find(Id::new(1)).await.unwrap();
-    let l2 = Label::find(Id::new(2)).await.unwrap();
-    let l3 = Label::find(Id::new(3)).await.unwrap();
+    let i3 = Issue::find(Id::new(3), db).await.unwrap();
+    let l1 = Label::find(Id::new(1), db).await.unwrap();
+    let l2 = Label::find(Id::new(2), db).await.unwrap();
+    let l3 = Label::find(Id::new(3), db).await.unwrap();
     let w = i3.assoc(Issue::labels);
     let start = names(Id::new(3)).await;
-    w.push(&l1).await.unwrap();
+    w.push(&l1, db).await.unwrap();
     let pushed = names(Id::new(3)).await;
-    w.delete(&l2).await.unwrap();
+    w.delete(&l2, db).await.unwrap();
     let deleted = names(Id::new(3)).await;
-    w.replace(&[l2.clone(), l3.clone()]).await.unwrap();
+    w.replace(&[l2.clone(), l3.clone()], db).await.unwrap();
     let replaced = names(Id::new(3)).await;
-    w.set_ids([l1.id]).await.unwrap();
+    w.set_ids([l1.id], db).await.unwrap();
     let by_ids = names(Id::new(3)).await;
-    w.clear().await.unwrap();
+    w.clear(db).await.unwrap();
     let cleared = names(Id::new(3)).await;
     let per_label: Vec<(String, i64)> = Label::query()
         .joins(Label::issues)
         .group(Label::name)
         .order(Label::name)
         .select((Label::name, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let without: Vec<Id<Issue>> = Issue::filter(Issue::labels.missing())
         .order(Issue::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     json!({"start": start, "pushed": pushed, "deleted": deleted, "replaced": replaced, "by_ids": by_ids, "cleared": cleared,
@@ -305,25 +305,25 @@ async fn t08(_db: &Db) -> Value {
 }
 
 /// T09 assignees. Order: total by id / user id.
-async fn t09(_db: &Db) -> Value {
-    let i3 = Issue::find(Id::new(3)).await.unwrap();
+async fn t09(db: &Db) -> Value {
+    let i3 = Issue::find(Id::new(3), db).await.unwrap();
     let i3 = i3
         .change()
         .set(Issue::assignee_id, Some(Id::new(2)))
-        .update()
+        .update(db)
         .await
         .unwrap();
-    let i1 = Issue::find(Id::new(1)).await.unwrap();
+    let i1 = Issue::find(Id::new(1), db).await.unwrap();
     let i1 = i1
         .change()
         .set(Issue::assignee_id, None)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let per: Vec<(Option<Id<User>>, i64)> = Issue::query()
         .group(Issue::assignee_id)
         .select((Issue::assignee_id, count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut per: Vec<(i64, i64)> = per
@@ -334,20 +334,20 @@ async fn t09(_db: &Db) -> Value {
     let busy: Vec<Id<User>> =
         User::filter(User::assigned.any(Issue::state.eq(IssueState::InProgress)))
             .order(User::id)
-            .ids()
+            .ids(db)
             .await
             .unwrap();
     let idle = User::filter(User::assigned.missing())
         .order(User::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
-    let ada = User::find(Id::new(1)).await.unwrap();
+    let ada = User::find(Id::new(1), db).await.unwrap();
     let open_of_ada = ada
         .related(User::assigned)
         .filter(Issue::state.eq(IssueState::Open))
         .order(Issue::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap();
     json!({"i3": i3.assignee_id.map(|u| *u.get()), "i1": i1.assignee_id.map(|u| *u.get()), "per": per,
@@ -355,25 +355,25 @@ async fn t09(_db: &Db) -> Value {
 }
 
 /// T10 constraint and validation errors, as labels.
-async fn t10(_db: &Db) -> Value {
+async fn t10(db: &Db) -> Value {
     let dup_code = Project::new()
         .set(Project::code, "WEB")
         .set(Project::name, "Again")
-        .create()
+        .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let dup_email = User::new()
         .set(User::name, "X")
         .set(User::email, "ada@example.org")
-        .create()
+        .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let dup_label = Label::new()
         .set(Label::name, "bug")
         .set(Label::color, "000000")
-        .create()
+        .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
@@ -381,7 +381,7 @@ async fn t10(_db: &Db) -> Value {
         .set(Issue::project_id, Id::new(999))
         .set(Issue::title, "orphan")
         .set(Issue::state, IssueState::Open)
-        .create()
+        .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
@@ -389,7 +389,7 @@ async fn t10(_db: &Db) -> Value {
         .set(Issue::project_id, Id::new(1))
         .set(Issue::title, "")
         .set(Issue::state, IssueState::Open)
-        .create()
+        .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
@@ -397,11 +397,11 @@ async fn t10(_db: &Db) -> Value {
         .set(Issue::project_id, Id::new(1))
         .set(Issue::title, "x".repeat(201))
         .set(Issue::state, IssueState::Open)
-        .create()
+        .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
-    let missing = Issue::find(Id::new(999))
+    let missing = Issue::find(Id::new(999), db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
@@ -411,10 +411,10 @@ async fn t10(_db: &Db) -> Value {
 
 /// T11 counter maintenance: move an issue between projects, reset, and a rolled-back transaction.
 async fn t11(db: &Db) -> Value {
-    async fn counts(_db: &Db) -> Vec<i64> {
+    async fn counts(db: &Db) -> Vec<i64> {
         Project::query()
             .order(Project::id)
-            .all()
+            .all(db)
             .await
             .unwrap()
             .iter()
@@ -422,22 +422,22 @@ async fn t11(db: &Db) -> Value {
             .collect()
     }
     let start = counts(db).await;
-    let nine = Issue::find(Id::new(9)).await.unwrap();
+    let nine = Issue::find(Id::new(9), db).await.unwrap();
     nine.change()
         .set(Issue::project_id, Id::new(3))
-        .update()
+        .update(db)
         .await
         .unwrap();
     let moved = counts(db).await;
     Project::counters([Id::new(1)])
         .add(Project::issues_count, 10)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let skewed = counts(db).await;
     Project::counters([Id::new(1)])
         .reset(Project::issues)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let reset = counts(db).await;
@@ -447,7 +447,7 @@ async fn t11(db: &Db) -> Value {
                 .set(Issue::project_id, Id::new(3))
                 .set(Issue::title, "temp")
                 .set(Issue::state, IssueState::Open)
-                .create()
+                .create(tx)
                 .await?;
             tx.set_rollback_only();
             Ok(())
@@ -458,13 +458,13 @@ async fn t11(db: &Db) -> Value {
 }
 
 /// T12 columns changed by the second migration: rename, wider title, new default, new column.
-async fn t12(_db: &Db) -> Value {
-    let one = Issue::find(Id::new(1)).await.unwrap();
+async fn t12(db: &Db) -> Value {
+    let one = Issue::find(Id::new(1), db).await.unwrap();
     let wide = Issue::new()
         .set(Issue::project_id, Id::new(2))
         .set(Issue::title, "w".repeat(150))
         .set(Issue::state, IssueState::Open)
-        .create()
+        .create(db)
         .await
         .unwrap();
     json!({"description": one.description, "closed_at": one.closed_at.map(ts), "wide_len": wide.title.len(),
@@ -477,27 +477,27 @@ async fn t13(db: &Db) -> Value {
         .change()
         .set(Issue::priority, Issue::priority + 1)
         .no_touch()
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let b = Issue::filter(Issue::state.eq(IssueState::InProgress))
         .change()
         .set(Issue::priority, Issue::priority + 10)
         .set(Issue::updated_at, db.now())
-        .update_all()
+        .update_all(db)
         .await
         .unwrap();
     let unfiltered = Issue::query()
         .change()
         .set(Issue::priority, 0)
-        .update_all()
+        .update_all(db)
         .await
         .map_err(|e| format!("{e}"));
     let per_state: Vec<(IssueState, i64, Option<i64>)> = Issue::query()
         .group(Issue::state)
         .order(Issue::state)
         .select((Issue::state, count(), sum(Issue::priority)))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"no_touch": a, "touch": b, "unfiltered_is_err": unfiltered.is_err(),

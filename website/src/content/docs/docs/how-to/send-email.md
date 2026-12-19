@@ -12,15 +12,15 @@ A mailer delivers over SMTP in the background, using the same [background worker
 ## 1. Generate a mailer
 
 ```sh
-cargo loco generate mailer notifications
+cargo loco generate mailer auth
 ```
 
-This creates `src/mailers/notifications.rs`, adds `pub mod notifications;` to `src/mailers/mod.rs`, and scaffolds a `welcome/` template directory plus a `shared/` one holding the partials every mailer can extend. (An app with a database already has an `auth` mailer for the sign-up emails; it is laid out the same way.)
+This creates `src/mailers/auth.rs`, adds `pub mod auth;` to `src/mailers/mod.rs`, and scaffolds a `welcome/` template directory plus a `shared/` one holding the partials every mailer can extend:
 
 ```
 src/
   mailers/
-    notifications/
+    auth/
       welcome/       <-- one directory per email, holding all its parts
         subject.t
         html.t
@@ -29,10 +29,8 @@ src/
       base.t
       subject.t
       text.t
-    notifications.rs <-- mailer definition
+    auth.rs          <-- mailer definition
 ```
-
-To add another email, copy `welcome/` to a new directory (say `new_comment/`), point a second `static` at it with `include_dir!`, and add a `send_new_comment` method like `send_welcome`. The rendered subject is trimmed, so the newline at the end of `subject.t` does not end up in the header.
 
 The generated mailer looks like this:
 
@@ -42,12 +40,12 @@ use loco_rs::prelude::*;
 use serde_json::json;
 
 static shared: Dir<'_> = include_dir!("src/mailers/shared");
-static welcome: Dir<'_> = include_dir!("src/mailers/notifications/welcome");
+static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
 
 #[allow(clippy::module_name_repetitions)]
-pub struct NotificationsMailer {}
-impl Mailer for NotificationsMailer {}
-impl NotificationsMailer {
+pub struct AuthMailer {}
+impl Mailer for AuthMailer {}
+impl AuthMailer {
     pub async fn send_welcome(ctx: &AppContext, to: &str, msg: &str) -> Result<()> {
         Self::mail_template_with_shared(
             ctx,
@@ -171,7 +169,7 @@ Self::mail_template(
 
 ## 6. Run the mailer worker
 
-Mailer delivery goes through the background worker infrastructure. With `workers.mode: BackgroundAsync` (what `loco new --bg async` sets up) the job runs inside the server process and nothing else is needed. With `BackgroundQueue`, a worker process must be running to actually send anything:
+Mailer delivery goes through the background worker infrastructure, so a worker process must be running to actually send anything:
 
 ```sh
 cargo loco start --worker            # dedicated worker process

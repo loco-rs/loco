@@ -54,7 +54,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
         .await
         .unwrap();
     // `assert_predicate r1, :valid?`
-    check("L190", &r1.valid_without_queries().is_ok());
+    check("L190", &r1.valid().is_ok());
     let r2 = UniqReply::new()
         .set(UniqReply::title, "r2")
         .set(UniqReply::content, "hello world")
@@ -86,7 +86,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
         .on(&tx)
         .await
         .unwrap();
-    check("L200", &r3.valid_without_queries().is_ok());
+    check("L200", &r3.valid().is_ok());
 }
 
 #[tokio::test]

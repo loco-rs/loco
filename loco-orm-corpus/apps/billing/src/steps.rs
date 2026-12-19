@@ -175,13 +175,12 @@ fn not_found() -> Value {
 }
 
 async fn plan_by_code(tx: &impl Tx, code: &str) -> Result<Plan, Error> {
-    Plan::filter(Plan::code.eq(code)).sole().on(tx).await
+    Plan::filter(Plan::code.eq(code)).sole(tx).await
 }
 
 async fn invoice_by_number(tx: &impl Tx, tenant: i64, number: &str) -> Result<Invoice, Error> {
     Invoice::filter(Invoice::tenant_id.eq(tid(tenant)) & Invoice::number.eq(number))
-        .sole()
-        .on(tx)
+        .sole(tx)
         .await
 }
 
@@ -208,8 +207,7 @@ async fn new_invoice(
         .set(Invoice::total, Decimal::ZERO)
         .set(Invoice::issued_at, issued_at)
         .set(Invoice::due_on, due_on.map(day))
-        .create()
-        .on(tx)
+        .create(tx)
         .await
 }
 
@@ -230,8 +228,7 @@ async fn new_item(
         .set(InvoiceItem::quantity, quantity)
         .set(InvoiceItem::unit_price, unit_price)
         .set(InvoiceItem::amount, amount)
-        .create()
-        .on(tx)
+        .create(tx)
         .await
 }
 
@@ -240,8 +237,7 @@ async fn finish_invoice(tx: &impl Tx, invoice: Invoice) -> Result<Invoice, Error
     let subtotal = round2(z(InvoiceItem::filter(
         InvoiceItem::tenant_id.eq(invoice.tenant_id) & InvoiceItem::invoice_id.eq(invoice.id),
     )
-    .sum(InvoiceItem::amount)
-    .on(tx)
+    .sum(InvoiceItem::amount, tx)
     .await?));
     let tax = tax_of(subtotal);
     invoice
@@ -249,8 +245,7 @@ async fn finish_invoice(tx: &impl Tx, invoice: Invoice) -> Result<Invoice, Error
         .set(Invoice::subtotal, subtotal)
         .set(Invoice::tax, tax)
         .set(Invoice::total, subtotal + tax)
-        .update()
-        .on(tx)
+        .update(tx)
         .await
 }
 
@@ -259,14 +254,13 @@ async fn credit(tx: &impl Tx, tenant: i64, amount: Decimal, reason: &str) -> Res
         .set(Credit::tenant_id, tid(tenant))
         .set(Credit::amount, amount)
         .set(Credit::reason, reason.to_string())
-        .create()
-        .on(tx)
+        .create(tx)
         .await
 }
 
-async fn credit_balance(_db: &impl Executor, tenant: i64) -> Result<Decimal, Error> {
+async fn credit_balance(db: &impl Executor, tenant: i64) -> Result<Decimal, Error> {
     Ok(round2(z(Credit::filter(Credit::tenant_id.eq(tid(tenant)))
-        .sum(Credit::amount)
+        .sum(Credit::amount, db)
         .await?)))
 }
 
@@ -290,7 +284,7 @@ fn feb() -> (Timestamp, Timestamp) {
 // ---------------------------------------------------------------- reads
 
 /// B01 tenant_directory: live tenants with their non-canceled subscription (left joins).
-async fn b01(_db: &Db) -> Value {
+async fn b01(db: &Db) -> Value {
     type Row = (String, String, String, Option<String>, Option<i32>);
     let rows: Vec<Row> = Tenant::query()
         .left_join_on::<Subscription, _, _>(
@@ -305,7 +299,7 @@ async fn b01(_db: &Db) -> Value {
             Subscription::seats,
         ))
         .order(Tenant::slug)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -318,10 +312,10 @@ async fn b01(_db: &Db) -> Value {
 }
 
 /// B02 plan_catalog: NULL placement stated.
-async fn b02(_db: &Db) -> Value {
+async fn b02(db: &Db) -> Value {
     let rows = Plan::query()
         .order((Plan::usage_unit_price.asc().nulls_first(), Plan::code.asc()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -336,7 +330,7 @@ async fn b02(_db: &Db) -> Value {
 }
 
 /// Non-canceled subscriptions of live tenants joined to their plan, grouped by plan code.
-async fn mrr_rows(_db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
+async fn mrr_rows(db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
     type Row = (String, i64, Option<i64>, Option<Decimal>);
     let rows: Vec<Row> = Subscription::query()
         .join_on::<Tenant, _, _>(Tenant::id.eq(Subscription::tenant_id))
@@ -349,7 +343,7 @@ async fn mrr_rows(_db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
             sum(Subscription::seats),
             sum(Plan::price),
         ))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut out: Vec<(String, i64, i64, Decimal)> = rows
@@ -360,12 +354,12 @@ async fn mrr_rows(_db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
     out
 }
 
-async fn total_mrr(_db: &impl Executor) -> Decimal {
+async fn total_mrr(db: &impl Executor) -> Decimal {
     let total: Option<Decimal> = Subscription::query()
         .join_on::<Tenant, _, _>(Tenant::id.eq(Subscription::tenant_id))
         .join_on::<Plan, _, _>(Plan::id.eq(Subscription::plan_id))
         .filter(Subscription::status.ne("canceled") & Tenant::deleted_at.is_null())
-        .sum(Plan::price)
+        .sum(Plan::price, db)
         .await
         .unwrap();
     round2(z(total))
@@ -383,7 +377,7 @@ async fn b03(db: &Db) -> Value {
 }
 
 /// B04 usage_rollup: tenant 1, February 2026, grouped by metric.
-async fn b04(_db: &Db) -> Value {
+async fn b04(db: &Db) -> Value {
     let (from, to) = feb();
     type Row = (
         String,
@@ -406,7 +400,7 @@ async fn b04(_db: &Db) -> Value {
         max(UsageEvent::occurred_at),
     ))
     .order(UsageEvent::metric)
-    .all()
+    .all(db)
     .await
     .unwrap();
     Value::Array(
@@ -420,7 +414,7 @@ async fn b04(_db: &Db) -> Value {
 }
 
 /// B05 usage_running_daily: grouped by UTC date, running total by a window over the sums.
-async fn b05(_db: &Db) -> Value {
+async fn b05(db: &Db) -> Value {
     let (from, to) = (at("2026-03-01T00:00:00Z"), at("2026-03-15T00:00:00Z"));
     let rows: Vec<(Date, Option<Decimal>, Option<Decimal>)> = UsageEvent::filter(
         UsageEvent::tenant_id.eq(tid(1))
@@ -435,7 +429,7 @@ async fn b05(_db: &Db) -> Value {
         sum(sum(UsageEvent::quantity)).over(Window::new().order(date(UsageEvent::occurred_at))),
     ))
     .order(date(UsageEvent::occurred_at))
-    .all()
+    .all(db)
     .await
     .unwrap();
     Value::Array(
@@ -448,7 +442,7 @@ async fn b05(_db: &Db) -> Value {
 }
 
 /// B06 overage_by_tenant: February api_calls usage against the subscription's plan.
-async fn b06(_db: &Db) -> Value {
+async fn b06(db: &Db) -> Value {
     let (from, to) = feb();
     type Row = (Id<Tenant>, String, String, Decimal, Option<Decimal>);
     let subs: Vec<Row> = Tenant::query()
@@ -464,7 +458,7 @@ async fn b06(_db: &Db) -> Value {
             Plan::usage_unit_price,
         ))
         .order(Tenant::slug)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let mut out = Vec::new();
@@ -475,7 +469,7 @@ async fn b06(_db: &Db) -> Value {
                 & UsageEvent::occurred_at.ge(from)
                 & UsageEvent::occurred_at.lt(to),
         )
-        .sum(UsageEvent::quantity)
+        .sum(UsageEvent::quantity, db)
         .await
         .unwrap();
         let Some(used) = used else { continue };
@@ -488,7 +482,7 @@ async fn b06(_db: &Db) -> Value {
 }
 
 /// B07 invoice_aging: open invoices of live tenants, three due-date buckets.
-async fn b07(_db: &Db) -> Value {
+async fn b07(db: &Db) -> Value {
     let today = day("2026-03-15");
     let cut = day("2026-02-13");
     let base = || {
@@ -504,9 +498,9 @@ async fn b07(_db: &Db) -> Value {
     let mut out = Vec::new();
     for (name, cond) in buckets {
         let q = base().filter(cond);
-        let n = q.clone().count().await.unwrap();
-        let total = z(q.clone().sum(Invoice::total).await.unwrap());
-        let paid = z(q.sum(Invoice::amount_paid).await.unwrap());
+        let n = q.clone().count(db).await.unwrap();
+        let total = z(q.clone().sum(Invoice::total, db).await.unwrap());
+        let paid = z(q.sum(Invoice::amount_paid, db).await.unwrap());
         out.push(json!({"bucket": name, "invoices": n, "outstanding": money(total - paid)}));
     }
     Value::Array(out)
@@ -519,18 +513,18 @@ async fn b08(db: &Db) -> Value {
         InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
     )
     .order(InvoiceItem::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     let items_sum = round2(z(InvoiceItem::filter(
         InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
     )
-    .sum(InvoiceItem::amount)
+    .sum(InvoiceItem::amount, db)
     .await
     .unwrap()));
     let payments =
         Payment::filter(Payment::tenant_id.eq(inv.tenant_id) & Payment::invoice_id.eq(inv.id))
-            .count()
+            .count(db)
             .await
             .unwrap();
     json!({
@@ -555,7 +549,7 @@ async fn b09(db: &Db) -> Value {
                 .over(Window::new().order((Credit::created_at.asc(), Credit::id.asc()))),
         ))
         .order((Credit::created_at.asc(), Credit::id.asc()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -568,7 +562,7 @@ async fn b09(db: &Db) -> Value {
 }
 
 /// B10 invoices_null_order: three orderings with stated NULL placement.
-async fn b10(_db: &Db) -> Value {
+async fn b10(db: &Db) -> Value {
     let mine = || Invoice::filter(Invoice::tenant_id.eq(tid(1)));
     let a: Vec<String> = mine()
         .order((
@@ -576,13 +570,13 @@ async fn b10(_db: &Db) -> Value {
             Invoice::number.asc(),
         ))
         .select(Invoice::number)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let b: Vec<String> = mine()
         .order((Invoice::due_on.asc().nulls_last(), Invoice::number.asc()))
         .select(Invoice::number)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let c: Vec<String> = mine()
@@ -591,14 +585,14 @@ async fn b10(_db: &Db) -> Value {
             Invoice::number.asc(),
         ))
         .select(Invoice::number)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"issued_desc_nulls_first": a, "due_asc_nulls_last": b, "issued_asc_nulls_first": c})
 }
 
 /// B11 timestamp_boundaries: half-open windows at microsecond edges.
-async fn b11(_db: &Db) -> Value {
+async fn b11(db: &Db) -> Value {
     let windows = [
         (
             "w1",
@@ -626,8 +620,8 @@ async fn b11(_db: &Db) -> Value {
                     & UsageEvent::occurred_at.lt(at(to)),
             )
         };
-        let n = q().count().await.unwrap();
-        let s = z(q().sum(UsageEvent::quantity).await.unwrap());
+        let n = q().count(db).await.unwrap();
+        let s = z(q().sum(UsageEvent::quantity, db).await.unwrap());
         out.push(json!({"window": name, "events": n, "quantity": dec(s, 3)}));
     }
     let around: Vec<(Timestamp, Decimal)> = UsageEvent::filter(
@@ -638,7 +632,7 @@ async fn b11(_db: &Db) -> Value {
     )
     .order((UsageEvent::occurred_at.asc(), UsageEvent::id.asc()))
     .select((UsageEvent::occurred_at, UsageEvent::quantity))
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({
@@ -648,7 +642,7 @@ async fn b11(_db: &Db) -> Value {
 }
 
 /// B12 decimal_sums: storage_gb of live tenants grouped by tenant.
-async fn b12(_db: &Db) -> Value {
+async fn b12(db: &Db) -> Value {
     type Row = (
         String,
         i64,
@@ -668,7 +662,7 @@ async fn b12(_db: &Db) -> Value {
             max(UsageEvent::quantity),
         ))
         .order(Tenant::slug)
-        .all()
+        .all(db)
         .await
         .unwrap();
     Value::Array(
@@ -682,7 +676,7 @@ async fn b12(_db: &Db) -> Value {
 }
 
 /// B13 invoice_pages: keyset pages of 2 by explicit conditions.
-async fn b13(_db: &Db) -> Value {
+async fn b13(db: &Db) -> Value {
     let mut pages = Vec::new();
     let newest = Keyset::by((Invoice::issued_at.desc(), Invoice::id.desc()));
     let mut cursor: Option<(Option<Timestamp>, Id<Invoice>)> = None;
@@ -692,7 +686,7 @@ async fn b13(_db: &Db) -> Value {
                 .keyset(&newest)
                 .after(cursor)
                 .limit(2)
-                .all()
+                .all(db)
                 .await
                 .unwrap();
         pages.push(rows.iter().map(|i| i.number.clone()).collect::<Vec<_>>());
@@ -708,11 +702,11 @@ async fn b13(_db: &Db) -> Value {
 async fn b14(db: &Db) -> Value {
     let t2 = tid(2);
     let lookup = Invoice::filter(Invoice::tenant_id.eq(t2) & Invoice::number.eq("INV-1-2026-02"))
-        .first()
+        .first(db)
         .await
         .unwrap();
     let invoices = Invoice::filter(Invoice::tenant_id.eq(t2))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let item_tenants: Vec<Id<Tenant>> = InvoiceItem::query()
@@ -723,16 +717,16 @@ async fn b14(db: &Db) -> Value {
         .select(InvoiceItem::tenant_id)
         .distinct()
         .order(InvoiceItem::tenant_id)
-        .all()
+        .all(db)
         .await
         .unwrap();
     let foreign_items =
         InvoiceItem::filter(InvoiceItem::tenant_id.eq(t2) & InvoiceItem::invoice_id.eq(Id::new(6)))
-            .count()
+            .count(db)
             .await
             .unwrap();
     let events = UsageEvent::filter(UsageEvent::tenant_id.eq(t2))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({
@@ -754,8 +748,7 @@ async fn b15(db: &Db) -> Value {
             let tenant = Tenant::new()
                 .set(Tenant::slug, "newco".to_string())
                 .set(Tenant::name, "NewCo".to_string())
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             let plan = plan_by_code(tx, "starter").await?;
             let sub = Subscription::new()
@@ -765,8 +758,7 @@ async fn b15(db: &Db) -> Value {
                 .set(Subscription::seats, 4)
                 .set(Subscription::period_start, day("2026-03-15"))
                 .set(Subscription::period_end, day("2026-03-31"))
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             let inv = new_invoice(
                 tx,
@@ -798,23 +790,23 @@ async fn b15(db: &Db) -> Value {
         return json!({"error": e.label()});
     }
     let tenant = Tenant::filter(Tenant::slug.eq("newco"))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
     let sub = Subscription::filter(Subscription::tenant_id.eq(tenant.id))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
-    let plan = Plan::find(sub.plan_id).await.unwrap();
+    let plan = Plan::find(sub.plan_id, db).await.unwrap();
     let inv = Invoice::filter(Invoice::tenant_id.eq(tenant.id))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
     let items = InvoiceItem::filter(
         InvoiceItem::tenant_id.eq(tenant.id) & InvoiceItem::invoice_id.eq(inv.id),
     )
     .order(InvoiceItem::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({
@@ -835,16 +827,14 @@ async fn b16(db: &Db) -> Value {
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(1)) & Subscription::status.ne("canceled"),
             )
-            .sole()
-            .on(tx)
+            .sole(tx)
             .await?;
-            let old = Plan::find(sub.plan_id).on(tx).await?;
+            let old = Plan::find(sub.plan_id, tx).await?;
             let new = plan_by_code(tx, "scale").await?;
             let sub = sub
                 .change()
                 .set(Subscription::plan_id, new.id)
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             let inv = new_invoice(
                 tx,
@@ -891,7 +881,7 @@ async fn b16(db: &Db) -> Value {
         InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
     )
     .order(InvoiceItem::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({
@@ -910,16 +900,14 @@ async fn b17(db: &Db) -> Value {
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(2)) & Subscription::status.ne("canceled"),
             )
-            .sole()
-            .on(tx)
+            .sole(tx)
             .await?;
-            let old = Plan::find(sub.plan_id).on(tx).await?;
+            let old = Plan::find(sub.plan_id, tx).await?;
             let new = plan_by_code(tx, "free").await?;
             let sub = sub
                 .change()
                 .set(Subscription::plan_id, new.id)
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             let added = prorate(old.price, 22, 31);
             credit(tx, 2, added, "downgrade-proration").await?;
@@ -931,7 +919,7 @@ async fn b17(db: &Db) -> Value {
         Err(e) => return json!({"error": e.label()}),
     };
     let created = Invoice::filter(Invoice::tenant_id.eq(tid(2)) & Invoice::created_at.eq(now()))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({
@@ -979,15 +967,15 @@ async fn b18(db: &Db) -> Value {
             InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
         )
     };
-    let items = mine().order(InvoiceItem::id).all().await.unwrap();
+    let items = mine().order(InvoiceItem::id).all(db).await.unwrap();
     let positive = z(mine()
         .filter(InvoiceItem::amount.gt(Decimal::ZERO))
-        .sum(InvoiceItem::amount)
+        .sum(InvoiceItem::amount, db)
         .await
         .unwrap());
     let negative = z(mine()
         .filter(InvoiceItem::amount.lt(Decimal::ZERO))
-        .sum(InvoiceItem::amount)
+        .sum(InvoiceItem::amount, db)
         .await
         .unwrap());
     json!({
@@ -1010,8 +998,7 @@ async fn usage_event(
         .set(UsageEvent::quantity, quantity)
         .set(UsageEvent::occurred_at, now())
         .set(UsageEvent::idempotency_key, key.map(str::to_string))
-        .create()
-        .on(tx)
+        .create(tx)
         .await
 }
 
@@ -1049,10 +1036,10 @@ async fn b19(db: &Db) -> Value {
     let stored: Vec<(Option<String>, Decimal)> = mine()
         .order(UsageEvent::idempotency_key)
         .select((UsageEvent::idempotency_key, UsageEvent::quantity))
-        .all()
+        .all(db)
         .await
         .unwrap();
-    let total = z(mine().sum(UsageEvent::quantity).await.unwrap());
+    let total = z(mine().sum(UsageEvent::quantity, db).await.unwrap());
     json!({
         "results": results,
         "stored": stored.iter().map(|(k, q)| json!({"key": k, "quantity": dec(*q, 3)})).collect::<Vec<_>>(),
@@ -1072,15 +1059,13 @@ async fn b20(db: &Db) -> Value {
                     & UsageEvent::occurred_at.ge(from)
                     & UsageEvent::occurred_at.lt(to),
             )
-            .sum(UsageEvent::quantity)
-            .on(tx)
+            .sum(UsageEvent::quantity, tx)
             .await?);
             let (used, units, amount) = overage(used, plan.included_units, plan.usage_unit_price);
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(2)) & Subscription::status.ne("canceled"),
             )
-            .sole()
-            .on(tx)
+            .sole(tx)
             .await?;
             let inv = new_invoice(
                 tx,
@@ -1118,7 +1103,7 @@ async fn b20(db: &Db) -> Value {
         InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
     )
     .order(InvoiceItem::id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({
@@ -1143,14 +1128,12 @@ async fn settle(
         .set(Payment::amount, amount)
         .set(Payment::method, method.to_string())
         .set(Payment::received_at, now())
-        .create()
-        .on(tx)
+        .create(tx)
         .await?;
     let paid = round2(z(Payment::filter(
         Payment::tenant_id.eq(inv.tenant_id) & Payment::invoice_id.eq(inv.id),
     )
-    .sum(Payment::amount)
-    .on(tx)
+    .sum(Payment::amount, tx)
     .await?));
     let status = if paid == inv.total {
         "paid".to_string()
@@ -1160,8 +1143,7 @@ async fn settle(
     inv.change()
         .set(Invoice::amount_paid, paid)
         .set(Invoice::status, status)
-        .update()
-        .on(tx)
+        .update(tx)
         .await
 }
 
@@ -1176,8 +1158,7 @@ async fn b21(db: &Db) -> Value {
                 let n = Payment::filter(
                     Payment::tenant_id.eq(inv.tenant_id) & Payment::invoice_id.eq(inv.id),
                 )
-                .count()
-                .on(tx)
+                .count(tx)
                 .await?;
                 Ok::<_, E>((inv, n))
             })
@@ -1201,8 +1182,7 @@ async fn b22(db: &Db) -> Value {
             let inv = invoice_by_number(tx, 3, "INV-3-2026-02").await?;
             inv.change()
                 .set(Invoice::amount_paid, dd("99999.00"))
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1217,8 +1197,7 @@ async fn b22(db: &Db) -> Value {
                 .set(Payment::amount, dd("0.00"))
                 .set(Payment::method, "card".to_string())
                 .set(Payment::received_at, now())
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1233,13 +1212,11 @@ async fn b22(db: &Db) -> Value {
     out.push(json!({"case": "negative_usage", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Subscription::find(Id::new(1))
-                .on(tx)
+            Subscription::find(Id::new(1), tx)
                 .await?
                 .change()
                 .set(Subscription::seats, 0)
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1247,13 +1224,11 @@ async fn b22(db: &Db) -> Value {
     out.push(json!({"case": "zero_seats", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Plan::find(Id::new(2))
-                .on(tx)
+            Plan::find(Id::new(2), tx)
                 .await?
                 .change()
                 .set(Plan::price, dd("-1.00"))
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1261,13 +1236,11 @@ async fn b22(db: &Db) -> Value {
     out.push(json!({"case": "negative_price", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Tenant::find(tid(3))
-                .on(tx)
+            Tenant::find(tid(3), tx)
                 .await?
                 .change()
                 .set(Tenant::status, "broken".to_string())
-                .update()
-                .on(tx)
+                .update(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1322,8 +1295,7 @@ async fn b24(db: &Db) -> Value {
                 .set(Subscription::period_start, day("2026-03-15"))
                 .set(Subscription::period_end, day("2026-03-31"))
                 .set(Subscription::canceled_at, canceled)
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1351,8 +1323,7 @@ async fn b24(db: &Db) -> Value {
             Tenant::new()
                 .set(Tenant::slug, slug.to_string())
                 .set(Tenant::name, "Dup".to_string())
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1379,8 +1350,7 @@ async fn b25(db: &Db) -> Value {
                 .set(Payment::amount, dd("1.00"))
                 .set(Payment::method, "card".to_string())
                 .set(Payment::received_at, now())
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1396,8 +1366,7 @@ async fn b25(db: &Db) -> Value {
                 .set(Subscription::period_start, day("2026-03-15"))
                 .set(Subscription::period_end, day("2026-03-31"))
                 .set(Subscription::canceled_at, Some(now()))
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1405,24 +1374,14 @@ async fn b25(db: &Db) -> Value {
     out.push(json!({"case": "subscription_missing_plan", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Plan::find(Id::new(3))
-                .on(tx)
-                .await?
-                .destroy()
-                .on(tx)
-                .await?;
+            Plan::find(Id::new(3), tx).await?.destroy(tx).await?;
             Ok::<_, E>(())
         })
         .await;
     out.push(json!({"case": "delete_plan_in_use", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Tenant::find(tid(1))
-                .on(tx)
-                .await?
-                .force_destroy()
-                .on(tx)
-                .await?;
+            Tenant::find(tid(1), tx).await?.force_destroy(tx).await?;
             Ok::<_, E>(())
         })
         .await;
@@ -1437,8 +1396,7 @@ async fn b25(db: &Db) -> Value {
                 .set(InvoiceItem::quantity, dd("1.000"))
                 .set(InvoiceItem::unit_price, dd("1.0000"))
                 .set(InvoiceItem::amount, dd("1.00"))
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1448,39 +1406,39 @@ async fn b25(db: &Db) -> Value {
 }
 
 /// B26 optimistic_lock: tenant 2 loaded twice.
-async fn b26(_db: &Db) -> Value {
-    let a = Tenant::find(tid(2)).await.unwrap();
-    let b = Tenant::find(tid(2)).await.unwrap();
+async fn b26(db: &Db) -> Value {
+    let a = Tenant::find(tid(2), db).await.unwrap();
+    let b = Tenant::find(tid(2), db).await.unwrap();
     let first = outcome(
         a.change()
             .set(Tenant::name, "Globex Inc".to_string())
-            .update()
+            .update(db)
             .await,
     );
     let second = outcome(
         b.change()
             .set(Tenant::status, "suspended".to_string())
-            .update()
+            .update(db)
             .await,
     );
-    let fresh = Tenant::find(tid(2)).await.unwrap();
+    let fresh = Tenant::find(tid(2), db).await.unwrap();
     let retry = outcome(
         fresh
             .change()
             .set(Tenant::status, "suspended".to_string())
-            .update()
+            .update(db)
             .await,
     );
-    let row = Tenant::find(tid(2)).await.unwrap();
+    let row = Tenant::find(tid(2), db).await.unwrap();
     json!({"first": first, "second": second, "retry": retry, "name": row.name,
            "status": row.status, "lock_version": row.lock_version})
 }
 
-async fn live_slugs(_db: &impl Executor) -> Vec<String> {
+async fn live_slugs(db: &impl Executor) -> Vec<String> {
     Tenant::query()
         .order(Tenant::slug)
         .select(Tenant::slug)
-        .all()
+        .all(db)
         .await
         .unwrap()
 }
@@ -1489,7 +1447,7 @@ async fn live_slugs(_db: &impl Executor) -> Vec<String> {
 async fn b27(db: &Db) -> Value {
     let r = db
         .transaction_with(imm(), async |tx| {
-            Tenant::find(tid(5)).on(tx).await?.destroy().on(tx).await?;
+            Tenant::find(tid(5), tx).await?.destroy(tx).await?;
             let canceled = Subscription::filter(
                 Subscription::tenant_id.eq(tid(5)) & Subscription::status.ne("canceled"),
             )
@@ -1497,16 +1455,14 @@ async fn b27(db: &Db) -> Value {
             .set(Subscription::status, "canceled".to_string())
             .set(Subscription::canceled_at, Some(now()))
             .touch()
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
             let voided = Invoice::filter(
                 Invoice::tenant_id.eq(tid(5)) & Invoice::status.in_list(vec!["draft", "open"]),
             )
             .change()
             .set(Invoice::status, "void".to_string())
-            .update_all()
-            .on(tx)
+            .update_all(tx)
             .await?;
             Ok::<_, E>((canceled, voided))
         })
@@ -1516,26 +1472,26 @@ async fn b27(db: &Db) -> Value {
         Err(e) => return json!({"error": e.label()}),
     };
     let lookup = Tenant::filter(Tenant::slug.eq("hooli"))
-        .first()
+        .first(db)
         .await
         .unwrap();
     let row = Tenant::query()
         .with_deleted()
         .filter(Tenant::id.eq(tid(5)))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
     let t5 = tid(5);
     let invoices = Invoice::filter(Invoice::tenant_id.eq(t5))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let items = InvoiceItem::filter(InvoiceItem::tenant_id.eq(t5))
-        .count()
+        .count(db)
         .await
         .unwrap();
     let events = UsageEvent::filter(UsageEvent::tenant_id.eq(t5))
-        .count()
+        .count(db)
         .await
         .unwrap();
     json!({
@@ -1555,8 +1511,7 @@ async fn b28(db: &Db) -> Value {
             Tenant::new()
                 .set(Tenant::slug, "umbrella".to_string())
                 .set(Tenant::name, "Umbrella 2".to_string())
-                .create()
-                .on(tx)
+                .create(tx)
                 .await?;
             Ok::<_, E>(())
         })
@@ -1564,22 +1519,22 @@ async fn b28(db: &Db) -> Value {
     let t = Tenant::query()
         .with_deleted()
         .filter(Tenant::id.eq(tid(4)))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
     t.change()
         .set(Tenant::deleted_at, None)
-        .update()
+        .update(db)
         .await
         .unwrap();
     let live_after_restore = live_slugs(db).await.iter().any(|s| s == "umbrella");
-    let t = Tenant::find(tid(4)).await.unwrap();
+    let t = Tenant::find(tid(4), db).await.unwrap();
     let lock_after_restore = t.lock_version;
-    t.destroy().await.unwrap();
+    t.destroy(db).await.unwrap();
     let row = Tenant::query()
         .with_deleted()
         .filter(Tenant::id.eq(tid(4)))
-        .sole()
+        .sole(db)
         .await
         .unwrap();
     json!({
@@ -1593,7 +1548,7 @@ async fn b28(db: &Db) -> Value {
 async fn b29(db: &Db) -> Value {
     let target = Invoice::filter(Invoice::number.eq("INV-1-2026-02"))
         .order(Invoice::id)
-        .first()
+        .first(db)
         .await
         .unwrap()
         .expect("invoice")
@@ -1603,14 +1558,12 @@ async fn b29(db: &Db) -> Value {
             let updated = Invoice::filter(Invoice::tenant_id.eq(tid(2)) & Invoice::id.eq(target))
                 .change()
                 .set(Invoice::status, "void".to_string())
-                .update_all()
-                .on(tx)
+                .update_all(tx)
                 .await?;
             let deleted = InvoiceItem::filter(
                 InvoiceItem::tenant_id.eq(tid(2)) & InvoiceItem::invoice_id.eq(target),
             )
-            .delete_all()
-            .on(tx)
+            .delete_all(tx)
             .await?;
             credit(tx, 2, dd("5.00"), "own").await?;
             Ok::<_, E>((updated, deleted))
@@ -1623,12 +1576,12 @@ async fn b29(db: &Db) -> Value {
     let t1_status: Option<String> =
         Invoice::filter(Invoice::tenant_id.eq(tid(1)) & Invoice::id.eq(target))
             .select(Invoice::status)
-            .first()
+            .first(db)
             .await
             .unwrap();
     let t1_items =
         InvoiceItem::filter(InvoiceItem::tenant_id.eq(tid(1)) & InvoiceItem::invoice_id.eq(target))
-            .count()
+            .count(db)
             .await
             .unwrap();
     json!({
@@ -1653,7 +1606,7 @@ async fn b30(db: &Db) -> Value {
                         .set(Payment::amount, dd("0.00"))
                         .set(Payment::method, "card".to_string())
                         .set(Payment::received_at, now())
-                        .create()
+                        .create(sp)
                         .await?;
                     Ok::<_, E>(())
                 })
@@ -1677,7 +1630,7 @@ async fn b30(db: &Db) -> Value {
         Credit::filter(Credit::tenant_id.eq(tid(3)) & Credit::reason.starts_with("sp-"))
             .order(Credit::reason)
             .select(Credit::reason)
-            .all()
+            .all(db)
             .await
             .unwrap();
     json!({"inner": inner, "outer": outer, "reasons": reasons,
@@ -1685,20 +1638,20 @@ async fn b30(db: &Db) -> Value {
 }
 
 /// B31 bulk_seats: one bulk update with an expression.
-async fn b31(_db: &Db) -> Value {
+async fn b31(db: &Db) -> Value {
     let affected = Subscription::filter(
         Subscription::tenant_id.in_list(vec![tid(1), tid(2)]) & Subscription::status.eq("active"),
     )
     .change()
     .set(Subscription::seats, Subscription::seats + 2)
-    .update_all()
+    .update_all(db)
     .await
     .unwrap();
     let rows = Subscription::filter(
         Subscription::tenant_id.in_list(vec![tid(1), tid(2)]) & Subscription::status.ne("canceled"),
     )
     .order(Subscription::tenant_id)
-    .all()
+    .all(db)
     .await
     .unwrap();
     json!({"affected": affected, "rows": rows.iter().map(|s| json!({

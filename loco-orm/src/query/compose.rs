@@ -706,6 +706,9 @@ impl Cte {
 
 impl<S, T> Select<S, T> {
     /// This select as a common table named `name` (Arel `TableAlias#to_cte`).
+    ///
+    /// # Errors
+    /// The select cannot be rendered for PostgreSQL.
     pub fn to_cte(&self, name: &'static str) -> Result<Cte> {
         let (body, binds) = self.to_sql_with_binds(Dialect::Postgres)?;
         Ok(Cte {

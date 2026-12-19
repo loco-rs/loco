@@ -171,6 +171,9 @@ pub fn clean_pg_dump(text: &str) -> String {
 impl Db {
     /// The database's character set (`db:charset`): PostgreSQL `SHOW server_encoding`,
     /// SQLite `PRAGMA encoding`.
+    ///
+    /// # Errors
+    /// The database's.
     pub async fn charset(&self) -> Result<String> {
         match self.dialect() {
             Dialect::Postgres => self.schema().encoding().await,
@@ -183,6 +186,9 @@ impl Db {
 
     /// The database's collation (`db:collation`): PostgreSQL's `datcollate`; SQLite has no
     /// database-wide one and answers `None`.
+    ///
+    /// # Errors
+    /// The database's.
     pub async fn collation(&self) -> Result<Option<String>> {
         match self.dialect() {
             Dialect::Sqlite => Ok(None),
@@ -372,6 +378,9 @@ pub async fn load(url: &str, path: &Path) -> Result<()> {
 }
 
 /// [`load`] with `psql` flags and environment.
+///
+/// # Errors
+/// As [`load`].
 pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Result<()> {
     match crate::driver::dialect_of(url)? {
         Dialect::Sqlite => {

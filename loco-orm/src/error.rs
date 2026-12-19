@@ -252,9 +252,18 @@ impl ErrorKind {
             Self::Blank => "can't be blank".into(),
             Self::Present => "must be blank".into(),
             Self::Accepted => "must be accepted".into(),
-            Self::TooShort { count } => characters("is too short (minimum is", *count),
-            Self::TooLong { count } => characters("is too long (maximum is", *count),
-            Self::WrongLength { count } => characters("is the wrong length (should be", *count),
+            Self::TooShort { count } => format!(
+                "is too short (minimum is {count} character{})",
+                if *count == 1 { "" } else { "s" }
+            ),
+            Self::TooLong { count } => format!(
+                "is too long (maximum is {count} character{})",
+                if *count == 1 { "" } else { "s" }
+            ),
+            Self::WrongLength { count } => format!(
+                "is the wrong length (should be {count} character{})",
+                if *count == 1 { "" } else { "s" }
+            ),
             Self::In { count } => format!("must be in {count}"),
             Self::GreaterThanOrEqualTo { count } => {
                 format!("must be greater than or equal to {count}")
@@ -388,14 +397,6 @@ pub struct AssociationUse {
 
 /// The singular of an association name, for the `..._ids` method names: `tires` is `tire`,
 /// `categories` is `category`.
-/// `<lead> <count> character[s])`: the length kinds' message.
-fn characters(lead: &str, count: usize) -> String {
-    format!(
-        "{lead} {count} character{})",
-        if count == 1 { "" } else { "s" }
-    )
-}
-
 fn singular(name: &str) -> String {
     name.strip_suffix("ies").map_or_else(
         || name.strip_suffix('s').unwrap_or(name).to_owned(),
@@ -1006,7 +1007,7 @@ impl Error {
     #[must_use]
     pub const fn label(&self) -> &'static str {
         match self {
-            Self::NotFound { .. } | Self::NestedNotFound { .. } => "not_found",
+            Self::NotFound { .. } => "not_found",
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
             Self::TableNotSpecified { .. } => "table_not_specified",
@@ -1055,11 +1056,13 @@ impl Error {
             Self::NoMethod { .. } => "no_method",
             Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
+            Self::NestedNotFound { .. } => "not_found",
             Self::DeleteRestricted { .. } => "delete_restricted",
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
+            Self::MigrationLocked => "migration_locked",
             // Rails raises `ConcurrentMigrationError` for a lock held elsewhere and for a lock that cannot be released.
-            Self::MigrationLocked | Self::ConcurrentMigration => "migration_locked",
+            Self::ConcurrentMigration => "migration_locked",
             Self::ProtectedEnvironment { .. } => "protected_environment",
             Self::EnvironmentMismatch { .. } => "environment_mismatch",
             Self::NoEnvironmentInSchema => "no_environment_in_schema",

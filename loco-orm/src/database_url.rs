@@ -62,24 +62,28 @@ fn decode(text: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        let hex = || std::str::from_utf8(bytes.get(i + 1..i + 3)?).ok();
-        let (byte, step) = match bytes[i] {
-            b'%' => hex()
-                .and_then(|h| u8::from_str_radix(h, 16).ok())
-                .map_or((b'%', 1), |v| (v, 3)),
-            b'+' => (b' ', 1),
-            b => (b, 1),
-        };
-        out.push(byte);
-        i += step;
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+                if let Some(v) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                    out.push(v);
+                    i += 3;
+                    continue;
+                }
+                out.push(b'%');
+                i += 1;
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
     }
     String::from_utf8_lossy(&out).into_owned()
-}
-
-/// `scheme:rest`, when the URL starts with a scheme (letters, digits and `-`).
-fn split_scheme(url: &str) -> Option<(&str, &str)> {
-    url.split_once(':')
-        .filter(|(s, _)| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
 }
 
 fn bad(message: impl Into<String>) -> Error {
@@ -97,8 +101,15 @@ impl DatabaseUrl {
     }
 
     /// [`DatabaseUrl::parse`] that also knows the scheme aliases of `adapters`.
+    ///
+    /// # Errors
+    /// As [`DatabaseUrl::parse`].
     pub fn parse_with(url: &str, adapters: &Adapters) -> Result<Self> {
-        let (scheme, rest) = split_scheme(url)
+        let (scheme, rest) = url
+            .split_once(':')
+            .filter(|(s, _)| {
+                !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            })
             .ok_or_else(|| bad(format!("`{url}` is not a database URL: it has no scheme")))?;
         if scheme.eq_ignore_ascii_case("jdbc")
             || ((scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
@@ -135,7 +146,9 @@ impl DatabaseUrl {
     /// # Errors
     /// `Error::Configuration` for a missing scheme or a bad port.
     pub fn parse_any(url: &str, adapters: &Adapters) -> Result<Self> {
-        let Some((scheme, rest)) = split_scheme(url) else {
+        let Some((scheme, rest)) = url.split_once(':').filter(|(s, _)| {
+            !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        }) else {
             return Self::parse_with(url, adapters);
         };
         let name = adapters.adapter_name(scheme);
@@ -390,19 +403,6 @@ impl std::fmt::Debug for CustomConfig {
 type ConfigHandler = std::sync::Arc<dyn Fn(&EnvConfig) -> Option<CustomConfig> + Send + Sync>;
 
 impl EnvConfig {
-    /// A primary-style configuration: not a replica, database tasks on, no extra keys.
-    fn plain(env: &str, name: &str, url: DatabaseUrl) -> Self {
-        Self {
-            env_name: env.to_owned(),
-            name: name.to_owned(),
-            url,
-            replica: false,
-            database_tasks: true,
-            extra: Vec::new(),
-            custom: None,
-        }
-    }
-
     /// Rails `database_tasks?`: database tasks run on it (not a replica, and `database_tasks` not turned off).
     #[must_use]
     pub(crate) const fn runs_database_tasks(&self) -> bool {
@@ -466,7 +466,15 @@ impl DatabaseConfigs {
     /// Add a named configuration of environment `env` (Rails' second level of `database.yml`).
     #[must_use]
     pub fn named(mut self, env: &str, name: &str, url: DatabaseUrl) -> Self {
-        self.named.push(EnvConfig::plain(env, name, url));
+        self.named.push(EnvConfig {
+            env_name: env.to_owned(),
+            name: name.to_owned(),
+            url,
+            replica: false,
+            database_tasks: true,
+            extra: Vec::new(),
+            custom: None,
+        });
         self
     }
 
@@ -482,9 +490,13 @@ impl DatabaseConfigs {
         extra: Vec<(String, serde_json::Value)>,
     ) -> Self {
         self.named.push(EnvConfig {
+            env_name: env.to_owned(),
+            name: name.to_owned(),
+            url,
             replica,
+            database_tasks: true,
             extra,
-            ..EnvConfig::plain(env, name, url)
+            custom: None,
         });
         self
     }
@@ -512,9 +524,13 @@ impl DatabaseConfigs {
         database_tasks: bool,
     ) -> Self {
         self.named.push(EnvConfig {
+            env_name: env.to_owned(),
+            name: name.to_owned(),
+            url,
             replica,
             database_tasks,
-            ..EnvConfig::plain(env, name, url)
+            extra: Vec::new(),
+            custom: None,
         });
         self
     }
@@ -531,7 +547,15 @@ impl DatabaseConfigs {
         let mut out: Vec<EnvConfig> = self
             .envs
             .iter()
-            .map(|(env, url, _)| EnvConfig::plain(env, "primary", url.clone()))
+            .map(|(env, url, _)| EnvConfig {
+                env_name: env.clone(),
+                name: "primary".to_owned(),
+                url: url.clone(),
+                replica: false,
+                database_tasks: true,
+                extra: Vec::new(),
+                custom: None,
+            })
             .collect();
         out.extend(self.named.iter().cloned());
         for config in &mut out {
@@ -617,6 +641,9 @@ impl DatabaseConfigs {
 
     /// Every environment's settings, with `url` (the `DATABASE_URL`) laid over `current`'s
     /// alone: the other environments keep what they were given.
+    ///
+    /// # Errors
+    /// As [`DatabaseConfigs::resolve`].
     pub fn resolve_all(
         &self,
         current: &str,
@@ -864,7 +891,16 @@ impl EnvConfig {
                                 other => other.to_string(),
                             };
                             (text != ":default").then(|| {
-                                let escaped = text.replace('\\', "\\\\").replace(' ', "\\ ");
+                                let escaped: String = text
+                                    .chars()
+                                    .flat_map(|c| {
+                                        if c == ' ' || c == '\\' {
+                                            vec!['\\', c]
+                                        } else {
+                                            vec![c]
+                                        }
+                                    })
+                                    .collect();
                                 format!("-c {name}={escaped}")
                             })
                         })
@@ -901,7 +937,7 @@ impl EnvConfig {
 mod dbconsole_tests {
     use super::*;
 
-    fn config(url: &str) -> EnvConfig {
+    fn pg(url: &str) -> EnvConfig {
         DatabaseConfigs::new()
             .named("test", "primary", DatabaseUrl::parse(url).unwrap())
             .configurations()
@@ -910,8 +946,7 @@ mod dbconsole_tests {
 
     #[test]
     fn postgres_command_and_environment() {
-        let c =
-            config("postgres://user:q1w2e3@host:5432/db?sslmode=verify-full&sslrootcert=root.crt");
+        let c = pg("postgres://user:q1w2e3@host:5432/db?sslmode=verify-full&sslrootcert=root.crt");
         let cmd = c.dbconsole(&DbConsoleOptions::default()).unwrap();
         assert_eq!(
             (cmd.program.as_str(), cmd.args.as_slice()),
@@ -934,7 +969,7 @@ mod dbconsole_tests {
 
     #[test]
     fn postgres_variables_become_pgoptions() {
-        let mut c = config("postgres:///db");
+        let mut c = pg("postgres:///db");
         c.extra.push((
             "variables".into(),
             serde_json::json!({ "search_path": "my_schema, default, \\my_schema", "statement_timeout": 5000, "lock_timeout": ":default" }),
@@ -948,7 +983,14 @@ mod dbconsole_tests {
 
     #[test]
     fn sqlite_arguments() {
-        let c = config("sqlite3:/tmp/db.sqlite3");
+        let c = DatabaseConfigs::new()
+            .named(
+                "test",
+                "primary",
+                DatabaseUrl::parse("sqlite3:/tmp/db.sqlite3").unwrap(),
+            )
+            .configurations()
+            .remove(0);
         let o = DbConsoleOptions {
             mode: Some("html".into()),
             header: true,
@@ -957,7 +999,14 @@ mod dbconsole_tests {
         let cmd = c.dbconsole(&o).unwrap();
         assert_eq!(cmd.program, "sqlite3");
         assert_eq!(cmd.args, ["-html", "-header", "/tmp/db.sqlite3"]);
-        let rel = config("sqlite3:config/db.sqlite3");
+        let rel = DatabaseConfigs::new()
+            .named(
+                "test",
+                "primary",
+                DatabaseUrl::parse("sqlite3:config/db.sqlite3").unwrap(),
+            )
+            .configurations()
+            .remove(0);
         let o = DbConsoleOptions {
             root: Some("/app/x/../y".into()),
             cli: Some("sqlitecli".into()),
@@ -980,6 +1029,9 @@ impl TestDatabases {
     /// Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name`
     /// (replicas included) is renamed `<database>_<i>`, and `reconstruct` runs for each one that
     /// runs database tasks (Rails `reconstruct_from_schema`). The order of the configurations is kept.
+    ///
+    /// # Errors
+    /// The first error `reconstruct` returns.
     pub fn create_and_load_schema(
         configs: &mut DatabaseConfigs,
         i: usize,
@@ -1002,6 +1054,9 @@ impl TestDatabases {
 
     /// The after-fork hook of worker `i`: `create_and_load_schema`, but only when `parallelize` (Rails
     /// `ActiveSupport.parallelize_test_databases`) is on.
+    ///
+    /// # Errors
+    /// As [`TestDatabases::create_and_load_schema`].
     pub fn after_fork(
         configs: &mut DatabaseConfigs,
         i: usize,

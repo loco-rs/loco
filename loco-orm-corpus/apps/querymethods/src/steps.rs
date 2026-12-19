@@ -25,12 +25,12 @@ steps! {
     "Q13" => q13, "Q14" => q14, "Q15" => q15, "Q16" => q16, "Q17" => q17, "Q18" => q18,
 }
 
-async fn ids<S, I>(q: Query<Book, S>, _db: &Db) -> Vec<i64>
+async fn ids<S, I>(q: Query<Book, S>, db: &Db) -> Vec<i64>
 where
     Book: loco_orm::scope::Within<S, I>,
 {
     q.order(Book::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap()
         .into_iter()
@@ -39,11 +39,11 @@ where
 }
 
 /// The ids in the order the query itself gives them (no order added).
-async fn raw_ids<S, I>(q: Query<Book, S>, _db: &Db) -> Vec<i64>
+async fn raw_ids<S, I>(q: Query<Book, S>, db: &Db) -> Vec<i64>
 where
     Book: loco_orm::scope::Within<S, I>,
 {
-    q.ids()
+    q.ids(db)
         .await
         .unwrap()
         .into_iter()
@@ -103,17 +103,17 @@ async fn q04(db: &Db) -> Value {
 }
 
 /// Q05 `reselect` replaces the select list.
-async fn q05(_db: &Db) -> Value {
+async fn q05(db: &Db) -> Value {
     let rows: Vec<(Id<Book>, Option<i32>)> = Book::filter(Book::author_id.eq(aid(2)))
         .order(Book::id)
         .reselect((Book::id, Book::rating))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let titles: Vec<String> = Book::filter(Book::author_id.eq(aid(2)))
         .order(Book::id)
         .select(Book::title)
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({"reselect": rows.into_iter().map(|(i, r)| json!([i.into_inner(), r])).collect::<Vec<_>>(), "select": titles})
@@ -126,7 +126,7 @@ async fn q06(db: &Db) -> Value {
     json!({
         "where": ids(q().unscope(Clause::Where), db).await,
         "column": ids(q().unscope(Book::status), db).await,
-        "order": q().unscope(Clause::Order).ids().await.unwrap().len(),
+        "order": q().unscope(Clause::Order).ids(db).await.unwrap().len(),
         "limit": ids(Book::query().limit(2).unscope(Clause::Limit), db).await,
     })
 }
@@ -164,8 +164,8 @@ async fn q08(db: &Db) -> Value {
 
 /// Q09 `excluding` / `without`.
 async fn q09(db: &Db) -> Value {
-    let one = Book::find(bid(1)).await.unwrap();
-    let two = Book::find(bid(2)).await.unwrap();
+    let one = Book::find(bid(1), db).await.unwrap();
+    let two = Book::find(bid(2), db).await.unwrap();
     json!({
         "one": ids(Book::query().excluding([&one]), db).await,
         "two": ids(Book::query().excluding([&one, &two]), db).await,
@@ -228,7 +228,7 @@ async fn q15(db: &Db) -> Value {
     json!({
         "none_or": ids(Book::query().none().or(Book::filter(Book::status.eq("draft"))), db).await,
         "or_none": ids(Book::filter(Book::status.eq("draft")).or(Book::query().none()), db).await,
-        "none_count": Book::query().none().count().await.unwrap(),
+        "none_count": Book::query().none().count(db).await.unwrap(),
     })
 }
 
@@ -247,7 +247,7 @@ async fn q17(db: &Db) -> Value {
         .regroup(Book::author_id)
         .order(Book::author_id)
         .select((Book::author_id, loco_orm::sql::count()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -257,11 +257,11 @@ async fn q17(db: &Db) -> Value {
 }
 
 /// Q18 `or` between relations that differ in more than their conditions is refused.
-async fn q18(_db: &Db) -> Value {
+async fn q18(db: &Db) -> Value {
     let refused = Book::query()
         .limit(1)
         .or(Book::filter(Book::status.eq("draft")))
-        .ids()
+        .ids(db)
         .await;
     json!(refused.is_err())
 }

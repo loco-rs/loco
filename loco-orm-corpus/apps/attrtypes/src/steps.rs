@@ -30,15 +30,15 @@ fn iid(n: i64) -> Id<Item> {
     Id::from(n)
 }
 
-async fn find(n: i64, _db: &Db) -> Item {
-    Item::find(iid(n)).await.unwrap()
+async fn find(n: i64, db: &Db) -> Item {
+    Item::find(iid(n), db).await.unwrap()
 }
 
-async fn raw_text(id: i64, col: &str, _db: &Db) -> Option<String> {
+async fn raw_text(id: i64, col: &str, db: &Db) -> Option<String> {
     let row: (Option<String>,) = raw::query(&format!(
         "SELECT CAST({col} AS TEXT) FROM items WHERE id = {id}"
     ))
-    .one()
+    .one(db)
     .await
     .unwrap();
     row.0
@@ -87,7 +87,7 @@ async fn t03(db: &Db) -> Value {
         .order(Item::id)
         .limit(3)
         .select((Item::price, Item::tags, Item::weight))
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -109,7 +109,7 @@ async fn t04(db: &Db) -> Value {
             Item::code,
             Attr::<CaselessAttr>::cast("Zed").unwrap().unwrap(),
         )
-        .create()
+        .create(db)
         .await
         .unwrap();
     let id = i.id.into_inner();
@@ -120,9 +120,9 @@ async fn t04(db: &Db) -> Value {
     })
 }
 
-async fn ids(q: Query<Item>, _db: &Db) -> Vec<i64> {
+async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
     q.order(Item::id)
-        .ids()
+        .ids(db)
         .await
         .unwrap()
         .into_iter()
@@ -190,7 +190,7 @@ async fn t08(db: &Db) -> Value {
     edited.push("y".to_owned());
     let c = i.change().set(Item::tags, Attr(edited));
     let detected = c.will_save_change_to(Item::tags);
-    c.update().await.unwrap();
+    c.update(db).await.unwrap();
     json!({"detected": detected, "stored": raw_text(3, "tags", db).await, "reread": find(3, db).await.tags.0})
 }
 
@@ -203,7 +203,7 @@ async fn t09(db: &Db) -> Value {
             Item::weight,
             Some(Attr::<IntegerAttr<f64>>::cast("4.8").unwrap().unwrap()),
         )
-        .update()
+        .update(db)
         .await
         .unwrap();
     let nil_cast = Attr::<IntegerAttr<f64>>::cast(Option::<String>::None)
@@ -241,35 +241,35 @@ async fn t11(_db: &Db) -> Value {
 
 /// T12 a virtual attribute named in where is a column that is not there: the database refuses the statement
 /// (Rails `StatementInvalid`).
-async fn t12(_db: &Db) -> Value {
-    match Item::filter(Item::note.eq("x")).all().await {
+async fn t12(db: &Db) -> Value {
+    match Item::filter(Item::note.eq("x")).all(db).await {
         Ok(_) => json!("no error"),
         Err(_) => json!("statement_invalid"),
     }
 }
 
 /// T13 plucked expressions typed by the attribute of the same name.
-async fn t13(_db: &Db) -> Value {
+async fn t13(db: &Db) -> Value {
     let doubled = || as_db::<CentsAttr, _>(Item::price) * 2;
     let cents: Vec<Attr<CentsAttr>> = Item::query()
         .order(Item::id)
         .limit(2)
         .select(typed_as::<CentsAttr, _>(doubled()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let as_text: Vec<String> = Item::query()
         .order(Item::id)
         .limit(2)
         .select(cast::<String, _>(doubled()))
-        .all()
+        .all(db)
         .await
         .unwrap();
     let untyped: Vec<i64> = Item::query()
         .order(Item::id)
         .limit(2)
         .select(doubled())
-        .all()
+        .all(db)
         .await
         .unwrap();
     json!({
@@ -280,14 +280,14 @@ async fn t13(_db: &Db) -> Value {
 }
 
 /// T14 a select alias typed by an attribute of its name.
-async fn t14(_db: &Db) -> Value {
+async fn t14(db: &Db) -> Value {
     let (price, note): (Attr<CentsAttr>, String) = Item::query()
         .order(Item::id)
         .select((
             typed_as::<CentsAttr, _>(as_db::<CentsAttr, _>(Item::price) * 2),
             cast::<String, _>(as_db::<CentsAttr, _>(Item::price)),
         ))
-        .first()
+        .first(db)
         .await
         .unwrap()
         .unwrap();
