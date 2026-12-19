@@ -23,7 +23,8 @@ async fn list(
 ) -> Result<Json<Page<PostDto>>> {
     let page = Post::query()
         .order(Post::id)
-        .paginate(pagination.page, pagination.page_size, &ctx.db)
+        .paginate(pagination.page, pagination.page_size)
+        .on(&ctx.db)
         .await?;
 
     Ok(Json(Page::from_orm(page)))
@@ -35,7 +36,7 @@ async fn get_one(
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
 ) -> Result<Response> {
-    let item = Post::find(id, &ctx.db).await?;
+    let item = Post::find(id).on(&ctx.db).await?;
     Ok(Json(PostDto::from(item)).into_response())
 }
 
@@ -62,20 +63,26 @@ async fn create(
 
 #[debug_handler]
 async fn update(
-    _auth: auth::JWT,
+    auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
     Json(params): Json<UpdatePost>,
 ) -> Result<Response> {
-    let item = Post::find(id, &ctx.db)
-        .await?
+    let item = Post::find(id).on(&ctx.db).await?;
+    if item.user_id != auth.user.id {
+        return Err(Error::CustomError(
+            StatusCode::FORBIDDEN,
+            loco_rs::controller::ErrorDetail::with_reason("forbidden"),
+        ));
+    }
+    let item = item
         .change()
         .set(Post::title, params.title)
         .set(Post::content, params.content)
         .set(Post::status, posts::PostStatus::from(params.status))
         .set(Post::price, params.price)
         .set(Post::published_at, params.published_at)
-        .update(&ctx.db)
+        .update().on(&ctx.db)
         .await?;
 
     Ok(Json(PostDto::from(item)).into_response())
@@ -83,11 +90,18 @@ async fn update(
 
 #[debug_handler]
 async fn remove(
-    _auth: auth::JWT,
+    auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
 ) -> Result<Response> {
-    Post::find(id, &ctx.db).await?.destroy(&ctx.db).await?;
+    let item = Post::find(id).on(&ctx.db).await?;
+    if item.user_id != auth.user.id {
+        return Err(Error::CustomError(
+            StatusCode::FORBIDDEN,
+            loco_rs::controller::ErrorDetail::with_reason("forbidden"),
+        ));
+    }
+    item.destroy().on(&ctx.db).await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
 }
