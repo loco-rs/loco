@@ -62,7 +62,8 @@ pub async fn lock_timeout(env: &Env, row: &Row, key: &str, mut op: Op) -> Result
     warm(&rig.through).await;
     let blocker = rig.direct.begin().await.unwrap();
     raw::execute("LOCK TABLE fx IN ACCESS EXCLUSIVE MODE")
-        .run(&blocker)
+        .run()
+        .on(&blocker)
         .await
         .unwrap();
     let obs = rig::observe(&rig.through, &op, env.bound).await;
@@ -102,13 +103,15 @@ pub async fn deadlock(env: &Env, row: &Row, key: &str, mut op: Op) -> Result {
     let party = tokio::spawn(async move {
         let b = direct.begin().await.unwrap();
         raw::execute("UPDATE fx SET n = n WHERE id = 1")
-            .run(&b)
+            .run()
+            .on(&b)
             .await
             .unwrap();
         ready_tx.send(()).ok();
         tokio::time::sleep(Duration::from_millis(400)).await;
         let r = raw::execute("UPDATE fx SET n = n WHERE id = 2")
-            .run(&b)
+            .run()
+            .on(&b)
             .await;
         if r.is_ok() {
             b.commit().await.is_ok()
@@ -148,7 +151,8 @@ pub async fn serialization(env: &Env, row: &Row, key: &str, mut op: Op) -> Resul
     let party = tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(300)).await;
         raw::execute("UPDATE fx SET n = n + 10 WHERE id = 1")
-            .run(&direct)
+            .run()
+            .on(&direct)
             .await
             .is_ok()
     });
@@ -190,7 +194,8 @@ pub async fn schema_changed(env: &Env, row: &Row, key: &str, d: Dialect, op: Op)
     }
     // (a) an added column.
     raw::execute("ALTER TABLE fx ADD COLUMN extra_col int")
-        .run(&rig.direct)
+        .run()
+        .on(&rig.direct)
         .await
         .unwrap();
     let a = rig::observe(&rig.through, &op, env.bound).await;
@@ -213,9 +218,9 @@ pub async fn schema_changed(env: &Env, row: &Row, key: &str, d: Dialect, op: Op)
             "ALTER TABLE fx RENAME COLUMN n_moved TO n",
         )
     };
-    raw::execute(change).run(&rig.direct).await.unwrap();
+    raw::execute(change).run().on(&rig.direct).await.unwrap();
     let obs = rig::observe(&rig.through, &op, env.bound).await;
-    raw::execute(undo).run(&rig.direct).await.unwrap();
+    raw::execute(undo).run().on(&rig.direct).await.unwrap();
     let mut r = finish(row, &op, obs, env.bound, &rig, &rig.through).await;
     for m in extra {
         r.findings.fail(m);

@@ -117,13 +117,13 @@ def run_side(cmd, target, trees, env=None):
     return out
 
 def binary(*envs):
-    """The qgen-loco binary: the named env vars, then $CARGO_TARGET_DIR/debug, then <repo>/target/debug."""
+    """The qgen-loco binary: the named env vars, then $CARGO_TARGET_DIR, then <repo>/target; release before debug (a debug build is several times slower per case)."""
     for k in envs:
         if os.environ.get(k): return os.environ[k]
     roots = [os.environ["CARGO_TARGET_DIR"]] if os.environ.get("CARGO_TARGET_DIR") else []
     roots.append(os.path.normpath(os.path.join(HERE, "..", "..", "target")))
     for r in roots:
-        for prof in ("debug", "release"):
+        for prof in ("release", "debug"):
             p = os.path.join(r, prof, "qgen-loco")
             if os.path.exists(p): return p
     return os.path.join(roots[0], "debug", "qgen-loco")

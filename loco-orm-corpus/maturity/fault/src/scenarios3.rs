@@ -20,7 +20,8 @@ pub async fn busy(env: &Env, row: &Row, key: &str, op: Op) -> Result {
     warm(&rig.through).await;
     let blocker = rig.direct.begin().await.unwrap();
     raw::execute("UPDATE fx SET n = n WHERE id = 1")
-        .run(&blocker)
+        .run()
+        .on(&blocker)
         .await
         .unwrap();
     let obs = rig::observe(&rig.through, &op, env.bound).await;
@@ -35,7 +36,8 @@ pub async fn busy_snapshot(env: &Env, row: &Row, key: &str, op: Op) -> Result {
     })
     .await;
     let mode = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-        .one(&rig.direct)
+        .one()
+        .on(&rig.direct)
         .await
         .unwrap();
     assert_eq!(mode.0, "wal", "the fixture database must switch to WAL");
@@ -48,19 +50,20 @@ pub async fn busy_snapshot(env: &Env, row: &Row, key: &str, op: Op) -> Result {
     let task = tokio::spawn(async move {
         db.transaction::<_, _, Error>(async move |tx| {
             raw::query::<(i64,)>("SELECT count(*) FROM fx")
-                .one(tx)
+                .one()
+                .on(tx)
                 .await?;
             r2.notify_one();
             s2.notified().await;
             if kind == Kind::Savepoint {
-                raw::execute(&stmts[0]).run(tx).await?;
+                raw::execute(&stmts[0]).run().on(tx).await?;
                 let sp = tx.savepoint("sp").await?;
-                raw::execute(&stmts[1]).run(tx).await?;
+                raw::execute(&stmts[1]).run().on(tx).await?;
                 sp.release().await?;
-                raw::execute(&stmts[2]).run(tx).await?;
+                raw::execute(&stmts[2]).run().on(tx).await?;
             } else {
                 for s in &stmts {
-                    raw::execute(s).run(tx).await?;
+                    raw::execute(s).run().on(tx).await?;
                 }
             }
             Ok(())
@@ -78,7 +81,8 @@ pub async fn busy_snapshot(env: &Env, row: &Row, key: &str, op: Op) -> Result {
     .await
     .unwrap();
     raw::execute("UPDATE fx SET n = n + 1 WHERE id = 2")
-        .run(&peer)
+        .run()
+        .on(&peer)
         .await
         .ok();
     peer.close().await;

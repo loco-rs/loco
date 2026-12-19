@@ -177,7 +177,7 @@ pub async fn run(db: &Db, op: &Op) -> Result<usize, Error> {
         Kind::Read => {
             let mut rows = 0;
             for s in &op.stmts {
-                rows = raw::query::<(i64,)>(s).all(db).await?.len();
+                rows = raw::query::<(i64,)>(s).all().on(db).await?.len();
             }
             Ok(rows)
         }
@@ -185,9 +185,9 @@ pub async fn run(db: &Db, op: &Op) -> Result<usize, Error> {
             let mut rows = 0;
             for s in &op.stmts {
                 if s.contains("RETURNING") {
-                    rows = raw::query::<(i64,)>(s).all(db).await?.len();
+                    rows = raw::query::<(i64,)>(s).all().on(db).await?.len();
                 } else {
-                    raw::execute(s).run(db).await?;
+                    raw::execute(s).run().on(db).await?;
                 }
             }
             Ok(rows)
@@ -196,7 +196,7 @@ pub async fn run(db: &Db, op: &Op) -> Result<usize, Error> {
             let stmts = op.stmts.clone();
             db.transaction::<_, _, Error>(async move |tx| {
                 for s in &stmts {
-                    let r = raw::execute(s).run(tx).await;
+                    let r = raw::execute(s).run().on(tx).await;
                     r?;
                 }
                 Ok(())
@@ -207,11 +207,11 @@ pub async fn run(db: &Db, op: &Op) -> Result<usize, Error> {
         Kind::Savepoint => {
             let stmts = op.stmts.clone();
             db.transaction::<_, _, Error>(async move |tx| {
-                raw::execute(&stmts[0]).run(tx).await?;
+                raw::execute(&stmts[0]).run().on(tx).await?;
                 let sp = tx.savepoint("sp").await?;
-                raw::execute(&stmts[1]).run(tx).await?;
+                raw::execute(&stmts[1]).run().on(tx).await?;
                 sp.release().await?;
-                raw::execute(&stmts[2]).run(tx).await?;
+                raw::execute(&stmts[2]).run().on(tx).await?;
                 Ok(())
             })
             .await?;
@@ -224,7 +224,8 @@ pub async fn run(db: &Db, op: &Op) -> Result<usize, Error> {
 pub async fn footprint(db: &Db, op: &Op) -> (usize, usize) {
     if let Some(t) = op.table {
         let n = raw::query::<(i64,)>(&format!("SELECT count(*) FROM {t}"))
-            .one(db)
+            .one()
+            .on(db)
             .await
             .map_or(0, |r| r.0 as usize);
         return (n, 1);
@@ -239,7 +240,8 @@ pub async fn footprint(db: &Db, op: &Op) -> (usize, usize) {
         .collect::<Vec<_>>()
         .join(", ");
     let n = raw::query::<(i64,)>(&format!("SELECT count(*) FROM fx WHERE id IN ({list})"))
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0 as usize;
@@ -250,12 +252,14 @@ pub async fn footprint(db: &Db, op: &Op) -> (usize, usize) {
 pub async fn clean(db: &Db, op: &Op) {
     if let Some(t) = op.table {
         let _ = raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await;
     }
     for id in &op.ids {
         let _ = raw::execute(&format!("DELETE FROM fx WHERE id = {id}"))
-            .run(db)
+            .run()
+            .on(db)
             .await;
     }
 }

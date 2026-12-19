@@ -9,7 +9,8 @@ pub const SEED_ROWS: i64 = 2000;
 pub async fn reset(db: &Db, dialect: Dialect) {
     for t in ["fx_child", "fx_ex", "fx_mig", "fx"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -18,40 +19,46 @@ pub async fn reset(db: &Db, dialect: Dialect) {
         "CREATE TABLE fx_child (id bigint PRIMARY KEY, fx_id bigint NOT NULL REFERENCES fx(id))",
     ];
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     if dialect == Dialect::Postgres {
         raw::execute(
             "CREATE TABLE fx_ex (id bigint PRIMARY KEY, n bigint, EXCLUDE USING btree (n WITH =))",
         )
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
         raw::execute(&format!(
             "INSERT INTO fx SELECT g, 0, repeat('x', 40) FROM generate_series(1, {SEED_ROWS}) g"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     } else {
         raw::execute("CREATE TABLE fx_ex (id bigint PRIMARY KEY, n bigint UNIQUE)")
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
         raw::execute(&format!(
             "WITH RECURSIVE s(g) AS (SELECT 1 UNION ALL SELECT g + 1 FROM s WHERE g < {SEED_ROWS}) \
              INSERT INTO fx SELECT g, 0, 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' FROM s"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     }
     raw::execute("INSERT INTO fx_child VALUES (1, 1), (2, 2)")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("INSERT INTO fx_ex VALUES (1, 7)")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -72,7 +79,7 @@ pub const INVARIANTS: [(&str, &str); 3] = [
 pub async fn invariant_violations(db: &Db) -> Vec<String> {
     let mut bad = Vec::new();
     for (name, sql) in INVARIANTS {
-        match raw::query::<(i64,)>(sql).all(db).await {
+        match raw::query::<(i64,)>(sql).all().on(db).await {
             Ok(rows) if rows.is_empty() => {}
             Ok(rows) => bad.push(format!("{name}: {} row(s)", rows.len())),
             Err(e) => bad.push(format!("{name}: query failed: {e}")),

@@ -24,7 +24,8 @@ pub async fn panic_in_tx_body(env: &Env, d: Dialect) -> Result {
     let task = tokio::spawn(async move {
         db.transaction::<_, _, Error>(async move |tx| {
             raw::execute("INSERT INTO fx (id, n, tag) VALUES (9001, 1, 'p')")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
             if std::hint::black_box(true) {
                 panic!("fault: panic in the transaction body");
@@ -58,7 +59,8 @@ pub async fn panic_in_tx_body(env: &Env, d: Dialect) -> Result {
         }
     };
     let left = raw::query::<(i64,)>("SELECT count(*) FROM fx WHERE id = 9001")
-        .one(&rig.direct)
+        .one()
+        .on(&rig.direct)
         .await
         .map_or(-1, |r| r.0);
     if left != 0 {
@@ -105,7 +107,7 @@ pub fn schedule(seed: u64, index: usize) -> Schedule {
     while picked.len() < nk {
         let (k, e) = KINDS[(splitmix(&mut s) % KINDS.len() as u64) as usize];
         if !picked.iter().any(|p| p.0 == k) {
-            picked.push((k, splitmix(&mut s) % 2 == 0, e));
+            picked.push((k, splitmix(&mut s).is_multiple_of(2), e));
         }
     }
     let mut parties = Vec::new();
@@ -243,11 +245,13 @@ const READ_ROWS: i64 = 600_000; // ~600 MB of payload: more than twice the ceili
 pub async fn rss_streamed_read(env: &Env, d: Dialect, ceiling_mib: f64) -> Result {
     let rig = rig::open(env, "rss_read", d, |o| o).await;
     raw::execute("DROP TABLE IF EXISTS fx_big")
-        .run(&rig.direct)
+        .run()
+        .on(&rig.direct)
         .await
         .unwrap();
     raw::execute("CREATE TABLE fx_big (id bigint PRIMARY KEY, pad text NOT NULL)")
-        .run(&rig.direct)
+        .run()
+        .on(&rig.direct)
         .await
         .unwrap();
     let fill = if d == Dialect::Postgres {
@@ -255,7 +259,7 @@ pub async fn rss_streamed_read(env: &Env, d: Dialect, ceiling_mib: f64) -> Resul
     } else {
         format!("WITH RECURSIVE s(g) AS (SELECT 1 UNION ALL SELECT g + 1 FROM s WHERE g < {READ_ROWS}) INSERT INTO fx_big SELECT g, substr(hex(randomblob({})), 1, {PAD}) FROM s", PAD / 2)
     };
-    raw::execute(&fill).run(&rig.direct).await.unwrap();
+    raw::execute(&fill).run().on(&rig.direct).await.unwrap();
     rig::warm_up(&rig.through).await;
     let base = rss_kib() as f64 / 1024.0;
     let peak = Peak::start();
@@ -263,7 +267,7 @@ pub async fn rss_streamed_read(env: &Env, d: Dialect, ceiling_mib: f64) -> Resul
     let mut seen = 0u64;
     let mut bytes = 0u64;
     let r = async {
-        let mut rows = FxBig::query().stream(&rig.through).await?;
+        let mut rows = FxBig::query().stream().on(&rig.through).await?;
         while let Some(m) = rows.next().await? {
             seen += 1;
             bytes += m.pad.len() as u64;
@@ -286,7 +290,8 @@ pub async fn rss_streamed_read(env: &Env, d: Dialect, ceiling_mib: f64) -> Resul
         ));
     }
     raw::execute("DROP TABLE fx_big")
-        .run(&rig.direct)
+        .run()
+        .on(&rig.direct)
         .await
         .ok();
     rig.through.close().await;
@@ -306,11 +311,13 @@ const CHUNK: i64 = 5_000;
 pub async fn rss_bulk_write(env: &Env, d: Dialect, ceiling_mib: f64) -> Result {
     let rig = rig::open(env, "rss_write", d, |o| o).await;
     raw::execute("DROP TABLE IF EXISTS fx_big")
-        .run(&rig.direct)
+        .run()
+        .on(&rig.direct)
         .await
         .unwrap();
     raw::execute("CREATE TABLE fx_big (id bigint PRIMARY KEY, pad text NOT NULL)")
-        .run(&rig.direct)
+        .run()
+        .on(&rig.direct)
         .await
         .unwrap();
     rig::warm_up(&rig.through).await;
@@ -330,7 +337,7 @@ pub async fn rss_bulk_write(env: &Env, d: Dialect, ceiling_mib: f64) -> Result {
                         .set(FxBig::id, Id::new(i + 1))
                         .set(FxBig::pad, pad.clone())
                 });
-                total += FxBig::insert_all(rows).run(tx).await?;
+                total += FxBig::insert_all(rows).run().on(tx).await?;
                 at += CHUNK;
             }
             Ok(total)
@@ -341,7 +348,8 @@ pub async fn rss_bulk_write(env: &Env, d: Dialect, ceiling_mib: f64) -> Result {
         Err(e) => f.fail(format!("3: the bulk write failed with {} ({e})", e.label())),
     }
     let have = raw::query::<(i64,)>("SELECT count(*) FROM fx_big")
-        .one(&rig.direct)
+        .one()
+        .on(&rig.direct)
         .await
         .map_or(-1, |r| r.0);
     if have != WRITE_ROWS {
@@ -355,7 +363,8 @@ pub async fn rss_bulk_write(env: &Env, d: Dialect, ceiling_mib: f64) -> Result {
         ));
     }
     raw::execute("DROP TABLE fx_big")
-        .run(&rig.direct)
+        .run()
+        .on(&rig.direct)
         .await
         .ok();
     rig.through.close().await;

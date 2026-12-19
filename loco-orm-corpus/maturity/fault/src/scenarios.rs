@@ -33,7 +33,7 @@ fn violation(e: &str) -> Option<&str> {
 }
 
 pub(crate) async fn warm(db: &Db) {
-    raw::query::<(i64,)>("SELECT 1").one(db).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1").one().on(db).await.unwrap();
     // Let the pool finish what it does when a connection comes back before a fault is armed.
     tokio::time::sleep(Duration::from_millis(100)).await;
 }
@@ -119,6 +119,7 @@ pub async fn run(env: &Env, row: &Row) -> Result {
         "conn.drop_mid_tx" => {
             let mut f = Findings::default();
             let mut seen = Vec::new();
+            #[allow(clippy::needless_range_loop)] // i also names the statement cut point
             for i in 1..op.stmts.len().min(MARKERS.len()) {
                 let rig = rig::open(env, &format!("{key}_{i}"), d, |o| o).await;
                 warm(&rig.through).await;
