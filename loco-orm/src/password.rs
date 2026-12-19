@@ -306,6 +306,12 @@ fn all_checked<T>(items: &[T], mut check: impl FnMut(&T) -> bool) -> bool {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod all_checked_tests {
     use super::all_checked;
 

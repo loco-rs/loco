@@ -486,6 +486,10 @@ pub(super) fn with_scope_defaults<R: Relation>(
     values
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "the relation macros emit at least one hop"
+)]
 pub(super) fn one_hop<R: Relation>() -> Hop {
     R::hops().into_iter().next().expect("a relation has a link") // reason: the relation macros emit at least one hop
 }
@@ -726,6 +730,10 @@ where
     R::Target: Keyed,
 {
     /// `post.comments.where(..)`: the collection narrowed by `narrow`; it keeps its association.
+    #[allow(
+        clippy::expect_used,
+        reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
     pub fn scoped(
         self,
         narrow: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
@@ -767,6 +775,10 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
+    #[allow(
+        clippy::expect_used,
+        reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
@@ -1299,6 +1311,10 @@ where
     R: Owns,
     R::Target: Keyed + Writable,
 {
+    #[allow(
+        clippy::expect_used,
+        reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
@@ -2126,6 +2142,10 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
+    #[allow(
+        clippy::expect_used,
+        reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
@@ -2738,6 +2758,10 @@ where
     R: ThroughJoin,
     R::Target: Keyed + Writable,
 {
+    #[allow(
+        clippy::expect_used,
+        reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
@@ -2757,6 +2781,10 @@ where
     R::Via: ThroughSource,
     R::Target: Keyed + Writable,
 {
+    #[allow(
+        clippy::expect_used,
+        reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
     fn writer_key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
@@ -3118,6 +3146,7 @@ where
     /// target and not written. No query runs and the collection does not become loaded. A
     /// `has_and_belongs_to_many` target has no key of the owner's to start with: the join row
     /// is written when the record is saved.
+    #[allow(clippy::expect_used, reason = "the line above pushed one")]
     pub fn build<N: PartialRow<R::Target>>(&mut self, new: N) -> &Built<R::Target> {
         let mut values = new.__partial();
         if R::hops().len() == 1 {
@@ -3413,6 +3442,10 @@ where
     /// A create shape for a target of a `through` over one singular link (`organization.posts.build`, the organization's
     /// `has_one :author` and the author's `has_many :posts`): the link's record is read, and the shape starts with the
     /// columns that tie the target to it (`author_id`). With no such record the columns stay empty. Nothing is written.
+    #[allow(
+        clippy::expect_used,
+        reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
     pub async fn build_through<E: Executor, N: PartialRow<R::Target>>(
         &self,
         new: N,
@@ -3615,6 +3648,10 @@ where
     R: crate::load::Habtm,
     R::Target: Keyed + Writable,
 {
+    #[allow(
+        clippy::expect_used,
+        reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }

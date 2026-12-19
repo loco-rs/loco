@@ -62,6 +62,10 @@ impl Snap {
         self.line(&line);
     }
 
+    #[allow(
+        clippy::expect_used,
+        reason = "an invariant documented where it is relied on"
+    )]
     pub(crate) fn finish(self, digest: u64) {
         let path = format!(
             "{}/src/render/testdata/{}.head",

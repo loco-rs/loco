@@ -3223,6 +3223,10 @@ pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
 /// is `id_column IS NULL` (Rails `where(field: [nil, a])`), in the order first seen.
 #[doc(hidden)]
 #[must_use]
+#[allow(
+    clippy::expect_used,
+    reason = "an invariant documented where it is relied on"
+)]
 pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<P::Model> {
     let mut groups: Vec<(Option<&'static str>, Vec<Bind>)> = Vec::new();
     for entry in refs {
@@ -3334,6 +3338,10 @@ pub trait RowCompare: Sized {
 
 /// The columns of a row compared with exactly one tuple, as `a = ? AND b = ?`; any other
 /// list gives the columns back.
+#[allow(
+    clippy::expect_used,
+    reason = "an invariant documented where it is relied on"
+)]
 fn one_tuple(columns: Node, list: &mut Vec<Node>) -> std::result::Result<Node, Node> {
     if list.len() != 1 {
         return Err(columns);

@@ -967,6 +967,10 @@ pub fn scope_last<M: Model, S, L: LoadSet<M>>(
 /// Give the first link of `hops` that reaches `M`'s table the scope `f` builds on a fresh query
 /// of `M` (a `scope_on` on a `through` relation: the condition sits on an intermediate link).
 #[doc(hidden)]
+#[allow(
+    clippy::expect_used,
+    reason = "an invariant documented where it is relied on"
+)]
 pub fn scope_link<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
     let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
     let link = hops
@@ -5452,6 +5456,10 @@ where
         }
     }
 
+    #[allow(
+        clippy::expect_used,
+        reason = "`shared` holds only owners whose `scopes` entry was `Some` above"
+    )]
     fn load_erased<E: Executor>(
         &self,
         parents: &[R::Source],
@@ -7174,6 +7182,12 @@ impl<A: Participant, B: Participant> Participant for Group<A, B> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod scope_join_tests {
     use super::*;
     use crate::types::Bind;

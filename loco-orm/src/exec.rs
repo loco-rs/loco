@@ -4577,6 +4577,12 @@ pub(crate) fn writes(sql: &str) -> bool {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod savepoint_view_tests {
     /// A savepoint's view shares its rollback-only flag: set on the view, the block rolls back.
     #[tokio::test]

@@ -202,6 +202,10 @@ pub struct Member {
 }
 
 /// A fresh in-memory SQLite database, for the guide fragments that run.
+#[allow(
+    clippy::expect_used,
+    reason = "an invariant documented where it is relied on"
+)]
 pub async fn memory_db() -> Db {
     Db::connect("sqlite::memory:")
         .await

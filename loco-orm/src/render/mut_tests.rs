@@ -1,4 +1,10 @@
 //! Tests written to kill the mutants cargo-mutants left alive in `render/{mod,dml}.rs` (D959).
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 
 use super::*;
 use crate::ast::plain_join;

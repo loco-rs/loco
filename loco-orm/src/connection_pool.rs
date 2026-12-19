@@ -592,6 +592,10 @@ pub struct PoolConnection {
 }
 
 impl PoolConnection {
+    #[allow(
+        clippy::expect_used,
+        reason = "an invariant documented where it is relied on"
+    )]
     fn lease(&self) -> &dyn LeaseOps {
         self.lease
             .as_deref()
@@ -606,6 +610,10 @@ impl PoolConnection {
     }
 
     /// Rails `connect!` / `verify!`: connect the slot if it is not, ping it if it was idle a while.
+    #[allow(
+        clippy::expect_used,
+        reason = "an invariant documented where it is relied on"
+    )]
     pub async fn connect(&mut self) -> Result<()> {
         self.lease
             .as_mut()
@@ -628,6 +636,10 @@ impl PoolConnection {
     }
 
     /// Rails `active?`: the connection answers a ping. A slot that is not connected is not active.
+    #[allow(
+        clippy::expect_used,
+        reason = "an invariant documented where it is relied on"
+    )]
     pub async fn active(&mut self) -> bool {
         self.lease
             .as_mut()
@@ -639,6 +651,10 @@ impl PoolConnection {
 
     /// The server's process number for the connection (PostgreSQL `pg_backend_pid()`); `None` where the
     /// server has none or the slot is not connected.
+    #[allow(
+        clippy::expect_used,
+        reason = "an invariant documented where it is relied on"
+    )]
     pub async fn backend_pid(&mut self) -> Option<i64> {
         self.lease
             .as_mut()

@@ -492,6 +492,12 @@ impl MessageVerifiers {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod tests {
     use super::*;
 

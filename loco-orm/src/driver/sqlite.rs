@@ -864,6 +864,12 @@ pub(super) fn get_json(row: &SRow, index: usize) -> Result<Option<serde_json::Va
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod fast_timestamp_tests {
     use super::parse_naive_fast;
     use chrono::Timelike as _;

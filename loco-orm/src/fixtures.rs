@@ -561,6 +561,10 @@ impl Fixtures {
         self.join_ref_to(relation, key, column)
     }
 
+    #[allow(
+        clippy::panic,
+        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
+    )]
     fn join_ref_to<R: Relation>(
         mut self,
         relation: R,
@@ -688,6 +692,10 @@ impl Fixtures {
     }
 
     /// The set of `C`'s table, for the per-column builder call `call`.
+    #[allow(
+        clippy::panic,
+        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
+    )]
     fn column_set<C: crate::model::Column>(&mut self, call: &str) -> (&mut TableSet, &'static str) {
         let (table, column) = (<C::Model as Model>::TABLE, C::NAME);
         let set = self.tables.iter_mut().rev().find(|t| t.table == table);
@@ -812,6 +820,10 @@ impl Fixtures {
     /// writes `author_id` as <code>[identify]("david")</code>. The relation's source model must already
     /// be a table of the set.
     #[must_use]
+    #[allow(
+        clippy::panic,
+        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
+    )]
     pub fn refer<R: Relation>(mut self, relation: R) -> Self {
         let columns = foreign_key_columns(relation);
         let set = self
@@ -864,6 +876,10 @@ impl Fixtures {
     /// `commentable: ann (Post)`: the id column gets <code>[identify]("ann")</code> and the type column
     /// gets `Type` as written. The `#[polymorphic]` field's model must already be a table of the set.
     #[must_use]
+    #[allow(
+        clippy::panic,
+        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
+    )]
     pub fn refer_morph<P: Morph>(mut self, key: &'static str, morph: P) -> Self {
         let _ = morph;
         assert!(
@@ -892,6 +908,10 @@ impl Fixtures {
     /// `has_many :through` a join model (`has_many :treasures, through: :parrot_treasures`)
     /// takes the same list and fills the join model's table.
     #[must_use]
+    #[allow(
+        clippy::panic,
+        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
+    )]
     pub fn habtm<R: Relation>(mut self, relation: R) -> Self {
         let _ = relation;
         let hops = R::hops();
@@ -1354,6 +1374,10 @@ impl FixtureSets {
     /// Load each set into the handle of the same name. A set with no handle, or a handle
     /// with no set, is a [`Configuration`](Error::Configuration) error naming it (nothing is
     /// written then). Each load is atomic per database; the databases do not commit together.
+    #[allow(
+        clippy::expect_used,
+        reason = "an invariant documented where it is relied on"
+    )]
     pub async fn load(&self, dbs: &[(&str, &crate::exec::Db)]) -> Result<Vec<(String, usize)>> {
         for (name, _) in &self.sets {
             if !dbs.iter().any(|(n, _)| n == name) {
@@ -2124,6 +2148,7 @@ impl TableSet {
         Ok(out)
     }
 
+    #[allow(clippy::expect_used, reason = "the names were listed from `given`")]
     fn insert(&self, row: &Row, now: Timestamp) -> Result<Insert> {
         let mut given: BTreeMap<&str, Bind> = BTreeMap::new();
         for (key, value) in &row.values {
@@ -3100,6 +3125,10 @@ fn element_text_bind(element: Element, item: &Yaml) -> std::result::Result<Bind,
 }
 // reason: midnight is a valid time
 
+#[allow(
+    clippy::expect_used,
+    reason = "an invariant documented where it is relied on"
+)]
 fn parse_timestamp(text: &str) -> std::result::Result<Timestamp, String> {
     if let Ok(t) = chrono::DateTime::parse_from_rfc3339(text) {
         return Ok(t.with_timezone(&chrono::Utc));
@@ -3177,6 +3206,12 @@ async fn superuser<E: Primary>(db: &E) -> Result<bool> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod tests {
     use super::*;
 

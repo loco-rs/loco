@@ -1,6 +1,12 @@
 //! S3 tests: golden strings for the condition-chain parentheses (join `ON`, `WHERE`,
 //! `HAVING`) on both dialects, and seeded snapshot tests of `select` and `INSERT .. SELECT`
 //! (differential tests against sea-query until D142 S7; see `snap.rs`).
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 
 use super::*;
 use crate::ast::plain_join;

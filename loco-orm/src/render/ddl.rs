@@ -1702,6 +1702,12 @@ pub fn non_finite(v: f64) -> String {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod tests {
     #[test]
     fn quote_table_keeps_quoted_parts_whole() {

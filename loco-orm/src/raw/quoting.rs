@@ -131,6 +131,10 @@ fn strip_order_modifiers(order: &str) -> String {
 }
 
 /// Remove every `\s+WORD\b` (or, with `nulls`, `\s+NULLS\s+WORD\b`) match, ASCII case-insensitive.
+#[allow(
+    clippy::unwrap_used,
+    reason = "the loop runs while `i < text.len()` on a char boundary"
+)]
 fn remove_keyword(text: &str, words: &[&str], nulls: bool) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());

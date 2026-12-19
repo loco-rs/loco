@@ -2195,6 +2195,10 @@ impl<C: SlotConn> Lease<C> {
 
 impl<C: SlotConn> std::ops::Deref for Lease<C> {
     type Target = C;
+    #[allow(
+        clippy::expect_used,
+        reason = "a `Lease` is built connected, and `conn` is taken only by `drop` and the consuming methods"
+    )]
     fn deref(&self) -> &C {
         // reason: a `Lease` is built connected, and `conn` is taken only by `drop` and the consuming methods.
         self.conn.as_ref().expect("a leased slot is connected")
@@ -2202,6 +2206,7 @@ impl<C: SlotConn> std::ops::Deref for Lease<C> {
 }
 
 impl<C: SlotConn> std::ops::DerefMut for Lease<C> {
+    #[allow(clippy::expect_used, reason = "as for `Deref`")]
     fn deref_mut(&mut self) -> &mut C {
         // reason: as for `Deref`.
         self.conn.as_mut().expect("a leased slot is connected")

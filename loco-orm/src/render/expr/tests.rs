@@ -1,6 +1,12 @@
 //! S2 tests: the `prec` table against what the writer writes, and the seeded snapshot tests of
 //! `expr` (through `DELETE .. WHERE <e>`), INSERT and UPDATE. They were differential tests against
 //! sea-query until D142 S7; see `snap.rs`.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 
 use super::*;
 use crate::ast::{

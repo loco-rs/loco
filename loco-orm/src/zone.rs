@@ -570,6 +570,7 @@ pub struct ZonedTimeAttr;
 impl AttributeType for ZonedTimeAttr {
     type Value = TimeWithZone;
     type Db = Timestamp;
+    #[allow(clippy::unwrap_used, reason = "2000-01-01 is a valid date")]
     fn cast(input: AttributeInput) -> Result<Option<TimeWithZone>> {
         let zone = current();
         // A Rails `time` column carries no date: the wall time of day in the zone, on 2000-01-01.
@@ -605,6 +606,10 @@ impl AttributeType for ZonedTimeOfDayAttr {
     fn cast(input: AttributeInput) -> Result<Option<TimeWithZone>> {
         ZonedTimeAttr::cast(input)
     }
+    #[allow(
+        clippy::unwrap_used,
+        reason = "an invariant documented where it is relied on"
+    )]
     fn deserialize(db: chrono::NaiveTime) -> TimeWithZone {
         let day_one = NaiveDate::from_ymd_opt(2000, 1, 1).unwrap().and_time(db);
         current().show(day_one.and_utc())

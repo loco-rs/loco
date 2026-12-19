@@ -3871,6 +3871,10 @@ impl<M: Writable> Changes<M, ManyRows> {
     /// # Panics
     /// On a model without a key, or with a composite one.
     #[must_use]
+    #[allow(
+        clippy::panic,
+        reason = "documented misuse (`# Panics`); the model is fixed at compile time, not by runtime input"
+    )]
     pub fn rekey_with<X: crate::expr::IntoExpr>(self, expr: X) -> Self {
         let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
         let (Some(column), None) = (keys.next(), keys.next()) else {
@@ -5043,6 +5047,12 @@ where
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod tests {
     use super::*;
     use crate::prelude::*;
