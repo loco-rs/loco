@@ -33,6 +33,14 @@ fn show(r: Result<(), ValidationErrors>) -> Value {
         Err(e) => json!({"ok": false, "details": details(&e), "full": e.full_messages()}),
     }
 }
+/// A loaded record's `valid()` (Rails `valid?`, uniqueness included) as the failures it carries.
+fn loaded(r: loco_orm::Result<()>) -> std::result::Result<(), ValidationErrors> {
+    match r {
+        Err(LocoError::Validation(e)) => Err(e),
+        Err(e) => panic!("valid(): {e}"),
+        Ok(()) => Ok(()),
+    }
+}
 fn s(v: &str) -> Option<String> {
     Some(v.to_owned())
 }
@@ -98,7 +106,7 @@ async fn v04(db: &Db) -> Value {
             .context(MemberContext::Ctx)
             .validate(),
     );
-    let update = show(Member::find(Id::new(1)).await.unwrap().valid().await);
+    let update = show(loaded(Member::find(Id::new(1)).await.unwrap().valid().await));
     json!({"none": none, "ctx": ctx, "other": other, "named": named, "create": none, "array": ctx, "update": update})
 }
 
@@ -173,7 +181,7 @@ async fn v07(db: &Db) -> Value {
     let bad_child = show(team("green", "ab").map_err(|e| e));
     let ok = show(team("green", "abc"));
     let both = show(team("", "ab"));
-    let loaded = show(Team::find(Id::new(1)).await.unwrap().valid().await);
+    let loaded = show(loaded(Team::find(Id::new(1)).await.unwrap().valid().await));
     let child = Member::new()
         .set(Member::name, s("ab"))
         .validate()
@@ -268,7 +276,7 @@ async fn v10(db: &Db) -> Value {
     json!({"dup": r(email(Some("a@x.io")).validate_with().await), "nil": r(email(None).validate_with().await),
            "empty": r(email(Some("")).validate_with().await), "blank": r(email(Some(" ")).validate_with().await),
            "fresh": r(email(Some("z@x.io")).validate_with().await),
-           "self": show(Unique::find(Id::new(1)).await.unwrap().valid().await)})
+           "self": show(loaded(Unique::find(Id::new(1)).await.unwrap().valid().await))})
 }
 
 async fn v11(_: &Db) -> Value {
