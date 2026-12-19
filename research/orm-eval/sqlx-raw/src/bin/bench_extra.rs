@@ -323,8 +323,9 @@ macro_rules! backend {
                     eprintln!("  c7 samples {samples:.1?}");
                     median(samples)
                 };
+                let c8_sql = format!("SELECT COUNT(*) FROM posts WHERE (votes >= {})", ph(1));
                 let c8 = med!("c8", 2_000, i, {
-                    let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM posts WHERE (votes >= 5)").fetch_one($exe!(db)).await?;
+                    let (n,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(c8_sql.clone())).bind(5i64).fetch_one($exe!(db)).await?;
                     std::hint::black_box(n);
                 });
                 let ex = format!("SELECT 1 AS one FROM posts WHERE user_id = {} LIMIT 1", ph(1));

@@ -1,0 +1,36 @@
+sqlite find explicit Ir/op 13401
+sqlite find scoped Ir/op 15900
+sqlite find default Ir/op 14364
+sqlite find explicit: allocs/op 8 bytes/op 588 us/op 2.07
+sqlite find scoped: allocs/op 8 bytes/op 588 us/op 2.07
+sqlite find default: allocs/op 8 bytes/op 588 us/op 2.07
+sqlite list explicit Ir/op 526644
+sqlite list scoped Ir/op 527706
+sqlite list default Ir/op 528321
+sqlite list explicit: allocs/op 212 bytes/op 39943 us/op 45.86
+sqlite list scoped: allocs/op 212 bytes/op 39943 us/op 45.65
+sqlite list default: allocs/op 212 bytes/op 39943 us/op 46.10
+sqlite insert explicit Ir/op 55955
+sqlite insert scoped Ir/op 57713
+sqlite insert default Ir/op 57770
+sqlite insert explicit: allocs/op 15 bytes/op 1824 us/op 28.28
+sqlite insert scoped: allocs/op 15 bytes/op 1824 us/op 29.88
+sqlite insert default: allocs/op 15 bytes/op 1824 us/op 27.91
+postgres find explicit Ir/op 17723
+postgres find scoped Ir/op 17759
+postgres find default Ir/op 18013
+postgres find explicit: allocs/op 11 bytes/op 2871 us/op 50.72
+postgres find scoped: allocs/op 11 bytes/op 2871 us/op 52.09
+postgres find default: allocs/op 11 bytes/op 2871 us/op 50.76
+postgres list explicit Ir/op 531320
+postgres list scoped Ir/op 532772
+postgres list default Ir/op 531877
+postgres list explicit: allocs/op 334 bytes/op 67674 us/op 152.35
+postgres list scoped: allocs/op 334 bytes/op 67674 us/op 151.03
+postgres list default: allocs/op 334 bytes/op 67756 us/op 154.28
+postgres insert explicit Ir/op 31324
+postgres insert scoped Ir/op 31432
+postgres insert default Ir/op 31463
+postgres insert explicit: allocs/op 34 bytes/op 4900 us/op 166.17
+postgres insert scoped: allocs/op 34 bytes/op 4900 us/op 176.86
+postgres insert default: allocs/op 34 bytes/op 4955 us/op 149.68

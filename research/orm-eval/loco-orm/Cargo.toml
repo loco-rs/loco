@@ -21,9 +21,5 @@ name = "bench"
 path = "src/bin/bench.rs"
 
 [[bin]]
-name = "scope_bench"
-path = "src/bin/scope_bench.rs"
-
-[[bin]]
-name = "scope_cg"
-path = "src/bin/scope_cg.rs"
+name = "e9_overhead"
+path = "src/bin/e9_overhead.rs"
