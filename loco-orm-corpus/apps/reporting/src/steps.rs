@@ -194,7 +194,8 @@ async fn rp09(_db: &Db) -> Value {
 
 /// RP10: aggregates per status; item revenue through a join.
 async fn rp10(_db: &Db) -> Value {
-    let per: Vec<(Status, Option<i32>, Option<i32>, Option<i64>)> = Order::query()
+    type StatusTotals = (Status, Option<i32>, Option<i32>, Option<i64>);
+    let per: Vec<StatusTotals> = Order::query()
         .group(Order::status)
         .select((
             Order::status,

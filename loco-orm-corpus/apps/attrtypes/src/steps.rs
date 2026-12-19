@@ -79,11 +79,12 @@ async fn t02(_db: &Db) -> Value {
 /// T03 a row is read through the types, whole and plucked.
 async fn t03(db: &Db) -> Value {
     let i = find(1, db).await;
-    let plucked: Vec<(
+    type Plucked = (
         Attr<CentsAttr>,
         Attr<CsvAttr>,
         Option<Attr<IntegerAttr<f64>>>,
-    )> = Item::query()
+    );
+    let plucked: Vec<Plucked> = Item::query()
         .order(Item::id)
         .limit(3)
         .select((Item::price, Item::tags, Item::weight))

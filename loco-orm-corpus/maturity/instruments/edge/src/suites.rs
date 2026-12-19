@@ -637,12 +637,12 @@ fn dec(s: &str) -> Decimal {
 
 /// JSON: roundtrip and is_null only (JSON equality is not a column comparison).
 async fn json_suite(cx: &mut Cx, s: &str, vals: Vec<Option<Value>>) {
-    if !cx.list_only {
-        if let Err(err) = cx.reset().await {
-            cx.case(s, 0, "reset", &[], async { Err::<Seen, String>(err) })
-                .await;
-            return;
-        }
+    if !cx.list_only
+        && let Err(err) = cx.reset().await
+    {
+        cx.case(s, 0, "reset", &[], async { Err::<Seen, String>(err) })
+            .await;
+        return;
     }
     let nulls = RefCell::new(Vec::<i64>::new());
     for (m, v) in vals.iter().enumerate() {
@@ -696,10 +696,8 @@ async fn json_suite(cx: &mut Cx, s: &str, vals: Vec<Option<Value>>) {
 
 /// in.*: empty lists, NULL members, and lists past the dialect's bind limit.
 async fn in_suite(cx: &mut Cx) {
-    if !cx.list_only {
-        if cx.reset().await.is_err() {
-            return;
-        }
+    if !cx.list_only && cx.reset().await.is_err() {
+        return;
     }
     let db = cx.db.clone();
     let n = 50i32;

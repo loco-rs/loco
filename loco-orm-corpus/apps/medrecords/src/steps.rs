@@ -273,7 +273,7 @@ async fn m04(db: &Db) -> Value {
         .iter()
         .map(|n| json!([n.id.get(), describe(n), n.body]))
         .collect();
-    let (id1, id2) = (n1.id.clone(), n2.id.clone());
+    let (id1, id2) = (n1.id, n2.id);
     n1.destroy().await.unwrap();
     n2.destroy().await.unwrap();
     let v = Visit::find(1).await.unwrap();
@@ -345,10 +345,7 @@ async fn m06(_db: &Db) -> Value {
     let by_status: Vec<Value> = {
         let mut out = Vec::new();
         for s in [Status::Scheduled, Status::Completed, Status::Cancelled] {
-            let n = Visit::filter(Visit::status.eq(s.clone()))
-                .count()
-                .await
-                .unwrap();
+            let n = Visit::filter(Visit::status.eq(s)).count().await.unwrap();
             out.push(json!([status_str(&s), n]));
         }
         out
@@ -491,11 +488,11 @@ async fn m09(db: &Db) -> Value {
 async fn m10(_db: &Db) -> Value {
     let mut bad = Vec::new();
     for p in Patient::query().order(Patient::id).all().await.unwrap() {
-        let visits = Visit::filter(Visit::patient_id.eq(p.id.clone()))
+        let visits = Visit::filter(Visit::patient_id.eq(p.id))
             .count()
             .await
             .unwrap();
-        let notes = Note::filter(Note::noteable.eq(NoteNoteable::Patient(p.id.clone())))
+        let notes = Note::filter(Note::noteable.eq(NoteNoteable::Patient(p.id)))
             .count()
             .await
             .unwrap();
@@ -511,7 +508,7 @@ async fn m10(_db: &Db) -> Value {
         }
     }
     for v in Visit::query().order(Visit::id).all().await.unwrap() {
-        let notes = Note::filter(Note::noteable.eq(NoteNoteable::Visit(v.id.clone())))
+        let notes = Note::filter(Note::noteable.eq(NoteNoteable::Visit(v.id)))
             .count()
             .await
             .unwrap();

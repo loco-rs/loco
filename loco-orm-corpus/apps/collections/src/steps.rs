@@ -221,7 +221,7 @@ async fn c06(db: &Db) -> Value {
     books.replace(&[b5.clone(), b4.clone()]).await.unwrap();
     let mut first = s.assoc(Shelf::books).ids().on(db).await.unwrap();
     first.sort_unstable();
-    books.replace(&[b5.clone()]).await.unwrap();
+    books.replace(std::slice::from_ref(&b5)).await.unwrap();
     let mut second = s.assoc(Shelf::books).ids().on(db).await.unwrap();
     second.sort_unstable();
     let b4_after = Book::find(Id::new(4)).await.unwrap();

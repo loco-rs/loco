@@ -33,9 +33,6 @@ fn dec(v: &Option<Decimal>) -> Value {
         .as_ref()
         .and_then(rust_decimal::prelude::ToPrimitive::to_f64))
 }
-fn dd(v: Decimal) -> Value {
-    dec(&Some(v))
-}
 fn cast<T: AttributeType>(i: impl Into<AttributeInput>) -> Option<Attr<T>> {
     Attr::<T>::cast(i).unwrap()
 }

@@ -4,7 +4,6 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::prelude::*;
-use loco_orm::sql::*;
 use serde_json::{json, Value};
 
 use crate::schema::{Comment, HolderRecord, Page, Post, User};
