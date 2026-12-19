@@ -350,7 +350,7 @@ impl Backend for Database {
     /// app's block it runs in a savepoint: a failed purge cannot abort the
     /// block on Postgres.
     async fn purge_expired(&self, now: i64) -> Result<u64> {
-        own::contained(&self.db, "loco_sessions_purge", async || {
+        own::contained(&self.db, "session_purge", async || {
             let mut deleted = 0;
             for (table, key) in [
                 ("loco_sessions", "id_hash"),

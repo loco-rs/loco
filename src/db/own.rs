@@ -13,6 +13,8 @@
 //!   sweep) goes through [`contained`], a savepoint inside a block, so its
 //!   failure cannot abort the app's transaction on Postgres.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use loco_orm::{raw, Current, Db, Executor, Role};
 
 /// Whether the current task is inside a transaction block on `db`'s pool, so
@@ -25,10 +27,17 @@ pub(crate) fn in_block_on(db: &Db) -> bool {
         && Current::db().is_some_and(|c| c.pool_id(Role::Writing) == db.pool_id(Role::Writing))
 }
 
-/// Runs `f`, inside a savepoint named `name` when it joins a block on `db`:
+/// Numbers the savepoints [`contained`] opens, so that no two share a name.
+static SAVEPOINTS: AtomicU64 = AtomicU64::new(0);
+
+/// Runs `f`, inside a savepoint when it joins a block on `db`:
 /// a failure of `f` rolls back to the savepoint and leaves the block usable
 /// (on Postgres a failed statement otherwise aborts the whole transaction).
 /// Outside a block `f` runs as is.
+///
+/// The savepoint is `loco_fw_<name>_<n>`, `n` unique in the process: it never
+/// clashes with another call's, nested or concurrent, nor with loco-orm's own
+/// (`loco_sp_<n>`), nor with a name an app gives its own savepoint.
 ///
 /// # Errors
 ///
@@ -44,6 +53,10 @@ where
     if !in_block_on(db) {
         return f().await;
     }
+    let name = format!(
+        "loco_fw_{name}_{}",
+        SAVEPOINTS.fetch_add(1, Ordering::Relaxed)
+    );
     let run = async |sql: String| raw::execute(&sql).run().on(db).await.map(|_| ());
     run(format!("SAVEPOINT {name}")).await?;
     let out = f().await;

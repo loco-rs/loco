@@ -211,10 +211,8 @@ impl Database {
         }
         let writes = self.writes.fetch_add(1, Ordering::Relaxed) + 1;
         if writes.is_multiple_of(self.sweep_every)
-            && let Err(err) = own::contained(&self.db, "loco_cache_sweep", async || {
-                self.sweep_rows().await
-            })
-            .await
+            && let Err(err) =
+                own::contained(&self.db, "cache_sweep", async || self.sweep_rows().await).await
         {
             tracing::warn!(error = %err, "cache sweep of expired rows failed");
         }
