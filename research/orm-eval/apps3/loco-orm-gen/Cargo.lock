@@ -1808,6 +1808,7 @@ dependencies = [
  "glob",
  "heck",
  "include_dir",
+ "loco-inflector",
  "regex",
  "serde",
  "serde_json",
@@ -1815,6 +1816,13 @@ dependencies = [
  "tera",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "loco-inflector"
+version = "0.1.0"
+dependencies = [
+ "regex",
 ]
 
 [[package]]
@@ -1839,6 +1847,7 @@ dependencies = [
  "flate2",
  "futures-core",
  "hmac 0.13.0",
+ "loco-inflector",
  "loco-orm-macros",
  "loco-orm-sqlite-ffi",
  "md-5",
@@ -1859,6 +1868,7 @@ dependencies = [
 name = "loco-orm-macros"
 version = "0.1.0"
 dependencies = [
+ "loco-inflector",
  "proc-macro2",
  "quote",
  "regex",
@@ -1900,6 +1910,7 @@ dependencies = [
  "heck",
  "hmac 0.12.1",
  "http",
+ "http-body",
  "http-body-util",
  "hyper",
  "hyper-util",

@@ -80,7 +80,11 @@ impl Post {
     }
 
     pub async fn publish(self, db: &Db) -> orm::Result<Post> {
-        self.change().published_at(Some(db.now())).update(db).await
+        self.change()
+            .set(Post::published_at, Some(db.now()))
+            .update()
+            .on(db)
+            .await
     }
 
     /// Published posts, newest first, with author and tags loaded, `per_page` at a time.
@@ -95,7 +99,8 @@ impl Post {
             .scope(Post::recent)
             .includes(Post::author)
             .includes(Post::tags)
-            .paginate(page, per_page, db)
+            .paginate(page, per_page)
+            .on(db)
             .await
     }
 
@@ -104,7 +109,8 @@ impl Post {
             .includes(Post::author)
             .includes(Post::tags)
             .includes(Post::comments.order(Comment::id).includes(Comment::author))
-            .first(db)
+            .first()
+            .on(db)
             .await
             .required()
     }
@@ -115,19 +121,20 @@ impl Post {
             let mut tags = Vec::new();
             for name in &new.tags {
                 let (tag, _) = Tag::filter(Tag::name.eq(name.as_str()))
-                    .first_or_create_with(|| Tag::new().name(name.as_str()), tx)
+                    .first_or_create_with(|| Tag::new().set(Tag::name, name.as_str()))
+                    .on(tx)
                     .await?;
                 tags.push(tag);
             }
             let mut post = Post::new()
-                .author_id(Id::new(new.author_id))
-                .title(&new.title)
-                .content(&new.content);
+                .set(Post::author_id, Id::new(new.author_id))
+                .set(Post::title, new.title.as_str())
+                .set(Post::content, new.content.as_str());
             if new.publish {
-                post = post.published_at(Some(tx.now()));
+                post = post.set(Post::published_at, Some(tx.now()));
             }
-            let post = post.create(tx).await?;
-            post.assoc(Post::tags).replace(&tags, tx).await?;
+            let post = post.create().on(tx).await?;
+            post.assoc(Post::tags).replace(&tags).on(tx).await?;
             Ok(post)
         })
         .await
@@ -137,7 +144,8 @@ impl Post {
         self.change()
             .set_some(Post::title, changes.title.as_deref())
             .set_some(Post::content, changes.content.as_deref())
-            .update(db)
+            .update()
+            .on(db)
             .await
     }
 }

@@ -51,7 +51,8 @@ async fn update(
     Path(id): Path<i64>,
     Json(changes): Json<PostPatch>,
 ) -> Result<Response> {
-    Post::find(Id::new(id), &ctx.db)
+    Post::find(Id::new(id))
+        .on(&ctx.db)
         .await?
         .update_with(&changes, &ctx.db)
         .await?;
@@ -61,9 +62,11 @@ async fn update(
 
 #[debug_handler]
 async fn remove(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
-    Post::find(Id::new(id), &ctx.db)
+    Post::find(Id::new(id))
+        .on(&ctx.db)
         .await?
-        .destroy(&ctx.db)
+        .destroy()
+        .on(&ctx.db)
         .await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
