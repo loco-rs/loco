@@ -89,31 +89,24 @@ impl<'a> Generator<'a> {
                         quote!(#p::check_through::<#target, _, _>(#through, #via); #single),
                     )
                 };
-                nested = if relation.source_type.is_some() {
-                    quote! {
-                        fn nested_uses(
-                            __outer: ::core::option::Option<#p::UseContext>,
-                        ) -> ::std::vec::Vec<#p::AssociationUse> {
-                            let __context = __outer.unwrap_or(#p::UseContext::Through {
-                                association: #relation_name,
-                                model: <#model as #p::Model>::NAME,
-                            });
-                            #p::uses_inside(#through, __context)
-                        }
-                    }
+                let uses = if relation.source_type.is_some() {
+                    quote!(#p::uses_inside(#through, __context))
                 } else {
-                    quote! {
-                        fn nested_uses(
-                            __outer: ::core::option::Option<#p::UseContext>,
-                        ) -> ::std::vec::Vec<#p::AssociationUse> {
-                            let __context = __outer.unwrap_or(#p::UseContext::Through {
-                                association: #relation_name,
-                                model: <#model as #p::Model>::NAME,
-                            });
-                            let mut __uses = #p::uses_inside(#through, __context);
-                            __uses.extend(#p::uses_inside(#via, __context));
-                            __uses
-                        }
+                    quote! {{
+                        let mut __uses = #p::uses_inside(#through, __context);
+                        __uses.extend(#p::uses_inside(#via, __context));
+                        __uses
+                    }}
+                };
+                nested = quote! {
+                    fn nested_uses(
+                        __outer: ::core::option::Option<#p::UseContext>,
+                    ) -> ::std::vec::Vec<#p::AssociationUse> {
+                        let __context = __outer.unwrap_or(#p::UseContext::Through {
+                            association: #relation_name,
+                            model: <#model as #p::Model>::NAME,
+                        });
+                        #uses
                     }
                 };
                 if relation.source_type.is_none() {
