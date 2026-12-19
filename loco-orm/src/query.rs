@@ -3337,10 +3337,28 @@ fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec
     let mut groups: Vec<Vec<usize>> = Vec::new();
     let mut keys: Vec<crate::types::Bind> = Vec::new();
     let mut slots: Vec<usize> = Vec::new();
+    // With a single primary-key column, read just that cell and build each parent once, on its
+    // first row (Rails' `parents[parent_key] ||= instantiate`).
+    let mut pk = M::COLUMNS.iter().enumerate().filter(|(_, c)| c.primary_key);
+    let key_at = match (pk.next(), pk.next()) {
+        (Some((at, _)), None) => Some(lead_len + at),
+        _ => None,
+    };
     for (index, row) in rows.iter().enumerate() {
+        let read = key_at.and_then(|at| row.get_key(at).ok());
+        if let Some(Some(key)) = &read
+            && let Some(at) = keys.iter().rposition(|k| k == key)
+        {
+            groups[slots[at]].push(index);
+            continue;
+        }
         let parent = M::__found(row, lead_len)?;
-        let slot = match parent.__key_bind().map(|(_, bind)| bind) {
-            Some(key) => match keys.iter().position(|k| *k == key) {
+        let key = match read {
+            Some(key) => key,
+            None => parent.__key_bind().map(|(_, bind)| bind),
+        };
+        let slot = match key {
+            Some(key) => match keys.iter().rposition(|k| *k == key) {
                 Some(at) => slots[at],
                 None => {
                     keys.push(key);
