@@ -76,7 +76,7 @@ impl<M: Model + Clone> Tracked<M> {
         }
     }
 
-    /// The record as it was when wrapped: `tracked.original().change().set(..).update(db)` writes
+    /// The record as it was when wrapped: `tracked.original().change().set(..).update().on(&db)` writes
     /// the in-place change (Rails `save`).
     #[must_use]
     pub fn original(&self) -> &M {

@@ -1,5 +1,5 @@
 //! `update_counters` and `reset_counters` (Rails `CounterCache`, D165): one builder over the
-//! keys of the rows, `Topic::counters([id]).add(Topic::replies_count, 2).update(&db)`.
+//! keys of the rows, `Topic::counters([id]).add(Topic::replies_count, 2).update().on(&db)`.
 //!
 //! A delta is `col = COALESCE(col, 0) + n` (never a read-modify-write), the lock version of a
 //! `#[lock_version]` model moves with it, and `updated_at` does not move unless `touch` says so.
@@ -85,7 +85,7 @@ pub struct Counters<M: Keyed, Rs = ()> {
 /// Rails defines on the class and takes the keys of the rows (`Topic.update_counters(id, ..)`).
 pub trait CounterCache: Keyed + Writable {
     /// Counter updates of the rows with these keys (a missing row is not an error, as in
-    /// Rails). `Topic::counters([topic.id]).add(Topic::replies_count, 2).update(&db)`.
+    /// Rails). `Topic::counters([topic.id]).add(Topic::replies_count, 2).update().on(&db)`.
     fn counters<K: Into<Self::Key>>(keys: impl IntoIterator<Item = K>) -> Counters<Self> {
         Counters {
             keys: keys.into_iter().map(Into::into).collect(),
