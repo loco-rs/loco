@@ -568,3 +568,93 @@ fn generated_table_matches_the_model_macros_table() {
         assert_eq!(loco_inflector::pluralize(&strukt.to_lowercase()), table);
     }
 }
+
+/// `commentable:morph{Post,Article}` writes the `#[polymorphic]` targets and the morph migration;
+/// `commentable:references{polymorphic}` (Rails' spelling) leaves the targets as a TODO.
+#[test]
+fn polymorphic_references_generate_morph_columns() {
+    let model = |name: &str| {
+        format!("use loco_rs::prelude::*;\n\n#[model(crate = loco_rs::orm)]\n#[derive(serde::Deserialize)]\npub struct {name} {{\n    pub id: Id<{name}>,\n}}\n")
+    };
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/models/mod.rs", "pub mod posts;\npub mod articles;\n")
+        .add("src/models/posts.rs", model("Post").as_str())
+        .add("src/models/articles.rs", model("Article").as_str())
+        .add_empty("tests/models/mod.rs")
+        .create()
+        .unwrap();
+    let app = AppInfo {
+        app_name: "tester".to_string(),
+        working_dir: tree_fs.root.clone(),
+    };
+    let rrgen = RRgen::with_working_dir(&tree_fs.root);
+    generate(
+        &rrgen,
+        Component::Model {
+            name: "comment".to_string(),
+            with_tz: false,
+            fields: vec![
+                ("body".to_string(), "text!".to_string()),
+                ("commentable".to_string(), "morph{Post,Article}".to_string()),
+            ],
+        },
+        &app,
+    )
+    .expect("Generation failed");
+    let comment = fs::read_to_string(tree_fs.root.join("src/models/comments.rs")).unwrap();
+    assert!(
+        comment.contains("use super::posts::Post;\nuse super::articles::Article;\n"),
+        "{comment}"
+    );
+    assert!(
+        comment.contains("    #[polymorphic(Post, Article)]\n    pub commentable: Commentable,\n}"),
+        "{comment}"
+    );
+    let mig = guess_file_by_time(
+        &tree_fs.root.join("src/migrations"),
+        "m{TIME}_comments.rs",
+        3,
+    )
+    .expect("migration file");
+    let mig = fs::read_to_string(mig).unwrap();
+    assert!(mig.contains("t.morph(\"commentable\");"), "{mig}");
+    assert!(!mig.contains("references"), "{mig}");
+
+    generate(
+        &rrgen,
+        Component::Model {
+            name: "like".to_string(),
+            with_tz: false,
+            fields: vec![(
+                "likeable".to_string(),
+                "references{polymorphic}".to_string(),
+            )],
+        },
+        &app,
+    )
+    .expect("Generation failed");
+    let like = fs::read_to_string(tree_fs.root.join("src/models/likes.rs")).unwrap();
+    assert!(
+        like.contains("// TODO: name the models `likeable` can belong to"),
+        "{like}"
+    );
+    assert!(
+        like.contains("#[polymorphic()]\n    pub likeable: Likeable,"),
+        "{like}"
+    );
+
+    let err = generate(
+        &rrgen,
+        Component::Model {
+            name: "tag".to_string(),
+            with_tz: false,
+            fields: vec![("taggable".to_string(), "morph{Nothing}".to_string())],
+        },
+        &app,
+    )
+    .expect_err("a missing target is an error")
+    .to_string();
+    assert!(err.contains("no model `src/models/nothings.rs`"), "{err}");
+}

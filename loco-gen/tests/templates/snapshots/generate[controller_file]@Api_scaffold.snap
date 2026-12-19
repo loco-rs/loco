@@ -17,11 +17,12 @@ use crate::{
 
 #[debug_handler]
 async fn list(
-    _auth: auth::JWT,
+    auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Query(pagination): Query<PaginationQuery>,
 ) -> Result<Json<Page<PostDto>>> {
     let page = Post::query()
+        .filter(Post::user_id.eq(auth.user.id))
         .order(Post::id)
         .paginate(pagination.page, pagination.page_size)
         .on(&ctx.db)
@@ -32,11 +33,15 @@ async fn list(
 
 #[debug_handler]
 async fn get_one(
-    _auth: auth::JWT,
+    auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
 ) -> Result<Response> {
     let item = Post::find(id).on(&ctx.db).await?;
+    // Someone else's row looks the same as a missing one.
+    if item.user_id != auth.user.id {
+        return not_found();
+    }
     Ok(Json(PostDto::from(item)).into_response())
 }
 
