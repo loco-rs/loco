@@ -650,21 +650,21 @@ async fn a_transaction_block_commits_on_ok() {
 async fn a_spawned_task_updates_the_callers_database() {
     let db = sqlite().await;
     let id = post(&db, "Hello", 0, false).await.id;
-    let handle = db
-        .scope(async move {
-            loco_rs::spawn(async move {
-                let bumped = Post::filter(Post::id.eq(id))
-                    .change()
-                    .set(Post::views, Post::views + 1)
-                    .update_all()
-                    .await;
-                if let Err(err) = bumped {
-                    tracing::warn!(%err, "could not count the view");
-                }
-            })
+    db.scope(async move {
+        loco_rs::spawn(async move {
+            let bumped = Post::filter(Post::id.eq(id))
+                .change()
+                .set(Post::views, Post::views + 1)
+                .update_all()
+                .await;
+            if let Err(err) = bumped {
+                tracing::warn!(%err, "could not count the view");
+            }
         })
-        .await;
-    handle.await.unwrap();
+        .await
+        .unwrap();
+    })
+    .await;
     assert_eq!(Post::find(id).on(&db).await.unwrap().views, 1);
 }
 
