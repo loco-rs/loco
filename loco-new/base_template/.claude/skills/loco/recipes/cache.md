@@ -59,13 +59,13 @@ not write a migration for it. An expired entry reads as missing at once; the
 rows are deleted later, in batches. A read is a query, so keep `InMem` for
 values read on every request.
 
-Each cache call runs on a database connection of its own and commits at once.
-It never joins a `db.transaction(..)` block, so a block that rolls back does
-not undo a cache write, a counter or a lock. Inside a block, that needs a second
-connection. Where there is none to have (a pool of one, as SQLite apps use in
-development and test, or any write to SQLite, whose single write lock the block
-holds), the call fails at once with an error that says so. Make the cache call
-after the block.
+Cache calls run on the app's database like a model's, as Rails runs Solid
+Cache. Inside a `db.transaction(..)` block on the same database they join it:
+a cache write, a counter or a lock taken in a block that rolls back is rolled
+back too, and needs no second connection. A cache write that must outlive a
+failed block (a rate-limit counter) goes after the block. `InMem` and `Redis`
+have no transactions, so in development and test (`InMem`) such a write is
+never rolled back; production with `Database` rolls it back.
 
 Use `InMem` in development and test. In production, as soon as there is more
 than one process — an in-memory cache is per-process, so two web workers have
