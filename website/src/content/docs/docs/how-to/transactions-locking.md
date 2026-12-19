@@ -7,24 +7,24 @@ sidebar:
 
 **Goal:** make several writes succeed or fail together, and stop two requests from overwriting each other's changes.
 
-Loco never opens a transaction implicitly around a handler. A single `create` or `update` is atomic on its own; anything that spans two writes opts in with `db.transaction(..)`. Examples assume the `Post` and `Comment` models from [Relate models](/docs/how-to/model-associations).
+Loco never opens a transaction implicitly around a handler. A single `create` or `update` is atomic on its own; anything that spans two writes opts in. Examples assume the `Post` and `Comment` models from [Relate models](/docs/how-to/model-associations), and run in a handler, task or job, where statements find the app's database on their own ([how that works](/docs/explanation/finding-the-database)).
 
 ## 1. Commit or roll back a group of writes
 
-`transaction` hands the closure an executor (`tx`) that you pass where you would pass `&ctx.db`. `Ok` commits; `Err`, a panic or a cancelled request rolls back:
+`transaction(..)` (in the prelude) opens a transaction on the app's database and scopes itself: every statement inside the block runs in it, with no executor to pass. `Ok` commits; `Err`, a panic or a cancelled request rolls back:
 
 ```rust
-async fn publish_with_first_comment(db: &Db, user_id: Id<User>) -> Result<Post> {
-    db.transaction(async |tx| {
+async fn publish_with_first_comment(user_id: Id<User>) -> Result<Post> {
+    transaction(async |_tx| {
         let post = Post::new()
             .set(Post::user_id, user_id)
             .set(Post::title, "Launch")
-            .create(tx)
+            .create()
             .await?;
         Comment::new()
             .set(Comment::post_id, post.id)
             .set(Comment::body, "First!")
-            .create(tx)
+            .create()
             .await?;
         Ok(post)
     })
@@ -32,27 +32,30 @@ async fn publish_with_first_comment(db: &Db, user_id: Id<User>) -> Result<Post> 
 }
 ```
 
-If the comment fails a validation, the `?` returns early and the post is rolled back with it — nothing is stored. Call the function with `&ctx.db` from a handler.
+If the comment fails a validation, the `?` returns early and the post is rolled back with it — nothing is stored.
 
 <div class="infobox">
-The closure's error type must be convertible from <code>orm::Error</code>. Inside a function that returns <code>loco_rs::Result</code> it is inferred; elsewhere say it with a typed binding, <code>let done: orm::Result&lt;()&gt; = db.transaction(..).await;</code>. <code>transaction_with</code> (section 3) needs <code>orm::Result</code> because the error must also be able to report a database failure; a handler converts it back with <code>?</code>.
+The closure's error type must be convertible from <code>orm::Error</code>. Inside a function that returns <code>loco_rs::Result</code> it is inferred; elsewhere say it with a typed binding or <code>Ok::&lt;_, orm::Error&gt;(..)</code>. <code>transaction_with</code> (section 3) needs <code>orm::Result</code> because the error must also be able to report a database failure; a handler converts it back with <code>?</code>.
 </div>
 
-Callbacks and counter caches join the transaction they run in, and `after_commit` hooks fire only when the outermost transaction commits.
+Callbacks and counter caches run inside the transaction, and `after_commit` hooks fire only when the outermost transaction commits. A helper that is handed a database (`db: &Db`) runs its statements with `.on(db)`; if `db` is the one the transaction is open on, the statement joins the transaction instead of taking a second connection.
 
-## 2. Nest a savepoint
+## 2. Roll back part of a transaction (savepoints)
 
-Calling `transaction` on `tx` opens a savepoint of the open transaction. If its block fails, only the savepoint is rolled back and the outer transaction carries on:
+Two things look like "a transaction inside a transaction", and they behave differently:
+
+- **`transaction(..)` inside a transaction joins it.** There is no savepoint: an error in the inner block is returned to you, but the writes it already made stay in the outer transaction and commit with it. This is what lets a model method open its own transaction and still be called from a bigger one.
+- **`tx.transaction(..)` on the transaction handle, and `db.transaction(..)` inside a transaction, open a savepoint.** If the inner block fails, only the savepoint is rolled back and the outer transaction carries on. The handle comes from `ctx.db.transaction(async |tx| ..)`:
 
 ```rust
 async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result<()> {
     db.transaction(async |tx| {
         let attempt: orm::Result<Comment> = tx
-            .transaction(async |savepoint| {
+            .transaction(async |_savepoint| {
                 Comment::new()
                     .set(Comment::post_id, post_id)
                     .set(Comment::body, body)
-                    .create(savepoint)
+                    .create()
                     .await
             })
             .await;
@@ -61,7 +64,7 @@ async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result
             Comment::new()
                 .set(Comment::post_id, post_id)
                 .set(Comment::body, "(empty)")
-                .create(tx)
+                .create()
                 .await?;
         }
         Ok(())
@@ -70,19 +73,43 @@ async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result
 }
 ```
 
-For a transaction that spans something a closure cannot (a stream, a test that always rolls back) take a guard instead: `db.begin().await?` returns a `Transaction` with `commit()` and `rollback()`; dropping it rolls back. Named savepoints (`tx.savepoint("name")`, `rollback_to`, `release`) are in `loco-orm/docs/guide/basics.md` §10.
+To roll back to a point and keep going, name the savepoint and run the statements on it with `.on(..)`:
+
+```rust
+db.transaction(async |tx| {
+    let first = tx.savepoint("first").await?;
+    Comment::new()
+        .set(Comment::post_id, post_id)
+        .set(Comment::body, "undone")
+        .create()
+        .on(&first)
+        .await?;
+    first.rollback_to().await?; // the comment is gone, the savepoint is still open
+    Comment::new()
+        .set(Comment::post_id, post_id)
+        .set(Comment::body, "stays")
+        .create()
+        .on(&first)
+        .await?;
+    first.release().await?; // the second one stays, in the transaction
+    Ok::<_, orm::Error>(())
+})
+.await?;
+```
+
+For a transaction that spans something a closure cannot (a stream, a test that always rolls back) take a guard instead: `db.begin().await?` returns a `Transaction` with `commit()` and `rollback()`; dropping it rolls back. A guard is not the scope, so run statements on it with `.on(&tx)`. More in `loco-orm/docs/guide/basics.md` §10.
 
 ## 3. Lock rows while you change them (pessimistic)
 
 Read-then-write on a row another request may change needs a lock. `lock()` turns the query into `SELECT .. FOR UPDATE`; the row stays locked until the transaction ends:
 
 ```rust
-async fn rename_locked(db: &Db, id: Id<Post>) -> Result<()> {
-    db.transaction(async |tx| {
-        let post = Post::filter(Post::id.eq(id)).lock().one(tx).await?;
+async fn rename_locked(id: Id<Post>) -> Result<()> {
+    transaction(async |_tx| {
+        let post = Post::filter(Post::id.eq(id)).lock().one().await?;
         post.change()
             .set(Post::title, format!("{} (edited)", post.title))
-            .update(tx)
+            .update()
             .await?;
         Ok(())
     })
@@ -90,18 +117,18 @@ async fn rename_locked(db: &Db, id: Id<Post>) -> Result<()> {
 }
 ```
 
-For a job queue style claim — take one row nobody else holds — add `skip_locked()`:
+For a job-queue style claim — take one row nobody else holds — add `skip_locked()`:
 
 ```rust
-async fn claim_next_draft(db: &Db) -> orm::Result<Option<Post>> {
-    db.transaction(async |tx| {
-        Post::filter(Post::status.eq(PostStatus::Draft))
+async fn claim_next_draft() -> Result<Option<Post>> {
+    transaction(async |_tx| {
+        Ok(Post::filter(Post::status.eq(PostStatus::Draft))
             .order(Post::id)
             .limit(1)
             .lock()
             .skip_locked()
-            .first(tx)
-            .await
+            .first()
+            .await?)
     })
     .await
 }
@@ -113,11 +140,11 @@ async fn claim_next_draft(db: &Db) -> orm::Result<Option<Post>> {
 
 ```rust
 async fn touch_up(db: &Db, id: Id<Post>) -> orm::Result<()> {
-    db.transaction_with(TxOptions::new().immediate(), async |tx| {
-        let post = Post::find(id, tx).await?;
+    db.transaction_with(TxOptions::new().immediate(), async |_tx| {
+        let post = Post::find(id).await?;
         post.change()
             .set(Post::content, Some("Edited".to_string()))
-            .update(tx)
+            .update()
             .await?;
         Ok(())
     })
@@ -145,11 +172,11 @@ s.add_column("posts", "lock_version", |c| {
 Every update and delete now checks the version it loaded and bumps it. The second of two stale writers fails with `orm::Error::Stale`:
 
 ```rust
-let first = Post::find(id, &ctx.db).await?;
-let second = Post::find(id, &ctx.db).await?;
+let first = Post::find(id).await?;
+let second = Post::find(id).await?;
 
-first.change().set(Post::title, "Mine").update(&ctx.db).await?;
-let lost = second.change().set(Post::title, "Theirs").update(&ctx.db).await;
+first.change().set(Post::title, "Mine").update().await?;
+let lost = second.change().set(Post::title, "Theirs").update().await;
 assert!(matches!(lost, Err(orm::Error::Stale { .. })));
 ```
 

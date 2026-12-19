@@ -38,7 +38,7 @@ Docs pages are under `website/src/content/docs/docs/`. Guide sections are in `lo
 
 Every row above is now covered. Pages: new `model-associations`, `model-validations-callbacks`, `transactions-locking`; new sections in `add-model` (§5 enums), `query-data` (§6 scopes, §7 batches), `model-tests` (§4 label fixtures), `multi-database` (replicas, shards, migrations, links to `basics.md` §14). The niche features (encryption, STI/delegated types, composite keys, JSON stores, soft delete, upsert, nested attributes, PostgreSQL types, connections/schema, UUID keys) are linked from `model-associations` §7 and `query-data`'s Next list, as guide paths. The sidebar lists the three new pages. `skills/loco/recipes/model-and-migration.md` and its template copy have a new "Relations, enums and locks" section (`diff -r` clean).
 
-Every code example runs in `e22-app/tests_models_docs_examples.rs.txt` (12 tests, 42 pass in the app).
+Every code example runs in `e22-app/tests_models_docs_examples.rs.txt` (13 tests, 43 pass in the app).
 
 ## Library issues found (for the coordinator)
 

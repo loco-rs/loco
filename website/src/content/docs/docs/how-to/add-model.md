@@ -181,21 +181,21 @@ Values are typed in queries and writes, so a misspelled status is a compile erro
 let post = Post::new()
     .set(Post::user_id, user.id)
     .set(Post::title, "p")
-    .create(&ctx.db)
+    .create()
     .await?;
 assert_eq!(post.status, PostStatus::Draft);
 
 let post = post
     .change()
     .set(Post::status, PostStatus::Published)
-    .update(&ctx.db)
+    .update()
     .await?;
 
 let live = Post::filter(Post::status.eq(PostStatus::Published))
-    .count(&ctx.db)
+    .count()
     .await?;
 let not_archived = Post::filter(Post::status.ne(PostStatus::Archived))
-    .count(&ctx.db)
+    .count()
     .await?;
 
 assert_eq!(post.status.as_db(), "published"); // the stored text

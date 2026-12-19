@@ -58,7 +58,7 @@ A failed rule is an `orm::Error::Validation`, returned from the write before any
 let result = Post::new()
     .set(Post::user_id, user.id)
     .set(Post::title, "")
-    .create(&ctx.db)
+    .create()
     .await;
 
 match result {
@@ -103,10 +103,10 @@ impl Callbacks for Tag {
 ```
 
 ```rust
-let tag = Tag::new().set(Tag::name, "  Rust ").create(&ctx.db).await?;
+let tag = Tag::new().set(Tag::name, "  Rust ").create().await?;
 assert_eq!(tag.name, "rust");
 
-let err = Tag::new().set(Tag::name, "Admin").create(&ctx.db).await.unwrap_err();
+let err = Tag::new().set(Tag::name, "Admin").create().await.unwrap_err();
 assert!(matches!(err, orm::Error::Aborted { .. })); // 422 from a handler
 ```
 

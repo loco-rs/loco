@@ -92,9 +92,9 @@ Every loco-orm query and write takes the connection as its last argument, so the
 
 ## Reads from a replica, shards and migrations
 
-A `Db` is one database, and every call says which one it runs on, so "which database" is always visible at the call site. The loco-orm guide (`loco-orm/docs/guide/basics.md` §14) covers what builds on that:
+A `Db` is one database, and a query names it with `.on(&db)` when it is not the app's own (see [How a query finds its database](/docs/explanation/finding-the-database)), so "which database" is always visible at the call site. The loco-orm guide (`loco-orm/docs/guide/basics.md` §14) covers what builds on that:
 
-- **Read replicas.** `ConnectOptions::replica_url(..)` adds a replica pool to a `Db`; `db.replica()` is an executor that reads from it and does not compile for writes or row locks. Choose per call whether a read may be stale: `Post::count(&db.replica())` against `Post::count(&db)`. The `multi_db` initializer above opens plain `Db` values from config and has no replica key, so a `Db` with a replica is one you connect yourself.
+- **Read replicas.** `ConnectOptions::replica_url(..)` adds a replica pool to a `Db`; `db.replica()` is an executor that reads from it and does not compile for writes or row locks. Choose per call whether a read may be stale: `Post::count().on(&db.replica())` against `Post::count().on(&db)`. The `multi_db` initializer above opens plain `Db` values from config and has no replica key, so a `Db` with a replica is one you connect yourself.
 - **Sharding.** A shard is a `Db`: pick it with an ordinary value, such as `shards[tenant.shard]`.
 - **Migrations for a second database.** A `Db` never migrates on its own; apply a separate `migrations!` list with `Migrator::new(&analytics, analytics_migrations).up()`.
 - **Joins across databases.** A relation lives in one database. Load one side, then filter the other with `in_list(ids)`.

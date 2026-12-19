@@ -254,9 +254,9 @@ it) and read through `related` / `includes` / `joins`; nothing loads lazily:
 #[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
 pub struct Post { /* .. */ }
 
-let comments = post.related(Post::comments).order(Comment::created_at.desc()).all(&ctx.db).await?;
-let posts = Post::query().includes(Post::comments).all(&ctx.db).await?; // then post.comments()
-let commented = Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all(&ctx.db).await?;
+let comments = post.related(Post::comments).order(Comment::created_at.desc()).all().await?;
+let posts = Post::query().includes(Post::comments).all().await?; // then post.comments()
+let commented = Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all().await?;
 ```
 
 - A polymorphic column (`#[polymorphic(Post, Comment)] attachable: Attachable`)
@@ -271,11 +271,13 @@ let commented = Post::query().joins(Post::comments).filter(Comment::body.contain
   stored as text; the field is `#[column(default)] pub status: PostStatus`, and
   queries are typed: `Post::status.eq(PostStatus::Published)`.
 - `#[lock_version] pub lock_version: i64` makes a stale update fail with
-  `orm::Error::Stale` (a 409). `Post::filter(..).lock().one(tx)` inside
-  `db.transaction(..)` is `FOR UPDATE` (no-op on SQLite; use
+  `orm::Error::Stale` (a 409). `Post::filter(..).lock().one()` inside
+  `transaction(..)` is `FOR UPDATE` (no-op on SQLite; use
   `db.transaction_with(TxOptions::new().immediate(), ..)` there). A
   transaction block returning `loco_rs::Result` infers its error type;
-  `transaction_with` needs `orm::Result`.
+  `transaction_with` needs `orm::Result`. A `transaction(..)` inside a
+  transaction joins it (no savepoint); `tx.transaction(..)` on a
+  `db.transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens one.
 - `Error::Validation` and `Error::Aborted` (a `before_*` callback returned
   `Err(orm::Error::aborted::<Self>(Op::Create))`) answer 422; `Stale` and
   `UniqueViolation` answer 409.

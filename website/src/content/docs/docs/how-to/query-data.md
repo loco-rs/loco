@@ -143,10 +143,10 @@ impl Post {
 ```rust
 use crate::models::posts::PostScopes; // brings the chaining methods into scope
 
-let latest = Post::published().newest().limit(5).all(&db).await?;
+let latest = Post::published().newest().limit(5).all().await?;
 let mine = Post::filter(Post::user_id.eq(user.id))
     .published()
-    .count(&db)
+    .count()
     .await?;
 ```
 
@@ -161,7 +161,7 @@ Write <code>ModelQuery&lt;Post&gt;</code>, not <code>Query&lt;Post&gt;</code>: i
 ```rust
 let rows = Post::query()
     .batch_size(500)
-    .find_each(&db, async |post: Post| {
+    .find_each(async |post: Post| {
         reindex(&post).await?; // your own function
         Ok(())
     })
@@ -169,7 +169,7 @@ let rows = Post::query()
 
 Post::query()
     .batch_size(500)
-    .find_in_batches(&db, async |posts: Vec<Post>| {
+    .find_in_batches(async |posts: Vec<Post>| {
         println!("got {} posts", posts.len());
         Ok(())
     })
@@ -181,7 +181,7 @@ Post::query()
 ```rust
 let archived = Post::filter(Post::status.eq(PostStatus::Draft))
     .in_batches()
-    .update_all(&db, |c| c.set(Post::status, PostStatus::Archived))
+    .update_all(|c| c.set(Post::status, PostStatus::Archived))
     .await?;
 ```
 

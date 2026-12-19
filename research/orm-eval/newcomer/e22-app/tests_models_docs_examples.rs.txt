@@ -16,7 +16,7 @@ async fn user(db: &Db) -> User {
         .set(User::email, "ann@example.com")
         .set(User::password, "x")
         .set(User::name, "Ann")
-        .create(db)
+        .create()
         .await
         .expect("user")
 }
@@ -25,7 +25,7 @@ async fn post(db: &Db, user: &User, title: &str) -> Post {
     Post::new()
         .set(Post::user_id, user.id)
         .set(Post::title, title)
-        .create(db)
+        .create()
         .await
         .expect("post")
 }
@@ -44,7 +44,7 @@ async fn add_model_create() {
     let post = Post::new()
         .set(Post::user_id, u.id)
         .set(Post::title, "hello")
-        .create(db)
+        .create()
         .await
         .unwrap();
     assert_eq!(post.title, "hello");
@@ -58,24 +58,24 @@ async fn add_model_many_to_many() {
     let db = &boot.app_context.db;
     let u = user(db).await;
     let post = post(db, &u, "p").await;
-    let tag = Tag::new().set(Tag::name, "rust").create(db).await.unwrap();
-    post.assoc(Post::tags).push(&tag, db).await.unwrap();
+    let tag = Tag::new().set(Tag::name, "rust").create().await.unwrap();
+    post.assoc(Post::tags).push(&tag).await.unwrap();
     let tags = post
         .related(Post::tags)
         .order(Tag::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     assert_eq!(tags.len(), 1);
     let tagged = Post::query()
         .joins(Post::tags)
         .filter(Tag::name.eq("rust"))
-        .all(db)
+        .all()
         .await
         .unwrap();
     assert_eq!(tagged.len(), 1);
-    post.assoc(Post::tags).delete(&tag, db).await.unwrap();
-    assert_eq!(post.related(Post::tags).count(db).await.unwrap(), 0);
+    post.assoc(Post::tags).delete(&tag).await.unwrap();
+    assert_eq!(post.related(Post::tags).count().await.unwrap(), 0);
 }
 
 // add-model.md §5 enums
@@ -91,16 +91,16 @@ async fn add_model_enum() {
     let post = post
         .change()
         .set(Post::status, PostStatus::Published)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let live = Post::filter(Post::status.eq(PostStatus::Published))
-        .count(db)
+        .count()
         .await
         .unwrap();
     assert_eq!(live, 1);
     let not_archived = Post::filter(Post::status.ne(PostStatus::Archived))
-        .count(db)
+        .count()
         .await
         .unwrap();
     assert_eq!(not_archived, 1);
@@ -119,7 +119,7 @@ async fn associations_read_and_preload() {
     let comment = Comment::new()
         .set(Comment::post_id, post.id)
         .set(Comment::body, "Nice post")
-        .create(db)
+        .create()
         .await
         .unwrap();
 
@@ -127,22 +127,22 @@ async fn associations_read_and_preload() {
     let comments = post
         .related(Post::comments)
         .order(Comment::created_at.desc())
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let count = post.related(Post::comments).count(db).await.unwrap();
-    let author: User = post.related(Post::user).sole(db).await.unwrap();
+    let count = post.related(Post::comments).count().await.unwrap();
+    let author: User = post.related(Post::user).sole().await.unwrap();
     assert_eq!(comments.len(), 1);
     assert_eq!(count, 1);
     assert_eq!(author.id, u.id);
-    let parent = Post::find(comment.post_id, db).await.unwrap();
+    let parent = Post::find(comment.post_id).await.unwrap();
     assert_eq!(parent.id, post.id);
 
     // §2 preload
     let posts = Post::query()
         .includes(Post::comments)
         .order(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     for post in &posts {
@@ -150,7 +150,7 @@ async fn associations_read_and_preload() {
     }
     let users = User::query()
         .includes(User::posts.includes(Post::comments))
-        .all(db)
+        .all()
         .await
         .unwrap();
     assert_eq!(users[0].posts()[0].comments().len(), 1);
@@ -160,13 +160,13 @@ async fn associations_read_and_preload() {
         .joins(Post::comments)
         .filter(Comment::body.contains("Nice"))
         .distinct()
-        .all(db)
+        .all()
         .await
         .unwrap();
     assert_eq!(commented.len(), 1);
 
     // §3 through
-    let all = u.related(User::comments).all(db).await.unwrap();
+    let all = u.related(User::comments).all().await.unwrap();
     assert_eq!(all.len(), 1);
 }
 
@@ -182,22 +182,22 @@ async fn associations_counter_cache_and_dependent() {
     Comment::new()
         .set(Comment::post_id, post.id)
         .set(Comment::body, "one")
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let post = post.reload(db).await.unwrap();
+    let post = post.reload().await.unwrap();
     assert_eq!(post.comments_count, 1);
 
     Post::counters([post.id])
         .reset(Post::comments)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let post = post.reload(db).await.unwrap();
+    let post = post.reload().await.unwrap();
     assert_eq!(post.comments_count, 1);
 
-    post.destroy(db).await.unwrap();
-    assert_eq!(Comment::count(db).await.unwrap(), 0);
+    post.destroy().await.unwrap();
+    assert_eq!(Comment::count().await.unwrap(), 0);
 }
 
 // associations.md §5 polymorphic
@@ -211,35 +211,35 @@ async fn associations_polymorphic() {
     let comment = Comment::new()
         .set(Comment::post_id, post.id)
         .set(Comment::body, "one")
-        .create(db)
+        .create()
         .await
         .unwrap();
 
     Attachment::new()
         .set(Attachment::name, "cover.png")
         .set(Attachment::attachable, post.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Attachment::new()
         .set(Attachment::name, "screenshot.png")
         .set(Attachment::attachable, Attachable::Comment(comment.id))
-        .create(db)
+        .create()
         .await
         .unwrap();
 
     let on_posts = Attachment::filter(Attachment::attachable.is_a::<Post>())
-        .count(db)
+        .count()
         .await
         .unwrap();
     assert_eq!(on_posts, 1);
-    let files = post.related(Post::attachments).all(db).await.unwrap();
+    let files = post.related(Post::attachments).all().await.unwrap();
     assert_eq!(files.len(), 1);
 
     let loaded = Attachment::query()
         .includes(Attachment::attachable)
         .order(Attachment::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut seen = Vec::new();
@@ -264,7 +264,7 @@ async fn validations_and_callbacks() {
     let result = Post::new()
         .set(Post::user_id, u.id)
         .set(Post::title, "")
-        .create(db)
+        .create()
         .await;
     match result {
         Err(orm::Error::Validation(errors)) => {
@@ -277,7 +277,7 @@ async fn validations_and_callbacks() {
     let err = Post::new()
         .set(Post::user_id, u.id)
         .set(Post::title, "x".repeat(121))
-        .create(db)
+        .create()
         .await
         .unwrap_err();
     assert_eq!(status_of(err), 422);
@@ -287,10 +287,10 @@ async fn validations_and_callbacks() {
     assert_eq!(post.title, "Hello");
 
     // a unique column
-    Tag::new().set(Tag::name, "rust").create(db).await.unwrap();
+    Tag::new().set(Tag::name, "rust").create().await.unwrap();
     let dup = Tag::new()
         .set(Tag::name, "rust")
-        .create(db)
+        .create()
         .await
         .unwrap_err();
     assert!(matches!(dup, orm::Error::Validation(_)));
@@ -308,16 +308,16 @@ async fn query_scopes_and_batches() {
         if i % 2 == 0 {
             p.change()
                 .set(Post::status, PostStatus::Published)
-                .update(db)
+                .update()
                 .await
                 .unwrap();
         }
     }
-    let latest = Post::published().newest().limit(5).all(db).await.unwrap();
+    let latest = Post::published().newest().limit(5).all().await.unwrap();
     assert_eq!(latest.len(), 3);
     let mine = Post::filter(Post::user_id.eq(u.id))
         .published()
-        .count(db)
+        .count()
         .await
         .unwrap();
     assert_eq!(mine, 3);
@@ -325,7 +325,7 @@ async fn query_scopes_and_batches() {
     let mut seen = 0;
     let rows = Post::query()
         .batch_size(2)
-        .find_each(db, async |post: Post| {
+        .find_each(async |post: Post| {
             assert!(!post.title.is_empty());
             seen += 1;
             Ok(())
@@ -337,7 +337,7 @@ async fn query_scopes_and_batches() {
     let mut batches = 0;
     Post::query()
         .batch_size(2)
-        .find_in_batches(db, async |posts: Vec<Post>| {
+        .find_in_batches(async |posts: Vec<Post>| {
             assert!(posts.len() <= 2);
             batches += 1;
             Ok(())
@@ -348,7 +348,7 @@ async fn query_scopes_and_batches() {
 
     let archived = Post::filter(Post::status.eq(PostStatus::Draft))
         .in_batches()
-        .update_all(db, |c| c.set(Post::status, PostStatus::Archived))
+        .update_all(|c| c.set(Post::status, PostStatus::Archived))
         .await
         .unwrap();
     assert_eq!(archived, 2);
@@ -361,35 +361,31 @@ async fn callbacks_normalise_and_abort() {
     let boot = crate::support::boot_test().await.unwrap();
     let db = &boot.app_context.db;
 
-    let tag = Tag::new()
-        .set(Tag::name, "  Rust ")
-        .create(db)
-        .await
-        .unwrap();
+    let tag = Tag::new().set(Tag::name, "  Rust ").create().await.unwrap();
     assert_eq!(tag.name, "rust");
 
     let err = Tag::new()
         .set(Tag::name, "Admin")
-        .create(db)
+        .create()
         .await
         .unwrap_err();
     assert!(matches!(err, orm::Error::Aborted { .. }));
     assert_eq!(status_of(err), 422);
-    assert_eq!(Tag::count(db).await.unwrap(), 1);
+    assert_eq!(Tag::count().await.unwrap(), 1);
 }
 
-// transactions-locking.md §1
-async fn publish_with_first_comment(db: &Db, user_id: Id<User>) -> Result<Post> {
-    db.transaction(async |tx| {
+// transactions-locking.md §1: in a handler, a task or a job
+async fn publish_with_first_comment(user_id: Id<User>) -> Result<Post> {
+    transaction(async |_tx| {
         let post = Post::new()
             .set(Post::user_id, user_id)
             .set(Post::title, "Launch")
-            .create(tx)
+            .create()
             .await?;
         Comment::new()
             .set(Comment::post_id, post.id)
             .set(Comment::body, "First!")
-            .create(tx)
+            .create()
             .await?;
         Ok(post)
     })
@@ -397,32 +393,32 @@ async fn publish_with_first_comment(db: &Db, user_id: Id<User>) -> Result<Post> 
 }
 
 // the same, but the comment is invalid so nothing is stored
-async fn publish_with_blank_comment(db: &Db, user_id: Id<User>) -> Result<Post> {
-    db.transaction(async |tx| {
+async fn publish_with_blank_comment(user_id: Id<User>) -> Result<Post> {
+    transaction(async |_tx| {
         let post = Post::new()
             .set(Post::user_id, user_id)
             .set(Post::title, "Never stored")
-            .create(tx)
+            .create()
             .await?;
         Comment::new()
             .set(Comment::post_id, post.id)
             .set(Comment::body, "")
-            .create(tx)
+            .create()
             .await?;
         Ok(post)
     })
     .await
 }
 
-// §2
+// §2: a savepoint inside the transaction
 async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result<()> {
     db.transaction(async |tx| {
         let attempt: orm::Result<Comment> = tx
-            .transaction(async |savepoint| {
+            .transaction(async |_savepoint| {
                 Comment::new()
                     .set(Comment::post_id, post_id)
                     .set(Comment::body, body)
-                    .create(savepoint)
+                    .create()
                     .await
             })
             .await;
@@ -431,7 +427,7 @@ async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result
             Comment::new()
                 .set(Comment::post_id, post_id)
                 .set(Comment::body, "(empty)")
-                .create(tx)
+                .create()
                 .await?;
         }
         Ok(())
@@ -439,38 +435,46 @@ async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result
     .await
 }
 
+// §2: a helper that is handed a database
+async fn comment_count(db: &Db, post_id: Id<Post>) -> orm::Result<i64> {
+    Comment::filter(Comment::post_id.eq(post_id))
+        .count()
+        .on(db)
+        .await
+}
+
 // §3
-async fn rename_locked(db: &Db, id: Id<Post>) -> Result<()> {
-    db.transaction(async |tx| {
-        let post = Post::filter(Post::id.eq(id)).lock().one(tx).await?;
+async fn rename_locked(id: Id<Post>) -> Result<()> {
+    transaction(async |_tx| {
+        let post = Post::filter(Post::id.eq(id)).lock().one().await?;
         post.change()
             .set(Post::title, format!("{} (edited)", post.title))
-            .update(tx)
+            .update()
             .await?;
         Ok(())
     })
     .await
 }
 
-async fn claim_next_draft(db: &Db) -> orm::Result<Option<Post>> {
-    db.transaction(async |tx| {
-        Post::filter(Post::status.eq(PostStatus::Draft))
+async fn claim_next_draft() -> Result<Option<Post>> {
+    transaction(async |_tx| {
+        Ok(Post::filter(Post::status.eq(PostStatus::Draft))
             .order(Post::id)
             .limit(1)
             .lock()
             .skip_locked()
-            .first(tx)
-            .await
+            .first()
+            .await?)
     })
     .await
 }
 
 async fn touch_up(db: &Db, id: Id<Post>) -> orm::Result<()> {
-    db.transaction_with(TxOptions::new().immediate(), async |tx| {
-        let post = Post::find(id, tx).await?;
+    db.transaction_with(TxOptions::new().immediate(), async |_tx| {
+        let post = Post::find(id).await?;
         post.change()
             .set(Post::content, Some("Edited".to_string()))
-            .update(tx)
+            .update()
             .await?;
         Ok(())
     })
@@ -484,36 +488,107 @@ async fn transactions_and_locking() {
     let db = &boot.app_context.db;
     let u = user(db).await;
 
-    let post = publish_with_first_comment(db, u.id).await.unwrap();
-    assert_eq!(post.related(Post::comments).count(db).await.unwrap(), 1);
+    let post = publish_with_first_comment(u.id).await.unwrap();
+    assert_eq!(post.related(Post::comments).count().await.unwrap(), 1);
 
-    assert!(publish_with_blank_comment(db, u.id).await.is_err());
-    assert_eq!(Post::count(db).await.unwrap(), 1);
+    assert!(publish_with_blank_comment(u.id).await.is_err());
+    assert_eq!(Post::count().await.unwrap(), 1);
 
     comment_with_fallback(db, post.id, "").await.unwrap();
-    assert_eq!(Comment::count(db).await.unwrap(), 2);
+    assert_eq!(Comment::count().await.unwrap(), 2);
+    assert_eq!(comment_count(db, post.id).await.unwrap(), 2);
 
-    rename_locked(db, post.id).await.unwrap();
-    assert_eq!(
-        Post::find(post.id, db).await.unwrap().title,
-        "Launch (edited)"
-    );
-    assert!(claim_next_draft(db).await.unwrap().is_some());
+    rename_locked(post.id).await.unwrap();
+    assert_eq!(Post::find(post.id).await.unwrap().title, "Launch (edited)");
+    assert!(claim_next_draft().await.unwrap().is_some());
     touch_up(db, post.id).await.unwrap();
 
     // §4 optimistic locking
-    let first = Post::find(post.id, db).await.unwrap();
-    let second = Post::find(post.id, db).await.unwrap();
+    let first = Post::find(post.id).await.unwrap();
+    let second = Post::find(post.id).await.unwrap();
     first
         .change()
         .set(Post::title, "Mine")
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let lost = second.change().set(Post::title, "Theirs").update(db).await;
+    let lost = second.change().set(Post::title, "Theirs").update().await;
     let err = lost.unwrap_err();
     assert!(matches!(err, orm::Error::Stale { .. }));
     assert_eq!(status_of(err), 409);
+}
+
+// §2: what rolls back and what joins
+#[tokio::test]
+#[serial]
+async fn savepoints_and_joining() {
+    let boot = crate::support::boot_test().await.unwrap();
+    let db = &boot.app_context.db;
+    let u = user(db).await;
+    let p = post(db, &u, "p").await;
+    let comment = |body: &'static str| {
+        Comment::new()
+            .set(Comment::post_id, p.id)
+            .set(Comment::body, body)
+    };
+
+    // a method call on the transaction opens a savepoint: its error rolls back only that
+    db.transaction(async |tx| {
+        let inner: orm::Result<()> = tx
+            .transaction(async |_sp| {
+                comment("lost").create().await?;
+                Err(orm::Error::Configuration("boom".into()))
+            })
+            .await;
+        assert!(inner.is_err());
+        comment("kept").create().await?;
+        Ok::<_, orm::Error>(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(Comment::count().await.unwrap(), 1);
+
+    // `db.transaction` inside a transaction is a savepoint as well
+    transaction(async |_tx| {
+        let inner: orm::Result<()> = db
+            .transaction(async |_t2| {
+                comment("lost").create().await?;
+                Err(orm::Error::Configuration("boom".into()))
+            })
+            .await;
+        assert!(inner.is_err());
+        Ok::<_, orm::Error>(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(Comment::count().await.unwrap(), 1);
+
+    // the free `transaction(..)` inside a transaction JOINS it: no savepoint, the write stays
+    transaction(async |_tx| {
+        let inner: orm::Result<()> = transaction(async |_t2| {
+            comment("joined").create().await?;
+            Err(orm::Error::Configuration("boom".into()))
+        })
+        .await;
+        assert!(inner.is_err());
+        Ok::<_, orm::Error>(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(Comment::count().await.unwrap(), 2);
+
+    // a named savepoint
+    db.transaction(async |tx| {
+        let first = tx.savepoint("first").await?;
+        comment("undone").create().on(&first).await?;
+        first.rollback_to().await?; // the comment is gone, the savepoint is still open
+        comment("stays").create().on(&first).await?;
+        first.release().await?;
+        Ok::<_, orm::Error>(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(Comment::count().await.unwrap(), 3);
 }
 
 // model-tests.md: label fixtures
@@ -537,11 +612,14 @@ async fn label_fixtures() {
         .habtm(Post::tags);
 
     let tx = db.begin().await.unwrap();
-    fixtures.load(&tx).await.unwrap();
-    let welcome: Post = fixtures.get("welcome", &tx).await.unwrap();
-    assert_eq!(welcome.related(Post::tags).count(&tx).await.unwrap(), 2);
+    fixtures.load().on(&tx).await.unwrap();
+    let welcome: Post = fixtures.get("welcome").on(&tx).await.unwrap();
+    assert_eq!(
+        welcome.related(Post::tags).count().on(&tx).await.unwrap(),
+        2
+    );
     drop(tx); // rolled back: the rows are gone
-    assert_eq!(Post::count(db).await.unwrap(), 0);
+    assert_eq!(Post::count().await.unwrap(), 0);
 }
 
 // model-tests.md: refer(..) and multi-database.md: replica
@@ -559,11 +637,11 @@ async fn fixtures_refer_and_replica() {
         .unwrap()
         .refer(Post::user);
     let tx = db.begin().await.unwrap();
-    fixtures.load(&tx).await.unwrap();
-    let welcome: Post = fixtures.get("welcome", &tx).await.unwrap();
-    let ann: User = fixtures.get("ann", &tx).await.unwrap();
+    fixtures.load().on(&tx).await.unwrap();
+    let welcome: Post = fixtures.get("welcome").on(&tx).await.unwrap();
+    let ann: User = fixtures.get("ann").on(&tx).await.unwrap();
     assert_eq!(welcome.user_id, ann.id);
     drop(tx);
 
-    assert_eq!(Post::count(&db.replica()).await.unwrap(), 0);
+    assert_eq!(Post::count().on(&db.replica()).await.unwrap(), 0);
 }

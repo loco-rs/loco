@@ -7,7 +7,7 @@ sidebar:
 
 **Goal:** connect models — a post has many comments, a user has many posts, an attachment belongs to a post *or* a comment — and read across the connection without writing a join by hand.
 
-This assumes the models from [Add a model](/docs/how-to/add-model). The many-to-many case (`has_and_belongs_to_many`) is [section 4 of that page](/docs/how-to/add-model#4-link-two-models-many-to-many). Every call below takes the database as its last argument (`&ctx.db` in a handler).
+This assumes the models from [Add a model](/docs/how-to/add-model). The many-to-many case (`has_and_belongs_to_many`) is [section 4 of that page](/docs/how-to/add-model#4-link-two-models-many-to-many). The examples run in a handler, task or job, where a query finds the app's database on its own; see [How a query finds its database](/docs/explanation/finding-the-database) for `.on(&db)` and the other cases.
 
 ## 1. Declare the relation on both sides
 
@@ -51,14 +51,14 @@ The second line on `User` is `has_many .. through`: a user's comments are the co
 let comments = post
     .related(Post::comments)
     .order(Comment::created_at.desc())
-    .all(&ctx.db)
+    .all()
     .await?;
-let count = post.related(Post::comments).count(&ctx.db).await?;
-let author: User = post.related(Post::user).sole(&ctx.db).await?;
-let all_by_user = user.related(User::comments).all(&ctx.db).await?;
+let count = post.related(Post::comments).count().await?;
+let author: User = post.related(Post::user).sole().await?;
+let all_by_user = user.related(User::comments).all().await?;
 ```
 
-`sole` returns the one row a `belongs_to` points at. To go from the child's key, use the parent's finder: `Post::find(comment.post_id, &ctx.db).await?`.
+`sole` returns the one row a `belongs_to` points at. To go from the child's key, use the parent's finder: `Post::find(comment.post_id).await?`.
 
 ## 3. Preload to avoid N+1 queries
 
@@ -68,7 +68,7 @@ Nothing loads lazily. Ask for the relation up front with `includes`, and read it
 let posts = Post::query()
     .includes(Post::comments)
     .order(Post::id)
-    .all(&ctx.db)
+    .all()
     .await?;
 for post in &posts {
     println!("{} has {} comments", post.title, post.comments().len());
@@ -77,7 +77,7 @@ for post in &posts {
 // nested: users -> posts -> comments, three queries in total
 let users = User::query()
     .includes(User::posts.includes(Post::comments))
-    .all(&ctx.db)
+    .all()
     .await?;
 ```
 
@@ -88,7 +88,7 @@ let commented = Post::query()
     .joins(Post::comments)
     .filter(Comment::body.contains("Nice"))
     .distinct()
-    .all(&ctx.db)
+    .all()
     .await?;
 ```
 
@@ -120,7 +120,7 @@ $ cargo loco db migrate
 ```
 
 ```rust
-let post = post.reload(&ctx.db).await?;
+let post = post.reload().await?;
 assert_eq!(post.comments_count, 1); // after one Comment was created for it
 ```
 
@@ -129,7 +129,7 @@ If rows were written around the ORM (raw SQL, `insert_all`), recount them:
 ```rust
 Post::counters([post.id])
     .reset(Post::comments)
-    .update(&ctx.db)
+    .update()
     .await?;
 ```
 
@@ -141,7 +141,7 @@ Post::counters([post.id])
 #[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
 ```
 
-With `dependent = delete`, `post.destroy(&ctx.db)` loads each comment and destroys it (so the comment's own callbacks and counter caches run) and then the post. `delete_all` is one `DELETE` statement and runs no callbacks, `nullify` sets the foreign key to `NULL`, and `restrict_with_error` refuses to destroy a parent that still has children. The full list and the rules for choosing between `dependent` and a database foreign-key constraint are in `loco-orm/docs/guide/associations.md` §3.3 and §8.1.
+With `dependent = delete`, `post.destroy()` loads each comment and destroys it (so the comment's own callbacks and counter caches run) and then the post. `delete_all` is one `DELETE` statement and runs no callbacks, `nullify` sets the foreign key to `NULL`, and `restrict_with_error` refuses to destroy a parent that still has children. The full list and the rules for choosing between `dependent` and a database foreign-key constraint are in `loco-orm/docs/guide/associations.md` §3.3 and §8.1.
 
 ## 6. Point at more than one parent (polymorphic)
 
@@ -185,23 +185,23 @@ Create with an id (when the type is unambiguous) or the enum, and read in both d
 Attachment::new()
     .set(Attachment::name, "cover.png")
     .set(Attachment::attachable, post.id)
-    .create(&ctx.db)
+    .create()
     .await?;
 Attachment::new()
     .set(Attachment::name, "screenshot.png")
     .set(Attachment::attachable, Attachable::Comment(comment.id))
-    .create(&ctx.db)
+    .create()
     .await?;
 
 let on_posts = Attachment::filter(Attachment::attachable.is_a::<Post>())
-    .count(&ctx.db)
+    .count()
     .await?;
-let files = post.related(Post::attachments).all(&ctx.db).await?;
+let files = post.related(Post::attachments).all().await?;
 
 let loaded = Attachment::query()
     .includes(Attachment::attachable)
     .order(Attachment::id)
-    .all(&ctx.db)
+    .all()
     .await?;
 for file in &loaded {
     match file.attachable() {

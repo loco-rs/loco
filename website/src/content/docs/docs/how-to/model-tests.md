@@ -113,9 +113,9 @@ let fixtures = Fixtures::new()
     .habtm(Post::tags); // `tags: [..]` lists labels, one join row each
 
 let tx = db.begin().await?;
-fixtures.load(&tx).await?;
-let welcome: Post = fixtures.get("welcome", &tx).await?;
-assert_eq!(welcome.related(Post::tags).count(&tx).await?, 2);
+fixtures.load().on(&tx).await?;
+let welcome: Post = fixtures.get("welcome").on(&tx).await?;
+assert_eq!(welcome.related(Post::tags).count().on(&tx).await?, 2);
 drop(tx); // never committed: the rows are gone
 ```
 
