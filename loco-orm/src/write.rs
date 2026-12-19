@@ -690,6 +690,23 @@ pub(crate) fn valid_record<M: Model>(record: &M) -> Result<(), crate::error::Val
     valid_record_in(record, 0)
 }
 
+/// Rails `valid?` on a stored record, the `unique` rules included (the record's own row is left
+/// out), in the contexts of `mask`.
+pub(crate) async fn valid_record_with<M: Model, E: Executor>(
+    record: &M,
+    mask: u64,
+    db: &E,
+) -> Result<()> {
+    let mut sets = Vec::new();
+    validation_phase::<M, E>(
+        &mut Draft::updating(record, &mut sets)
+            .in_full()
+            .in_contexts(mask),
+        db,
+    )
+    .await
+}
+
 /// [`valid_record`] in the contexts of `mask` (0: the update context).
 #[doc(hidden)]
 pub fn valid_record_in<M: Model>(

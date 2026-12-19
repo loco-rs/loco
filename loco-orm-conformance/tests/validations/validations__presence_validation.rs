@@ -52,5 +52,5 @@ async fn validations__presence_validation__test_validations_run_on_persisted_rec
     // The first `valid?` is the model before the rule: a changeset over the stored row with
     // nothing set passes.
     check("L89", &saved.change().validate().is_ok());
-    check("L93", &plain.valid().is_err());
+    check("L93", &plain.valid_without_queries().is_err());
 }

@@ -199,7 +199,7 @@ async fn validations__association_validation__test_validates_associated_with_cre
         .create(&tx)
         .await
         .unwrap();
-    check("L118", &topic.valid().is_ok());
+    check("L118", &topic.valid_without_queries().is_ok());
     let held = [topic];
     check(
         "L119",
