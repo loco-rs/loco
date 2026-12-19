@@ -85,6 +85,9 @@ pub async fn boot_test() -> loco_rs::Result<Booted> {
         config.database.uri = uri;
     }
     let boot = App::boot(StartMode::ServerOnly, &Environment::Test, config).await?;
+    // Statements that name no database run on this test's database, even if a hook
+    // opened another one during boot.
+    boot.app_context.db.set_default();
     Ok(Booted { boot, pg })
 }
 
@@ -95,5 +98,7 @@ where
 {
     let boot = boot_test().await.expect("boot");
     let server = TestServer::new(boot.router.clone().expect("router")).expect("test server");
-    callback(server, boot.app_context.clone()).await;
+    let ctx = boot.app_context.clone();
+    // The test's own database, not whichever the process default names.
+    boot.app_context.db.scope_with(|| callback(server, ctx)).await;
 }
