@@ -910,12 +910,20 @@ fn modulo_is_an_arithmetic_operator() {
 }
 
 #[test]
-fn trims_render_on_both_dialects() {
-    for (func, name) in [
-        (Func::RTrim, "RTRIM"),
-        (Func::LTrim, "LTRIM"),
-        (Func::Trim, "TRIM"),
-    ] {
+fn rtrim_renders_on_both_dialects() {
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let sql = eq_sql(
+            d,
+            Node::Func(Func::RTrim, vec![col("a")]),
+            Bind::Text("x".into()),
+        );
+        assert!(sql.contains("RTRIM(\"t\".\"a\") = "), "{d:?}: {sql}");
+    }
+}
+
+#[test]
+fn ltrim_and_trim_render_on_both_dialects() {
+    for (func, name) in [(Func::LTrim, "LTRIM"), (Func::Trim, "TRIM")] {
         for d in [Dialect::Sqlite, Dialect::Postgres] {
             let sql = eq_sql(d, Node::Func(func, vec![col("a")]), Bind::Text("x".into()));
             assert!(
