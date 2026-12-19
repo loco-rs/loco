@@ -183,7 +183,11 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
     // Leaving the block puts the pools back: the plain handles never had one.
     check("L144", &cx.db().default_isolation());
     check("L145", &cx.db().default_isolation());
-    check("L298", &begins_with(&events, "READ COMMITTED"));
+    // Rails' notifications see both pools.
+    check(
+        "L298",
+        &(begins_with(&events, "READ COMMITTED") + begins_with(&dog_events, "READ COMMITTED")),
+    );
 }
 
 #[tokio::test]
@@ -212,11 +216,7 @@ async fn transaction_isolation__test_with_transaction_isolation_level_implicit_t
         .await
         .unwrap();
     Dog::new().create().on(&dog_pool).await.unwrap();
-    // Rails' notifications see both pools.
-    check(
-        "L298",
-        &(begins_with(&events, "READ COMMITTED") + begins_with(&dog_events, "READ COMMITTED")),
-    );
+    check("L298", &begins_with(&events, "READ COMMITTED"));
 }
 
 // The two `..cannot_be_set_within_open_transaction` / `..cannot_be_changed_within_the_block`
