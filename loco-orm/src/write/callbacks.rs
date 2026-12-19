@@ -686,9 +686,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_create
-            .push(Box::new(move |row, _| callback(row)));
-        self
+        self.after_create_changes(move |row, _| callback(row))
     }
 
     /// `after_update`.
@@ -696,9 +694,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_update
-            .push(Box::new(move |row, _| callback(row)));
-        self
+        self.after_update_changes(move |row, _| callback(row))
     }
 
     /// `after_create` that reads what the write changed (Rails `saved_change_to_<attr>?`).
@@ -750,11 +746,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.before_destroy
-            .push(Box::new(move |row, _| callback(row)));
-        self.destroy_order
-            .push(Step::Before(self.before_destroy.len() - 1));
-        self
+        self.before_destroy_by(move |row, _| callback(row))
     }
 
     /// `before_destroy` that also learns `destroyed_by_association`: `true` when the row is
@@ -776,11 +768,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_save
-            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
-        self.save_order
-            .push(Step::Around(self.around_save.len() - 1));
-        self
+        self.around_save_or_skip(move |draft| callback(draft).map(Yield::Run))
     }
 
     /// `around_create`.
@@ -788,11 +776,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_create
-            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
-        self.create_order
-            .push(Step::Around(self.around_create.len() - 1));
-        self
+        self.around_create_or_skip(move |draft| callback(draft).map(Yield::Run))
     }
 
     /// `around_update`.
@@ -800,11 +784,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_update
-            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
-        self.update_order
-            .push(Step::Around(self.around_update.len() - 1));
-        self
+        self.around_update_or_skip(move |draft| callback(draft).map(Yield::Run))
     }
 
     /// `around_destroy`.
@@ -812,11 +792,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_destroy
-            .push(Box::new(move |row| callback(row).map(Yield::Run)));
-        self.destroy_order
-            .push(Step::Around(self.around_destroy.len() - 1));
-        self
+        self.around_destroy_or_skip(move |row| callback(row).map(Yield::Run))
     }
 
     /// `around_save` that may not yield ([`Yield::Skip`]).
