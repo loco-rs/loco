@@ -106,7 +106,9 @@ async fn v04(db: &Db) -> Value {
             .context(MemberContext::Ctx)
             .validate(),
     );
-    let update = show(loaded(Member::find(Id::new(1)).await.unwrap().valid().await));
+    let update = show(loaded(
+        Member::find(Id::new(1)).await.unwrap().valid().await,
+    ));
     json!({"none": none, "ctx": ctx, "other": other, "named": named, "create": none, "array": ctx, "update": update})
 }
 

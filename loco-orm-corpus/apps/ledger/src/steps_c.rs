@@ -106,7 +106,7 @@ async fn wallet_locked(
 ) -> std::result::Result<Account, PostError> {
     let q = Account::filter(Account::book_id.eq(book) & Account::code.eq(code));
     let found = if is_pg() {
-        q.lock().first(tx).await?
+        q.lock().first().on(tx).await?
     } else {
         q.first().on(tx).await?
     };

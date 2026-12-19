@@ -293,7 +293,8 @@ async fn racer_reserve(
             .transaction(async |tx| {
                 let cur = StockLevel::filter(StockLevel::id.eq(l.id))
                     .lock()
-                    .one(tx)
+                    .one()
+                    .on(tx)
                     .await?;
                 if cur.on_hand - cur.reserved < 3 {
                     return Ok(false);
@@ -905,7 +906,8 @@ async fn w20(db: &Db) -> Value {
                         for id in [lo.id, hi.id] {
                             StockLevel::filter(StockLevel::id.eq(id))
                                 .lock()
-                                .one(tx)
+                                .one()
+                                .on(tx)
                                 .await?;
                         }
                         StockLevel::filter(StockLevel::id.eq(src.id))

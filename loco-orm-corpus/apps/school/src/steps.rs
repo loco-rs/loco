@@ -95,7 +95,8 @@ async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail>
         let course = Course::find(cid).await?;
         let course = Course::filter(Course::id.eq(course.id))
             .lock()
-            .one(tx)
+            .one()
+            .on(tx)
             .await?;
         let reqs: Vec<(i64, String, Decimal)> = Prerequisite::query()
             .join_on::<Course, _, _>(Course::id.raw().eq(Prerequisite::required_id))

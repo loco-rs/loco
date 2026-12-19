@@ -354,7 +354,8 @@ async fn w05(db: &Db) -> Value {
             task("  ", State::Done, 9),
         ]),
     )
-    .save(db)
+    .save()
+    .on(db)
     .await
     .unwrap();
     let log = take_log();
@@ -398,7 +399,8 @@ async fn w06(db: &Db) -> Value {
                 task("extra", State::Todo, 1),
             ]),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     let log = take_log();
@@ -418,7 +420,8 @@ async fn w06(db: &Db) -> Value {
         Project::tasks,
         NestedMany::from(vec![TaskParams::new().id(t[0]).hours(41)]),
     )
-    .save(db)
+    .save()
+    .on(db)
     .await
     .unwrap();
     let _ = p;
@@ -428,7 +431,8 @@ async fn w06(db: &Db) -> Value {
             Project::tasks,
             NestedMany::from(vec![TaskParams::new().id(Id::new(99_999)).hours(1)]),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await
     {
         Ok(_) => "ok",
@@ -451,7 +455,8 @@ async fn w07(db: &Db) -> Value {
     let p = Project::find(1).await.unwrap();
     let five = match Graph::of(&p)
         .nested(Project::tasks, batch("n", 5))
-        .save(db)
+        .save()
+        .on(db)
         .await
     {
         Ok(_) => "ok",
@@ -460,7 +465,8 @@ async fn w07(db: &Db) -> Value {
     };
     let four = match Graph::of(&p)
         .nested(Project::tasks, batch("m", 4))
-        .save(db)
+        .save()
+        .on(db)
         .await
     {
         Ok(_) => "ok",
@@ -498,7 +504,7 @@ async fn w08(db: &Db) -> Value {
             k
         }
     };
-    let saved = graph.save(db).await.is_ok();
+    let saved = graph.save().on(db).await.is_ok();
     let empty = Project::new()
         .set(Project::name, "")
         .set(Project::status, Status::Draft)
@@ -535,7 +541,8 @@ async fn w09(db: &Db) -> Value {
         Project::tasks,
         NestedMany::from(vec![task("t1", State::Todo, 1), task("t2", State::Todo, 2)]),
     )
-    .save(db)
+    .save()
+    .on(db)
     .await
     .unwrap();
     let nested = take_log();
@@ -795,7 +802,8 @@ async fn w17(db: &Db) -> Value {
             Project::tasks,
             NestedMany::from(vec![TaskParams::new().id(first).hours(1)]),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     let log = take_log();

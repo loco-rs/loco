@@ -224,7 +224,8 @@ async fn e09(db: &Db) -> Value {
         .transaction::<_, _, Error>(async |holder| {
             Post::filter(Post::id.eq(Id::new(1)))
                 .lock()
-                .one(holder)
+                .one()
+                .on(holder)
                 .await?;
             let other = db.clone();
             let waiter = tokio::spawn(async move {
@@ -232,7 +233,11 @@ async fn e09(db: &Db) -> Value {
                     .transaction_with::<_, (), Error>(
                         TxOptions::new().lock_timeout(std::time::Duration::from_millis(200)),
                         async |tx| {
-                            Post::filter(Post::id.eq(Id::new(1))).lock().one(tx).await?;
+                            Post::filter(Post::id.eq(Id::new(1)))
+                                .lock()
+                                .one()
+                                .on(tx)
+                                .await?;
                             Ok(())
                         },
                     )

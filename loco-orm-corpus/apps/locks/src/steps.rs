@@ -118,7 +118,7 @@ async fn k03(db: &Db) -> Value {
         .unwrap();
     let before = a.balance;
     let locked = db
-        .transaction(async |tx| Query::<Account>::new().lock().find(a.id, tx).await)
+        .transaction(async |tx| Query::<Account>::new().lock().find(a.id).on(tx).await)
         .await
         .unwrap();
     json!({"before": before, "locked": acct(&locked)})

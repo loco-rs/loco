@@ -152,7 +152,8 @@ async fn h08(db: &Db) -> Value {
 async fn h09(db: &Db) -> Value {
     let a = Graph::create(Account::new().set(Account::name, "auto"))
         .has_one(Account::profile, Profile::new().set(Profile::bio, "child"))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     let kids = a
@@ -169,7 +170,8 @@ async fn h09(db: &Db) -> Value {
             Account::profile,
             Graph::update(child.change().set(Profile::bio, "edited")),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     let after = a

@@ -80,7 +80,8 @@ async fn a01(db: &Db) -> Value {
             Captain::birds,
             Bird::new().set(Bird::name, "Sam").set(Bird::color, "red"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     let c = r.as_ref().ok().map(|c| *c.id.get());
     let ship_owner = Ship::filter(Ship::name.eq("Revenge"))
@@ -100,7 +101,8 @@ async fn a02(db: &Db) -> Value {
             Captain::birds,
             Bird::new().set(Bird::name, "").set(Bird::color, "red"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"result": outcome(&r), "counts": counts(db).await})
 }
@@ -117,7 +119,8 @@ async fn a03(db: &Db) -> Value {
             Bird::new().set(Bird::name, "").set(Bird::color, "red"),
         )
         .index_errors()
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"result": outcome(&r), "counts": counts(db).await})
 }
@@ -131,7 +134,8 @@ async fn a04(db: &Db) -> Value {
             Captain::birds,
             Graph::update(polly.change().set(Bird::name, "polly 2")),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"result": outcome(&r), "birds": birds(db).await})
 }
@@ -151,7 +155,8 @@ async fn a05(db: &Db) -> Value {
                 .set(Bird::name, "newbie")
                 .set(Bird::color, "blue"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"result": outcome(&r), "birds": birds(db).await})
 }
@@ -162,7 +167,8 @@ async fn a06(db: &Db) -> Value {
     let newbie = bird(db, "newbie").await;
     let r = Graph::of(&c)
         .has_many(Captain::birds, Destroy(newbie))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"result": outcome(&r), "birds": birds(db).await})
 }
@@ -171,7 +177,8 @@ async fn a06(db: &Db) -> Value {
 async fn a07(db: &Db) -> Value {
     let r = Graph::create(Captain::new().set(Captain::name, "Flint"))
         .has_one(Captain::manual_ship, Ship::new().set(Ship::name, "Walrus"))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"result": outcome(&r), "counts": counts(db).await})
 }
@@ -183,7 +190,8 @@ async fn a08(db: &Db) -> Value {
             Captain::unchecked_birds,
             Bird::new().set(Bird::name, "").set(Bird::color, "red"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"result": outcome(&r), "counts": counts(db).await})
 }
@@ -192,7 +200,8 @@ async fn a08(db: &Db) -> Value {
 async fn a09(db: &Db) -> Value {
     let r = Graph::create(Ship::new().set(Ship::name, "Pearl"))
         .belongs_to(Ship::captain, Captain::new().set(Captain::name, "Jack"))
-        .save(db)
+        .save()
+        .on(db)
         .await;
     let linked = match &r {
         Ok(s) => Captain::find(s.captain_id.unwrap()).await.unwrap().name,
@@ -210,7 +219,8 @@ async fn a10(db: &Db) -> Value {
             Captain::birds,
             Graph::update(kiwi.change().set(Bird::name, "")),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"result": outcome(&r), "birds": birds(db).await})
 }

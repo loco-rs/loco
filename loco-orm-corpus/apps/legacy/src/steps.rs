@@ -669,7 +669,7 @@ fn stock_cond(item: &str, w: &str, b: &str) -> Cond<WhseStock> {
 /// L28 create_order_with_counter.
 async fn l28(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        let ctr = NextNum::query().lock().find("ORDER".to_owned(), tx).await?;
+        let ctr = NextNum::query().lock().find("ORDER".to_owned()).on(tx).await?;
         let no = ctr.value_n;
         ctr.change().set(NextNum::value_n, no + 1).update().on(tx).await?;
         let lines = [(1i16, "WIDGET-01", d("3.000"), d("12.3450")), (2, "BOLT-M6x20", d("100.000"), d("0.0725"))];
@@ -1070,7 +1070,11 @@ async fn l42(db: &Db) -> Value {
                     .transaction_with::<_, _, loco_orm::Error>(
                         TxOptions::new().immediate(),
                         async |tx| {
-                            let ctr = NextNum::query().lock().find("ORDER".to_owned(), tx).await?;
+                            let ctr = NextNum::query()
+                                .lock()
+                                .find("ORDER".to_owned())
+                                .on(tx)
+                                .await?;
                             let no = ctr.value_n;
                             ctr.change()
                                 .set(NextNum::value_n, no + 1)

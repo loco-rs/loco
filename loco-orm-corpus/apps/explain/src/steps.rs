@@ -174,7 +174,8 @@ async fn run_explained(db: &Db, options: &ExplainOptions, run: impl AsyncFnOnce(
     registry.set_collect(true);
     run().await;
     registry.set_collect(false);
-    let text = explain_collected_with(&registry, db, options)
+    let text = explain_collected_with(&registry, options)
+        .on(db)
         .await
         .unwrap();
     shape(db.dialect(), &text)

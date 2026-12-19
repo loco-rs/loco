@@ -61,13 +61,15 @@ async fn l02(db: &Db) -> Value {
             Item::query()
                 .filter(Item::id.eq(iid(1)))
                 .lock()
-                .all(tx)
+                .all()
+                .on(tx)
                 .await?;
             let rows: Vec<Item> = Item::query()
                 .order(Item::id)
                 .lock()
                 .skip_locked()
-                .all(db)
+                .all()
+                .on(db)
                 .await?;
             Ok::<_, Error>(rows.into_iter().map(|r| r.id).collect::<Vec<_>>())
         })
@@ -86,7 +88,8 @@ async fn l03(db: &Db) -> Value {
             Item::query()
                 .filter(Item::id.eq(iid(1)))
                 .lock()
-                .all(tx)
+                .all()
+                .on(tx)
                 .await?;
             let held = db
                 .transaction(async |inner| {
@@ -94,7 +97,8 @@ async fn l03(db: &Db) -> Value {
                         .filter(Item::id.eq(iid(1)))
                         .lock()
                         .nowait()
-                        .all(inner)
+                        .all()
+                        .on(inner)
                         .await
                 })
                 .await;

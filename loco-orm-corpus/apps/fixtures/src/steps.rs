@@ -35,8 +35,8 @@ async fn load(db: &Db) -> usize {
     // Replace what is there, as Rails' `create_fixtures` deletes the table's rows first.
     // One transaction: the foreign keys are deferred for the load and checked at its end.
     let tx = db.begin().await.unwrap();
-    fx.clear(&tx).await.unwrap();
-    let rows = fx.load(&tx).await.unwrap();
+    fx.clear().on(&tx).await.unwrap();
+    let rows = fx.load().on(&tx).await.unwrap();
     tx.commit().await.unwrap();
     rows
 }
@@ -181,10 +181,10 @@ async fn f09(db: &Db) -> Value {
 /// F10 accessors by label.
 async fn f10(db: &Db) -> Value {
     let fx = fixtures(now()).unwrap();
-    let david: Author = fx.get("david", db).await.unwrap();
-    let mary: Author = fx.get("mary", db).await.unwrap();
-    let welcome: Post = fx.get("welcome", db).await.unwrap();
-    let both: Vec<Author> = fx.get_all(&["mary", "david"], db).await.unwrap();
+    let david: Author = fx.get("david").on(db).await.unwrap();
+    let mary: Author = fx.get("mary").on(db).await.unwrap();
+    let welcome: Post = fx.get("welcome").on(db).await.unwrap();
+    let both: Vec<Author> = fx.get_all(&["mary", "david"]).on(db).await.unwrap();
     json!({
         "david": [david.id.into_inner(), david.name],
         "mary": mary.name,

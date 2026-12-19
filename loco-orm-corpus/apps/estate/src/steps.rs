@@ -160,7 +160,8 @@ async fn e08(db: &Db) -> Value {
         Parcel::new().set(Parcel::label, "N2").set(Parcel::acres, 6),
     )
     .has_one(Estate::deed, Deed::new().set(Deed::title, "New deed"))
-    .save(db)
+    .save()
+    .on(db)
     .await;
     let saved = e.is_ok();
     let e = e.unwrap();
@@ -204,7 +205,8 @@ async fn e09(db: &Db) -> Value {
             Estate::liens,
             Graph::update(l.change().set(Lien::amount, 1)),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await
         .is_ok();
     json!({
@@ -226,7 +228,8 @@ async fn e10(db: &Db) -> Value {
         .unwrap();
     let saved = Graph::of(&e)
         .has_many(Estate::parcels, Destroy(p1))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .is_ok();
     json!({
@@ -245,7 +248,8 @@ async fn e11(db: &Db) -> Value {
             Estate::parcels,
             Parcel::new().set(Parcel::label, "").set(Parcel::acres, 0),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({
         "saved": r.is_ok(),
@@ -262,7 +266,8 @@ async fn e12(db: &Db) -> Value {
             .set(Estate::status, "idle"),
     )
     .has_one(Estate::deed, Deed::new().set(Deed::title, ""))
-    .save(db)
+    .save()
+    .on(db)
     .await;
     json!({
         "saved": r.is_ok(),
@@ -280,7 +285,8 @@ async fn e13(db: &Db) -> Value {
                 .set(Estate::name, "Zeta")
                 .set(Estate::status, "idle"),
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     let p = Parcel::filter(Parcel::label.eq("Z1"))
         .first()
@@ -305,7 +311,8 @@ async fn e14(db: &Db) -> Value {
         Estate::parcels,
         Parcel::new().set(Parcel::label, "").set(Parcel::acres, 1),
     )
-    .save(db)
+    .save()
+    .on(db)
     .await;
     json!({
         "saved": r.is_ok(),

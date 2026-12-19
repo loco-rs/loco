@@ -138,7 +138,8 @@ async fn close_period(db: &Db, pid: i64) -> Value {
         .transaction_with(imm(), async |tx| {
             let Some(p) = PayPeriod::filter(PayPeriod::id.eq(Id::new(pid)))
                 .lock()
-                .first(tx)
+                .first()
+                .on(tx)
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("period_missing"));
@@ -299,7 +300,8 @@ async fn add_timesheet(db: &Db, emp: i64, period: i64, worked_on: &str, hours: D
         .transaction_with(imm(), async |tx| {
             let Some(p) = PayPeriod::filter(PayPeriod::id.eq(Id::new(period)))
                 .lock()
-                .first(tx)
+                .first()
+                .on(tx)
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("period_missing"));
@@ -593,7 +595,8 @@ async fn p14(db: &Db) -> Value {
         .transaction_with(imm(), async |tx| {
             let p = PayPeriod::filter(PayPeriod::id.eq(Id::new(6)))
                 .lock()
-                .one(tx)
+                .one()
+                .on(tx)
                 .await?;
             let (mut paid, mut skipped) = (0i64, vec![]);
             for e in Employee::filter(Employee::active.eq(true))

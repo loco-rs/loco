@@ -1017,7 +1017,11 @@ pub async fn s33(db: &Db) -> Value {
                         std::sync::Mutex::new(Some(done_rx)),
                     );
                     db.transaction(async |tx| {
-                        InventoryLevel::query().lock().find(Id::new(1), tx).await?;
+                        InventoryLevel::query()
+                            .lock()
+                            .find(Id::new(1))
+                            .on(tx)
+                            .await?;
                         if let Some(t) = ready_tx.lock().unwrap().take() {
                             let _ = t.send(());
                         }
@@ -1036,7 +1040,8 @@ pub async fn s33(db: &Db) -> Value {
                     Ok(InventoryLevel::query()
                         .lock()
                         .nowait()
-                        .find(Id::new(1), tx)
+                        .find(Id::new(1))
+                        .on(tx)
                         .await?)
                 })
                 .await;

@@ -147,7 +147,7 @@ async fn place_locked(db: &Db, auction: i64, bidder: i64, amount: i64) -> loco_o
     db.transaction(async |tx| -> loco_orm::Result<Placed> {
         let a = Auction::filter(Auction::id.eq(Id::new(auction)))
             .lock()
-            .one(tx)
+            .one()
             .await?;
         if a.status != "open" || a.ends_at <= now() {
             return Ok(Placed::Closed);
