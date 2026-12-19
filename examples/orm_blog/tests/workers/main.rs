@@ -25,7 +25,11 @@ async fn worker_sets_the_reading_time() {
         .await
         .unwrap();
     assert_eq!(
-        Post::find(post.id, &ctx.db).await.unwrap().reading_minutes,
+        Post::find(post.id)
+            .on(&ctx.db)
+            .await
+            .unwrap()
+            .reading_minutes,
         Some(1)
     );
 }
@@ -56,7 +60,11 @@ async fn perform_later_runs_in_the_foreground_in_tests() {
     .await
     .unwrap();
     assert_eq!(
-        Post::find(post.id, &ctx.db).await.unwrap().reading_minutes,
+        Post::find(post.id)
+            .on(&ctx.db)
+            .await
+            .unwrap()
+            .reading_minutes,
         Some(1)
     );
 }

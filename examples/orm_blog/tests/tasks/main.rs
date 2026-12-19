@@ -22,12 +22,12 @@ async fn prune_drafts_task() {
 
     let vars = task::Vars::from_cli_args(vec![("days".to_string(), "5".to_string())]);
     PruneDrafts.run(ctx, &vars).await.unwrap();
-    assert_eq!(Post::query().count(&ctx.db).await.unwrap(), 1);
+    assert_eq!(Post::query().count().on(&ctx.db).await.unwrap(), 1);
 
     // Not a number: an error, nothing deleted.
     let bad = task::Vars::from_cli_args(vec![("days".to_string(), "soon".to_string())]);
     assert!(PruneDrafts.run(ctx, &bad).await.is_err());
-    assert_eq!(Post::query().count(&ctx.db).await.unwrap(), 1);
+    assert_eq!(Post::query().count().on(&ctx.db).await.unwrap(), 1);
     ctx.clock.travel_back();
 }
 
@@ -38,7 +38,7 @@ async fn seed_task_is_idempotent() {
     let ctx = &boot.app_context;
     SeedBlog.run(ctx, &task::Vars::default()).await.unwrap();
     SeedBlog.run(ctx, &task::Vars::default()).await.unwrap();
-    assert_eq!(User::query().count(&ctx.db).await.unwrap(), 2);
-    assert_eq!(Post::query().count(&ctx.db).await.unwrap(), 4);
-    assert_eq!(Tag::query().count(&ctx.db).await.unwrap(), 2);
+    assert_eq!(User::query().count().on(&ctx.db).await.unwrap(), 2);
+    assert_eq!(Post::query().count().on(&ctx.db).await.unwrap(), 4);
+    assert_eq!(Tag::query().count().on(&ctx.db).await.unwrap(), 2);
 }
