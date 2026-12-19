@@ -16,6 +16,7 @@ use loco_orm::{
 };
 
 mod clock;
+pub(crate) mod own;
 #[cfg(test)]
 mod scope_tests;
 
@@ -78,23 +79,41 @@ impl MultiDb {
 /// process-wide verifiers that signed ids and `generate_token_for` sign with, keyed off
 /// `auth.session.secret`, so token code needs no database in scope. Returns whether it did.
 ///
-/// With the secret unset, empty or left at the development default, in any environment, it
-/// installs nothing: signing then answers a configuration error naming `auth.session.secret`,
-/// rather than minting tokens anyone could forge.
+/// With the secret unset, empty or left at the development default, it follows the cookie
+/// policy (`auth::cookies::key_for`'s): outside production it installs verifiers built from
+/// the development default and warns once; in production it installs nothing, so signing
+/// answers a configuration error naming `auth.session.secret` rather than minting tokens
+/// anyone could forge.
 ///
 /// # Errors
 ///
 /// When the verifiers cannot be built from the secret.
-pub(crate) fn install_message_verifiers(config: &config::Config) -> Result<bool> {
-    let secret = config
-        .auth
-        .as_ref()
-        .and_then(|auth| auth.session.as_ref())
-        .and_then(|session| session.secret.as_deref())
-        .filter(|secret| !secret.is_empty() && *secret != config::DEV_SESSION_SECRET);
-    let Some(secret) = secret else {
-        tracing::warn!("auth.session.secret is not set; signed ids and generated tokens are off");
-        return Ok(false);
+pub(crate) fn install_message_verifiers(
+    config: &config::Config,
+    environment: &crate::environment::Environment,
+) -> Result<bool> {
+    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    let secret = if config::uses_default_session_secret(config) {
+        if *environment == crate::environment::Environment::Production {
+            tracing::warn!(
+                "auth.session.secret is not set; signed ids and generated tokens are off"
+            );
+            return Ok(false);
+        }
+        WARNED.get_or_init(|| {
+            tracing::warn!(
+                "auth.session.secret is not set; signing ids and tokens with the development \
+                 default"
+            );
+        });
+        config::DEV_SESSION_SECRET
+    } else {
+        config
+            .auth
+            .as_ref()
+            .and_then(|auth| auth.session.as_ref())
+            .and_then(|session| session.secret.as_deref())
+            .unwrap_or(config::DEV_SESSION_SECRET)
     };
     loco_orm::MessageVerifiers::new(secret)?.install();
     Ok(true)
@@ -105,6 +124,9 @@ pub(crate) fn install_message_verifiers(config: &config::Config) -> Result<bool>
 /// Applies `min/max_connections`, `acquire_timeout` (falling back to `connect_timeout`),
 /// `idle_timeout` and `enable_logging` (an `on_statement` hook logging at DEBUG under the
 /// target `loco_rs::db`), then runs `run_on_start`.
+///
+/// `replica_uri` becomes `ConnectOptions::replica_url`: a second pool with the same
+/// settings that reads go to.
 ///
 /// `sqlite.pragmas` go to `ConnectOptions::pragma`, run on every new SQLite connection
 /// after loco-orm's own defaults.
@@ -121,6 +143,9 @@ pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> 
         ))
         .idle_timeout(Some(Duration::from_millis(config.idle_timeout)))
         .clock(OrmClock(clock.clone()));
+    if let Some(replica) = &config.replica_uri {
+        options = options.replica_url(replica.clone());
+    }
     for (name, value) in &config.sqlite.pragmas {
         options = options.pragma(name.clone(), value.clone());
     }
@@ -390,6 +415,25 @@ where
 }
 
 #[cfg(test)]
+mod replica_tests {
+    use loco_orm::Role;
+
+    use crate::{clock::Clock, tests_cfg::config::get_database_config};
+
+    #[tokio::test]
+    async fn replica_uri_opens_a_reading_pool_of_its_own() {
+        let clock = Clock::default();
+        let mut config = get_database_config();
+        let db = super::connect(&config, &clock).await.unwrap();
+        assert_eq!(db.pool_id(Role::Reading), db.pool_id(Role::Writing));
+
+        config.replica_uri = Some("sqlite::memory:".to_string());
+        let db = super::connect(&config, &clock).await.unwrap();
+        assert_ne!(db.pool_id(Role::Reading), db.pool_id(Role::Writing));
+    }
+}
+
+#[cfg(test)]
 mod progress_tests {
     use std::sync::{Arc, Mutex};
 
@@ -509,7 +553,10 @@ mod progress_tests {
 
 #[cfg(test)]
 mod verifier_tests {
-    use crate::config::{Auth, SessionConfig, DEV_SESSION_SECRET};
+    use crate::{
+        config::{Auth, SessionConfig, DEV_SESSION_SECRET},
+        environment::Environment,
+    };
 
     fn with_secret(secret: Option<&str>) -> crate::config::Config {
         let mut config = crate::tests_cfg::config::test_config();
@@ -524,13 +571,26 @@ mod verifier_tests {
     }
 
     #[test]
-    fn no_secret_installs_no_verifiers() {
+    fn verifiers_follow_the_cookie_secret_policy() {
         let mut bare = crate::tests_cfg::config::test_config();
         bare.auth = None;
-        assert!(!super::install_message_verifiers(&bare).unwrap());
-        for secret in [None, Some(""), Some(DEV_SESSION_SECRET)] {
-            assert!(!super::install_message_verifiers(&with_secret(secret)).unwrap());
+        let defaults = [None, Some(""), Some(DEV_SESSION_SECRET)];
+        for env in [Environment::Development, Environment::Test] {
+            assert!(super::install_message_verifiers(&bare, &env).unwrap());
+            for secret in defaults {
+                assert!(super::install_message_verifiers(&with_secret(secret), &env).unwrap());
+            }
         }
-        assert!(super::install_message_verifiers(&with_secret(Some("an app secret"))).unwrap());
+        let production = Environment::Production;
+        assert!(!super::install_message_verifiers(&bare, &production).unwrap());
+        for secret in defaults {
+            assert!(!super::install_message_verifiers(&with_secret(secret), &production).unwrap());
+        }
+        for env in [Environment::Development, Environment::Production] {
+            assert!(
+                super::install_message_verifiers(&with_secret(Some("an app secret")), &env)
+                    .unwrap()
+            );
+        }
     }
 }

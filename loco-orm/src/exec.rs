@@ -940,6 +940,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __preventing_writes(&self) -> bool {
         false
     }
+    /// A held [`Connection`] with no transaction open on it: a write of several statements
+    /// sent here could not be taken back.
+    #[doc(hidden)]
+    fn __bare_conn(&self) -> bool {
+        false
+    }
 
     /// A savepoint of the open transaction, for a statement that may fail without ending
     /// the transaction (`create_or_find_by`); `None` when no transaction is open (a failed
@@ -1423,16 +1429,82 @@ impl<E: Primary> RawConnection<'_, E> {
     }
 }
 
-// The executor of the enclosing [`Db::scope`] or transaction block (D3822).
-tokio::task_local! { static SCOPED: Arc<dyn DynExec>; }
+/// What a task runs in: the executor of the enclosing [`Db::scope`] or transaction block
+/// (D3822), and, inside a [`Run::on`] statement, the scope its caller had (for the caller's
+/// callbacks; `None` once a callback runs back in that scope). One task-local, so a statement
+/// adds one layer to its future.
+#[derive(Clone, Default)]
+#[doc(hidden)]
+pub struct TaskScope {
+    exec: Option<Arc<dyn DynExec>>,
+    caller: Option<Option<Arc<dyn DynExec>>>,
+}
+
+tokio::task_local! { static SCOPED: TaskScope; }
+
+/// The scope now: the defaults outside every block.
+fn scope_now() -> TaskScope {
+    SCOPED.try_with(Clone::clone).unwrap_or_default()
+}
+
+/// `fut` with `exec` as the executor in scope, the caller kept.
+pub(crate) fn enter_scope<F: Future>(
+    exec: Option<Arc<dyn DynExec>>,
+    fut: F,
+) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+    let caller = SCOPED.try_with(|s| s.caller.clone()).ok().flatten();
+    SCOPED.scope(TaskScope { exec, caller }, fut)
+}
+
+/// `f` run synchronously with `exec` as the executor in scope, the caller kept.
+fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
+    let caller = SCOPED.try_with(|s| s.caller.clone()).ok().flatten();
+    SCOPED.sync_scope(
+        TaskScope {
+            exec: Some(exec),
+            caller,
+        },
+        f,
+    )
+}
 
 /// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
 /// unnamed statements on that handle, guards and cache included.
 pub(crate) fn scoped<E: Executor, F: Future>(
     on: &E,
     fut: F,
-) -> tokio::task::futures::TaskLocalFuture<Arc<dyn DynExec>, F> {
-    SCOPED.scope(on.__share().0, fut)
+) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+    enter_scope(Some(on.__share().0), fut)
+}
+
+/// The scope in effect now, to hand to a [`Run::on`] statement's callbacks.
+pub(crate) fn caller_scope() -> Option<Arc<dyn DynExec>> {
+    SCOPED.try_with(|s| s.exec.clone()).ok().flatten()
+}
+
+/// `fut` run as `.on(&e)`'s statement: in `exec`'s scope, its callbacks ([`in_caller`]) in the
+/// scope the caller had.
+pub(crate) fn on_scope<F: Future>(
+    exec: Arc<dyn DynExec>,
+    fut: F,
+) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+    let caller = scope_now().exec;
+    SCOPED.scope(
+        TaskScope {
+            exec: Some(exec),
+            caller: Some(caller),
+        },
+        fut,
+    )
+}
+
+/// A user callback of a statement: run in its caller's scope, not in the executor `.on(&e)`
+/// named for the statement (a write in the callback without `.on` goes where the caller's do).
+pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
+    match scope_now().caller {
+        Some(exec) => SCOPED.scope(TaskScope { exec, caller: None }, fut).await,
+        None => fut.await,
+    }
 }
 
 /// The process default database (D3822): [`Db::set_default`]'s, else the one pool open.
@@ -1447,13 +1519,19 @@ enum Fallback {
 }
 
 impl Fallback {
-    fn resolve(&self) -> Option<Db> {
+    /// The default pool, or how many pools are open when none is (0, or more than one).
+    fn resolve_or_count(&self) -> std::result::Result<Db, usize> {
         match self {
-            Self::Set(db) => db.upgrade(),
+            Self::Set(db) => db.upgrade().ok_or(0),
             Self::Opened(dbs) => {
                 let mut open = dbs.iter().filter_map(WeakDb::upgrade);
-                let db = open.next()?;
-                open.next().is_none().then_some(db)
+                let db = open.next().ok_or(0usize)?;
+                let more = open.count();
+                if more == 0 {
+                    Ok(db)
+                } else {
+                    Err(more + 1)
+                }
             }
         }
     }
@@ -1486,15 +1564,19 @@ impl Current {
     /// # Errors
     /// `Error::Configuration` when there is neither.
     pub fn get() -> Result<Self> {
-        if let Ok(scoped) = SCOPED.try_with(|s| Self(Slot::Shared(Arc::clone(s)))) {
-            return Ok(scoped);
+        if let Some(scoped) = caller_scope() {
+            return Ok(Self(Slot::Shared(scoped)));
         }
         let default = DEFAULT.read().unwrap_or_else(PoisonError::into_inner);
-        match default.resolve() {
-            Some(db) => Ok(Self(Slot::Db(db))),
-            None => Err(Error::Configuration(
+        match default.resolve_or_count() {
+            Ok(db) => Ok(Self(Slot::Db(db))),
+            Err(0) => Err(Error::Configuration(
                 "no database in scope: call .on(&db), or run inside Db::scope / a request".into(),
             )),
+            Err(open) => Err(Error::Configuration(format!(
+                "no database in scope and {open} databases are open, so none is the default: \
+                 call Db::set_default(&db), .on(&db), or run inside Db::scope / a request"
+            ))),
         }
     }
 
@@ -1507,6 +1589,127 @@ impl Current {
             .cloned()
             .or_else(|| Some(current.__tx_ref()?.core().pool.clone()))
     }
+
+    /// The pool this executor runs on, or the one behind its transaction.
+    fn pool_behind(&self) -> Option<Db> {
+        self.__pool()
+            .cloned()
+            .or_else(|| Some(self.__tx_ref()?.core().pool.clone()))
+    }
+
+    /// [`Transaction::after_commit`] of the transaction statements run in; with none open the
+    /// work already is committed, so `f` runs at once (as [`Db::after_commit`]).
+    pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
+        match self.__tx_ref() {
+            Some(at) => at.view().after_commit(f),
+            None => f(),
+        }
+    }
+
+    /// [`Transaction::after_rollback`] of the transaction statements run in; with none open
+    /// nothing can roll back, and `f` is dropped.
+    pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
+        if let Some(at) = self.__tx_ref() {
+            at.view().after_rollback(f);
+        }
+    }
+
+    /// [`Transaction::set_rollback_only`] of the block statements run in; nothing outside one.
+    pub fn set_rollback_only(&self) {
+        if let Some(at) = self.__tx_ref() {
+            at.view().set_rollback_only();
+        }
+    }
+
+    /// [`Transaction::transaction`]: inside a transaction, `f` runs in a savepoint of it (Rails
+    /// `requires_new: true`); outside one, in a new transaction. `f` gets the block as a
+    /// [`Current`], under the same write guard as this one.
+    ///
+    /// # Errors
+    /// `f`'s error, or the commit's; `Error::Configuration` when there is no pool to open on.
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+    where
+        F: AsyncFnOnce(&Current) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        let prevent = self.__preventing_writes();
+        if let Some(at) = self.__tx_ref() {
+            let view = at.view();
+            return view
+                .transaction(async |sp| enter(&Transaction::of_savepoint(sp), prevent, f).await)
+                .await;
+        }
+        let Some(db) = self.pool_behind() else {
+            return Err(no_pool().into());
+        };
+        db.transaction(async |tx| enter(tx, prevent, f).await).await
+    }
+
+    /// [`Transaction::transaction_with`]: [`Current::transaction`] with `options`.
+    ///
+    /// # Errors
+    /// As [`Current::transaction`]; inside a transaction, as [`Transaction::transaction_with`],
+    /// outside one as [`Db::transaction_with`] (whose `retry` runs `f` again, hence `AsyncFn`).
+    // Whether the future is `Send` is the caller's block's to say.
+    #[allow(clippy::future_not_send)]
+    pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
+    where
+        F: AsyncFn(&Current) -> Result<T, Er>,
+        Er: From<Error> + AsDbError,
+    {
+        let prevent = self.__preventing_writes();
+        if let Some(at) = self.__tx_ref() {
+            let view = at.view();
+            return view
+                .transaction_with(options, async |sp| {
+                    enter(&Transaction::of_savepoint(sp), prevent, &f).await
+                })
+                .await;
+        }
+        let Some(db) = self.pool_behind() else {
+            return Err(no_pool().into());
+        };
+        db.transaction_with(options, async |tx| enter(tx, prevent, &f).await)
+            .await
+    }
+}
+
+impl Current {
+    /// [`Transaction::savepoint`] in the transaction statements run in (Rails
+    /// `connection.create_savepoint(name)`): the guard's [`Savepoint::rollback_to`] goes back
+    /// to it and [`Savepoint::release`] ends it.
+    ///
+    /// # Errors
+    /// `Error::Configuration` outside a transaction (a pool has no connection to hold the
+    /// savepoint on) or for a name `Transaction::savepoint` refuses; else the statement's error.
+    pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
+        match self.__tx_ref() {
+            Some(TxRef::Tx(t)) => t.savepoint(name).await,
+            Some(TxRef::Savepoint(s)) => s.savepoint(name).await,
+            None => Err(Error::Configuration(format!(
+                "savepoint `{name}`: no transaction is open"
+            ))),
+        }
+    }
+}
+
+fn no_pool() -> Error {
+    Error::Configuration("the current executor has no pool to open a transaction on".into())
+}
+
+/// `f` run on `tx` as a [`Current`] that statements naming no executor use too; `prevent` keeps
+/// a `preventing_writes` guard over it.
+pub(crate) async fn enter<F, T, Er>(tx: &Transaction<'_>, prevent: bool, f: F) -> Result<T, Er>
+where
+    F: AsyncFnOnce(&Current) -> Result<T, Er>,
+{
+    let scope = if prevent {
+        guard::PreventWrites::over(tx).__share().0
+    } else {
+        tx.shared()
+    };
+    let current = Current(Slot::Shared(Arc::clone(&scope)));
+    enter_scope(Some(scope), f(&current)).await
 }
 
 /// The clock time of the database statements run on when none is named ([`Current`]), as
@@ -1531,15 +1734,56 @@ where
     Er: From<Error>,
 {
     let current = Current::get()?;
-    if current.__in_transaction() {
-        return f(&current).await;
-    }
-    let db = current.__pool().cloned().ok_or_else(|| {
-        Error::Configuration("the current executor has no pool to open a transaction on".into())
-    })?;
+    // A `preventing_writes` guard over the current executor stays over the block's.
+    let prevent = current.__preventing_writes();
+    let Some(db) = current.pool_behind() else {
+        // A transaction on a connection held outside any pool: the block joins it.
+        if current.__in_transaction() {
+            return f(&current).await;
+        }
+        return Err(no_pool().into());
+    };
     drop(current);
-    db.transaction(async |tx| f(&Current(Slot::Shared(tx.shared()))).await)
-        .await
+    // `db.transaction` joins a block open here, or opens a savepoint of a non-joinable one.
+    db.transaction(async |tx| enter(tx, prevent, f).await).await
+}
+
+/// `db.transaction(..)` inside a transaction block open on the same database: `f` joins that
+/// block, as Rails' nested `transaction` does, or runs in a savepoint of it when the block is
+/// not joinable (`TxOptions::joinable(false)`, a test's fixture transaction). Either way no
+/// second connection is taken, and the block's outcome is the open transaction's.
+async fn join_open<F, T, Er>(open: &Arc<dyn DynExec>, options: &TxOptions, f: F) -> Result<T, Er>
+where
+    F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
+    Er: From<Error>,
+{
+    let Some(at) = open.dyn_tx_ref() else {
+        return Err(Error::Configuration("no transaction block is open".into()).into());
+    };
+    let (core, block, joinable) = match at {
+        TxRef::Tx(t) => (Arc::clone(&t.core), t.block.clone(), t.is_joinable()),
+        TxRef::Savepoint(s) => (
+            Arc::clone(&s.core),
+            Some((Arc::clone(&s.rollback_only), s.depth, Arc::clone(&s.uuid))),
+            s.is_joinable(),
+        ),
+    };
+    core.check_nested(options)?;
+    let depth = block.as_ref().map_or(0, |(_, d, _)| *d);
+    if joinable {
+        let view = Transaction {
+            core,
+            _db: PhantomData,
+            block,
+        };
+        return f(&view).await;
+    }
+    core.savepoint(
+        async |sp: &Savepoint<'_>| f(&Transaction::of_savepoint(sp)).await,
+        depth + 1,
+        options.is_joinable(),
+    )
+    .await
 }
 
 /// A cloneable handle to a connection pool.
@@ -2174,7 +2418,7 @@ impl Db {
     /// A `transaction(..)` block inside scopes its own transaction.
     #[inline(always)]
     pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        SCOPED.scope(self.slot(), fut)
+        enter_scope(Some(self.__share().0), fut)
     }
 
     /// [`Db::scope`] for the future `make` returns, built in place inside the scope, so a large
@@ -2184,7 +2428,21 @@ impl Db {
         &self,
         make: impl FnOnce() -> F,
     ) -> impl Future<Output = F::Output> {
-        SCOPED.scope(self.slot(), async move { make().await })
+        enter_scope(Some(self.__share().0), async move { make().await })
+    }
+
+    /// [`Db::scope`] for synchronous code: `f` runs with this database as the one statements
+    /// use when none is named ([`Current`]); inside a transaction block open on it, the block.
+    pub fn sync_scope<R>(&self, f: impl FnOnce() -> R) -> R {
+        enter_scope_sync(self.__share().0, f)
+    }
+
+    /// The executor of a transaction block open around this call on this database: a
+    /// `transaction(..)`, `scope(..)` or `.on(&db)` here joins it (Rails).
+    fn open_block_here(&self) -> Option<Arc<dyn DynExec>> {
+        let scope = caller_scope()?;
+        let here = scope.dyn_tx_ref()?.core().pool.same_pool(self);
+        here.then_some(scope)
     }
 
     fn same_pool(&self, other: &Self) -> bool {
@@ -2746,6 +3004,7 @@ impl Db {
                 },
             }),
             _db: PhantomData,
+            block: None,
         };
         self.inner
             .hooks
@@ -2792,8 +3051,11 @@ impl Db {
         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
+        if let Some(open) = self.open_block_here() {
+            return join_open(&open, &TxOptions::new(), f).await;
+        }
         let tx = self.begin_planned(&TxOptions::new(), true).await?;
-        let out = Box::pin(SCOPED.scope(tx.shared(), f(&tx))).await;
+        let out = Box::pin(enter_scope(Some(tx.shared()), f(&tx))).await;
         self.end_block(tx, out.is_ok(), true).await?;
         out
     }
@@ -2858,12 +3120,15 @@ impl Db {
         F: AsyncFn(&Transaction<'_>) -> Result<T, Er>,
         Er: From<Error> + AsDbError,
     {
+        if let Some(open) = self.open_block_here() {
+            return join_open(&open, &options, f).await;
+        }
         let mut attempt = 0u32;
         let started = std::time::Instant::now();
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
-                let out = Box::pin(SCOPED.scope(tx.shared(), f(&tx))).await;
+                let out = Box::pin(enter_scope(Some(tx.shared()), f(&tx))).await;
                 self.end_block(tx, out.is_ok(), false).await?;
                 out
             }
@@ -3141,11 +3406,7 @@ impl sealed::Sealed for Db {}
 impl Executor for Db {
     fn __share(&self) -> erased::Slotted {
         // `.on(&db)` inside a transaction block open on the same database joins that block.
-        let joined = SCOPED.try_with(|s| {
-            let tx = s.dyn_tx_ref()?;
-            tx.core().pool.same_pool(self).then(|| Arc::clone(s))
-        });
-        erased::Slotted(joined.ok().flatten().unwrap_or_else(|| self.slot()))
+        erased::Slotted(self.open_block_here().unwrap_or_else(|| self.slot()))
     }
     fn dialect(&self) -> Dialect {
         self.inner.dialect
@@ -3313,6 +3574,11 @@ impl Executor for Replica {
     }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            // `INSERT .. RETURNING` and the like come here too: nothing that changes rows
+            // is sent through a replica.
+            if statement.locked || !guard::is_read_statement(statement.sql.as_str()) {
+                return Err(Error::read_only(statement.sql.as_str()));
+            }
             let inner = &self.db.inner;
             inner.hooks.report(&statement.reports)?;
             inner
@@ -3325,6 +3591,11 @@ impl Executor for Replica {
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
         async move {
+            // `INSERT .. RETURNING` and the like come here too: nothing that changes rows
+            // is sent through a replica.
+            if statement.locked || !guard::is_read_statement(statement.sql.as_str()) {
+                return Err(Error::read_only(statement.sql.as_str()));
+            }
             let inner = &self.db.inner;
             inner.hooks.report(&statement.reports)?;
             inner
@@ -3975,6 +4246,9 @@ impl sealed::Sealed for Connection {}
 impl Executor for Connection {
     fn __share(&self) -> erased::Slotted {
         erased::Slotted::of(Self(Arc::clone(&self.0)))
+    }
+    fn __bare_conn(&self) -> bool {
+        !self.tx.lock().unwrap_or_else(PoisonError::into_inner).open
     }
     fn dialect(&self) -> Dialect {
         self.dialect
@@ -4634,7 +4908,7 @@ impl TxCore {
             depth,
             joinable,
             rollback_only: Arc::new(AtomicBool::new(false)),
-            uuid: std::sync::OnceLock::new(),
+            uuid: Arc::default(),
         };
         // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
         // `begin_transaction(_lazy: false)` is the outer one only).
@@ -4825,6 +5099,9 @@ impl TxCore {
 pub struct Transaction<'a> {
     pub(crate) core: Arc<TxCore>,
     _db: PhantomData<&'a Db>,
+    /// A nested `db.transaction(..)` block joined into an open savepoint: that savepoint's
+    /// rollback flag, depth and UUID (`None` for the transaction itself).
+    block: Option<(Arc<AtomicBool>, u32, Arc<std::sync::OnceLock<String>>)>,
 }
 
 /// Where a transaction is in its life (Rails `TransactionState`).
@@ -4856,21 +5133,35 @@ impl TransactionHandle {
 }
 
 impl Transaction<'_> {
+    /// `sp` as a [`Transaction`] view of its block.
+    pub(crate) fn of_savepoint(sp: &Savepoint<'_>) -> Transaction<'static> {
+        Transaction {
+            core: Arc::clone(&sp.core),
+            _db: PhantomData,
+            block: Some((
+                Arc::clone(&sp.rollback_only),
+                sp.depth,
+                Arc::clone(&sp.uuid),
+            )),
+        }
+    }
+
     /// This transaction for a [`Db::scope`] slot.
     fn shared(&self) -> Arc<dyn DynExec> {
         Arc::new(Transaction::<'static> {
             core: Arc::clone(&self.core),
             _db: PhantomData,
+            block: self.block.clone(),
         })
     }
 
     /// The transaction's state, to end it: a [`Current`] kept past its block still holds it.
     fn into_core(self) -> Result<TxCore> {
-        Arc::try_unwrap(self.core).map_err(|_| {
-            Error::Configuration(
-                "a `Current` taken inside the transaction block outlived it".into(),
-            )
-        })
+        Arc::try_unwrap(self.core).map_err(|_| Self::outlived())
+    }
+
+    fn outlived() -> Error {
+        Error::Configuration("a `Current` taken inside the transaction block outlived it".into())
     }
 
     /// [`Db::with_raw_connection`] inside this transaction. An error that is a transaction rollback (a deadlock or a
@@ -4898,16 +5189,22 @@ impl Transaction<'_> {
     /// (Rails' `NULL_TRANSACTION.uuid` is `nil`): see [`Executor::transaction_uuid`].
     #[must_use]
     pub fn uuid(&self) -> &str {
-        self.core
-            .uuid
+        self.uuid_cell()
             .get_or_init(|| uuid::Uuid::new_v4().to_string())
+    }
+
+    /// The transaction's UUID cell, or the savepoint's when this is a view of one's block.
+    fn uuid_cell(&self) -> &std::sync::OnceLock<String> {
+        self.block
+            .as_ref()
+            .map_or(&self.core.uuid, |(.., uuid)| uuid)
     }
 
     /// The UUID if [`uuid`](Self::uuid) has already made it, `None` before (what Rails reads as the
     /// transaction's `@uuid`: a transaction that was never asked has none, nothing makes it eagerly).
     #[must_use]
     pub fn uuid_if_computed(&self) -> Option<&str> {
-        self.core.uuid.get().map(String::as_str)
+        self.uuid_cell().get().map(String::as_str)
     }
 
     /// Whether the transaction was invalidated (Rails `Transaction#invalidated?`).
@@ -4988,12 +5285,22 @@ impl Transaction<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        self.core.savepoint(f, 1, options.is_joinable()).await
+        self.core
+            .savepoint(f, self.depth() + 1, options.is_joinable())
+            .await
+    }
+
+    /// 0 for the transaction, a savepoint's depth for a block joined into it.
+    fn depth(&self) -> u32 {
+        self.block.as_ref().map_or(0, |(_, depth, _)| *depth)
     }
 
     /// Make the transaction block roll back while still returning its `Ok` value.
     pub fn set_rollback_only(&self) {
-        self.core.rollback_only.store(true, Ordering::Relaxed);
+        match &self.block {
+            Some((rollback_only, ..)) => rollback_only.store(true, Ordering::Relaxed),
+            None => self.core.rollback_only.store(true, Ordering::Relaxed),
+        }
     }
 
     /// Run `f` after a successful commit.
@@ -5013,7 +5320,7 @@ impl Transaction<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f, 1, true).await
+        self.core.savepoint(f, self.depth() + 1, true).await
     }
 
     /// Commit. After `set_rollback_only` this rolls back instead and returns
@@ -5021,6 +5328,10 @@ impl Transaction<'_> {
     /// returned; an error of a `try_after_commit` callback (or of a rolled-back savepoint's
     /// `try_after_rollback`) is returned after the commit.
     pub async fn commit(self) -> Result<()> {
+        // A `Current` kept past the block still holds the transaction: fail before any callback runs.
+        if Arc::strong_count(&self.core) != 1 {
+            return Err(Self::outlived());
+        }
         if self.core.rollback_only.load(Ordering::Relaxed) {
             self.rollback().await?;
             return Err(Error::RolledBack);
@@ -5235,6 +5546,18 @@ impl TxRef<'_> {
             Self::Savepoint(s) => &s.core,
         }
     }
+
+    /// The block this is, as a [`Transaction`] view: its callbacks, rollback flag and depth.
+    pub(crate) fn view(&self) -> Transaction<'static> {
+        match self {
+            Self::Tx(t) => Transaction {
+                core: Arc::clone(&t.core),
+                _db: PhantomData,
+                block: t.block.clone(),
+            },
+            Self::Savepoint(s) => Transaction::of_savepoint(s),
+        }
+    }
 }
 
 impl sealed::Sealed for Transaction<'_> {}
@@ -5313,8 +5636,9 @@ impl Primary for Transaction<'_> {}
 pub struct Savepoint<'a> {
     pub(crate) core: Arc<TxCore>,
     _life: PhantomData<&'a TxCore>,
-    /// Rails `SavepointTransaction#uuid`: its own, made when first asked for.
-    uuid: std::sync::OnceLock<String>,
+    /// Rails `SavepointTransaction#uuid`: its own, made when first asked for, and shared with
+    /// its views so every handle on the block reports the same one.
+    uuid: Arc<std::sync::OnceLock<String>>,
     /// The id this savepoint's block has in the transaction events.
     frame: u64,
     name: String,
@@ -5342,7 +5666,7 @@ impl Savepoint<'_> {
         Savepoint {
             core: Arc::clone(&self.core),
             _life: PhantomData,
-            uuid: self.uuid.clone(),
+            uuid: Arc::clone(&self.uuid),
             frame: self.frame,
             name: self.name.clone(),
             open: false,

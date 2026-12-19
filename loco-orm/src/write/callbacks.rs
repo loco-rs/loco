@@ -61,7 +61,7 @@ impl<'a, M: Model> SavedChanges<'a, M> {
     }
 
     fn at(column: &str) -> Option<usize> {
-        M::COLUMNS.iter().position(|c| c.name == column)
+        crate::model::column_index(M::COLUMNS, column)
     }
 
     fn was(&self, at: usize) -> Option<crate::types::Bind> {
@@ -817,10 +817,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.try_before_commit(move |row, op| {
-            callback(row, op);
-            Ok(())
-        })
+        self.try_before_commit(unit(callback))
     }
 
     /// `before_commit` that may raise: an `Err` rolls the transaction back and is the
@@ -839,23 +836,15 @@ impl<M: Model> Chain<M> {
         on: &[Op],
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.before_commit.push((
-            on.to_vec(),
-            Box::new(move |row, op| {
-                callback(row, op);
-                Ok(())
-            }),
-        ));
+        self.before_commit
+            .push((on.to_vec(), Box::new(unit(callback))));
         self
     }
 
     /// `after_commit`, for every write: in the order written (the pool's
     /// `run_after_transaction_callbacks_in_order_defined`, default true).
     pub fn after_commit(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
-        self.try_after_commit(move |row, op| {
-            callback(row, op);
-            Ok(())
-        })
+        self.try_after_commit(unit(callback))
     }
 
     /// `after_commit` that may raise: the transaction has committed, and the error is the
@@ -876,13 +865,8 @@ impl<M: Model> Chain<M> {
         on: &[Op],
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_commit.push((
-            on.to_vec(),
-            Box::new(move |row, op| {
-                callback(row, op);
-                Ok(())
-            }),
-        ));
+        self.after_commit
+            .push((on.to_vec(), Box::new(unit(callback))));
         self
     }
 
@@ -891,16 +875,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_commit.insert(
-            0,
-            (
-                Vec::new(),
-                Box::new(move |row, op| {
-                    callback(row, op);
-                    Ok(())
-                }),
-            ),
-        );
+        self.after_commit
+            .insert(0, (Vec::new(), Box::new(unit(callback))));
         self
     }
 
@@ -909,10 +885,7 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.try_after_rollback(move |row, op| {
-            callback(row, op);
-            Ok(())
-        })
+        self.try_after_rollback(unit(callback))
     }
 
     /// `after_rollback` that may raise: every callback still runs, and the first error is
@@ -931,13 +904,8 @@ impl<M: Model> Chain<M> {
         on: &[Op],
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_rollback.push((
-            on.to_vec(),
-            Box::new(move |row, op| {
-                callback(row, op);
-                Ok(())
-            }),
-        ));
+        self.after_rollback
+            .push((on.to_vec(), Box::new(unit(callback))));
         self
     }
 
@@ -1109,6 +1077,16 @@ impl<M: Keyed + Writable, K: Kid<M> + 'static> BuiltKid<M> for K {
             Some(name) => Box::pin(Kid::__after_at(self, name, row, fresh, false, sp)),
             None => Box::pin(Kid::__after(self, row, fresh, false, sp)),
         }
+    }
+}
+
+/// A commit or rollback callback that cannot fail, as the fallible form the lists hold.
+fn unit<M: Model>(
+    callback: impl Fn(&M, Op) + Send + Sync + 'static,
+) -> impl Fn(&M, Op) -> Result<()> + Send + Sync + 'static {
+    move |row, op| {
+        callback(row, op);
+        Ok(())
     }
 }
 

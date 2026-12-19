@@ -82,27 +82,6 @@ async fn raw_row(_db: &Db, id: i64) -> Value {
         r.2
     ])
 }
-/// The price a create shape holds for an assignment.
-fn price_of(price: Option<Decimal>) -> Option<Decimal> {
-    Line::new()
-        .set(Line::name, "x")
-        .set(Line::qty, 0)
-        .set(Line::price, price)
-        .changes()
-        .iter()
-        .find(|c| c.column().is(Line::price))
-        .and_then(|c| c.now(Line::price))
-}
-fn rate_of(rate: Option<Decimal>) -> Option<Decimal> {
-    Line::new()
-        .set(Line::name, "x")
-        .set(Line::qty, 0)
-        .set(Line::rate, rate)
-        .changes()
-        .iter()
-        .find(|c| c.column().is(Line::rate))
-        .and_then(|c| c.now(Line::rate))
-}
 fn from_f(f: f64) -> Decimal {
     f.to_string().parse().unwrap()
 }

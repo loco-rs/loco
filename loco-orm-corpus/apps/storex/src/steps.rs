@@ -25,10 +25,6 @@ const COLOR: Key<Account, Settings, Option<String>> =
 const SIZE: Key<Account, Settings, Option<String>> =
     Key::text_serialized(Account::settings, |s| s.size.clone());
 
-fn na(why: &str) -> Value {
-    json!({"n_a": why})
-}
-
 async fn named(_db: &Db, name: &str) -> Account {
     Account::filter(Account::name.eq(name))
         .first()

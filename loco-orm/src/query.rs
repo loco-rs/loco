@@ -906,6 +906,19 @@ pub(crate) fn soft_term<M: Model>() -> Option<Node> {
 
 pub(crate) use crate::ast::plain_join;
 
+/// The forward joins of `R` without the target's default scope, `LEFT` as asked.
+fn join_unscoped_of<R: Relation>(ast: &mut SelectAst, left: bool) {
+    ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+    crate::load::push_forward_joins::<R>(
+        ast,
+        left,
+        true,
+        Some(crate::load::Deleted::Unscoped),
+        None,
+        None,
+    );
+}
+
 /// A join's `ON` with the soft-delete term of the joined model `N` read under `name` (an
 /// explicit-condition join: the condition is the caller's, the filter is the model's).
 pub(crate) fn with_soft_term<N: Model>(on: Node, name: &'static str) -> Node {
@@ -1519,15 +1532,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(
-            &mut self.ast,
-            false,
-            true,
-            Some(crate::load::Deleted::Unscoped),
-            None,
-            None,
-        );
+        join_unscoped_of::<R>(&mut self.ast, false);
         self.rescope()
     }
 
@@ -1541,15 +1546,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
-        crate::load::push_forward_joins::<R>(
-            &mut self.ast,
-            true,
-            true,
-            Some(crate::load::Deleted::Unscoped),
-            None,
-            None,
-        );
+        join_unscoped_of::<R>(&mut self.ast, true);
         self.rescope()
     }
 
@@ -1929,7 +1926,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The values of columns or expressions, one per matching row, without building records
-    /// (Rails `pluck`): `Post::query().pluck(Post::title, db)` is `Vec<String>`, a tuple
+    /// (Rails `pluck`): `Post::query().pluck(Post::title).on(&db)` is `Vec<String>`, a tuple
     /// reads several. The query's order, limit and grouping stay.
     pub async fn pluck<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
     where
@@ -1952,7 +1949,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
     /// into it (Rails `select(:a, :b)`, as a type of its own, D1336):
-    /// `Book::query().select_as::<BookLine>().all(db)`.
+    /// `Book::query().select_as::<BookLine>().all().on(&db)`.
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
@@ -2702,7 +2699,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Any one aggregate over the matching rows (Rails `calculate(:sum, :votes)`):
-    /// `calculate(sum(Post::votes), db)`, `calculate(count(), db)`. The order goes, a limit
+    /// `calculate(sum(Post::votes)).on(&db)`, `calculate(count()).on(&db)`. The order goes, a limit
     /// or offset bounds the single aggregate row as in Rails, and a query that can match no
     /// row sends no statement and is `None`.
     pub async fn calculate<Sc, T, N, I, E>(
@@ -2777,7 +2774,7 @@ impl<M: Writable, S, L> Query<M, S, L> {
     }
 
     /// Delete the rows matching a condition in one statement, without loading them or running
-    /// hooks (Rails `delete_by`): `filter(condition).delete_all(db)`.
+    /// hooks (Rails `delete_by`): `filter(condition).delete_all().on(&db)`.
     pub async fn delete_by<C, I, E>(self, condition: C, db: &E) -> Result<u64>
     where
         C: IntoCond<S, I>,
@@ -2859,7 +2856,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         };
         walk.in_batches()
             .load(!eager)
-            .__in_each(db, async |batch| {
+            .drive(db, async |batch| {
                 if eager {
                     // A joined load reads the batch's rows again, through the batch's relation.
                     let mut relation = Query::<M, S, L> {
@@ -2870,17 +2867,19 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                     };
                     // The batch is handed over in key order, as the walk reads it.
                     default_order::<M>(&mut relation.ast);
-                    return each(relation.__in_all(db).await?).await;
+                    let rows = relation.__in_all(db).await?;
+                    crate::exec::in_caller(each(rows)).await?;
+                    return Ok(true);
                 }
                 let rows = batch.__in_all(db).await?;
                 let values = loads.load_together(&rows, db).await?;
-                each(
-                    rows.into_iter()
-                        .zip(values)
-                        .map(|(m, v)| L::wrap(m, v))
-                        .collect(),
-                )
-                .await
+                let rows = rows
+                    .into_iter()
+                    .zip(values)
+                    .map(|(m, v)| L::wrap(m, v))
+                    .collect();
+                crate::exec::in_caller(each(rows)).await?;
+                Ok(true)
             })
             .await
     }
@@ -3452,18 +3451,6 @@ fn key_bind_of(
         L::BigInt => row.get_i64(index)?.map(Bind::I64),
         L::Text => row.get_string(index)?.map(Bind::Text),
         L::Uuid => row.get_uuid(index)?.map(Bind::Uuid),
-        _ => return key_bind_of_temporal(row, index, logical),
-    })
-}
-
-/// [`key_bind_of`] for the date, decimal and timestamp keys.
-fn key_bind_of_temporal(
-    row: &Row,
-    index: usize,
-    logical: crate::types::LogicalType,
-) -> Result<Option<Bind>> {
-    use crate::types::LogicalType as L;
-    Ok(match logical {
         L::Date => row.get_date(index)?.map(Bind::Date),
         L::Decimal => row.get_decimal(index)?.map(Bind::Decimal),
         L::Timestamp => row.get_timestamp(index)?.map(Bind::Timestamp),
@@ -3883,15 +3870,9 @@ impl<S, M, K> Grouped<S, M, K> {
     /// The query without its grouping (Rails `unscope(:group)`): the rows again, with the
     /// conditions, order and `HAVING` it had.
     #[must_use]
-    pub fn unscope_group(self) -> Query<M, S> {
-        let mut ast = self.ast;
-        ast.group_by.clear();
-        Query {
-            ast,
-            loads: (),
-            create_with: Vec::new(),
-            _marker: PhantomData,
-        }
+    pub fn unscope_group(mut self) -> Query<M, S> {
+        self.ast.group_by.clear();
+        self.records()
     }
 
     /// The grouped query as a query of whole records (Rails `Post.group(:id)`: `SELECT posts.* ..
@@ -4884,14 +4865,6 @@ fn bind_of(value: &crate::types::Value) -> Option<crate::types::Bind> {
         crate::types::Value::F64(v) => Bind::F64(*v),
         crate::types::Value::Text(v) => Bind::Text(v.clone()),
         crate::types::Value::Bytes(v) => Bind::Bytes(v.clone()),
-        _ => return bind_of_other(value),
-    })
-}
-
-/// [`bind_of`] for the time, uuid, decimal and structured values.
-fn bind_of_other(value: &crate::types::Value) -> Option<crate::types::Bind> {
-    use crate::types::Bind;
-    Some(match value {
         crate::types::Value::Timestamp(v) => Bind::Timestamp(*v),
         crate::types::Value::NaiveDateTime(v) => Bind::NaiveDateTime(*v),
         crate::types::Value::Date(v) => Bind::Date(*v),

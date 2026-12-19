@@ -46,6 +46,18 @@ pub struct Auth {
 pub const DEV_SESSION_SECRET: &str =
     "loco-development-session-secret-do-not-use-in-production-0123456789";
 
+/// Whether `config` leaves `auth.session.secret` unset, empty or at
+/// [`DEV_SESSION_SECRET`].
+#[must_use]
+pub fn uses_default_session_secret(config: &super::Config) -> bool {
+    config
+        .auth
+        .as_ref()
+        .and_then(|a| a.session.as_ref())
+        .and_then(|s| s.secret.as_deref())
+        .is_none_or(|s| s.is_empty() || s == DEV_SESSION_SECRET)
+}
+
 /// Signed cookies and the cookie session, Rails' `secret_key_base` plus its
 /// cookie store.
 ///

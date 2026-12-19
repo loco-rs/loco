@@ -115,20 +115,21 @@ impl Post {
 
     /// The post `id`, when `user` wrote it (404 / 403 otherwise).
     pub async fn find_owned(id: i64, user: &User, db: &Db) -> Result<Post> {
-        let post = Self::find(Id::new(id), db).await?;
+        let post = Self::find(Id::new(id)).on(db).await?;
         post.ensure_author(user)?;
         Ok(post)
     }
 
     pub async fn find_by_slug(slug: &str, db: &Db) -> orm::Result<Option<Post>> {
-        Self::find_by(Self::slug.eq(slug), db).await
+        Self::find_by(Self::slug.eq(slug)).on(db).await
     }
 
     pub async fn find_listed(id: Id<Post>, db: &Db) -> orm::Result<Listed> {
         Self::filter(Self::id.eq(id))
             .includes(Self::author)
             .includes(Self::tags)
-            .first(db)
+            .first()
+            .on(db)
             .await
             .required()
     }
@@ -154,7 +155,8 @@ impl Post {
                     .order(Comment::id)
                     .includes(Comment::author),
             )
-            .first(db)
+            .first()
+            .on(db)
             .await
     }
 
@@ -168,7 +170,7 @@ impl Post {
         };
         let mut slug = base.clone();
         let mut n = 1;
-        while Self::find_by(Self::slug.eq(&slug), db).await?.is_some() {
+        while Self::find_by(Self::slug.eq(&slug)).on(db).await?.is_some() {
             n += 1;
             slug = format!("{base}-{n}");
         }
@@ -185,10 +187,11 @@ impl Post {
                     .set(Post::title, &params.title)
                     .set(Post::slug, slug)
                     .set(Post::body, &params.body)
-                    .create(tx)
+                    .create()
+                    .on(tx)
                     .await?;
                 let tags = Tag::find_or_create_all(&params.tags, tx).await?;
-                post.assoc(Post::tags).replace(&tags, tx).await?;
+                post.assoc(Post::tags).replace(&tags).on(tx).await?;
                 Ok(post)
             })
             .await;
@@ -203,11 +206,12 @@ impl Post {
                     .change()
                     .set_some(Post::title, params.title.as_deref())
                     .set_some(Post::body, params.body.as_deref())
-                    .update(tx)
+                    .update()
+                    .on(tx)
                     .await?;
                 if let Some(names) = &params.tags {
                     let tags = Tag::find_or_create_all(names, tx).await?;
-                    post.assoc(Post::tags).replace(&tags, tx).await?;
+                    post.assoc(Post::tags).replace(&tags).on(tx).await?;
                 }
                 Ok(post)
             })
@@ -220,7 +224,8 @@ impl Post {
         self.change()
             .set(Post::status, PostStatus::Published)
             .set(Post::published_at, Some(db.now()))
-            .update(db)
+            .update()
+            .on(db)
             .await
     }
 
@@ -235,7 +240,8 @@ impl Post {
         let minutes = i32::try_from(words.div_ceil(200).max(1)).unwrap_or(i32::MAX);
         self.change()
             .set(Post::reading_minutes, Some(minutes))
-            .update(db)
+            .update()
+            .on(db)
             .await
     }
 
@@ -243,7 +249,8 @@ impl Post {
     pub async fn prune_drafts(days: i64, db: &Db) -> orm::Result<u64> {
         let cutoff = db.now() - chrono::Duration::days(days);
         Self::filter(Self::status.eq(PostStatus::Draft) & Self::updated_at.lt(cutoff))
-            .delete_all(db)
+            .delete_all()
+            .on(db)
             .await
     }
 
@@ -270,7 +277,8 @@ impl Post {
             .order(Self::id.desc())
             .includes(Self::author)
             .includes(Self::tags)
-            .paginate(page, page_size, db)
+            .paginate(page, page_size)
+            .on(db)
             .await
     }
 }

@@ -15,6 +15,9 @@ use sqlx::{Connection, Row, SqliteConnection};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// One `PRAGMA table_xinfo` row: (name, type, notnull, default, pk, hidden).
+type XInfoRow = (String, String, i64, Option<String>, i64, i64);
+
 static TEXT_PK: AtomicBool = AtomicBool::new(false);
 
 /// `vary_synth`, and a table whose single primary key is text (uuid) is cloned too, the new key
@@ -102,7 +105,7 @@ async fn synth_table(
         return Ok(());
     }
     // (name, type, notnull, default, pk, hidden)
-    let cols: Vec<(String, String, i64, Option<String>, i64, i64)> =
+    let cols: Vec<XInfoRow> =
         sqlx::query(sqlx::AssertSqlSafe(format!("PRAGMA table_xinfo({})", q(t))))
             .fetch_all(&mut *c)
             .await?
@@ -127,7 +130,7 @@ async fn synth_table(
     .iter()
     .map(|r| r.get::<String, _>(3))
     .collect();
-    let need: Vec<&(String, String, i64, Option<String>, i64, i64)> = cols
+    let need: Vec<&XInfoRow> = cols
         .iter()
         .filter(|c| {
             c.5 == 0

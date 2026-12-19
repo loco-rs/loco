@@ -168,13 +168,14 @@ async fn ag06(_db: &Db) -> Value {
 
 /// AG07: per-group averages, minima, maxima and sums.
 async fn ag07(_db: &Db) -> Value {
-    let rows: Vec<(
+    type GroupStats = (
         String,
         Option<f64>,
         Option<Decimal>,
         Option<Date>,
         Option<i64>,
-    )> = Entry::query()
+    );
+    let rows: Vec<GroupStats> = Entry::query()
         .group(Entry::grp)
         .select((
             Entry::grp,

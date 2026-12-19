@@ -35,7 +35,7 @@ async fn counts(_db: &Db) -> Vec<Value> {
         .await
         .unwrap();
     rows.into_iter()
-        .map(|(id, n)| json!([i64::from(*id.get()), n]))
+        .map(|(id, n)| json!([*id.get(), n]))
         .collect()
 }
 

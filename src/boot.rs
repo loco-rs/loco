@@ -397,7 +397,7 @@ pub async fn create_context<H: Hooks>(
     db.set_default();
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
-    db::install_message_verifiers(&config)?;
+    db::install_message_verifiers(&config, environment)?;
 
     #[cfg(feature = "mailer")]
     let mailer = if let Some(cfg) = config.mailer.as_ref() {
@@ -483,6 +483,8 @@ pub async fn create_app<H: Hooks>(
         &app_context.config.database,
     ))
     .await?;
+    #[cfg(loco_db)]
+    Box::pin(cache::converge(&app_context)).await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
         Box::pin(bgworker::converge(queue, config)).await?;
@@ -607,8 +609,7 @@ async fn setup_routes_scoped<H: Hooks>(
 async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
-            #[cfg(loco_db)]
-            queue.scope_jobs_to(&app_context.db);
+            queue.scope_jobs_to(app_context);
             #[cfg(feature = "mailer")]
             queue.register(MailerWorker::build(app_context)).await?;
             #[cfg(feature = "notifications")]
@@ -917,5 +918,28 @@ mod create_app_future {
             crate::tests_cfg::config::test_config(),
         );
         assert!(std::mem::size_of_val(&future) < 16 * 1024);
+    }
+
+    /// The database cache's table is there once the app has booted, before
+    /// any request: no first use can then create it inside an app's
+    /// transaction block.
+    #[tokio::test]
+    async fn creates_the_database_cache_table() {
+        let (database, _tree) = crate::tests_cfg::config::get_sqlite_test_config("boot_cache");
+        let mut config = crate::tests_cfg::config::test_config();
+        config.database = database;
+        config.cache = crate::config::CacheConfig::Database(Default::default());
+        let boot = super::create_app::<crate::tests_cfg::db::AppHook>(
+            super::StartMode::ServerOnly,
+            &crate::environment::Environment::Test,
+            config,
+        )
+        .await
+        .unwrap();
+        loco_orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM loco_cache")
+            .one()
+            .on(&boot.app_context.db)
+            .await
+            .unwrap();
     }
 }

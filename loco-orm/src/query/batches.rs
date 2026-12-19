@@ -133,7 +133,7 @@ pub trait Cursor<M: Keyed>: Sized {
 
 /// The value a loaded row holds in column `name` (`None` for NULL or a column the row lacks).
 fn row_value<M: Keyed, T: SqlType>(row: &M, name: &str) -> Option<T> {
-    let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+    let at = crate::model::column_index(M::COLUMNS, name)?;
     T::from_bind(&row.__bind_at(at)?)
 }
 
@@ -541,7 +541,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     }
 
     /// Visit every batch; `each` answers whether to go on. Answers how many batches ran.
-    async fn drive<E: Executor>(
+    pub(crate) async fn drive<E: Executor>(
         self,
         db: &E,
         mut each: impl AsyncFnMut(Batch<M>) -> Result<bool>,
@@ -658,7 +658,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         mut each: impl AsyncFnMut(Batch<M>) -> Result<()>,
     ) -> Result<u64> {
         self.drive(db, async |batch| {
-            each(batch).await?;
+            crate::exec::in_caller(each(batch)).await?;
             Ok(true)
         })
         .await
@@ -705,7 +705,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         self.load(true)
             .drive(db, async |batch| {
                 for row in batch.rows.unwrap_or_default() {
-                    each(row).await?;
+                    crate::exec::in_caller(each(row)).await?;
                     n += 1;
                 }
                 Ok(true)
@@ -870,6 +870,11 @@ where
             a.key().cmp(&b.key())
         }
     });
+    slices(rows, of)
+}
+
+/// `rows` cut into slices of `of` (at least one row each).
+fn slices<M>(rows: Vec<M>, of: u64) -> Vec<Vec<M>> {
     let of = usize::try_from(of.max(1)).unwrap_or(usize::MAX);
     let mut out = Vec::new();
     let mut it = rows.into_iter().peekable();
@@ -942,13 +947,7 @@ pub fn loaded_batches_by<M: Keyed>(
             && finish.is_none_or(|f| walk(&key, f) != Ordering::Greater)
     });
     rows.sort_by(|a, b| walk(&a.key(), &b.key()));
-    let of = usize::try_from(of.max(1)).unwrap_or(usize::MAX);
-    let mut out = Vec::new();
-    let mut it = rows.into_iter().peekable();
-    while it.peek().is_some() {
-        out.push(it.by_ref().take(of).collect());
-    }
-    out
+    slices(rows, of)
 }
 
 /// A walk over rows already in memory (Rails `loaded_relation.in_batches`): no executor is

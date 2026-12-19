@@ -126,7 +126,7 @@ async fn c03(db: &Db) -> Value {
     // `post.author = ann`: the key is ann's, no statement.
     let ann = Author::find(1).await.unwrap();
     take();
-    let replaced = (json!([ann.name.clone(), i64::from(*ann.id.get())]), take());
+    let replaced = (json!([ann.name.clone(), *ann.id.get()]), take());
     json!({"first": [first.0, first.1], "again": [again.0, again.1],
            "after_fk_change": [moved.0, moved.1], "replaced": [replaced.0, replaced.1]})
 }

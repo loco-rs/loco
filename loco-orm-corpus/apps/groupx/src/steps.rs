@@ -85,14 +85,15 @@ async fn gx02(_db: &Db) -> Value {
 
 /// GX03: aggregates grouped by two columns.
 async fn gx03(_db: &Db) -> Value {
-    let rows: Vec<(
+    type GenreYear = (
         String,
         Option<i32>,
         Option<i64>,
         Option<f64>,
         Option<Decimal>,
         Option<Decimal>,
-    )> = Book::query()
+    );
+    let rows: Vec<GenreYear> = Book::query()
         .group((Book::genre, Book::year))
         .select((
             Book::genre,

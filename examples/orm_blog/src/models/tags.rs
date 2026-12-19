@@ -17,7 +17,7 @@ pub struct Tag {
 
 impl Tag {
     pub async fn find_by_slug(slug: &str, db: &Db) -> orm::Result<Option<Tag>> {
-        Self::find_by(Self::slug.eq(slug), db).await
+        Self::find_by(Self::slug.eq(slug)).on(db).await
     }
 
     /// The tags named `names`, created when missing. Joins the caller's transaction.
@@ -34,14 +34,15 @@ impl Tag {
             }
         }
         let slugs: Vec<String> = wanted.iter().map(|(_, s)| s.clone()).collect();
-        let mut tags: Vec<Tag> = Self::filter(Self::slug.in_list(slugs)).all(tx).await?;
+        let mut tags: Vec<Tag> = Self::filter(Self::slug.in_list(slugs)).all().on(tx).await?;
         for (name, slug) in wanted {
             if !tags.iter().any(|t| t.slug == slug) {
                 tags.push(
                     Tag::new()
                         .set(Tag::name, name)
                         .set(Tag::slug, slug)
-                        .create(tx)
+                        .create()
+                        .on(tx)
                         .await?,
                 );
             }

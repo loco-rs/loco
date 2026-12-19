@@ -167,7 +167,6 @@ async fn t04(db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let inner = with_tenant(2, async { json!([tenant(), emails(db).await]) }).await;
     let after = json!([tenant(), emails(db).await.len()]);
-    let _ = std::panic::AssertUnwindSafe(with_tenant(2, async { panic!("boom") }));
     let raised =
         futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(with_tenant(2, async {
             panic!("boom")

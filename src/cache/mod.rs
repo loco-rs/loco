@@ -144,6 +144,22 @@ pub(crate) async fn create_cache_provider_with_clock(
     create_cache_provider(config).await
 }
 
+/// Creates the database cache's table at boot, after the database has
+/// converged (a `dangerously_recreate` reset drops every table), where no
+/// transaction block can be open. The driver still creates it on first use if
+/// it goes missing later. A no-op for the other cache kinds.
+///
+/// # Errors
+///
+/// When the table cannot be created.
+#[cfg(loco_db)]
+pub(crate) async fn converge(ctx: &crate::app::AppContext) -> crate::Result<()> {
+    if matches!(ctx.config.cache, config::CacheConfig::Database(_)) {
+        ctx.cache.ping().await?;
+    }
+    Ok(())
+}
+
 /// Where [`Cache::lock`] keeps a lock, so that it never collides with a
 /// cached value of the same name.
 fn lock_key(key: &str) -> String {

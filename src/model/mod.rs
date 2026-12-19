@@ -53,6 +53,17 @@ impl From<loco_orm::Error> for ModelError {
     }
 }
 
+/// A `db.transaction_with(..)` block can return `ModelResult`: the ORM error inside is what
+/// `TxOptions::retry` looks at.
+impl loco_orm::AsDbError for ModelError {
+    fn as_db_error(&self) -> Option<&loco_orm::Error> {
+        match self {
+            Self::Orm(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
 #[allow(clippy::module_name_repetitions)]
 pub type ModelResult<T, E = ModelError> = std::result::Result<T, E>;
 

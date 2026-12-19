@@ -29,6 +29,8 @@ const MISC_TITLES: [&str; 2] = ["misc post by bob", "misc post by mary"];
 #[has_many(taggings: PostTagging, through = posts, source = taggings)]
 #[has_many(tags: Tag, through = posts, source = tags)]
 #[has_many(tagging_tags: Tag, through = taggings, source = tag)]
+#[has_many(scoped_tags: Tag, through = posts, source = scoped_tags)]
+#[has_many(scoped_tagging_tags: Tag, through = taggings, source = scoped_tag)]
 #[has_many(distinct_tags: Tag, through = posts, source = tags, scope = |q| q.distinct().order(Tag::name))]
 #[has_many(subscriptions: Subscription, through = books, source = subscriptions)]
 #[has_many(subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.order(Subscriber::nick))]
@@ -59,6 +61,7 @@ crate::ser_model!(Author);
 #[has_many(special_comments: Comment, foreign_key = post_id, scope = |q| q.filter(Comment::type_.eq("SpecialComment")))]
 #[has_many(taggings: PostTagging, as = taggable)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
+#[has_many(scoped_tags: Tag, through = taggings, source = scoped_tag)]
 #[has_many(first_taggings: PostTagging, as = taggable, scope = |q| q.filter(PostTagging::comment.eq("first")))]
 #[has_many(first_blue_tags: Tag, through = first_taggings, source = tag, scope = |q| q.filter(Tag::name.eq("Blue")))]
 #[has_many(first_blue_tags_2: Tag, through = taggings, source = blue_tag, scope_on = |q: Query<PostTagging>| q.filter(PostTagging::comment.eq("first")))]
@@ -89,8 +92,14 @@ crate::ser_model!(Post);
 
 /// `Tagging` (`tagging.rb`) seen from a `Post`: `belongs_to :taggable, polymorphic: true` closed
 /// over `Post`, and `belongs_to :blue_tag, -> { where tags: { name: "Blue" } }`.
+///
+/// Rails declares `belongs_to :tag, -> { includes(:tagging) }`; two of the nested-through tests
+/// clear that scope halfway through. `scoped_tag` is the association as declared and `tag` the
+/// one with its scope cleared (the `scoped_*` relations of `Author` and `Post` go through
+/// `scoped_tag`).
 #[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
+#[belongs_to(scoped_tag: Tag, foreign_key = tag_id, scope = |q| q.includes(Tag::tagging))]
 #[belongs_to(blue_tag: Tag, foreign_key = tag_id, scope = |q| q.filter(Tag::name.eq("Blue")))]
 pub struct PostTagging {
     pub id: Id<PostTagging>,

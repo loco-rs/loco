@@ -55,7 +55,8 @@ pub struct User {
 #[async_trait]
 impl Authenticable for User {
     async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::api_key.eq(api_key), db)
+        Ok(Self::find_by(Self::api_key.eq(api_key))
+            .on(db)
             .await
             .required()?)
     }
@@ -67,12 +68,12 @@ impl Authenticable for User {
 
 impl User {
     pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<User>> {
-        Self::find_by(Self::email.eq(email), db).await
+        Self::find_by(Self::email.eq(email)).on(db).await
     }
 
     pub async fn find_by_pid(pid: &str, db: &Db) -> ModelResult<User> {
         let pid = Uuid::parse_str(pid).map_err(|_| ModelError::EntityNotFound)?;
-        Ok(Self::find_by(Self::pid.eq(pid), db).await.required()?)
+        Ok(Self::find_by(Self::pid.eq(pid)).on(db).await.required()?)
     }
 
     /// Hashes the password and generates the `pid` and the `api_key`.
@@ -82,7 +83,8 @@ impl User {
             .set(User::email, &params.email)
             .set(User::password, password)
             .set(User::name, &params.name)
-            .create(db)
+            .create()
+            .on(db)
             .await?)
     }
 
@@ -114,12 +116,14 @@ impl User {
             .related(User::posts)
             .group(Post::status)
             .select((Post::status, count()))
-            .all(db)
+            .all()
+            .on(db)
             .await?;
         let comments: Option<i64> = self
             .related(User::posts)
             .select(sum(Post::comments_count))
-            .one(db)
+            .one()
+            .on(db)
             .await?;
         let of = |wanted: PostStatus| {
             per_status
