@@ -204,7 +204,7 @@ fn datetime(text: &str) -> Option<NaiveDateTime> {
 fn record_of<M: Model>(pairs: &[(String, Cell)]) -> Result<M> {
     let failure: std::cell::RefCell<Option<Error>> = std::cell::RefCell::new(None);
     let record = M::__from_named(&|name| {
-        let column = M::COLUMNS.iter().find(|c| c.name == name)?;
+        let column = crate::model::column_info(M::COLUMNS, name)?;
         let cell = pairs
             .iter()
             .find(|(n, _)| n == name)

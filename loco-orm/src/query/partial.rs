@@ -79,10 +79,7 @@ impl<M: Model> Partial<M> {
 
     fn inspect_lines(&self, only: Option<&[&'static str]>) -> Vec<(&'static str, String)> {
         let shown = |(name, bind): &(&'static str, Option<Bind>)| {
-            let field = M::COLUMNS
-                .iter()
-                .find(|c| c.name == *name)
-                .map_or(*name, |c| c.field);
+            let field = crate::model::column_info(M::COLUMNS, name).map_or(*name, |c| c.field);
             let text = bind.as_ref().map_or_else(
                 || "nil".to_owned(),
                 |b| crate::inspect::attribute::<M>(field, b),

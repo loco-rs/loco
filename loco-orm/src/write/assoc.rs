@@ -349,10 +349,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
 ) -> Result<()> {
     let (table, from, to) = (hop.to_table, hop.source_cols(), hop.to_cols());
     let value = |row: &M, column: &str| {
-        M::COLUMNS
-            .iter()
-            .position(|c| c.name == column)
-            .and_then(|at| row.__bind_at(at))
+        crate::model::column_index(M::COLUMNS, column).and_then(|at| row.__bind_at(at))
     };
     let mut sets = Vec::new();
     let mut filter: Option<Node> = None;
@@ -415,10 +412,7 @@ pub(crate) fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
 
 pub(super) fn null_bind<M: Model>(column: &'static str) -> Bind {
     Bind::Null(
-        M::COLUMNS
-            .iter()
-            .find(|c| c.name == column)
-            .map_or(LogicalType::BigInt, |c| c.logical),
+        crate::model::column_info(M::COLUMNS, column).map_or(LogicalType::BigInt, |c| c.logical),
     )
 }
 
