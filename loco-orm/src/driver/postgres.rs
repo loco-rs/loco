@@ -623,10 +623,12 @@ pub(super) fn get_array_nullable(
 /// Binary-format fast path (P-APPS-1): the column's type OID and, when the value is not NULL,
 /// its bytes. `None` means "take the general path" (text format, or an unreadable column), which
 /// keeps sqlx's type-compatibility checks and error messages for everything unusual.
+#[inline]
 fn binary_cell(row: &PgRow, index: usize) -> Option<(u32, Option<&[u8]>)> {
     binary_value(&row.try_get_raw(index).ok()?)
 }
 
+#[inline]
 fn binary_value<'r>(raw: &sqlx::postgres::PgValueRef<'r>) -> Option<(u32, Option<&'r [u8]>)> {
     use sqlx::ValueRef as _;
     if raw.format() != sqlx::postgres::PgValueFormat::Binary {
