@@ -567,6 +567,19 @@ async fn calculations__test_should_return_float_average_if_db_returns_such() {
         .on(&tx)
         .await;
     check("L112", &avg);
+    // `NumericData.create!(temperature: "Infinity")`: the average of an infinite value is infinite.
+    NumericData::new()
+        .set(NumericData::temperature, f64::INFINITY)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let infinite = NumericData::query()
+        .select(loco_orm::sql::avg(NumericData::temperature))
+        .one()
+        .on(&tx)
+        .await;
+    check("L119", &infinite);
 }
 
 #[tokio::test]
@@ -1088,6 +1101,37 @@ async fn calculations__test_minimum_and_maximum_on_time_attributes() {
         .on(&tx)
         .await;
     check("L1598", &grouped_max.map(grouped::map));
+    // `Author.joins(:topics).maximum(column)` / `.minimum(column)`, once per spelling of the column
+    // (`"topics.written_on"`, `written_on`): the topics that have an author, read as a subquery.
+    // The `group(:id)` forms (L1622, L1627) need the joined author id and are not ported here.
+    let with_author = || {
+        Topic::query().filter(
+            Topic::author_name.in_query(
+                loco_orm_conformance::models::Author::query()
+                    .select(loco_orm_conformance::models::Author::name),
+            ),
+        )
+    };
+    for key in ["L1609", "L1609#1"] {
+        check(
+            key,
+            &with_author()
+                .select(max(Topic::written_on))
+                .one()
+                .on(&tx)
+                .await,
+        );
+    }
+    for key in ["L1613", "L1613#1"] {
+        check(
+            key,
+            &with_author()
+                .select(min(Topic::written_on))
+                .one()
+                .on(&tx)
+                .await,
+        );
+    }
 }
 
 // ---- Q5: association-backed rows (joins over `ar::assoc`) -----------------------------
