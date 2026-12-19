@@ -74,6 +74,32 @@ impl MultiDb {
     }
 }
 
+/// Rails' `ActiveRecord.message_verifiers`, derived from `secret_key_base` at boot: install the
+/// process-wide verifiers that signed ids and `generate_token_for` sign with, keyed off
+/// `auth.session.secret`, so token code needs no database in scope. Returns whether it did.
+///
+/// With the secret unset, empty or left at the development default, in any environment, it
+/// installs nothing: signing then answers a configuration error naming `auth.session.secret`,
+/// rather than minting tokens anyone could forge.
+///
+/// # Errors
+///
+/// When the verifiers cannot be built from the secret.
+pub(crate) fn install_message_verifiers(config: &config::Config) -> Result<bool> {
+    let secret = config
+        .auth
+        .as_ref()
+        .and_then(|auth| auth.session.as_ref())
+        .and_then(|session| session.secret.as_deref())
+        .filter(|secret| !secret.is_empty() && *secret != config::DEV_SESSION_SECRET);
+    let Some(secret) = secret else {
+        tracing::warn!("auth.session.secret is not set; signed ids and generated tokens are off");
+        return Ok(false);
+    };
+    loco_orm::MessageVerifiers::new(secret)?.install();
+    Ok(true)
+}
+
 /// Open the pool described by `config`, with the app's clock.
 ///
 /// Applies `min/max_connections`, `acquire_timeout` (falling back to `connect_timeout`),
@@ -304,7 +330,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 
     if config.dangerously_truncate {
         tracing::info!("truncating tables");
-        H::truncate(ctx).await?;
+        ctx.db_scope(|| H::truncate(ctx)).await?;
     }
     Ok(())
 }
@@ -478,5 +504,33 @@ mod progress_tests {
         assert_progress_line(&redo[0], 20_240_101_000_001, "create_posts", "reverted");
         assert_progress_line(&redo[1], 20_240_101_000_001, "create_posts", "migrated");
         db.close().await;
+    }
+}
+
+#[cfg(test)]
+mod verifier_tests {
+    use crate::config::{Auth, SessionConfig, DEV_SESSION_SECRET};
+
+    fn with_secret(secret: Option<&str>) -> crate::config::Config {
+        let mut config = crate::tests_cfg::config::test_config();
+        config.auth = Some(Auth {
+            session: Some(SessionConfig {
+                secret: secret.map(str::to_owned),
+                ..SessionConfig::default()
+            }),
+            ..Auth::default()
+        });
+        config
+    }
+
+    #[test]
+    fn no_secret_installs_no_verifiers() {
+        let mut bare = crate::tests_cfg::config::test_config();
+        bare.auth = None;
+        assert!(!super::install_message_verifiers(&bare).unwrap());
+        for secret in [None, Some(""), Some(DEV_SESSION_SECRET)] {
+            assert!(!super::install_message_verifiers(&with_secret(secret)).unwrap());
+        }
+        assert!(super::install_message_verifiers(&with_secret(Some("an app secret"))).unwrap());
     }
 }
