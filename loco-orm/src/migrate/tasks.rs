@@ -430,20 +430,13 @@ impl AdapterTask for BuiltinTask {
 /// `(\d)(_?\d)*`, optionally followed by `_name.rb`.
 fn valid_version_format(text: &str) -> bool {
     let stem = match text.strip_suffix(".rb") {
-        Some(without) => {
-            // `001_name.rb`: a name after the number.
-            let mut at = None;
-            for (i, c) in without.char_indices() {
-                if c == '_' && without[i + 1..].starts_with(|n: char| n.is_ascii_alphabetic()) {
-                    at = Some(i);
-                    break;
-                }
-            }
-            match at {
-                Some(i) => &without[..i],
-                None => return false,
-            }
-        }
+        // `001_name.rb`: a name after the number.
+        Some(without) => match without.char_indices().find(|&(i, c)| {
+            c == '_' && without[i + 1..].starts_with(|n: char| n.is_ascii_alphabetic())
+        }) {
+            Some((i, _)) => &without[..i],
+            None => return false,
+        },
         None => text,
     };
     let mut prev_underscore = true;
@@ -795,9 +788,8 @@ impl DatabaseTasks {
     /// Rails `clear_schema_cache`: delete the dumped file; a file that is not there is fine.
     pub fn clear_schema_cache(path: &Path) -> Result<()> {
         match std::fs::remove_file(path) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(super::files::io(path, &e)),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(super::files::io(path, &e)),
+            _ => Ok(()),
         }
     }
 
@@ -1335,12 +1327,9 @@ fn normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for c in path.components() {
         match c {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !out.pop() {
-                    out.push("..");
-                }
-            }
+            // `pop` runs in the guard: a `..` with nothing to pop is kept.
+            Component::ParentDir if !out.pop() => out.push(".."),
+            Component::CurDir | Component::ParentDir => {}
             other => out.push(other.as_os_str()),
         }
     }
