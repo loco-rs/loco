@@ -3369,7 +3369,11 @@ pub fn inverse_of<R: Reflected>(relation: R) -> Option<RelationInfo> {
 
 /// Compile-time check behind `inverse_of = other`: `I` goes from the target back to the source.
 #[doc(hidden)]
-pub const fn check_inverse<R, I>()
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
+)]
+pub fn check_inverse<R, I>()
 where
     R: Relation,
     I: Relation<Source = R::Target, Target = R::Source>,
@@ -6266,7 +6270,11 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
 /// Compile-time check that a `through` relation declared to reach `D` does:
 /// `through` reaches the model `source` starts from, and `source` reaches `D`.
 #[doc(hidden)]
-pub const fn check_through<D, A, B>(_through: A, _source: B)
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
+)]
+pub fn check_through<D, A, B>(_through: A, _source: B)
 where
     A: Relation,
     B: Relation<Source = A::Target, Target = D>,
@@ -6275,7 +6283,11 @@ where
 
 /// As [`check_through`], with a polymorphic `source`.
 #[doc(hidden)]
-pub const fn check_through_morph<D: Keyed, A, P>(_through: A, _source: P)
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
+)]
+pub fn check_through_morph<D: Keyed, A, P>(_through: A, _source: P)
 where
     A: Relation<Target = P::Model>,
     P: MorphTo<D>,
