@@ -30,11 +30,12 @@ async fn create_draft_slugs_and_tags() {
     );
     assert_eq!(one.status, PostStatus::Draft);
     assert!(one.published_at.is_none());
-    assert_eq!(Tag::query().count(db).await.unwrap(), 2);
+    assert_eq!(Tag::query().count().on(db).await.unwrap(), 2);
     let tags = one
         .related(Post::tags)
         .order(Tag::name)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(
@@ -55,7 +56,8 @@ async fn create_draft_rolls_back_as_a_whole() {
     Tag::new()
         .set(Tag::name, "Go")
         .set(Tag::slug, "golang")
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let res = Post::create_draft(
@@ -76,11 +78,11 @@ async fn create_draft_rolls_back_as_a_whole() {
         "{res:?}"
     );
     assert_eq!(
-        Post::query().count(db).await.unwrap(),
+        Post::query().count().on(db).await.unwrap(),
         0,
         "the post insert was rolled back"
     );
-    assert_eq!(Tag::query().count(db).await.unwrap(), 1);
+    assert_eq!(Tag::query().count().on(db).await.unwrap(), 1);
 }
 
 #[tokio::test]
@@ -104,7 +106,7 @@ async fn update_with_changes_only_what_is_given() {
         (post.title.as_str(), post.body.as_str()),
         ("Original", "new body")
     );
-    assert_eq!(post.related(Post::tags).count(db).await.unwrap(), 2);
+    assert_eq!(post.related(Post::tags).count().on(db).await.unwrap(), 2);
     let post = post
         .update_with(
             &UpdateParams {
@@ -115,9 +117,9 @@ async fn update_with_changes_only_what_is_given() {
         )
         .await
         .unwrap();
-    assert_eq!(post.related(Post::tags).count(db).await.unwrap(), 0);
+    assert_eq!(post.related(Post::tags).count().on(db).await.unwrap(), 0);
     // The tags themselves stay.
-    assert_eq!(Tag::query().count(db).await.unwrap(), 2);
+    assert_eq!(Tag::query().count().on(db).await.unwrap(), 2);
 }
 
 #[tokio::test]
@@ -198,15 +200,20 @@ async fn deleting_a_post_deletes_its_comments_and_join_rows() {
     Comment::add(&post, &bob, "bye", &boot.app_context.db)
         .await
         .unwrap();
-    post.destroy(db).await.unwrap();
-    assert_eq!(Comment::query().count(db).await.unwrap(), 0);
-    assert_eq!(Post::query().count(db).await.unwrap(), 0);
+    post.destroy().on(db).await.unwrap();
+    assert_eq!(Comment::query().count().on(db).await.unwrap(), 0);
+    assert_eq!(Post::query().count().on(db).await.unwrap(), 0);
     let joins = loco_rs::orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM posts_tags")
-        .one(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(joins.0, 0, "the join rows went with the post");
-    assert_eq!(Tag::query().count(db).await.unwrap(), 1, "the tag stays");
+    assert_eq!(
+        Tag::query().count().on(db).await.unwrap(),
+        1,
+        "the tag stays"
+    );
 }
 
 #[tokio::test]
@@ -227,7 +234,7 @@ async fn published_at_follows_the_clock() {
         "{at} vs {expected}"
     );
     ctx.clock.travel(chrono::Duration::hours(1));
-    let again = post.touch(&ctx.db).await.unwrap();
+    let again = post.touch().on(&ctx.db).await.unwrap();
     assert_eq!((again.updated_at - at).num_minutes(), 60);
     ctx.clock.travel_back();
 }
@@ -246,7 +253,8 @@ async fn prune_drafts_deletes_only_old_drafts() {
     assert_eq!(Post::prune_drafts(30, &ctx.db).await.unwrap(), 1);
     let titles: Vec<String> = Post::query()
         .order(Post::id)
-        .all(&ctx.db)
+        .all()
+        .on(&ctx.db)
         .await
         .unwrap()
         .into_iter()
@@ -266,7 +274,8 @@ async fn reading_time_rounds_up() {
     let long = post
         .change()
         .set(Post::body, "word ".repeat(450))
-        .update(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(

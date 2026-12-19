@@ -87,7 +87,8 @@ async fn remove(
 ) -> Result<Response> {
     Post::find_owned(id, &auth.user, &ctx.db)
         .await?
-        .destroy(&ctx.db)
+        .destroy()
+        .on(&ctx.db)
         .await?;
     format::empty()
 }
