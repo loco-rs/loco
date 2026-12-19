@@ -44,10 +44,10 @@ fn outcome<T>(r: &Result<T>) -> Value {
     }
 }
 
-async fn task_titles(db: &Db) -> Vec<String> {
+async fn task_titles(_db: &Db) -> Vec<String> {
     Task::query()
         .order(Task::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -56,12 +56,8 @@ async fn task_titles(db: &Db) -> Vec<String> {
 }
 
 /// A task without the log noise.
-async fn make_task(db: &Db, title: &str) -> Task {
-    let t = Task::new()
-        .set(Task::title, title)
-        .create(db)
-        .await
-        .unwrap();
+async fn make_task(_db: &Db, title: &str) -> Task {
+    let t = Task::new().set(Task::title, title).create().await.unwrap();
     take_log();
     t
 }
@@ -71,7 +67,7 @@ async fn x01(db: &Db) -> Value {
     take_log();
     let r = Task::new()
         .set(Task::title, "halt:around_save_1")
-        .create(db)
+        .create()
         .await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
@@ -81,7 +77,7 @@ async fn x02(db: &Db) -> Value {
     take_log();
     let r = Task::new()
         .set(Task::title, "halt:around_save_2")
-        .create(db)
+        .create()
         .await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
@@ -91,7 +87,7 @@ async fn x03(db: &Db) -> Value {
     take_log();
     let r = Task::new()
         .set(Task::title, "halt:around_create")
-        .create(db)
+        .create()
         .await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
@@ -102,7 +98,7 @@ async fn x04(db: &Db) -> Value {
     let r = t
         .change()
         .set(Task::title, "halt:around_update")
-        .update(db)
+        .update()
         .await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
@@ -110,14 +106,14 @@ async fn x04(db: &Db) -> Value {
 /// X05 `around_destroy` that does not yield: `before_destroy` ran, the row stays, `RecordNotDestroyed`.
 async fn x05(db: &Db) -> Value {
     let t = make_task(db, "halt:around_destroy").await;
-    let r = t.destroy(db).await;
+    let r = t.destroy().await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
 
-async fn stamps(db: &Db) -> Value {
-    let publisher = Publisher::find(1, db).await.unwrap();
-    let authors = Author::query().order(Author::id).all(db).await.unwrap();
-    let books = Book::query().order(Book::id).all(db).await.unwrap();
+async fn stamps(_db: &Db) -> Value {
+    let publisher = Publisher::find(1).await.unwrap();
+    let authors = Author::query().order(Author::id).all().await.unwrap();
+    let books = Book::query().order(Book::id).all().await.unwrap();
     json!({
         "publisher": publisher.updated_at.to_string(),
         "authors": authors.iter().map(|a| a.updated_at.to_string()).collect::<Vec<_>>(),
@@ -128,9 +124,9 @@ async fn stamps(db: &Db) -> Value {
 /// X06 `touch` on the seeded book: `after_touch` of the book, the author and the publisher, and each `updated_at`.
 async fn x06(db: &Db) -> Value {
     take_log();
-    let book = Book::find(1, db).await.unwrap();
+    let book = Book::find(1).await.unwrap();
     take_log();
-    book.touch(db).await.unwrap();
+    book.touch().await.unwrap();
     json!({"log": take_log(), "stamps": stamps(db).await})
 }
 
@@ -140,7 +136,7 @@ async fn x07(db: &Db) -> Value {
     let book = Book::new()
         .set(Book::author_id, Id::from(1))
         .set(Book::title, "second")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let created = take_log();
@@ -148,7 +144,7 @@ async fn x07(db: &Db) -> Value {
         .clone()
         .change()
         .set(Book::title, "second b")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let updated = take_log();
@@ -156,11 +152,11 @@ async fn x07(db: &Db) -> Value {
         .clone()
         .change()
         .set(Book::title, "second b")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let unchanged = take_log();
-    changed.destroy(db).await.unwrap();
+    changed.destroy().await.unwrap();
     let destroyed = take_log();
     json!({"created": created, "updated": updated, "unchanged": unchanged, "destroyed": destroyed,
            "stamps": stamps(db).await})
@@ -168,21 +164,19 @@ async fn x07(db: &Db) -> Value {
 
 /// X08 `touch(:seen_at)` and `touch(time: ..)`: the named column and `updated_at`, the owners are touched too.
 async fn x08(db: &Db) -> Value {
-    let book = Book::find(1, db).await.unwrap();
+    let book = Book::find(1).await.unwrap();
     take_log();
     let later = chrono::DateTime::from_timestamp(1_772_366_400 + 3600, 0).unwrap();
-    book.touch_columns_at(Book::seen_at, later, db)
-        .await
-        .unwrap();
+    book.touch_columns_at(Book::seen_at, later).await.unwrap();
     json!({"log": take_log(), "stamps": stamps(db).await})
 }
 
-async fn counts(db: &Db) -> Value {
+async fn counts(_db: &Db) -> Value {
     json!({
-        "authors": Author::query().count(db).await.unwrap(),
-        "books": Book::query().count(db).await.unwrap(),
-        "owners": Owner::query().count(db).await.unwrap(),
-        "parcels": Parcel::query().count(db).await.unwrap(),
+        "authors": Author::query().count().await.unwrap(),
+        "books": Book::query().count().await.unwrap(),
+        "owners": Owner::query().count().await.unwrap(),
+        "parcels": Parcel::query().count().await.unwrap(),
     })
 }
 
@@ -191,37 +185,37 @@ async fn counts(db: &Db) -> Value {
 async fn x09(db: &Db) -> Value {
     let guard = Author::new()
         .set(Author::name, "guard")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Book::new()
         .set(Book::author_id, guard.id)
         .set(Book::title, "g1")
-        .create(db)
+        .create()
         .await
         .unwrap();
     take_log();
-    let r = guard.destroy(db).await;
+    let r = guard.destroy().await;
     let halted = take_log();
     let plain = Author::new()
         .set(Author::name, "plain")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Book::new()
         .set(Book::author_id, plain.id)
         .set(Book::title, "p1")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Book::new()
         .set(Book::author_id, plain.id)
         .set(Book::title, "p2")
-        .create(db)
+        .create()
         .await
         .unwrap();
     take_log();
-    let r2 = plain.destroy(db).await;
+    let r2 = plain.destroy().await;
     json!({"halted": halted, "error": outcome(&r), "ok": take_log(), "error_ok": outcome(&r2), "counts": counts(db).await})
 }
 
@@ -230,22 +224,22 @@ async fn x09(db: &Db) -> Value {
 async fn x10(db: &Db) -> Value {
     let guard = Owner::new()
         .set(Owner::name, "guard")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Parcel::new()
         .set(Parcel::owner_id, guard.id)
         .set(Parcel::label, "a")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Parcel::new()
         .set(Parcel::owner_id, guard.id)
         .set(Parcel::label, "b")
-        .create(db)
+        .create()
         .await
         .unwrap();
     take_log();
-    let r = guard.destroy(db).await;
+    let r = guard.destroy().await;
     json!({"log": take_log(), "error": outcome(&r), "counts": counts(db).await})
 }

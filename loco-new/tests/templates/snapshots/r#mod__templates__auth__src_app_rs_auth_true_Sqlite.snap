@@ -73,10 +73,6 @@ impl Hooks for App {
     fn migrations() -> loco_rs::orm::migrate::Migrations {
         crate::migrations::all()
     }
-    async fn truncate(ctx: &AppContext) -> Result<()> {
-        db::truncate::<User>(&ctx.db).await?;
-        Ok(())
-    }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())

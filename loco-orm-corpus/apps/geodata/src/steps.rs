@@ -84,18 +84,18 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
     v.iter().map(|i| i.into_inner()).collect()
 }
 
-async fn site_ids(db: &Db, c: Cond<Site>) -> Vec<i64> {
+async fn site_ids(_db: &Db, c: Cond<Site>) -> Vec<i64> {
     let v: Vec<Id<Site>> = Site::filter(c)
         .order(Site::id)
         .select(Site::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     ids(&v)
 }
 
 /// GD01: add four regions; count per kind.
-async fn gd01(db: &Db) -> Value {
+async fn gd01(_db: &Db) -> Value {
     for (name, kind, pop, meta) in [
         (
             "Greenmoor",
@@ -122,7 +122,7 @@ async fn gd01(db: &Db) -> Value {
             .set(Region::kind, kind)
             .set(Region::pop, pop)
             .set(Region::meta, Some(Json(meta)))
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
@@ -130,7 +130,7 @@ async fn gd01(db: &Db) -> Value {
         .group(Region::kind)
         .select((Region::kind, count()))
         .order(Region::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -140,13 +140,13 @@ async fn gd01(db: &Db) -> Value {
 }
 
 /// GD02: group by kind having count > 1.
-async fn gd02(db: &Db) -> Value {
+async fn gd02(_db: &Db) -> Value {
     let rows: Vec<(Kind, i64, Option<i64>)> = Region::query()
         .group(Region::kind)
         .having(count().gt(1))
         .select((Region::kind, count(), sum(Region::pop)))
         .order(Region::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -156,18 +156,18 @@ async fn gd02(db: &Db) -> Value {
 }
 
 /// GD03: pluck name and population for a band; distinct kinds.
-async fn gd03(db: &Db) -> Value {
+async fn gd03(_db: &Db) -> Value {
     let band: Vec<(String, i32)> = Region::filter(Region::pop.between(10, 100000))
         .order((Region::pop.desc(), Region::name.asc()))
         .select((Region::name, Region::pop))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let kinds: Vec<Kind> = Region::query()
         .distinct()
         .select(Region::kind)
         .order(Region::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"band": band.iter().map(|(n, p)| json!([n, p])).collect::<Vec<_>>(),
@@ -175,17 +175,17 @@ async fn gd03(db: &Db) -> Value {
 }
 
 /// GD04: calculations.
-async fn gd04(db: &Db) -> Value {
+async fn gd04(_db: &Db) -> Value {
     let q = || Region::query();
-    let total: Option<i64> = q().sum(Region::pop, db).await.unwrap();
-    let lo: Option<i32> = q().minimum(Region::pop, db).await.unwrap();
-    let hi: Option<i32> = q().maximum(Region::pop, db).await.unwrap();
+    let total: Option<i64> = q().sum(Region::pop).await.unwrap();
+    let lo: Option<i32> = q().minimum(Region::pop).await.unwrap();
+    let hi: Option<i32> = q().maximum(Region::pop).await.unwrap();
     let (avg, kinds): (Option<Decimal>, i64) = q()
         .select((
             loco_orm::expr::avg_decimal(Region::pop),
             loco_orm::expr::count_distinct(Region::kind),
         ))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -193,12 +193,12 @@ async fn gd04(db: &Db) -> Value {
 }
 
 /// GD05: JSON text and number at a key.
-async fn gd05(db: &Db) -> Value {
+async fn gd05(_db: &Db) -> Value {
     let names = |c: Cond<Region>| async move {
         let v: Vec<String> = Region::filter(c)
             .order(Region::id)
             .select(Region::name)
-            .all(db)
+            .all()
             .await
             .unwrap();
         v
@@ -302,11 +302,11 @@ async fn gd06(db: &Db) -> Value {
             .set(Site::token, uuid(token))
             .set(Site::attrs, Json(attrs))
             .set(Site::mood, mood)
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
-    let all = Site::query().order(Site::id).all(db).await.unwrap();
+    let all = Site::query().order(Site::id).all().await.unwrap();
     json!(all.iter().map(site_row).collect::<Vec<_>>())
 }
 
@@ -332,7 +332,7 @@ async fn gd08(db: &Db) -> Value {
     let masks: Vec<(Id<Site>, i32)> = Site::query()
         .order(Site::id)
         .select((Site::id, Site::net.masklen()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -353,7 +353,7 @@ async fn gd09(db: &Db) -> Value {
         .having(count().ge(2))
         .select((Site::attrs.text_at(&["tier"]), count()))
         .order(Site::attrs.text_at(&["tier"]))
-        .all(db)
+        .all()
         .await
         .unwrap();
     // `attrs` is a `json` column, which has no `@>`: cast it as the Rails app does (`attrs::jsonb`).
@@ -378,7 +378,7 @@ async fn gd10(db: &Db) -> Value {
             loco_orm::expr::count_distinct(Site::region_id),
         ))
         .order(Site::mood)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -395,7 +395,7 @@ async fn gd11(db: &Db) -> Value {
     let rows: Vec<(Uuid, Inet, Vec<String>, Vec<i32>)> = Site::query()
         .order(Site::token)
         .select((Site::token, Site::addr, Site::tags, Site::scores))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -409,20 +409,20 @@ async fn gd12(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    let s = Site::find(Id::<Site>::new(1), db).await.unwrap();
+    let s = Site::find(Id::<Site>::new(1)).on(db).await.unwrap();
     s.change()
         .set(Site::scores, vec![9, 9])
         .set(Site::mood, Mood::Closed)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let n = Site::filter(Site::tags.overlaps(["water"]))
         .change()
         .set(Site::mood, Mood::Closed)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
-    let all = Site::query().order(Site::id).all(db).await.unwrap();
+    let all = Site::query().order(Site::id).all().await.unwrap();
     json!({"updated": n, "moods": all.iter().map(|s| json!([s.id.into_inner(), mood_s(&s.mood), s.scores])).collect::<Vec<_>>()})
 }
 
@@ -436,7 +436,7 @@ async fn gd13(db: &Db) -> Value {
         .order(Region::name)
         .order(Site::label)
         .select((Region::name, Site::label, Site::mood))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -455,7 +455,7 @@ async fn gd14(db: &Db) -> Value {
         .group(Site::mood)
         .select((Site::mood, sum(Region::pop), count()))
         .order(Site::mood)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -469,12 +469,12 @@ async fn gd15(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    let before = Site::query().count(db).await.unwrap();
+    let before = Site::query().count().await.unwrap();
     let gone = Site::filter(Site::tags.overlaps(["hike"]))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    let after = Site::query().count(db).await.unwrap();
+    let after = Site::query().count().await.unwrap();
     json!({"before": before, "deleted": gone, "after": after})
 }
 
@@ -484,26 +484,26 @@ async fn gd16(db: &Db) -> Value {
         .group(Region::kind)
         .select((Region::kind, count()))
         .order(Region::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
-        "regions": Region::query().count(db).await.unwrap(),
+        "regions": Region::query().count().await.unwrap(),
         "by_kind": by_kind.iter().map(|(k, n)| json!([kind_s(k), n])).collect::<Vec<_>>(),
-        "sites": if is_pg(db) { json!(Site::query().count(db).await.unwrap()) } else { n_a() },
+        "sites": if is_pg(db) { json!(Site::query().count().await.unwrap()) } else { n_a() },
     })
 }
 
 /// GD17: scalars out of a json column: a number written `1e2` and a duplicate key.
-async fn gd17(db: &Db) -> Value {
+async fn gd17(_db: &Db) -> Value {
     let number: Vec<Option<f64>> = Region::filter(Region::name.eq("Gull Bay"))
         .select(Region::meta.number_at(&["n"]))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let dup: Vec<Option<String>> = Region::filter(Region::name.eq("Heron Bay"))
         .select(Region::meta.text_at(&["dup"]))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"number": number.first().copied().flatten(), "dup": dup.into_iter().next().flatten()})

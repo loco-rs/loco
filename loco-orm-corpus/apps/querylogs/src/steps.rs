@@ -145,10 +145,21 @@ fn take() -> Value {
 
 /// Find, insert, update and delete one note on `h`.
 async fn ops(h: &Db) {
-    Note::find(Id::<Note>::new(1), h).await.unwrap();
-    let n = Note::new().set(Note::body, "tmp").create(h).await.unwrap();
-    let n = n.change().set(Note::body, "tmp2").update(h).await.unwrap();
-    n.destroy(h).await.unwrap();
+    Note::find(Id::<Note>::new(1)).on(h).await.unwrap();
+    let n = Note::new()
+        .set(Note::body, "tmp")
+        .create()
+        .on(h)
+        .await
+        .unwrap();
+    let n = n
+        .change()
+        .set(Note::body, "tmp2")
+        .update()
+        .on(h)
+        .await
+        .unwrap();
+    n.destroy().on(h).await.unwrap();
 }
 
 async fn with(db: &Db, logs: QueryLogs, ctx: QueryContext) -> Value {
@@ -163,7 +174,7 @@ async fn with_ops(db: &Db, logs: QueryLogs, ctx: QueryContext, reads_only: bool)
     take();
     if reads_only {
         for id in [1, 2, 3, 1] {
-            Note::find(Id::<Note>::new(id), &h).await.unwrap();
+            Note::find(Id::<Note>::new(id)).on(&h).await.unwrap();
         }
     } else {
         ops(&h).await;
@@ -260,9 +271,9 @@ async fn ql08(db: &Db) -> Value {
     db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application));
     take();
     let tx = db.begin().await.unwrap();
-    Note::find(Id::<Note>::new(1), &tx).await.unwrap();
+    Note::find(Id::<Note>::new(1)).on(&tx).await.unwrap();
     let sp = tx.savepoint("sp_1").await.unwrap();
-    Note::find(Id::<Note>::new(2), &sp).await.unwrap();
+    Note::find(Id::<Note>::new(2)).on(&sp).await.unwrap();
     sp.commit().await.unwrap();
     let out = take_with(true);
     tx.commit().await.unwrap();
@@ -272,68 +283,68 @@ async fn ql08(db: &Db) -> Value {
 }
 
 /// QL09: annotate.
-async fn ql09(db: &Db) -> Value {
+async fn ql09(_db: &Db) -> Value {
     take();
     Note::filter(Note::id.eq(Id::<Note>::new(1)))
         .annotate("select note")
-        .all(db)
+        .all()
         .await
         .unwrap();
     Note::filter(Note::id.eq(Id::<Note>::new(99)))
         .annotate("update note")
         .change()
         .set(Note::body, "x")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     Note::filter(Note::id.eq(Id::<Note>::new(99)))
         .annotate("delete note")
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     take()
 }
 
 /// QL10: annotate escaping and repeats.
-async fn ql10(db: &Db) -> Value {
+async fn ql10(_db: &Db) -> Value {
     take();
     Note::query()
         .annotate("a */ b /* c")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Note::query()
         .annotate("/* wrapped */")
         .annotate("second")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Note::query()
         .annotate("same")
         .annotate("same")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     take()
 }
 
 /// QL11: optimizer hints.
-async fn ql11(db: &Db) -> Value {
+async fn ql11(_db: &Db) -> Value {
     take();
     Note::query()
         .optimizer_hints("SeqScan(notes)")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Note::query()
         .optimizer_hints("NoIndexScan(notes)")
         .annotate("both")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     take()
@@ -345,7 +356,7 @@ async fn ql12(db: &Db) -> Value {
     take();
     Note::filter(Note::id.eq(Id::<Note>::new(1)))
         .annotate("anno")
-        .all(db)
+        .all()
         .await
         .unwrap();
     let a = take();
@@ -357,7 +368,7 @@ async fn ql12(db: &Db) -> Value {
     );
     Note::filter(Note::id.eq(Id::<Note>::new(1)))
         .annotate("anno")
-        .all(db)
+        .all()
         .await
         .unwrap();
     let b = take();
@@ -386,7 +397,7 @@ async fn ql16(db: &Db) -> Value {
     db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application));
     take();
     let tx = db.begin().await.unwrap();
-    Note::find(Id::<Note>::new(1), &tx).await.unwrap();
+    Note::find(Id::<Note>::new(1)).on(&tx).await.unwrap();
     tx.commit().await.unwrap();
     let out = take_with(true);
     db.clear_query_logs();
@@ -394,6 +405,6 @@ async fn ql16(db: &Db) -> Value {
 }
 
 /// QL15: tallies.
-async fn ql15(db: &Db) -> Value {
-    json!({"notes": Note::query().count(db).await.unwrap()})
+async fn ql15(_db: &Db) -> Value {
+    json!({"notes": Note::query().count().await.unwrap()})
 }

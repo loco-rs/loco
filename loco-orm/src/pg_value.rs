@@ -1316,9 +1316,6 @@ fn hstore_text(store: &Hstore) -> String {
 impl Hstore {
     /// Rails `OID::Hstore#deserialize`: read the text form of an hstore (`"1"=>"2", "k"=>NULL`): keys and values
     /// quoted (`\"` and `\\` escape inside) or bare, `NULL` for a missing value, `""` for an empty store.
-    ///
-    /// # Errors
-    /// The text is not a list of `key=>value` pairs.
     pub fn from_text(text: &str) -> Result<Self> {
         fn skip(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
             while chars.peek().is_some_and(|c| c.is_whitespace()) {
@@ -1790,9 +1787,6 @@ pub trait CompositeType: Send + Sync + 'static {
     /// The composite literal for a value, as the database parses it: `(Paris,"Rue Basse")`.
     fn dump(value: &Self::Value) -> String;
     /// The value for the fields of a row of this type, text fields as UTF-8 text.
-    ///
-    /// # Errors
-    /// A message when the fields are not a value of this type.
     fn load(fields: &[Option<String>]) -> std::result::Result<Self::Value, String>;
 }
 
@@ -2402,9 +2396,6 @@ pub trait RangeSubtype: crate::types::SqlType {
     /// The bound as PostgreSQL text.
     fn bound_text(&self) -> String;
     /// A bound from its binary form.
-    ///
-    /// # Errors
-    /// A decode error when the bytes are not a value of the subtype.
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self>;
     /// A bound from its text (range `FromStr`); `None` when the text is not a value.
     fn parse_text(_text: &str) -> Option<Self> {
@@ -3028,9 +3019,6 @@ fn refused(kind: &'static str, input: &str) -> ParseError {
 /// assert_eq!(parse_blank_as_none::<Point>("  ").unwrap(), None);
 /// assert_eq!(parse_blank_as_none::<Point>("1,2").unwrap(), Some(Point::new(1.0, 2.0)));
 /// ```
-///
-/// # Errors
-/// The text is not blank and not a value of `T`.
 pub fn parse_blank_as_none<T: std::str::FromStr<Err = ParseError>>(
     s: &str,
 ) -> std::result::Result<Option<T>, ParseError> {
@@ -3083,9 +3071,6 @@ impl std::str::FromStr for Point {
 impl Point {
     /// Rails' `OID::Point#cast` over a value of any shape: a string (`"(1, 2)"`, blank is `None`), an
     /// `[x, y]` array, or an `{x:, y:}` hash.
-    ///
-    /// # Errors
-    /// The value is none of those, or a coordinate is not a number.
     pub fn cast(value: &serde_json::Value) -> std::result::Result<Option<Self>, ParseError> {
         use serde_json::Value;
         let number = |v: Option<&Value>| match v {
@@ -3127,9 +3112,6 @@ impl From<[f64; 2]> for Point {
 
 impl Line {
     /// The line through two points, as PostgreSQL builds it (`[(0,0),(1,1)]` is `{1,-1,0}`).
-    ///
-    /// # Errors
-    /// The points are the same point.
     pub fn through(p: Point, q: Point) -> std::result::Result<Self, ParseError> {
         if p == q {
             return Err(refused("line", &format!("[{p},{q}]")));
