@@ -104,12 +104,12 @@ named finder on the model, not a raw query in a controller.
 ```rust
 impl Post {
     pub async fn find_by_slug(slug: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::slug.eq(slug), db).await
+        Self::find_by(Self::slug.eq(slug)).on(db).await
     }
 }
 ```
 
-`Post::find(id, db)` is the by-key finder and is already a `NotFound` (404) on a
+`Post::find(id)` is the by-key finder and is already a `NotFound` (404) on a
 miss; append `.required()` to an `Option` finder for the same.
 
 **Named query conditions → scopes** (Rails `scope :published, -> { .. }`). Mark
@@ -127,7 +127,7 @@ impl Post {
         q.order(Post::created_at.desc())
     }
 }
-// Post::visible().newest().limit(5).all(&ctx.db).await?
+// Post::visible().newest().limit(5).all().await?
 ```
 
 A scope cannot reuse a column's name (`Post::published` is the column). Outside
@@ -144,14 +144,15 @@ impl Post {
         self.change()
             .set(Post::published, Some(true))
             .set(Post::published_at, Some(db.now()))
-            .update(db)
+            .update()
+            .on(db)
             .await
     }
 }
 ```
 
 Call it as `post.publish(&ctx.db).await?`. Creation is
-`Post::new().set(Post::title, ..).set(Post::slug, ..).set(Post::user_id, user.id).create(db).await?`.
+`Post::new().set(Post::title, ..).set(Post::slug, ..).set(Post::user_id, user.id).create().await?`.
 Set every required column: one left out fails `create`, by its `presence`
 validation or the database's `NOT NULL`. `created_at` and
 `updated_at` are not set by hand: `create` fills both, and every `update`
@@ -177,11 +178,10 @@ let post = Post::create(
         published: None,
         published_at: None,
     },
-    &ctx.db,
 )
 .await?;
 let post = post
-    .update(PostChanges { title: Some("Hello again".into()), ..Default::default() }, &ctx.db)
+    .update(PostChanges { title: Some("Hello again".into()), ..Default::default() })
     .await?;
 ```
 
@@ -191,15 +191,15 @@ one is a race, not a validation:
 ```rust
 impl Post {
     pub async fn create_unique(title: &str, slug: &str, user_id: Id<User>) -> ModelResult<Self> {
-        transaction(async |cur| {
-            if Self::find_by(Self::slug.eq(slug), cur).await?.is_some() {
+        transaction(async |_tx| {
+            if Self::find_by(Self::slug.eq(slug)).await?.is_some() {
                 return Err(ModelError::EntityAlreadyExists);
             }
             Ok(Self::new()
                 .set(Self::title, title)
                 .set(Self::slug, slug)
                 .set(Self::user_id, user_id)
-                .create(cur)
+                .create()
                 .await?)
         })
         .await
@@ -208,9 +208,10 @@ impl Post {
 ```
 
 `transaction(..)` (in the prelude) opens it on the database of the request,
-task or job that calls it, and hands the block `cur`, the executor every
-statement in it takes. `db.transaction(async |tx| ..)` does the same on a `Db`
-you hold. `Ok` commits, `Err` rolls back.
+task or job that calls it. It scopes itself: every statement inside that names
+no database runs in the transaction. `db.transaction(async |tx| ..)` does the
+same on a `Db` you hold. `Ok` commits, `Err` rolls back. See
+[how a query finds its database](/docs/explanation/finding-the-database).
 
 ## Validation
 

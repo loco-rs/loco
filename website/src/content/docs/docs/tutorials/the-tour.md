@@ -115,11 +115,11 @@ impl From<Comment> for CommentResponse {
     }
 }
 
-async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+async fn create(Json(params): Json<Params>) -> Result<Response> {
     let item = Comment::new()
         .set(Comment::content, params.content)
         .set(Comment::post_id, Id::new(params.post_id))
-        .create(&ctx.db)
+        .create()
         .await?;
 
     Ok((StatusCode::CREATED, Json(CommentResponse::from(item))).into_response())
@@ -138,15 +138,12 @@ Now add the nested read on the `posts` side. In `src/controllers/posts.rs` (gene
 // add to the existing imports
 use crate::{controllers::comments::CommentResponse, models::comments::Comment};
 
-async fn comments_for_post(
-    Path(id): Path<i64>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
+async fn comments_for_post(Path(id): Path<i64>) -> Result<Response> {
     // A missing post is an `Err(NotFound)`, which `?` turns into a 404.
-    let post = Post::find(Id::new(id), &ctx.db).await?;
+    let post = Post::find(Id::new(id)).await?;
     let comments = Comment::filter(Comment::post_id.eq(post.id))
         .order(Comment::id)
-        .all(&ctx.db)
+        .all()
         .await?;
 
     format::json(comments.into_iter().map(CommentResponse::from).collect::<Vec<_>>())
@@ -224,7 +221,7 @@ async fn create(State(ctx): State<AppContext>, Json(params): Json<CreatePost>) -
     let item = Post::new()
         .set(Post::title, params.title)
         .set(Post::content, params.content)
-        .create(&ctx.db)
+        .create()
         .await?;
 
     crate::workers::notifier::Worker::perform_later(
@@ -266,7 +263,7 @@ impl Task for PostsReport {
         }
     }
     async fn run(&self, app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
-        let posts = Post::query().all(&app_context.db).await?;
+        let posts = Post::query().all().await?;
         for post in &posts {
             println!("- {}", post.title);
         }

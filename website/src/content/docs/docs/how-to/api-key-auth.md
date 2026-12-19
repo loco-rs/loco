@@ -29,7 +29,8 @@ use loco_rs::prelude::*;
 impl Authenticable for User {
     async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
         // `.required()` turns "no row" into NotFound, which `?` maps to ModelError::EntityNotFound
-        Ok(Self::find_by(Self::api_key.eq(api_key), db)
+        Ok(Self::find_by(Self::api_key.eq(api_key))
+            .on(db)
             .await
             .required()?)
     }
