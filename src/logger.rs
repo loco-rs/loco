@@ -78,6 +78,11 @@ const MODULE_WHITELIST: &[&str] = &[
     "loco_gen",
 ];
 
+/// The targets that log every SQL statement at DEBUG: sqlx's statement log, Loco's
+/// `enable_logging` hook and loco-orm's query log. `cargo loco db` keeps them at INFO
+/// unless the level is `trace` or `--verbose` is given (see [`init_for_db_command`]).
+const SQL_TARGETS: &[&str] = &["sqlx::query", "loco_rs::db", "loco_orm::sql"];
+
 // Keep nonblocking file appender work guard
 static NONBLOCKING_WORK_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
 
@@ -102,12 +107,24 @@ static NONBLOCKING_WORK_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
 /// Fails if cannot initialize logger or set up an appender (in case the option
 /// is enabled)
 pub fn init<H: Hooks>(config: &config::Logger) -> Result<()> {
-    init_for_app(H::app_name(), config)
+    init_for_app(H::app_name(), config, false)
+}
+
+/// [`init`] for a `cargo loco db` command: unless `verbose`, the SQL statement targets
+/// stop at INFO when the level is `debug`, so `db migrate` prints its one line per
+/// migration (Rails' `== 20240101000001 create_posts: migrated (0.0012s)`) instead of
+/// every statement. `trace`, `RUST_LOG` and `override_filter` still show them.
+///
+/// # Errors
+/// As [`init`].
+#[cfg(loco_db)]
+pub(crate) fn init_for_db_command<H: Hooks>(config: &config::Logger, verbose: bool) -> Result<()> {
+    init_for_app(H::app_name(), config, !verbose)
 }
 
 // The body lives outside the generic so each app does not compile its own
 // copy of the subscriber stack.
-fn init_for_app(app_name: &str, config: &config::Logger) -> Result<()> {
+fn init_for_app(app_name: &str, config: &config::Logger, quiet_sql: bool) -> Result<()> {
     let mut layers: Vec<Box<dyn Layer<Registry> + Sync + Send>> = Vec::new();
 
     if let Some(file_appender_config) = config.file_appender.as_ref()
@@ -171,8 +188,12 @@ fn init_for_app(app_name: &str, config: &config::Logger) -> Result<()> {
     }
 
     if !layers.is_empty() {
-        let env_filter =
-            env_filter_for_app(app_name, config.override_filter.as_ref(), &config.level);
+        let env_filter = env_filter_for_app(
+            app_name,
+            config.override_filter.as_ref(),
+            &config.level,
+            quiet_sql,
+        );
         tracing_subscriber::registry()
             .with(layers)
             .with(env_filter)
@@ -197,29 +218,39 @@ fn init_for_app(app_name: &str, config: &config::Logger) -> Result<()> {
 /// validated [`LogLevel`], so the constructed filter always parses.
 #[must_use]
 pub fn init_env_filter<H: Hooks>(override_filter: Option<&String>, level: &LogLevel) -> EnvFilter {
-    env_filter_for_app(H::app_name(), override_filter, level)
+    env_filter_for_app(H::app_name(), override_filter, level, false)
+}
+
+/// The built-in whitelist filter at `level`; with `quiet_sql` and `level` `debug`, the
+/// [`SQL_TARGETS`] stay at `info`.
+fn whitelist_directives(app_name: &str, level: &LogLevel, quiet_sql: bool) -> String {
+    let sql_level = if quiet_sql && matches!(level, LogLevel::Debug) {
+        &LogLevel::Info
+    } else {
+        level
+    };
+    MODULE_WHITELIST
+        .iter()
+        .filter(|m| !SQL_TARGETS.contains(m))
+        .map(|m| format!("{m}={level}"))
+        .chain(std::iter::once(format!("{app_name}={level}")))
+        .chain(SQL_TARGETS.iter().map(|m| format!("{m}={sql_level}")))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 fn env_filter_for_app(
     app_name: &str,
     override_filter: Option<&String>,
     level: &LogLevel,
+    quiet_sql: bool,
 ) -> EnvFilter {
     EnvFilter::try_from_default_env()
         .or_else(|_| {
             // user wanted a specific filter, don't care about our internal whitelist
             // or, if no override give them the default whitelisted filter (most common)
             override_filter.map_or_else(
-                || {
-                    EnvFilter::try_new(
-                        MODULE_WHITELIST
-                            .iter()
-                            .map(|m| format!("{m}={level}"))
-                            .chain(std::iter::once(format!("{app_name}={level}")))
-                            .collect::<Vec<_>>()
-                            .join(","),
-                    )
-                },
+                || EnvFilter::try_new(whitelist_directives(app_name, level, quiet_sql)),
                 EnvFilter::try_new,
             )
         })
@@ -448,6 +479,135 @@ mod tests {
             rendered, "error",
             "RUST_LOG should win over override_filter"
         );
+
+        restore_rust_log(original);
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    #[serial(rust_log_env)]
+    fn test_db_command_filter_keeps_sql_targets_at_info_only_at_debug() {
+        let original = env::var("RUST_LOG");
+        // SAFETY: test-local env setup; serialized via #[serial] so no other
+        // test observes `RUST_LOG` concurrently.
+        unsafe { env::remove_var("RUST_LOG") };
+
+        let quiet = env_filter_for_app("TEST", None, &LogLevel::Debug, true).to_string();
+        for target in SQL_TARGETS {
+            assert!(quiet.contains(&format!("{target}=info")), "{quiet}");
+        }
+        assert!(quiet.contains("loco_rs=debug"), "{quiet}");
+        assert!(quiet.contains("TEST=debug"), "{quiet}");
+
+        // `--verbose`, `trace` and the server's filter leave the statements on.
+        for (level, quiet_sql, want) in [
+            (LogLevel::Debug, false, "debug"),
+            (LogLevel::Trace, true, "trace"),
+            (LogLevel::Info, true, "info"),
+        ] {
+            let rendered = env_filter_for_app("TEST", None, &level, quiet_sql).to_string();
+            for target in SQL_TARGETS {
+                assert!(
+                    rendered.contains(&format!("{target}={want}")),
+                    "{level}: {rendered}"
+                );
+            }
+        }
+        assert_eq!(
+            init_env_filter::<AppHook>(None, &LogLevel::Debug).to_string(),
+            env_filter_for_app(AppHook::app_name(), None, &LogLevel::Debug, false).to_string()
+        );
+
+        // An `override_filter` is the user's own: kept as written.
+        let override_filter = "sqlx::query=debug".to_string();
+        let rendered =
+            env_filter_for_app("TEST", Some(&override_filter), &LogLevel::Debug, true).to_string();
+        assert_eq!(rendered, "sqlx::query=debug");
+
+        restore_rust_log(original);
+    }
+
+    #[cfg(loco_db)]
+    struct CreatePosts;
+
+    #[cfg(loco_db)]
+    impl loco_orm::migrate::Change for CreatePosts {
+        fn change(&self, s: &mut loco_orm::migrate::Schema) {
+            s.create_table("posts", |t| {
+                t.id();
+                t.string("title");
+            });
+        }
+    }
+
+    /// Runs one migration the way `cargo loco db migrate` does, with statement logging on
+    /// (`enable_logging`), under the filter `db` commands get at `level`, and returns the
+    /// log plus the progress lines.
+    #[cfg(loco_db)]
+    async fn migrate_under_db_command_filter(
+        level: LogLevel,
+        verbose: bool,
+    ) -> (String, Vec<String>) {
+        let writer = BufferWriter::default();
+        let subscriber = tracing_subscriber::registry()
+            .with(init_layer(writer.clone(), &Format::Compact, false))
+            .with(env_filter_for_app("TEST", None, &level, !verbose));
+        let guard = tracing::subscriber::set_default(subscriber);
+
+        let mut config = crate::tests_cfg::config::test_config().database;
+        config.enable_logging = true;
+        let db = crate::db::connect(&config, &crate::clock::Clock::system())
+            .await
+            .expect("connect");
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let sink = lines.clone();
+        crate::db::with_progress(
+            loco_orm::migrate::Migrator::new(
+                &db,
+                loco_orm::migrate::Migrations::new().add(
+                    20_240_101_000_001,
+                    "create_posts",
+                    CreatePosts,
+                ),
+            ),
+            move |line| sink.lock().expect("lock").push(line.to_string()),
+        )
+        .up()
+        .await
+        .expect("migrate");
+        tracing::info!(target: "loco_rs::boot", "after the migration");
+        db.close().await;
+        drop(guard);
+
+        let lines = lines.lock().expect("lock").clone();
+        (writer.contents(), lines)
+    }
+
+    #[cfg(loco_db)]
+    #[tokio::test(flavor = "current_thread")]
+    #[serial(rust_log_env)]
+    async fn test_db_migrate_logs_no_sql_at_debug_unless_verbose_or_trace() {
+        let original = env::var("RUST_LOG");
+        // SAFETY: test-local env setup; serialized via #[serial] so no other
+        // test observes `RUST_LOG` concurrently.
+        unsafe { env::remove_var("RUST_LOG") };
+
+        // The development default (`level: debug`): the progress line, no statements.
+        let (log, lines) = migrate_under_db_command_filter(LogLevel::Debug, false).await;
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].starts_with("== 20240101000001 create_posts: migrated ("));
+        assert!(!log.contains("CREATE TABLE"), "statements logged: {log}");
+        assert!(!log.contains("sqlx::query"), "statements logged: {log}");
+        assert!(
+            log.contains("after the migration"),
+            "other events kept: {log}"
+        );
+
+        // `--verbose` and `trace` show them.
+        let (log, _) = migrate_under_db_command_filter(LogLevel::Debug, true).await;
+        assert!(log.contains("CREATE TABLE"), "--verbose: {log}");
+        let (log, _) = migrate_under_db_command_filter(LogLevel::Trace, false).await;
+        assert!(log.contains("CREATE TABLE"), "trace: {log}");
 
         restore_rust_log(original);
     }

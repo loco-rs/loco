@@ -40,8 +40,8 @@ fn class_of(v: &AnyVehicle) -> (&'static str, i64, String) {
     }
 }
 
-async fn classes(db: &Db) -> Vec<Value> {
-    AnyVehicle::all(Vehicle::query().order(Vehicle::id), db)
+async fn classes(_db: &Db) -> Vec<Value> {
+    AnyVehicle::all(Vehicle::query().order(Vehicle::id))
         .await
         .unwrap()
         .iter()
@@ -53,11 +53,11 @@ async fn classes(db: &Db) -> Vec<Value> {
 }
 
 /// The stored `type` values by id.
-async fn stored(db: &Db) -> Vec<Value> {
+async fn stored(_db: &Db) -> Vec<Value> {
     let rows: Vec<(Id<Vehicle>, Option<Kind>)> = Vehicle::query()
         .order(Vehicle::id)
         .select((Vehicle::id, Vehicle::r#type))
-        .all(db)
+        .all()
         .await
         .unwrap();
     rows.iter()
@@ -84,9 +84,9 @@ async fn st01(db: &Db) -> Value {
 }
 
 /// ST02: counts per class.
-async fn st02(db: &Db) -> Value {
-    json!({"vehicle": Vehicle::query().count(db).await.unwrap(), "car": Car::query().count(db).await.unwrap(),
-           "sports_car": SportsCar::query().count(db).await.unwrap(), "truck": Truck::query().count(db).await.unwrap()})
+async fn st02(_db: &Db) -> Value {
+    json!({"vehicle": Vehicle::query().count().await.unwrap(), "car": Car::query().count().await.unwrap(),
+           "sports_car": SportsCar::query().count().await.unwrap(), "truck": Truck::query().count().await.unwrap()})
 }
 
 /// ST03: create through a subclass.
@@ -95,75 +95,75 @@ async fn st03(db: &Db) -> Value {
         .set(Car::name, "coupe")
         .set(Car::doors, Some(2))
         .set(Car::speed, Some(180))
-        .create(db)
+        .create()
         .await
         .unwrap();
     SportsCar::new()
         .set(SportsCar::name, "gt")
         .set(SportsCar::doors, Some(2))
         .set(SportsCar::speed, Some(300))
-        .create(db)
+        .create()
         .await
         .unwrap();
     Truck::new()
         .set(Truck::name, "big")
         .set(Truck::payload, Some(12000))
         .set(Truck::speed, Some(80))
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!(stored(db).await)
 }
 
 /// ST04: scopes.
-async fn st04(db: &Db) -> Value {
+async fn st04(_db: &Db) -> Value {
     let fast: Vec<String> = Car::query()
         .filter(Car::speed.ge(110))
         .order(Car::id)
         .select(Car::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let via_scope: Vec<String> = Car::fast(Car::query())
         .order(Car::id)
         .select(Car::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let sports_fast: Vec<String> = SportsCar::query()
         .filter(SportsCar::speed.ge(110))
         .order(SportsCar::id)
         .select(SportsCar::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"cars_fast": fast, "via_scope": via_scope, "sports_fast": sports_fast})
 }
 
 /// ST05: validations.
-async fn st05(db: &Db) -> Value {
-    json!({"car_no_doors": outcome(&Car::new().set(Car::name, "x").create(db).await),
-           "truck_no_payload": outcome(&Truck::new().set(Truck::name, "x").create(db).await),
-           "truck_zero_payload": outcome(&Truck::new().set(Truck::name, "x").set(Truck::payload, Some(0)).create(db).await),
-           "vehicle_anything": outcome(&Vehicle::new().set(Vehicle::name, "x").create(db).await),
-           "sports_no_doors": outcome(&SportsCar::new().set(SportsCar::name, "x").create(db).await)})
+async fn st05(_db: &Db) -> Value {
+    json!({"car_no_doors": outcome(&Car::new().set(Car::name, "x").create().await),
+           "truck_no_payload": outcome(&Truck::new().set(Truck::name, "x").create().await),
+           "truck_zero_payload": outcome(&Truck::new().set(Truck::name, "x").set(Truck::payload, Some(0)).create().await),
+           "vehicle_anything": outcome(&Vehicle::new().set(Vehicle::name, "x").create().await),
+           "sports_no_doors": outcome(&SportsCar::new().set(SportsCar::name, "x").create().await)})
 }
 
 /// ST06: becomes keeps the stored type.
 async fn st06(db: &Db) -> Value {
-    let car = Car::find(Id::<Car>::new(2), db).await.unwrap();
+    let car = Car::find(Id::<Car>::new(2)).on(db).await.unwrap();
     let truck: Truck = car.becomes().unwrap();
     json!({"becomes_name": truck.name, "becomes_type": loco_orm::__private::DbEnum::as_db(&truck.r#type), "id": truck.id.into_inner()})
 }
 
 /// ST07: becomes! sets the type and saves it.
 async fn st07(db: &Db) -> Value {
-    let car = Car::find(Id::<Car>::new(5), db).await.unwrap();
+    let car = Car::find(Id::<Car>::new(5)).on(db).await.unwrap();
     // `becomes!` then `save!`: the changeset holds the new type as a pending change.
     car.becomes_as_changes::<Truck>()
         .unwrap()
         .set(Truck::payload, Some(500))
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"stored": stored(db).await.into_iter().filter(|r| r[0] == 5).collect::<Vec<_>>(), "classes": classes(db).await.into_iter().filter(|r| r[0] == 5).collect::<Vec<_>>()})
@@ -172,15 +172,17 @@ async fn st07(db: &Db) -> Value {
 /// ST08: an unknown stored type.
 async fn st08(db: &Db) -> Value {
     raw::execute("INSERT INTO vehicles (id, type, name) VALUES (90, 'Boat', 'ahoy')")
-        .run(db)
+        .run()
         .await
         .unwrap();
-    let all = AnyVehicle::all(Vehicle::query().order(Vehicle::id), db).await;
-    let one = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(90))), db).await;
-    let cars = Car::query().count(db).await.unwrap();
-    let trucks = Truck::query().count(db).await.unwrap();
+    let all = AnyVehicle::all(Vehicle::query().order(Vehicle::id)).await;
+    let one = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(90))))
+        .on(db)
+        .await;
+    let cars = Car::query().count().await.unwrap();
+    let trucks = Truck::query().count().await.unwrap();
     raw::execute("DELETE FROM vehicles WHERE id = 90")
-        .run(db)
+        .run()
         .await
         .unwrap();
     json!({"all_fails": all.is_err(), "one_fails": one.is_err(), "cars_unaffected": cars, "trucks_unaffected": trucks})
@@ -189,16 +191,18 @@ async fn st08(db: &Db) -> Value {
 /// ST09: find_sti_class override: `Legacy` loads as Car. Not supported by Loco's closed family unless stored aliases exist.
 async fn st09(db: &Db) -> Value {
     raw::execute("INSERT INTO vehicles (id, type, name, doors) VALUES (91, 'Legacy', 'old', 4)")
-        .run(db)
+        .run()
         .await
         .unwrap();
-    let r = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(91))), db).await;
+    let r = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(91))))
+        .on(db)
+        .await;
     let out = match &r {
         Ok(v) => v.iter().map(|x| json!(class_of(x).0)).collect::<Vec<_>>(),
         Err(_) => vec![json!("error")],
     };
     raw::execute("DELETE FROM vehicles WHERE id = 91")
-        .run(db)
+        .run()
         .await
         .unwrap();
     json!({"class": out})
@@ -206,23 +210,23 @@ async fn st09(db: &Db) -> Value {
 
 /// ST10: an abstract class in the middle. Loco has no such class (a Rust family has no abstract member): Truck is a subtype of the base
 /// directly, and refusing to instantiate Machine is a compile-time fact (nothing to call).
-async fn st10(db: &Db) -> Value {
-    json!({"truck_count": Truck::query().count(db).await.unwrap(), "machine_instantiation_refused": true,
-           "base_sees_trucks": Vehicle::filter(Vehicle::r#type.eq(Kind::Truck)).count(db).await.unwrap()})
+async fn st10(_db: &Db) -> Value {
+    json!({"truck_count": Truck::query().count().await.unwrap(), "machine_instantiation_refused": true,
+           "base_sees_trucks": Vehicle::filter(Vehicle::r#type.eq(Kind::Truck)).count().await.unwrap()})
 }
 
 /// ST11: insert_all and the type column.
-async fn st11(db: &Db) -> Value {
+async fn st11(_db: &Db) -> Value {
     Car::insert_all([Car::new()
         .set(Car::name, "bulk-car")
         .set(Car::doors, Some(5))])
-    .run(db)
+    .run()
     .await
     .unwrap();
     Truck::insert_all([Truck::new()
         .set(Truck::name, "bulk-truck")
         .set(Truck::payload, Some(100))])
-    .run(db)
+    .run()
     .await
     .unwrap();
     Vehicle::insert_all([
@@ -231,13 +235,13 @@ async fn st11(db: &Db) -> Value {
             .set(Vehicle::r#type, Some(Kind::SportsCar)),
         Vehicle::new().set(Vehicle::name, "bulk-untyped"),
     ])
-    .run(db)
+    .run()
     .await
     .unwrap();
     let rows: Vec<(String, Option<Kind>)> = Vehicle::filter(Vehicle::name.starts_with("bulk-"))
         .order(Vehicle::name)
         .select((Vehicle::name, Vehicle::r#type))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -247,56 +251,57 @@ async fn st11(db: &Db) -> Value {
 }
 
 /// ST12: bulk writes through a subclass.
-async fn st12(db: &Db) -> Value {
+async fn st12(_db: &Db) -> Value {
     let n = Car::query()
         .change()
         .set(Car::speed, Some(111))
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let after: Vec<(i64, Option<i32>)> = Vehicle::query()
         .order(Vehicle::id)
         .select((Vehicle::id, Vehicle::speed))
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
         .map(|(i, s): (Id<Vehicle>, Option<i32>)| (i.into_inner(), s))
         .collect();
     let gone = SportsCar::filter(SportsCar::name.eq("gt"))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    json!({"updated": n, "speeds": after, "deleted": gone, "left": Vehicle::query().count(db).await.unwrap()})
+    json!({"updated": n, "speeds": after, "deleted": gone, "left": Vehicle::query().count().await.unwrap()})
 }
 
 /// ST13: destroy through the base.
 async fn st13(db: &Db) -> Value {
-    let any = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(3))), db)
+    let any = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(3))))
+        .on(db)
         .await
         .unwrap();
-    let n_before = Vehicle::query().count(db).await.unwrap();
+    let n_before = Vehicle::query().count().await.unwrap();
     if let Some(AnyVehicle::SportsCar(s)) = any.into_iter().next() {
-        s.destroy(db).await.unwrap();
+        s.destroy().await.unwrap();
     }
-    json!({"before": n_before, "after": Vehicle::query().count(db).await.unwrap(), "cars_after": Car::query().count(db).await.unwrap()})
+    json!({"before": n_before, "after": Vehicle::query().count().await.unwrap(), "cars_after": Car::query().count().await.unwrap()})
 }
 
 /// ST14: where(type:) is exact; a subclass query is not.
-async fn st14(db: &Db) -> Value {
+async fn st14(_db: &Db) -> Value {
     let exact = Vehicle::filter(Vehicle::r#type.eq(Kind::Car))
-        .count(db)
+        .count()
         .await
         .unwrap();
-    json!({"exact_car": exact, "car_query": Car::query().count(db).await.unwrap(), "sports": SportsCar::query().count(db).await.unwrap()})
+    json!({"exact_car": exact, "car_query": Car::query().count().await.unwrap(), "sports": SportsCar::query().count().await.unwrap()})
 }
 
 /// ST15: group by type.
-async fn st15(db: &Db) -> Value {
+async fn st15(_db: &Db) -> Value {
     let rows: Vec<(Option<Kind>, i64)> = Vehicle::query()
         .group(Vehicle::r#type)
         .select((Vehicle::r#type, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out: Vec<(String, i64)> = rows
@@ -316,5 +321,5 @@ async fn st15(db: &Db) -> Value {
 
 /// ST16: tallies.
 async fn st16(db: &Db) -> Value {
-    json!({"vehicles": Vehicle::query().count(db).await.unwrap(), "classes": classes(db).await})
+    json!({"vehicles": Vehicle::query().count().await.unwrap(), "classes": classes(db).await})
 }

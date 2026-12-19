@@ -558,9 +558,6 @@ fn type_symbol(column: &DbColumn) -> String {
 
 /// Rails' `Model.inspect`: `Topic(id: integer, title: string, ..)` from the live table, or
 /// `Topic(Table doesn't exist)`.
-///
-/// # Errors
-/// A failed catalog query.
 pub(crate) async fn class<M: Model, E: Executor>(db: &E) -> Result<String> {
     let schema = db.schema();
     let exists = match schema.data_source_exists(M::TABLE).await {

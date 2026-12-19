@@ -193,7 +193,7 @@ async fn generated_uuid_key(db: &Db) -> Result<()> {
 /// `is invalid` under the relation (Rails `validates_associated`).
 async fn associated_validation(db: &Db) -> Result<()> {
     let ok = booking!(1, 9).create().on(db).await?;
-    assert!(ok.valid().is_ok());
+    assert!(ok.valid_without_queries().is_ok());
     // Written around the rules, then read back: only a full check sees it.
     let bad = booking!(1, 9)
         .set(Booking::note, "x")
@@ -213,7 +213,7 @@ async fn associated_validation(db: &Db) -> Result<()> {
         changed.on(Booking::note).collect::<Vec<_>>(),
         ["is too short (minimum is 2 characters)"]
     );
-    let errors = bad.valid().unwrap_err();
+    let errors = bad.valid_without_queries().unwrap_err();
     assert_eq!(
         errors.on(Booking::note).collect::<Vec<_>>(),
         ["is too short (minimum is 2 characters)"]

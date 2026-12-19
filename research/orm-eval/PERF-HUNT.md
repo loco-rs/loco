@@ -559,6 +559,8 @@ Provenance of this 5-pass table:
 How to read the SQLite columns: loco-orm uses its own direct SQLite driver (`loco-orm-sqlite-ffi`), not sqlx. Its SQLite lead over raw sqlx (about 16x on b1, loco-orm / raw sqlx = 0.06) comes mostly from that driver, not only from the ORM layer. Compare SQLite ratios against SeaORM or raw sqlx as "loco-orm as shipped", not as "ORM overhead". On PostgreSQL loco-orm uses sqlx underneath, so there the ratios are close to 1 and show the ORM layer alone.
 
 
+- Size: migrate/schema.rs `singular()` (about 100 lines) replaced by `loco_inflector::singularize` (`0e15dcbb0`, F6 -99). The old rules gave `statu_id`, `bu_id`, `analysi_id`; Rails gives `status_id`, `bus_id`... i.e. the shared inflector is the Rails-correct one. No corpus app, template or generator output relied on the old forms (grep for the 10 affected stems found none).
+
 ## PostgreSQL N1-N3 client CPU (dc6148f8, 19 Dec)
 
 Callgrind per-op Ir (base → after), 10 paired wall-clock runs `taskset -c 0`, median of paired ratios after/base:
@@ -567,3 +569,5 @@ Callgrind per-op Ir (base → after), 10 paired wall-clock runs `taskset -c 0`, 
 - Bind buffer: `prepare` reserves `PgArguments` for the bind count and size before encoding. b3 29,863 → 29,179 Ir (−2.3%), b4 28,251 → 27,676 (−2.0%). Wall b3 0.976, b4 1.024: inside noise, both server/network-bound.
 - Combined: b2 −2.4%, b3 −2.1%, b4 −1.9%, b5 −2.2% Ir. `binary_cell` itself is at its floor: sqlx `try_get_raw` clones the column type info and offers no borrow-only path.
 - N3 `format_inner` on the PostgreSQL update path is the bench's own seeding `format!`, not ORM SQL building; nothing to cut in `render/`.
+- c12 (`eager_load` has_many, 20 posts × 3 comments, joined): `group_parents` reads the single primary-key cell and decodes each parent only on its first row (Rails `parents[key] ||= instantiate`); `get_key` reads binary int keys from the one raw value; `load_rows_of` builds per-target row lists only for nested joined loads, moves targets and values instead of cloning, and computes the presence key columns once. 729,272 → 560,678 Ir/op (−23%); raw sqlx 523,141.
+- c1/c7/c8 client CPU is already below raw sqlx (Ir/op loco vs raw: c1 4,005,313 vs 5,107,319; c7 628,247 vs 759,223, including the untimed insert; c8 20,657 vs 50,845). c7 and c8 send the same single prepared statement as raw (c8 binds the threshold, raw inlines `5`); their wall gaps are not ORM client work.

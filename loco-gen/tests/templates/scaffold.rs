@@ -150,10 +150,8 @@ fn can_generate() {
         fs::read_to_string(frontend_path.join("routes.tsx")).expect("routes.tsx injection failed")
     );
 
-    // no `tests/requests/<plural>.rs` is generated for the API scaffold: a
-    // non-compiling generated controller test is worse than none (see
-    // `api/test.t`'s removal).
-    assert!(!tree_fs.root.join("tests/requests").exists());
+    // The API scaffold also writes a request test for the CRUD routes.
+    assert!(tree_fs.root.join("tests/requests/posts.rs").exists());
 }
 
 /// Adaptive scaffold, headless path: with `frontend: false` (a non-clientside
@@ -807,4 +805,83 @@ fn scaffold_wires_the_dtos_module_when_the_app_has_none() {
     assert!(dtos.contains("pub mod posts;"), "{dtos}");
     let lib = fs::read_to_string(tree_fs.root.join("src/lib.rs")).unwrap();
     assert_eq!(lib.matches("pub mod dtos;").count(), 1, "{lib}");
+}
+
+fn scaffold_with_request_tests(fields: &[(&str, &str)], auth: bool) -> (String, String, String) {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("src/dtos/mod.rs")
+        .add_empty("tests/models/mod.rs")
+        .add("tests/requests/mod.rs", "mod auth;\n")
+        .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/app.rs", APP_ROUTS)
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Scaffold {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: fields
+                .iter()
+                .map(|(n, s)| ((*n).to_string(), (*s).to_string()))
+                .collect(),
+            frontend: false,
+            auth,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    (
+        fs::read_to_string(tree_fs.root.join("src/controllers/posts.rs")).unwrap(),
+        fs::read_to_string(tree_fs.root.join("tests/requests/posts.rs"))
+            .expect("request test missing"),
+        fs::read_to_string(tree_fs.root.join("tests/requests/mod.rs")).unwrap(),
+    )
+}
+
+/// A scaffold with a `user:references` field checks ownership on update and
+/// remove, not only that a JWT is present.
+#[test]
+fn scaffold_with_an_owner_checks_ownership() {
+    let (controller, _, _) =
+        scaffold_with_request_tests(&[("title", "string"), ("user", "references")], true);
+    assert_eq!(
+        controller.matches("JWTWithUser<User>").count(),
+        3,
+        "{controller}"
+    );
+    assert_eq!(
+        controller.matches("StatusCode::FORBIDDEN").count(),
+        2,
+        "{controller}"
+    );
+}
+
+/// Without an owner column there is nothing to compare, so only the JWT is required.
+#[test]
+fn scaffold_without_an_owner_has_no_ownership_check() {
+    let (controller, _, _) = scaffold_with_request_tests(&[("title", "string")], true);
+    assert!(!controller.contains("FORBIDDEN"), "{controller}");
+}
+
+/// `generate scaffold` writes a request test for the CRUD routes and registers it.
+#[test]
+fn scaffold_writes_a_request_test() {
+    let (_, test, tests_mod) = scaffold_with_request_tests(&[("title", "string")], true);
+    assert!(tests_mod.contains("mod posts;"), "{tests_mod}");
+    assert!(test.contains("create_show_update_and_remove"), "{test}");
+    assert!(test.contains("requires_a_token"), "{test}");
+
+    let (_, public, _) = scaffold_with_request_tests(&[("title", "string")], false);
+    assert!(public.contains("create_show_update_and_remove"), "{public}");
+    assert!(!public.contains("requires_a_token"), "{public}");
 }
