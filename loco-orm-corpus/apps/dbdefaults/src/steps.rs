@@ -106,7 +106,7 @@ async fn g05(db: &Db) -> Value {
 async fn g06(db: &Db) -> Value {
     let first = Thing::new().create().await.unwrap();
     let rolled: loco_orm::Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Thing::new().create().await?;
             Err(loco_orm::Error::RolledBack)
         })

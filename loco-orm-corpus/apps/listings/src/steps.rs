@@ -123,7 +123,7 @@ async fn r03(_db: &Db) -> Value {
 /// R04 reprice in one transaction with its history row; a sold listing is refused.
 async fn r04(db: &Db) -> Value {
     async fn reprice(db: &Db, id: i64, price: i64) -> Result<bool, loco_orm::Error> {
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             let l = Listing::find(lid(id)).await?;
             if l.status != "active" {
                 return Ok(false);

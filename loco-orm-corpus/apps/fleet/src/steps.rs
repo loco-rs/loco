@@ -146,7 +146,7 @@ async fn f03(db: &Db) -> Value {
         to: &str,
     ) -> Result<Value, loco_orm::Error> {
         let (from, to) = (t(from), t(to));
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             let v = Vehicle::find(vid(vehicle)).await?;
             let c = Customer::find(Id::new(customer)).await?;
             if v.status != "active" {

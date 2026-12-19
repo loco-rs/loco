@@ -483,7 +483,7 @@ async fn d15(_db: &Db) -> Value {
         .saved_changes()
         .iter()
         .find(|c| c.column().is(Note::id))
-        .map(|c| json!([Value::Null, 1]));
+        .map(|_c| json!([Value::Null, 1]));
     json!({"before": before, "saved": names(saved.saved_changes()), "id_change": id_change, "after": [json!([]), json!({}), false]})
 }
 

@@ -269,7 +269,7 @@ async fn l08(_db: &Db) -> Value {
 
 /// Complete an enrollment and issue its certificate in one transaction, or report why not.
 async fn complete(db: &Db, enrollment: i64) -> Result<Value> {
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let e = Enrollment::filter(Enrollment::id.eq(eid(enrollment)))
             .sole()
             .await?;
@@ -332,7 +332,7 @@ async fn l09(db: &Db) -> Value {
 /// L10 certificate_rollback: a clashing certificate code rolls the completion back with it.
 async fn l10(db: &Db) -> Value {
     let attempt: Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let e = Enrollment::filter(Enrollment::id.eq(eid(5))).sole().await?;
             e.change()
                 .set(Enrollment::status, "completed")

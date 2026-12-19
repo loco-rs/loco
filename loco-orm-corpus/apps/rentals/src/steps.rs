@@ -340,7 +340,7 @@ async fn s10(db: &Db) -> Value {
 // rentals.11 review plus listing aggregate in one transaction
 async fn s11(db: &Db) -> Value {
     let r: Result<Value, E> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Review::new()
                 .set(Review::booking_id, Id::new(11))
                 .set(Review::listing_id, Id::new(1))

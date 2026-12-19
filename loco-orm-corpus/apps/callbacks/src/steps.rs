@@ -173,7 +173,7 @@ async fn c12(db: &Db) -> Value {
     let a = make(db, "twelve-a").await;
     let b = make(db, "twelve-b").await;
     let r: Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Post::new()
                 .set(Post::title, "twelve-new")
                 .set(Post::hits, 0)
@@ -192,7 +192,7 @@ async fn c13(db: &Db) -> Value {
     let a = make(db, "thirteen-a").await;
     let b = make(db, "thirteen-b").await;
     let r: Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Post::new()
                 .set(Post::title, "thirteen-new")
                 .set(Post::hits, 0)
@@ -217,7 +217,7 @@ async fn c14(db: &Db) -> Value {
                 .create()
                 .await?;
             let inner: Result<()> = tx
-                .transaction(async |sp| {
+                .transaction(async |_sp| {
                     Post::new()
                         .set(Post::title, "fourteen-inner")
                         .set(Post::hits, 0)
@@ -284,7 +284,7 @@ async fn c18(db: &Db) -> Value {
     take_log();
     let before = Entry::query().count().await.unwrap();
     let fail: Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Post::new()
                 .set(Post::title, "eighteen-a")
                 .set(Post::hits, 0)

@@ -118,7 +118,7 @@ async fn place_optimistic(
     bidder: i64,
     amount: i64,
 ) -> loco_orm::Result<Placed> {
-    db.transaction(async |tx| -> loco_orm::Result<Placed> {
+    db.transaction(async |_tx| -> loco_orm::Result<Placed> {
         let a = Auction::find(Id::new(auction)).await?;
         if a.status != "open" || a.ends_at <= now() {
             return Ok(Placed::Closed);
@@ -144,7 +144,7 @@ async fn place_optimistic(
 
 /// Place a bid holding `SELECT .. FOR UPDATE` on the auction row (Rails `Auction.lock.find`).
 async fn place_locked(db: &Db, auction: i64, bidder: i64, amount: i64) -> loco_orm::Result<Placed> {
-    db.transaction(async |tx| -> loco_orm::Result<Placed> {
+    db.transaction(async |_tx| -> loco_orm::Result<Placed> {
         let a = Auction::filter(Auction::id.eq(Id::new(auction)))
             .lock()
             .one()
@@ -418,7 +418,7 @@ async fn r03(db: &Db) -> Value {
             barrier.wait().await;
             for _ in 0..30 {
                 let r = db
-                    .transaction(async |tx| -> loco_orm::Result<()> {
+                    .transaction(async |_tx| -> loco_orm::Result<()> {
                         Watching::new()
                             .set(Watching::auction_id, Id::new(5))
                             .set(Watching::user_id, Id::new(k as i64 + 1))

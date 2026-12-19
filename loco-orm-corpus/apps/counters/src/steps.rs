@@ -281,7 +281,7 @@ async fn k16(_db: &Db) -> Value {
 /// K17 a rolled back transaction takes its counter moves with it.
 async fn k17(db: &Db) -> Value {
     let r: Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Reply::new()
                 .set(Reply::topic_id, t(1))
                 .set(Reply::body, "rolled")

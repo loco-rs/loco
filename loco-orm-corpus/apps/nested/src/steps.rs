@@ -607,7 +607,7 @@ async fn n26(db: &Db) -> Value {
         .await
         .unwrap();
     let r: Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             y.clone().destroy().await?;
             Err(Error::Configuration("rollback".into()))
         })

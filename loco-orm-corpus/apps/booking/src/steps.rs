@@ -1600,7 +1600,7 @@ async fn live_at(db: &Db, res: &str, z: Tz, from: i64, to: i64) -> Vec<Booking> 
 /// Which racer wins is scheduling, so the rows a race leaves behind are removed once measured.
 async fn purge(db: &Db, rows: Vec<Booking>) {
     let _: Result<(), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             for b in rows {
                 BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
                     .delete_all()

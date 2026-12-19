@@ -73,7 +73,7 @@ async fn z02(db: &Db) -> Value {
     .unwrap();
     let created_updated = take_log();
     let existing = Note::find(Id::new(1)).await.unwrap();
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let n = existing
             .change()
             .set(Note::title, "seed one b")
@@ -100,7 +100,7 @@ async fn z03(db: &Db) -> Value {
     let create = take_log();
     let existing = Note::find(Id::new(2)).await.unwrap();
     let updated: Result<(), Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             existing
                 .change()
                 .set(Note::title, "seed two b")
@@ -112,7 +112,7 @@ async fn z03(db: &Db) -> Value {
         .await;
     let update = take_log();
     let destroyed: Result<(), Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             existing.destroy().await.unwrap();
             Err(Error::RolledBack)
         })

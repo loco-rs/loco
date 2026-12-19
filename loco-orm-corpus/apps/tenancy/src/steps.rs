@@ -334,7 +334,7 @@ async fn t07(db: &Db, url: &str) -> Value {
 
 /// `SET LOCAL search_path` inside a transaction block: the path is back when the block ends.
 async fn count_in(db: &Db, schema: &str) -> i64 {
-    db.transaction(async |tx| -> Result<i64> {
+    db.transaction(async |_tx| -> Result<i64> {
         raw::execute(&format!("SET LOCAL search_path TO {schema}"))
             .run()
             .await?;
@@ -358,7 +358,7 @@ async fn t08(db: &Db, _: &str) -> Value {
                 .await?;
             let outer = Doc::query().count().await?;
             let inner = tx
-                .transaction(async |sp| -> Result<i64> {
+                .transaction(async |_sp| -> Result<i64> {
                     raw::execute("SET LOCAL search_path TO t_beta")
                         .run()
                         .await?;
@@ -375,7 +375,7 @@ async fn t08(db: &Db, _: &str) -> Value {
         .unwrap();
     let path_before = show_path(db).await;
     let raised: Result<()> = db
-        .transaction(async |tx| -> Result<()> {
+        .transaction(async |_tx| -> Result<()> {
             raw::execute("SET LOCAL search_path TO t_beta")
                 .run()
                 .await?;

@@ -728,7 +728,7 @@ async fn s23(db: &Db) -> Value {
 /// Edit a page loaded earlier: new version, then the optimistic update (cms.24/25).
 async fn edit_page(db: &Db, page: Page, title: &str, body: &str, author: i64) -> Value {
     let r: Result<Value, E> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let pid = *page.id.get();
             let n = PageVersion::filter(PageVersion::page_id.eq(pid))
                 .maximum(PageVersion::version_number)
@@ -908,7 +908,7 @@ async fn s28(_db: &Db) -> Value {
 /// cms.29 delete_leaf_page_cleanup.
 async fn s29(db: &Db) -> Value {
     let r: Result<Value, E> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let taggings =
                 Tagging::filter(Tagging::taggable_type.eq("Page") & Tagging::taggable_id.eq(4));
             let comments = Comment::filter(
@@ -950,7 +950,7 @@ async fn s29(db: &Db) -> Value {
 
 /// One publish pass over due pages and posts (cms.30/31).
 async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let pages: Vec<i64> =
             Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
                 .order(Page::id)
@@ -1095,7 +1095,7 @@ async fn s33(db: &Db) -> Value {
 /// cms.34 mark_spam_bulk.
 async fn s34(db: &Db) -> Value {
     let r: Result<Value, E> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let spam = || Comment::filter(Comment::ip_address.eq("203.0.113.7"));
             let per_post = spam()
                 .filter(Comment::status.eq(1i16) & Comment::commentable_type.eq("Post"))
@@ -1254,7 +1254,7 @@ async fn s38(db: &Db) -> Value {
         ("none.txt", "text/plain", None, 0),
     ];
     let r: Result<Value, E> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let mut out = Vec::new();
             for (name, ct, thumb, size) in uploads.iter() {
                 let made = Attachment::new()
@@ -1282,7 +1282,7 @@ async fn s38(db: &Db) -> Value {
 /// cms.39 update_json_metadata.
 async fn s39(db: &Db) -> Value {
     let r: Result<Value, E> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let page_id = Id::<Page>::new(1);
             let mut doc: Value = Page::find(page_id).await?.metadata.0;
             {
@@ -1411,7 +1411,7 @@ async fn s44(db: &Db) -> Value {
             break;
         };
         let r: Result<u64, E> = db
-            .transaction(async |tx| {
+            .transaction(async |_tx| {
                 // Versions kept: the two newest of a page and any page's current one.
                 let current = Page::filter(Page::current_version_id.is_not_null())
                     .select(Page::current_version_id)
@@ -1544,7 +1544,7 @@ async fn s37(db: &Db) -> Value {
                     Some(tag) => *tag.id.get(),
                     None => {
                         let ins: Result<Tag, E> = tx
-                            .transaction(async |sp| {
+                            .transaction(async |_sp| {
                                 Ok(Tag::new()
                                     .set(Tag::site_id, 1)
                                     .set(Tag::name, "Concurrency")

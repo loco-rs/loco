@@ -144,7 +144,7 @@ async fn l06(_db: &Db) -> Value {
 /// L07 checkout copy 2 for member 1 (who has 2 open loans; limit 3), then copy 5 refused.
 async fn l07(db: &Db) -> Value {
     async fn checkout(db: &Db, copy: i64, member: i64) -> Result<i64, String> {
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             let open =
                 Loan::filter(Loan::member_id.eq(Id::new(member)) & Loan::returned_at.is_null())
                     .count()
@@ -197,7 +197,7 @@ fn loco_rs_now() -> Timestamp {
 /// L08 return loan 1 (due 2026-02-15, returned 2026-03-01): 14 days late at 0.25 = 3.50.
 async fn l08(db: &Db) -> Value {
     let r: Result<(String, String), String> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let loan = Loan::find(Id::new(1)).await?;
             let late = (today() - loan.due_on).num_days().max(0);
             let fine = Decimal::new(25, 2) * Decimal::from(late);
@@ -458,7 +458,7 @@ async fn l18(_db: &Db) -> Value {
 async fn l19(db: &Db) -> Value {
     let before = Member::query().count().await.unwrap();
     let r: Result<(), Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Member::new()
                 .set(Member::card_no, "C-900")
                 .set(Member::name, "Ghost")

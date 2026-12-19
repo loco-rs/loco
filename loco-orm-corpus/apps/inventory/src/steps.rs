@@ -160,7 +160,7 @@ async fn w03(db: &Db) -> Value {
 async fn w04(db: &Db) -> Value {
     let before = StockMove::query().count().await.unwrap();
     let r: Result<(), Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             StockMove::new()
                 .set(StockMove::warehouse_id, wh(1))
                 .set(StockMove::product_id, pr(1))
@@ -187,7 +187,7 @@ async fn w04(db: &Db) -> Value {
 /// W05 reserve: the first order fits, the second exceeds what is available.
 async fn w05(db: &Db) -> Value {
     async fn reserve(db: &Db, order: &str, w: i64, p: i64, qty: i32) -> Result<i64, String> {
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             let l = StockLevel::find((wh(w), pr(p))).await?;
             if l.on_hand - l.reserved < qty {
                 return Ok(Err("conflict".to_string()));
@@ -223,7 +223,7 @@ async fn w05(db: &Db) -> Value {
 /// W06 release expired active reservations and give their quantity back.
 async fn w06(db: &Db) -> Value {
     let released: Vec<String> = db
-        .transaction(async |tx| -> Result<Vec<String>> {
+        .transaction(async |_tx| -> Result<Vec<String>> {
             let due = Reservation::filter(
                 Reservation::status.eq("active") & Reservation::expires_at.lt(now()),
             )
@@ -315,7 +315,7 @@ async fn w07(db: &Db) -> Value {
 async fn w08(db: &Db) -> Value {
     let before = StockLevel::query().sum(StockLevel::on_hand).await.unwrap();
     let r: Result<(), Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             for (p, q) in [(1_i64, 2_i32), (2, 10_000)] {
                 StockLevel::filter(level(1, p))
                     .change()

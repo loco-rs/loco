@@ -211,7 +211,7 @@ async fn i05(db: &Db) -> Value {
         .await
         .unwrap();
     let out = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let items = Item::insert_all([
                 Item::new()
                     .set(Item::sku, "TAP-1")
@@ -370,7 +370,7 @@ async fn i08(db: &Db) -> Value {
                 .update_all()
                 .await?;
             let ok = tx
-                .transaction(async |sp| {
+                .transaction(async |_sp| {
                     StockMove::new()
                         .set(StockMove::item_id, saw.id)
                         .set(StockMove::location_id, shelf.id)
@@ -383,7 +383,7 @@ async fn i08(db: &Db) -> Value {
                 })
                 .await;
             let bad = tx
-                .transaction(async |sp| {
+                .transaction(async |_sp| {
                     Item::filter(Item::sku.eq("HAM-1"))
                         .change()
                         .set(Item::qty, 0)

@@ -191,7 +191,7 @@ async fn l06(db: &Db) -> Value {
         .await
         .unwrap();
     let moved = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let n = Shipment::filter(Shipment::id.in_list(ids.clone()))
                 .change()
                 .set(Shipment::status, "picked_up")
@@ -312,7 +312,7 @@ async fn l10(db: &Db) -> Value {
         })
         .collect();
     let stored = db
-        .transaction(async |tx| Shipment::insert_all(rows).returning().await)
+        .transaction(async |_tx| Shipment::insert_all(rows).returning().await)
         .await
         .unwrap();
     Value::Array(

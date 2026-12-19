@@ -227,7 +227,7 @@ async fn l02(db: &Db) -> Value {
 
 async fn drop_and_promote(db: &Db, name: &str, code: &str) -> Result<String, Fail> {
     let (sid, cid) = (stu(db, name).await, crs(db, code).await);
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let Some(e) = Enrollment::filter(
             Enrollment::student_id.eq(sid)
                 & Enrollment::course_id.eq(cid)
@@ -487,7 +487,7 @@ async fn l11(db: &Db) -> Value {
         crs(db, "ART100").await,
     );
     let out: Result<u64, Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let rows =
                 [(cs, "enrolled"), (math, "enrolled"), (art, "waitlisted")].map(|(c, st)| {
                     Enrollment::new()
@@ -528,7 +528,7 @@ async fn l12(db: &Db) -> Value {
             .unwrap(),
     );
     let blocked: Result<u64, Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Ok(Course::filter(Course::id.raw().eq(math))
                 .delete_all()
                 .await?)
@@ -544,14 +544,14 @@ async fn l12(db: &Db) -> Value {
         })
         .await;
     let gone: Result<u64, Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Ok(Course::filter(Course::id.raw().eq(cs4))
                 .delete_all()
                 .await?)
         })
         .await;
     let ben_gone: Result<u64, Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Ok(Student::filter(Student::id.raw().eq(ben))
                 .delete_all()
                 .await?)
@@ -625,7 +625,7 @@ async fn l15(db: &Db) -> Value {
             .unwrap();
     let art = crs(db, "ART100").await;
     let bad: Result<u64, Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Ok(Enrollment::filter(
                 Enrollment::course_id.eq(art) & Enrollment::status.eq("enrolled"),
             )

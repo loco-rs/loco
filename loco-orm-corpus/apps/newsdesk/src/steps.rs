@@ -300,7 +300,7 @@ async fn d09(db: &Db) -> Value {
         .unwrap()
         .naive_utc();
     let mv = |id: i64| async move {
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             let s = Story::find(id).await?;
             Archived::new()
                 .set(Archived::id, s.id)

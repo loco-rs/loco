@@ -746,7 +746,7 @@ async fn g24(db: &Db) -> Value {
 /// Close the period starting `starts`: no pending journals, one snapshot per non-header
 /// account with posted entries up to the period end, then `closed`. One transaction.
 async fn close_period(db: &Db, book: i64, starts: &str) -> Result<i64, PostError> {
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let period = Period::filter(Period::book_id.eq(book) & Period::starts_on.eq(day(starts)))
             .first()
             .await?
@@ -1178,7 +1178,7 @@ async fn g34(db: &Db) -> Value {
     let acct_1000 = code("1000").first().await.unwrap().unwrap();
     let (before_5000, before_1000) = (acct_5000.balance, acct_1000.balance);
     let (r, delta) = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let period = *Period::filter(
                 Period::book_id.eq(book)
                     & Period::starts_on.le(day("2026-03-01"))
@@ -1286,7 +1286,7 @@ async fn g35(db: &Db) -> Value {
         e.1 += 1;
     }
     let mut changed = 0;
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         for (id, a) in accounts(db, book).await {
             let (balance, n) = sums.get(&id).copied().unwrap_or((Decimal::ZERO, 0));
             if a.balance != balance || i64::from(a.entries_count) != n {

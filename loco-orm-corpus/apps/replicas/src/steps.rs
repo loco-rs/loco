@@ -287,7 +287,7 @@ async fn r12(_db: &Db) -> Value {
 async fn r13(db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         Item::new()
             .set(Item::name, "mango")
             .set(Item::qty, 2)

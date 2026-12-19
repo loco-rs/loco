@@ -355,7 +355,7 @@ fn diff(old: &[(&str, Value)], new: &[(&str, Value)]) -> Value {
 /// Edit an article, recording a revision whose diff is the changed fields; no change, no revision.
 async fn edit(db: &Db, id: i64, title: &str, body: &str) -> Value {
     let r: Result<Value, Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let a = Article::find(Id::new(id)).await?;
             let d = diff(
                 &[("title", json!(a.title)), ("body", json!(a.body))],
@@ -417,7 +417,7 @@ async fn n15(db: &Db) -> Value {
 /// own `publish_at`, in one bulk update; a second run publishes nothing.
 async fn n16(db: &Db) -> Value {
     let run = || async {
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             Article::filter(Article::status.eq("scheduled") & Article::publish_at.le(now()))
                 .change()
                 .set(Article::status, "published")

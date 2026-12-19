@@ -111,7 +111,7 @@ async fn f04(db: &Db) -> Value {
         return na();
     }
     let ordered = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Child::new().set(Child::parent_id, 7).create().await?;
             Parent::new()
                 .set(Parent::name, "late")
@@ -122,7 +122,7 @@ async fn f04(db: &Db) -> Value {
         })
         .await;
     let broken = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Child::new().set(Child::parent_id, 99).create().await?;
             Ok::<_, Error>(())
         })

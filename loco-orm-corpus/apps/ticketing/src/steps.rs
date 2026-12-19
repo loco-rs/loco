@@ -422,7 +422,7 @@ async fn t10(db: &Db) -> Value {
             }
             // A duplicate ticket for a sold seat violates the unique index; the savepoint absorbs it.
             let dup: Result<(), loco_orm::Error> = tx
-                .transaction(async |sp| {
+                .transaction(async |_sp| {
                     Ticket::new()
                         .set(Ticket::order_id, order.id)
                         .set(Ticket::seat_id, Id::<Seat>::new(2))
@@ -466,7 +466,7 @@ async fn buyer(db: Db, gate: Arc<Barrier>, event: i64, seat: i64) -> String {
     let mut tries = 0;
     loop {
         let r: Result<(), loco_orm::Error> = db
-            .transaction(async |tx| {
+            .transaction(async |_tx| {
                 let n = Seat::filter(Seat::id.eq(Id::<Seat>::new(seat)) & Seat::status.eq("open"))
                     .change()
                     .set(Seat::status, "sold")

@@ -1427,7 +1427,7 @@ async fn s45(db: &Db) -> Value {
     let (mut batches, mut deleted) = (0u64, 0u64);
     loop {
         let r: Result<u64, E> = db
-            .transaction(async |tx| {
+            .transaction(async |_tx| {
                 let ids: Vec<Id<AuditEvent>> =
                     AuditEvent::filter(AuditEvent::created_at.lt(cutoff))
                         .order(AuditEvent::id)

@@ -523,7 +523,7 @@ async fn j19(db: &Db) -> Value {
 /// J20 bulk_enqueue_batch: one transaction, 5,000 rows by multi-row insert.
 async fn j20(db: &Db) -> Value {
     let q = qid(db, "imports").await;
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let b = Batch::new()
             .set(Batch::label, "bulk-import-1".to_string())
             .set(Batch::total_jobs, 0)
@@ -1025,7 +1025,7 @@ async fn j33(db: &Db) -> Value {
     let (mut deleted, mut chunks) = (0u64, 0u64);
     loop {
         let n = db
-            .transaction(async |tx| {
+            .transaction(async |_tx| {
                 let ids = Job::filter(Job::status.eq("succeeded".to_string()))
                     .filter(Job::finished_at.lt(cutoff))
                     .filter(Job::batch_id.is_null())
@@ -1074,7 +1074,7 @@ async fn j35(db: &Db) -> Value {
     let mut out = Vec::new();
     for key in ["hourly-sync", "pulse-5m"] {
         let v = db
-            .transaction(async |tx| {
+            .transaction(async |_tx| {
                 let t = RecurringTask::filter(RecurringTask::task_key.eq(key.to_string()))
                     .first()
                     .await?

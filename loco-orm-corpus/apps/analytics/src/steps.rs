@@ -1345,7 +1345,7 @@ async fn a39(db: &Db) -> Value {
 /// analytics.43 merge_visitor_identity: visitor 3 into visitor 2.
 async fn a43(db: &Db) -> Value {
     let (visits, events, count) = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let seen: Vec<(Timestamp, Timestamp)> =
                 Visitor::filter(Visitor::id.in_list([Id::new(2), Id::new(3)]))
                     .select((Visitor::first_seen_at, Visitor::last_seen_at))
@@ -1386,7 +1386,7 @@ async fn a43(db: &Db) -> Value {
 /// analytics.44 delete_property_manual_cascade: property 3.
 async fn a44(db: &Db) -> Value {
     let (events, visitors) = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let events = Event::filter(Event::property_id.eq(3)).count().await? as i64;
             let visitors = Visitor::filter(Visitor::property_id.eq(3)).count().await? as i64;
             loop {
@@ -1427,7 +1427,7 @@ async fn funnel_steps(_db: &Db) -> Value {
 
 /// analytics.45 funnel_reorder: step ids `[3, 1, 2]` through negative positions.
 async fn a45(db: &Db) -> Value {
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         FunnelStep::filter(FunnelStep::funnel_id.eq(1))
             .change()
             .set(FunnelStep::position, val(0i32) - FunnelStep::position)
@@ -1449,7 +1449,7 @@ async fn a45(db: &Db) -> Value {
 
 /// analytics.46 funnel_insert_step: goal 5 at position 2, shifting from the highest position.
 async fn a46(db: &Db) -> Value {
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let steps: Vec<(Id<FunnelStep>, i32)> = FunnelStep::filter(FunnelStep::funnel_id.eq(1))
             .filter(FunnelStep::position.ge(2))
             .order(FunnelStep::position.desc())
@@ -1557,7 +1557,7 @@ async fn a37(db: &Db) -> Value {
                 break;
             }
             events += db
-                .transaction(async |tx| {
+                .transaction(async |_tx| {
                     let n = Event::filter(Event::id.in_list(ids)).delete_all().await?;
                     Ok::<_, E>(n)
                 })
@@ -1731,7 +1731,7 @@ async fn a42(db: &Db) -> Value {
             let (mut inserted, mut errors) = (0i64, Vec::new());
             for i in 0..5usize {
                 let r = tx
-                    .transaction(async |sp| {
+                    .transaction(async |_sp| {
                         let value_int = if i == 2 {
                             i64::try_from(1i128 << 63)
                         } else {
@@ -1796,7 +1796,7 @@ async fn a31(db: &Db) -> Value {
         revenue: Option<Decimal>,
     }
     let out = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let end = now();
             // per visitor: the open visit its next event may join, and that visit's last event
             let mut open: std::collections::BTreeMap<i64, Option<(Id<Visit>, Timestamp)>> =

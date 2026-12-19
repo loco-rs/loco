@@ -611,7 +611,7 @@ async fn try_send(
     client_msg_id: &str,
     parent: Option<Uuid>,
 ) -> loco_orm::Result<(Message, Vec<String>)> {
-    db.transaction(async |tx| -> loco_orm::Result<(Message, Vec<String>)> {
+    db.transaction(async |_tx| -> loco_orm::Result<(Message, Vec<String>)> {
         if let Some(m) = Message::filter(Message::sender_id.eq(sender))
             .filter(Message::client_msg_id.eq(client_msg_id))
             .first()
@@ -753,7 +753,7 @@ async fn m20(db: &Db) -> Value {
     let h = handles(db).await;
     let id = tiny_msg(db, 1).await.id;
     let now = crate::r#gen::now();
-    db.transaction(async |tx| -> loco_orm::Result<()> {
+    db.transaction(async |_tx| -> loco_orm::Result<()> {
         for (n, (body, at)) in [
             ("hello all", now),
             ("hello everyone", now + chrono::Duration::seconds(1)),
@@ -799,7 +799,7 @@ async fn m21(db: &Db) -> Value {
     let h = handles(db).await;
     let id = tiny_msg(db, 1).await.id;
     let now = crate::r#gen::now();
-    db.transaction(async |tx| -> loco_orm::Result<()> {
+    db.transaction(async |_tx| -> loco_orm::Result<()> {
         let m = Message::find(id).await?;
         Message::filter(Message::id.eq(id))
             .change()
@@ -952,7 +952,7 @@ async fn import_chunk(db: &Db, conv: Uuid, id_base: u64, from: i64, to: i64) {
                 .set(Message::created_at, import_time(i))
         })
         .collect();
-    db.transaction(async |tx| -> loco_orm::Result<()> {
+    db.transaction(async |_tx| -> loco_orm::Result<()> {
         Message::insert_all(rows).run().await?;
         Ok(())
     })
@@ -1218,7 +1218,7 @@ async fn m30(db: &Db) -> Value {
             break;
         }
         batches += 1;
-        db.transaction(async |tx| -> loco_orm::Result<()> {
+        db.transaction(async |_tx| -> loco_orm::Result<()> {
             MessageEdit::filter(MessageEdit::message_id.in_list(ids.clone()))
                 .delete_all()
                 .await?;
@@ -1273,7 +1273,7 @@ async fn dm_get_or_create(db: &Db, x: Uuid, y: Uuid, candidate: Uuid) -> (Uuid, 
     }
     let now = crate::r#gen::now();
     let res = db
-        .transaction(async |tx| -> loco_orm::Result<()> {
+        .transaction(async |_tx| -> loco_orm::Result<()> {
             Conversation::new()
                 .set(Conversation::id, candidate)
                 .set(Conversation::workspace_id, 2)
@@ -1356,7 +1356,7 @@ async fn m33(db: &Db) -> Value {
         .await
         .unwrap();
     let mut changed: Vec<String> = db
-        .transaction(async |tx| -> loco_orm::Result<Vec<String>> {
+        .transaction(async |_tx| -> loco_orm::Result<Vec<String>> {
             let mut out = vec![];
             for c in convs {
                 let q = || Message::filter(Message::conversation_id.eq(c.id));
@@ -1397,7 +1397,7 @@ async fn m34(db: &Db) -> Value {
         .into_iter()
         .map(|m| m.id)
         .collect();
-    db.transaction(async |tx| -> loco_orm::Result<()> {
+    db.transaction(async |_tx| -> loco_orm::Result<()> {
         Message::filter(Message::id.eq(root)).delete_all().await?;
         Ok(())
     })
@@ -1714,7 +1714,7 @@ async fn m43(db: &Db) -> Value {
                         })
                         .collect();
                     let _: loco_orm::Result<()> = db
-                        .transaction(async |tx| -> loco_orm::Result<()> {
+                        .transaction(async |_tx| -> loco_orm::Result<()> {
                             Message::insert_all(rows).run().await?;
                             reached.notify_one();
                             std::future::pending::<()>().await;

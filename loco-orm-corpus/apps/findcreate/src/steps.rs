@@ -308,7 +308,7 @@ async fn f06(db: &Db) -> Value {
 async fn f07(db: &Db) -> Value {
     let (r, v) = logged(
         db,
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             let (a, ac) = User::query()
                 .create_or_find_by(
                     User::email.eq("cy@x.io"),
@@ -334,7 +334,7 @@ async fn f07(db: &Db) -> Value {
     let inside = pair(r.unwrap(), v);
     let (_, v) = logged(
         db,
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             User::query()
                 .create_or_find_by(
                     User::email.eq("rb@x.io"),

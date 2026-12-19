@@ -101,7 +101,7 @@ async fn free_slots(_db: &Db, provider: i64, day: &str) -> Vec<String> {
 async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64) -> Value {
     let end = start + Duration::minutes(minutes);
     let r = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let Some(p) = Provider::filter(Provider::id.eq(Id::new(provider)))
                 .first()
                 .await?
@@ -218,7 +218,7 @@ async fn c03(db: &Db) -> Value {
 
 async fn cancel(db: &Db, id: i64) -> Value {
     let r = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let Some(a) = Appointment::filter(Appointment::id.eq(Id::new(id)))
                 .first()
                 .await?
@@ -464,7 +464,7 @@ async fn c13(_db: &Db) -> Value {
 
 async fn reschedule(db: &Db, id: i64, start: Timestamp) -> Value {
     let r = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let Some(a) = Appointment::filter(Appointment::id.eq(Id::new(id)))
                 .first()
                 .await?

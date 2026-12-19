@@ -610,7 +610,7 @@ async fn p14(db: &Db) -> Value {
                 };
                 let code = e.code.clone();
                 let r = tx
-                    .transaction(async |sp| {
+                    .transaction(async |_sp| {
                         Payslip::new()
                             .set(Payslip::employee_id, *e.id.get())
                             .set(Payslip::period_id, 6)

@@ -537,7 +537,7 @@ async fn g44(db: &Db) -> Value {
     );
     let period = period_of(db, book).await;
     let r = through
-        .transaction(async |tx| -> loco_orm::Result<()> {
+        .transaction(async |_tx| -> loco_orm::Result<()> {
             let j = Journal::new()
                 .set(Journal::book_id, book)
                 .set(Journal::period_id, period)
@@ -602,7 +602,7 @@ async fn g45(db: &Db) -> Value {
     );
     let period = period_of(db, book).await;
     let bad = db
-        .transaction(async |tx| -> loco_orm::Result<()> {
+        .transaction(async |_tx| -> loco_orm::Result<()> {
             let j = Journal::new()
                 .set(Journal::book_id, book)
                 .set(Journal::period_id, period)
@@ -971,7 +971,7 @@ async fn g51(db: &Db) -> Value {
             .set(Hold::journal_id, Some(888_888))
     };
     let repaired = db
-        .transaction(async |tx| -> loco_orm::Result<()> {
+        .transaction(async |_tx| -> loco_orm::Result<()> {
             hold("G51-A").create().await?;
             Hold::filter(Hold::reference.eq("G51-A"))
                 .delete_all()
@@ -980,7 +980,7 @@ async fn g51(db: &Db) -> Value {
         })
         .await;
     let dangling = db
-        .transaction(async |tx| -> loco_orm::Result<()> {
+        .transaction(async |_tx| -> loco_orm::Result<()> {
             hold("G51-B").create().await?;
             Ok(())
         })

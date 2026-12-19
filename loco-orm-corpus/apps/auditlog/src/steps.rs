@@ -405,7 +405,7 @@ async fn append(
     actor: &str,
 ) -> Value {
     let r: Result<i64, Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let mut ev = Event::new()
                 .set(Event::stream_id, Id::new(stream))
                 .set(Event::seq, seq)

@@ -216,7 +216,7 @@ async fn racer_decrement(
     let mut tries = 0;
     loop {
         let out: Result<u64, Error> = db
-            .transaction(async |tx| {
+            .transaction(async |_tx| {
                 let won = StockLevel::filter(StockLevel::id.eq(l.id) & StockLevel::on_hand.ge(1))
                     .change()
                     .set(StockLevel::on_hand, StockLevel::on_hand - 1)
@@ -485,7 +485,7 @@ async fn w08(db: &Db) -> Value {
     }
     // the database refuses the self edge
     let self_edge: Result<(), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             BomLine::new()
                 .set(BomLine::parent_id, id("BOLT"))
                 .set(BomLine::component_id, id("BOLT"))
@@ -572,7 +572,7 @@ async fn w11(db: &Db) -> Value {
 async fn w12(db: &Db) -> Value {
     let l = lvl(db, "SOUTH", "BELL").await;
     let out: Result<(u64, u64), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let rows = (1..=5).map(|k| {
                 StockMove::new()
                     .set(StockMove::warehouse_id, l.warehouse_id)
@@ -618,7 +618,7 @@ async fn w12(db: &Db) -> Value {
 async fn w13(db: &Db) -> Value {
     let l = lvl(db, "EAST", "TYRE").await;
     let dup: Result<(), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Item::new()
                 .set(Item::sku, "BIKE")
                 .set(Item::name, "Dup")
@@ -630,7 +630,7 @@ async fn w13(db: &Db) -> Value {
         })
         .await;
     let no_item: Result<(), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             StockLevel::new()
                 .set(StockLevel::warehouse_id, l.warehouse_id)
                 .set(StockLevel::item_id, 9999)
@@ -642,7 +642,7 @@ async fn w13(db: &Db) -> Value {
         })
         .await;
     let over: Result<(), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             l.clone()
                 .change()
                 .set(StockLevel::reserved, l.on_hand + 1)
@@ -652,7 +652,7 @@ async fn w13(db: &Db) -> Value {
         })
         .await;
     let zero_qty: Result<(), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Reservation::new()
                 .set(Reservation::warehouse_id, l.warehouse_id)
                 .set(Reservation::item_id, l.item_id)
@@ -664,7 +664,7 @@ async fn w13(db: &Db) -> Value {
         })
         .await;
     let bad_kind: Result<(), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             StockMove::new()
                 .set(StockMove::warehouse_id, l.warehouse_id)
                 .set(StockMove::item_id, l.item_id)
@@ -676,7 +676,7 @@ async fn w13(db: &Db) -> Value {
         })
         .await;
     let zero_delta: Result<(), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             StockMove::new()
                 .set(StockMove::warehouse_id, l.warehouse_id)
                 .set(StockMove::item_id, l.item_id)
@@ -701,7 +701,7 @@ async fn w14(db: &Db) -> Value {
     let empty = wh(db, "NORTH").await;
     let east = wh(db, "EAST").await;
     let gone: Result<u64, Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             // give the empty warehouse a level so the cascade has something to remove
             let it = Item::filter(Item::sku.eq("BELL")).sole().await?;
             StockLevel::new()
@@ -718,7 +718,7 @@ async fn w14(db: &Db) -> Value {
         })
         .await;
     let blocked: Result<u64, Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Ok(Warehouse::filter(Warehouse::id.eq(east.id))
                 .delete_all()
                 .await?)
@@ -735,7 +735,7 @@ async fn w14(db: &Db) -> Value {
 async fn w15(db: &Db) -> Value {
     let l = lvl(db, "EAST", "TYRE").await;
     let out: Result<(u64, i64), Fail> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let rs = Reservation::filter(
                 Reservation::warehouse_id.eq(l.warehouse_id)
                     & Reservation::item_id.eq(l.item_id)
@@ -789,7 +789,7 @@ async fn w16(db: &Db) -> Value {
 
 async fn w17(db: &Db) -> Value {
     let l = lvl(db, "EAST", "SPOKE").await;
-    db.transaction(async |tx| -> Result<(), Error> {
+    db.transaction(async |_tx| -> Result<(), Error> {
         for (k, d) in [-30, 50, -5, -200, 10].into_iter().enumerate() {
             StockMove::new()
                 .set(StockMove::warehouse_id, l.warehouse_id)
@@ -833,7 +833,7 @@ async fn w18(db: &Db) -> Value {
                 .await?;
             // the inner block fails its CHECK and rolls back alone
             let inner: Result<(), Fail> = tx
-                .transaction(async |sp| {
+                .transaction(async |_sp| {
                     let b2 = b
                         .clone()
                         .change()

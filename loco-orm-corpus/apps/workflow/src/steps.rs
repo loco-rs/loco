@@ -712,7 +712,7 @@ async fn w15(db: &Db) -> Value {
     let before = counts(db).await;
     take_log();
     let r: Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Project::new()
                 .set(Project::name, "Xi")
                 .set(Project::status, Status::Draft)
@@ -732,7 +732,7 @@ async fn w15(db: &Db) -> Value {
     };
     let log = take_log();
     let r: Result<()> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Project::new()
                 .set(Project::name, "Omicron")
                 .set(Project::status, Status::Draft)

@@ -114,7 +114,7 @@ async fn t05(db: &Db) -> Value {
     .unwrap();
     let created_then_updated = take_log();
     let existing = Note::find(Id::new(1)).await.unwrap();
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let n = existing
             .change()
             .set(Note::title, "seed one b")
