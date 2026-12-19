@@ -375,7 +375,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         nullable,
         unique,
     };
-    // A counter (`comments_count:int`) starts at zero and is never NULL: the
+    // A counter (`comments_count:int`, `lock_version:int`) starts at zero and is never NULL: the
     // model layer increments it in place, which NULL would break.
     if column.is_counter() {
         column.nullable = false;
@@ -637,11 +637,12 @@ impl Column {
         out
     }
 
-    /// An integer column named `*_count`: a counter (`counter_cache` target),
-    /// which defaults to 0 and is `NOT NULL`.
+    /// An integer column named `*_count` (a `counter_cache` target) or
+    /// `lock_version` (Rails' optimistic-locking column): both default to 0 and
+    /// are `NOT NULL`.
     #[must_use]
     pub fn is_counter(&self) -> bool {
-        self.name.ends_with("_count")
+        (self.name.ends_with("_count") || self.name == "lock_version")
             && matches!(
                 &self.kind,
                 ColumnKind::Scalar(
@@ -953,6 +954,15 @@ mod tests {
             assert!(!c.nullable, "`{spec}` should be required");
             assert_eq!(c.unique, unique, "`{spec}` uniqueness");
         }
+    }
+
+    /// Rails' optimistic-locking column starts at 0 and is never NULL.
+    #[test]
+    fn lock_version_defaults_to_zero() {
+        let c = col("lock_version", "int");
+        assert!(!c.nullable);
+        assert_eq!(c.orm_modifiers(), ".default(0)");
+        assert!(!col("version", "int").is_counter());
     }
 
     // ---- parser: references ----------------------------------------------
