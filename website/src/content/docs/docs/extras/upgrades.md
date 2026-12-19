@@ -146,18 +146,18 @@ gone: `db seed --dump` calls `Hooks::dump`, which you override.
 |---|---|
 | `posts::Entity::find()` | `Post::query()` (in the prelude as `ModelQuery<Post>`) |
 | `.filter(posts::Column::Title.eq(v))` | `Post::filter(Post::title.eq(v))` or `Post::query().filter(..)` |
-| `.one(db)` | `.first(db)` (returns `Option`) |
-| `Entity::find().filter(c).one(db)` | `Post::find_by(c, db)` |
-| `Entity::find_by_id(id).one(db)` + `ok_or(EntityNotFound)` | `Post::find(id, db)` (`orm::Error::NotFound` when missing) |
-| `.all(db)` | `.all(db)` |
+| `.one(db)` | `.first()` (returns `Option`) |
+| `Entity::find().filter(c).one(db)` | `Post::find_by(c)` |
+| `Entity::find_by_id(id).one(db)` + `ok_or(EntityNotFound)` | `Post::find(id)` (`orm::Error::NotFound` when missing) |
+| `.all(db)` | `.all()` |
 | `.order_by_desc(Column::CreatedAt)` | `.order(Post::created_at.desc())` |
-| `.count(db)` (`PaginatorTrait`) | `.count(db)` |
-| `.paginate(db, per_page).fetch_page(n)` | `.paginate(page, per_page, db)` → `orm::Page<T>` |
+| `.count(db)` (`PaginatorTrait`) | `.count()` |
+| `.paginate(db, per_page).fetch_page(n)` | `.paginate(page, per_page)` → `orm::Page<T>` |
 | `Condition::all().add(a).add(b)` / `Condition::any()` | `a & b` / `a \| b`, or `Cond::all_of([..])` / `Cond::any_of([..])` |
 | `.find_also_related(..)` / `.find_with_related(..)` | `.with(Post::user)` on the query (eager loading) |
-| `posts::ActiveModel { title: Set(t), .. }.insert(db)` | `Post::new().set(Post::title, t).create(db)` |
-| `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().set(Post::title, t).update(db)` |
-| `m.delete(db)` / `Entity::delete_many().filter(c).exec(db)` | `m.destroy(db)` / `Post::filter(c).delete_all(db)` |
+| `posts::ActiveModel { title: Set(t), .. }.insert(db)` | `Post::new().set(Post::title, t).create()` |
+| `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().set(Post::title, t).update()` |
+| `m.delete(db)` / `Entity::delete_many().filter(c).exec(db)` | `m.destroy()` / `Post::filter(c).delete_all()` |
 | `db.transaction(\|txn\| Box::pin(async move { .. }))` | `db.transaction(async \|tx\| { .. })` |
 | `DbErr` / `ModelError::DbErr(e)` | `orm::Error` / `ModelError::Orm(e)` (boxed) |
 | `loco_rs::model::query::*` (`condition()`, `date_range`, `paginate`) | removed: use `Cond`, `between` / `in_range`, and `.paginate(..)` ([Query DSL & pagination](/docs/reference/query-pagination)) |
@@ -177,7 +177,7 @@ Other API changes that come with it:
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
   and validation errors → `Validation`.
 - **Tests**: use `boot_test_with_create_db::<App>()` instead of hand-written
-  truncate/seed, and `Post::query().count(db)` instead of SeaORM assertions.
+  truncate/seed, and `Post::query().count().await?` instead of SeaORM assertions.
 
 ### `sea-orm-cli` is no longer needed
 
