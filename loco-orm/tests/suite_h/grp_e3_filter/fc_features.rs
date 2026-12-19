@@ -25,7 +25,8 @@ impl Callbacks for Note {
             self.clone()
                 .change()
                 .set(Note::tag, "hooked")
-                .update_in_hook(db)
+                .update_in_hook()
+                .on(db)
                 .await?;
         }
         Ok(())
@@ -55,9 +56,15 @@ async fn guide_draft_and_hook(db: &Db, dialect: Dialect) -> Result<()> {
     // The hook's own write runs on the write's transaction, after the INSERT.
     log.lock().unwrap().clear();
     let created = db
-        .transaction(async |tx| Note::new().set(Note::title, "hooked note").create(tx).await)
+        .transaction(async |tx| {
+            Note::new()
+                .set(Note::title, "hooked note")
+                .create()
+                .on(tx)
+                .await
+        })
         .await?;
-    let stored = Note::find(created.id, db).await?;
+    let stored = Note::find(created.id).on(db).await?;
     assert_eq!(stored.tag.as_deref(), Some("hooked"));
     let ph = if dialect == Dialect::Sqlite {
         "?"
@@ -81,7 +88,7 @@ async fn guide_draft_and_hook(db: &Db, dialect: Dialect) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    raw::execute(SQLITE_DDL).run(&db).await?;
+    raw::execute(SQLITE_DDL).run().on(&db).await?;
     guide_draft_and_hook(&db, Dialect::Sqlite).await
 }
 
@@ -93,9 +100,9 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for ddl in POSTGRES_DDL {
-        raw::execute(ddl).run(&db).await?;
+        raw::execute(ddl).run().on(&db).await?;
     }
     guide_draft_and_hook(&db, Dialect::Postgres).await?;
-    raw::execute("DROP TABLE fc_notes").run(&db).await?;
+    raw::execute("DROP TABLE fc_notes").run().on(&db).await?;
     Ok(())
 }

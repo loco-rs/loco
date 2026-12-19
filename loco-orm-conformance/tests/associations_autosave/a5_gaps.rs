@@ -34,10 +34,11 @@ async fn autosave_association__test_composite_primary_key_autosave() {
                 .set(CrBook::id, 4)
                 .set(CrBook::title, "Book"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let order = order.reload(&tx).await.unwrap();
+    let order = order.reload().on(&tx).await.unwrap();
     check("L570", &order);
 }
 
@@ -131,7 +132,8 @@ async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
     let cx = Cx::new(&["cpk_order_agreements", "cpk_orders"]).await;
     let tx = cx.tx().await;
     // `cpk_orders(:cpk_groceries_order_1)`, `cpk_order_agreements(:order_agreement_one / _two)`
-    let order = CrOrder::find((979_687_674, 885_633_525), &tx)
+    let order = CrOrder::find((979_687_674, 885_633_525))
+        .on(&tx)
         .await
         .unwrap();
     let agreements = [
@@ -139,7 +141,7 @@ async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
         Id::new(1_004_919_405),
     ];
     // L987 `assert_empty order.order_agreements` records the relation's SQL text.
-    let (rows, sql) = capture(order.related(CrOrder::order_agreements).all(&tx)).await;
+    let (rows, sql) = capture(order.related(CrOrder::order_agreements).all().on(&tx)).await;
     check_relation_sql("L987", &sql);
     if !rows.unwrap().is_empty() {
         panic!("the order already has agreements");
@@ -147,14 +149,16 @@ async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
     // `order.order_agreement_ids = order_agreements; order.save; order.reload`
     order
         .assoc(CrOrder::order_agreements)
-        .set_ids(agreements, &tx)
+        .set_ids(agreements)
+        .on(&tx)
         .await
         .unwrap();
-    let order = order.reload(&tx).await.unwrap();
+    let order = order.reload().on(&tx).await.unwrap();
     let held = order
         .related(CrOrder::order_agreements)
         .order(CrOrderAgreement::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L993", &held.iter().map(|a| a.id).collect::<Vec<_>>());
@@ -167,7 +171,8 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
     let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
     let tx = cx.tx().await;
     // `cpk_books(:cpk_great_author_first_book / _second_book)`, `cpk_orders(:cpk_groceries_order_1)`
-    let order = CrOrder::find((979_687_674, 885_633_525), &tx)
+    let order = CrOrder::find((979_687_674, 885_633_525))
+        .on(&tx)
         .await
         .unwrap();
     let book_ids = [
@@ -178,20 +183,23 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
     let before = order
         .related(CrOrder::books)
         .order(CrBook::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L1002", &rel_of("Cpk::Book", &before));
     order
         .assoc(CrOrder::books)
-        .set_ids(book_ids, &tx)
+        .set_ids(book_ids)
+        .on(&tx)
         .await
         .unwrap();
-    let order = order.reload(&tx).await.unwrap();
+    let order = order.reload().on(&tx).await.unwrap();
     let held = order
         .related(CrOrder::books)
         .order(CrBook::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -213,23 +221,27 @@ async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
         .set(CrBook::author_id, Id::new(1))
         .set(CrBook::id, 3)
         .set(CrBook::shop_id, Some(2))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let order = CrOrder::new()
         .set(CrOrder::shop_id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     order
         .assoc(CrOrder::book_by_id)
-        .set(&book, &tx)
+        .set(&book)
+        .on(&tx)
         .await
         .unwrap();
-    let book = book.reload(&tx).await.unwrap();
+    let book = book.reload().on(&tx).await.unwrap();
     let owner = book
         .related(CrBook::order)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -243,8 +255,8 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
     let cx = Cx::new(&["companies", "developers"]).await;
     let tx = cx.tx().await;
     // `firm.developer_ids = [poor_jamis.id, david.id]` on a new firm, through `has_many :contracts`.
-    let jamis = HDeveloper::find(2, &tx).await.unwrap();
-    let david = HDeveloper::find(1, &tx).await.unwrap();
+    let jamis = HDeveloper::find(2).on(&tx).await.unwrap();
+    let david = HDeveloper::find(1).on(&tx).await.unwrap();
     let firm = Graph::create(
         CCompany::new()
             .set(CCompany::type_, "Firm")
@@ -252,18 +264,25 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
     )
     .through(CCompany::developers, Graph::of(&jamis))
     .through(CCompany::developers, Graph::of(&david))
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .unwrap();
     check(
         "L1026",
-        &firm.related(CCompany::developers).count(&tx).await.unwrap(),
+        &firm
+            .related(CCompany::developers)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     // `firm.developers` has no order of its own; the port reads it by id so every run sees one order.
     let developers = firm
         .related(CCompany::developers)
         .order(HDeveloper::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1027", &crate::common::relation("Developer", &developers));
 }
@@ -283,28 +302,31 @@ async fn autosave_association__test_autosave_cpk_association_should_destroy_pare
                 .set(CrBook::id, 2)
                 .set(CrBook::title, "Book"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let book = CrBook::find((Id::new(1), 2), &tx).await.unwrap();
+    let book = CrBook::find((Id::new(1), 2)).on(&tx).await.unwrap();
     let saved = Graph::of(&book)
         .belongs_to(CrBook::order, Destroy(order))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L1296", &saved.is_ok());
-    let book = CrBook::find((Id::new(1), 2), &tx).await.unwrap();
+    let book = CrBook::find((Id::new(1), 2)).on(&tx).await.unwrap();
     check(
         "L1297",
         &book
             .related(CrBook::order)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(|_| 1_i64),
     );
     check(
         "L1298",
-        &CrOrder::find((3, 4), &tx).await.ok().map(|_| 1_i64),
+        &CrOrder::find((3, 4)).on(&tx).await.ok().map(|_| 1_i64),
     );
 }
 
@@ -320,7 +342,8 @@ async fn autosave_association__test_should_run_add_callback_callback_type_s_for_
             AuPirate::birds_with_method_callbacks,
             AuBird::new().set(AuBird::name, "Crowe the One-Eyed"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("saved");
     check("L1460", &take_ship_log());
@@ -341,18 +364,21 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
     seed_next_id(&tx, "birds", next).await;
     let pirate = AuPirate::new()
         .set(AuPirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .expect("ok");
     let bird = pirate
         .assoc(AuPirate::birds_with_method_callbacks)
-        .create(AuBird::new().set(AuBird::name, "Crowe the One-Eyed"), &tx)
+        .create(AuBird::new().set(AuBird::name, "Crowe the One-Eyed"))
+        .on(&tx)
         .await
         .expect("ok");
     take_ship_log();
     Graph::of(&pirate)
         .has_many(AuPirate::birds_with_method_callbacks, Destroy(bird))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("ok");
     check("L1478", &take_ship_log());
@@ -368,7 +394,8 @@ async fn autosave_association__test_should_run_add_callback_callback_type_s_for_
             AuPirate::parrots_with_method_callbacks,
             AuParrot::new().set(AuParrot::name, "Crowe the One-Eyed"),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("saved");
     check("L1644", &take_ship_log());
@@ -381,21 +408,21 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
     let tx = cx.tx().await;
     let pirate = AuPirate::new()
         .set(AuPirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .expect("ok");
     let parrot = pirate
         .assoc(AuPirate::parrots_with_method_callbacks)
-        .create(
-            AuParrot::new().set(AuParrot::name, "Crowe the One-Eyed"),
-            &tx,
-        )
+        .create(AuParrot::new().set(AuParrot::name, "Crowe the One-Eyed"))
+        .on(&tx)
         .await
         .expect("ok");
     take_ship_log();
     Graph::of(&pirate)
         .habtm(AuPirate::parrots_with_method_callbacks, Destroy(parrot))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("ok");
     check("L1662", &take_ship_log());
@@ -410,7 +437,8 @@ async fn autosave_association__test_should_default_invalid_error_from_i18n() {
     let m = Messages::new().model_message::<ViParrot>(&ErrorKind::Blank, "cannot be blank");
     let pirate = ViPirate::new()
         .set(ViPirate::catchphrase, CATCH)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let graph = Graph::of(&pirate).habtm(
@@ -445,12 +473,14 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
     // `FamousPirate.create!(catchphrase:)`, `pirate.famous_ships.create!`
     let pirate = ViFamousPirate::new()
         .set(ViFamousPirate::catchphrase, "Avast Ye!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let ship = ViFamousShip::new()
         .set(ViFamousShip::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let held = [ship];
@@ -472,13 +502,15 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
     // `Firm.create!(name: "Something", account: Account.new(credit_limit: 50))`
     let firm = ViFirm::new()
         .set(ViFirm::name, "Something")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let account = ViAccount::new()
         .set(ViAccount::firm_id, *firm.id.get())
         .set(ViAccount::credit_limit, 50)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let held = [account];
@@ -502,12 +534,14 @@ async fn autosave_association__test_should_not_raise_error() {
         .set(AgTranslation::locale, "fr")
         .set(AgTranslation::key_, "bread")
         .set(AgTranslation::value, "Baguette")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let author = Author::new()
         .set(Author::name, "Dorian Marié")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `translation.build_attachment(record: author); translation.save!`
@@ -517,7 +551,8 @@ async fn autosave_association__test_should_not_raise_error() {
             Graph::create(AgAttachment::new())
                 .belongs_to_morph(AgAttachment::record, Graph::of(&author)),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L2441", &saved.is_ok());
 }
@@ -568,20 +603,23 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
     };
     seed_next_id(&tx, "ships", next_ship).await;
     seed_next_id(&tx, "ship_parts", 1).await;
-    let pirate = NdPirate::new().create(&tx).await.unwrap();
+    let pirate = NdPirate::new().create().on(&tx).await.unwrap();
     let ship = NdShip::new()
         .set(NdShip::pirate_id, pirate.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let part = NdPart::new()
         .set(NdPart::ship_id, ship.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     NdPart::new()
         .set(NdPart::ship_id, ship.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let params: NdPartParams =
@@ -591,14 +629,15 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
             NdPirate::ships,
             Graph::of(&ship).nested(NdShip::parts, params),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     check("L2493", &saved.is_ok());
     let Err(loco_orm::error::Error::Validation(errors)) = saved else {
         panic!("deleting a part must break the ship's rule");
     };
     // `part.reload` still finds the row.
-    check("L2494", &NdPart::find(part.id, &tx).await.unwrap());
+    check("L2494", &NdPart::find(part.id).on(&tx).await.unwrap());
     // Rails' custom `has_at_least_two_parts` message is the `size(min = 2)` failure, filed under
     // the pirate's `ships.parts` by the nested attributes.
     let two_parts: Vec<&str> = errors
@@ -618,43 +657,48 @@ async fn autosave_association__test_recognizes_inverse_polymorphic_association_c
     use loco_orm_conformance::ar::assoc::hs::{HsCakeDesigner, HsChef, HsDrinkDesigner};
     let cx = Cx::new(&["chefs", "cake_designers", "drink_designers"]).await;
     let tx = cx.tx().await;
-    let chef_a = HsChef::find(1, &tx).await.unwrap();
-    let chef_b = HsChef::find(2, &tx).await.unwrap();
-    let cake_a = HsCakeDesigner::find(1, &tx).await.unwrap();
-    let cake_b = HsCakeDesigner::find(2, &tx).await.unwrap();
-    let drink_a = HsDrinkDesigner::find(1, &tx).await.unwrap();
-    let drink_b = HsDrinkDesigner::find(3, &tx).await.unwrap();
+    let chef_a = HsChef::find(1).on(&tx).await.unwrap();
+    let chef_b = HsChef::find(2).on(&tx).await.unwrap();
+    let cake_a = HsCakeDesigner::find(1).on(&tx).await.unwrap();
+    let cake_b = HsCakeDesigner::find(2).on(&tx).await.unwrap();
+    let drink_a = HsDrinkDesigner::find(1).on(&tx).await.unwrap();
+    let drink_b = HsDrinkDesigner::find(3).on(&tx).await.unwrap();
     // `cake_designer.update!(chef: chef)`: the chef now belongs to the cake designer.
     Graph::of(&chef_a)
         .belongs_to_morph(HsChef::employable, Graph::of(&cake_a))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     Graph::of(&chef_b)
         .belongs_to_morph(HsChef::employable, Graph::of(&cake_b))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     // `swap_chefs(cake, drink)`: `drink.chef = cake.chef; drink.save!; cake.save!`. The same chef
     // object is handed to the drink designer, then saved again by the cake designer, which takes
     // it back; the cake designer ends up with the chef.
-    let chef_b = HsChef::find(2, &tx).await.unwrap();
+    let chef_b = HsChef::find(2).on(&tx).await.unwrap();
     Graph::of(&chef_b)
         .belongs_to_morph(HsChef::employable, Graph::of(&drink_b))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let chef_b = HsChef::find(2, &tx).await.unwrap();
+    let chef_b = HsChef::find(2).on(&tx).await.unwrap();
     Graph::of(&chef_b)
         .belongs_to_morph(HsChef::employable, Graph::of(&cake_b))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1855",
         &cake_b
             .related(HsCakeDesigner::chef)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .is_some(),
@@ -663,28 +707,32 @@ async fn autosave_association__test_recognizes_inverse_polymorphic_association_c
         "L1856",
         &drink_b
             .related(HsDrinkDesigner::chef)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .is_none(),
     );
-    let chef_a = HsChef::find(1, &tx).await.unwrap();
+    let chef_a = HsChef::find(1).on(&tx).await.unwrap();
     Graph::of(&chef_a)
         .belongs_to_morph(HsChef::employable, Graph::of(&drink_a))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
-    let chef_a = HsChef::find(1, &tx).await.unwrap();
+    let chef_a = HsChef::find(1).on(&tx).await.unwrap();
     Graph::of(&chef_a)
         .belongs_to_morph(HsChef::employable, Graph::of(&cake_a))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L1859",
         &cake_a
             .related(HsCakeDesigner::chef)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .is_some(),
@@ -693,7 +741,8 @@ async fn autosave_association__test_recognizes_inverse_polymorphic_association_c
         "L1860",
         &drink_a
             .related(HsDrinkDesigner::chef)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .is_none(),

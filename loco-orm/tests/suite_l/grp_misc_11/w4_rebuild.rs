@@ -37,13 +37,15 @@ async fn seeded() -> Db {
         .await
         .unwrap();
     raw::execute("INSERT INTO authors (name) VALUES ('ann'), ('bob')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "INSERT INTO posts (author_id, title, body) VALUES (1, 'one', 'x'), (2, 'two', NULL)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db
@@ -51,7 +53,8 @@ async fn seeded() -> Db {
 
 async fn titles(db: &Db) -> Vec<(String, String)> {
     raw::query("SELECT title, name FROM post_titles ORDER BY title")
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
 }
@@ -89,7 +92,8 @@ async fn data_indexes_and_views_survive() {
     m.up().await.unwrap();
     assert_eq!(titles(&db).await, before);
     let (body,): (String,) = raw::query("SELECT body FROM posts WHERE title = 'two'")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(body, "");
@@ -100,22 +104,26 @@ async fn data_indexes_and_views_survive() {
     );
     assert!(!snap.iter().any(|l| l.contains("title_upper")), "{snap:#?}");
     let err = raw::execute("UPDATE authors SET rank = 0")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::CheckViolation(_)), "{err:?}");
     raw::execute("INSERT INTO authors (name) VALUES ('cy')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let (rank,): (i64,) = raw::query("SELECT rank FROM authors WHERE name = 'cy'")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rank, 5);
     // Foreign keys are back on after the rebuild.
     let err = raw::execute("INSERT INTO posts (author_id, title, body) VALUES (99, 't', '')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
@@ -128,15 +136,18 @@ async fn data_indexes_and_views_survive() {
 async fn foreign_keys_are_checked_before_commit() {
     let db = seeded().await;
     raw::execute("PRAGMA foreign_keys = OFF")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO posts (author_id, title) VALUES (42, 'orphan')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("PRAGMA foreign_keys = ON")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let before = snapshot(&db).await;
@@ -178,7 +189,8 @@ async fn tables_changed_by_execute_are_reflected_live() {
     // (and so keeps the column `execute` added).
     Migrator::new(&db, migrations).up().await.unwrap();
     let (sql,): (String,) = raw::query("SELECT sql FROM sqlite_master WHERE name = 'posts'")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert!(sql.contains("extra"), "{sql}");
@@ -190,12 +202,14 @@ async fn sqlite_has_no_range_or_length_checks() {
     // column holds what it is given. PostgreSQL raises (`ValueTooLong` / `ValueOutOfRange`), see kpi12_sval.
     let db = seeded().await;
     let n = raw::execute("INSERT INTO authors (name) VALUES ('abcdefghijk')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 1);
     let n = raw::execute("UPDATE authors SET rank = 3000000000")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert!(n >= 1);
@@ -220,20 +234,24 @@ async fn add_enum_value_rebuilds_the_check() {
     let m = Migrator::new(&db, migrations);
     m.up_to(1).await.unwrap();
     raw::execute("INSERT INTO people (mood) VALUES ('happy')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert!(raw::execute("INSERT INTO people (mood) VALUES ('ok')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .is_err());
     m.up().await.unwrap();
     raw::execute("INSERT INTO people (mood) VALUES ('ok')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM people")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 2);

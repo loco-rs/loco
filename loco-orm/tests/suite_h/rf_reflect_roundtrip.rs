@@ -100,7 +100,8 @@ async fn fresh(url: &str) -> Result<Db> {
     let db = Db::connect(url).await?;
     for table in ["rf_all_types", "schema_migrations"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(db)
@@ -184,7 +185,8 @@ async fn round_trip(
     assert_eq!(second, third);
     for table in ["rf_all_types", "schema_migrations"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run(&db2)
+            .run()
+            .on(&db2)
             .await?;
     }
     Ok(())

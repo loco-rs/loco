@@ -23,7 +23,7 @@ async fn postgres_two_dimensional() {
         "CREATE TABLE in_arr_grid (id bigserial PRIMARY KEY, cells integer[][] NOT NULL, \
          names text[][] NOT NULL, flags boolean[][] NOT NULL)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let row = Grid::new()
         .set(Grid::cells, vec![vec![1, 2, 3], vec![4, 5, 6]])
@@ -35,10 +35,11 @@ async fn postgres_two_dimensional() {
             ],
         )
         .set(Grid::flags, vec![vec![true, false], vec![false, true]])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let found = Grid::find(row.id, &db).await.unwrap();
+    let found = Grid::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.cells, vec![vec![1, 2, 3], vec![4, 5, 6]]);
     assert_eq!(
         found.names,
@@ -53,12 +54,14 @@ async fn postgres_two_dimensional() {
         .set(Grid::cells, vec![])
         .set(Grid::names, vec![])
         .set(Grid::flags, vec![])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    assert!(Grid::find(empty.id, &db).await.unwrap().cells.is_empty());
+    assert!(Grid::find(empty.id).on(&db).await.unwrap().cells.is_empty());
     raw::execute("DROP TABLE in_arr_grid")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -69,14 +72,16 @@ async fn sqlite_has_no_arrays() {
     raw::execute(
         "CREATE TABLE in_arr_grid (id integer PRIMARY KEY, cells text, names text, flags text)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let made = Grid::new()
         .set(Grid::cells, vec![vec![1]])
         .set(Grid::names, vec![vec!["a".into()]])
         .set(Grid::flags, vec![vec![true]])
-        .create(&db)
+        .create()
+        .on(&db)
         .await;
     assert!(made.is_err());
 }

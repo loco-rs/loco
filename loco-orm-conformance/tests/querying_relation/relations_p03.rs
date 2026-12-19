@@ -37,7 +37,8 @@ async fn relations__test_finding_with_group() {
     let salaries = Developer::query()
         .group(Developer::salary)
         .select(Developer::salary)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L536", &salaries.len());
@@ -57,7 +58,8 @@ async fn relations__test_joins_with_select() {
         .select((RPost::id, RAuthor::author_address_id))
         .order(RPost::id.asc())
         .limit(3)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let ids: Vec<_> = rows.iter().map(|(id, _)| *id).collect();
@@ -77,7 +79,8 @@ async fn relations__test_count_complex_chained_relations() {
         .filter(Post::legacy_comments_count.gt(0))
         .group(Post::author_id)
         .select((Post::author_id, count_of(Post::id)))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let counts: std::collections::BTreeMap<String, i64> = counts
@@ -98,10 +101,10 @@ async fn relations__test_size_with_eager_loading_and_custom_order() {
             .eager_load(RPost::comments)
             .order(RComment::id.asc())
     };
-    let (size, sql) = capture(posts().size(&tx)).await;
+    let (size, sql) = capture(posts().size().on(&tx)).await;
     check("L1085", &sql.statements.len());
     size.unwrap();
-    let (rows, sql) = capture(posts().load(&tx)).await;
+    let (rows, sql) = capture(posts().load().on(&tx)).await;
     check("L1086", &sql.statements.len());
     rows.unwrap();
 }
@@ -116,10 +119,10 @@ async fn relations__test_size_with_eager_loading_and_custom_order_and_distinct()
             .order(RComment::id.asc())
             .distinct()
     };
-    let (size, sql) = capture(posts().size(&tx)).await;
+    let (size, sql) = capture(posts().size().on(&tx)).await;
     check("L1097", &sql.statements.len());
     size.unwrap();
-    let (rows, sql) = capture(posts().load(&tx)).await;
+    let (rows, sql) = capture(posts().load().on(&tx)).await;
     check("L1098", &sql.statements.len());
     rows.unwrap();
 }
@@ -133,7 +136,8 @@ async fn relations__test_find_with_preloaded_associations() {
         RPost::query()
             .includes(RPost::comments)
             .order(RPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L634", &sql.statements.len());
@@ -143,7 +147,8 @@ async fn relations__test_find_with_preloaded_associations() {
         RPost::query()
             .includes(RPost::author)
             .order(RPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L644", &sql.statements.len());
@@ -154,7 +159,8 @@ async fn relations__test_find_with_preloaded_associations() {
             .includes(RPost::author)
             .includes(RPost::comments)
             .order(RPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L654", &sql.statements.len());
@@ -173,7 +179,8 @@ async fn relations__test_find_with_included_associations() {
         RPost::query()
             .includes(RPost::comments)
             .order(RPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L676", &sql.statements.len());
@@ -183,7 +190,8 @@ async fn relations__test_find_with_included_associations() {
         RPost::query()
             .includes(RPost::comments)
             .order(RPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L681", &sql.statements.len());
@@ -193,7 +201,8 @@ async fn relations__test_find_with_included_associations() {
         RPost::query()
             .includes(RPost::author)
             .order(RPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L686", &sql.statements.len());
@@ -204,7 +213,8 @@ async fn relations__test_find_with_included_associations() {
             .includes(RPost::author)
             .includes(RPost::comments)
             .order(RPost::id.asc())
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     check("L691", &sql.statements.len());

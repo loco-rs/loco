@@ -445,7 +445,11 @@ impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtensio
         &self,
         db: &E,
     ) -> loco_orm::Result<Option<h1::Project>> {
-        self.query().order(h1::Project::id.desc()).first(db).await
+        self.query()
+            .order(h1::Project::id.desc())
+            .first()
+            .on(db)
+            .await
     }
 }
 
@@ -468,7 +472,11 @@ impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtensio
         &self,
         db: &E,
     ) -> loco_orm::Result<Option<h1::Project>> {
-        self.query().order(h1::Project::id.asc()).first(db).await
+        self.query()
+            .order(h1::Project::id.asc())
+            .first()
+            .on(db)
+            .await
     }
 }
 
@@ -502,7 +510,11 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> CommentsExtension
         &self,
         db: &E,
     ) -> loco_orm::Result<Option<F1Comment>> {
-        self.query().order(F1Comment::id.desc()).first(db).await
+        self.query()
+            .order(F1Comment::id.desc())
+            .first()
+            .on(db)
+            .await
     }
 }
 
@@ -532,7 +544,7 @@ impl CommentsQueryExtension for loco_orm::Query<F1Comment, F1Comment, ()> {
         self,
         db: &E,
     ) -> loco_orm::Result<Option<F1Comment>> {
-        self.order(F1Comment::id.desc()).first(db).await
+        self.order(F1Comment::id.desc()).first().on(db).await
     }
 }
 
@@ -888,7 +900,7 @@ impl<R: Relation<Target = F1Comment>> CommentsCollectionExtension for loco_orm::
         content: &str,
         db: &E,
     ) -> loco_orm::Result<Option<loco_orm::write::TargetMember<'_, F1Comment>>> {
-        self.load(db).await?;
+        self.load().on(db).await?;
         Ok(self.target().find(|member| match member {
             loco_orm::write::TargetMember::Stored(c) => c.body == content,
             loco_orm::write::TargetMember::Built(b) => {

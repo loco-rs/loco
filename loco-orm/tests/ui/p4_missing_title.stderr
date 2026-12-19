@@ -1,5 +1,5 @@
 error[E0063]: missing field `title` in initializer of `NewPost`
  --> tests/ui/p4_missing_title.rs:5:26
   |
-5 |     let _ = Post::create(NewPost { user_id: Id::<User>::new(1), body: None, votes: None, published_at: None }, db).await;
+5 |     let _ = Post::create(NewPost { user_id: Id::<User>::new(1), body: None, votes: None, published_at: None }).on(db).await;
   |                          ^^^^^^^ missing `title`

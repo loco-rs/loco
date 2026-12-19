@@ -9,7 +9,7 @@ pub struct Post {
 }
 
 async fn f(db: &Db) {
-    let _ = Post::query().find(9999999999999999999999999999999_i64, db).await;
+    let _ = Post::query().find(9999999999999999999999999999999_i64).on(db).await;
 }
 
 fn main() {}

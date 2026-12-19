@@ -12,7 +12,7 @@ pub struct Item {
 
 async fn run(db: &Db) {
     let cache = StatementCache::<Item, (String,)>::new(|(owner,)| Item::filter(Item::owner.eq(owner)));
-    cache.execute((1_i32,), db).await;
+    cache.execute((1_i32,)).on(db).await;
 }
 
 fn main() {}

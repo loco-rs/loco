@@ -16,13 +16,15 @@ async fn relations__test_preloading_with_associations_default_scopes_and_merges(
     let post = PostWithPreloadDefaultScope::new()
         .set(PostWithPreloadDefaultScope::title, "Uhuu")
         .set(PostWithPreloadDefaultScope::body, "body")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let reader = InReader::new()
         .set(InReader::post_id, i32::try_from(*post.id.get()).unwrap())
         .set(InReader::person_id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
 
@@ -35,7 +37,8 @@ async fn relations__test_preloading_with_associations_default_scopes_and_merges(
         .unscope_loads();
     let result = PostWithPreloadDefaultScope::query()
         .merge(rel)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_no_queries { assert_equal [reader], result_post.readers.to_a }`: `readers()` is
@@ -49,7 +52,8 @@ async fn relations__test_preloading_with_associations_default_scopes_and_merges(
         .unscope_loads();
     let result = PostWithIncludesDefaultScope::query()
         .merge(rel)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L751/0:assert_equal", &result[0].readers().to_vec());
@@ -60,15 +64,16 @@ async fn relations__test_create_with_nested_attributes() {
     // `Developer.where(name: "Aaron").create_with(projects_attributes: [{ name: "p1" }]).create!`.
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
-    let before = CwProject::query().count(&tx).await.unwrap();
+    let before = CwProject::query().count().on(&tx).await.unwrap();
     let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
     CwDeveloper::query()
         .filter(CwDeveloper::name.eq("Aaron"))
         .create_with_nested(CwDeveloper::projects, params)
-        .create(CwDeveloper::new(), &tx)
+        .create(CwDeveloper::new())
+        .on(&tx)
         .await
         .unwrap();
-    let after = CwProject::query().count(&tx).await.unwrap();
+    let after = CwProject::query().count().on(&tx).await.unwrap();
     check("L1755/1:assert_equal", &(after - before));
 }
 
@@ -80,36 +85,34 @@ async fn relations__test_find_or_initialize_by_with_cpk_association() {
     let order1 = KqOrder::new()
         .set(KqOrder::shop_id, Some(1))
         .set(KqOrder::id, 1)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let order2 = KqOrder::new()
         .set(KqOrder::shop_id, Some(1))
         .set(KqOrder::id, 2)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::Book.create!(id: [2, 1], order: order1)`.
     order1
         .assoc(KqOrder::books)
-        .create(
-            KqBook::new().set(KqBook::author_id, 2).set(KqBook::id, 1),
-            &tx,
-        )
+        .create(KqBook::new().set(KqBook::author_id, 2).set(KqBook::id, 1))
+        .on(&tx)
         .await
         .unwrap();
     // `Cpk::Book.find_or_initialize_by(order: order2)`: no book of order2, so one is built from the
     // order's composite key; `book.order` reads it back through `(shop_id, order_id)`.
     let by_order = || order2.related(KqOrder::books);
-    by_order().first(&tx).await.unwrap();
+    by_order().first().on(&tx).await.unwrap();
     let book = by_order().build(KqBook::new());
-    let loaded = KqOrder::find(
-        (
-            book.get(KqBook::shop_id),
-            book.get(KqBook::order_id).unwrap(),
-        ),
-        &tx,
-    )
+    let loaded = KqOrder::find((
+        book.get(KqBook::shop_id),
+        book.get(KqBook::order_id).unwrap(),
+    ))
+    .on(&tx)
     .await;
     check("L1743", &loaded);
 }

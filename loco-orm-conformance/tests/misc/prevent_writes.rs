@@ -21,7 +21,8 @@ const SUBSCRIBER: &str = "INSERT INTO subscribers(nick) VALUES ('138853948594')"
 async fn clean(db: &Db) {
     for t in ["subscribers", "birds"] {
         raw::execute(&format!("DELETE FROM {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -29,17 +30,22 @@ async fn clean(db: &Db) {
 
 async fn seed(db: &Db) {
     clean(db).await;
-    raw::execute(SUBSCRIBER).run(db).await.unwrap();
+    raw::execute(SUBSCRIBER).run().on(db).await.unwrap();
 }
 
 async fn refused(key: &str, db: &Db, sql: &str) {
     let g = db.preventing_writes();
-    check_err(key, &raw::execute(sql).run(&g).await);
+    check_err(key, &raw::execute(sql).run().on(&g).await);
 }
 
 async fn rows_through_guard(db: &Db, sql: &str) -> i64 {
     let g = db.preventing_writes();
-    raw::query::<(String,)>(sql).all(&g).await.unwrap().len() as i64
+    raw::query::<(String,)>(sql)
+        .all()
+        .on(&g)
+        .await
+        .unwrap()
+        .len() as i64
 }
 
 #[tokio::test]
@@ -337,7 +343,7 @@ async fn base_prevent_writes__test_creating_a_record_raises_if_preventing_writes
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
-    let out = Bird::new().set(Bird::name, "Bluejay").create(&g).await;
+    let out = Bird::new().set(Bird::name, "Bluejay").create().on(&g).await;
     // L14 matches the message's SQL: Rails' `RETURNING "id"` is every column here, so only the
     // error is checked.
     check_err("L10", &out);
@@ -353,11 +359,12 @@ async fn base_prevent_writes__test_updating_a_record_raises_if_preventing_writes
     clean(cx.db()).await;
     let bird = Bird::new()
         .set(Bird::name, "Bluejay")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let g = cx.db().preventing_writes();
-    let out = bird.change().set(Bird::name, "Robin").update(&g).await;
+    let out = bird.change().set(Bird::name, "Robin").update().on(&g).await;
     // L26 matches the UPDATE text; only the error is checked here.
     check_err("L22", &out);
 }
@@ -372,11 +379,12 @@ async fn base_prevent_writes__test_deleting_a_record_raises_if_preventing_writes
     clean(cx.db()).await;
     let bird = Bird::new()
         .set(Bird::name, "Bluejay")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let g = cx.db().preventing_writes();
-    let out = bird.destroy(&g).await;
+    let out = bird.destroy().on(&g).await;
     check_err("L34", &out);
     check("L38", &out.as_ref().err().map(ToString::to_string));
 }
@@ -391,13 +399,15 @@ async fn base_prevent_writes__test_selecting_a_record_does_not_raise_if_preventi
     clean(cx.db()).await;
     // `Bird.create! name: "Bluejay"`, with the key Rails' fresh sequence gave it.
     raw::execute("INSERT INTO birds (id, name) VALUES (1, 'Bluejay')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let g = cx.db().preventing_writes();
     let found = Bird::query()
         .filter(Bird::name.eq("Bluejay"))
-        .last(&g)
+        .last()
+        .on(&g)
         .await;
     check("L46", &found);
 }
@@ -410,7 +420,7 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
-    let first = Bird::new().set(Bird::name, "Bluejay").create(&g).await;
+    let first = Bird::new().set(Bird::name, "Bluejay").create().on(&g).await;
     // `assert_raises ActiveRecord::ReadOnlyError` (an exception recorded as opaque), then the message's start.
     check_held(
         "L70",
@@ -431,7 +441,8 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
             loco_orm_conformance::models::Professor::name,
             "Professor Bluejay",
         )
-        .create(&g)
+        .create()
+        .on(&g)
         .await;
     check_held(
         "L80",
@@ -550,16 +561,19 @@ async fn base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing
     clean(cx.db()).await;
     Bird::new()
         .set(Bird::name, "Bluejay")
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let g = cx.db().preventing_writes();
-    let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
+    let (out, queries) = loco_orm::query_assertions::capture_queries(async {
         Bird::query()
             .filter(Bird::name.eq("Bluejay"))
-            .explain(&g)
+            .explain()
+            .on(&g)
             .await
     })
+    .on(cx.db())
     .await;
     out.unwrap();
     check("L54", &(queries.queries.len() as i64));
@@ -572,7 +586,7 @@ async fn base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preven
     }
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
-    let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
+    let (out, queries) = loco_orm::query_assertions::capture_queries(async {
         cx.db()
             .transaction(async |tx| {
                 let _g = tx.preventing_writes();
@@ -581,6 +595,7 @@ async fn base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preven
             })
             .await
     })
+    .on(cx.db())
     .await;
     out.unwrap();
     check("L60", &(queries.all.len() as i64));

@@ -57,7 +57,8 @@ async fn db(in_order: Option<bool>) -> Db {
     loco_orm::raw::execute(
         "create table xb_co_notes (id integer primary key, title text not null)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db
@@ -75,13 +76,14 @@ async fn the_default_is_the_written_order() {
     take();
     Plain::new()
         .set(Plain::title, "a")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["plain:first", "plain:second"]);
     let _: Result<()> = db
         .transaction(async |tx| {
-            Plain::new().set(Plain::title, "b").create(tx).await?;
+            Plain::new().set(Plain::title, "b").create().on(tx).await?;
             Err(Error::RolledBack)
         })
         .await;
@@ -93,27 +95,31 @@ async fn the_pool_setting_reverses_it_and_a_chain_overrides_it() {
     take();
     Plain::new()
         .set(Plain::title, "a")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["plain:second", "plain:first"]);
     // A chain's own choice wins over the pool's.
     Reversed::new()
         .set(Reversed::title, "r")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["rev:second", "rev:first"]);
     db.set_run_after_transaction_callbacks_in_order_defined(true);
     Plain::new()
         .set(Plain::title, "c")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["plain:first", "plain:second"]);
     Reversed::new()
         .set(Reversed::title, "r2")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["rev:second", "rev:first"]);

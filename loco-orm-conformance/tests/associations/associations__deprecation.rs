@@ -70,8 +70,8 @@ async fn associations__deprecation__test_valid_values() {
 
 /// `DATS::Car.new.deprecated_tires` on a saved car: the relation is read, the use reported.
 async fn read_deprecated_tires(tx: &Transaction<'_>) -> Result<Vec<Tire>> {
-    let car = Car::query().order(Car::id).first(tx).await?.unwrap();
-    car.related(Car::deprecated_tires).all(tx).await
+    let car = Car::query().order(Car::id).first().on(tx).await?.unwrap();
+    car.related(Car::deprecated_tires).all().on(tx).await
 }
 
 #[tokio::test]
@@ -159,13 +159,15 @@ async fn associations__deprecation__test_has_many_receives_the_user_facing_refle
     let uses = notified(&cx).await;
     let author = Author::query()
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     author
         .related(Author::deprecated_posts)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = uses.lock().unwrap().clone();
@@ -184,13 +186,15 @@ async fn associations__deprecation__test_has_one_receives_the_user_facing_reflec
     let uses = notified(&cx).await;
     let author = Author::query()
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     author
         .related(Author::deprecated_post)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let seen = uses.lock().unwrap().clone();
@@ -208,13 +212,23 @@ async fn associations__deprecation__test_belongs_to_receives_the_user_facing_ref
     let tx = cx.tx().await;
     let car = Car::query()
         .order(Car::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let bulb = car.assoc(Car::bulb).create(Bulb::new(), &tx).await.unwrap();
+    let bulb = car
+        .assoc(Car::bulb)
+        .create(Bulb::new())
+        .on(&tx)
+        .await
+        .unwrap();
     let uses = notified(&cx).await;
-    bulb.related(Bulb::deprecated_car).first(&tx).await.unwrap();
+    bulb.related(Bulb::deprecated_car)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L223", &seen.len());
     check(
@@ -233,13 +247,15 @@ async fn associations__deprecation__test_has_many_through_receives_the_user_faci
     let uses = notified(&cx).await;
     let author = Author::query()
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     author
         .related(Author::deprecated_has_many_through)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = uses.lock().unwrap().clone();
@@ -258,13 +274,15 @@ async fn associations__deprecation__test_has_one_through_receives_the_user_facin
     let uses = notified(&cx).await;
     let author = Author::query()
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     author
         .related(Author::deprecated_has_one_through)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let seen = uses.lock().unwrap().clone();
@@ -291,18 +309,21 @@ async fn associations__deprecation__test_habtm_receives_the_user_facing_reflecti
     let uses = notified(&cx).await;
     let category = Category::query()
         .order(Category::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     let Some(category) = category else {
         // No `categories` fixture rows: build one.
         let made = Category::new()
             .set(Category::name, "c".to_owned())
-            .create(&tx)
+            .create()
+            .on(&tx)
             .await
             .unwrap();
         made.related(Category::deprecated_posts)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let seen = uses.lock().unwrap().clone();
@@ -315,7 +336,8 @@ async fn associations__deprecation__test_habtm_receives_the_user_facing_reflecti
     };
     category
         .related(Category::deprecated_posts)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = uses.lock().unwrap().clone();

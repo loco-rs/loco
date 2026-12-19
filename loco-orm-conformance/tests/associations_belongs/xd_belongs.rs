@@ -30,10 +30,10 @@ const FIXTURES: &[&str] = &[
 async fn associations__belongs_to_associations__test_build_with_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let client = DsClient::find(
-        Id::new(loco_orm_conformance::fixtures::companies::SECOND_CLIENT),
-        &tx,
-    )
+    let client = DsClient::find(Id::new(
+        loco_orm_conformance::fixtures::companies::SECOND_CLIENT,
+    ))
+    .on(&tx)
     .await
     .unwrap();
     // `client.build_bob_firm`: the association's `where name: "Bob"` is the new firm's name.
@@ -48,7 +48,8 @@ async fn associations__belongs_to_associations__test_build_with_block() {
     let client = Client::new()
         .set(Client::type_, "Client")
         .set(Client::name, "Client Company")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `client.build_firm { |f| f.name = "Agency Company" }`: the block is the builder's call.
@@ -66,7 +67,8 @@ async fn associations__belongs_to_associations__test_reloading_the_belonging_obj
     let account = Account::query()
         .includes(Account::firm)
         .filter(Account::id.eq(id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -74,14 +76,15 @@ async fn associations__belongs_to_associations__test_reloading_the_belonging_obj
     Company::filter(Company::id.eq(account.firm().unwrap().id))
         .change()
         .set(Company::name, "ODEGY")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     // The loaded row is a snapshot: still the old name.
     check("L494", &account.firm().map(|f| f.name.clone()));
     // `reload_firm` is one new read; `assert_no_queries { odegy_account.firm }` after it reads the
     // loaded row (no value of ours, D178).
-    let (firm, sql) = capture(account.related(Account::firm).take(&tx)).await;
+    let (firm, sql) = capture(account.related(Account::firm).take().on(&tx)).await;
     check("L496", &sql.statements.len());
     check("L499", &firm.unwrap().map(|f| f.name));
 }
@@ -94,7 +97,8 @@ async fn associations__belongs_to_associations__test_resetting_the_association()
     let account = Account::query()
         .includes(Account::firm)
         .filter(Account::id.eq(id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -102,13 +106,14 @@ async fn associations__belongs_to_associations__test_resetting_the_association()
     Company::filter(Company::id.eq(account.firm().unwrap().id))
         .change()
         .set(Company::name, "ODEGY")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     check("L531", &account.firm().map(|f| f.name.clone()));
     // `reset_firm` sends nothing and the next `firm` is one read (`assert_no_queries` has no value
     // of ours): the read after the reset is a new statement that sees the update.
-    let (firm, sql) = capture(account.related(Account::firm).take(&tx)).await;
+    let (firm, sql) = capture(account.related(Account::firm).take().on(&tx)).await;
     check("L534", &sql.statements.len());
     check("L535", &firm.unwrap().map(|f| f.name));
 }
@@ -121,20 +126,22 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let item = LineItem::new().create(&tx).await.unwrap();
+    let item = LineItem::new().create().on(&tx).await.unwrap();
     let invoice = Invoice::new()
         .set(Invoice::balance, 0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let item = item
         .change()
         .set(LineItem::invoice_id, invoice.id)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    invoice.destroy(&tx).await.unwrap();
-    let (_, sql) = capture(item.destroy(&tx)).await;
+    invoice.destroy().on(&tx).await.unwrap();
+    let (_, sql) = capture(item.destroy().on(&tx)).await;
     check("L892", &(sql.statements.len() + WRAP));
 }
 
@@ -143,20 +150,28 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let item = LineItem::new().create(&tx).await.unwrap();
+    let item = LineItem::new().create().on(&tx).await.unwrap();
     let invoice = Invoice::new()
         .set(Invoice::balance, 0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let item = item
         .change()
         .set(LineItem::invoice_id, invoice.id)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     // `line_item.invoice = nil` (unsaved) then `touch`: the removed parent is touched as well.
-    let (_, sql) = capture(item.change().set(LineItem::invoice_id, None).update(&tx)).await;
+    let (_, sql) = capture(
+        item.change()
+            .set(LineItem::invoice_id, None)
+            .update()
+            .on(&tx),
+    )
+    .await;
     check("L863", &(sql.statements.len() + WRAP));
 }
 
@@ -165,28 +180,32 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let item = LineItem::new().create(&tx).await.unwrap();
+    let item = LineItem::new().create().on(&tx).await.unwrap();
     let invoice = Invoice::new()
         .set(Invoice::balance, 0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let item = item
         .change()
         .set(LineItem::invoice_id, invoice.id)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let other = Invoice::new()
         .set(Invoice::balance, 0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `line_item.invoice = Invoice.create!` (unsaved) then `touch`: both parents are touched.
     let (_, sql) = capture(
         item.change()
             .set(LineItem::invoice_id, other.id)
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     check("L901", &(sql.statements.len() + WRAP));
@@ -196,11 +215,16 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 async fn associations__belongs_to_associations__test_proxy_assignment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(1), &tx).await.unwrap();
-    let firm = account.related(Account::firm).take(&tx).await.unwrap();
+    let account = Account::find(Id::new(1)).on(&tx).await.unwrap();
+    let firm = account.related(Account::firm).take().on(&tx).await.unwrap();
     // `account.firm = account.firm`: assigning what the association already holds is no error.
     let firm = firm.unwrap();
-    account.assoc(Account::firm).set(&firm, &tx).await.unwrap();
+    account
+        .assoc(Account::firm)
+        .set(&firm)
+        .on(&tx)
+        .await
+        .unwrap();
     check("L266", &AsRails(&firm));
 }
 
@@ -209,20 +233,26 @@ async fn associations__belongs_to_associations__test_reloading_association_with_
     use loco_orm_conformance::fixtures::companies::{ANOTHER_FIRM, FIRST_FIRM, SECOND_CLIENT};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let client = Client::find(Id::new(SECOND_CLIENT), &tx).await.unwrap();
-    let another = Company::find(Id::new(ANOTHER_FIRM), &tx).await.unwrap();
+    let client = Client::find(Id::new(SECOND_CLIENT)).on(&tx).await.unwrap();
+    let another = Company::find(Id::new(ANOTHER_FIRM)).on(&tx).await.unwrap();
     // `client.firm = another_firm; firm.reload`
-    let client = client.assoc(Client::firm).set(&another, &tx).await.unwrap();
-    let target = client.related(Client::firm).take(&tx).await.unwrap();
+    let client = client
+        .assoc(Client::firm)
+        .set(&another)
+        .on(&tx)
+        .await
+        .unwrap();
+    let target = client.related(Client::firm).take().on(&tx).await.unwrap();
     check("L1381", &target.as_ref().map(AsRails));
     // `client.client_of = first_firm.id; firm.reload`
     let client = client
         .change()
         .set(Client::client_of, Id::new(FIRST_FIRM))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let target = client.related(Client::firm).take(&tx).await.unwrap();
+    let target = client.related(Client::firm).take().on(&tx).await.unwrap();
     check("L1385", &target.as_ref().map(AsRails));
 }
 
@@ -235,14 +265,16 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
     let client = PkClient::new()
         .set(PkClient::type_, "Client")
         .set(PkClient::name, "Primary key client")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `client.build_firm_with_primary_key("name" => "Apple"); client.save`: the client's key
     // column (`firm_name`) holds the firm's `name`, the target's `primary_key`.
     let (client, _apple) = client
         .assoc(PkClient::firm_with_primary_key)
-        .create(Company::new().set(Company::name, "Apple"), &tx)
+        .create(Company::new().set(Company::name, "Apple"))
+        .on(&tx)
         .await
         .unwrap();
     check("L469", &client.firm_name);
@@ -254,16 +286,16 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
     use loco_orm_conformance::ar::assoc::f1::{Tag, Tagging};
     let cx = Cx::new(&["tags", "taggings"]).await;
     let tx = cx.tx().await;
-    let before = Tagging::query().count(&tx).await.unwrap();
+    let before = Tagging::query().count().on(&tx).await.unwrap();
     // `tagging = Tagging.new; tag = tagging.create_tag`: the tag is stored, the tagging is not.
-    let tag = Tag::new().create(&tx).await.unwrap();
+    let tag = Tag::new().create().on(&tx).await.unwrap();
     let tagging = Tagging::new().set(Tagging::tag, &tag);
-    let after = Tagging::query().count(&tx).await.unwrap();
+    let after = Tagging::query().count().on(&tx).await.unwrap();
     check_held("L1545", &["refute_predicate"], after == before);
     check_held(
         "L1546",
         &["assert_predicate"],
-        Tag::find(tag.id, &tx).await.is_ok(),
+        Tag::find(tag.id).on(&tx).await.is_ok(),
     );
     check(
         "L1547",
@@ -283,10 +315,11 @@ async fn associations__belongs_to_associations__test_with_select() {
     use loco_orm_conformance::ar::assoc::xd::XdPostWithSelect;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = XdPostWithSelect::find(Id::new(2), &tx).await.unwrap();
+    let post = XdPostWithSelect::find(Id::new(2)).on(&tx).await.unwrap();
     let author = post
         .related(XdPostWithSelect::author_with_select)
-        .take(&tx)
+        .take()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -294,7 +327,8 @@ async fn associations__belongs_to_associations__test_with_select() {
     let loaded = XdPostWithSelect::query()
         .includes(XdPostWithSelect::author_with_select)
         .filter(XdPostWithSelect::id.eq(Id::new(2)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -306,10 +340,11 @@ async fn associations__belongs_to_associations__test_custom_attribute_with_selec
     use loco_orm_conformance::ar::assoc::xd::XdClientWithSelect;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let client = XdClientWithSelect::find(Id::new(2), &tx).await.unwrap();
+    let client = XdClientWithSelect::find(Id::new(2)).on(&tx).await.unwrap();
     let firm = client
         .related(XdClientWithSelect::firm_with_select)
-        .take(&tx)
+        .take()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -317,7 +352,8 @@ async fn associations__belongs_to_associations__test_custom_attribute_with_selec
     let loaded = XdClientWithSelect::query()
         .includes(XdClientWithSelect::firm_with_select)
         .filter(XdClientWithSelect::id.eq(Id::new(2)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -331,12 +367,13 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
     let cx = Cx::new(&["sponsors", "members"]).await;
     let tx = cx.tx().await;
     // `Sponsor.new`: no `sponsorable_type`; `association(:sponsorable).reload` reads nothing.
-    let sponsor = AgSponsor::new().create(&tx).await.unwrap();
+    let sponsor = AgSponsor::new().create().on(&tx).await.unwrap();
     let load = |id| {
         AgSponsor::query()
             .includes(AgSponsor::sponsorable)
             .filter(AgSponsor::id.eq(id))
-            .first(&tx)
+            .first()
+            .on(&tx)
     };
     let loaded = load(sponsor.id).await.unwrap().unwrap();
     check("L568", &loaded.sponsorable().map(|_| 1));
@@ -348,13 +385,15 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
     // `sponsor.sponsorable = Member.new(..)`: the association's class is `Member`.
     let member = AhMember::new()
         .set(AhMember::name, "Bert")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
         .change()
         .set(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let loaded = load(sponsor.id).await.unwrap().unwrap();
@@ -366,7 +405,8 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
         "SELECT sponsorable_type FROM sponsors WHERE id = {}",
         sponsor.id.get()
     ))
-    .all(&tx)
+    .all()
+    .on(&tx)
     .await
     .unwrap();
     let stored = stored.into_iter().next().map(|(t,)| t);
@@ -384,14 +424,15 @@ async fn associations__belongs_to_associations__test_assigning_nil_on_an_associa
     use loco_orm_conformance::ar::assoc::b2::{BBook, BCitation};
     let cx = Cx::new(&["books", "citations"]).await;
     let tx = cx.tx().await;
-    let book = BBook::new().create(&tx).await.unwrap();
+    let book = BBook::new().create().on(&tx).await.unwrap();
     let citation = BCitation::new()
         .set(BCitation::book1_id, book.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `citation.book = nil; citation.save!` (with `has_many_inversing`): nothing raised, and the
     // citation no longer reaches the book.
-    let cleared = citation.assoc(BCitation::book).clear(&tx).await;
+    let cleared = citation.assoc(BCitation::book).clear().on(&tx).await;
     check("L1314", &cleared.is_ok());
 }

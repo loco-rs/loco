@@ -78,7 +78,8 @@ fn take(log: &Log) -> Vec<String> {
 
 async fn links(db: &Db) -> Result<Vec<(i64, Option<i32>, Option<i64>)>> {
     let mut rows: Vec<_> = PostTag::query()
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|l| (l.post_id, l.tag_shop, l.tag_code))
@@ -89,7 +90,7 @@ async fn links(db: &Db) -> Result<Vec<(i64, Option<i32>, Option<i64>)>> {
 
 async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let ph = |n: usize| {
         if dialect == Dialect::Sqlite {
@@ -102,34 +103,38 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     let post = Post::new()
         .set(Post::blog_id, 1)
         .set(Post::title, "p")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let other = Post::new()
         .set(Post::blog_id, 1)
         .set(Post::title, "q")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let a = Tag::new()
         .set(Tag::shop_id, 5)
         .set(Tag::code, 10)
         .set(Tag::name, "a")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let b = Tag::new()
         .set(Tag::shop_id, 5)
         .set(Tag::code, 11)
         .set(Tag::name, "b")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     take(&log);
 
     // `dependent = nullify` over a composite link: every component of the tag link goes NULL
     // and the owner's own columns stay, so the row is still the post's.
-    post.assoc(Post::tags).push(&a, db).await?;
-    post.assoc(Post::tags).push(&b, db).await?;
-    other.assoc(Post::tags).push(&a, db).await?;
+    post.assoc(Post::tags).push(&a).on(db).await?;
+    post.assoc(Post::tags).push(&b).on(db).await?;
+    other.assoc(Post::tags).push(&a).on(db).await?;
     take(&log);
-    assert_eq!(post.assoc(Post::tags).delete(&a, db).await?, 1);
+    assert_eq!(post.assoc(Post::tags).delete(&a).on(db).await?, 1);
     let sent = take(&log);
     assert_eq!(
         sent.last().unwrap(),
@@ -149,7 +154,7 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
         ]
     );
     // `clear` unlinks the rest of this post's tags the same way.
-    assert_eq!(post.assoc(Post::tags).clear(db).await?, 2);
+    assert_eq!(post.assoc(Post::tags).clear().on(db).await?, 2);
     assert_eq!(
         links(db).await?,
         [
@@ -158,12 +163,15 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
             (other.id, Some(5), Some(10))
         ]
     );
-    raw::execute("DELETE FROM ctm_post_tags").run(db).await?;
+    raw::execute("DELETE FROM ctm_post_tags")
+        .run()
+        .on(db)
+        .await?;
 
     // A singular through: `set` inserts the join row from both links, a second `set`
     // re-points the same row by every column of the tag link, `clear` destroys it.
     take(&log);
-    let linked = post.assoc(Post::main_tag).set(&a, db).await?;
+    let linked = post.assoc(Post::main_tag).set(&a).on(db).await?;
     assert_eq!((linked.tag_shop, linked.tag_code), (Some(5), Some(10)));
     let insert = take(&log)
         .into_iter()
@@ -179,18 +187,19 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
         )),
         "{insert}"
     );
-    let moved = post.assoc(Post::main_tag).set(&b, db).await?;
+    let moved = post.assoc(Post::main_tag).set(&b).on(db).await?;
     assert_eq!(moved.id, linked.id);
     assert_eq!((moved.tag_shop, moved.tag_code), (Some(5), Some(11)));
     assert_eq!(links(db).await?, [(post.id, Some(5), Some(11))]);
     assert_eq!(
         post.related(Post::main_tag)
-            .first(db)
+            .first()
+            .on(db)
             .await?
             .map(|t| t.name),
         Some("b".to_owned())
     );
-    assert!(post.assoc(Post::main_tag).clear(db).await?);
+    assert!(post.assoc(Post::main_tag).clear().on(db).await?);
     assert!(links(db).await?.is_empty());
     Ok(())
 }
@@ -211,7 +220,8 @@ async fn postgres() -> Result<()> {
     run(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
     for table in ["ctm_posts", "ctm_post_tags", "ctm_tags"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

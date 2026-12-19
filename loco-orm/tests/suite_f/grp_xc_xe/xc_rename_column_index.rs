@@ -33,7 +33,8 @@ async fn indexes(db: &Db, sqlite: bool) -> Vec<String> {
         "SELECT indexname FROM pg_indexes WHERE tablename = 'xc_rc_people' AND indexname NOT LIKE '%_pkey' ORDER BY indexname"
     };
     raw::query::<(String,)>(sql)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -73,20 +74,24 @@ async fn postgres_rename_column_index() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS xc_rc_people")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DELETE FROM schema_migrations WHERE version IN (20260301000001, 20260301000002)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     run(&db, false).await;
     raw::execute("DROP TABLE xc_rc_people")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DELETE FROM schema_migrations WHERE version IN (20260301000001, 20260301000002)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
 }

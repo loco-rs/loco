@@ -353,7 +353,8 @@ async fn tasks__database_tasks__test_truncate_tables() {
         let db = m.db().clone();
         async move {
             loco_orm::raw::query::<(i64,)>(&format!("SELECT COUNT(*) FROM {table}"))
-                .first(&db)
+                .first()
+                .on(&db)
                 .await
                 .unwrap_or_else(|e| panic!("count: {e}"))
                 .map_or(-1, |r| r.0)

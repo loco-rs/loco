@@ -26,8 +26,8 @@ equality by hand each time:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, author: Author) -> Result<()> {
 db.transaction(async |tx| {
-    Book::filter(Book::author_id.eq(author.id)).delete_all(tx).await?;
-    author.destroy(tx).await?;
+    Book::filter(Book::author_id.eq(author.id)).delete_all().on(tx).await?;
+    author.destroy().on(tx).await?;
     Ok(())
 }).await?;
 # Ok(()) }
@@ -59,9 +59,9 @@ pub struct Essay {
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book) -> Result<()> {
-let author: Author = book.related(Book::author).sole(db).await?;
+let author: Author = book.related(Book::author).sole().on(db).await?;
 // or simply, since the key is a typed id:
-let author: Author = Author::find(book.author_id, db).await?;
+let author: Author = Author::find(book.author_id).on(db).await?;
 # let _ = author;
 # Ok(()) }
 ```
@@ -106,7 +106,7 @@ impl Change for Migration {
 }
 ```
 
-Assigning the parent is setting the key: `essay.change().set(Essay::author_id, other.id).update(db)`.
+Assigning the parent is setting the key: `essay.change().set(Essay::author_id, other.id).update().on(db)`.
 Rails `build_author` / `create_author` are `Author::new()…create(db)` followed by
 that.
 
@@ -117,12 +117,12 @@ The other model holds the key; at most one row. Put a unique index on the key.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, supplier: Supplier) -> Result<()> {
-let account: Option<Account> = supplier.related(Supplier::account).first(db).await?;
+let account: Option<Account> = supplier.related(Supplier::account).first().on(db).await?;
 
 let account = Account::new()
     .set(Account::supplier_id, supplier.id)
     .set(Account::account_number, "ACC-1001")
-    .create(db).await?;
+    .create().on(db).await?;
 # let _ = account;
 # Ok(()) }
 ```
@@ -136,10 +136,10 @@ let account = Account::new()
 let recent: Vec<Book> = author.related(Author::books)
     .filter(Book::year_published.ge(2020))
     .order(Book::created_at.desc())
-    .all(db).await?;
-let n: i64 = author.related(Author::books).count(db).await?;
-let any: bool = author.related(Author::books).exists(db).await?;
-let ids: Vec<Id<Book>> = author.related(Author::books).ids(db).await?;
+    .all().on(db).await?;
+let n: i64 = author.related(Author::books).count().on(db).await?;
+let any: bool = author.related(Author::books).exists().on(db).await?;
+let ids: Vec<Id<Book>> = author.related(Author::books).ids().on(db).await?;
 
 // Creating a child is an ordinary create with the key set.
 let book = Book::new()
@@ -149,23 +149,23 @@ let book = Book::new()
     .set(Book::year_published, 2026)
     .set(Book::isbn, "978-0000000001")
     .set(Book::price, Decimal::new(1999, 2))
-    .create(db).await?;
+    .create().on(db).await?;
 
 // Removing children.
-let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(true)).delete_all(db).await?;
+let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(true)).delete_all().on(db).await?;
 # let _ = (recent, n, any, ids, book, removed);
 # Ok(()) }
 ```
 
 | Rails collection method | Loco |
 |---|---|
-| `author.books` | `author.related(Author::books).all(db)` |
+| `author.books` | `author.related(Author::books).all().on(db)` |
 | `author.books << book`, `books.create`, `books.build` | `Book::new().set(Book::author_id, author.id)…create(db)` |
-| `books.delete(book)`, `books.destroy(book)` | `book.destroy(db)` or `book.change().set(Book::author_id, ..)` |
-| `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all(db)` |
-| `books.empty?`, `books.exists?`, `books.size` | `.exists(db)`, `.count(db)` |
-| `books.find(id)`, `books.where(..)` | `.find(id, db)`, `.filter(..)` |
-| `book_ids`, `book_ids = [..]` | `.ids(db)`; `author.assoc(Author::books).set_ids(ids, db)` for the assignment (querying.md §49) |
+| `books.delete(book)`, `books.destroy(book)` | `book.destroy().on(db)` or `book.change().set(Book::author_id, ..)` |
+| `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all().on(db)` |
+| `books.empty?`, `books.exists?`, `books.size` | `.exists().on(db)`, `.count().on(db)` |
+| `books.find(id)`, `books.where(..)` | `.find(id).on(db)`, `.filter(..)` |
+| `book_ids`, `book_ids = [..]` | `.ids().on(db)`; `author.assoc(Author::books).set_ids(ids).on(db)` for the assignment (querying.md §49) |
 | `books.reload` | run the query again |
 
 ### 2.4 `has_many … through`
@@ -174,7 +174,7 @@ let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(tr
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, order: Order, book: Book) -> Result<()> {
 // The join model is an ordinary model, with its own columns.
-LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id).set(LineItem::quantity, 2).create(db).await?;
+LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id).set(LineItem::quantity, 2).create().on(db).await?;
 # Ok(()) }
 ```
 
@@ -184,11 +184,11 @@ LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, order: Order, book: Book, tag: Tag) -> Result<()> {
 // Order → line_items → book
-let books: Vec<Book> = order.related(Order::books).order(Book::title).all(db).await?;
+let books: Vec<Book> = order.related(Order::books).order(Book::title).all().on(db).await?;
 
 // When the join model is nothing but the two keys, `push` and `delete` do the insert and delete.
-book.assoc(Book::tags).push(&tag, db).await?;
-let removed: u64 = book.assoc(Book::tags).delete(&tag, db).await?;
+book.assoc(Book::tags).push(&tag).on(db).await?;
+let removed: u64 = book.assoc(Book::tags).delete(&tag).on(db).await?;
 # let _ = (books, removed);
 # Ok(()) }
 ```
@@ -237,7 +237,7 @@ pub struct AccountHistory {
 }
 
 pub async fn rating(vendor: &Vendor, db: &Db) -> Result<Option<i32>> {
-    vendor.related(Vendor::history).select(AccountHistory::credit_rating).first(db).await
+    vendor.related(Vendor::history).select(AccountHistory::credit_rating).first().on(db).await
 }
 ```
 
@@ -261,8 +261,8 @@ pub struct Student { pub id: Id<Student>, pub name: String }
 pub struct Course { pub id: Id<Course>, pub title: String }
 
 pub async fn enrol(db: &Db, ann: &Student, math: &Course) -> Result<Vec<Course>> {
-    ann.assoc(Student::courses).push(math, db).await?;
-    ann.related(Student::courses).all(db).await
+    ann.assoc(Student::courses).push(math).on(db).await?;
+    ann.related(Student::courses).all().on(db).await
 }
 ```
 
@@ -272,7 +272,7 @@ Declare the join table as a model of its own and use `has_many … through`, as
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, tag: Tag) -> Result<()> {
-let books: Vec<Book> = tag.related(Tag::books).all(db).await?;
+let books: Vec<Book> = tag.related(Tag::books).all().on(db).await?;
 # let _ = books;
 # Ok(()) }
 ```
@@ -305,13 +305,13 @@ kind: `HasManyOf` for a `has_many`, `HasOneOf` for a `has_one` over one link, `B
 over one plain link. The rows in memory are `as_slice()` (empty when not loaded). Beyond `push`,
 `create` and `clear`, each has the batch forms Rails gives its collection proxy:
 
-- `HasManyOf::delete_many(&children, db)` takes the given children out and answers how many rows
+- `HasManyOf::delete_many(&children).on(db)` takes the given children out and answers how many rows
   it removed (for `dependent: :delete_all` it is one `DELETE`, not a statement per child);
   `replace_with(children, db)` makes the collection exactly these, removing the leavers and adding
   the new ones in one transaction.
 - `HabtmOf::push_all(&targets, db)` is `developer.projects.concat(a, b)`: one join row each, one
   statement; `delete_all_of(&targets, db)` unlinks every one of them.
-- `HasOneOf::set_counted(&target, db)` replaces the target of a `has_one` that has a counter cache,
+- `HasOneOf::set_counted(&target).on(db)` replaces the target of a `has_one` that has a counter cache,
   moving the counters of the old and the new owner.
 
 Counters on the rows themselves (`update_counters`, `increment_counter`, `decrement_counter`,
@@ -320,7 +320,7 @@ Counters on the rows themselves (`update_counters`, `increment_counter`, `decrem
 `counter_cache = col`, or a tuple of them.
 
 Rails' `update_counters`, `increment_counter` and `decrement_counter` are one builder here:
-`Model::counters(keys).add(column, by)` (negative takes away) ends in `.update(db)`, and
+`Model::counters(keys).add(column, by)` (negative takes away) ends in `.update().on(db)`, and
 `.reset(relation)` is `reset_counters`.
 
 ```rust
@@ -345,27 +345,27 @@ Rails' `update_counters`, `increment_counter` and `decrement_counter` are one bu
 # create_table::<Reply>(db).await?;
 # create_table::<Dev>(db).await?;
 # create_table::<Project>(db).await?;
-# loco_orm::raw::execute("CREATE TABLE dev_projects (dev_id INTEGER NOT NULL, project_id INTEGER NOT NULL)").run(db).await?;
-# let topic = Topic::new().create(db).await?;
-# let dev = Dev::new().set(Dev::name, "d").create(db).await?;
-# let a = Project::new().set(Project::name, "a").create(db).await?;
-# let b = Project::new().set(Project::name, "b").create(db).await?;
-# let replies = vec![Reply::new().set(Reply::topic_id, topic.id).create(db).await?];
+# loco_orm::raw::execute("CREATE TABLE dev_projects (dev_id INTEGER NOT NULL, project_id INTEGER NOT NULL)").run().on(db).await?;
+# let topic = Topic::new().create().on(db).await?;
+# let dev = Dev::new().set(Dev::name, "d").create().on(db).await?;
+# let a = Project::new().set(Project::name, "a").create().on(db).await?;
+# let b = Project::new().set(Project::name, "b").create().on(db).await?;
+# let replies = vec![Reply::new().set(Reply::topic_id, topic.id).create().on(db).await?];
 // `Topic.increment_counter` / `decrement_counter` / `update_counters`:
-Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
-Topic::counters([topic.id]).add(Topic::replies_count, -1).update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, 2).update().on(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, -1).update().on(db).await?;
 // `Topic.reset_counters(id, :replies)`: set the column to the live row count.
-Topic::counters([topic.id]).reset(Topic::replies).update(db).await?;
+Topic::counters([topic.id]).reset(Topic::replies).update().on(db).await?;
 
 // `developer.projects.concat(a, b)`, then unlink both again.
 let projects = dev.assoc(Dev::projects);
-projects.push_all(&[a.clone(), b.clone()], db).await?;
-let unlinked: u64 = projects.delete_all_of(&[a, b], db).await?;
+projects.push_all(&[a.clone(), b.clone()]).on(db).await?;
+let unlinked: u64 = projects.delete_all_of(&[a, b]).on(db).await?;
 
 // A has_many collection: take some children out, or make it exactly these.
 let owned = topic.assoc(Topic::replies);
-let removed: u64 = owned.delete_many(&replies, db).await?;
-let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new().set(Reply::topic_id, topic.id)], db).await?;
+let removed: u64 = owned.delete_many(&replies).on(db).await?;
+let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new().set(Reply::topic_id, topic.id)]).on(db).await?;
 # let _ = (unlinked, removed, now); Ok(()) }
 ```
 
@@ -382,7 +382,7 @@ owner as it is held afterwards, with the in-memory counter moved by the one the 
 # #[belongs_to(member: Member, counter_cache = badges_count)]
 # pub struct Badge { pub id: Id<Badge>, pub member_id: Id<Member> }
 # async fn demo(db: &Db, member: Member, badge: Badge) -> Result<()> {
-let (stored, member): (Badge, Member) = member.assoc(Member::badge).set_counted(&badge, db).await?;
+let (stored, member): (Badge, Member) = member.assoc(Member::badge).set_counted(&badge).on(db).await?;
 # let _ = (stored, member); Ok(()) }
 ```
 
@@ -429,8 +429,8 @@ is an enum generated from the list of targets:
 # async fn run(db: &Db, author: Author, book: Book) -> Result<()> {
 // `Imageable` is generated by #[polymorphic(Author, Book)]:
 //     pub enum Imageable { Author(Id<Author>), Book(Id<Book>) }
-let cover = Picture::new().set(Picture::imageable, book.id).set(Picture::name, "cover.png").create(db).await?;
-let portrait = Picture::new().set(Picture::imageable, Imageable::Author(author.id)).set(Picture::name, "portrait.jpg").create(db).await?;
+let cover = Picture::new().set(Picture::imageable, book.id).set(Picture::name, "cover.png").create().on(db).await?;
+let portrait = Picture::new().set(Picture::imageable, Imageable::Author(author.id)).set(Picture::name, "portrait.jpg").create().on(db).await?;
 
 match cover.imageable {
     Imageable::Author(id) => println!("picture of author {id}"),
@@ -438,11 +438,11 @@ match cover.imageable {
 }
 
 // Filtering.
-let of_books: i64 = Picture::filter(Picture::imageable.is_a::<Book>()).count(db).await?;
-let of_this: Vec<Picture> = Picture::filter(Picture::imageable.eq(Imageable::Book(book.id))).all(db).await?;
+let of_books: i64 = Picture::filter(Picture::imageable.is_a::<Book>()).count().on(db).await?;
+let of_this: Vec<Picture> = Picture::filter(Picture::imageable.eq(Imageable::Book(book.id))).all().on(db).await?;
 
 // Loading the targets: one statement per target type.
-let loaded = Picture::query().includes(Picture::imageable).all(db).await?;
+let loaded = Picture::query().includes(Picture::imageable).all().on(db).await?;
 for picture in &loaded {
     match picture.imageable() {
         ImageableRecord::Author(a) => println!("{}: {}", picture.name, a.last_name),
@@ -457,8 +457,8 @@ for picture in &loaded {
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, author: Author, book: Book) -> Result<()> {
 // From the owning side it is an ordinary has_many / has_one.
-let pictures = book.related(Book::pictures).all(db).await?;
-let portrait_again = author.related(Author::picture).first(db).await?;
+let pictures = book.related(Book::pictures).all().on(db).await?;
+let portrait_again = author.related(Author::picture).first().on(db).await?;
 # let _ = (pictures, portrait_again);
 # Ok(()) }
 ```
@@ -516,10 +516,10 @@ pub struct InvoiceLine {
 }
 
 pub async fn lines(db: &Db) -> Result<()> {
-    let invoice = Invoice::find((3, 1042), db).await?;
-    let lines = invoice.related(Invoice::lines).all(db).await?;
-    let both = Invoice::query().includes(Invoice::lines).all(db).await?;
-    let owner = InvoiceLine::query().joins(InvoiceLine::invoice).all(db).await?;
+    let invoice = Invoice::find((3, 1042)).on(db).await?;
+    let lines = invoice.related(Invoice::lines).all().on(db).await?;
+    let both = Invoice::query().includes(Invoice::lines).all().on(db).await?;
+    let owner = InvoiceLine::query().joins(InvoiceLine::invoice).all().on(db).await?;
     let _ = (lines, both, owner);
     Ok(())
 }
@@ -563,7 +563,7 @@ alias!(pub CategoriesPosts = Post as "categories_posts");
 let post = Post::query()
     .from_alias::<CategoriesPosts>()
     .joins(Post::categories)
-    .first(db).await?;
+    .first().on(db).await?;
 // INNER JOIN "categories_posts" "categories_posts_categories_posts_join" ON ...
 # Ok(post) }
 ```
@@ -571,13 +571,13 @@ let post = Post::query()
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, employee: Employee) -> Result<()> {
-let manager: Option<Employee> = employee.related(Employee::manager).first(db).await?;
-let reports: Vec<Employee> = employee.related(Employee::subordinates).all(db).await?;
+let manager: Option<Employee> = employee.related(Employee::manager).first().on(db).await?;
+let reports: Vec<Employee> = employee.related(Employee::subordinates).all().on(db).await?;
 
 // Two levels down, in three statements.
 let tree = Employee::filter(Employee::manager_id.is_null())
     .includes(Employee::subordinates.includes(Employee::subordinates))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = (manager, reports, tree);
 # Ok(()) }
 ```
@@ -592,14 +592,14 @@ alias!(pub Boss = Employee as "bosses");
 
 # async fn run(db: &Db, employee: Employee) -> Result<()> {
 // The whole chain upwards, and everything below, each in one recursive statement.
-let chain: Vec<Employee> = Query::<Employee>::ancestors_of(Employee::id, Employee::manager_id, employee.id).all(db).await?;
-let below: i64 = Query::<Employee>::descendants_of(Employee::id, Employee::manager_id, employee.id).count(db).await?;
+let chain: Vec<Employee> = Query::<Employee>::ancestors_of(Employee::id, Employee::manager_id, employee.id).all().on(db).await?;
+let below: i64 = Query::<Employee>::descendants_of(Employee::id, Employee::manager_id, employee.id).count().on(db).await?;
 
 // A self-join needs an alias for the second occurrence of the table.
 let named: Vec<(String, String)> = Employee::query()
     .join_as::<Boss, _, _>(Employee::manager_id.eq(Boss::col(Employee::id)))
     .select((Employee::name, Boss::col(Employee::name)))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = (chain, below, named);
 # Ok(()) }
 ```
@@ -651,7 +651,7 @@ Built as a declaration of its own (querying.md §128, `tests/dj_features.rs`):
 `#[delegated_type(entryable(Message, Comment))]` on an `Entry` whose
 `#[polymorphic(Message, Comment)] pub entryable` field is the polymorphic reference of §4.1.
 It adds `entry.is_message()`, `Entry::messages()`, `entry.message_id()`,
-`entry.message(db)` and `Entry::build_entryable(..)`; `.includes(Entry::entryable)` loads the
+`entry.message().on(db)` and `Entry::build_entryable(..)`; `.includes(Entry::entryable)` loads the
 concrete rows.
 
 ## 7. Tips and warnings
@@ -692,7 +692,7 @@ With `Restrict`, deleting an author who still has books fails:
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, author: Author) -> Result<()> {
-match author.destroy(db).await {
+match author.destroy().on(db).await {
     Err(Error::ForeignKeyViolation(v)) => println!("still referenced ({:?})", v.constraint),
     other => other?,
 }
@@ -710,8 +710,8 @@ as scope functions:
 # async fn run(db: &Db, author: Author) -> Result<()> {
 fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
 
-let one = author.related(Author::books).filter(in_print()).all(db).await?;
-let many = Author::query().includes(Author::books.filter(in_print()).order(Book::title)).all(db).await?;
+let one = author.related(Author::books).filter(in_print()).all().on(db).await?;
+let many = Author::query().includes(Author::books.filter(in_print()).order(Book::title)).all().on(db).await?;
 # let _ = (one, many);
 # Ok(()) }
 ```
@@ -748,7 +748,7 @@ Corpus app `inverses` (D1913).
 # #[belongs_to(post: Post, inverse_of = comments)]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
 # async fn demo(db: &Db) -> Result<()> {
-let posts = Post::query().includes(Post::comments).all(db).await?;
+let posts = Post::query().includes(Post::comments).all().on(db).await?;
 for post in &posts {
     for comment in post.comments() {
         // The parent comes from memory: no `Comment::post` query.
@@ -774,7 +774,7 @@ statement until the save:
 - **Holding records for the save.** A [`Graph`] keeps what is attached. `.has_many(..)`,
   `.belongs_to(..)` and `.set_ids(..)` add, `.detach(..)` takes a record back, and
   `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
-  `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
+  `book_ids` of a record that is not stored); `.save().on(db)` writes everything in one transaction.
 
 ```rust
 # fn main() {}
@@ -789,7 +789,7 @@ statement until the save:
 let graph = Graph::create(Company::new().set(Company::name, "Some Company"))
     .set_ids(Company::contracts, [a.id, b.id]);
 assert_eq!(graph.ids(Company::contracts), vec![a.id, b.id]); // nothing was read
-let company = graph.save(db).await?; // links both contracts to the new company
+let company = graph.save().on(db).await?; // links both contracts to the new company
 # let _ = company;
 # Ok(()) }
 ```
@@ -886,7 +886,7 @@ pub struct Reply {
 
 pub async fn reply(db: &Db, topic: &Topic, body: &str) -> Result<Reply> {
     db.transaction(async |tx| {
-        Reply::new().set(Reply::topic_id, topic.id).set(Reply::body, body).create(tx).await
+        Reply::new().set(Reply::topic_id, topic.id).set(Reply::body, body).create().on(tx).await
     }).await
 }
 ```
@@ -910,7 +910,7 @@ fn summary(book: &book::With<(book::author, book::reviews)>) -> String {
 }
 
 # async fn run(db: &Db) -> Result<()> {
-let books = Book::query().includes(Book::author).includes(Book::reviews).all(db).await?;
+let books = Book::query().includes(Book::author).includes(Book::reviews).all().on(db).await?;
 let lines: Vec<String> = books.iter().map(summary).collect();
 
 // Taking ownership of the plain row.
@@ -947,16 +947,16 @@ statement; an association loaded with `includes(..)` reads as usual.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn f(db: &Db) -> Result<(), Error> {
 // the whole query's rows are strict; the preloaded author is still readable
-let books = Book::query().includes(Book::author).strict_loading().all(db).await?;
+let books = Book::query().includes(Book::author).strict_loading().all().on(db).await?;
 let book = &books[0];
 assert!(book.is_strict_loading());
 assert!(matches!(
-    book.related(Book::reviews).all(db).await,
+    book.related(Book::reviews).all().on(db).await,
     Err(Error::StrictLoading { .. })
 ));
 
 // one association only: the loaded authors are strict, the books are not
-let books = Book::query().includes(Book::author.strict_loading()).all(db).await?;
+let books = Book::query().includes(Book::author.strict_loading()).all().on(db).await?;
 assert!(!books[0].is_strict_loading());
 # Ok(()) }
 ```
@@ -1000,8 +1000,8 @@ The `n_plus_one_only` mode and propagation into nested includes are querying.md 
 | `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `includes` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
 | `query.joins(R)`, `.left_joins(R)`, `.join_as::<Alias, _, _>(condition)` | join |
-| `Model::query().with(R).preload_onto(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
-| `record.assoc(R).push(&target, db)`, `.delete(&target, db)`, `.replace(&targets, db)`, `.set_ids(ids, db)` | write a habtm or a `through` over a pure join model |
+| `Model::query().with(R).preload_onto(rows).on(db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
+| `record.assoc(R).push(&target).on(db)`, `.delete(&target).on(db)`, `.replace(&targets).on(db)`, `.set_ids(ids).on(db)` | write a habtm or a `through` over a pure join model |
 | `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation (§4.3) |
 
 ### 8.3 `restrict_with_error` and `restrict_with_exception` (XC, D1859)

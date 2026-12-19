@@ -55,7 +55,8 @@ async fn scopes_chain_from_the_model_and_from_a_query() {
         "CREATE TABLE w2s_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, \
          is_published BOOLEAN NOT NULL, votes INTEGER NOT NULL)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     for (title, published, votes) in [
@@ -68,39 +69,54 @@ async fn scopes_chain_from_the_model_and_from_a_query() {
             .set(Post::title, title)
             .set(Post::is_published, published)
             .set(Post::votes, votes)
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }
 
-    let posts = Post::published().recent().limit(2).all(&db).await.unwrap();
+    let posts = Post::published()
+        .recent()
+        .limit(2)
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(titles(&posts), ["d", "c"]);
 
     // The other order, and a scope with an argument.
     let posts = Post::recent()
         .published()
         .min_votes(3)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(titles(&posts), ["d", "c"]);
 
     // From an ordinary query.
-    let posts = Post::query().min_votes(5).recent().all(&db).await.unwrap();
+    let posts = Post::query()
+        .min_votes(5)
+        .recent()
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(titles(&posts), ["c", "b"]);
 
     // `.scope(f)` still applies a plain function between scopes.
-    let posts = Post::published().scope(top).all(&db).await.unwrap();
+    let posts = Post::published().scope(top).all().on(&db).await.unwrap();
     assert_eq!(titles(&posts), ["c", "d", "a"]);
     let posts = Post::query()
         .scope(top)
         .published()
         .limit(1)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(titles(&posts), ["c"]);
 
-    assert_eq!(Post::published().count(&db).await.unwrap(), 3);
+    assert_eq!(Post::published().count().on(&db).await.unwrap(), 3);
     assert_eq!(posts[0].headline(), "C");
 }

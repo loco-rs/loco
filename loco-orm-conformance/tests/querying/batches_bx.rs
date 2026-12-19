@@ -65,7 +65,8 @@ async fn batches__test_warn_if_order_scope_is_set() {
     let guard = tracing::subscriber::set_default(Warnings(warnings.clone()));
     Post::query()
         .order(Post::title)
-        .find_each(&tx, async |_| Ok(()))
+        .find_each(async |_| Ok(()))
+        .on(&tx)
         .await
         .unwrap();
     drop(guard);
@@ -82,7 +83,8 @@ async fn batches__test_find_in_batches_should_start_from_the_start_option() {
             .in_batches()
             .load(true)
             .start(2)
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -99,7 +101,8 @@ async fn batches__test_find_in_batches_should_quote_batch_order_with_desc_order(
             .in_batches()
             .load(true)
             .order(BatchOrder::Desc)
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -114,7 +117,8 @@ async fn batches__test_find_in_batches_should_error_on_ignore_the_order() {
         .in_batches()
         .load(true)
         .error_on_ignore(true)
-        .each(&tx, async |_| Ok(()))
+        .each(async |_| Ok(()))
+        .on(&tx)
         .await;
     check_err("L213", &walked);
 }
@@ -129,7 +133,8 @@ async fn batches__test_find_in_batches_should_not_error_if_config_overridden() {
         .in_batches()
         .load(true)
         .error_on_ignore(false)
-        .each(&tx, async |_| Ok(()))
+        .each(async |_| Ok(()))
+        .on(&tx)
         .await;
     cx.db().set_error_on_ignored_order(false);
     check("L222", &raised(&walked));
@@ -141,7 +146,8 @@ async fn batches__test_find_in_batches_should_error_on_config_specified_to_error
     let tx = cx.tx().await;
     cx.db().set_error_on_ignored_order(true);
     let walked = PostWithDefaultScope::query()
-        .find_in_batches(&tx, async |_| Ok(()))
+        .find_in_batches(async |_| Ok(()))
+        .on(&tx)
         .await;
     cx.db().set_error_on_ignored_order(false);
     check_err("L234", &walked);
@@ -154,7 +160,8 @@ async fn batches__test_find_in_batches_should_not_error_by_default() {
     let walked = PostWithDefaultScope::query()
         .in_batches()
         .load(true)
-        .each(&tx, async |_| Ok(()))
+        .each(async |_| Ok(()))
+        .on(&tx)
         .await;
     check("L243", &raised(&walked));
 }
@@ -164,7 +171,8 @@ async fn by_title(tx: &Transaction<'_>) -> Result<u64> {
     Post::query()
         .in_batches()
         .cursor(Post::title)
-        .each(tx, async |_| Ok(()))
+        .each(async |_| Ok(()))
+        .on(tx)
         .await
 }
 
@@ -182,37 +190,43 @@ async fn batches__test_in_batches_with_custom_columns_raises_when_non_unique_col
     let by_id = Post::query()
         .in_batches()
         .cursor(Post::id)
-        .each(&tx, async |_| Ok(()))
+        .each(async |_| Ok(()))
+        .on(&tx)
         .await;
     check("L850", &raised(&by_id));
     loco_orm::raw::execute("CREATE INDEX index_posts_on_title ON posts (title)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     db.clear_schema_cache();
     // Non unique indexed column.
     check_err("L859", &by_title(&tx).await);
     loco_orm::raw::execute("DROP INDEX index_posts_on_title")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     if OracleDialect::current() == OracleDialect::Postgres {
         loco_orm::raw::execute(
             "CREATE UNIQUE INDEX index_posts_on_title ON posts (title) WHERE id > 5",
         )
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
         db.clear_schema_cache();
         // Column having a unique, but partial, index.
         check_err("L870", &by_title(&tx).await);
         loco_orm::raw::execute("DROP INDEX index_posts_on_title")
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .unwrap();
     }
     loco_orm::raw::execute("CREATE UNIQUE INDEX index_posts_on_title ON posts (title)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     db.clear_schema_cache();
@@ -262,7 +276,8 @@ async fn insert_books(tx: &Transaction<'_>, rows: [(i32, i32); 3]) {
             .set(CpkBook::author_id, author_id)
             .set(CpkBook::id, id)
     }))
-    .run(tx)
+    .run()
+    .on(tx)
     .await
     .unwrap();
 }
@@ -274,16 +289,17 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
 ) {
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
-    let order = orders_by_key().all(&tx).await.unwrap().swap_remove(1);
+    let order = orders_by_key().all().on(&tx).await.unwrap().swap_remove(1);
     let batch = CkOrder::query()
         .batch_size(1)
         .in_batches()
         .start((order.shop_id, order.id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let first = batch.relation().first(&tx).await.unwrap().unwrap();
+    let first = batch.relation().first().on(&tx).await.unwrap().unwrap();
     check("L1067", &AsOrder(&first));
 }
 
@@ -292,16 +308,24 @@ async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_com
 {
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
-    let all = orders_by_key().all(&tx).await.unwrap();
+    let all = orders_by_key().all().on(&tx).await.unwrap();
     let order = &all[all.len() - 2];
     let batches = CkOrder::query()
         .batch_size(1)
         .in_batches()
         .finish((order.shop_id, order.id))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
-    let last = batches.last().unwrap().relation().all(&tx).await.unwrap();
+    let last = batches
+        .last()
+        .unwrap()
+        .relation()
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1073", &AsOrder(last.last().unwrap()));
 }
 
@@ -315,10 +339,11 @@ async fn batches__test_find_each_with_multiple_column_ordering_and_using_composi
         .batch_size(1)
         .in_batches()
         .orders(DIRECTIONS)
-        .each_record(&tx, async |book| {
+        .each_record(async |book| {
             seen.push(book);
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     for (i, book) in seen.iter().enumerate() {
@@ -333,17 +358,18 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
-    let second = books_by_key().all(&tx).await.unwrap().swap_remove(1);
+    let second = books_by_key().all().on(&tx).await.unwrap().swap_remove(1);
     let batch = CpkBook::query()
         .batch_size(1)
         .in_batches()
         .start((second.author_id, second.id))
         .orders(DIRECTIONS)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let first = batch.relation().first(&tx).await.unwrap().unwrap();
+    let first = batch.relation().first().on(&tx).await.unwrap().unwrap();
     check("L1107", &AsBook(&first));
 }
 
@@ -353,20 +379,22 @@ async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_com
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
-    let second = books_by_key().all(&tx).await.unwrap().swap_remove(1);
+    let second = books_by_key().all().on(&tx).await.unwrap().swap_remove(1);
     let batches = CpkBook::query()
         .batch_size(1)
         .in_batches()
         .finish((second.author_id, second.id))
         .orders(DIRECTIONS)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let first = batches
         .last()
         .unwrap()
         .relation()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -379,7 +407,7 @@ async fn batches__test_in_batches_with_scope_and_multiple_column_ordering_and_us
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
-    let firsts = books_by_key().limit(2).all(&tx).await.unwrap();
+    let firsts = books_by_key().limit(2).all().on(&tx).await.unwrap();
     let book1 = &firsts[0];
     // `where("author_id >= ? AND id < ?", author_id, id)`
     let scope = CpkBook::filter(Cond::all_of([
@@ -390,10 +418,11 @@ async fn batches__test_in_batches_with_scope_and_multiple_column_ordering_and_us
         .batch_size(1)
         .in_batches()
         .orders(DIRECTIONS)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let first = batch.relation().first(&tx).await.unwrap().unwrap();
+    let first = batch.relation().first().on(&tx).await.unwrap().unwrap();
     check("L1130", &AsBook(&first));
 }

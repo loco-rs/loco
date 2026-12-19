@@ -114,23 +114,24 @@ async fn guide_targets_page(db: &Db) -> Result<()> {
         .targets(Shop::items)
         .iter()
         .all(|t| t.new_record() && !t.marked_for_destruction()));
-    let shop = graph.save(db).await?;
-    assert_eq!(shop.related(Shop::items).count(db).await?, 2);
+    let shop = graph.save().on(db).await?;
+    assert_eq!(shop.related(Shop::items).count().on(db).await?, 2);
     Ok(())
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_targets_page(db).await?;
 
     // A stored item queued for destruction is a target that is not new and is marked.
-    let shop = Shop::new().set(Shop::name, "South").create(db).await?;
+    let shop = Shop::new().set(Shop::name, "South").create().on(db).await?;
     let mug = Item::new()
         .set(Item::shop_id, shop.id)
         .set(Item::name, "Mug")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let graph = Graph::of(&shop)
         .has_many(Shop::items, Item::new().set(Item::name, "Cup"))
@@ -147,7 +148,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Another relation's targets are not listed, and nothing was written by reading.
     assert!(Graph::of(&shop).targets(Shop::items).is_empty());
-    assert_eq!(shop.related(Shop::items).count(db).await?, 1);
+    assert_eq!(shop.related(Shop::items).count().on(db).await?, 1);
 
     // A `belongs_to` parent attached to a new child is a target of the child's graph.
     let child = Graph::create(Item::new().set(Item::name, "Spoon"))
@@ -193,7 +194,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let spoon = Item::new()
         .set(Item::shop_id, shop.id)
         .set(Item::name, "Spoon")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let ids = Graph::of(&shop).set_ids(Shop::items, [spoon.id]);
     assert_eq!(ids.attached(Shop::items), 1);
@@ -204,14 +206,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(keys[0].get(Item::name), None);
 
     // A failed `save_ref` keeps the graph; once the clash is gone, a second one writes it.
-    let clash = Shop::new().set(Shop::name, "Dup").create(db).await?;
+    let clash = Shop::new().set(Shop::name, "Dup").create().on(db).await?;
     let retry = Graph::create(Shop::new().set(Shop::name, "Dup"))
         .has_many(Shop::items, Item::new().set(Item::name, "Fork"));
-    assert!(retry.save_ref(db).await.is_err());
+    assert!(retry.save_ref().on(db).await.is_err());
     assert_eq!(retry.targets(Shop::items).len(), 1);
-    clash.destroy(db).await?;
-    let saved = retry.save_ref(db).await?;
-    assert_eq!(saved.related(Shop::items).count(db).await?, 1);
+    clash.destroy().on(db).await?;
+    let saved = retry.save_ref().on(db).await?;
+    assert_eq!(saved.related(Shop::items).count().on(db).await?, 1);
     Ok(())
 }
 
@@ -238,7 +240,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE nq_items",
         "DROP TABLE nq_shops",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

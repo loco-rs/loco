@@ -11,7 +11,8 @@ async fn persistence__test_update_all_with_custom_sql_as_value() {
     let tx = cx.tx().await;
     let michael = People::query()
         .filter(People::first_name.eq("Michael"))
-        .take(&tx)
+        .take()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -19,7 +20,8 @@ async fn persistence__test_update_all_with_custom_sql_as_value() {
         .clone()
         .change()
         .set(People::cars_count, 0)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     // `Person.update_all(cars_count: Arel.sql("select count(*) from cars where cars.person_id = people.id"))`
@@ -30,10 +32,11 @@ async fn persistence__test_update_all_with_custom_sql_as_value() {
             People::cars_count,
             raw_expr::<i32>("select count(*) from cars where cars.person_id = people.id"),
         )
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = People::find(michael.id, &tx).await.unwrap();
+    let reloaded = People::find(michael.id).on(&tx).await.unwrap();
     check("L998", &reloaded.cars_count);
 }
 
@@ -76,13 +79,14 @@ async fn persistence__test_reload_removes_custom_selects() {
     let post = Post::query()
         .order(Post::id.desc())
         .select_as::<WithWibble>()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L1605", &post.wibble);
     // `post.reload[:wibble]` is nil: the reload is the model, whose columns hold no `wibble`.
-    let reloaded = Post::find(post.id, &tx).await.unwrap();
+    let reloaded = Post::find(post.id).on(&tx).await.unwrap();
     let wibble = <Post as loco_orm::model::Model>::COLUMNS
         .iter()
         .find(|c| c.name == "wibble")

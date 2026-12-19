@@ -37,21 +37,23 @@ async fn guide_promotion(db: &Db) -> Result<(Vec<String>, Vec<String>)> {
     let worth = Item::filter((Item::unit_cost * Item::on_hand).gt(Decimal::from(30)))
         .order(Item::id)
         .select(Item::kind)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let low = Item::query()
         .group(Item::kind)
         .having(sum(Item::on_hand).lt(max(Item::reorder_point)))
         .order(Item::kind)
         .select(Item::kind)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     Ok((worth, low))
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for (kind, cost, on_hand, reorder, big) in [
         ("a", "10.50", 3, 2, 5),
@@ -62,7 +64,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "INSERT INTO d1156_items (kind, unit_cost, on_hand, reorder_point, big) \
              VALUES ('{kind}', {cost}, {on_hand}, {reorder}, {big})"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     }
     let (worth, low) = guide_promotion(db).await?;
@@ -72,19 +75,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let wider = Item::filter(Item::on_hand.lt(Item::big))
         .select(Item::kind)
         .order(Item::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(wider, vec!["a", "c"]);
     let narrower = Item::filter(Item::big.gt(Item::on_hand))
         .select(Item::kind)
         .order(Item::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(narrower, vec!["a", "c"]);
     // The product is a decimal, and sums.
     let total: Option<Decimal> = Item::query()
         .select(sum(Item::unit_cost * Item::on_hand))
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .flatten();
     assert_eq!(total, Some(Decimal::new(7575, 2))); // 31.50 + 8.00 + 36.25
@@ -105,7 +111,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE d1156_items").run(&db).await?;
+    raw::execute("DROP TABLE d1156_items").run().on(&db).await?;
     Ok(())
 }
 

@@ -184,11 +184,13 @@ async fn two_tables(dir: &std::path::Path) -> (String, std::path::PathBuf) {
     let url = format!("sqlite://{}/db_create.sqlite3", dir.display());
     let db = Db::connect(&url).await.unwrap();
     raw::execute("CREATE TABLE bar(id INTEGER)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE foo(id INTEGER)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db.close().await;

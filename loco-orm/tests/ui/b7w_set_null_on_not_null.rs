@@ -6,7 +6,7 @@ async fn case(db: &Db) {
     let _ = User::upsert(User::new().set(User::email, "a@x.test").set(User::name, "a"))
         .on_conflict(User::email)
         .set(User::name, None::<String>)
-        .run(db)
+        .run().on(db)
         .await;
 }
 

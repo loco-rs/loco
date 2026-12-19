@@ -15,7 +15,8 @@ async fn associations__has_one_associations__test_association_keys_bypass_attrib
     let tx = cx.tx().await;
     let car = UpCar::new()
         .set(UpCar::name, "honda")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let other = Id::<UpCar>::new(*car.id.get() + 1);
@@ -27,10 +28,11 @@ async fn associations__has_one_associations__test_association_keys_bypass_attrib
             .build(UpBulb::new().set(UpBulb::car_id, other))
             .get(UpBulb::car_id),
     );
-    let bulb = bulbs.create(UpBulb::new(), &tx).await.unwrap();
+    let bulb = bulbs.create(UpBulb::new()).on(&tx).await.unwrap();
     check("L666", &bulb.car_id);
     let bulb = bulbs
-        .create(UpBulb::new().set(UpBulb::car_id, other), &tx)
+        .create(UpBulb::new().set(UpBulb::car_id, other))
+        .on(&tx)
         .await
         .unwrap();
     check("L669", &bulb.car_id);
@@ -46,7 +48,8 @@ async fn associations__has_one_associations__test_association_protect_foreign_ke
             Pirate::catchphrase,
             "Don' botharrr talkin' like one, savvy?",
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let other = Id::<Pirate>::new(*pirate.id.get() + 1);
@@ -59,15 +62,14 @@ async fn associations__has_one_associations__test_association_protect_foreign_ke
             .get(Ship::pirate_id),
     );
     let ship = ships
-        .create(Ship::new().set(Ship::name, "a"), &tx)
+        .create(Ship::new().set(Ship::name, "a"))
+        .on(&tx)
         .await
         .unwrap();
     check("L682", &ship.pirate_id);
     let ship = ships
-        .create(
-            Ship::new().set(Ship::name, "b").set(Ship::pirate_id, other),
-            &tx,
-        )
+        .create(Ship::new().set(Ship::name, "b").set(Ship::pirate_id, other))
+        .on(&tx)
         .await
         .unwrap();
     check("L685", &ship.pirate_id);
@@ -92,30 +94,33 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     ])
     .await;
     let tx = cx.tx().await;
-    let david = Author::find(1, &tx).await.unwrap();
+    let david = Author::find(1).on(&tx).await.unwrap();
     let subscriber = Subscriber::query()
         .filter(Subscriber::nick.eq("alterself"))
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await
         .unwrap();
     let subscribers = david.assoc(Author::subscribers);
     check_err(
         "L497",
         &subscribers
-            .replace(std::slice::from_ref(&subscriber), &tx)
+            .replace(std::slice::from_ref(&subscriber))
+            .on(&tx)
             .await,
     );
     check_err(
         "L501",
-        &subscribers.set_ids([subscriber.nick.clone()], &tx).await,
+        &subscribers.set_ids([subscriber.nick.clone()]).on(&tx).await,
     );
-    check_err("L505", &subscribers.push(&subscriber, &tx).await);
-    check_err("L509", &subscribers.delete(&subscriber, &tx).await);
-    check_err("L513", &subscribers.clear(&tx).await);
+    check_err("L505", &subscribers.push(&subscriber).on(&tx).await);
+    check_err("L509", &subscribers.delete(&subscriber).on(&tx).await);
+    check_err("L513", &subscribers.clear().on(&tx).await);
     check_err(
         "L521",
         &subscribers
-            .create(Subscriber::new().set(Subscriber::nick, "new"), &tx)
+            .create(Subscriber::new().set(Subscriber::nick, "new"))
+            .on(&tx)
             .await,
     );
 }
@@ -128,13 +133,14 @@ async fn associations__nested_through_associations__test_nested_has_one_through_
     use loco_orm_conformance::ar::assoc::n1::{Member, MemberType};
     let cx = Cx::new(&["members", "member_details", "member_types"]).await;
     let tx = cx.tx().await;
-    let groucho = Member::find(1, &tx).await.unwrap();
-    let founding = MemberType::find(1, &tx).await.unwrap();
+    let groucho = Member::find(1).on(&tx).await.unwrap();
+    let founding = MemberType::find(1).on(&tx).await.unwrap();
     check_err(
         "L530",
         &groucho
             .assoc(Member::nested_member_type)
-            .set(&founding, &tx)
+            .set(&founding)
+            .on(&tx)
             .await,
     );
 }

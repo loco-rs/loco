@@ -15,7 +15,8 @@ async fn validations__association_validation__test_validates_presence_of_belongs
     // is present when its key is.
     let human = Human::new()
         .set(Human::name, "John")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let interest = HumanInterest::new()
@@ -151,12 +152,14 @@ async fn validations__association_validation__test_validates_associated_with_cus
     let reply = ViReply::new()
         .set(ViReply::title, "A reply")
         .set(ViReply::content, "with content!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let topic = VaTopicCustom::new()
         .set(VaTopicCustom::title, "uhohuhoh")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let held = [topic];
@@ -181,13 +184,15 @@ async fn validations__association_validation__test_validates_associated_with_cre
     let topic = VaTopicCreate::new()
         .set(VaTopicCreate::title, "uhoh")
         .set(VaTopicCreate::content, "stuff")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let topic = topic
         .change()
         .set(VaTopicCreate::content, None::<String>)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     // `t.replies.create(..)`: the stored reply is validated in the update context; the topic's
@@ -196,10 +201,11 @@ async fn validations__association_validation__test_validates_associated_with_cre
         .set(ViCreateReply::title, "A reply")
         .set(ViCreateReply::content, "with content!")
         .set(ViCreateReply::parent_id, topic.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    check("L118", &topic.valid().is_ok());
+    check("L118", &topic.valid_without_queries().is_ok());
     let held = [topic];
     check(
         "L119",

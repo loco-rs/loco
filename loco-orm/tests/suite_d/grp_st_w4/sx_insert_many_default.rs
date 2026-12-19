@@ -29,7 +29,7 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     // Rails `insert_all` raises "All objects being inserted must have the same keys"
     // (insert_all.rb:206-210); nothing is sent.
@@ -39,7 +39,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Defaulted::code, "b")
             .set(Defaulted::note, "set"),
     ])
-    .run(db)
+    .run()
+    .on(db)
     .await;
     match mixed {
         Err(Error::Configuration(message)) => {
@@ -50,7 +51,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         }
         other => panic!("expected the same-keys refusal, got {other:?}"),
     }
-    assert_eq!(Defaulted::query().count(db).await?, 0);
+    assert_eq!(Defaulted::query().count().on(db).await?, 0);
     // Rows that name the same columns insert; an omitted column is the database DEFAULT for
     // every row, `None` is NULL.
     db.transaction(async |tx| {
@@ -58,7 +59,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Defaulted::new().set(Defaulted::code, "a"),
             Defaulted::new().set(Defaulted::code, "b"),
         ])
-        .returning(tx)
+        .returning()
+        .on(tx)
         .await?;
         let seen: Vec<_> = rows
             .iter()
@@ -76,7 +78,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .set(Defaulted::code, "d")
                 .set(Defaulted::note, "set"),
         ])
-        .returning(tx)
+        .returning()
+        .on(tx)
         .await?;
         let seen: Vec<_> = rows
             .iter()
@@ -102,6 +105,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE sx_defaults").run(&db).await?;
+    raw::execute("DROP TABLE sx_defaults").run().on(&db).await?;
     Ok(())
 }

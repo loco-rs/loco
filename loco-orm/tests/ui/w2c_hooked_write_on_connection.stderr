@@ -1,10 +1,10 @@
 error[E0277]: `Connection` cannot run this write
-  --> tests/ui/w2c_hooked_write_on_connection.rs:15:54
+  --> tests/ui/w2c_hooked_write_on_connection.rs:15:59
    |
-15 |     let _ = Note::new().set(Note::title, "a").create(conn).await;
-   |                                               ------ ^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
-   |                                               |
-   |                                               required by a bound introduced by this call
+15 |     let _ = Note::new().set(Note::title, "a").create().on(conn).await;
+   |                                                        -- ^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
+   |                                                        |
+   |                                                        required by a bound introduced by this call
    |
    = help: the trait `loco_orm::InTransaction` is not implemented for `Connection`
    = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
@@ -17,59 +17,8 @@ error[E0277]: `Connection` cannot run this write
              loco_orm::Suppressed<'_, E>
              loco_orm::Transaction<'_>
    = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
-note: required by a bound in `loco_orm::Build::<M>::create`
-  --> src/write/build.rs
+note: required by a bound in `loco_orm::Run::<F, PrimaryOnly<W>>::on`
+  --> src/exec/erased.rs
    |
-   |     pub async fn create<E>(self, db: &E) -> Result<M>
-   |                  ------ required by a bound in this associated function
-   |     where
-   |         E: Executor + Suits<<M as Model>::Write>,
-   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::create`
-
-error[E0277]: `Connection` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
-  --> tests/ui/w2c_hooked_write_on_connection.rs:15:13
-   |
-15 |     let _ = Note::new().set(Note::title, "a").create(conn).await;
-   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ run this inside `db.transaction(..)`
-   |
-   = help: the trait `loco_orm::InTransaction` is not implemented for `Connection`
-   = help: the following other types implement trait `loco_orm::InTransaction`:
-             Cached<'_, E>
-             NoTouch<'_, E>
-             PreventWrites<'_, E>
-             loco_orm::Savepoint<'_>
-             loco_orm::Suppressed<'_, E>
-             loco_orm::Transaction<'_>
-   = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
-note: required by a bound in `loco_orm::Build::<M>::create`
-  --> src/write/build.rs
-   |
-   |     pub async fn create<E>(self, db: &E) -> Result<M>
-   |                  ------ required by a bound in this associated function
-   |     where
-   |         E: Executor + Suits<<M as Model>::Write>,
-   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::create`
-
-error[E0277]: `Connection` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
-  --> tests/ui/w2c_hooked_write_on_connection.rs:15:60
-   |
-15 |     let _ = Note::new().set(Note::title, "a").create(conn).await;
-   |                                                            ^^^^^ run this inside `db.transaction(..)`
-   |
-   = help: the trait `loco_orm::InTransaction` is not implemented for `Connection`
-   = help: the following other types implement trait `loco_orm::InTransaction`:
-             Cached<'_, E>
-             NoTouch<'_, E>
-             PreventWrites<'_, E>
-             loco_orm::Savepoint<'_>
-             loco_orm::Suppressed<'_, E>
-             loco_orm::Transaction<'_>
-   = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
-note: required by a bound in `loco_orm::Build::<M>::create`
-  --> src/write/build.rs
-   |
-   |     pub async fn create<E>(self, db: &E) -> Result<M>
-   |                  ------ required by a bound in this associated function
-   |     where
-   |         E: Executor + Suits<<M as Model>::Write>,
-   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::create`
+   |     pub fn on<E: super::Suits<W>>(self, on: &E) -> Run<On<F>, PrimaryOnly<W>> {
+   |                  ^^^^^^^^^^^^^^^ required by this bound in `Run::<F, PrimaryOnly<W>>::on`

@@ -86,6 +86,7 @@ pub fn execute(text: &str) -> RawExecute {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl RawExecute {
     binders!(named portable);
 
@@ -314,6 +315,7 @@ pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<T: FromRow> RawQuery<T> {
     binders!(portable);
 
@@ -329,12 +331,12 @@ impl<T: FromRow> RawQuery<T> {
     /// The first row the statement returns. The text is sent as written: no `LIMIT`
     /// is added.
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<T>> {
-        Ok(self.all(db).await?.into_iter().next())
+        Ok(self.__in_all(db).await?.into_iter().next())
     }
 
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
-        let mut rows = self.all(db).await?;
+        let mut rows = self.__in_all(db).await?;
         match rows.len() {
             1 => rows.pop().ok_or(Error::not_found(T::NAME)),
             0 => Err(Error::not_found(T::NAME)),
@@ -723,6 +725,7 @@ pub fn select_all(text: &str) -> SelectAll {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl SelectAll {
     binders!(named);
 
@@ -883,6 +886,7 @@ pub fn exec_query(text: &str) -> ExecQuery {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl ExecQuery {
     binders!();
 
@@ -898,7 +902,7 @@ impl ExecQuery {
                 dirties: true,
                 name: None,
             }
-            .run(db)
+            .__in_run(db)
             .await?;
             // PostgreSQL answers a `SELECT` with the row count as its command tag (`PG::Result#cmd_tuples`), which
             // Rails reports as `affected_rows`; SQLite has no count for a read (0).
@@ -951,6 +955,7 @@ pub fn insert(text: &str) -> RawInsert {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl RawInsert {
     binders!(named);
 
@@ -1001,12 +1006,9 @@ impl RawInsert {
 
     /// [`run`](Self::run), answering the id as a [`Cast`]: the one [`id_value_of`](Self::id_value_of) chose, whatever
     /// its type, else the new row's id as an integer.
-    ///
-    /// # Errors
-    /// The statement failed.
     pub async fn run_value<E: Primary>(self, db: &E) -> Result<Option<Cast>> {
         let chosen = self.id_bind.clone();
-        let id = self.run(db).await?;
+        let id = self.__in_run(db).await?;
         Ok(match chosen {
             Some(Bind::Text(t)) => Some(Cast::Text(t)),
             Some(Bind::I64(n)) => Some(Cast::Int(n)),
@@ -1019,9 +1021,6 @@ impl RawInsert {
     }
 
     /// Run it and answer the new id.
-    ///
-    /// # Errors
-    /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<Option<i64>> {
         // `read_back` reads the connection's own counter: on a pool the insert and the read
         // must share one connection, so they run in a transaction (Rails' `insert` is
@@ -1199,6 +1198,7 @@ pub fn insert_values(table: &str) -> RawInsertValues {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl RawInsertValues {
     /// The columns every row names (none: `INSERT INTO t VALUES (..)`).
     #[must_use]
@@ -1264,9 +1264,6 @@ impl RawInsertValues {
     }
 
     /// The statement and the values bound to its placeholders, without running it.
-    ///
-    /// # Errors
-    /// A bound value cannot be encoded.
     pub fn to_sql_with_binds(
         &self,
         dialect: crate::error::Dialect,
@@ -1286,9 +1283,6 @@ impl RawInsertValues {
     }
 
     /// Run it and answer the number of rows inserted.
-    ///
-    /// # Errors
-    /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         let (sql, binds) = self.statement(db.dialect());
         db.__execute(Statement::new(sql, binds)).await
@@ -1320,6 +1314,7 @@ pub fn update(table: &str) -> RawUpdate {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl RawUpdate {
     /// An ordering written as SQL text (Rails `UpdateManager#order`); several are joined with `, `.
     #[must_use]
@@ -1409,9 +1404,6 @@ impl RawUpdate {
     }
 
     /// Run it and answer the number of rows changed.
-    ///
-    /// # Errors
-    /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         db.__execute(Statement::new(self.to_sql(), Vec::new()))
             .await

@@ -22,6 +22,7 @@ mod model;
 mod relation_parse;
 mod row;
 mod static_sql;
+mod terminals;
 
 use args::*;
 use enums::*;
@@ -41,6 +42,17 @@ use syn::{
     Attribute, Error, Expr, ExprLit, Fields, GenericArgument, Ident, ItemEnum, ItemStruct, Lit,
     Meta, PathArguments, Result, Token, Type, Visibility,
 };
+
+/// On an impl or trait: each method taking `db: &E` drops it and returns a `Run` (`.await`
+/// runs on the executor in scope, `.on(&e)` on `e`); the method stays as `__in_<name>`.
+/// `crate = path` names the ORM crate for the generated code (`::loco_orm` when not given).
+#[proc_macro_attribute]
+pub fn terminals(args: TokenStream, input: TokenStream) -> TokenStream {
+    match terminals::terminals_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
 
 /// Generate the model traits, column and relation constants, the create shape, the
 /// changeset setters and the loaded wrapper for a struct.

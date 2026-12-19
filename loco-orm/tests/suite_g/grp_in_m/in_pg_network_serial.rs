@@ -21,23 +21,26 @@ async fn postgres_network_dirty_tracking() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS in_nets")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE in_nets (id bigserial PRIMARY KEY, cidr cidr, inet inet, mac macaddr)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let rec = Net::new()
         .set(Net::cidr, Some("192.168.0.0/24".parse().unwrap()))
         .set(Net::inet, Some("10.1.2.3".parse().unwrap()))
         .set(Net::mac, Some("aa:bb:cc:dd:ee:ff".parse().unwrap()))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let rec = Net::find(rec.id, &db).await.unwrap();
+    let rec = Net::find(rec.id).on(&db).await.unwrap();
     // Re-assigning the same mac written in another case or spelling is not a change.
     assert!(!rec
         .clone()
@@ -53,7 +56,11 @@ async fn postgres_network_dirty_tracking() {
     // An invalid address is refused when parsed.
     assert!("not an address".parse::<Inet>().is_err());
     assert!("192.168.0.1/33".parse::<Cidr>().is_err());
-    raw::execute("DROP TABLE in_nets").run(&db).await.unwrap();
+    raw::execute("DROP TABLE in_nets")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -64,19 +71,22 @@ async fn postgres_serial_with_long_table_name() {
     let db = Db::connect(&url).await.unwrap();
     let long = format!("in_serial_{}", "x".repeat(50));
     raw::execute(&format!("DROP TABLE IF EXISTS {long}"))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE {long} (seq bigserial PRIMARY KEY, other serial)"
     ))
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let t = db.schema().table(&long).await.unwrap().unwrap();
     assert!(t.columns.iter().all(|c| c.serial), "{:?}", t.columns);
     raw::execute(&format!("DROP TABLE {long}"))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

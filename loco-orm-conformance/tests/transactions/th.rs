@@ -7,13 +7,15 @@ use loco_orm_conformance::prelude::*;
 
 /// `topic.approved = !topic.approved?; topic.save!` inside `Topic.transaction`.
 async fn flip(tx: &impl Primary) -> Result<bool> {
-    let topic = Topic::find(Id::new(topics::FIRST), tx).await?;
+    let topic = Topic::find(Id::new(topics::FIRST)).on(tx).await?;
     let flipped = topic.approved != Some(true);
-    Topic::find(Id::new(topics::FIRST), tx)
+    Topic::find(Id::new(topics::FIRST))
+        .on(tx)
         .await?
         .change()
         .set(Topic::approved, flipped)
-        .update(tx)
+        .update()
+        .on(tx)
         .await?;
     Ok(true)
 }

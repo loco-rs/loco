@@ -21,7 +21,7 @@ async fn sqlite(tag: &str, ddl: &[&str]) -> (String, scratch::Scratch) {
     Db::create_database(&url, None).await.unwrap();
     let db = Db::connect(&url).await.unwrap();
     for s in ddl {
-        raw::execute(s).run(&db).await.unwrap();
+        raw::execute(s).run().on(&db).await.unwrap();
     }
     db.close().await;
     (url, d)
@@ -74,7 +74,8 @@ async fn sqlite_paths_with_spaces_and_failures() {
     let db = Db::connect(&fresh).await.unwrap();
     assert_eq!(
         raw::query::<(i64,)>("SELECT COUNT(*) FROM foo")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0,
@@ -111,7 +112,7 @@ async fn postgres_schemas_flags_env_and_failures() {
         "CREATE SCHEMA extra",
         "CREATE TABLE extra.baz (id integer PRIMARY KEY)",
     ] {
-        raw::execute(s).run(&db).await.unwrap();
+        raw::execute(s).run().on(&db).await.unwrap();
     }
     db.close().await;
     let d = dir("pg");

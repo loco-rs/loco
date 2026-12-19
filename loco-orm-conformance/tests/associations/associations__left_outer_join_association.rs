@@ -32,11 +32,11 @@ async fn associations__left_outer_join_association__test_merging_multiple_left_j
     let inner = MergeAuthor::query()
         .joins(MergeAuthor::posts)
         .merge_joined(posts());
-    check("L21", &inner.count(&tx).await.unwrap());
+    check("L21", &inner.count().on(&tx).await.unwrap());
     let outer = MergeAuthor::query()
         .left_joins(MergeAuthor::posts)
         .merge_joined(posts());
-    check("L24", &outer.count(&tx).await.unwrap());
+    check("L24", &outer.count().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -50,7 +50,7 @@ async fn associations__left_outer_join_association__test_merging_left_joins_shou
     let merged = MergeAuthor::query()
         .left_joins(MergeAuthor::posts)
         .merge_joined(no_comments);
-    check("L48", &merged.count(&tx).await.unwrap());
+    check("L48", &merged.count().on(&tx).await.unwrap());
 }
 
 /// `Author.left_outer_joins(:thinking_posts, :welcome_posts).first`: the second read of `posts`
@@ -64,7 +64,8 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ap
         .left_joins(Author::thinking_posts)
         .left_join_alias::<ij::WelcomePostsAuthors, _, _>(Author::welcome_posts)
         .order(Author::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L29", &david);
@@ -89,7 +90,8 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_do
             .left_join_alias_from::<ij::PrimaryContactsPeople, ij::AgentsPeople4, _, _>(
                 ij::Person::agents,
             )
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -104,10 +106,10 @@ async fn associations__left_outer_join_association__test_left_outer_joins_count_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Post::query().left_joins(Post::comments).all(&tx)).await;
+    let (rows, sql) = capture(Post::query().left_joins(Post::comments).all().on(&tx)).await;
     check("L43", &rows.unwrap().len());
     check_sql("L43", &sql);
-    let (count, sql) = capture(Post::query().left_joins(Post::comments).count(&tx)).await;
+    let (count, sql) = capture(Post::query().left_joins(Post::comments).count().on(&tx)).await;
     check("L44", &count.unwrap());
     check_sql("L44", &sql);
 }
@@ -128,11 +130,12 @@ async fn associations__left_outer_join_association__test_left_outer_joins_return
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all_ids = Post::query().order(Post::id).ids(&tx).await.unwrap();
+    let all_ids = Post::query().order(Post::id).ids().on(&tx).await.unwrap();
     let joined = Post::query()
         .left_joins(Post::comments)
         .order(Post::id)
-        .ids(&tx)
+        .ids()
+        .on(&tx)
         .await
         .unwrap();
     let present: Vec<_> = all_ids.iter().filter(|id| joined.contains(id)).collect();
@@ -145,7 +148,7 @@ async fn associations__left_outer_join_association__test_left_outer_joins_actual
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Author::query().left_joins(Author::posts).all(&tx)).await;
+    let (rows, sql) = capture(Author::query().left_joins(Author::posts).all().on(&tx)).await;
     rows.unwrap();
     check_sql("L62", &sql);
     check(
@@ -165,7 +168,8 @@ async fn associations__left_outer_join_association__test_left_outer_joins_is_ded
         Author::query()
             .joins(Author::posts)
             .left_joins(Author::posts)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -190,7 +194,13 @@ async fn associations__left_outer_join_association__test_left_outer_joins_is_ded
 async fn associations__left_outer_join_association__test_join_conditions_added_to_join_clause() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(ij::Author::query().left_joins(ij::Author::essays).all(&tx)).await;
+    let (rows, sql) = capture(
+        ij::Author::query()
+            .left_joins(ij::Author::essays)
+            .all()
+            .on(&tx),
+    )
+    .await;
     rows.unwrap();
     // Rails writes the `writer_type` test before the key in the `ON`; the order differs.
     check(
@@ -216,7 +226,8 @@ async fn associations__left_outer_join_association__test_left_outer_joins_includ
         ij::Friendship::query()
             .left_joins(ij::Friendship::friend_favorite_reference_job)
             .left_joins(ij::Friendship::follower_favorite_reference_job)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     rows.unwrap();
@@ -252,7 +263,8 @@ async fn associations__left_outer_join_association__test_find_with_sti_join() {
             // Rails writes the STI type test last in the `ON`, after the key; the order differs.
             let found = scope()
                 .filter(SpecialComment::type_.eq($kind))
-                .exists(&tx)
+                .exists()
+                .on(&tx)
                 .await;
             check($inner, &$value(found.unwrap()));
         }};
@@ -275,7 +287,7 @@ async fn associations__left_outer_join_association__test_left_outer_joins_with_a
     let q = Author::query()
         .left_joins(Author::posts)
         .left_join_on::<ij::Comment, _, _>(ij::Comment::post_id.eq(Post::id));
-    let (count, sql) = capture(q.count(&tx)).await;
+    let (count, sql) = capture(q.count().on(&tx)).await;
     check("L95", &count.unwrap());
     check_sql("L95", &sql);
 }
@@ -290,7 +302,8 @@ async fn associations__left_outer_join_association__test_left_outer_joins_with_s
     let count = Author::query()
         .left_joins(Author::posts)
         .left_join_on::<ij::Comment, _, _>(ij::Comment::post_id.eq(Post::id))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check("L86", &count);

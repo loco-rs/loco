@@ -58,7 +58,8 @@ pub struct VirtualColumn {
 async fn check(db: &Db, virtuals: bool) -> Result<()> {
     for t in [TABLE, "schema_migrations"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     Migrator::new(
@@ -74,21 +75,23 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     let rec = VirtualColumn::new()
         .set(VirtualColumn::name, "Rails")
         .set(VirtualColumn::column1, 10)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    let read = VirtualColumn::find(rec.id, db).await?;
+    let read = VirtualColumn::find(rec.id).on(db).await?;
     assert_eq!(read.upper_name.as_deref(), Some("RAILS"));
     assert_eq!(read.column2, Some(11));
     let row = raw::query::<(Option<String>, Option<i64>, Option<i64>)>(&format!(
         "SELECT upper_name, column2, decr_column1 FROM {TABLE} WHERE id = {}",
         rec.id.get()
     ))
-    .all(db)
+    .all()
+    .on(db)
     .await?;
     assert_eq!(row, [(Some("RAILS".into()), Some(11), Some(9))]);
 
     // The model has no setter for a generated column; a copy leaves it for the database.
-    let copy = VirtualColumn::new_from(&read).create(db).await?;
+    let copy = VirtualColumn::new_from(&read).create().on(db).await?;
     // Rails' SQLite adapter does not read a generated column back after an insert (nil until a
     // reload); PostgreSQL returns it (D1904).
     let created = if db.dialect() == Dialect::Sqlite {
@@ -98,7 +101,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     };
     assert_eq!(copy.upper_name.as_deref(), created);
     assert_eq!(
-        VirtualColumn::find(copy.id, db)
+        VirtualColumn::find(copy.id)
+            .on(db)
             .await?
             .upper_name
             .as_deref(),
@@ -107,7 +111,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     // A write to a generated column is refused by the database.
     for col in ["upper_name", "column2"] {
         let write = raw::execute(&format!("UPDATE {TABLE} SET {col} = NULL"))
-            .run(db)
+            .run()
+            .on(db)
             .await;
         assert!(write.is_err(), "{col} is read-only");
     }
@@ -140,7 +145,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
         let sel = raw::query::<(Option<String>, Option<String>, Option<i64>)>(&format!(
             "SELECT lower_name, mutated_name, incr_column1 FROM {TABLE} ORDER BY id LIMIT 1"
         ))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
         assert_eq!(
             sel,
@@ -181,7 +187,8 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     // PostgreSQL 18 added VIRTUAL generated columns.
     let version = raw::query::<(i64,)>("SELECT current_setting('server_version_num')::bigint")
-        .all(&db)
+        .all()
+        .on(&db)
         .await?[0]
         .0;
     check(&db, version >= 180_000).await

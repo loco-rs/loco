@@ -53,7 +53,8 @@ async fn adapters__postgresql__referential_integrity__test_does_not_break_nested
     // `assert_transaction_is_not_broken`: `SELECT 1` still answers.
     async fn one(db: &impl loco_orm::exec::Primary) -> i64 {
         raw::query::<(i64,)>("SELECT 1::bigint")
-            .one(db)
+            .one()
+            .on(db)
             .await
             .unwrap()
             .0
@@ -124,7 +125,8 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     raw::execute("CREATE SCHEMA referential_integrity_test_schema")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(
@@ -133,7 +135,8 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
             CONSTRAINT fk_parent_node FOREIGN KEY(parent_id)
               REFERENCES referential_integrity_test_schema.nodes(id))",
     )
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     let count = raw::query::<(i64,)>(
@@ -141,7 +144,8 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
          WHERE constraint_schema = 'referential_integrity_test_schema'
            AND constraint_type = 'FOREIGN KEY'",
     )
-    .one(db)
+    .one()
+    .on(db)
     .await
     .unwrap()
     .0;
@@ -166,7 +170,7 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
          ) PARTITION BY LIST (company_id)",
         "CREATE TABLE partitioned_table_with_foreign_key_1 PARTITION OF partitioned_table_with_foreign_key FOR VALUES IN (1)",
     ] {
-        raw::execute(sql).run(db).await.unwrap();
+        raw::execute(sql).run().on(db).await.unwrap();
     }
     check_all_foreign_keys_valid(db).await.unwrap();
     let invalid = raw::query::<(i64,)>(
@@ -174,7 +178,8 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
          AND conrelid::regclass IN ('partitioned_table_with_foreign_key'::regclass,
                                     'partitioned_table_with_foreign_key_1'::regclass)",
     )
-    .one(db)
+    .one()
+    .on(db)
     .await
     .unwrap()
     .0;
@@ -220,7 +225,8 @@ async fn adapters__postgresql__referential_integrity__test_does_not_break_transa
     let db = nosuper_db(cx.db()).await;
     async fn one(db: &impl loco_orm::exec::Primary) -> i64 {
         raw::query::<(i64,)>("SELECT 1::bigint")
-            .one(db)
+            .one()
+            .on(db)
             .await
             .unwrap()
             .0

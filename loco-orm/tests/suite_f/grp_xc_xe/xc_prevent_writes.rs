@@ -16,17 +16,20 @@ async fn postgres_cursor_statements_pass_the_guard_but_a_write_does_not() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS xc_pw_ex")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE xc_pw_ex (id serial primary key, number integer, data varchar(255))",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     raw::execute("INSERT INTO xc_pw_ex (data) VALUES ('a'), ('b')")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 
@@ -39,11 +42,12 @@ async fn postgres_cursor_statements_pass_the_guard_but_a_write_does_not() {
                 "MOVE cur_ex",
                 "CLOSE cur_ex",
             ] {
-                raw::execute(sql).run(&g).await?;
+                raw::execute(sql).run().on(&g).await?;
             }
             // The write after the cursor is still refused, and never reaches the database.
             let refused = raw::execute("INSERT INTO xc_pw_ex (data) VALUES ('c')")
-                .run(&g)
+                .run()
+                .on(&g)
                 .await;
             assert!(
                 matches!(refused, Err(Error::ReadOnly { .. })),
@@ -59,16 +63,25 @@ async fn postgres_cursor_statements_pass_the_guard_but_a_write_does_not() {
         .transaction(async |tx| {
             let g = tx.preventing_writes();
             raw::execute("DECLARE cur2 CURSOR FOR SELECT id FROM xc_pw_ex ORDER BY id")
-                .run(&g)
+                .run()
+                .on(&g)
                 .await?;
-            raw::query::<(i32,)>("FETCH ALL FROM cur2").all(&g).await
+            raw::query::<(i32,)>("FETCH ALL FROM cur2")
+                .all()
+                .on(&g)
+                .await
         })
         .await;
     assert_eq!(rows.unwrap().len(), 2);
     let (n,): (i64,) = raw::query("SELECT count(*) FROM xc_pw_ex")
-        .one(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 2, "nothing was inserted");
-    raw::execute("DROP TABLE xc_pw_ex").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_pw_ex")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }

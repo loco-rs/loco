@@ -46,32 +46,36 @@ async fn belongs_to_dependent_is_not_by_association_and_restrict_has_rails_text(
         "CREATE TABLE d1940_locks (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER NOT NULL)",
         "CREATE TABLE d1940_badges (id INTEGER PRIMARY KEY AUTOINCREMENT, holder_id INTEGER NOT NULL)",
     ] {
-        raw::execute(ddl).run(&db).await.unwrap();
+        raw::execute(ddl).run().on(&db).await.unwrap();
     }
     let ann = Owner::new()
         .set(Owner::name, "ann")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let badge = Badge::new()
         .set(Badge::holder_id, ann.id)
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    badge.destroy(&db).await.unwrap();
+    badge.destroy().on(&db).await.unwrap();
     assert_eq!(*LOG.lock().unwrap(), ["owner:ann:false"]);
 
     let bob = Owner::new()
         .set(Owner::name, "bob")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     Lock::new()
         .set(Lock::owner_id, bob.id)
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let Err(Error::ForeignKeyViolation(v)) = bob.destroy(&db).await else {
+    let Err(Error::ForeignKeyViolation(v)) = bob.destroy().on(&db).await else {
         panic!("a restrict refuses");
     };
     assert_eq!(v.message, "Cannot delete record because of dependent locks");

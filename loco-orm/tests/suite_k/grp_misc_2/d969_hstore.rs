@@ -73,7 +73,8 @@ async fn key_tests_and_edits() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     if raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .is_err()
     {
@@ -81,12 +82,14 @@ async fn key_tests_and_edits() -> Result<()> {
         return Ok(());
     }
     raw::execute("DROP TABLE IF EXISTS d969_stores")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d969_stores (id bigserial PRIMARY KEY, name text NOT NULL, attrs hstore)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await?;
     for (n, h) in [
         ("ab", Hstore::new().with("a", "1").with("b", "2")),
@@ -96,12 +99,13 @@ async fn key_tests_and_edits() -> Result<()> {
         Store::new()
             .set(Store::name, n)
             .set(Store::attrs, h)
-            .create(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     let count = |c: Cond<Store>| {
         let db = &db;
-        async move { Store::query().filter(c).count(db).await }
+        async move { Store::query().filter(c).count().on(db).await }
     };
     assert_eq!(count(Store::attrs.has_all_keys(&["a", "b"])).await?, 1);
     assert_eq!(count(Store::attrs.has_any_key(&["b", "c"])).await?, 2);
@@ -115,22 +119,25 @@ async fn key_tests_and_edits() -> Result<()> {
             Store::attrs,
             Store::attrs.merge(Hstore::new().with("z", "9")),
         )
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await?;
     assert_eq!(n, 1);
-    let a = Store::filter(Store::name.eq("a")).sole(&db).await?;
+    let a = Store::filter(Store::name.eq("a")).sole().on(&db).await?;
     assert_eq!(a.attrs.unwrap().get("z"), Some("9"));
     Store::filter(Store::name.eq("ab"))
         .change()
         .set(Store::attrs, Store::attrs.without_key("b"))
-        .update_all(&db)
+        .update_all()
+        .on(&db)
         .await?;
-    let ab = Store::filter(Store::name.eq("ab")).sole(&db).await?;
+    let ab = Store::filter(Store::name.eq("ab")).sole().on(&db).await?;
     assert!(!ab.attrs.unwrap().contains_key("b"));
-    raw::execute("DROP TABLE d969_stores").run(&db).await?;
+    raw::execute("DROP TABLE d969_stores").run().on(&db).await?;
     // Leave the shared database as found: the schema-dump tests expect no extensions.
     raw::execute("DROP EXTENSION IF EXISTS hstore")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     Ok(())
 }

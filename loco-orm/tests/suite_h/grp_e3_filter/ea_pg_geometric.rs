@@ -60,14 +60,16 @@ async fn setup(
     let db = Db::connect(&url).await.unwrap();
     for t in tables {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
     let _ = raw::execute(&format!(
         "DELETE FROM schema_migrations WHERE version = '{version}'"
     ))
-    .run(&db)
+    .run()
+    .on(&db)
     .await;
     Migrator::new(&db, Migrations::new().add(version, "step", Step(f)))
         .up()
@@ -79,7 +81,8 @@ async fn setup(
 async fn drop_tables(db: &Db, tables: &[&str]) {
     for t in tables {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -102,7 +105,8 @@ async fn text_of(db: &Db, table: &str, column: &str, id: i64) -> String {
     raw::query::<(String,)>(&format!(
         "SELECT {column}::text FROM {table} WHERE id = {id}"
     ))
-    .one(db)
+    .one()
+    .on(db)
     .await
     .unwrap()
     .0
@@ -126,14 +130,15 @@ async fn point_columns_defaults_dump() {
         assert!(!col.array);
     }
     // test_default / test_legacy_default: the column default and a new row.
-    let row = Pt::new().create(&db).await.unwrap();
-    let row = Pt::find(row.id, &db).await.unwrap();
+    let row = Pt::new().create().on(&db).await.unwrap();
+    let row = Pt::find(row.id).on(&db).await.unwrap();
     assert_eq!(row.y, Some(Point::new(12.2, 13.3)));
     assert_eq!(row.z, Some(Point::new(14.4, 15.5)));
     assert_eq!(row.x, None);
     let legacy =
         raw::query::<(String, String)>("SELECT legacy_y::text, legacy_z::text FROM ea_points")
-            .one(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap();
     assert_eq!(legacy, ("(12.2,13.3)".to_owned(), "(14.4,15.5)".to_owned()));
@@ -160,12 +165,13 @@ async fn hash_assignment() {
     let p = Pt::new()
         .set(Pt::x, Point { x: 1.0, y: 2.0 })
         .set(Pt::y, Point::from((3.0, 4.0)))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(p.x, Some(Point::new(1.0, 2.0)));
     assert_eq!(p.y, Some(Point::new(3.0, 4.0)));
-    let again = Pt::find(p.id, &db).await.unwrap();
+    let again = Pt::find(p.id).on(&db).await.unwrap();
     assert_eq!((again.x, again.y), (p.x, p.y));
 }
 
@@ -177,26 +183,28 @@ async fn point_values() {
     // test_roundtrip (and legacy): `[10, 25.2]` is a point, then replaced and reloaded.
     let made = Pt::new()
         .set(Pt::x, Point::from([10.0, 25.2]))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let rec = Pt::query().sole(&db).await.unwrap();
+    let rec = Pt::query().sole().on(&db).await.unwrap();
     assert_eq!(rec.x, Some(Point::new(10.0, 25.2)));
     let rec = rec
         .change()
         .set(Pt::x, Point::new(1.1, 2.2))
-        .update(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
-    let rec = Pt::find(rec.id, &db).await.unwrap();
+    let rec = Pt::find(rec.id).on(&db).await.unwrap();
     assert_eq!(rec.x, Some(Point::new(1.1, 2.2)));
     // test_mutation (and legacy): change one coordinate of the loaded point, save, reload;
     // nothing is left changed.
     let mut moved = Point::new(10.0, 20.0);
-    let p = Pt::new().set(Pt::x, moved).create(&db).await.unwrap();
+    let p = Pt::new().set(Pt::x, moved).create().on(&db).await.unwrap();
     moved.y = 25.0;
-    let p = p.change().set(Pt::x, moved).update(&db).await.unwrap();
-    let p = Pt::find(p.id, &db).await.unwrap();
+    let p = p.change().set(Pt::x, moved).update().on(&db).await.unwrap();
+    let p = Pt::find(p.id).on(&db).await.unwrap();
     assert_eq!(p.x, Some(Point::new(10.0, 25.0)));
     assert!(!p.clone().change().has_changes_to_save());
     // test_array_assignment, test_string_assignment, test_empty_string_assignment.
@@ -207,7 +215,8 @@ async fn point_values() {
     raw::execute(
         "ALTER TABLE ea_points DROP COLUMN array_of_points, ADD COLUMN array_of_points point[]",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let want = vec![
@@ -217,11 +226,12 @@ async fn point_values() {
     ];
     let a = Pt::new()
         .set(Pt::array_of_points, want.clone())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(a.array_of_points.as_ref(), Some(&want));
-    let a = Pt::find(a.id, &db).await.unwrap();
+    let a = Pt::find(a.id).on(&db).await.unwrap();
     assert_eq!(a.array_of_points, Some(want));
     let _ = made;
     drop_tables(&db, &["ea_points"]).await;
@@ -263,7 +273,8 @@ async fn geometric_types_text_and_dump() {
                 .unwrap(),
         )
         .set(Geo::a_circle, "<(5.3, 10.4), 2>".parse::<Circle>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let id = *g.id.get();
@@ -287,7 +298,7 @@ async fn geometric_types_text_and_dump() {
         text_of(&db, "ea_geometrics", "a_circle", id).await,
         "<(5.3,10.4),2>"
     );
-    let h = Geo::find(g.id, &db).await.unwrap();
+    let h = Geo::find(g.id).on(&db).await.unwrap();
     assert_eq!(h.a_box.unwrap().upper_right, Point::new(5.5, 7.0));
     // test_alternative_format.
     let g = Geo::new()
@@ -307,7 +318,8 @@ async fn geometric_types_text_and_dump() {
             "2.0, 3, 5.5, 7.0, 8.5, 11.0".parse::<Polygon>().unwrap(),
         )
         .set(Geo::a_circle, "((5.3, 10.4), 2)".parse::<Circle>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let id = *g.id.get();
@@ -333,7 +345,8 @@ async fn geometric_types_text_and_dump() {
     );
     // test_geometric_function: `[ ]` is an open path, `( )` a closed one.
     raw::execute("DELETE FROM ea_geometrics")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     Geo::new()
@@ -343,7 +356,8 @@ async fn geometric_types_text_and_dump() {
                 .parse::<Path>()
                 .unwrap(),
         )
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     Geo::new()
@@ -353,16 +367,19 @@ async fn geometric_types_text_and_dump() {
                 .parse::<Path>()
                 .unwrap(),
         )
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let open = raw::query::<(bool,)>("SELECT isopen(a_path) FROM ea_geometrics ORDER BY id")
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(open, vec![(true,), (false,)]);
     let closed = raw::query::<(bool,)>("SELECT isclosed(a_path) FROM ea_geometrics ORDER BY id")
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(closed, vec![(false,), (true,)]);
@@ -399,7 +416,8 @@ async fn line_type() {
     // test_geometric_line_type.
     let g = Ln::new()
         .set(Ln::a_line, "{2.0, 3, 5.5}".parse::<Line>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -409,7 +427,8 @@ async fn line_type() {
     // test_alternative_format_line_type: two points.
     let g = Ln::new()
         .set(Ln::a_line, "(2.0, 3), (4.0, 6.0)".parse::<Line>().unwrap())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(

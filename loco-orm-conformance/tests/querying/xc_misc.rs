@@ -27,7 +27,7 @@ fn check_holds(key: &str, held: bool) {
 async fn relation__where__test_where_with_table_name_and_empty_hash() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let n = Post::filter(Cond::<Post>::any_of([])).count(&tx).await;
+    let n = Post::filter(Cond::<Post>::any_of([])).count().on(&tx).await;
     check("L385", &n);
 }
 
@@ -36,7 +36,7 @@ async fn relation__where__test_where_with_table_name_and_empty_hash() {
 async fn relation__where__test_where_with_empty_hash_and_no_foreign_key() {
     let cx = Cx::new(&["edges"]).await;
     let tx = cx.tx().await;
-    let n = Edge::filter(Cond::<Edge>::any_of([])).count(&tx).await;
+    let n = Edge::filter(Cond::<Edge>::any_of([])).count().on(&tx).await;
     check("L393", &n);
 }
 
@@ -45,7 +45,7 @@ async fn relation__where__test_where_with_empty_hash_and_no_foreign_key() {
 async fn calculations__test_from_option_with_table_different_than_class() {
     let cx = Cx::new(&["accounts", "companies"]).await;
     let tx = cx.tx().await;
-    let n = Company::query().from_raw("accounts").count(&tx).await;
+    let n = Company::query().from_raw("accounts").count().on(&tx).await;
     check("L896", &n);
     let _ = Account::query();
 }
@@ -57,7 +57,7 @@ async fn associations__has_many_associations__test_find_should_append_to_associa
     use loco_orm_conformance::ar::assoc::xc::XcFirm;
     let cx = Cx::new(&["companies", "accounts"]).await;
     let tx = cx.tx().await;
-    let firm = XcFirm::query().find(1, &tx).await.unwrap();
+    let firm = XcFirm::query().find(1).on(&tx).await.unwrap();
     let values = firm
         .related(XcFirm::clients_sorted_desc)
         .order(loco_orm::sql::raw_expr::<i64>("companies.id"))
@@ -82,14 +82,15 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
     ])
     .await;
     let tx = cx.tx().await;
-    let david = XcAuthor::query().find(1, &tx).await.unwrap();
+    let david = XcAuthor::query().find(1).on(&tx).await.unwrap();
     let last = david
         .related(XcAuthor::posts_with_comments_sorted_by_comment_id)
         .filter(raw::condition("comments.id > 0"))
         .reorder(loco_orm::sql::raw_expr::<i64>(
             "posts.legacy_comments_count DESC, posts.tags_count DESC",
         ))
-        .last(&tx)
+        .last()
+        .on(&tx)
         .await;
     let last = last.unwrap_or_else(|e| panic!("reordered last: {e}"));
     check_holds("L57", last.is_some());
@@ -111,7 +112,8 @@ async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
             .order(RComment::id.asc())
     };
     let want: Vec<RComment> = relation()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
@@ -120,7 +122,8 @@ async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
     for key in ["L257", "L258", "L259"] {
         let derived = RComment::query()
             .from_query(relation())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
         let key = format!("{key}#0");

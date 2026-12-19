@@ -37,17 +37,19 @@ async fn associations__has_one_associations__test_with_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `account_with_select` reads `id, firm_id`: a model of those two columns.
-    let firm = SelFirm::find(1, &tx).await.unwrap();
+    let firm = SelFirm::find(1).on(&tx).await.unwrap();
     let account = firm
         .related(SelFirm::account_with_select)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L70", &attributes(&account));
     let loaded = SelFirm::query()
         .includes(SelFirm::account_with_select)
-        .find(1, &tx)
+        .find(1)
+        .on(&tx)
         .await
         .unwrap();
     check("L71", &attributes(loaded.account_with_select().unwrap()));
@@ -59,24 +61,28 @@ async fn associations__has_one_associations__test_nullification_on_destroyed_ass
     let tx = cx.tx().await;
     let developer = Developer::new()
         .set(Developer::name, "Someone")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let ship = Ship::new()
         .set(Ship::name, "Planet Caravan")
         .set(Ship::developer_id, developer.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    ship.clone().destroy(&tx).await.unwrap();
+    ship.clone().destroy().on(&tx).await.unwrap();
     let ship_left = Ship::query()
         .filter(Ship::id.eq(ship.id))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     let developer_left = Developer::query()
         .filter(Developer::id.eq(developer.id))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_not_predicate x, :persisted?` records the bool asserted.
@@ -91,13 +97,15 @@ async fn associations__has_one_associations__test_save_still_works_after_accessi
     // `jp.dummy_account.nil?` on a new record reads nothing; the save is the block.
     let saved = G2Firm::new()
         .set(G2Firm::name, "Jaded Pixel")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `jp.save!` answers true: the row is there.
     let present = G2Firm::query()
         .filter(G2Firm::id.eq(saved.id))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await
         .unwrap();
     check("L530", &present);
@@ -109,23 +117,27 @@ async fn associations__has_one_associations__test_create_association_with_bang_f
     let tx = cx.tx().await;
     let firm = G2Firm::new()
         .set(G2Firm::name, "GlobalMegaCorp")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let failed = firm
         .assoc(G2Firm::account)
-        .create(Account::new(), &tx)
+        .create(Account::new())
+        .on(&tx)
         .await;
     check_err("L395", &failed);
     // The unsaved record Rails keeps in the association is not held here: the account is
     // created with its limit, then read back through the firm.
     firm.assoc(G2Firm::account)
-        .create(Account::new().set(Account::credit_limit, 5), &tx)
+        .create(Account::new().set(Account::credit_limit, 5))
+        .on(&tx)
         .await
         .unwrap();
     let account = firm
         .related(G2Firm::account)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -137,17 +149,19 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::find(loco_orm_conformance::fixtures::pirates::BLACKBEARD, &tx)
+    let pirate = Pirate::find(loco_orm_conformance::fixtures::pirates::BLACKBEARD)
+        .on(&tx)
         .await
         .unwrap();
     let orig = pirate
         .related(Pirate::ship)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L590", &orig);
-    let created = pirate.assoc(Pirate::ship).create(Ship::new(), &tx).await;
+    let created = pirate.assoc(Pirate::ship).create(Ship::new()).on(&tx).await;
     // `assert_predicate new_ship, :invalid?`: the create failed validation.
     check(
         "L595",
@@ -156,7 +170,7 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
             .err()
             .is_some_and(|e| matches!(e, loco_orm::Error::Validation(_))),
     );
-    let reloaded = Ship::find(orig.id, &tx).await.unwrap();
+    let reloaded = Ship::find(orig.id).on(&tx).await.unwrap();
     check("L596", &reloaded.pirate_id);
 }
 
@@ -168,43 +182,48 @@ async fn associations__has_one_associations__test_has_one_double_belongs_to_dest
     async fn destroyed(tx: &Transaction<'_>, room: &Room, a: &User, b: &User) -> [bool; 3] {
         let room = Room::query()
             .filter(Room::id.eq(room.id))
-            .exists(tx)
+            .exists()
+            .on(tx)
             .await
             .unwrap();
         let a = User::query()
             .filter(User::id.eq(a.id))
-            .exists(tx)
+            .exists()
+            .on(tx)
             .await
             .unwrap();
         let b = User::query()
             .filter(User::id.eq(b.id))
-            .exists(tx)
+            .exists()
+            .on(tx)
             .await
             .unwrap();
         [!room, !a, !b]
     }
-    let landlord = User::new().create(&tx).await.unwrap();
-    let tenant = User::new().create(&tx).await.unwrap();
+    let landlord = User::new().create().on(&tx).await.unwrap();
+    let tenant = User::new().create().on(&tx).await.unwrap();
     let room = Room::new()
         .set(Room::landlord_id, landlord.id)
         .set(Room::tenant_id, tenant.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    landlord.clone().destroy(&tx).await.unwrap();
+    landlord.clone().destroy().on(&tx).await.unwrap();
     let [r, l, t] = destroyed(&tx, &room, &landlord, &tenant).await;
     check("L866", &r);
     check("L867", &l);
     check("L868", &t);
-    let landlord = User::new().create(&tx).await.unwrap();
-    let tenant = User::new().create(&tx).await.unwrap();
+    let landlord = User::new().create().on(&tx).await.unwrap();
+    let tenant = User::new().create().on(&tx).await.unwrap();
     let room = Room::new()
         .set(Room::landlord_id, landlord.id)
         .set(Room::tenant_id, tenant.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    tenant.clone().destroy(&tx).await.unwrap();
+    tenant.clone().destroy().on(&tx).await.unwrap();
     let [r, t, l] = destroyed(&tx, &room, &tenant, &landlord).await;
     check("L876", &r);
     check("L877", &t);
@@ -219,20 +238,21 @@ async fn associations__has_one_associations__test_nullify_on_polymorphic_associa
     use loco_orm_conformance::ar::assoc::n1::Department;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let department = Department::new().create(&tx).await.unwrap();
-    let designer = AhNullDesigner::new().create(&tx).await.unwrap();
+    let department = Department::new().create().on(&tx).await.unwrap();
+    let designer = AhNullDesigner::new().create().on(&tx).await.unwrap();
     // `department.chefs.create!(employable: designer)`.
     let chef = AhNullChef::new()
         .set(AhNullChef::employable, designer.id)
         .set(AhNullChef::department_id, department.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L141", &chef.ser()["attributes"]["employable_id"]);
     check("L142", &chef.ser()["attributes"]["employable_type"]);
     // `designer.destroy!`: `dependent: :nullify` clears the chef's pair.
-    designer.destroy(&tx).await.unwrap();
-    let chef = chef.reload(&tx).await.unwrap();
+    designer.destroy().on(&tx).await.unwrap();
+    let chef = chef.reload().on(&tx).await.unwrap();
     check("L147", &chef.ser()["attributes"]["employable_id"]);
     check("L148", &chef.ser()["attributes"]["employable_type"]);
 }
@@ -243,15 +263,16 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
     use loco_orm_conformance::ar::assoc::ah::{AhStaleChild, AhStaleOwner};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let owner = AhStaleOwner::new().create(&tx).await.unwrap();
-    let child = AhStaleChild::new().create(&tx).await.unwrap();
+    let owner = AhStaleOwner::new().create().on(&tx).await.unwrap();
+    let child = AhStaleChild::new().create().on(&tx).await.unwrap();
     // `owner.stale_type_child = child`.
     owner
         .assoc(AhStaleOwner::stale_type_child)
-        .set(&child, &tx)
+        .set(&child)
+        .on(&tx)
         .await
         .unwrap();
-    let stored = child.reload(&tx).await.unwrap();
+    let stored = child.reload().on(&tx).await.unwrap();
     check(
         "L157",
         &stored.ser()["attributes"]["poly_human_without_inverse_id"],
@@ -263,10 +284,11 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
     // `owner.stale_type_child = nil`.
     owner
         .assoc(AhStaleOwner::stale_type_child)
-        .clear(&tx)
+        .clear()
+        .on(&tx)
         .await
         .unwrap();
-    let cleared = child.reload(&tx).await.unwrap();
+    let cleared = child.reload().on(&tx).await.unwrap();
     check(
         "L163",
         &cleared.ser()["attributes"]["poly_human_without_inverse_id"],
@@ -286,20 +308,23 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
     let post = hc::ImagePost::new()
         .set(hc::ImagePost::title, "foo")
         .set(hc::ImagePost::body, "bar")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let image = hc::Image::new().create(&tx).await.unwrap();
+    let image = hc::Image::new().create().on(&tx).await.unwrap();
     post.assoc(hc::ImagePost::main_image)
-        .set(&image, &tx)
+        .set(&image)
+        .on(&tx)
         .await
         .unwrap();
-    let post = hc::ImagePost::find(post.id, &tx).await.unwrap();
+    let post = hc::ImagePost::find(post.id).on(&tx).await.unwrap();
     check(
         "L793",
         &post
             .related(hc::ImagePost::main_image)
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(crate::common::model_of),
@@ -307,7 +332,8 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
     let image = hc::Image::query()
         .includes(hc::Image::imageable)
         .filter(hc::Image::id.eq(image.id))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -326,11 +352,13 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
     let tx = cx.tx().await;
     let car = CbCar::new()
         .set(CbCar::name, "honda")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     car.assoc(CbCar::bulb)
-        .create(CbBulb::new().set(CbBulb::name, "defaulty"), &tx)
+        .create(CbBulb::new().set(CbBulb::name, "defaulty"))
+        .on(&tx)
         .await
         .unwrap();
     let seen = BULB_CAR_ID.lock().unwrap().take();
@@ -344,17 +372,20 @@ async fn associations__has_one_associations__test_association_enum_works_properl
     let tx = cx.tx().await;
     let author = SpecialAuthor::new()
         .set(SpecialAuthor::name, "Test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = SpecialBook::new()
         .set(SpecialBook::status, BookStatus::Published)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     author
         .assoc(SpecialAuthor::book)
-        .set_over(None, &book, &tx)
+        .set_over(None, &book)
+        .on(&tx)
         .await
         .unwrap();
     check("L904", &book.status);
@@ -363,7 +394,8 @@ async fn associations__has_one_associations__test_association_enum_works_properl
     let published = SpecialAuthor::query()
         .joins(SpecialAuthor::book)
         .filter(SpecialBook::status.eq(BookStatus::Published))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L905", &["refute_equal"], published != 0);
@@ -388,13 +420,19 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     let tx = cx.tx().await;
     // `company = companies(:first_firm)`, `account = Account.find(1)`, `company.account` (loaded);
     // `company.account = account` over the held target sends nothing (L721).
-    let company = AwFirm::find(1, &tx).await.unwrap();
-    let account = AwAccount::find(1, &tx).await.unwrap();
-    let held = company.related(AwFirm::account).take(&tx).await.unwrap();
+    let company = AwFirm::find(1).on(&tx).await.unwrap();
+    let account = AwAccount::find(1).on(&tx).await.unwrap();
+    let held = company
+        .related(AwFirm::account)
+        .take()
+        .on(&tx)
+        .await
+        .unwrap();
     let ((), sql) = capture(async {
         company
             .assoc(AwFirm::account)
-            .set_over(held.as_ref(), &account, &tx)
+            .set_over(held.as_ref(), &account)
+            .on(&tx)
             .await
             .unwrap();
     })
@@ -408,12 +446,14 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     let ((), sql) = capture(async {
         company
             .assoc(AwFirm::account)
-            .clear_over(held.as_ref(), &tx)
+            .clear_over(held.as_ref())
+            .on(&tx)
             .await
             .unwrap();
         company
             .assoc(AwFirm::account)
-            .clear_over(None, &tx)
+            .clear_over(None)
+            .on(&tx)
             .await
             .unwrap();
     })
@@ -421,11 +461,12 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     check_sql_tail("L724", &sql);
     // `account = Account.find(2)`; `company.account = account` with no target held: the
     // `UPDATE` of the account inside its transaction, `assert_queries_count(3)` (L726).
-    let account = AwAccount::find(2, &tx).await.unwrap();
+    let account = AwAccount::find(2).on(&tx).await.unwrap();
     let (_, sql) = capture(async {
         company
             .assoc(AwFirm::account)
-            .set_over(None, &account, &tx)
+            .set_over(None, &account)
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -450,28 +491,32 @@ async fn associations__has_one_associations__test_has_one_assignment_triggers_sa
             Pirate::catchphrase,
             "Don' botharrr talkin' like one, savvy?",
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let old = pirate
         .assoc(Pirate::ship)
-        .create(Ship::new().set(Ship::name, "old name"), &tx)
+        .create(Ship::new().set(Ship::name, "old name"))
+        .on(&tx)
         .await
         .unwrap();
     let new_ship = Ship::new()
         .set(Ship::name, "new name")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `pirate.ship = new_ship` with the old ship held: the old one is nullified, the new one saved.
     let (stored, sql) = capture(async {
         pirate
             .assoc(Pirate::ship)
-            .set_over(Some(&old), &new_ship, &tx)
+            .set_over(Some(&old), &new_ship)
+            .on(&tx)
             .await
             .unwrap()
     })
     .await;
     check_sql_tail("L752", &sql);
-    check("L757", &Ship::find(stored.id, &tx).await.unwrap().name);
+    check("L757", &Ship::find(stored.id).on(&tx).await.unwrap().name);
 }

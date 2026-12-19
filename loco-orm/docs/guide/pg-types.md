@@ -97,23 +97,23 @@ let mug = Tagged::new()
     .set(Tagged::name, "mug")
     .set(Tagged::tags, ["kitchen", "gift"])
     .set(Tagged::scores, [4, 5])
-    .create(db)
+    .create().on(db)
     .await?;
 // Every one of these tags.
 let gifts = Tagged::filter(Tagged::tags.contains(["gift", "kitchen"]))
-    .all(db)
+    .all().on(db)
     .await?;
 // At least one of these tags.
 let either = Tagged::filter(Tagged::tags.overlaps(["garden", "gift"]))
-    .count(db)
+    .count().on(db)
     .await?;
 // One value among the elements.
-let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
+let fives = Tagged::filter(Tagged::scores.any(5)).count().on(db).await?;
 // The whole array is one value: it is compared and replaced as such.
-let mug = mug.change().set(Tagged::scores, vec![5, 5, 5]).update(db).await?;
-let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count(db).await?;
+let mug = mug.change().set(Tagged::scores, vec![5, 5, 5]).update().on(db).await?;
+let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count().on(db).await?;
 # assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
-# mug.destroy(db).await?;
+# mug.destroy().on(db).await?;
 # Ok(()) }
 ```
 
@@ -161,7 +161,7 @@ let fair = Product::filter(
     Product::metadata.contains(Json(json!({"organic": true, "tags": ["fair"]}))),
 )
 .select(Product::name)
-.all(db)
+.all().on(db)
 .await?;
 # let _ = fair;
 # Ok(()) }
@@ -199,8 +199,8 @@ s.create_table("things", |t| {
     t.bit("flags", 8).default_sql("B'00000011'");   // t.bit_varying("v", 4); t.bit_unsized("b")
 });
 
-Thing::new().set(Thing::label, Citext::new("Cased Text")).create(db).await?;
-Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all(db).await?; // matches; no lower()
+Thing::new().set(Thing::label, Citext::new("Cased Text")).create().on(db).await?;
+Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all().on(db).await?; // matches; no lower()
 BitString::parse("0101");                                  // None unless every char is 0 or 1
 # Ok(()) }
 ```
@@ -310,15 +310,15 @@ pub struct Booking {
 }
 
 # async fn run(db: Db, d1: Date, d2: Date, d: Date, addr: IpAddr) -> Result<()> {
-Booking::new().set(Booking::stay, PgRange::from(d1..d2)).set(Booking::expires, Infinitable::Infinity).create(&db).await?;
-Booking::query().filter(Booking::stay.contains_value(d)).all(&db).await?;   // stay @> $1
-Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all(&db).await?; // <<=
-Booking::query().filter(Booking::tags.has_key("color")).all(&db).await?;    // tags ? $1
+Booking::new().set(Booking::stay, PgRange::from(d1..d2)).set(Booking::expires, Infinitable::Infinity).create().on(&db).await?;
+Booking::query().filter(Booking::stay.contains_value(d)).all().on(&db).await?;   // stay @> $1
+Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all().on(&db).await?; // <<=
+Booking::query().filter(Booking::tags.has_key("color")).all().on(&db).await?;    // tags ? $1
 # let db = &db;
-Booking::new().set(Booking::stay, PgRange::from(d1..d2)).set(Booking::expires, Infinitable::Infinity).create(db).await?;
-Booking::query().filter(Booking::stay.contains_value(d)).all(db).await?;   // stay @> $1
-Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all(db).await?; // <<=
-Booking::query().filter(Booking::tags.has_key("color")).all(db).await?;    // tags ? $1
+Booking::new().set(Booking::stay, PgRange::from(d1..d2)).set(Booking::expires, Infinitable::Infinity).create().on(db).await?;
+Booking::query().filter(Booking::stay.contains_value(d)).all().on(db).await?;   // stay @> $1
+Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all().on(db).await?; // <<=
+Booking::query().filter(Booking::tags.has_key("color")).all().on(db).await?;    // tags ? $1
 # Ok(()) }
 ```
 
@@ -350,8 +350,8 @@ same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spe
 // Event.where("properties->>'plan' = ?", "pro").count
 use loco_orm::sql::json_text;
 
-let pro: i64 = Event::filter(json_text(Event::properties, "plan").eq("pro")).count(db).await?;
-let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).count(db).await?;
+let pro: i64 = Event::filter(json_text(Event::properties, "plan").eq("pro")).count().on(db).await?;
+let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).count().on(db).await?;
 # Ok(()) }
 ```
 
@@ -379,8 +379,8 @@ pub struct Span {
     pub len: Option<PgInterval>,           // interval
 }
 # async fn run(db: &Db) -> Result<()> {
-Span::new().set(Span::len, PgInterval::new(14, 3, 5_500_000)).create(db).await?;
-Span::query().filter(Span::len.gt(PgInterval::days(1))).all(db).await?;
+Span::new().set(Span::len, PgInterval::new(14, 3, 5_500_000)).create().on(db).await?;
+Span::query().filter(Span::len.gt(PgInterval::days(1))).all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -423,7 +423,7 @@ column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_valu
 # pub struct Thing { pub id: Id<Thing>, pub name: String, pub day: Option<Infinitable<Date>> }
 # async fn run(db: &Db) -> Result<()> {
 Thing::query().filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity));
-Thing::query().filter(Thing::name.eq("a")).change().set(Thing::day, Infinitable::Infinity).update_all(db).await?;
+Thing::query().filter(Thing::name.eq("a")).change().set(Thing::day, Infinitable::Infinity).update_all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -445,7 +445,7 @@ Dates before the common era are written the way PostgreSQL wants them: chrono ye
 # async fn run(db: &Db) -> Result<()> {
 # let t: &mut loco_orm::migrate::TableBuilder = any();
 t.money("cost").default(Money("9.99".parse().unwrap())).null();
-let total: Option<Money> = Price::query().sum(Price::cost, db).await?;
+let total: Option<Money> = Price::query().sum(Price::cost).on(db).await?;
 # Ok(()) }
 ```
 
@@ -489,10 +489,10 @@ list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `
 # #[model(table_name = "qc_stores")]
 # pub struct Store { pub id: Id<Store>, pub name: String, pub attrs: Option<Hstore> }
 # async fn run(db: &Db) -> Result<()> {
-Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(db).await?;
+Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all().on(db).await?;
 Store::filter(Store::name.eq("a")).change()
     .set(Store::attrs, Store::attrs.merge(Hstore::new().with("z", "9")))
-    .update_all(db).await?;
+    .update_all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -595,14 +595,14 @@ reject invalid text on write, so there `value` is only `None` for a document tha
 # #[model(table_name = "g183_items")]
 # pub struct Item { pub id: Id<Item>, pub payload: Option<LenientJson<serde_json::Value>> }
 # async fn run(db: &Db, id: Id<Item>) -> Result<()> {
-let item = Item::find(id, db).await?;
+let item = Item::find(id).on(db).await?;
 if let Some(p) = &item.payload {
     // p.raw == "---", p.value == None  when the column holds invalid JSON
 # let _ = (&p.raw, &p.value);
 }
 item.change()
     .set(Item::payload, LenientJson::new(serde_json::json!("fixed")))
-    .update(db)
+    .update().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -625,7 +625,7 @@ use loco_orm::pg::{Ltree, LtreeOps};
 
 // s.enable_extension("ltree"); t.ltree("path").null();
 let path = |t: &str| Ltree::parse(t).unwrap();
-Tree::new().set(Tree::path, path("1.2.3.4")).create(db).await?;
+Tree::new().set(Tree::path, path("1.2.3.4")).create().on(db).await?;
 
 Tree::query().filter(Tree::path.descendant_of(path("1.2"))); // path <@ '1.2'
 Tree::query().filter(Tree::path.ancestor_of(path("1.2.3.4"))); // path @> '1.2.3.4'
@@ -661,7 +661,7 @@ numbers each `?` as `$1`, `$2`, and `??` is a literal `?`.
 column with `t.tsvector("text_vector")` and the field as `Option<Tsvector>`:
 
 ```text
-Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
+Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create().on(&db).await?;
 // reads back as Tsvector("'text' 'vector'"); positions and weights (`'cat':3A,5`) are kept and
 // the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
 ```
@@ -693,7 +693,7 @@ Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here 
 #     pub objects: Option<Vec<Json<serde_json::Value>>>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-Event::new().set(Event::objects, Some(vec![Json(json!({"foo": "bar"}))])).create(db).await?;
+Event::new().set(Event::objects, Some(vec![Json(json!({"foo": "bar"}))])).create().on(db).await?;
 # Ok(()) }
 ```
 
@@ -933,7 +933,7 @@ selects a bare multirange column still fails, so use the typed form. PostgreSQL 
 # let a: PgMultirange<i32> = any();
 # let b: PgMultirange<i32> = any();
 let hours: PgMultirange<i32> = [1..3, 2..5, 10..12].into_iter().collect();   // reads back 1..5, 10..12
-Shift::new().set(Shift::name, "a").set(Shift::hours, hours).create(db).await?;
+Shift::new().set(Shift::name, "a").set(Shift::hours, hours).create().on(db).await?;
 Shift::query().filter(Shift::hours.contains_value(11));
 Shift::query().filter(Shift::hours.overlaps(other)).filter(Shift::hours.is_empty().not());
 Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shift::hours.range_count()));
@@ -972,7 +972,7 @@ an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong va
 # let d: Timestamp = any();
 # let start: Timestamp = any();
 # let end: Timestamp = any();
-Span::new().set(Span::tzs, vec![PgRange::from(a..b), PgRange::from(c..d)]).create(db).await?;
+Span::new().set(Span::tzs, vec![PgRange::from(a..b), PgRange::from(c..d)]).create().on(db).await?;
 Span::query().filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)]));
 Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 # Ok(()) }
@@ -996,7 +996,7 @@ let hits: Vec<(Id<Article>, f64)> = Article::query()
     .select((Article::id, doc.clone().rank(query.clone())))                         // ts_rank
     .order(doc.rank(query).desc())
     .order(Article::id)
-    .all(&db).await?;
+    .all().on(&db).await?;
 ```
 
 Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_to_tsquery`. On a document:
@@ -1030,7 +1030,7 @@ let rows: Vec<(String, Decimal, Decimal)> = Payment::query()
     .join_on::<FxRate, _, _>(FxRate::currency.eq(Payment::currency) & FxRate::as_of.eq(day))
     .select((Payment::reference, round(usd.clone(), 2),
              round_mode(usd, 2, RoundMode::HalfEven)))
-    .all(db).await?;
+    .all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1183,7 +1183,7 @@ pub struct Hole {
     pub ints: Vec<Option<i32>>,
 }
 # async fn run(db: Db) -> Result<()> {
-Hole::new().set(Hole::ints, vec![Some(1), None, Some(3)]).create(&db).await?;
+Hole::new().set(Hole::ints, vec![Some(1), None, Some(3)]).create().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -1203,7 +1203,7 @@ pub struct Grid {
     pub cells: Vec<Vec<i32>>,
 }
 # async fn run(db: Db) -> Result<()> {
-Grid::new().set(Grid::cells, vec![vec![1, 2], vec![3, 4]]).create(&db).await?;
+Grid::new().set(Grid::cells, vec![vec![1, 2], vec![3, 4]]).create().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -1223,7 +1223,7 @@ pub enum Mood { Happy, Sad }
 #[model(table_name = "people")]
 pub struct Person { pub id: Id<Person>, pub mood: Mood, pub past: Vec<Mood> }
 # async fn run(db: Db) -> Result<()> {
-Person::filter(Person::mood.eq(Mood::Sad)).all(&db).await?;
+Person::filter(Person::mood.eq(Mood::Sad)).all().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -1383,9 +1383,9 @@ what that app needed, in the order a Rails developer asks for it.
 | `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `t.create_join_table` in the migration | associations §2.6 |
 | `default_scope { where(deleted_at: nil) }` | `#[soft_delete] deleted_at: Option<Timestamp>`; `with_deleted()`, `only_deleted()`, `restore` | §115 |
 | `where("lower(title) like ?", ..)` | `Issue::title.ilike("%login%")`, `lower(col).contains(..)` | §3.1 |
-| `.page(2).per(20)` (kaminari) | `.order(..).paginate(2, 20, db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
-| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all(db)`; the default also stamps `updated_at` | basics §5.3 |
-| `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update(db)` | associations §2.7 |
+| `.page(2).per(20)` (kaminari) | `.order(..).paginate(2, 20).on(db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
+| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all().on(db)`; the default also stamps `updated_at` | basics §5.3 |
+| `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update().on(db)` | associations §2.7 |
 | `rename_column`, `change_column` | `s.rename_column(..)`, `s.change_table(.., \|t\| t.change(..).from(..))`, `t.change_default(col, from, to)` | migrations §3.7 |
 
 State transitions are plain methods on the model (fat model, thin controller). The table of allowed moves
@@ -1423,7 +1423,7 @@ impl Ticket {
             return Err(Error::Validation(errors));
         }
         let closed_at = (to == Stage::Closed).then(|| db.now());
-        self.change().set(Ticket::stage, to).set(Ticket::closed_at, closed_at).update(db).await
+        self.change().set(Ticket::stage, to).set(Ticket::closed_at, closed_at).update().on(db).await
     }
 }
 ```
@@ -1449,7 +1449,7 @@ let mut tags = x.tags.clone();
 tags.push("three".to_string());
 let change = x.change().set(Post::tags, tags);
 assert!(change.has_changes_to_save());
-let x = change.update(&db).await?;
+let x = change.update().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -1468,7 +1468,7 @@ let x = change.update(&db).await?;
 use loco_orm::pg::Tsvector;
 
 // A `tsvector` column is a typed field; migration spelling is `t.tsvector("body_tsv")`.
-Doc::new().set(Doc::body_tsv, Tsvector::new("'a':1A,3 'b':2")).create(db).await?;
+Doc::new().set(Doc::body_tsv, Tsvector::new("'a':1A,3 'b':2")).create().on(db).await?;
 # Ok(()) }
 ```
 

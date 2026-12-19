@@ -47,17 +47,26 @@ fn capture(db: &Db) -> Arc<Mutex<Vec<String>>> {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
-    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
     let mut first = None;
     for (title, published) in [("One", true), ("Two", false), ("Three", true)] {
         let book = Book::new()
             .set(Book::author_id, ann.id)
             .set(Book::title, title)
             .set(Book::published, published)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
         first.get_or_insert(book);
     }
@@ -65,14 +74,16 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Book::author_id, bob.id)
         .set(Book::title, "Four")
         .set(Book::published, false)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let first = first.unwrap();
     for pinned in [true, false, true] {
         Note::new()
             .set(Note::book_id, first.id)
             .set(Note::pinned, pinned)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
 
@@ -82,7 +93,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .order(Author::id)
         .with_count(Author::books)
         .with_count_as::<Published, _, _>(Author::books.filter(Book::published.eq(true)))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let sql = std::mem::take(&mut *seen.lock().unwrap());
     assert_eq!(
@@ -104,7 +116,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .order(Author::id)
         .with_count_as::<Published, _, _>(Author::books.filter(Book::published.eq(true)))
         .with_count(Author::books)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(swapped[0].books_count(), 3);
     assert_eq!(swapped[0].count_as::<Published, _, _>(), 2);
@@ -123,7 +136,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 .with_count(Book::notes)
                 .with_count_as::<Pinned, _, _>(Book::notes.filter(Note::pinned.eq(true))),
         )
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let books = authors[0].books();
     assert_eq!(books[0].notes_count(), 3);
@@ -168,7 +182,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["ct_notes", "ct_books", "ct_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

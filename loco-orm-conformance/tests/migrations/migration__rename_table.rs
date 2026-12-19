@@ -39,7 +39,8 @@ async fn migration__rename_table__test_rename_table_does_not_rename_custom_named
 /// `connection.select_value(sql)` for a text column.
 async fn select_value(m: &Mig, sql: &str) -> Option<String> {
     loco_orm::raw::query::<(String,)>(sql)
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select_value: {e}"))
         .map(|r| r.0)

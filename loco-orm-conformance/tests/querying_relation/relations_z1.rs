@@ -68,7 +68,8 @@ async fn relations__test_associated_reports_deprecated_associations_2() {
         .joins(Post::author_favorites)
         .filter(Comment::id.is_not_null())
         .filter(AuthorFavorite::id.is_not_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2849", &reported(&drain(&uses), "Post", "tires"));
@@ -77,7 +78,8 @@ async fn relations__test_associated_reports_deprecated_associations_2() {
         .joins(Post::author_favorites)
         .filter(Comment::id.is_not_null())
         .filter(AuthorFavorite::id.is_not_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = drain(&uses);
@@ -105,7 +107,8 @@ async fn relations__test_eager_load_reports_deprecated_associations_2() {
         .left_joins(Post::comments)
         .left_joins(Post::author)
         .left_joins(Author::author_favorites)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2779", &reported(&drain(&uses), "Post", "tires"));
@@ -113,7 +116,8 @@ async fn relations__test_eager_load_reports_deprecated_associations_2() {
         .left_joins(Post::deprecated_comments)
         .left_joins(Post::author)
         .left_joins(Author::deprecated_author_favorites)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = drain(&uses);
@@ -135,14 +139,16 @@ async fn relations__test_includes_reports_deprecated_associations_2() {
     Post::query()
         .includes(Post::comments)
         .includes(Post::author.includes(Author::author_favorites))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2765", &reported(&drain(&uses), "Post", "tires"));
     Post::query()
         .includes(Post::deprecated_comments)
         .includes(Post::author.includes(Author::deprecated_author_favorites))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = drain(&uses);
@@ -165,7 +171,8 @@ async fn relations__test_joins_reports_deprecated_associations_2() {
         .joins(Post::comments)
         .joins(Post::author)
         .joins(Author::author_favorites)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2807", &reported(&drain(&uses), "Post", "tires"));
@@ -173,7 +180,8 @@ async fn relations__test_joins_reports_deprecated_associations_2() {
         .joins(Post::deprecated_comments)
         .joins(Post::author)
         .joins(Author::deprecated_author_favorites)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = drain(&uses);
@@ -196,7 +204,8 @@ async fn relations__test_left_joins_reports_deprecated_associations_2() {
         .left_joins(Post::comments)
         .left_joins(Post::author)
         .left_joins(Author::author_favorites)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2835", &reported(&drain(&uses), "Post", "tires"));
@@ -204,7 +213,8 @@ async fn relations__test_left_joins_reports_deprecated_associations_2() {
         .left_joins(Post::deprecated_comments)
         .left_joins(Post::author)
         .left_joins(Author::deprecated_author_favorites)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = drain(&uses);
@@ -227,7 +237,8 @@ async fn relations__test_left_outer_joins_reports_deprecated_associations_2() {
         .left_joins(Post::comments)
         .left_joins(Post::author)
         .left_joins(Author::author_favorites)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2821", &reported(&drain(&uses), "Post", "tires"));
@@ -235,7 +246,8 @@ async fn relations__test_left_outer_joins_reports_deprecated_associations_2() {
         .left_joins(Post::deprecated_comments)
         .left_joins(Post::author)
         .left_joins(Author::deprecated_author_favorites)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = drain(&uses);
@@ -259,7 +271,8 @@ async fn relations__test_missing_reports_deprecated_associations_2() {
         .left_joins(Post::author_favorites)
         .filter(Comment::id.is_null())
         .filter(AuthorFavorite::id.is_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2865", &reported(&drain(&uses), "Post", "tires"));
@@ -268,7 +281,8 @@ async fn relations__test_missing_reports_deprecated_associations_2() {
         .left_joins(Post::author_favorites)
         .filter(Comment::id.is_null())
         .filter(AuthorFavorite::id.is_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = drain(&uses);
@@ -295,14 +309,16 @@ async fn relations__test_preload_reports_deprecated_associations_2() {
     Post::query()
         .includes(Post::comments)
         .includes(Post::author.includes(Author::author_favorites))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2793", &reported(&drain(&uses), "Post", "tires"));
     Post::query()
         .includes(Post::deprecated_comments)
         .includes(Post::author.includes(Author::deprecated_author_favorites))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let seen = drain(&uses);
@@ -324,14 +340,16 @@ async fn relations__test_associated_reports_deprecated_associations() {
     Car::query()
         .joins(Car::tires)
         .filter(Tire::id.is_not_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2735", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .joins(Car::deprecated_tires)
         .filter(Tire::id.is_not_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -345,11 +363,17 @@ async fn relations__test_eager_load_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().left_joins(Car::tires).all(&tx).await.unwrap();
+    Car::query()
+        .left_joins(Car::tires)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L2675", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .left_joins(Car::deprecated_tires)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -363,11 +387,17 @@ async fn relations__test_extract_associated_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().includes(Car::tires).all(&tx).await.unwrap();
+    Car::query()
+        .includes(Car::tires)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L2695", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .includes(Car::deprecated_tires)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -381,11 +411,17 @@ async fn relations__test_includes_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().includes(Car::tires).all(&tx).await.unwrap();
+    Car::query()
+        .includes(Car::tires)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L2665", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .includes(Car::deprecated_tires)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -399,11 +435,12 @@ async fn relations__test_joins_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().joins(Car::tires).all(&tx).await.unwrap();
+    Car::query().joins(Car::tires).all().on(&tx).await.unwrap();
     check("L2705", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .joins(Car::deprecated_tires)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -417,11 +454,17 @@ async fn relations__test_left_joins_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().left_joins(Car::tires).all(&tx).await.unwrap();
+    Car::query()
+        .left_joins(Car::tires)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L2725", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .left_joins(Car::deprecated_tires)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -435,11 +478,17 @@ async fn relations__test_left_outer_joins_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().left_joins(Car::tires).all(&tx).await.unwrap();
+    Car::query()
+        .left_joins(Car::tires)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L2715", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .left_joins(Car::deprecated_tires)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -456,14 +505,16 @@ async fn relations__test_missing_reports_deprecated_associations() {
     Car::query()
         .left_joins(Car::tires)
         .filter(Tire::id.is_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L2745", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .left_joins(Car::deprecated_tires)
         .filter(Tire::id.is_null())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -477,11 +528,17 @@ async fn relations__test_preload_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().includes(Car::tires).all(&tx).await.unwrap();
+    Car::query()
+        .includes(Car::tires)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L2685", &reported(&drain(&uses), "Car", "tires"));
     Car::query()
         .includes(Car::deprecated_tires)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check(

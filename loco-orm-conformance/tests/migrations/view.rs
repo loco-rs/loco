@@ -55,7 +55,8 @@ const PRINTED_BOOKS: &str = "CREATE VIEW printed_books AS \
 
 async fn view(db: &loco_orm::Transaction<'_>, sql: &str) {
     raw::execute(sql)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("CREATE VIEW: {e}"));
 }
@@ -75,7 +76,8 @@ async fn view__test_reading() {
     let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     view(&tx, EBOOKS).await;
-    let books = Ebook::all(&tx)
+    let books = Ebook::all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("Ebook.all: {e}"));
     check("L35", &books.iter().map(|b| b.id).collect::<Vec<_>>());
@@ -91,7 +93,8 @@ async fn view__test_attributes() {
     let tx = cx.tx().await;
     view(&tx, EBOOKS).await;
     let first = Ebook::query()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .required()
         .unwrap_or_else(|e| panic!("Ebook.first: {e}"));
@@ -111,7 +114,8 @@ async fn view__test_reading_2() {
     view(&tx, PAPERBACKS).await;
     let names = Paperback::query()
         .select(Paperback::name)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("Paperback.all: {e}"));
     check("L119", &names);
@@ -124,7 +128,8 @@ async fn view__test_attributes_2() {
     view(&tx, PAPERBACKS).await;
     // `take`: `first` on a model without a key adds no order.
     let taken = Paperback::query()
-        .take(&tx)
+        .take()
+        .on(&tx)
         .await
         .required()
         .unwrap_or_else(|e| panic!("Paperback.take: {e}"));
@@ -150,7 +155,8 @@ async fn view__test_insert_record_populates_primary_key() {
         .set(PrintedBook::name, "Rails in Action")
         .set(PrintedBook::status, 0)
         .set(PrintedBook::format, "paperback")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("PrintedBook.create!: {e}"));
     check("L195", &book.id);
@@ -166,17 +172,19 @@ async fn view__test_update_record_to_fail_view_conditions() {
     let tx = cx.tx().await;
     view(&tx, PRINTED_BOOKS).await;
     let book = PrintedBook::query()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .required()
         .unwrap_or_else(|e| panic!("PrintedBook.first: {e}"));
     let book = book
         .change()
         .set(PrintedBook::format, "ebook")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("save!: {e}"));
-    check_err("L204", &book.reload(&tx).await);
+    check_err("L204", &book.reload().on(&tx).await);
 }
 
 // ---- reflection rows (D120): `db.schema()` over a view ---------------------------------

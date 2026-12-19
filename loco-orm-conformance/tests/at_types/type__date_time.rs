@@ -11,10 +11,12 @@ async fn type__date_time__test_datetime_seconds_precision_applied_to_timestamp()
     // microseconds, and the record `create!` answers must agree with the reloaded one.
     let p = Task::new()
         .set(Task::starting, chrono::Utc::now().naive_utc())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let reloaded = Task::find(p.id, &tx)
+    let reloaded = Task::find(p.id)
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     let (Some(created), Some(stored)) = (p.starting, reloaded.starting) else {

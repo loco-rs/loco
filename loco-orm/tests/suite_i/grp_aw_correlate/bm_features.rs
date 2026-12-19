@@ -162,21 +162,21 @@ fn model_settings_are_consts() {
 
 async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let log = record(db);
 
     // A record: "<name>/<id>-<timestamp>", the timestamp the largest updated column in UTC.
-    let note = Note::new().set(Note::title, "a").create(db).await?;
+    let note = Note::new().set(Note::title, "a").create().on(db).await?;
     let stamp = note.updated_at.format("%Y%m%d%H%M%S%6f").to_string();
     assert_eq!(note.cache_key(), format!("notes/{}-{stamp}", note.id.get()));
     assert_eq!(note.cache_version(), None);
     assert_eq!(note.cache_key_with_version(), note.cache_key());
-    let again = Note::find(note.id, db).await?;
+    let again = Note::find(note.id).on(db).await?;
     assert_eq!(again.cache_key(), note.cache_key());
 
     // `cache_versioning`: the key is stable, the version carries the timestamp.
-    let versioned = VersionedNote::find(Id::new(*note.id.get()), db).await?;
+    let versioned = VersionedNote::find(Id::new(*note.id.get())).on(db).await?;
     let seconds = note.updated_at.format("%Y%m%d%H%M%S").to_string();
     assert_eq!(
         versioned.cache_key(),
@@ -194,26 +194,28 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     let pair = Pair::new()
         .set(Pair::updated_at, early)
         .set(Pair::updated_on, late)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         pair.cache_key(),
         format!("pairs/{}-20260102040405000000", pair.id.get())
     );
-    let blank = Pair::new().create(db).await?;
+    let blank = Pair::new().create().on(db).await?;
     let blank = blank
         .change()
         .set(Pair::updated_at, None::<NaiveDateTime>)
         .set(Pair::updated_on, None::<NaiveDateTime>)
         .no_touch()
-        .update(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(blank.cache_key(), format!("pairs/{}", blank.id.get()));
 
     // A collection: one statement, "<name>/query-<md5>-<size>-<timestamp>".
-    Note::new().set(Note::title, "b").create(db).await?;
+    Note::new().set(Note::title, "b").create().on(db).await?;
     take(&log);
-    let key = Note::query().cache_key(db).await?;
+    let key = Note::query().cache_key().on(db).await?;
     let sent = take(&log);
     assert_eq!(sent.len(), 1);
     assert!(
@@ -234,29 +236,36 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     let windowed = Note::query()
         .order(Note::id.desc())
         .limit(1)
-        .cache_key(db)
+        .cache_key()
+        .on(db)
         .await?;
     assert!(take(&log)[0].contains("subquery_for_cache_key"));
     assert!(windowed.contains("-1-"), "{windowed}");
     let empty = Note::query()
         .filter(Note::title.eq("none"))
-        .cache_key(db)
+        .cache_key()
+        .on(db)
         .await?;
     assert!(empty.ends_with("-0"), "{empty}");
 
     // `collection_cache_versioning`: a stable key and no statement; the version is the size and time.
     take(&log);
-    let stable = VersionedNote::query().cache_key(db).await?;
+    let stable = VersionedNote::query().cache_key().on(db).await?;
     assert!(take(&log).is_empty());
     assert!(!stable.contains("-2"), "{stable}");
-    let version = VersionedNote::query().cache_version(db).await?.unwrap();
+    let version = VersionedNote::query()
+        .cache_version()
+        .on(db)
+        .await?
+        .unwrap();
     assert!(version.starts_with("2-"), "{version}");
-    assert_eq!(Note::query().cache_version(db).await?, None);
+    assert_eq!(Note::query().cache_version().on(db).await?, None);
 
     // A loaded query answers from its rows.
     let loaded = Note::query()
         .filter(Note::title.ne("zzz"))
-        .load_keyed(db)
+        .load_keyed()
+        .on(db)
         .await?;
     take(&log);
     let loaded_key = loaded.cache_key();
@@ -265,20 +274,22 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         loaded_key,
         Note::query()
             .filter(Note::title.ne("zzz"))
-            .cache_key(db)
+            .cache_key()
+            .on(db)
             .await?
     );
 
     // `to_param`.
     let firm = Firm::new()
         .set(Firm::name, "Flamboyant Software")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         firm.to_param(),
         format!("{}-flamboyant-software", firm.id.get())
     );
-    let nameless = Firm::new().create(db).await?;
+    let nameless = Firm::new().create().on(db).await?;
     assert_eq!(nameless.to_param(), nameless.id.get().to_string());
     assert_eq!(Client::query().build(Client::new()).to_param(), None);
     assert_eq!(
@@ -312,7 +323,8 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
             User::recovery_password_digest,
             User::recovery_password_digest.digest("123abc").unwrap(),
         )
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     assert!(User::password_digest
         .authenticate(&user, "abc123")
@@ -322,27 +334,30 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         .authenticate_by(
             User::token.eq(user.token.clone()),
             password(User::password_digest, "abc123"),
-            db,
         )
+        .on(db)
         .await?;
     assert_eq!(found.map(|u| u.id), Some(user.id));
     let both =
         password(User::password_digest, "abc123").and(User::recovery_password_digest, "123abc");
     assert!(User::query()
-        .authenticate_by(User::token.eq(user.token.clone()), both, db)
+        .authenticate_by(User::token.eq(user.token.clone()), both)
+        .on(db)
         .await?
         .is_some());
     let wrong =
         password(User::password_digest, "abc123").and(User::recovery_password_digest, "nope");
     assert!(User::query()
-        .authenticate_by(User::token.eq(user.token.clone()), wrong, db)
+        .authenticate_by(User::token.eq(user.token.clone()), wrong)
+        .on(db)
         .await?
         .is_none());
     // The first password wrong, the second right: still no match (every password is checked).
     let first_wrong =
         password(User::password_digest, "nope").and(User::recovery_password_digest, "123abc");
     assert!(User::query()
-        .authenticate_by(User::token.eq(user.token.clone()), first_wrong, db)
+        .authenticate_by(User::token.eq(user.token.clone()), first_wrong)
+        .on(db)
         .await?
         .is_none());
     // Equal work (the time of `authenticate_by` must not tell a missing record from a found one):
@@ -362,16 +377,16 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         .authenticate_by(
             User::token.eq(user.token.clone()),
             password(User::password_digest, None::<&str>),
-            db,
         )
+        .on(db)
         .await?;
     assert!(none.is_none() && take(&log).is_empty());
     let blank = User::query()
         .authenticate_by(
             User::token.eq(user.token.clone()),
             password(User::password_digest, ""),
-            db,
         )
+        .on(db)
         .await?;
     assert!(blank.is_none() && take(&log).is_empty());
     Ok(())
@@ -393,7 +408,8 @@ async fn postgres() -> Result<()> {
     guide_cache_keys_page(&db, &POSTGRES_DDL).await?;
     for table in ["bm_notes", "bm_pairs", "bm_firms", "bm_orders", "bm_users"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

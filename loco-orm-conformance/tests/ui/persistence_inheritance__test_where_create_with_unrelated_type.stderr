@@ -1,7 +1,7 @@
 error[E0277]: column `loco_orm::col::Col<Company, __names::type_, 0, 1>` is `WhichCompany` and NOT NULL; it cannot take `WhichAccount`
   --> tests/ui/persistence_inheritance__test_where_create_with_unrelated_type.rs:28:24
    |
-28 |     Company::new().set(Company::type_, WhichAccount::Account).create(db).await
+28 |     Company::new().set(Company::type_, WhichAccount::Account).create().on(db).await
    |                    --- ^^^^^^^^^^^^^^ expected a `WhichCompany` value
    |                    |
    |                    required by a bound introduced by this call

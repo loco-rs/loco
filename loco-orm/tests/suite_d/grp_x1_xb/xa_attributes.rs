@@ -45,7 +45,8 @@ pub struct Item {
 
 async fn setup(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS xa_items")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let id = if db.dialect() == Dialect::Postgres {
@@ -56,7 +57,8 @@ async fn setup(db: &Db) {
     raw::execute(&format!(
         "CREATE TABLE xa_items ({id}, name varchar(40) NOT NULL, price bigint NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
 }
@@ -68,7 +70,8 @@ async fn normalized_assignment_equal_to_the_stored_value_is_not_a_change() {
         let item = Item::new()
             .set(Item::name, "  Anvil  ")
             .set(Item::price, Attr::<Cents>::cast(100).unwrap().unwrap())
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(item.name, "Anvil");
@@ -77,7 +80,7 @@ async fn normalized_assignment_equal_to_the_stored_value_is_not_a_change() {
         assert!(!same.will_save_change_to(Item::name));
         let other = item.change().set(Item::name, " Anvil  Pro ");
         assert!(other.will_save_change_to(Item::name));
-        let saved = other.update_saved(&db).await.unwrap();
+        let saved = other.update_saved().on(&db).await.unwrap();
         assert_eq!(
             saved.saved_change_to(Item::name),
             Some((Some("Anvil".to_owned()), Some("Anvil Pro".to_owned())))
@@ -92,13 +95,15 @@ async fn a_not_null_attribute_column_takes_an_attr_value() {
         let item = Item::new()
             .set(Item::name, "a")
             .set(Item::price, Attr::<Cents>::cast("1.50").unwrap().unwrap())
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let moved = item
             .change()
             .set(Item::price, Attr::<Cents>::cast(7).unwrap().unwrap())
-            .update(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!((item.price.0, moved.price.0), (150, 7));

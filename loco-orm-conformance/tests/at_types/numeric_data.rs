@@ -41,14 +41,16 @@ async fn numeric_data__test_big_decimal_conditions() {
             Decimal::from(6_000_000_000_i64),
         )
         .set(NumericData::my_house_population, Decimal::from(3))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // `assert m.save` records `true`: the row is stored with the values it was given.
     check(
         "L14",
         &(NumericData::filter(NumericData::id.eq(saved.id))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap()
             == 1
@@ -57,7 +59,8 @@ async fn numeric_data__test_big_decimal_conditions() {
     // `where("bank_balance > ?", 2000.0).count`: a raw fragment in Rails, a typed
     // comparison here, so only the value is compared.
     let n = NumericData::filter(NumericData::bank_balance.gt(Decimal::from(2000)))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await;
     check("L15", &n);
 }
@@ -74,14 +77,16 @@ async fn numeric_data__test_numeric_fields() {
         )
         .set(NumericData::world_population, Decimal::from(1_i64 << 62))
         .set(NumericData::my_house_population, Decimal::from(3))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     // `assert m.save` records `true`: the row is stored with the values it was given.
     check(
         "L25",
         &(NumericData::filter(NumericData::id.eq(saved.id))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap()
             == 1
@@ -90,8 +95,8 @@ async fn numeric_data__test_numeric_fields() {
     let m1 = NumericData::find_by(
         NumericData::bank_balance.eq(Decimal::new(158_643, 2))
             & NumericData::big_bank_balance.eq(Decimal::new(100_023_400_056_795, 2)),
-        &tx,
     )
+    .on(&tx)
     .await
     .unwrap_or_else(|e| panic!("find_by: {e}"))
     .unwrap_or_else(|| panic!("no row"));
@@ -131,13 +136,15 @@ async fn numeric_data__test_numeric_fields_with_scale() {
         .set(NumericData::big_bank_balance, big)
         .set(NumericData::world_population, Decimal::from(1_i64 << 62))
         .set(NumericData::my_house_population, Decimal::from(3))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check(
         "L52",
         &(NumericData::filter(NumericData::id.eq(saved.id))
-            .count(&tx)
+            .count()
+            .on(&tx)
             .await
             .unwrap()
             == 1),
@@ -146,8 +153,8 @@ async fn numeric_data__test_numeric_fields_with_scale() {
     // the same casts apply to the conditions.
     let m1 = NumericData::find_by(
         NumericData::bank_balance.eq(bank) & NumericData::big_bank_balance.eq(big),
-        &tx,
     )
+    .on(&tx)
     .await
     .unwrap_or_else(|e| panic!("find_by: {e}"))
     .unwrap_or_else(|| panic!("no row"));
@@ -201,13 +208,13 @@ async fn numeric_data__test_numeric_fields_with_nan() {
         "L81",
         &m.attribute(NumericNan::big_bank_balance).unwrap().is_nan(),
     );
-    let saved = m.create(&tx).await;
+    let saved = m.create().on(&tx).await;
     check("L82", &saved.is_ok());
     let m1 = NumericNan::find_by(
         NumericNan::bank_balance.eq(PgNumeric::NaN)
             & NumericNan::big_bank_balance.eq(PgNumeric::NaN),
-        &tx,
     )
+    .on(&tx)
     .await
     .unwrap_or_else(|e| panic!("find_by: {e}"))
     .expect("the row");

@@ -49,19 +49,22 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxe_kids", "fxe_parents", "fxe_stamped", "fxe_plain"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxe_parents (id {pk}, name text NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxe_kids (id {pk}, parent_id {big} REFERENCES fxe_parents(id) \
          DEFERRABLE INITIALLY IMMEDIATE, name text NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     for t in ["fxe_stamped", "fxe_plain"] {
         raw::execute(&format!(
@@ -69,7 +72,8 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
              created_at {ts} NOT NULL DEFAULT '2000-01-01 00:00:00', \
              updated_at {ts} NOT NULL DEFAULT '2000-01-01 00:00:00')"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     }
     Ok(())
@@ -86,7 +90,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .unwrap();
     {
         let tx = db.begin().await?;
-        let err = dangling.load(&tx).await.unwrap_err();
+        let err = dangling.load().on(&tx).await.unwrap_err();
         assert!(
             matches!(&err, Error::Configuration(m) if m.starts_with("Foreign key violations found in your fixture data")),
             "a dangling key is Rails' fixture foreign key error, got {err:?}"
@@ -102,8 +106,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
             .table::<Parent>("ruby:\n  id: 207281424\n  name: Ruby\n")
             .unwrap();
         let tx = db.begin().await?;
-        fx.load(&tx).await?;
-        assert_eq!(Kid::count(&tx).await?, 1);
+        fx.load().on(&tx).await?;
+        assert_eq!(Kid::count().on(&tx).await?, 1);
     }
     // And a consistent set loads and sticks.
     let ok = Fixtures::new()
@@ -111,8 +115,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .unwrap()
         .table::<Kid>("tim:\n  parent_id: 7\n  name: Tim\n")
         .unwrap();
-    assert_eq!(ok.load(db).await?, 2);
-    assert_eq!(Kid::count(db).await?, 1);
+    assert_eq!(ok.load().on(db).await?, 2);
+    assert_eq!(Kid::count().on(db).await?, 1);
 
     // record_timestamps = false: the timestamp columns stay NULL; the default fills them.
     let at = "2023-11-14T22:13:20Z".parse::<Timestamp>().unwrap();
@@ -122,9 +126,9 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .unwrap()
         .table::<Plain>("b:\n  name: B\n")
         .unwrap();
-    fx.load(db).await?;
-    let a: Stamped = fx.get("a", db).await?;
-    let b: Plain = fx.get("b", db).await?;
+    fx.load().on(db).await?;
+    let a: Stamped = fx.get("a").on(db).await?;
+    let b: Plain = fx.get("b").on(db).await?;
     assert_eq!(a.created_at, at);
     assert_eq!(a.updated_at, at);
     let default = "2000-01-01T00:00:00Z".parse::<Timestamp>().unwrap();
@@ -148,7 +152,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .is_err());
 
     for t in ["fxe_kids", "fxe_parents", "fxe_stamped", "fxe_plain"] {
-        raw::execute(&format!("DROP TABLE {t}")).run(db).await?;
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run()
+            .on(db)
+            .await?;
     }
     Ok(())
 }

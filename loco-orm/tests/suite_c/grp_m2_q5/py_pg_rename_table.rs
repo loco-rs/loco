@@ -12,7 +12,8 @@ use loco_orm::raw;
 async fn clean(db: &Db) {
     for t in ["before_rename", "after_rename"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -22,7 +23,8 @@ async fn migrate(db: &Db, version: i64, f: F) {
     raw::execute(&format!(
         "DELETE FROM schema_migrations WHERE version = '{version}'"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await
     .ok();
     Migrator::new(db, Migrations::new().add(version, "m", f))
@@ -36,7 +38,8 @@ async fn relations(db: &Db, name: &str) -> i64 {
         "SELECT count(*) FROM pg_class WHERE relname = '{name}' AND relkind IN ('i', 'S') \
          AND relnamespace = current_schema()::regnamespace"
     ))
-    .one(db)
+    .one()
+    .on(db)
     .await
     .unwrap()
     .0
@@ -49,17 +52,20 @@ async fn rename_table_renames_pk_objects_on_postgres() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     // An install left in `public` is not on this test's search_path: start from none, so the
     // extension is created in the test schema.
     raw::execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\"")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 
@@ -82,7 +88,8 @@ async fn rename_table_renames_pk_objects_on_postgres() {
     assert_eq!(relations(&db, "before_rename_pkey").await, 0);
     // The renamed sequence still feeds the key.
     raw::execute("INSERT INTO after_rename DEFAULT VALUES")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 
@@ -106,7 +113,8 @@ async fn rename_table_renames_pk_objects_on_postgres() {
         raw::execute(&format!(
             "CREATE TABLE before_rename (id uuid PRIMARY KEY DEFAULT {default})"
         ))
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         migrate(
@@ -122,7 +130,8 @@ async fn rename_table_renames_pk_objects_on_postgres() {
     // A table with no primary key renames without error.
     clean(&db).await;
     raw::execute("CREATE TABLE before_rename (a int)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     migrate(

@@ -45,7 +45,7 @@ impl Drop for PgDb {
                     let admin = Db::connect(&admin_uri).await.expect("admin connection");
                     let sql = format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
                     loco_rs::orm::raw::execute(&sql)
-                        .run(&admin)
+                        .run().on(&admin)
                         .await
                         .expect("drop the test database");
                     admin.close().await;

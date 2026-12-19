@@ -17,7 +17,8 @@ async fn relation__select__test_merging_select_from_different_model() {
         let ((id, title), body) = posts
             .clone()
             .merge_select(comments.clone().select(Comment::body))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .unwrap();
@@ -105,7 +106,8 @@ async fn relation__select__test_select_with_hash_argument() {
             upper(Post::title).as_(HySel::title),
             Post::title.as_(HySel::post_title),
         ))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     let row = row.unwrap();
     check("L30", &row.as_ref().map(|r| r.0.clone()));
@@ -124,7 +126,8 @@ async fn relation__select__test_select_with_reserved_words_aliases() {
             upper(Post::title).as_(HyReserved::from_),
             Post::title.as_(HyReserved::group_),
         ))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     let row = row.unwrap();
     check("L37", &row.as_ref().map(|r| r.0.clone()));
@@ -143,7 +146,8 @@ async fn relation__select__test_select_with_one_level_hash_argument() {
             Post::title.as_(HySel::post_title),
             upper(Post::title).as_(HySel::title),
         ))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     let row = row.unwrap();
     check("L44", &row.as_ref().map(|r| r.1.clone()));
@@ -164,7 +168,8 @@ async fn relation__select__test_select_with_hash_argument_with_few_tables() {
             Post::title.as_(HyFew::post_title),
             Comment::body.as_(HyFew::comment_body),
         ))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     let row = row.unwrap();
     check("L113", &row.as_ref().map(|r| r.1.clone()));
@@ -195,7 +200,8 @@ async fn relation__select__test_select_with_hash_and_table_alias() {
             Comment::body.as_(HyTwo::comment_body),
             CommentsWithExtend::col(Comment::body).as_(HyTwo::comment_body_2),
         ))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     let row = row.unwrap();
     check("L90", &row.as_ref().map(|r| r.1.clone()));
@@ -214,7 +220,8 @@ async fn relation__select__test_type_casted_extra_select_with_eager_loading() {
         .eager_load(Post::comments)
         .order(Post::id.asc())
         .limit(1)
-        .all_with(loco_orm::sql::cast::<f64, _>(Post::id) * 1.1_f64, &tx)
+        .all_with(loco_orm::sql::cast::<f64, _>(Post::id) * 1.1_f64)
+        .on(&tx)
         .await
         .unwrap();
     let foo = rows.first().map(|(_, foo)| *foo);

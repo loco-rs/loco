@@ -38,37 +38,45 @@ where
         Job::new()
             .set(Job::owner, owner)
             .set(Job::state, "new")
-            .create(ex)
+            .create()
+            .on(ex)
             .await?;
     }
     let mine = || Job::filter(Job::owner.eq(owner)).order(Job::id);
     // lock.lock / for_share, plain and with skip_locked / nowait (nothing contends). SQLite
     // has no row locks and renders none (SPEC 4.9), so the same reads answer the same rows there.
-    assert_eq!(mine().lock().all(ex).await?.len(), 4);
-    assert_eq!(mine().for_share().all(ex).await?.len(), 4);
-    assert_eq!(mine().lock().skip_locked().all(ex).await?.len(), 4);
-    assert_eq!(mine().lock().nowait().all(ex).await?.len(), 4);
-    assert_eq!(mine().for_share().skip_locked().all(ex).await?.len(), 4);
-    assert_eq!(mine().for_share().nowait().all(ex).await?.len(), 4);
-    let first = mine().limit(1).lock().skip_locked().one(ex).await?;
+    assert_eq!(mine().lock().all().on(ex).await?.len(), 4);
+    assert_eq!(mine().for_share().all().on(ex).await?.len(), 4);
+    assert_eq!(mine().lock().skip_locked().all().on(ex).await?.len(), 4);
+    assert_eq!(mine().lock().nowait().all().on(ex).await?.len(), 4);
+    assert_eq!(
+        mine().for_share().skip_locked().all().on(ex).await?.len(),
+        4
+    );
+    assert_eq!(mine().for_share().nowait().all().on(ex).await?.len(), 4);
+    let first = mine().limit(1).lock().skip_locked().one().on(ex).await?;
     assert_eq!(first.state, "new");
-    assert!(mine().lock().first(ex).await?.is_some());
+    assert!(mine().lock().first().on(ex).await?.is_some());
     // lock.optimistic: the loser of a race on the same row is Stale, update and delete alike
-    let one = mine().first(ex).await?.expect("a row");
-    let other = Job::find(one.id, ex).await?;
-    let one = one.change().set(Job::state, "run").update(ex).await?;
+    let one = mine().first().on(ex).await?.expect("a row");
+    let other = Job::find(one.id).on(ex).await?;
+    let one = one.change().set(Job::state, "run").update().on(ex).await?;
     assert_eq!(one.version, 1);
     let stale = other
         .clone()
         .change()
         .set(Job::state, "lost")
-        .update(ex)
+        .update()
+        .on(ex)
         .await;
     assert!(matches!(stale, Err(Error::Stale { .. })), "{stale:?}");
-    assert!(matches!(other.destroy(ex).await, Err(Error::Stale { .. })));
-    let one = one.change().set(Job::state, "done").update(ex).await?;
+    assert!(matches!(
+        other.destroy().on(ex).await,
+        Err(Error::Stale { .. })
+    ));
+    let one = one.change().set(Job::state, "done").update().on(ex).await?;
     assert_eq!(one.version, 2);
-    assert_eq!(mine().count(ex).await?, 4);
+    assert_eq!(mine().count().on(ex).await?, 4);
     Ok(())
 }
 
@@ -84,18 +92,20 @@ async fn each_db(
         .await
         .unwrap();
     for s in ddl(true) {
-        raw::execute(&s).run(&db).await.unwrap();
+        raw::execute(&s).run().on(&db).await.unwrap();
     }
     out.push(("sqlite", db));
     if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kl_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         let o = opts(
@@ -104,7 +114,7 @@ async fn each_db(
         );
         let db = Db::connect_with(o).await.unwrap();
         for s in ddl(false) {
-            raw::execute(&s).run(&db).await.unwrap();
+            raw::execute(&s).run().on(&db).await.unwrap();
         }
         out.push(("postgres", db));
     }
@@ -156,6 +166,22 @@ async fn lock_current_thread() {
     }
 }
 
+/// `f` on another session: a spawned task is outside the transaction block (D3822), so `.on(&db)`
+/// there takes a connection of its own, as a second Rails thread does.
+async fn elsewhere<T: Send + 'static>(
+    f: impl std::future::Future<Output = Result<T>> + Send + 'static,
+) -> Result<T> {
+    tokio::spawn(f).await.expect("the other session's task")
+}
+
+async fn backend(ex: &impl Executor) -> Result<i32> {
+    Ok(raw::query::<(i32,)>("SELECT pg_backend_pid()")
+        .one()
+        .on(ex)
+        .await?
+        .0)
+}
+
 /// A second session holds one row for update: `nowait` fails typed, `skip_locked` steps over the
 /// row, two claimers with `skip_locked` take different rows, and `for_share` waits on the holder.
 #[tokio::test]
@@ -168,28 +194,53 @@ async fn lock_contention_pg() {
             Job::new()
                 .set(Job::owner, d)
                 .set(Job::state, "new")
-                .create(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
         }
-        let mine = || Job::filter(Job::owner.eq(d)).order(Job::id);
-        let held = mine().first(&db).await.unwrap().unwrap();
+        let mine = move || Job::filter(Job::owner.eq(d)).order(Job::id);
+        let held = mine().first().on(&db).await.unwrap().unwrap();
         db.transaction(async |holder| -> Result<()> {
-            Job::find(held.id, holder).await?;
-            mine().limit(1).lock().one(holder).await?;
-            // another session, on the pool
-            let nw = mine().lock().nowait().all(&db).await;
+            Job::find(held.id).on(holder).await?;
+            mine().limit(1).lock().one().on(holder).await?;
+            // another session, on the pool: inside this block `.on(&db)` would join the holder
+            let me = backend(holder).await?;
+            let pool = db.clone();
+            let them = elsewhere(async move { backend(&pool).await }).await?;
+            assert_ne!(
+                me, them,
+                "the other session must not be the holder's connection"
+            );
+            let pool = db.clone();
+            let nw = elsewhere(async move { mine().lock().nowait().all().on(&pool).await }).await;
             assert!(matches!(nw, Err(Error::LockTimeout)), "{nw:?}");
-            let nw = mine().for_share().nowait().all(&db).await;
+            let pool = db.clone();
+            let nw =
+                elsewhere(async move { mine().for_share().nowait().all().on(&pool).await }).await;
             assert!(matches!(nw, Err(Error::LockTimeout)), "{nw:?}");
-            let free = mine().lock().skip_locked().all(&db).await?;
+            let pool = db.clone();
+            let free =
+                elsewhere(async move { mine().lock().skip_locked().all().on(&pool).await }).await?;
             assert_eq!(free.len(), 3);
             assert!(free.iter().all(|j| j.id != held.id));
-            // two claimers: each takes one row, never the same
-            db.transaction(async |a| -> Result<()> {
-                let x = mine().limit(1).lock().skip_locked().one(a).await?;
-                db.transaction(async |b| -> Result<()> {
-                    let y = mine().limit(1).lock().skip_locked().one(b).await?;
+            // two claimers, each its own session: each takes one row, never the same
+            let pool = db.clone();
+            elsewhere(async move {
+                let outer = pool.clone();
+                pool.transaction(async |a| -> Result<()> {
+                    let x = mine().limit(1).lock().skip_locked().one().on(a).await?;
+                    let a_session = backend(a).await?;
+                    let inner = outer.clone();
+                    let y = elsewhere(async move {
+                        inner
+                            .transaction(async |b| -> Result<Job> {
+                                assert_ne!(backend(b).await?, a_session);
+                                mine().limit(1).lock().skip_locked().one().on(b).await
+                            })
+                            .await
+                    })
+                    .await?;
                     assert_ne!(x.id, y.id);
                     assert_ne!(y.id, held.id);
                     Ok(())
@@ -202,6 +253,6 @@ async fn lock_contention_pg() {
         .await
         .unwrap();
         // released: everything is lockable again
-        assert_eq!(mine().lock().nowait().all(&db).await.unwrap().len(), 4);
+        assert_eq!(mine().lock().nowait().all().on(&db).await.unwrap().len(), 4);
     }
 }

@@ -171,14 +171,11 @@ pub fn clean_pg_dump(text: &str) -> String {
 impl Db {
     /// The database's character set (`db:charset`): PostgreSQL `SHOW server_encoding`,
     /// SQLite `PRAGMA encoding`.
-    ///
-    /// # Errors
-    /// The database's.
     pub async fn charset(&self) -> Result<String> {
         match self.dialect() {
             Dialect::Postgres => self.schema().encoding().await,
             Dialect::Sqlite => Ok(raw::query::<(String,)>("PRAGMA encoding")
-                .one(self)
+                .__in_one(self)
                 .await?
                 .0),
         }
@@ -186,9 +183,6 @@ impl Db {
 
     /// The database's collation (`db:collation`): PostgreSQL's `datcollate`; SQLite has no
     /// database-wide one and answers `None`.
-    ///
-    /// # Errors
-    /// The database's.
     pub async fn collation(&self) -> Result<Option<String>> {
         match self.dialect() {
             Dialect::Sqlite => Ok(None),
@@ -228,7 +222,7 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
                 "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL \
                  AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
             )
-            .all(&db)
+            .__in_all(&db)
             .await;
             db.close().await;
             let rows = rows.map_err(failed)?;
@@ -378,16 +372,13 @@ pub async fn load(url: &str, path: &Path) -> Result<()> {
 }
 
 /// [`load`] with `psql` flags and environment.
-///
-/// # Errors
-/// As [`load`].
 pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Result<()> {
     match crate::driver::dialect_of(url)? {
         Dialect::Sqlite => {
             let text = std::fs::read_to_string(path).map_err(|e| failure(e.to_string()))?;
             let db = Db::connect(url).await?;
             for statement in sqlite_statements(&text) {
-                if let Err(e) = raw::execute(&statement).run(&db).await {
+                if let Err(e) = raw::execute(&statement).__in_run(&db).await {
                     db.close().await;
                     return Err(e);
                 }

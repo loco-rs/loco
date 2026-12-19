@@ -85,15 +85,16 @@ fn select_list_sql() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let north = Shop::new().set(Shop::name, "North").create(db).await?;
-    let south = Shop::new().set(Shop::name, "South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create().on(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create().on(db).await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     guide_narrowed_scope(db).await?;
@@ -106,7 +107,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .filter(Item::name.eq("Mug"))
                 .select(Item::name),
         )
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(rows, vec![("South".to_owned(), "Mug".to_owned())]);
     Ok(())
@@ -114,15 +116,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `Shop.default_scope { select(:name) }`: records are not readable, the column is.
 async fn guide_narrowed_scope(db: &Db) -> Result<()> {
-    assert!(names_only(Shop::query()).all(db).await.is_err());
+    assert!(names_only(Shop::query()).all().on(db).await.is_err());
     let names = names_only(Shop::query())
         .select(Shop::id)
         .order(Shop::id.asc())
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(names.len(), 2);
-    assert_eq!(names_only(Shop::query()).count(db).await?, 2);
-    let ids = names_only(Shop::query()).reselect(Shop::id).all(db).await?;
+    assert_eq!(names_only(Shop::query()).count().on(db).await?, 2);
+    let ids = names_only(Shop::query())
+        .reselect(Shop::id)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(ids.len(), 2);
     Ok(())
 }
@@ -142,7 +149,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE mg_items", "DROP TABLE mg_shops"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

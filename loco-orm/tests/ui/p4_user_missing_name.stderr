@@ -1,5 +1,5 @@
 error[E0063]: missing field `name` in initializer of `NewUser`
  --> tests/ui/p4_user_missing_name.rs:5:26
   |
-5 |     let _ = User::create(NewUser { email: "e@x.test".into() }, db).await;
+5 |     let _ = User::create(NewUser { email: "e@x.test".into() }).on(db).await;
   |                          ^^^^^^^ missing `name`

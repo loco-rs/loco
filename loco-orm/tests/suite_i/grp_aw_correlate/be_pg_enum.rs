@@ -33,36 +33,50 @@ async fn model_over_a_pg_enum_column() {
         "CREATE TABLE bpe_enums (id bigserial PRIMARY KEY, current_mood bpe_mood, \
          good_mood bpe_mood NOT NULL DEFAULT 'happy')",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     // enum_mapping / enum_type_cast: write a variant, read it back.
     let row = BpeEnum::new()
         .set(BpeEnum::current_mood, Some(Mood::Sad))
         .set(BpeEnum::good_mood, Mood::Happy)
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(row.current_mood, Some(Mood::Sad));
-    let row = BpeEnum::find(row.id, &db).await.unwrap();
+    let row = BpeEnum::find(row.id).on(&db).await.unwrap();
     assert_eq!(row.current_mood, Some(Mood::Sad));
     // update, and assigning nil.
     let row = row
         .change()
         .set(BpeEnum::current_mood, Some(Mood::Happy))
-        .update(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
-        BpeEnum::find(row.id, &db).await.unwrap().current_mood,
+        BpeEnum::find(row.id).on(&db).await.unwrap().current_mood,
         Some(Mood::Happy)
     );
     let row = row
         .change()
         .set(BpeEnum::current_mood, None)
-        .update(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
-    assert_eq!(BpeEnum::find(row.id, &db).await.unwrap().current_mood, None);
-    raw::execute("DROP TABLE bpe_enums").run(&db).await.unwrap();
-    raw::execute("DROP TYPE bpe_mood").run(&db).await.unwrap();
+    assert_eq!(
+        BpeEnum::find(row.id).on(&db).await.unwrap().current_mood,
+        None
+    );
+    raw::execute("DROP TABLE bpe_enums")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    raw::execute("DROP TYPE bpe_mood")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }

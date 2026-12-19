@@ -22,7 +22,7 @@ async fn schema(db: &Db) -> Result<()> {
         "DROP TABLE IF EXISTS fxm_users",
         "DROP TABLE IF EXISTS fxm_dogs",
     ] {
-        raw::execute(sql).run(db).await?;
+        raw::execute(sql).run().on(db).await?;
     }
     let pk = match db.dialect() {
         loco_orm::Dialect::Sqlite => "INTEGER PRIMARY KEY",
@@ -31,12 +31,14 @@ async fn schema(db: &Db) -> Result<()> {
     raw::execute(&format!(
         "CREATE TABLE fxm_users (id {pk}, name text NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxm_dogs (id {pk}, name text NOT NULL)"
     ))
-    .run(db)
+    .run()
+    .on(db)
     .await?;
     Ok(())
 }
@@ -61,11 +63,14 @@ async fn every_check(primary: &Db, animals: &Db, separate: bool) -> Result<()> {
         loaded,
         [("primary".to_string(), 1), ("animals".to_string(), 2)]
     );
-    assert_eq!(User::query().all(primary).await?.len(), 1);
-    assert_eq!(Dog::query().all(animals).await?.len(), 2);
+    assert_eq!(User::query().all().on(primary).await?.len(), 1);
+    assert_eq!(Dog::query().all().on(animals).await?.len(), 2);
 
     // Handle/set mismatches are named, and nothing is written.
-    raw::execute("DELETE FROM fxm_users").run(primary).await?;
+    raw::execute("DELETE FROM fxm_users")
+        .run()
+        .on(primary)
+        .await?;
     let err = sets
         .load(&[("primary", primary)])
         .await
@@ -82,11 +87,14 @@ async fn every_check(primary: &Db, animals: &Db, separate: bool) -> Result<()> {
         .unwrap_err()
         .to_string();
     assert!(err.contains("extra"), "{err}");
-    assert_eq!(User::query().all(primary).await?.len(), 0);
+    assert_eq!(User::query().all().on(primary).await?.len(), 0);
 
     // One set into every shard (two handles to one PG database would collide on the keys,
     // so there it is one handle).
-    raw::execute("DELETE FROM fxm_users").run(animals).await?;
+    raw::execute("DELETE FROM fxm_users")
+        .run()
+        .on(animals)
+        .await?;
     let shared = Fixtures::new().table::<User>("a:\n  name: A\n")?;
     let handles: Vec<(&str, &Db)> = if separate {
         vec![("one", primary), ("two", animals)]
@@ -96,8 +104,8 @@ async fn every_check(primary: &Db, animals: &Db, separate: bool) -> Result<()> {
     let counts = shared.load_each(&handles).await?;
     assert_eq!(counts.len(), handles.len());
     assert!(counts.iter().all(|(_, n)| *n == 1));
-    assert_eq!(User::query().all(primary).await?.len(), 1);
-    assert_eq!(User::query().all(animals).await?.len(), 1);
+    assert_eq!(User::query().all().on(primary).await?.len(), 1);
+    assert_eq!(User::query().all().on(animals).await?.len(), 1);
     Ok(())
 }
 

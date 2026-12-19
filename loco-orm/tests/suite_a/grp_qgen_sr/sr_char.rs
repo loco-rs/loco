@@ -29,23 +29,30 @@ async fn guide_char(db: &Db) -> Result<()> {
     Part::new()
         .set(Part::code, "AB")
         .set(Part::bin, "x")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    let part = Part::find("AB", db).await?;
+    let part = Part::find("AB").on(db).await?;
     assert_eq!(part.code, "AB");
     assert_eq!(part.bin.as_deref(), Some("x"));
-    let by_filter = Part::query().filter(Part::code.eq("AB")).sole(db).await?;
+    let by_filter = Part::query()
+        .filter(Part::code.eq("AB"))
+        .sole()
+        .on(db)
+        .await?;
     assert_eq!(by_filter.code, "AB");
     assert_eq!(
         Part::query()
             .filter(Part::code.in_list(["AB", "ZZ"]))
-            .count(db)
+            .count()
+            .on(db)
             .await?,
         1
     );
     // The row holds the padded text, whatever the app sees.
     let stored: Vec<(String,)> = raw::query("SELECT code FROM src_parts WHERE length(code) = 6")
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(stored.len(), 1);
     Ok(())
@@ -53,7 +60,7 @@ async fn guide_char(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_char(db).await
 }
@@ -73,6 +80,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE src_parts").run(&db).await?;
+    raw::execute("DROP TABLE src_parts").run().on(&db).await?;
     Ok(())
 }

@@ -45,6 +45,7 @@ pub trait ChangeSet: Sized + Send + Sync {
 }
 
 /// The changeset of one stored record (`PostChangeset<OneRow>`).
+#[loco_orm_macros::terminals]
 pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     /// Skip the `#[validate]` rules for this write (`save(validate: false)`).
     #[must_use]
@@ -57,7 +58,7 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     where
         E: Executor + Suits<<Self::Model as Model>::Write>,
     {
-        async move { self.__unwrap().update(db).await }
+        async move { self.__unwrap().__in_update(db).await }
     }
 
     /// `update` from inside a callback hook (`Callbacks::after_write`), on the hook's own
@@ -67,7 +68,7 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     where
         E: Executor + Sync,
     {
-        async move { self.__unwrap().update_in_hook(db).await }
+        async move { self.__unwrap().__in_update_in_hook(db).await }
     }
 
     /// Like `update`, and the result also holds what the write changed (`saved_changes`).
@@ -75,7 +76,7 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     where
         E: Executor + Suits<<Self::Model as Model>::Write>,
     {
-        async move { self.__unwrap().update_saved(db).await }
+        async move { self.__unwrap().__in_update_saved(db).await }
     }
 
     /// Rails `update_columns` / `update_column`: write exactly the assigned columns with one
@@ -84,7 +85,7 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     where
         E: Executor + Suits<<Self::Model as Model>::Write>,
     {
-        async move { self.__unwrap().update_columns(db).await }
+        async move { self.__unwrap().__in_update_columns(db).await }
     }
 
     /// `touch` of the record: the stamps are written, this changeset's pending changes are not
@@ -93,7 +94,7 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     where
         E: Executor + Suits<<Self::Model as Model>::Write>,
     {
-        async move { self.__inner().touch_saved(db).await }
+        async move { self.__inner().__in_touch_saved(db).await }
     }
 
     /// The columns this changeset would change (`changed`).
@@ -253,6 +254,7 @@ impl<C> ChangeSetOne for C where C: ChangeSet<Rows = OneRow, Model: Keyed + Writ
 pub trait RekeyNeedsOneRow {}
 
 /// The changeset of every row a query matches (`PostChangeset<ManyRows>`).
+#[loco_orm_macros::terminals]
 pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
     /// Not available on many rows: it exists to say so.
     #[doc(hidden)]
@@ -289,7 +291,7 @@ pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
     where
         E: Executor + Suits<<Self::Model as Model>::Write>,
     {
-        async move { self.__unwrap().update_all(db).await }
+        async move { self.__unwrap().__in_update_all(db).await }
     }
 
     /// `touch_all`: the managed `updated_at` columns to `time` or the clock, in one
@@ -302,7 +304,7 @@ pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
     where
         E: Executor + Suits<<Self::Model as Model>::Write>,
     {
-        async move { self.__unwrap().touch_all(time, db).await }
+        async move { self.__unwrap().__in_touch_all(time, db).await }
     }
 
     /// `touch_all(:created_at, time:)`: the named timestamp columns too.
@@ -316,7 +318,11 @@ pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
         E: Executor + Suits<<Self::Model as Model>::Write>,
         C: StampColumns<Self::Model> + Send,
     {
-        async move { self.__unwrap().touch_all_columns(columns, time, db).await }
+        async move {
+            self.__unwrap()
+                .__in_touch_all_columns(columns, time, db)
+                .await
+        }
     }
 }
 

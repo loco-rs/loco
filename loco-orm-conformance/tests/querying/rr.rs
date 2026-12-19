@@ -53,7 +53,8 @@ async fn calculations__test_should_resolve_aliased_attributes() {
     let tx = cx.tx().await;
     // `Account.sum(:available_credit)`
     let total = AliasedAccount::query()
-        .sum(AliasedAccount::available_credit, &tx)
+        .sum(AliasedAccount::available_credit)
+        .on(&tx)
         .await;
     check("L91", &total);
 }
@@ -65,7 +66,8 @@ async fn calculations__test_count_with_aliased_attribute() {
     // `Account.count(:available_credit)`: the rows whose `credit_limit` is not NULL.
     let counted = AliasedAccount::query()
         .select(count_of(AliasedAccount::available_credit))
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await;
     check("L719", &counted);
 }
@@ -78,7 +80,8 @@ async fn calculations__test_pluck_on_aliased_attribute() {
     let first = AliasedTopic::query()
         .order(AliasedTopic::id)
         .select(AliasedTopic::heading)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1007", &first);
 }
@@ -101,7 +104,8 @@ async fn calculations__test_pluck_loaded_relation_aliased_attribute() {
     let companies = MsCompany::query()
         .order(MsCompany::id.asc())
         .limit(3)
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_queries_count(0) { companies.pluck(:new_name) }`
@@ -117,7 +121,8 @@ async fn calculations__test_pick_loaded_relation_aliased_attribute() {
     let companies = MsCompany::query()
         .order(MsCompany::id.asc())
         .limit(3)
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_no_queries { companies.pick(:new_name) }`
@@ -141,12 +146,14 @@ async fn relation__test_update_all_goes_through_normal_type_casting() {
             Coded::<RoundTrip>(RoundTripValue::cast("value from user")),
         )
         .set(UpdateAllTestModel::type_, None::<String>)
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let first = UpdateAllTestModel::query()
         .order(UpdateAllTestModel::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -162,7 +169,8 @@ async fn relations__test_find_with_readonly_option() {
     let frozen = Developer::query()
         .order(Developer::id)
         .readonly()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     for (at, developer) in frozen.iter().enumerate() {

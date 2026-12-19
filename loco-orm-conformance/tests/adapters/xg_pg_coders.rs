@@ -43,7 +43,8 @@ async fn adapters__postgresql__array__test_array_with_serialized_attributes() {
     raw::execute(
         "CREATE TABLE pg_array_tags (id bigserial PRIMARY KEY, tags character varying(255)[])",
     )
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
     SerializedPgArray::new()
@@ -51,11 +52,13 @@ async fn adapters__postgresql__array__test_array_with_serialized_attributes() {
             SerializedPgArray::tags,
             Attr(MyTags(vec!["one".to_owned(), "two".to_owned()])),
         )
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let record = SerializedPgArray::query()
-        .first(cx.db())
+        .first()
+        .on(cx.db())
         .await
         .unwrap()
         .unwrap();
@@ -72,10 +75,11 @@ async fn adapters__postgresql__array__test_array_with_serialized_attributes() {
             SerializedPgArray::tags,
             Attr(MyTags(vec!["three".to_owned(), "four".to_owned()])),
         )
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let again = SerializedPgArray::find(saved.id, cx.db()).await.unwrap();
+    let again = SerializedPgArray::find(saved.id).on(cx.db()).await.unwrap();
     check("L80", &again.tags.map(|a| a.0 .0));
 }
 
@@ -109,15 +113,17 @@ async fn adapters__postgresql__bytea__test_serialize() {
     }
     let cx = Cx::isolated(&[]).await;
     raw::execute("CREATE TABLE bytea_serialized (id bigserial PRIMARY KEY, serialized bytea)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let saved = ByteaSerialized::new()
         .set(ByteaSerialized::serialized, Attr("hello world".to_owned()))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let back = ByteaSerialized::find(saved.id, cx.db()).await.unwrap();
+    let back = ByteaSerialized::find(saved.id).on(cx.db()).await.unwrap();
     check("L127", &back.serialized.map(|a| a.0));
 }
 
@@ -132,7 +138,8 @@ async fn adapters__postgresql__array__test_not_compatible_with_serialize_array()
     raw::execute(
         "CREATE TABLE pg_array_tags (id bigserial PRIMARY KEY, tags character varying(255)[])",
     )
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
     check(

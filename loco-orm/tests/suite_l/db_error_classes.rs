@@ -27,13 +27,15 @@ async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
 async fn setup(db: &Db) {
     for t in ["dec_samples", "dec_bits"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
         raw::execute(&format!(
             "CREATE TABLE {t} (id serial PRIMARY KEY, value integer)"
         ))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     }
@@ -41,7 +43,8 @@ async fn setup(db: &Db) {
 
 async fn sum(tx: &impl Executor) -> i64 {
     raw::query::<(i64,)>("SELECT COALESCE(SUM(value), 0)::bigint FROM dec_samples")
-        .one(tx)
+        .one()
+        .on(tx)
         .await
         .unwrap()
         .0
@@ -49,7 +52,8 @@ async fn sum(tx: &impl Executor) -> i64 {
 
 async fn values(db: &Db, table: &str) -> Vec<i32> {
     raw::query::<(i32,)>(&format!("SELECT value FROM {table} ORDER BY id"))
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -66,7 +70,8 @@ async fn write_skew(db: Db, before: Arc<Barrier>, after: Arc<Barrier>, nested: b
         async |tx| {
             if nested {
                 raw::execute("INSERT INTO dec_bits (value) VALUES (0)")
-                    .run(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 tx.transaction(async |sp| {
                     skew_body(sp, &before, &after).await?;
@@ -86,7 +91,8 @@ async fn skew_body(tx: &impl Primary, before: &Barrier, after: &Barrier) -> Resu
     let total = sum(tx).await;
     raw::execute("INSERT INTO dec_samples (value) VALUES ($1)")
         .bind(total as i32)
-        .run(tx)
+        .run()
+        .on(tx)
         .await?;
     after.wait().await;
     Ok(())
@@ -121,7 +127,8 @@ async fn serialization(db: &Db, nested: bool) {
 async fn deadlock(db: &Db, nested: bool) {
     setup(db).await;
     raw::execute("INSERT INTO dec_samples (id, value) VALUES (1, 1), (2, 2)")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let barrier = Arc::new(Barrier::new(2));
@@ -131,7 +138,8 @@ async fn deadlock(db: &Db, nested: bool) {
             db.transaction(async |tx| {
                 if nested {
                     raw::execute("INSERT INTO dec_bits (value) VALUES (0)")
-                        .run(tx)
+                        .run()
+                        .on(tx)
                         .await?;
                     tx.transaction(async |sp| {
                         cross(sp, lock, then, &barrier).await?;
@@ -165,12 +173,17 @@ async fn cross(
     then: i32,
     barrier: &Barrier,
 ) -> Result<()> {
-    Sample::filter(Sample::id.eq(lock)).lock().one(tx).await?;
+    Sample::filter(Sample::id.eq(lock))
+        .lock()
+        .one()
+        .on(tx)
+        .await?;
     barrier.wait().await;
     Sample::filter(Sample::id.eq(then))
         .change()
         .set(Sample::value, 7)
-        .update_all(tx)
+        .update_all()
+        .on(tx)
         .await?;
     Ok(())
 }
@@ -185,7 +198,7 @@ async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
         let dbh = db.clone();
         let holder = tokio::task::spawn_local(async move {
             dbh.transaction(async |tx| {
-                Sample::filter(Sample::id.eq(1)).lock().one(tx).await?;
+                Sample::filter(Sample::id.eq(1)).lock().one().on(tx).await?;
                 h1.wait().await;
                 h2.wait().await;
                 Ok::<_, Error>(())
@@ -195,8 +208,8 @@ async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
         held.wait().await;
         let out: Result<()> = db
             .transaction(async |tx| {
-                raw::execute(setup_sql).run(tx).await?;
-                Sample::filter(Sample::id.eq(1)).lock().one(tx).await?;
+                raw::execute(setup_sql).run().on(tx).await?;
+                Sample::filter(Sample::id.eq(1)).lock().one().on(tx).await?;
                 Ok(())
             })
             .await;
@@ -212,7 +225,8 @@ async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
 async fn setup_table(db: &Db) {
     setup(db).await;
     raw::execute("INSERT INTO dec_samples (id, value) VALUES (1, 1)")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -250,7 +264,7 @@ async fn postgres() {
         let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
         let holder = tokio::task::spawn_local(async move {
             dbh.transaction(async |tx| {
-                Sample::filter(Sample::id.eq(1)).lock().one(tx).await?;
+                Sample::filter(Sample::id.eq(1)).lock().one().on(tx).await?;
                 h1.wait().await;
                 h2.wait().await;
                 Ok::<_, Error>(())
@@ -264,13 +278,14 @@ async fn postgres() {
                 "SELECT pg_cancel_backend(pid) FROM pg_stat_activity \
                  WHERE query LIKE '%FOR UPDATE' AND state = 'active' AND pid <> pg_backend_pid()",
             )
-            .all(&admin)
+            .all()
+            .on(&admin)
             .await
             .unwrap();
         });
         let out: Result<()> = db
             .transaction(async |tx| {
-                Sample::filter(Sample::id.eq(1)).lock().one(tx).await?;
+                Sample::filter(Sample::id.eq(1)).lock().one().on(tx).await?;
                 Ok(())
             })
             .await;
@@ -293,7 +308,8 @@ async fn postgres() {
     // the parent goes on and commits its own work.
     setup(&db).await;
     raw::execute("INSERT INTO dec_samples (value) VALUES (1)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let start_right = Arc::new(Barrier::new(2));
@@ -311,7 +327,8 @@ async fn postgres() {
                 TxOptions::new().isolation(Isolation::Serializable),
                 async |tx| {
                     raw::execute("UPDATE dec_samples SET value = 2")
-                        .run(tx)
+                        .run()
+                        .on(tx)
                         .await?;
                     s.wait().await;
                     c.wait().await;
@@ -329,24 +346,28 @@ async fn postgres() {
             TxOptions::new().isolation(Isolation::Serializable),
             async |tx| {
                 raw::execute("INSERT INTO dec_bits (value) VALUES (0)")
-                    .run(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 let inner: Result<()> = tx
                     .transaction(async |sp| {
                         raw::execute("INSERT INTO dec_samples (value) VALUES (3)")
-                            .run(sp)
+                            .run()
+                            .on(sp)
                             .await?;
                         commit_left.wait().await;
                         finish_right.wait().await;
                         raw::execute("UPDATE dec_samples SET value = 4")
-                            .run(sp)
+                            .run()
+                            .on(sp)
                             .await?;
                         Ok(())
                     })
                     .await;
                 *seen2.lock().unwrap() = Some(inner);
                 raw::execute("UPDATE dec_bits SET value = 1")
-                    .run(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 Ok::<_, Error>(())
             },
@@ -366,7 +387,8 @@ async fn postgres() {
 
     for t in ["dec_samples", "dec_bits"] {
         raw::execute(&format!("DROP TABLE {t}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -383,7 +405,8 @@ async fn sqlite() {
         .await
         .unwrap();
     raw::execute("CREATE TABLE dec_samples (id INTEGER PRIMARY KEY, value INTEGER)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let held = Arc::new(Barrier::new(2));
@@ -392,7 +415,8 @@ async fn sqlite() {
     let holder = tokio::spawn(async move {
         dbh.transaction(async |tx| {
             raw::execute("INSERT INTO dec_samples (value) VALUES (1)")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
             h1.wait().await;
             h2.wait().await;
@@ -403,7 +427,9 @@ async fn sqlite() {
     held.wait().await;
     let out = tokio::time::timeout(
         Duration::from_secs(10),
-        raw::execute("INSERT INTO dec_samples (value) VALUES (2)").run(&db),
+        raw::execute("INSERT INTO dec_samples (value) VALUES (2)")
+            .run()
+            .on(&db),
     )
     .await
     .expect("hung");

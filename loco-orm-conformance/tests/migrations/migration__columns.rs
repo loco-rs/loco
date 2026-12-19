@@ -78,7 +78,8 @@ async fn step(m: &mut Mig, what: &str, f: impl Fn(&mut Schema) + Send + Sync + '
 /// The first column of every row of `sql`, as text (nil rows are dropped).
 async fn strings(m: &Mig, sql: &str) -> Vec<String> {
     raw::query::<(Option<String>,)>(sql)
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"))
         .into_iter()
@@ -99,7 +100,8 @@ async fn index_names(m: &mut Mig, table: &str) -> Vec<String> {
 /// `SELECT COUNT(*) FROM test_models`.
 async fn count(m: &Mig) -> i64 {
     raw::query::<(i64,)>("SELECT COUNT(*) FROM test_models")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("count: {e}"))
         .0
@@ -707,7 +709,8 @@ async fn migration__columns__test_rename_column() {
     let names = m.catalog().column_names("test_models").await;
     check("L50", &names);
     let nicks = raw::query::<(String,)>("SELECT nick_name FROM test_models")
-        .all(m.db())
+        .all()
+        .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     let nicks: Vec<String> = nicks.into_iter().map(|r| r.0).collect();

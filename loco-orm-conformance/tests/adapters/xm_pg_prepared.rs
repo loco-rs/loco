@@ -20,7 +20,8 @@ async fn adapters__postgresql__prepared_statements_disabled__test_select_query_w
     // `Developer.where(name: "David").last`: with binds.
     let david = Developer::query()
         .filter(Developer::name.eq("David"))
-        .last(&db)
+        .last()
+        .on(&db)
         .await
         .unwrap();
     // Rails records the whole record (with its `ignored_columns` and a virtual `last_name`); the
@@ -33,5 +34,5 @@ async fn adapters__postgresql__prepared_statements_disabled__test_select_query_w
         }),
     );
     // `Developer.count`: without binds.
-    check("L25", &Developer::query().count(&db).await.unwrap());
+    check("L25", &Developer::query().count().on(&db).await.unwrap());
 }

@@ -22,9 +22,9 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
-    let item = Item::new().set(Item::name, "a").create(db).await?;
+    let item = Item::new().set(Item::name, "a").create().on(db).await?;
 
     // A plain transaction and block are joinable.
     db.transaction(async |tx| {
@@ -67,12 +67,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         // The locking block is its own savepoint: its error rolls only it back.
         let failed: Result<(), Error> = tx
             .with_lock(&item, TxOptions::new(), async |sp, locked| {
-                locked.change().set(Item::name, "b").update(sp).await?;
+                locked.change().set(Item::name, "b").update().on(sp).await?;
                 Err(Error::not_found("boom"))
             })
             .await;
         failed.unwrap_err();
-        assert_eq!(Item::find(item.id, tx).await?.name, "a");
+        assert_eq!(Item::find(item.id).on(tx).await?.name, "a");
         Ok::<_, Error>(())
     })
     .await
@@ -92,6 +92,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE in_jn_items").run(&db).await?;
+    raw::execute("DROP TABLE in_jn_items").run().on(&db).await?;
     Ok(())
 }

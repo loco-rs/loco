@@ -16,11 +16,12 @@ error[E0599]: `Locked<Post>` is not an iterator
 note: the candidate is defined in the trait `Model`
  --> src/model.rs
   |
-  |     fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send {
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | #[loco_orm_macros::terminals]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   = note: the following trait bounds were not satisfied:
           `Locked<Post>: Iterator`
           which is required by `&mut Locked<Post>: Iterator`
+  = note: this error originates in the attribute macro `loco_orm_macros::terminals` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: use associated function syntax instead
   |
 6 -     let _ = Post::query().lock().count(db).await;

@@ -28,7 +28,8 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
     // `Topic.alias_attribute :new_title, :title; Topic.validates_uniqueness_of(:new_title)`
     let topic = UniqTopic::new()
         .set(UniqTopic::title, "abc")
-        .validate_with(&tx)
+        .validate_with()
+        .on(&tx)
         .await;
     check("L124", &topic.is_ok());
 }
@@ -40,23 +41,26 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
     // `Reply.validates_uniqueness_of(:new_content, scope: :new_parent_id)`
     let t = Topic::new()
         .set(Topic::title, "I'm unique!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let r1 = UniqReply::new()
         .set(UniqReply::title, "r1")
         .set(UniqReply::content, "hello world")
         .set(UniqReply::parent_id, parent(&t))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `assert_predicate r1, :valid?`
-    check("L190", &r1.valid().is_ok());
+    check("L190", &r1.valid_without_queries().is_ok());
     let r2 = UniqReply::new()
         .set(UniqReply::title, "r2")
         .set(UniqReply::content, "hello world")
         .set(UniqReply::parent_id, parent(&t))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L193", &r2.is_err());
     // `r2.content = "something else"; r2.save`
@@ -64,22 +68,25 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
         .set(UniqReply::title, "r2")
         .set(UniqReply::content, "something else")
         .set(UniqReply::parent_id, parent(&t))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check("L196", &r2_again.is_ok());
     let t2 = Topic::new()
         .set(Topic::title, "I'm unique too!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let r3 = UniqReply::new()
         .set(UniqReply::title, "r3")
         .set(UniqReply::content, "hello world")
         .set(UniqReply::parent_id, parent(&t2))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    check("L200", &r3.valid().is_ok());
+    check("L200", &r3.valid_without_queries().is_ok());
 }
 
 #[tokio::test]
@@ -191,7 +198,8 @@ async fn validations__length_validation__test_validates_length_of_virtual_attrib
     let pet = RrVirtualPet::new()
         .set(RrVirtualPet::name, "Fancy Pants")
         .set(RrVirtualPet::nickname, "Fancy")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -219,7 +227,8 @@ async fn validations__presence_validation__test_validates_presence_of_virtual_at
     let interest = RrPresentInterest::new()
         .set(RrPresentInterest::topic, "Thought Leadering")
         .set(RrPresentInterest::abbreviation, "tl")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -247,7 +256,8 @@ async fn validations__absence_validation__test_validates_absence_of_virtual_attr
     let tx = cx.tx().await;
     let interest = RrAbsentInterest::new()
         .set(RrAbsentInterest::topic, "Thought Leadering")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L68", &interest.clone().change().validate().is_ok());
@@ -269,7 +279,8 @@ async fn validations__test_validates_acceptance_of_as_database_column() {
     // `klass.create("approved" => true)`
     let topic = RrAcceptedTopic::new()
         .set(RrAcceptedTopic::approved, true)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L159", &topic.approved);

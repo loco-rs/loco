@@ -29,7 +29,7 @@ pub struct Topic {
 }
 
 async fn add(firm: Firm, topic: Topic, db: &Db) -> Result<Client> {
-    firm.assoc(Firm::clients).push(&topic, db).await
+    firm.assoc(Firm::clients).push(&topic).on(db).await
 }
 
 fn main() {}

@@ -9,7 +9,7 @@ use loco_orm_conformance::prelude::*;
 async fn arel__attributes__attribute__test_not_eq_should_handle_nil() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.is_not_null()).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L27", &sql);
 }
@@ -18,7 +18,7 @@ async fn arel__attributes__attribute__test_not_eq_should_handle_nil() {
 async fn arel__attributes__attribute__test_eq_should_handle_nil() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.is_null()).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L412", &sql);
 }
@@ -26,7 +26,7 @@ async fn arel__attributes__attribute__test_eq_should_handle_nil() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_maximum_should_generate_proper_sql() {
     let cx = Cx::arel().await;
-    let (rows, sql) = capture(User::query().select(max(User::id)).all(cx.db())).await;
+    let (rows, sql) = capture(User::query().select(max(User::id)).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L337", &sql);
 }
@@ -34,7 +34,7 @@ async fn arel__attributes__attribute__test_maximum_should_generate_proper_sql() 
 #[tokio::test]
 async fn arel__attributes__attribute__test_minimum_should_generate_proper_sql() {
     let cx = Cx::arel().await;
-    let (rows, sql) = capture(User::query().select(min(User::id)).all(cx.db())).await;
+    let (rows, sql) = capture(User::query().select(min(User::id)).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L353", &sql);
 }
@@ -43,7 +43,7 @@ async fn arel__attributes__attribute__test_minimum_should_generate_proper_sql() 
 async fn arel__attributes__attribute__test_asc_should_generate_asc_in_sql() {
     let cx = Cx::arel().await;
     let q = User::query().order(User::id.asc()).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1063", &sql);
 }
@@ -52,7 +52,7 @@ async fn arel__attributes__attribute__test_asc_should_generate_asc_in_sql() {
 async fn arel__attributes__attribute__test_gt_should_generate_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.gt(Id::<User>::new(10))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     // Rails inlines `10`; loco-orm binds it (sql-equivalences.toml: bind-vs-literal).
     check_sql("L75", &sql);
@@ -62,7 +62,7 @@ async fn arel__attributes__attribute__test_gt_should_generate_in_sql() {
 async fn arel__attributes__attribute__test_desc_should_generate_desc_in_sql() {
     let cx = Cx::arel().await;
     let q = User::query().order(User::id.desc()).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1079", &sql);
 }
@@ -72,7 +72,7 @@ async fn arel__attributes__attribute__test_in_should_generate_in_in_sql() {
     let cx = Cx::arel().await;
     let ids = [1, 2, 3].map(Id::<User>::new);
     let q = User::filter(User::id.in_list(ids)).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L762", &sql);
 }
@@ -81,7 +81,7 @@ async fn arel__attributes__attribute__test_in_should_generate_in_in_sql() {
 async fn arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql() {
     let cx = Cx::arel().await;
     let any = Cond::any_of([1, 2].map(|n| User::id.le(Id::<User>::new(n))));
-    let (rows, sql) = capture(User::filter(any).select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::filter(any).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     // Rails wraps the ORs in parentheses and inlines the bounds.
     check_sql("L290", &sql);
@@ -91,7 +91,7 @@ async fn arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql()
 async fn arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql() {
     let cx = Cx::arel().await;
     let all = User::id.le(Id::<User>::new(1)) & User::id.le(Id::<User>::new(2));
-    let (rows, sql) = capture(User::filter(all).select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::filter(all).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L306", &sql);
 }
@@ -103,7 +103,7 @@ async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_unio
         .select(User::id)
         .union(User::query().select(User::id));
     let q = User::filter(User::id.in_query(union)).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     // Rails records only the predicate, with the union in doubled parentheses.
     check_sql("L965", &sql);
@@ -113,7 +113,7 @@ async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_unio
 async fn arel__attributes__attribute__test_gt_should_accept_various_data_types() {
     let cx = Cx::arel().await;
     let by_name = User::filter(User::name.gt("fake_name")).select(User::id);
-    let (rows, sql) = capture(by_name.all(cx.db())).await;
+    let (rows, sql) = capture(by_name.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L95", &sql);
     // L99 is not ported: Rails compares the DATE column `created_at` with
@@ -130,7 +130,7 @@ async fn arel__attributes__attribute__test_gt_any_should_generate_ors_in_sql() {
         [1, 2].map(|n| User::id.gt(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L113", &sql);
 }
@@ -142,7 +142,7 @@ async fn arel__attributes__attribute__test_gt_all_should_generate_ands_in_sql() 
         [1, 2].map(|n| User::id.gt(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L129", &sql);
 }
@@ -151,7 +151,7 @@ async fn arel__attributes__attribute__test_gt_all_should_generate_ands_in_sql() 
 async fn arel__attributes__attribute__test_gteq_should_generate_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.ge(Id::<User>::new(10))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L145", &sql);
 }
@@ -160,7 +160,7 @@ async fn arel__attributes__attribute__test_gteq_should_generate_in_sql() {
 async fn arel__attributes__attribute__test_gteq_should_accept_various_data_types() {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.ge("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L154", &sql);
     // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
@@ -174,7 +174,7 @@ async fn arel__attributes__attribute__test_gteq_any_should_generate_ors_in_sql()
         [1, 2].map(|n| User::id.ge(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L172", &sql);
 }
@@ -186,7 +186,7 @@ async fn arel__attributes__attribute__test_gteq_all_should_generate_ands_in_sql(
         [1, 2].map(|n| User::id.ge(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L188", &sql);
 }
@@ -195,7 +195,7 @@ async fn arel__attributes__attribute__test_gteq_all_should_generate_ands_in_sql(
 async fn arel__attributes__attribute__test_lt_should_generate_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.lt(Id::<User>::new(10))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L204", &sql);
 }
@@ -204,7 +204,7 @@ async fn arel__attributes__attribute__test_lt_should_generate_in_sql() {
 async fn arel__attributes__attribute__test_lt_should_accept_various_data_types() {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.lt("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L213", &sql);
     // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
@@ -218,7 +218,7 @@ async fn arel__attributes__attribute__test_lt_any_should_generate_ors_in_sql() {
         [1, 2].map(|n| User::id.lt(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L231", &sql);
 }
@@ -230,7 +230,7 @@ async fn arel__attributes__attribute__test_lt_all_should_generate_ands_in_sql() 
         [1, 2].map(|n| User::id.lt(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L247", &sql);
 }
@@ -239,7 +239,7 @@ async fn arel__attributes__attribute__test_lt_all_should_generate_ands_in_sql() 
 async fn arel__attributes__attribute__test_lteq_should_generate_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.le(Id::<User>::new(10))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L263", &sql);
 }
@@ -248,7 +248,7 @@ async fn arel__attributes__attribute__test_lteq_should_generate_in_sql() {
 async fn arel__attributes__attribute__test_lteq_should_accept_various_data_types() {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.le("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L272", &sql);
     // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
@@ -259,7 +259,7 @@ async fn arel__attributes__attribute__test_lteq_should_accept_various_data_types
 async fn arel__attributes__attribute__test_eq_should_generate_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.eq(Id::<User>::new(10))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L403", &sql);
 }
@@ -271,7 +271,7 @@ async fn arel__attributes__attribute__test_eq_any_should_generate_ors_in_sql() {
         [1, 2].map(|n| User::id.eq(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L428", &sql);
 }
@@ -283,7 +283,7 @@ async fn arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql() 
         [1, 2].map(|n| User::id.eq(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L452", &sql);
 }
@@ -295,7 +295,7 @@ async fn arel__attributes__attribute__test_in_any_should_generate_ors_in_sql() {
         [[1, 2], [3, 4]].map(|ids| User::id.in_list(ids.map(Id::<User>::new))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L778", &sql);
 }
@@ -307,7 +307,7 @@ async fn arel__attributes__attribute__test_in_all_should_generate_ands_in_sql() 
         [[1, 2], [3, 4]].map(|ids| User::id.in_list(ids.map(Id::<User>::new))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L794", &sql);
 }
@@ -316,7 +316,7 @@ async fn arel__attributes__attribute__test_in_all_should_generate_ands_in_sql() 
 async fn arel__attributes__attribute__test_not_in_should_generate_not_in_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.not_in_list([1, 2, 3].map(Id::<User>::new))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L999", &sql);
 }
@@ -328,7 +328,7 @@ async fn arel__attributes__attribute__test_not_in_any_should_generate_ors_in_sql
         [[1, 2], [3, 4]].map(|ids| User::id.not_in_list(ids.map(Id::<User>::new))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1015", &sql);
 }
@@ -340,7 +340,7 @@ async fn arel__attributes__attribute__test_not_in_all_should_generate_ands_in_sq
         [[1, 2], [3, 4]].map(|ids| User::id.not_in_list(ids.map(Id::<User>::new))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1031", &sql);
 }
@@ -352,7 +352,7 @@ async fn arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql_2(
         [1, 2].map(|n| User::id.eq(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1047", &sql);
 }
@@ -361,7 +361,7 @@ async fn arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql_2(
 async fn arel__attributes__attribute__test_equality_to_sql_should_produce_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.eq(Id::<User>::new(1))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1118", &sql);
 }
@@ -372,7 +372,7 @@ async fn arel__attributes__attribute__test_equality_to_sql_should_produce_sql() 
 async fn arel__attributes__attribute__test_not_eq_should_generate_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.ne(Id::<User>::new(10))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
 }
@@ -384,7 +384,7 @@ async fn arel__attributes__attribute__test_not_eq_any_should_generate_ors_in_sql
         [1, 2].map(|n| User::id.ne(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L43", &sql);
 }
@@ -396,7 +396,7 @@ async fn arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sq
         [1, 2].map(|n| User::id.ne(Id::<User>::new(n))),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L59", &sql);
 }
@@ -408,7 +408,7 @@ async fn arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sq
 async fn arel__attributes__attribute__test_matches_should_generate_like_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(name_matches("%bacon%")).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L476", &sql);
 }
@@ -417,7 +417,7 @@ async fn arel__attributes__attribute__test_matches_should_generate_like_in_sql()
 async fn arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(Cond::any_of(["%chunky%", "%bacon%"].map(name_matches))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L492", &sql);
 }
@@ -426,7 +426,7 @@ async fn arel__attributes__attribute__test_matches_any_should_generate_ors_in_sq
 async fn arel__attributes__attribute__test_matches_all_should_generate_ands_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(Cond::all_of(["%chunky%", "%bacon%"].map(name_matches))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L508", &sql);
 }
@@ -435,7 +435,7 @@ async fn arel__attributes__attribute__test_matches_all_should_generate_ands_in_s
 async fn arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(name_does_not_match("%bacon%")).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L524", &sql);
 }
@@ -447,7 +447,7 @@ async fn arel__attributes__attribute__test_does_not_match_any_should_generate_or
         ["%chunky%", "%bacon%"].map(name_does_not_match),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L540", &sql);
 }
@@ -459,7 +459,7 @@ async fn arel__attributes__attribute__test_does_not_match_all_should_generate_an
         ["%chunky%", "%bacon%"].map(name_does_not_match),
     ))
     .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L556", &sql);
 }
@@ -468,7 +468,7 @@ async fn arel__attributes__attribute__test_does_not_match_all_should_generate_an
 async fn arel__attributes__attribute__test_average_should_generate_the_proper_sql() {
     let cx = Cx::arel().await;
     let q = User::query().select(avg(User::id.raw()));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L321", &sql);
 }
@@ -477,7 +477,7 @@ async fn arel__attributes__attribute__test_average_should_generate_the_proper_sq
 async fn arel__attributes__attribute__test_sum_should_generate_the_proper_sql() {
     let cx = Cx::arel().await;
     let q = User::query().select(sum(User::id.raw()));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L369", &sql);
 }
@@ -488,7 +488,7 @@ async fn arel__attributes__attribute__test_gt_should_handle_comparing_with_a_sub
     // `karma` is an integer and `AVG` a double: a comparison widens (D81), `set` does not.
     let average = User::query().select(avg(User::karma));
     let q = User::filter(User::karma.gt(average.scalar()));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L86", &sql);
 }
@@ -500,7 +500,7 @@ async fn arel__attributes__attribute__test_contains_should_generate_in_sql() {
     }
     let cx = Cx::arel().await;
     let q = Product::filter(Product::tags.contains(["foo", "bar"])).select(Product::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1095", &sql);
 }
@@ -512,7 +512,7 @@ async fn arel__attributes__attribute__test_overlaps_should_generate_in_sql() {
     }
     let cx = Cx::arel().await;
     let q = Product::filter(Product::tags.overlaps(["foo", "bar"])).select(Product::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1109", &sql);
 }

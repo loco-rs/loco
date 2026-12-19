@@ -1657,11 +1657,11 @@ type ColumnTexts = Arc<Vec<(String, String)>>;
 
 /// Rails marks a statement with a homogeneous `IN` list (`WHERE id IN (?, ?)`) as not preparable: the list's length
 /// would make a statement of its own for every size, so it is not kept in the adapter's registry.
-fn has_in_list_of_binds(sql: &str) -> bool {
-    let mut rest = sql;
-    while let Some(at) = rest.find(" IN (") {
-        let after = &rest[at + 5..];
-        if (after.starts_with('?') || after.starts_with('$'))
+fn has_in_list_of_binds(mut rest: &str) -> bool {
+    while let Some(at) = rest.find('(') {
+        let after = &rest[at + 1..];
+        if rest[..at].ends_with(" IN ")
+            && after.starts_with(['?', '$'])
             && let Some(close) = after.find(')')
             && after[..close].contains(", ")
         {

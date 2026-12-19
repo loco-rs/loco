@@ -10,7 +10,7 @@ pub struct Topic {
 }
 
 async fn bad(topic: Topic, other: Topic, db: &Db) -> Result<Topic> {
-    topic.change().set(Topic::replies_count, other).update(db).await
+    topic.change().set(Topic::replies_count, other).update().on(db).await
 }
 
 fn main() {}

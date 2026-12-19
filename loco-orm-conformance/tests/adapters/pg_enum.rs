@@ -31,7 +31,7 @@ async fn setup(cx: &Cx) {
         "CREATE TYPE mood AS ENUM ('sad', 'ok', 'happy')",
         "CREATE TABLE postgresql_enums (id bigserial PRIMARY KEY, current_mood mood)",
     ] {
-        raw::execute(s).run(cx.db()).await.unwrap();
+        raw::execute(s).run().on(cx.db()).await.unwrap();
     }
 }
 
@@ -69,7 +69,8 @@ async fn adapters__postgresql__enum__test_enum_defaults() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     raw::execute("ALTER TABLE postgresql_enums ADD COLUMN good_mood mood DEFAULT 'happy'")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let cols = cx.db().schema().columns("postgresql_enums").await.unwrap();
@@ -91,11 +92,13 @@ async fn adapters__postgresql__enum__test_enum_mapping() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     raw::execute("INSERT INTO postgresql_enums VALUES (1, 'sad')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     let first = PostgresqlEnum::query()
-        .first(cx.db())
+        .first()
+        .on(cx.db())
         .await
         .unwrap()
         .unwrap();
@@ -103,10 +106,11 @@ async fn adapters__postgresql__enum__test_enum_mapping() {
     first
         .change()
         .set(PostgresqlEnum::current_mood, Some(Mood::Happy))
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let reloaded = PostgresqlEnum::find(Id::new(1), cx.db()).await.unwrap();
+    let reloaded = PostgresqlEnum::find(Id::new(1)).on(cx.db()).await.unwrap();
     check("L67", &key(&reloaded.current_mood));
 }
 
@@ -121,10 +125,11 @@ async fn adapters__postgresql__enum__test_no_oid_warning() {
     // type is known (no unknown-OID warning on stderr). Here the type is the model's own, so the
     // row reads as the typed label.
     raw::execute("INSERT INTO postgresql_enums VALUES (1, 'sad')")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let first = PostgresqlEnum::query().first(cx.db()).await.unwrap();
+    let first = PostgresqlEnum::query().first().on(cx.db()).await.unwrap();
     check(
         "L83",
         &first.is_some_and(|row| row.current_mood == Some(Mood::Sad)),
@@ -151,11 +156,11 @@ async fn adapters__postgresql__enum__test_assigning_enum_to_nil() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let model = PostgresqlEnum::new().set(PostgresqlEnum::current_mood, None::<Mood>);
-    let saved = model.create(cx.db()).await;
+    let saved = model.create().on(cx.db()).await;
     check("L96", &key(&None));
     check_passes("L97", saved.is_ok());
     let id = saved.unwrap().id;
-    let reloaded = PostgresqlEnum::find(id, cx.db()).await.unwrap();
+    let reloaded = PostgresqlEnum::find(id).on(cx.db()).await.unwrap();
     check("L98", &key(&reloaded.current_mood));
 }
 
@@ -166,21 +171,23 @@ async fn adapters__postgresql__enum__test_works_with_activerecord_enum() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    let model = PostgresqlEnum::new().create(cx.db()).await.unwrap();
+    let model = PostgresqlEnum::new().create().on(cx.db()).await.unwrap();
     model
         .change()
         .set(PostgresqlEnum::current_mood, Some(Mood::Okay))
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let model = PostgresqlEnum::find(model.id, cx.db()).await.unwrap();
+    let model = PostgresqlEnum::find(model.id).on(cx.db()).await.unwrap();
     check("L198", &key(&model.current_mood));
     model
         .change()
         .set(PostgresqlEnum::current_mood, Some(Mood::Happy))
-        .update(cx.db())
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    let model = PostgresqlEnum::find(model.id, cx.db()).await.unwrap();
+    let model = PostgresqlEnum::find(model.id).on(cx.db()).await.unwrap();
     check("L204", &matches!(model.current_mood, Some(Mood::Happy)));
 }

@@ -24,7 +24,7 @@ pub struct Post {
 }
 
 async fn delete(post: Post, db: &Db) -> Result<u64> {
-    post.assoc(Post::tags).delete(&Object, db).await
+    post.assoc(Post::tags).delete(&Object).on(db).await
 }
 
 struct Object;

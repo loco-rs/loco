@@ -9,7 +9,7 @@ pub struct Ship {
 }
 
 async fn write(db: &Db, ship: Ship) -> Result<()> {
-    ship.change().set(Ship::name, "changed name").update(db).await?;
+    ship.change().set(Ship::name, "changed name").update().on(db).await?;
     Ok(())
 }
 

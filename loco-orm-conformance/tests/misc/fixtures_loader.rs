@@ -34,7 +34,7 @@ async fn fixtures__test_attributes() {
 async fn fixtures__test_no_args_returns_all() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let all = Topic::query().order(Topic::id).all(&tx).await.unwrap();
+    let all = Topic::query().order(Topic::id).all().on(&tx).await.unwrap();
     check("L391", &(all.len() as i64));
     check("L392", &all.first().map(|t| t.title.clone()));
     check("L393", &all.last().map(|t| t.id));
@@ -44,7 +44,7 @@ async fn fixtures__test_no_args_returns_all() {
 async fn fixtures__test_no_args_record_returns_all_without_array() {
     let cx = Cx::new(&["binaries"]).await;
     let tx = cx.tx().await;
-    let all = Binary::query().all(&tx).await.unwrap();
+    let all = Binary::query().all().on(&tx).await.unwrap();
     check("L399", &(all.len() as i64));
 }
 
@@ -52,7 +52,7 @@ async fn fixtures__test_no_args_record_returns_all_without_array() {
 async fn fixtures__test_insert_with_datetime() {
     let cx = Cx::new(&["tasks"]).await;
     let tx = cx.tx().await;
-    check("L477", &Task::find(Id::new(1), &tx).await.ok());
+    check("L477", &Task::find(Id::new(1)).on(&tx).await.ok());
 }
 
 #[tokio::test]
@@ -64,10 +64,12 @@ async fn fixtures__test_insert_with_default_function() {
     Fixtures::new()
         .table_file::<Aircraft>(file("aircrafts.yml"))
         .unwrap()
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
-    let a = Aircraft::find_by(Aircraft::name.eq("boeing-with-no-manufactured-at"), &tx)
+    let a = Aircraft::find_by(Aircraft::name.eq("boeing-with-no-manufactured-at"))
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -84,7 +86,8 @@ async fn fixtures__test_insert_with_default_function() {
 async fn fixtures__test_insert_with_default_value() {
     let cx = Cx::new(&["aircrafts"]).await;
     let tx = cx.tx().await;
-    let a = Aircraft::find_by(Aircraft::name.eq("boeing-with-no-wheels"), &tx)
+    let a = Aircraft::find_by(Aircraft::name.eq("boeing-with-no-wheels"))
+        .on(&tx)
         .await
         .unwrap();
     check("L491", &a.map(|a| a.wheels_count));
@@ -97,8 +100,9 @@ async fn fixtures__test_create_fixtures() {
     let fx = Fixtures::new()
         .table_file::<Organization>(file("organizations.yml"))
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let found = Organization::find_by(Organization::name.eq("No Such Agency"), &tx)
+    fx.load().on(&tx).await.unwrap();
+    let found = Organization::find_by(Organization::name.eq("No Such Agency"))
+        .on(&tx)
         .await
         .unwrap();
     check("L365", &found);
@@ -111,8 +115,9 @@ async fn fixtures__test_create_symbol_fixtures() {
     let fx = Fixtures::new()
         .table_file::<Course>(file("collections.yml"))
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let found = Course::find_by(Course::name.eq("Collection"), &tx)
+    fx.load().on(&tx).await.unwrap();
+    let found = Course::find_by(Course::name.eq("Collection"))
+        .on(&tx)
         .await
         .unwrap();
     check("L379", &found);
@@ -135,9 +140,9 @@ async fn fixtures__test_binary_in_fixtures() {
         })
         .table_file::<Binary>(file("binaries.yml"))
         .unwrap();
-    fx.load(&tx).await.unwrap();
-    let flowers: Binary = fx.get("flowers", &tx).await.unwrap();
-    let helper: Binary = fx.get("binary_helper", &tx).await.unwrap();
+    fx.load().on(&tx).await.unwrap();
+    let flowers: Binary = fx.get("flowers").on(&tx).await.unwrap();
+    let helper: Binary = fx.get("binary_helper").on(&tx).await.unwrap();
     check("L596", &flowers.data);
     check("L597", &helper.data);
 }
@@ -161,11 +166,17 @@ async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i6
     use loco_orm_conformance::models::{Account, Company};
     match which {
         0 => {
-            Account::query().all_rows().delete_all(tx).await.unwrap();
+            Account::query()
+                .all_rows()
+                .delete_all()
+                .on(tx)
+                .await
+                .unwrap();
             tx.schema().reset_pk_sequence("accounts").await.unwrap();
             Account::new()
                 .set(Account::credit_limit, 50)
-                .create(tx)
+                .create()
+                .on(tx)
                 .await
                 .unwrap()
                 .id
@@ -173,11 +184,17 @@ async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i6
                 .to_owned()
         }
         1 => {
-            Company::query().all_rows().delete_all(tx).await.unwrap();
+            Company::query()
+                .all_rows()
+                .delete_all()
+                .on(tx)
+                .await
+                .unwrap();
             tx.schema().reset_pk_sequence("companies").await.unwrap();
             Company::new()
                 .set(Company::name, "RoR Consulting")
-                .create(tx)
+                .create()
+                .on(tx)
                 .await
                 .unwrap()
                 .id
@@ -185,11 +202,17 @@ async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i6
                 .to_owned()
         }
         _ => {
-            Course::query().all_rows().delete_all(tx).await.unwrap();
+            Course::query()
+                .all_rows()
+                .delete_all()
+                .on(tx)
+                .await
+                .unwrap();
             tx.schema().reset_pk_sequence("courses").await.unwrap();
             Course::new()
                 .set(Course::name, "Test")
-                .create(tx)
+                .create()
+                .on(tx)
                 .await
                 .unwrap()
                 .id
@@ -240,26 +263,30 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
         .table_file::<CollegeCourse>(file("courses.yml"))
         .unwrap()
         .refer(CollegeCourse::college)
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     let max = |ids: Vec<i64>| ids.into_iter().max().unwrap_or(0);
     let _a = max(Account::query()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
         .map(|r| *r.id.get())
         .collect());
     let _c = max(Company::query()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
         .map(|r| *r.id.get())
         .collect());
     let _k = max(Course::query()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
         .iter()
@@ -267,7 +294,8 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
         .collect());
     let ai = *Account::new()
         .set(Account::credit_limit, 50)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap()
         .id
@@ -275,7 +303,8 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
     check("L749", &ai);
     let ci = *Company::new()
         .set(Company::name, "RoR Consulting")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap()
         .id
@@ -283,7 +312,8 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
     check("L749", &ci);
     let ki = *Course::new()
         .set(Course::name, "Test")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap()
         .id

@@ -82,28 +82,36 @@ fn a_repeated_table_is_aliased() {
 /// Boss 1 manages Mid 2, who manages Low 3; Mid wrote "mid post", Low "low post".
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let boss = Person::new().set(Person::name, "Boss").create(db).await?;
+    let boss = Person::new()
+        .set(Person::name, "Boss")
+        .create()
+        .on(db)
+        .await?;
     let mid = Person::new()
         .set(Person::name, "Mid")
         .set(Person::manager_id, boss.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let low = Person::new()
         .set(Person::name, "Low")
         .set(Person::manager_id, mid.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Post::new()
         .set(Post::person_id, mid.id)
         .set(Post::title, "mid post")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Post::new()
         .set(Post::person_id, low.id)
         .set(Post::title, "low post")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -111,11 +119,17 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// `person.reports_of_reports`, `Person.joins(:report_posts).where(posts: ..)` and
 /// `Person.includes(:report_posts)`.
 async fn guide_repeated_table_page(db: &Db) -> Result<()> {
-    let boss = Person::query().order(Person::id).first(db).await?.unwrap();
+    let boss = Person::query()
+        .order(Person::id)
+        .first()
+        .on(db)
+        .await?
+        .unwrap();
     // The target and a link of the chain are both `pk_people`.
     let names: Vec<String> = boss
         .related(Person::reports_of_reports)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.name)
@@ -126,7 +140,8 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
     let owners = Person::query()
         .joins(Person::report_posts)
         .filter(Post::title.eq("mid post"))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(owners.len(), 1);
     assert_eq!(owners[0].name, "Boss");
@@ -134,7 +149,8 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
     let loaded = Person::query()
         .includes(Person::report_posts)
         .order(Person::id)
-        .first(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     let titles: Vec<&str> = loaded
@@ -147,7 +163,8 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
     // `exists` reads the chain in a subquery; its `pk_people` is not the outer row's.
     let managers: Vec<String> = Person::filter(Person::report_posts.exists())
         .order(Person::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.name)
@@ -157,7 +174,8 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
     // is valid, the typed columns keep naming the root.
     let bosses: Vec<String> = Person::query()
         .joins(Person::reports_of_reports)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.name)
@@ -167,7 +185,8 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
     // Rails `Person.where.associated(:reports)` joins the table to itself under an alias: it works.
     let reporting = Person::filter(Person::reports.exists())
         .distinct()
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         reporting
@@ -179,7 +198,8 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
     // The same through a two-hop self reference: the join form aliases every hop.
     let deep = Person::filter(Person::reports_of_reports.exists())
         .distinct()
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         deep.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
@@ -205,7 +225,7 @@ async fn postgres() -> Result<()> {
     seed(&db, &POSTGRES_DDL).await?;
     guide_repeated_table_page(&db).await?;
     for statement in ["DROP TABLE pk_posts", "DROP TABLE pk_people"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

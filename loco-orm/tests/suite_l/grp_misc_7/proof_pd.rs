@@ -72,11 +72,12 @@ async fn setup() -> Result<(Db, User)> {
         "CREATE TABLE counters (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          hits INTEGER NOT NULL DEFAULT 7, note TEXT)",
     ] {
-        raw::execute(ddl).run(&db).await?;
+        raw::execute(ddl).run().on(&db).await?;
     }
     let user = User::new()
         .set(User::email, "alice@x.test")
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     Ok((db, user))
 }
@@ -89,13 +90,15 @@ async fn required_columns_in_any_order() -> Result<()> {
         .set(Post::user_id, user.id)
         .set(Post::title, "a")
         .set(Post::status, Status::Draft)
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     let b = Post::new()
         .set(Post::status, Status::Published)
         .set(Post::title, "b")
         .set(Post::user_id, user.id)
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     // Optional setters may come before, between or after the required ones.
     let c = Post::new()
@@ -104,7 +107,8 @@ async fn required_columns_in_any_order() -> Result<()> {
         .set(Post::body, "text")
         .set(Post::user_id, user.id)
         .set(Post::status, Status::InReview)
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
 
     assert_eq!((a.title.as_str(), a.status), ("a", Status::Draft));
@@ -116,10 +120,11 @@ async fn required_columns_in_any_order() -> Result<()> {
     assert_ne!(a.id, b.id);
 
     // What came back is what the database stored.
-    assert_eq!(Post::find(c.id, &db).await?, c);
+    assert_eq!(Post::find(c.id).on(&db).await?, c);
     assert_eq!(
         Post::filter(Post::status.eq(Status::InReview))
-            .count(&db)
+            .count()
+            .on(&db)
             .await?,
         1
     );
@@ -136,19 +141,21 @@ async fn nullable_columns_take_a_value_some_or_none() -> Result<()> {
             .set(Post::status, Status::Draft)
     };
 
-    let omitted = base().create(&db).await?;
-    let from_str = base().set(Post::body, "b").create(&db).await?;
+    let omitted = base().create().on(&db).await?;
+    let from_str = base().set(Post::body, "b").create().on(&db).await?;
     let from_string = base()
         .set(Post::body, String::from("b"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     let from_some = base()
         .set(Post::body, Some(String::from("b")))
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
-    let from_none = base().set(Post::body, None).create(&db).await?;
+    let from_none = base().set(Post::body, None).create().on(&db).await?;
     let optional: Option<String> = None;
-    let from_option = base().set(Post::body, optional).create(&db).await?;
+    let from_option = base().set(Post::body, optional).create().on(&db).await?;
 
     assert_eq!(omitted.body, None);
     assert_eq!(from_str.body.as_deref(), Some("b"));
@@ -168,7 +175,8 @@ async fn defaults_and_managed_timestamps() -> Result<()> {
         .set(Post::user_id, user.id)
         .set(Post::title, "t")
         .set(Post::status, Status::Draft)
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(post.votes, 0);
     assert_eq!(post.created_at, clock_time());
@@ -184,7 +192,8 @@ async fn defaults_and_managed_timestamps() -> Result<()> {
         .set(Post::title, "old")
         .set(Post::status, Status::Draft)
         .set(Post::created_at, earlier)
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(post.created_at, earlier);
     assert_eq!(post.updated_at, clock_time());
@@ -195,7 +204,7 @@ async fn defaults_and_managed_timestamps() -> Result<()> {
 async fn no_required_columns_and_an_explicit_key() -> Result<()> {
     let (db, _user) = setup().await?;
 
-    let counter = Counter::new().create(&db).await?;
+    let counter = Counter::new().create().on(&db).await?;
     assert_eq!(counter.hits, 7);
     assert_eq!(counter.note, None);
 
@@ -203,11 +212,12 @@ async fn no_required_columns_and_an_explicit_key() -> Result<()> {
         .set(Counter::id, Id::new(100))
         .set(Counter::hits, 1)
         .set(Counter::note, "n")
-        .create(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(counter.id, Id::new(100));
     assert_eq!(counter.hits, 1);
-    assert_eq!(Counter::find(100, &db).await?.note.as_deref(), Some("n"));
+    assert_eq!(Counter::find(100).on(&db).await?.note.as_deref(), Some("n"));
     Ok(())
 }
 
@@ -227,7 +237,7 @@ async fn the_shape_is_an_ordinary_value() -> Result<()> {
     for extra in [1, 2, 3] {
         shape = shape.set(Post::votes, extra);
     }
-    let post = shape.create(&db).await?;
+    let post = shape.create().on(&db).await?;
     assert_eq!(post.votes, 3);
     Ok(())
 }

@@ -28,13 +28,14 @@ async fn setup(db: &Db) {
         "CREATE TABLE xc_dc_lessons_students (id bigint PRIMARY KEY, \
          a bigint CONSTRAINT xc_dc_lessons_students_fk REFERENCES xc_dc_addresses(id) DEFERRABLE INITIALLY IMMEDIATE)",
     ] {
-        raw::execute(sql).run(db).await.unwrap();
+        raw::execute(sql).run().on(db).await.unwrap();
     }
 }
 
 async fn teardown(db: &Db) {
     raw::execute("DROP TABLE xc_dc_authors, xc_dc_lessons_students, xc_dc_addresses")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -49,7 +50,8 @@ async fn run(db: &Db, names: &[&str]) -> (bool, bool, Result<()>) {
             let created = Author::new()
                 .set(Author::name, "John Doe")
                 .set(Author::author_address_id, -1)
-                .create(tx)
+                .create()
+                .on(tx)
                 .await;
             steps.lock().unwrap().0 = created.is_ok();
             created?;
@@ -100,7 +102,8 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
             let created = Author::new()
                 .set(Author::name, "John Doe")
                 .set(Author::author_address_id, -1)
-                .create(tx)
+                .create()
+                .on(tx)
                 .await;
             *steps.lock().unwrap() = Some(created.is_ok());
             created.map(|_| ())
@@ -114,15 +117,17 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
     assert!(matches!(out, Err(Error::ForeignKeyViolation(_))), "{out:?}");
 
     // Nothing was stored by any of the four.
-    assert_eq!(Author::query().count(&db).await.unwrap(), 0);
+    assert_eq!(Author::query().count().on(&db).await.unwrap(), 0);
 
     // A deferred violation repaired before COMMIT is no violation (all deferred).
     raw::execute("INSERT INTO xc_dc_addresses (id) VALUES (7)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DELETE FROM xc_dc_addresses WHERE id = 7")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let repaired: Result<()> = db
@@ -131,15 +136,17 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
             Author::new()
                 .set(Author::name, "late parent")
                 .set(Author::author_address_id, 7)
-                .create(tx)
+                .create()
+                .on(tx)
                 .await?;
             raw::execute("INSERT INTO xc_dc_addresses (id) VALUES (7)")
-                .run(tx)
+                .run()
+                .on(tx)
                 .await?;
             Ok(())
         })
         .await;
     repaired.unwrap();
-    assert_eq!(Author::query().count(&db).await.unwrap(), 1);
+    assert_eq!(Author::query().count().on(&db).await.unwrap(), 1);
     teardown(&db).await;
 }

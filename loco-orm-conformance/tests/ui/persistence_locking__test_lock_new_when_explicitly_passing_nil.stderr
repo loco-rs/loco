@@ -1,7 +1,7 @@
 error[E0277]: column `__names::lock_version` is `i32` and NOT NULL; it cannot take `Option<_>`
   --> tests/ui/persistence_locking__test_lock_new_when_explicitly_passing_nil.rs:15:56
    |
-15 |     Person::new().set(Person::first_name, "anika").set(Person::lock_version, None).create(db).await
+15 |     Person::new().set(Person::first_name, "anika").set(Person::lock_version, None).create().on(db).await
    |                                                    --- ^^^^^^^^^^^^^^^^^^^^ expected a `i32` value
    |                                                    |
    |                                                    required by a bound introduced by this call

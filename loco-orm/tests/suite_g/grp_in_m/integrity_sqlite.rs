@@ -8,14 +8,16 @@ use loco_orm::{raw, Db, Error};
 async fn db() -> Db {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE ri_parents (id INTEGER PRIMARY KEY)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE ri_kids (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL \
          REFERENCES ri_parents(id))",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db
@@ -26,7 +28,8 @@ async fn disabled_block_allows_orphans_and_restores_enforcement() {
     let db = db().await;
     disable_referential_integrity::<_, _, Error, _>(&db, async || {
         raw::execute("INSERT INTO ri_kids (id, parent_id) VALUES (1, 99)")
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
         Ok(())
     })
@@ -34,7 +37,8 @@ async fn disabled_block_allows_orphans_and_restores_enforcement() {
     .unwrap();
     // enforcement is back on
     let err = raw::execute("INSERT INTO ri_kids (id, parent_id) VALUES (2, 98)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
@@ -46,7 +50,8 @@ async fn all_foreign_keys_valid_reports_orphans() {
     check_all_foreign_keys_valid(&db).await.unwrap();
     disable_referential_integrity::<_, _, Error, _>(&db, async || {
         raw::execute("INSERT INTO ri_kids (id, parent_id) VALUES (1, 99)")
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
         Ok(())
     })

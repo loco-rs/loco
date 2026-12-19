@@ -18,7 +18,8 @@ async fn insert_all__test_upsert_all_updates_existing_record_by_configured_prima
         .set(Speedometer::name, "New Speedometer")])
     .on_conflict(Speedometer::speedometer_id)
     .update_all_columns()
-    .run(&tx)
+    .run()
+    .on(&tx)
     .await;
     check_err("L487", &result);
     let message = match &result {

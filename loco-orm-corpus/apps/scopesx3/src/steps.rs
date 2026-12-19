@@ -19,8 +19,8 @@ macro_rules! steps {
 
 steps! { "V01" => v01, "V02" => v02, "V03" => v03, "V04" => v04 }
 
-async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
-    q.all(db)
+async fn titles(q: Query<Post>, _db: &Db) -> Vec<String> {
+    q.all()
         .await
         .unwrap()
         .into_iter()
@@ -28,17 +28,11 @@ async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
         .collect()
 }
 
-async fn bodies<S, L>(q: Query<Comment, S, L>, db: &Db) -> Vec<String>
+async fn bodies<S, L>(q: Query<Comment, S, L>, _db: &Db) -> Vec<String>
 where
     L: loco_orm::load::LoadSet<Comment, Output = Comment>,
 {
-    let mut b: Vec<String> = q
-        .all(db)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.body)
-        .collect();
+    let mut b: Vec<String> = q.all().await.unwrap().into_iter().map(|c| c.body).collect();
     b.sort();
     b
 }
@@ -51,8 +45,8 @@ async fn v01(db: &Db) -> Value {
            "reorder": titles(Post::query().reorder(Post::id.desc()), db).await,
            "unscope_where": titles(Post::query().unscope(Post::archived), db).await,
            "unscope_order": titles(Post::query().unscope(loco_orm::Clause::Order).order(Post::title), db).await,
-           "count": Post::query().count(db).await.unwrap(),
-           "unscoped_count": Post::unscoped().count(db).await.unwrap()})
+           "count": Post::query().count().await.unwrap(),
+           "unscoped_count": Post::unscoped().count().await.unwrap()})
 }
 
 /// V02 merge of scopes that name the same column: the merged one replaces.
@@ -72,7 +66,7 @@ async fn v02(db: &Db) -> Value {
 /// V03 `unscoped { .. }` is the query value `Post::unscoped()`; an association read inside the block is
 /// `related_unscoped`.
 async fn v03(db: &Db) -> Value {
-    let ann = Author::find(Id::new(1), db).await.unwrap();
+    let ann = Author::find(Id::new(1)).await.unwrap();
     let inside = json!([
         titles(
             Post::unscoped()
@@ -82,12 +76,12 @@ async fn v03(db: &Db) -> Value {
         )
         .await,
         titles(ann.related_unscoped(Author::posts).order(Post::id), db).await,
-        Post::unscoped().count(db).await.unwrap(),
+        Post::unscoped().count().await.unwrap(),
     ]);
     let outside = json!([
         titles(Post::filter(Post::status.eq("published")), db).await,
         titles(ann.related(Author::posts), db).await,
-        Post::query().count(db).await.unwrap(),
+        Post::query().count().await.unwrap(),
     ]);
     let nested = titles(
         Post::unscoped()
@@ -102,13 +96,13 @@ async fn v03(db: &Db) -> Value {
 
 /// V04 has_many through: the source's default scope applies, and a scope on the through.
 async fn v04(db: &Db) -> Value {
-    let ann = Author::find(Id::new(1), db).await.unwrap();
-    let bob = Author::find(Id::new(2), db).await.unwrap();
+    let ann = Author::find(Id::new(1)).await.unwrap();
+    let bob = Author::find(Id::new(2)).await.unwrap();
     let joined: Vec<String> = Author::query()
         .joins(Author::comments)
         .distinct()
         .order(Author::name)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -125,7 +119,7 @@ async fn v04(db: &Db) -> Value {
            "ann_approved": bodies(ann.related_through(Author::approved_comments), db).await,
            "bob_approved": bodies(bob.related_through(Author::approved_comments), db).await,
            "filtered": bodies(ann.related_through(Author::comments).filter(Comment::approved.eq(true)), db).await,
-           "count": [ann.related_through(Author::comments).count(db).await.unwrap(), bob.related_through(Author::comments).count(db).await.unwrap()],
+           "count": [ann.related_through(Author::comments).count().await.unwrap(), bob.related_through(Author::comments).count().await.unwrap()],
            "joined": joined, "merged": merged})
 }
 

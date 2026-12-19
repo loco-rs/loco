@@ -1,7 +1,7 @@
 error[E0277]: `bool` is not a condition over `Topic`
   --> tests/ui/querying_finder__test_exists_returns_false_with_false_arg.rs:14:19
    |
-14 |     Topic::filter(false).exists(db).await
+14 |     Topic::filter(false).exists().on(db).await
    |     ------------- ^^^^^ not a condition
    |     |
    |     required by a bound introduced by this call

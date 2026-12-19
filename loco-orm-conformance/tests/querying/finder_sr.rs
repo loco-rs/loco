@@ -25,12 +25,16 @@ async fn approved_found_then_missing(first: &str, second: &str) {
     check(
         first,
         &Topic::filter(Topic::approved.eq(false))
-            .find(one, &tx)
+            .find(one)
+            .on(&tx)
             .await,
     );
     check_err(
         second,
-        &Topic::filter(Topic::approved.eq(true)).find(one, &tx).await,
+        &Topic::filter(Topic::approved.eq(true))
+            .find(one)
+            .on(&tx)
+            .await,
     );
 }
 
@@ -62,7 +66,8 @@ async fn finder__test_find_on_combined_explicit_and_hashed_table_names() {
     let find = |approved: bool, author: &str| {
         Topic::filter(Topic::approved.eq(approved))
             .filter(Topic::author_name.eq(author.to_owned()))
-            .find(one, &tx)
+            .find(one)
+            .on(&tx)
     };
     check("L1400", &find(false, "David").await);
     check_err("L1401", &find(true, "David").await);
@@ -75,7 +80,8 @@ async fn interpolation(lines: [&str; 4]) {
     let by_name = |name: &str| {
         Company::filter(Company::name.eq(name.to_owned()))
             .order(Company::id)
-            .first(&tx)
+            .first()
+            .on(&tx)
     };
     let signals = by_name("37signals").await.unwrap();
     check(
@@ -90,7 +96,8 @@ async fn interpolation(lines: [&str; 4]) {
     check(lines[2], &injected.as_ref().map(AsClass));
     let topic = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
         .order(Topic::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -117,7 +124,8 @@ async fn finder__test_find_by_empty_in_condition() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     let rows = Post::filter(Post::id.in_list(Vec::<Id<Post>>::new()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L1810", &relation(rows));
 }
@@ -129,14 +137,16 @@ async fn finder__test_find_by_records() {
     let two = Post::query()
         .order(Post::id)
         .limit(2)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let ids: Vec<Id<Post>> = two.iter().map(|p| p.id).collect();
     let rows = || {
         Post::filter(Post::id.in_list(ids.clone()))
             .order(Post::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
     };
     check("L1815", &relation(rows().await));
     check("L1816", &relation(rows().await));
@@ -151,7 +161,8 @@ async fn finder__test_find_by_id_with_conditions_with_or() {
         Post::id.le(Id::<Post>::new(3)),
         Post::type_.eq("Post".to_owned()),
     ]))
-    .find_many(ids, &tx)
+    .find_many(ids)
+    .on(&tx)
     .await;
     check("L1795", &rows);
 }

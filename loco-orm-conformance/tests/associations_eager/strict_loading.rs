@@ -20,7 +20,8 @@ const FIXTURES: &[&str] = &["developers", "developers_projects", "projects", "sh
 async fn first_developer(tx: &Transaction<'_>) -> StrictDeveloper {
     StrictDeveloper::query()
         .order(StrictDeveloper::id)
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap()
@@ -29,13 +30,15 @@ async fn first_developer(tx: &Transaction<'_>) -> StrictDeveloper {
 async fn mentored(tx: &Transaction<'_>) {
     let mentor = Mentor::new()
         .set(Mentor::name, "Mentor")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let dev = first_developer(tx).await;
     dev.change()
         .set(StrictDeveloper::mentor_id, Some(mentor.id))
-        .update(tx)
+        .update()
+        .on(tx)
         .await
         .unwrap();
 }
@@ -49,7 +52,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_b
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::mentor)
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -65,7 +69,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_belongs_to_relat
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::mentor)
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -76,13 +81,15 @@ async fn shipped(tx: &Transaction<'_>) {
     let dev = first_developer(tx).await;
     let ship = Ship::query()
         .order(Ship::id)
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap();
     ship.change()
         .set(Ship::developer_id, Some(dev.id))
-        .update(tx)
+        .update()
+        .on(tx)
         .await
         .unwrap();
 }
@@ -95,7 +102,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::ship)
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -111,7 +119,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_one_relation
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::ship)
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -124,7 +133,8 @@ async fn logged(tx: &Transaction<'_>) {
         AuditLog::new()
             .set(AuditLog::message, "I am message")
             .set(AuditLog::developer_id, dev.id)
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap();
     }
@@ -138,7 +148,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::audit_logs.order(AuditLog::id))
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -154,7 +165,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_many_relatio
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::audit_logs.order(AuditLog::id))
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -168,12 +180,14 @@ async fn joined(tx: &Transaction<'_>) {
     let dev = first_developer(tx).await;
     let project = Project::query()
         .order(Project::id)
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap();
     dev.assoc(StrictDeveloper::projects)
-        .push(&project, tx)
+        .push(&project)
+        .on(tx)
         .await
         .unwrap();
 }
@@ -182,7 +196,8 @@ async fn with_projects(tx: &Transaction<'_>) -> Option<Project> {
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::projects)
         .order(StrictDeveloper::id)
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap();
@@ -217,7 +232,8 @@ async fn strict_loading__test_does_not_raise_when_checking_if_new_record_include
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::projects)
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -239,20 +255,23 @@ async fn strict_loading__test_strict_loading_has_one_reload() {
     let ship = Ship::new()
         .set(Ship::name, "The Great Ship")
         .set(Ship::developer_id, Some(dev.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::ship)
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L269", &developer.ship().cloned());
     let developer = StrictDeveloper::query()
         .includes(StrictDeveloper::ship)
-        .find(developer.id, &tx)
+        .find(developer.id)
+        .on(&tx)
         .await
         .unwrap();
     check("L273", &(developer.ship().cloned() == Some(ship)));
@@ -267,7 +286,8 @@ async fn strict_loading__test_strict_loading_with_has_many() {
         StrictDeveloper::query()
             .includes(StrictDeveloper::audit_logs)
             .order(StrictDeveloper::id)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
     };
@@ -297,14 +317,16 @@ async fn strict_loading__test_strict_loading_with_has_many_singular_association_
     let dev = StrictDeveloper::query()
         .includes(StrictDeveloper::audit_logs)
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L299", &dev.audit_logs().to_vec());
     let dev = StrictDeveloper::query()
         .includes(StrictDeveloper::audit_logs)
-        .find(dev.id, &tx)
+        .find(dev.id)
+        .on(&tx)
         .await
         .unwrap();
     check("L305", &dev.audit_logs().to_vec());
@@ -319,7 +341,8 @@ async fn strict_loading__test_preload_audit_logs_are_strict_loading_with_pluck()
     let dev = StrictDeveloper::query()
         .includes(StrictDeveloper::audit_logs)
         .order(StrictDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -338,12 +361,13 @@ use loco_orm_conformance::ar::assoc::xi::{AuditedDeveloper, PlainLog, SbdDevelop
 async fn strict_loading__test_strict_loading_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    for d in StrictDeveloper::query().all(&tx).await.unwrap() {
+    for d in StrictDeveloper::query().all().on(&tx).await.unwrap() {
         check_held("L126", &["refute"], !d.is_strict_loading());
     }
     for d in StrictDeveloper::query()
         .strict_loading()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
     {
@@ -356,12 +380,13 @@ async fn strict_loading__test_strict_loading_2() {
 async fn strict_loading__test_strict_loading_by_default() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    for d in SbdDeveloper::query().all(&tx).await.unwrap() {
+    for d in SbdDeveloper::query().all().on(&tx).await.unwrap() {
         check_held("L132", &["assert_predicate"], d.is_strict_loading());
     }
     for d in SbdDeveloper::query()
         .strict_loading_off()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap()
     {
@@ -375,7 +400,12 @@ async fn strict_loading__test_strict_loading_by_default() {
 async fn strict_loading__test_strict_loading_by_default_can_be_set_per_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let model1 = SbdDeveloper::query().first(&tx).await.unwrap().unwrap();
+    let model1 = SbdDeveloper::query()
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let model2 = first_developer(&tx).await;
     check_held("L148", &["assert_predicate"], model1.is_strict_loading());
     check_held("L149", &["refute_predicate"], !model2.is_strict_loading());
@@ -392,7 +422,8 @@ async fn strict_loading__test_preload_audit_logs_are_strict_loading_because_pare
         .includes(AuditedDeveloper::audit_logs)
         .strict_loading()
         .order(AuditedDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -414,7 +445,8 @@ async fn strict_loading__test_preload_audit_logs_are_strict_loading_because_it_i
     let dev = AuditedDeveloper::query()
         .includes(AuditedDeveloper::sbd_audit_logs)
         .order(AuditedDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -437,7 +469,8 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_p
         .eager_load(AuditedDeveloper::audit_logs)
         .strict_loading()
         .order(AuditedDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -451,7 +484,8 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_p
         .eager_load(AuditedDeveloper::audit_logs)
         .strict_loading_off()
         .order(AuditedDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -473,14 +507,16 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_i
     let dev = AuditedDeveloper::query()
         .eager_load(AuditedDeveloper::sbd_audit_logs)
         .order(AuditedDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check_held("L436", &["refute_predicate"], !dev.is_strict_loading());
     let last = SbdLog::query()
         .order(SbdLog::id.desc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -504,7 +540,8 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_p
     let dev = AuditedDeveloper::query()
         .eager_load(AuditedDeveloper::strict_loading_audit_logs)
         .order(AuditedDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -519,13 +556,15 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_p
         .eager_load(AuditedDeveloper::strict_loading_audit_logs)
         .strict_loading_off()
         .order(AuditedDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let plain = dev
         .related(AuditedDeveloper::audit_logs)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -539,7 +578,8 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_p
 async fn audit_logs(tx: &Transaction<'_>) {
     let dev = AuditedDeveloper::query()
         .order(AuditedDeveloper::id)
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap();
@@ -547,7 +587,8 @@ async fn audit_logs(tx: &Transaction<'_>) {
         PlainLog::new()
             .set(PlainLog::message, "I am message")
             .set(PlainLog::developer_id, dev.id)
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap();
     }
@@ -573,7 +614,7 @@ async fn strict_loading__test_default_mode_is_all() {
 async fn strict_loading__test_default_mode_can_be_changed_globally() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = NpDeveloper::query().first(&tx).await.unwrap().unwrap();
+    let developer = NpDeveloper::query().first().on(&tx).await.unwrap().unwrap();
     check_held(
         "L122",
         &["assert_predicate"],
@@ -589,7 +630,8 @@ async fn strict_loading__test_strict_loading_is_ignored_in_validation_context() 
     let tx = cx.tx().await;
     let developer = SbdDeveloper::query()
         .order(SbdDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -597,7 +639,8 @@ async fn strict_loading__test_strict_loading_is_ignored_in_validation_context() 
     let created = RequiredLog::new()
         .set(RequiredLog::developer_id, developer.id)
         .set(RequiredLog::message, "i am a message")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     check_held("L193", &["assert_nothing_raised"], created.is_ok());
 }
@@ -609,17 +652,16 @@ async fn strict_loading__test_strict_loading_with_reflection_is_ignored_in_valid
     let tx = cx.tx().await;
     let developer = SbdDeveloper::query()
         .order(SbdDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     check_held("L202", &["assert_predicate"], developer.is_strict_loading());
     let saved = developer
         .assoc(SbdDeveloper::required_audit_logs)
-        .create(
-            RequiredLog::new().set(RequiredLog::message, "I am message"),
-            &tx,
-        )
+        .create(RequiredLog::new().set(RequiredLog::message, "I am message"))
+        .on(&tx)
         .await;
     saved.unwrap();
 }
@@ -632,7 +674,8 @@ async fn strict_loading__test_strict_loading_on_concat_is_ignored() {
     let developer = first_developer(&tx).await.strict_loading();
     let added = developer
         .assoc(StrictDeveloper::audit_logs)
-        .create(AuditLog::new().set(AuditLog::message, "message"), &tx)
+        .create(AuditLog::new().set(AuditLog::message, "message"))
+        .on(&tx)
         .await;
     check_held("L213", &["assert_nothing_raised"], added.is_ok());
 }
@@ -662,12 +705,14 @@ async fn strict_loading__test_strict_loading_on_writer_is_ignored() {
     let log = AuditLog::new()
         .set(AuditLog::message, "message")
         .set(AuditLog::developer_id, developer.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let replaced = developer
         .assoc(StrictDeveloper::audit_logs)
-        .replace(&[log], &tx)
+        .replace(&[log])
+        .on(&tx)
         .await;
     check_held("L231", &["assert_nothing_raised"], replaced.is_ok());
 }
@@ -680,24 +725,28 @@ async fn strict_loading__test_strict_loading_can_be_turned_off_on_an_association
     let tx = cx.tx().await;
     let mentor = Mentor::new()
         .set(Mentor::name, "Mentor")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let developer = MentoredDeveloper::query()
         .order(MentoredDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let developer = developer
         .change()
         .set(MentoredDeveloper::mentor_id, Some(mentor.id))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let read = developer
         .related(MentoredDeveloper::strict_loading_off_mentor)
-        .sole(&tx)
+        .sole()
+        .on(&tx)
         .await;
     check_held(
         "L493",
@@ -733,7 +782,8 @@ async fn strict_loading__test_strict_loading_violation_can_log_instead_of_raise(
     check_held("L690", &["assert_predicate"], developer.is_strict_loading());
     let read = developer
         .related(StrictDeveloper::audit_logs)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     read.unwrap();
     let log = logged.lock().unwrap().join("\n");
@@ -754,22 +804,30 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager
     let tx = cx.tx().await;
     let developer = ProjectDeveloper::query()
         .order(ProjectDeveloper::id)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap()
         .strict_loading_n_plus_one();
     let project = developer
         .related(ProjectDeveloper::projects)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held("L104", &["refute_predicate"], project.is_some());
-    let read = project.unwrap().related(FirmProject::firm).first(&tx).await;
+    let read = project
+        .unwrap()
+        .related(FirmProject::firm)
+        .first()
+        .on(&tx)
+        .await;
     // The loaded collection is strict (Rails `load_target` marks its records).
     let all = developer
         .related(ProjectDeveloper::projects)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -834,13 +892,15 @@ async fn strict_loading__test_strict_loading_with_has_one_through_does_not_preve
                 GComputer::new().set(GComputer::extended_warranty, 1),
             ),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await;
     let linked = match &saved {
         Ok(firm) => {
             let dev = firm
                 .related(GFirm::lead_developer)
-                .first(&tx)
+                .first()
+                .on(&tx)
                 .await
                 .unwrap();
             match dev {
@@ -848,7 +908,8 @@ async fn strict_loading__test_strict_loading_with_has_one_through_does_not_preve
                     dev.name.as_deref() == Some("Joe")
                         && dev
                             .related(GDeveloper::computer)
-                            .first(&tx)
+                            .first()
+                            .on(&tx)
                             .await
                             .unwrap()
                             .is_some()

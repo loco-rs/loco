@@ -43,30 +43,34 @@ struct Setup {
 /// `setup do .. end` (`delegated_type_test.rb:15`): an entry of a new message, of the `greetings`
 /// comment and, through `thing`, of the `welcome` post, all for the `signals37` account.
 async fn setup(tx: &Transaction<'_>) -> Setup {
-    let account = DtAccount::find(Id::new(1), tx).await.unwrap();
+    let account = DtAccount::find(Id::new(1)).on(tx).await.unwrap();
     let message = Message::new()
         .set(Message::subject, "Hello world!")
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     let with_message = Entry::new()
         .set(Entry::entryable, message.id)
         .set(Entry::account_id, account.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
-    let comment = Comment::find(Id::new(1), tx).await.unwrap();
+    let comment = Comment::find(Id::new(1)).on(tx).await.unwrap();
     let with_comment = Entry::new()
         .set(Entry::entryable, comment.id)
         .set(Entry::account_id, account.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
-    let post = Post::find(Id::new(1), tx).await.unwrap();
+    let post = Post::find(Id::new(1)).on(tx).await.unwrap();
     let with_post = Entry::new()
         .set(Entry::entryable, post.id)
         .set(Entry::account_id, account.id)
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap();
     Setup {
@@ -147,9 +151,19 @@ async fn delegated_type__test_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup(&tx).await;
-    let message = Entry::messages().order(Entry::id).first(&tx).await.unwrap();
+    let message = Entry::messages()
+        .order(Entry::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L65", &message.map(|e| e.is_message()));
-    let comment = Entry::comments().order(Entry::id).first(&tx).await.unwrap();
+    let comment = Entry::comments()
+        .order(Entry::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L66", &comment.map(|e| e.is_comment()));
 }
 
@@ -158,7 +172,12 @@ async fn delegated_type__test_scope_with_custom_foreign_type() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup(&tx).await;
-    let post = Entry::posts().order(Entry::id).first(&tx).await.unwrap();
+    let post = Entry::posts()
+        .order(Entry::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L70", &post.map(|e| e.is_post()));
 }
 
@@ -167,12 +186,12 @@ async fn delegated_type__test_accessor() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let s = setup(&tx).await;
-    let message = s.with_message.message(&tx).await.unwrap();
+    let message = s.with_message.message().on(&tx).await.unwrap();
     check("L74", &message.map(|m| m.id == s.message.id));
-    check("L75", &s.with_message.comment(&tx).await.unwrap());
-    let comment = s.with_comment.comment(&tx).await.unwrap();
+    check("L75", &s.with_message.comment().on(&tx).await.unwrap());
+    let comment = s.with_comment.comment().on(&tx).await.unwrap();
     check("L77", &comment.map(|c| c.id == Id::new(1)));
-    check("L78", &s.with_comment.message(&tx).await.unwrap());
+    check("L78", &s.with_comment.message().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -198,7 +217,8 @@ async fn delegated_type__test_association_uuid() {
     let message = UuidMessage::new()
         .set(UuidMessage::uuid, Uuid::new_v4())
         .set(UuidMessage::subject, "Hello world!")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let with_message = DtUuidEntry::new()
@@ -207,13 +227,15 @@ async fn delegated_type__test_association_uuid() {
             DtUuidEntry::entryable,
             DtUuidEntryEntryable::UuidMessage(message.uuid),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let comment = UuidComment::new()
         .set(UuidComment::uuid, Uuid::new_v4())
         .set(UuidComment::content, "comment")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let with_comment = DtUuidEntry::new()
@@ -222,7 +244,8 @@ async fn delegated_type__test_association_uuid() {
             DtUuidEntry::entryable,
             DtUuidEntryEntryable::UuidComment(comment.uuid),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L92", &with_message.uuid_message_id());
@@ -249,30 +272,34 @@ async fn delegated_type__test_touch_account() {
     Message::filter(Message::id.eq(s.message.id))
         .change()
         .set(Message::updated_at, Some(before))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     Entry::filter(Entry::id.eq(s.with_message.id))
         .change()
         .set(Entry::updated_at, Some(before))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     DtAccount::filter(DtAccount::id.eq(Id::new(1)))
         .change()
         .set(DtAccount::updated_at, Some(before))
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     Recipient::new()
         .set(Recipient::message_id, s.message.id)
         .set(Recipient::email_address, "test@test.com")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let entry = s.with_message.reload(&tx).await.unwrap();
-    let account = DtAccount::find(Id::new(1), &tx).await.unwrap();
-    let message = Message::find(s.message.id, &tx).await.unwrap();
+    let entry = s.with_message.reload().on(&tx).await.unwrap();
+    let account = DtAccount::find(Id::new(1)).on(&tx).await.unwrap();
+    let message = Message::find(s.message.id).on(&tx).await.unwrap();
     check_instants(
         "L108",
         Instants::NotEqual,
@@ -313,12 +340,13 @@ async fn delegated_type__test_builder_method() {
     // `Entry.new(entryable_type: "Message").build_entryable.class`: the delegate itself, created
     // from the built shape, is a `Message`.
     let class = match Entry::build_entryable(EntryEntryableClass::Message) {
-        EntryEntryableBuilt::Message(shape) => class_of(&shape.create(&tx).await.unwrap()),
+        EntryEntryableBuilt::Message(shape) => class_of(&shape.create().on(&tx).await.unwrap()),
         EntryEntryableBuilt::Comment(shape) => class_of(
             &shape
                 .set(Comment::body, "x")
                 .set(Comment::post_id, 1)
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         ),
@@ -326,7 +354,8 @@ async fn delegated_type__test_builder_method() {
             &shape
                 .set(Post::title, "x")
                 .set(Post::body, "y")
-                .create(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap(),
         ),

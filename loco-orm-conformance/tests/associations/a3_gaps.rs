@@ -19,19 +19,21 @@ async fn autosave_association__test_autosave_works_even_when_other_callbacks_upd
     let tx = cx.tx().await;
     let saved = Graph::create(AuCbPerson::new().set(AuCbPerson::first_name, "foo"))
         .has_many(AuCbPerson::references, AuReference::new())
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("person");
     let reference = saved
         .related(AuCbPerson::references)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .expect("read");
     check(
         "L68",
         &reference.and_then(|r| r.person_id).map(|id| *id.get()),
     );
-    let person = AuCbPerson::find(saved.id, &tx).await.expect("person");
+    let person = AuCbPerson::find(saved.id).on(&tx).await.expect("person");
     check("L69", &person.first_name);
 }
 
@@ -47,12 +49,13 @@ async fn autosave_association__test_parent_should_save_children_record_with_fore
             .set(BkCompany::id, Id::new(16))
             .set(BkCompany::name, "test"),
     )
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await;
     check("L914", &company.is_ok());
     let company = company.expect("saved");
     // L915 `assert_not_empty company.reload.new_contracts` records the relation and its SQL.
-    let (rows, sql) = capture(company.related(BkCompany::new_contracts).all(&tx)).await;
+    let (rows, sql) = capture(company.related(BkCompany::new_contracts).all().on(&tx)).await;
     check_relation_sql("L915", &sql);
     if rows.expect("read").is_empty() {
         panic!("the company has no new contracts");
@@ -68,7 +71,8 @@ async fn autosave_association__test_callbacks_firing_order_on_create() {
     take_log();
     Graph::create(AuEye::new())
         .has_one(AuEye::iris, AuIris::new().set(AuIris::color, "honey"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("ok");
     check(
@@ -83,12 +87,14 @@ async fn autosave_association__test_callbacks_firing_order_on_update() {
     let tx = cx.tx().await;
     let eye = Graph::create(AuEye::new())
         .has_one(AuEye::iris, AuIris::new().set(AuIris::color, "honey"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("ok");
     let iris = eye
         .related(AuEye::iris)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("ok");
@@ -98,7 +104,8 @@ async fn autosave_association__test_callbacks_firing_order_on_update() {
             AuEye::iris,
             Graph::update(iris.change().set(AuIris::color, "green")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("ok");
     check(
@@ -115,14 +122,16 @@ async fn autosave_association__test_callbacks_firing_order_on_save() {
     take_log();
     let eye = Graph::create(AuEye::new())
         .has_one(AuEye::iris, AuIris::new().set(AuIris::color, "honey"))
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("ok");
     let mut stack = before_iris(&take_log(), "eye:save", "iris:create");
     check("L310", &stack);
     let iris = eye
         .related(AuEye::iris)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .expect("ok");
@@ -131,7 +140,8 @@ async fn autosave_association__test_callbacks_firing_order_on_save() {
             AuEye::iris,
             Graph::update(iris.change().set(AuIris::color, "blue")),
         )
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .expect("ok");
     stack.extend(before_iris(&take_log(), "eye:save", "iris:update"));
@@ -153,10 +163,12 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
         PostWithAfterCreate::comments,
         AuComment::new().set(AuComment::body, "foo"),
     )
-    .save(&tx)
+    .save()
+    .on(&tx)
     .await
     .expect("saved");
-    let stored = PostWithAfterCreate::find(post.id, &tx)
+    let stored = PostWithAfterCreate::find(post.id)
+        .on(&tx)
         .await
         .expect("stored");
     check("L1171", &stored.author_id);
@@ -171,18 +183,20 @@ async fn associations__has_one_associations__test_destroyed_by_association_set_i
     let tx = cx.tx().await;
     let author = AuDestroyByParentAuthor::new()
         .set(AuDestroyByParentAuthor::name, "Test".to_owned())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = AuDestroyByParentBook::new()
         .set(AuDestroyByParentBook::author_id, Some(author.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    author.destroy(&tx).await.unwrap();
+    author.destroy().on(&tx).await.unwrap();
     check(
         "L940",
-        &AuDestroyByParentBook::find(book.id, &tx).await.is_ok(),
+        &AuDestroyByParentBook::find(book.id).on(&tx).await.is_ok(),
     );
 }
 
@@ -193,22 +207,25 @@ async fn associations__has_one_associations__test_destroyed_by_association_set_i
     let tx = cx.tx().await;
     let author = AuDestroyByParentAuthor::new()
         .set(AuDestroyByParentAuthor::name, "Test".to_owned())
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let book = AuDestroyByParentBook::new()
         .set(AuDestroyByParentBook::author_id, Some(author.id))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let other = AuDestroyByParentBook::new().create(&tx).await.unwrap();
+    let other = AuDestroyByParentBook::new().create().on(&tx).await.unwrap();
     author
         .assoc(AuDestroyByParentAuthor::book)
-        .set(&other, &tx)
+        .set(&other)
+        .on(&tx)
         .await
         .unwrap();
     check(
         "L950",
-        &AuDestroyByParentBook::find(book.id, &tx).await.is_ok(),
+        &AuDestroyByParentBook::find(book.id).on(&tx).await.is_ok(),
     );
 }

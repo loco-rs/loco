@@ -193,34 +193,47 @@ fn a_relation_joined_under_an_alias_is_found_again_by_its_condition() {
 /// Ann wrote "Welcome" (1 comment) and then "Draft" (2 comments); Bob wrote nothing.
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
-    Author::new().set(Author::name, "Bob").create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
     let welcome = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "Welcome")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let draft = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "Draft")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, welcome.id)
         .set(Comment::body, "old")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, draft.id)
         .set(Comment::body, "new 1")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, draft.id)
         .set(Comment::body, "new 2")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -230,7 +243,8 @@ async fn guide_join_page(db: &Db) -> Result<()> {
     let authors = Author::query()
         .joins(Author::welcome_posts)
         .join_alias::<Drafts, _, _>(Author::draft_posts)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(authors.len(), 1);
     assert_eq!(authors[0].name, "Ann");
@@ -239,7 +253,8 @@ async fn guide_join_page(db: &Db) -> Result<()> {
     let joined = Author::query()
         .joins(Author::posts)
         .left_joins(Author::posts)
-        .count(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(joined, 2);
 
@@ -248,7 +263,8 @@ async fn guide_join_page(db: &Db) -> Result<()> {
     let pairs = Author::query()
         .joins(Author::posts)
         .joins(Author::welcome_posts)
-        .count(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(pairs, 2);
 
@@ -258,7 +274,8 @@ async fn guide_join_page(db: &Db) -> Result<()> {
         .joins(Author::posts)
         .eager_load(Author::posts)
         .order(Author::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(eager.len(), 1);
     assert_eq!(eager[0].posts().len(), 2);
@@ -269,7 +286,8 @@ async fn guide_join_page(db: &Db) -> Result<()> {
     let loaded = Author::query()
         .includes(Author::recent_post.includes(Post::comments))
         .order(Author::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let recent_of_ann = loaded[0].recent_post();
     let recent = recent_of_ann.as_ref().expect("Ann has posts");
@@ -298,7 +316,7 @@ async fn sqlite_then_postgres() -> Result<()> {
         "DROP TABLE ij_posts",
         "DROP TABLE ij_authors",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

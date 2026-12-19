@@ -250,7 +250,8 @@ async fn associations__eager__test_eager_with_has_and_belongs_to_many_and_limit(
         .includes(s1::Post::categories)
         .order(s1::Post::id)
         .limit(3)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L754", &posts.len());
@@ -268,7 +269,8 @@ async fn associations__eager__test_eager_association_loading_with_habtm() {
     let posts = s1::Post::query()
         .includes(s1::Post::categories)
         .order(s1::Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L818", &posts[0].categories().len());
@@ -314,7 +316,7 @@ fn rel<T: Ser + Clone>(class: &str, rows: &[T]) -> serde_json::Value {
 /// statement (`L668`) and the parents deduped (`L669`).
 macro_rules! includes_equal {
     ($tx:expr, $query:expr) => {{
-        let (rows, sql) = capture($query.all($tx)).await;
+        let (rows, sql) = capture($query.all().on($tx)).await;
         check("L668", &sql.statements.len());
         let mut rows: Vec<_> = rows.unwrap().iter().map(|r| (**r).clone()).collect();
         rows.dedup_by_key(|r| r.id);
@@ -326,7 +328,7 @@ macro_rules! includes_equal {
 /// `L665` is its statement count and `L666` its rows.
 macro_rules! joins_equal {
     ($tx:expr, $query:expr) => {{
-        let (rows, sql) = capture($query.all($tx)).await;
+        let (rows, sql) = capture($query.all().on($tx)).await;
         check("L665", &sql.statements.len());
         let mut rows = rows.unwrap();
         rows.dedup_by_key(|r| r.id);
@@ -339,11 +341,12 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
-    let bob = HabtmAuthor::find(authors::BOB, &tx).await.unwrap();
+    let bob = HabtmAuthor::find(authors::BOB).on(&tx).await.unwrap();
     let rows = bob
         .related(HabtmAuthor::post_categories)
         .order(n1::Category::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L230", &rel("Category", &rows));
@@ -357,7 +360,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let authors = HabtmAuthor::query()
         .includes(HabtmAuthor::post_categories)
         .order(HabtmAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut cats = authors[2].post_categories().to_vec();
@@ -391,11 +395,12 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
 ) {
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
-    let technology = n1::Category::find(cat::TECHNOLOGY, &tx).await.unwrap();
+    let technology = n1::Category::find(cat::TECHNOLOGY).on(&tx).await.unwrap();
     let rows = technology
         .related(n1::Category::post_comments)
         .order(Comment::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L258", &rel("Comment", &rows));
@@ -409,7 +414,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
     let categories = n1::Category::query()
         .includes(n1::Category::post_comments)
         .order(n1::Category::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut comments = categories[1].post_comments().to_vec();
@@ -436,11 +442,12 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
-    let bob = HabtmAuthor::find(authors::BOB, &tx).await.unwrap();
+    let bob = HabtmAuthor::find(authors::BOB).on(&tx).await.unwrap();
     let rows = bob
         .related(HabtmAuthor::category_post_comments)
         .order(Comment::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L287", &rel("Comment", &rows));
@@ -454,7 +461,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let authors = HabtmAuthor::query()
         .includes(HabtmAuthor::category_post_comments)
         .order(HabtmAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut comments = authors[2].category_post_comments().to_vec();
@@ -497,7 +505,7 @@ const EXTENSION_FIXTURES: &[&str] = &[
 async fn associations__extension__test_extension_on_has_many() {
     let cx = Cx::new(EXTENSION_FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = ExtPost::find(post_fx::WELCOME, &tx).await.unwrap();
+    let welcome = ExtPost::find(post_fx::WELCOME).on(&tx).await.unwrap();
     let newest = welcome
         .assoc(ExtPost::comments)
         .find_most_recent(&tx)
@@ -510,7 +518,7 @@ async fn associations__extension__test_extension_on_has_many() {
 async fn associations__extension__test_extension_on_habtm() {
     let cx = Cx::new(EXTENSION_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = ExtDeveloper::find(developers::DAVID, &tx).await.unwrap();
+    let david = ExtDeveloper::find(developers::DAVID).on(&tx).await.unwrap();
     let newest = david
         .assoc(ExtDeveloper::projects)
         .find_most_recent(&tx)
@@ -523,7 +531,7 @@ async fn associations__extension__test_extension_on_habtm() {
 async fn associations__extension__test_named_extension_on_habtm() {
     let cx = Cx::new(EXTENSION_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = ExtDeveloper::find(developers::DAVID, &tx).await.unwrap();
+    let david = ExtDeveloper::find(developers::DAVID).on(&tx).await.unwrap();
     let newest = david
         .assoc(ExtDeveloper::projects_extended_by_name)
         .find_most_recent(&tx)
@@ -536,7 +544,7 @@ async fn associations__extension__test_named_extension_on_habtm() {
 async fn associations__extension__test_named_two_extensions_on_habtm() {
     let cx = Cx::new(EXTENSION_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = ExtDeveloper::find(developers::DAVID, &tx).await.unwrap();
+    let david = ExtDeveloper::find(developers::DAVID).on(&tx).await.unwrap();
     let proxy = david.assoc(ExtDeveloper::projects_extended_by_name_twice);
     check("L27", &proxy.find_most_recent(&tx).await.unwrap());
     check("L28", &proxy.find_least_recent(&tx).await.unwrap());
@@ -546,7 +554,7 @@ async fn associations__extension__test_named_two_extensions_on_habtm() {
 async fn associations__extension__test_named_extension_and_block_on_habtm() {
     let cx = Cx::new(EXTENSION_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = ExtDeveloper::find(developers::DAVID, &tx).await.unwrap();
+    let david = ExtDeveloper::find(developers::DAVID).on(&tx).await.unwrap();
     let proxy = david.assoc(ExtDeveloper::projects_extended_by_name_and_block);
     check("L32", &proxy.find_most_recent(&tx).await.unwrap());
     check("L33", &proxy.find_least_recent(&tx).await.unwrap());
@@ -558,7 +566,8 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
     let tx = cx.tx().await;
     let eponine = DeveloperWithExtendOption::new()
         .set(DeveloperWithExtendOption::name, "Eponine")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check(
@@ -587,7 +596,8 @@ const THINKING: i64 = 2;
 async fn tags_of(post: &HtPost, tx: &Transaction<'_>) -> Vec<HtTag> {
     post.related(HtPost::tags)
         .order(HtTag::id)
-        .all(tx)
+        .all()
+        .on(tx)
         .await
         .unwrap()
 }
@@ -596,24 +606,30 @@ async fn tags_of(post: &HtPost, tx: &Transaction<'_>) -> Vec<HtTag> {
 async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through() {
     let cx = Cx::new(JOIN_MODEL_FIXTURES).await;
     let tx = cx.tx().await;
-    let post = HtPost::find(THINKING, &tx).await.unwrap();
+    let post = HtPost::find(THINKING).on(&tx).await.unwrap();
     let tag = HtTag::new()
         .set(HtTag::name, "doomed")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    post.assoc(HtPost::tags).push(&tag, &tx).await.unwrap();
+    post.assoc(HtPost::tags).push(&tag).on(&tx).await.unwrap();
     check(
         "L578",
-        &post.related(HtPost::taggings).count(&tx).await.unwrap(),
+        &post
+            .related(HtPost::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L579",
-        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+        &post.related(HtPost::tags).count().on(&tx).await.unwrap(),
     );
     let with_doomed = tags_of(&post, &tx).await;
     check("L580", &with_doomed.ser());
-    let unlinked = post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
+    let unlinked = post.assoc(HtPost::tags).delete(&tag).on(&tx).await.unwrap();
     must("one join row was deleted", unlinked == 1);
     let remaining = tags_of(&post, &tx).await;
     let mut removed = Vec::new();
@@ -626,11 +642,16 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     check("L583", &remaining.len());
     check(
         "L584",
-        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+        &post.related(HtPost::tags).count().on(&tx).await.unwrap(),
     );
     check(
         "L585",
-        &post.related(HtPost::taggings).count(&tx).await.unwrap(),
+        &post
+            .related(HtPost::taggings)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     check("L586", &remaining.ser());
 }
@@ -640,31 +661,42 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
 ) {
     let cx = Cx::new(JOIN_MODEL_FIXTURES).await;
     let tx = cx.tx().await;
-    let post = HtPost::find(THINKING, &tx).await.unwrap();
+    let post = HtPost::find(THINKING).on(&tx).await.unwrap();
     let doomed = HtTag::new()
         .set(HtTag::name, "doomed")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let doomed2 = HtTag::new()
         .set(HtTag::name, "doomed2")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let quaked = HtTag::new()
         .set(HtTag::name, "quaked")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    post.assoc(HtPost::tags).push(&doomed, &tx).await.unwrap();
-    post.assoc(HtPost::tags).push(&doomed2, &tx).await.unwrap();
+    post.assoc(HtPost::tags)
+        .push(&doomed)
+        .on(&tx)
+        .await
+        .unwrap();
+    post.assoc(HtPost::tags)
+        .push(&doomed2)
+        .on(&tx)
+        .await
+        .unwrap();
     check(
         "L597",
-        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+        &post.related(HtPost::tags).count().on(&tx).await.unwrap(),
     );
     let all = [doomed, doomed2, quaked];
     for tag in &all {
-        post.assoc(HtPost::tags).delete(tag, &tx).await.unwrap();
+        post.assoc(HtPost::tags).delete(tag).on(&tx).await.unwrap();
     }
     // `delete(*records)` answers the records it was given once none of them is linked any more.
     let remaining = tags_of(&post, &tx).await;
@@ -677,11 +709,11 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     check("L599", &deleted.ser());
     check(
         "L600",
-        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+        &post.related(HtPost::tags).count().on(&tx).await.unwrap(),
     );
     check(
         "L601",
-        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+        &post.related(HtPost::tags).count().on(&tx).await.unwrap(),
     );
     check("L602", &tags_of(&post, &tx).await.ser());
 }
@@ -694,30 +726,40 @@ async fn habtm_destroy_order__test_should_not_raise_error_if_have_foreign_key_in
     let tx = cx.tx().await;
     let student = HbStudent::new()
         .set(HbStudent::name, "Ben Bitdiddle")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let lesson = HbLesson::new()
         .set(HbLesson::name, "SICP")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     lesson
         .assoc(HbLesson::students)
-        .push(&student, &tx)
+        .push(&student)
+        .on(&tx)
         .await
         .unwrap();
-    student.clone().destroy(&tx).await.unwrap();
+    student.clone().destroy().on(&tx).await.unwrap();
     // reloaded: the student is gone and so is its join row
     let students = HbStudent::query()
         .filter(HbStudent::id.eq(student.id))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .unwrap();
     must("the student row is gone", students == 0);
     must(
         "its join row is gone",
-        lesson.related(HbLesson::students).count(&tx).await.unwrap() == 0,
+        lesson
+            .related(HbLesson::students)
+            .count()
+            .on(&tx)
+            .await
+            .unwrap()
+            == 0,
     );
     check("L26", &student);
 }
@@ -729,7 +771,8 @@ async fn associations__eager__test_deep_including_through_habtm() {
     let posts = DeepPost::query()
         .includes(DeepPost::categories.includes(DeepCategory::categorizations))
         .order(DeepPost::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let mut first = posts[0].categories().to_vec();
@@ -748,7 +791,8 @@ async fn associations__eager__test_associations_with_extensions_are_not_instance
     let authors = HabtmAuthor::query()
         .includes(HabtmAuthor::posts)
         .order(HabtmAuthor::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let authors: Vec<HabtmAuthor> = authors.iter().map(|a| (**a).clone()).collect();
@@ -766,12 +810,14 @@ async fn associations__belongs_to_associations__test_failing_create() {
     let tx = cx.tx().await;
     let client = a2::Firm::new()
         .set(a2::Firm::name, "Jimmy")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let account = client
         .assoc(a2::Firm::account)
-        .create(a2::Account::new(), &tx)
+        .create(a2::Account::new())
+        .on(&tx)
         .await;
     check_err("L484", &account);
     // `client.account` is the unsaved draft the failed create leaves (L485, L486): it is the
@@ -789,21 +835,24 @@ async fn associations__belongs_to_associations__test_failing_create() {
 async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let firm = RFirm::find(1, &tx).await.unwrap();
+    let firm = RFirm::find(1).on(&tx).await.unwrap();
     let good = RClient::new()
         .set(RClient::name, "Good")
         .set(RClient::type_, "Client")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let bad = RClient::new()
         .set(RClient::name, "Bad")
         .set(RClient::type_, "Client")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     firm.assoc(RFirm::clients_of_firm)
-        .replace(&[good.clone(), bad.clone()], &tx)
+        .replace(&[good.clone(), bad.clone()])
+        .on(&tx)
         .await
         .unwrap();
     // `Client.new(name: "Bad", raise_on_destroy: true)`: this client's destroy raises.
@@ -812,7 +861,8 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
     let destroyed: Result<Vec<RClient>> = tx
         .transaction(async |inner| {
             firm.assoc(RFirm::clients_of_firm)
-                .destroy_many(&[good, bad], inner)
+                .destroy_many(&[good, bad])
+                .on(inner)
                 .await
         })
         .await;
@@ -827,7 +877,12 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
     ) {
         panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
     }
-    let clients = firm.related(RFirm::clients_of_firm).all(&tx).await.unwrap();
+    let clients = firm
+        .related(RFirm::clients_of_firm)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1589", &rel("Client", &clients));
 }
 
@@ -838,16 +893,17 @@ async fn associations__join_model__test_has_many_through_collection_size_uses_co
 ) {
     let cx = Cx::new(&["categories", "categorizations"]).await;
     let tx = cx.tx().await;
-    let general = CountedCategory::find(cat::GENERAL, &tx).await.unwrap();
+    let general = CountedCategory::find(cat::GENERAL).on(&tx).await.unwrap();
     general
         .change()
         .set(CountedCategory::categorizations_count, Some(100))
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let general = CountedCategory::find(cat::GENERAL, &tx).await.unwrap();
+    let general = CountedCategory::find(cat::GENERAL).on(&tx).await.unwrap();
     let proxy = general.assoc(CountedCategory::categorizations);
-    check("L545", &proxy.size(&tx).await.unwrap());
+    check("L545", &proxy.size().on(&tx).await.unwrap());
     // `assert_not_predicate c.categorizations, :loaded?`: `size` read no rows
     check("L546", &!proxy.collection().loaded());
 }
@@ -869,7 +925,7 @@ async fn associations__extension__test_extension_with_dirty_target() {
     let cx = Cx::new(EXTENSION_FIXTURES).await;
     let tx = cx.tx().await;
     let (found, sql) = capture(async {
-        let welcome = ExtPost::find(post_fx::WELCOME, &tx).await?;
+        let welcome = ExtPost::find(post_fx::WELCOME).on(&tx).await?;
         let mut comments = welcome.assoc(ExtPost::comments).collection();
         comments.build(Comment::new().set(Comment::body, "New comment"));
         let hit = comments
@@ -888,7 +944,7 @@ async fn associations__extension__test_proxy_association_after_scoped() {
     use loco_orm_conformance::ar::assoc::hb::CommentsAssociation;
     let cx = Cx::new(EXTENSION_FIXTURES).await;
     let tx = cx.tx().await;
-    let (welcome, sql) = capture(ExtPost::find(post_fx::WELCOME, &tx)).await;
+    let (welcome, sql) = capture(ExtPost::find(post_fx::WELCOME).on(&tx)).await;
     let welcome = welcome.unwrap();
     check_sql("L79", &sql);
     let proxy = welcome.assoc(ExtPost::comments);

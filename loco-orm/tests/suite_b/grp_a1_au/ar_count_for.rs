@@ -56,37 +56,53 @@ fn capture(db: &Db) -> Arc<Mutex<Vec<String>>> {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
-    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
-    let _cy = Author::new().set(Author::name, "Cy").create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
+    let _cy = Author::new()
+        .set(Author::name, "Cy")
+        .create()
+        .on(db)
+        .await?;
     let one = Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "Two")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Book::new()
         .set(Book::author_id, bob.id)
         .set(Book::title, "Three")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     for _ in 0..3 {
         Review::new()
             .set(Review::book_id, one.id)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
 
     // Parents read without `with_count`; one statement counts them all, aligned.
-    let authors = Author::query().order(Author::id).all(db).await?;
+    let authors = Author::query().order(Author::id).all().on(db).await?;
     let seen = capture(db);
-    let counts = Author::count_for(Author::books, &authors, db).await?;
+    let counts = Author::count_for(Author::books, &authors).on(db).await?;
     assert_eq!(counts, [2, 1, 0]);
     let sql = std::mem::take(&mut *seen.lock().unwrap());
     assert_eq!(sql.len(), 1, "{sql:?}");
@@ -104,62 +120,74 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         authors[1].clone(),
     ];
     assert_eq!(
-        Author::count_for(Author::books, &shuffled, db).await?,
+        Author::count_for(Author::books, &shuffled).on(db).await?,
         [0, 2, 0, 1]
     );
     // `through` counts the far table; the relation form is the same call.
     assert_eq!(
-        Author::count_for(Author::reviews, &authors, db).await?,
+        Author::count_for(Author::reviews, &authors).on(db).await?,
         [3, 0, 0]
     );
-    assert_eq!(Author::reviews.count_for(&authors, db).await?, [3, 0, 0]);
+    assert_eq!(Author::reviews.count_for(&authors).on(db).await?, [3, 0, 0]);
     // No parents: no statement.
     seen.lock().unwrap().clear();
-    assert!(Author::count_for(Author::books, &[], db).await?.is_empty());
+    assert!(Author::count_for(Author::books, &[])
+        .on(db)
+        .await?
+        .is_empty());
     assert!(seen.lock().unwrap().is_empty());
     // It agrees with `with_count`.
     let with = Author::query()
         .with_count(Author::books)
         .order(Author::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     let from_with: Vec<i64> = with.iter().map(|a| a.books_count()).collect();
     assert_eq!(
         from_with,
-        Author::count_for(Author::books, &authors, db).await?
+        Author::count_for(Author::books, &authors).on(db).await?
     );
 
     // Composite-key parents.
     Cart::new()
         .set(Cart::shop_id, 1)
         .set(Cart::id, 1)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Cart::new()
         .set(Cart::shop_id, 1)
         .set(Cart::id, 2)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Cart::new()
         .set(Cart::shop_id, 2)
         .set(Cart::id, 1)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     for (shop, cart) in [(1, 1), (1, 1), (2, 1)] {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::cart_id, cart)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     let carts = Cart::query()
         .order(Cart::shop_id)
         .order(Cart::id)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(carts.len(), 3);
     // (1,1) has two items, (1,2) none, (2,1) one: the shop is part of the key.
-    assert_eq!(Cart::count_for(Cart::items, &carts, db).await?, [2, 0, 1]);
+    assert_eq!(
+        Cart::count_for(Cart::items, &carts).on(db).await?,
+        [2, 0, 1]
+    );
     Ok(())
 }
 
@@ -210,7 +238,8 @@ async fn postgres() -> Result<()> {
         "cf_authors",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

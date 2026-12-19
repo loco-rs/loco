@@ -16,7 +16,8 @@ async fn comments_of_post_4(key: &str, text: &str) {
     let read = RComment::query()
         .eager_load(RComment::post)
         .filter(condition(text).bind(4_i64))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_holds(key, read.is_ok());
 }
@@ -43,7 +44,8 @@ async fn associations__eager__test_eager_with_floating_point_numbers() {
     let (rows, sql) = capture(
         RComment::filter(condition("123.456 = 123.456"))
             .includes(RComment::post)
-            .all(&tx),
+            .all()
+            .on(&tx),
     )
     .await;
     let n = if rows.is_ok() {

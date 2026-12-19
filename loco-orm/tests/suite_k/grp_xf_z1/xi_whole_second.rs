@@ -26,7 +26,8 @@ fn tm(h: u32, us: u32) -> Time {
 
 async fn stored(db: &Db) -> Vec<(String, Option<String>)> {
     raw::query("SELECT at, tm FROM xi_whole_second ORDER BY id")
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
 }
@@ -41,7 +42,8 @@ async fn sqlite_writes_the_fraction_only_when_there_is_one() {
         raw::execute(
             "CREATE TABLE xi_whole_second (id INTEGER PRIMARY KEY, at TEXT NOT NULL, tm TEXT)",
         )
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         for (a, t) in [
@@ -50,7 +52,7 @@ async fn sqlite_writes_the_fraction_only_when_there_is_one() {
             ("2024-06-15T12:00:00.000500Z", tm(12, 0)),
         ] {
             let ev = Ev::new().set(Ev::at, at(a)).set(Ev::tm, Some(t));
-            ev.create(&db).await.unwrap();
+            ev.create().on(&db).await.unwrap();
         }
         assert_eq!(
             stored(&db).await,
@@ -62,13 +64,22 @@ async fn sqlite_writes_the_fraction_only_when_there_is_one() {
             .map(|(a, t)| (a.to_owned(), Some(t.to_owned())))
         );
         raw::execute("INSERT INTO xi_whole_second (at) VALUES ('2024-06-15 12:00:00.000000')")
-            .run(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let noon = at("2024-06-15T12:00:00Z");
-        let last = Ev::query().order(Ev::id.desc()).first(&db).await.unwrap();
+        let last = Ev::query()
+            .order(Ev::id.desc())
+            .first()
+            .on(&db)
+            .await
+            .unwrap();
         assert_eq!(last.map(|e| e.at), Some(noon));
-        assert_eq!(Ev::filter(Ev::at.eq(noon)).count(&db).await.unwrap(), 1);
+        assert_eq!(
+            Ev::filter(Ev::at.eq(noon)).count().on(&db).await.unwrap(),
+            1
+        );
     }
     let quote = |b: Bind| quoting::quote(&b, Dialect::Sqlite).unwrap();
     let noon = at("2024-06-15T12:00:00Z");

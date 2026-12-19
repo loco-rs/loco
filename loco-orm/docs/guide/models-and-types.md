@@ -33,11 +33,11 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let shipped = Order::filter(Order::status.eq(OrderStatus::Shipped)).all(db).await?;
-let open = Order::filter(Order::status.ne(OrderStatus::Complete) & Order::status.ne(OrderStatus::Cancelled)).all(db).await?;
+let shipped = Order::filter(Order::status.eq(OrderStatus::Shipped)).all().on(db).await?;
+let open = Order::filter(Order::status.ne(OrderStatus::Complete) & Order::status.ne(OrderStatus::Cancelled)).all().on(db).await?;
 
 if let Some(order) = shipped.into_iter().next() {
-    let order = order.change().set(Order::status, OrderStatus::Complete).update(db).await?;
+    let order = order.change().set(Order::status, OrderStatus::Complete).update().on(db).await?;
     assert!(matches!(order.status, OrderStatus::Complete));
 }
 # let _ = open;
@@ -66,10 +66,10 @@ stored type — `i64` unless the model says otherwise. The SQL does not change.
 // `Item::id` is an `Id<Item>`; `Item::id.raw()` is the same column as an `i64`.
 let (highest, total): (Option<i64>, Option<i64>) = Item::query()
     .select((max(Item::id.raw()), sum(Item::id.raw())))
-    .one(db)
+    .one().on(db)
     .await?;
 // The rows with an even key.
-let even = Item::filter(Item::id.raw().bit_and(1).eq(0)).all(db).await?;
+let even = Item::filter(Item::id.raw().bit_and(1).eq(0)).all().on(db).await?;
 # assert!(highest.is_some() && total.is_some() && !even.is_empty());
 # Ok(()) }
 ```
@@ -111,15 +111,15 @@ pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
 pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-let rex = Dog::new().set(Dog::name, "Rex").create(db).await?;          // kind = 'Dog'
-let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
-let all = AnyAnimal::all(Animal::query(), db).await?;        // each row as its subtype
+let rex = Dog::new().set(Dog::name, "Rex").create().on(db).await?;          // kind = 'Dog'
+let dogs = Dog::query().count().on(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
+let all = AnyAnimal::all(Animal::query()).on(db).await?;        // each row as its subtype
 let cat: Cat = rex.becomes()?;                               // keeps kind = 'Dog' (Rails becomes)
 let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
 # Ok(()) }
 ```
 
-As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
+As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update().on(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
 
 `rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
 `kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
@@ -167,9 +167,9 @@ impl Composed<Note> for Address {
     }
 }
 
-Note::query().filter(home.matches()).all(db).await?;            // street = ? AND city = ?
-Note::query().filter(Cond::any_of([&home, &elm].map(Composed::matches))).all(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
-Note::query().filter(Address::blank()).all(db).await?; // both columns IS NULL
+Note::query().filter(home.matches()).all().on(db).await?;            // street = ? AND city = ?
+Note::query().filter(Cond::any_of([&home, &elm].map(Composed::matches))).all().on(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
+Note::query().filter(Address::blank()).all().on(db).await?; // both columns IS NULL
 let home = Address::compose(&row);                             // `note.address`
 # Ok(()) }
 ```
@@ -242,14 +242,14 @@ pub struct Book {
 
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-let book = Book::new().set(Book::author_id, 1).set(Book::id, 2).set(Book::title, "Beta").create(db).await?; // components are required columns
-let found = Book::find((1, 2), db).await?;                     // WHERE author_id = 1 AND id = 2
-let some = Book::find_many([(1, 2), (2, 1)], db).await?;       // WHERE (author_id = 1 AND id = 2) OR (author_id = 2 AND id = 1)
-let has = Book::query().contains((1, 2), db).await?;           // Rails `include?` / `member?`
-let keys = Book::query().ids(db).await?;                       // Vec<CompositeKey<(i64, i64)>>
-let renamed = found.change().set(Book::title, "Beta 2").update(db).await?; // WHERE author_id = 1 AND id = 2
-renamed.reload(db).await?;
-renamed.destroy(db).await?;
+let book = Book::new().set(Book::author_id, 1).set(Book::id, 2).set(Book::title, "Beta").create().on(db).await?; // components are required columns
+let found = Book::find((1, 2)).on(db).await?;                     // WHERE author_id = 1 AND id = 2
+let some = Book::find_many([(1, 2), (2, 1)]).on(db).await?;       // WHERE (author_id = 1 AND id = 2) OR (author_id = 2 AND id = 1)
+let has = Book::query().contains((1, 2)).on(db).await?;           // Rails `include?` / `member?`
+let keys = Book::query().ids().on(db).await?;                       // Vec<CompositeKey<(i64, i64)>>
+let renamed = found.change().set(Book::title, "Beta 2").update().on(db).await?; // WHERE author_id = 1 AND id = 2
+renamed.reload().on(db).await?;
+renamed.destroy().on(db).await?;
 # Ok(()) }
 ```
 
@@ -286,13 +286,13 @@ pub struct Book {
 
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-Book::new().set(Book::title, "A").set(Book::last_read, LastRead::Reading).create(db).await?;   // INSERT .. last_read = 2
-Book::filter(Book::last_read.eq(LastRead::Reading)).count(db).await?;    // WHERE last_read = ?  [2]
+Book::new().set(Book::title, "A").set(Book::last_read, LastRead::Reading).create().on(db).await?;   // INSERT .. last_read = 2
+Book::filter(Book::last_read.eq(LastRead::Reading)).count().on(db).await?;    // WHERE last_read = ?  [2]
 Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read])); // IN (?, ?)  [0, 3]
 let states: Vec<LastRead> = Book::query()
     .select(Book::last_read)
     .order(Book::last_read.desc())                                    // ORDER BY last_read DESC (by integer)
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -336,12 +336,12 @@ pub struct Item { pub id: Id<Item>, pub shop_id: Option<i32>, pub order_id: Opti
 # let order: Order = any();
 # let item: Item = any();
 # let other: Order = any();
-Order::query().includes(Order::items).all(db).await?;          // WHERE (shop_id = ? AND order_id = ?) OR (..): one statement
-Item::query().joins(Item::order).all(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
-Order::query().filter(Order::items.missing()).all(db).await?;
-order.related(Order::items).all(db).await?;                // WHERE shop_id = ? AND order_id = ?
-item.assoc(Item::order).set(&other, db).await?;            // sets both columns; `.clear(db)` nulls both
-order.assoc(Order::items).create(Item::new().set(Item::name, "x"), db).await?;
+Order::query().includes(Order::items).all().on(db).await?;          // WHERE (shop_id = ? AND order_id = ?) OR (..): one statement
+Item::query().joins(Item::order).all().on(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
+Order::query().filter(Order::items.missing()).all().on(db).await?;
+order.related(Order::items).all().on(db).await?;                // WHERE shop_id = ? AND order_id = ?
+item.assoc(Item::order).set(&other).on(db).await?;            // sets both columns; `.clear().on(db)` nulls both
+order.assoc(Order::items).create(Item::new().set(Item::name, "x")).on(db).await?;
 # Ok(()) }
 ```
 
@@ -380,15 +380,15 @@ pub struct Entry {
     pub entryable: EntryEntryable,
 }
 # async fn guide_delegated_page(db: &Db, message: Message) -> Result<()> {
-let entry = Entry::new().set(Entry::entryable, message.id).create(db).await?;
+let entry = Entry::new().set(Entry::entryable, message.id).create().on(db).await?;
 let class: EntryEntryableClass = entry.entryable_class();       // Rails `entryable_class`
 assert_eq!(class.singular(), "message");                        // `entryable_name`
 assert!(entry.is_message() && !entry.is_comment());             // `message?`, `comment?`
-let messages = Entry::messages().all(db).await?;                // the scope `Entry.messages`
+let messages = Entry::messages().all().on(db).await?;                // the scope `Entry.messages`
 assert!(messages.iter().any(|m| m.id == entry.id));
 let id: Option<Id<Message>> = entry.message_id();              // `message_id`
 assert_eq!(id, Some(message.id));
-let delegate: Option<Message> = entry.message(db).await?;      // `message`: one explicit load
+let delegate: Option<Message> = entry.message().on(db).await?;      // `message`: one explicit load
 assert_eq!(delegate.map(|m| m.id), Some(message.id));
 let types: &[EntryEntryableClass] = Entry::entryable_types();  // `entryable_types`
 assert_eq!(types.len(), 2);
@@ -402,7 +402,7 @@ assert_eq!(built.class(), EntryEntryableClass::Message);
 fieldless enum with `name()` (the stored class name), `singular()` and one `is_<singular>()` per target
 (Rails' `StringInquirer`). A type that is not a target of the morph field does not compile. `Entry::DELEGATED`
 lists the declarations (`DelegatedInfo { role, types, foreign_type, foreign_key }`). `delegated_type` does not
-take `scope:`; the loaded accessor is an explicit `entry.message(db)`, never an implicit load.
+take `scope:`; the loaded accessor is an explicit `entry.message().on(db)`, never an implicit load.
 
 **Typed events.** `Db::on_statement` events carry `operation()` (`Select`, `Insert`, `Update`, `Delete`,
 `Transaction`, `Other`), `is_async()` (the statement ran for a `load_async` handle) and `lock_wait()` (the
@@ -460,13 +460,13 @@ record" and `UnknownPrimaryKey` do not compile.
 # let user: User = any();
 purpose!(pub Invite = "invite");                          // a purpose is a type
 
-let token = user.signed_id(db)?;
-User::find_signed(&token, db).await?;                     // Option<User>: None for a bad, expired or deleted one
-User::find_signed_or_fail(&token, db).await?;             // find_signed!: InvalidSignature / NotFound
+let token = user.signed_id()?;
+User::find_signed(&token).on(db).await?;                     // Option<User>: None for a bad, expired or deleted one
+User::find_signed_or_fail(&token).on(db).await?;             // find_signed!: InvalidSignature / NotFound
 
-let invite = user.signed_id_with(db, Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
-User::find_signed_with(&invite, Signing::new().purpose::<Invite>(), db).await?;
-User::query().filter(User::active.eq(true)).find_signed(&token, db).await?;   // the relation form
+let invite = user.signed_id_with(Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
+User::find_signed_with(&invite, Signing::new().purpose::<Invite>()).on(db).await?;
+User::query().filter(User::active.eq(true)).find_signed(&token).on(db).await?;   // the relation form
 # Ok(()) }
 ```
 
@@ -495,10 +495,10 @@ token_for!(pub Login for User = "login");
 token_for!(pub PasswordReset for User = "password_reset", expires_in = Duration::from_secs(900),
     data = |user| -> Option<String> { user.digest.clone() });
 
-let token = user.generate_token_for::<PasswordReset, _>(db)?;
-User::find_by_token_for::<PasswordReset, _>(&token, db).await?;          // Option<User>
-User::find_by_token_for_or_fail::<PasswordReset, _>(&token, db).await?;  // find_by_token_for!
-User::query().filter(User::active.eq(true)).find_by_token_for::<Login, _>(&token, db).await?;
+let token = user.generate_token_for::<PasswordReset>()?;
+User::find_by_token_for::<PasswordReset>(&token).on(db).await?;          // Option<User>
+User::find_by_token_for_or_fail::<PasswordReset>(&token).on(db).await?;  // find_by_token_for!
+User::query().filter(User::active.eq(true)).find_by_token_for::<Login>(&token).on(db).await?;
 # Ok(()) }
 ```
 
@@ -522,7 +522,7 @@ every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*
 
 `DatabaseTasks::dump_schema_cache(&db, path)` writes the tables, columns and indexes the database reports as YAML
 (`version: 1`, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
-`clear_schema_cache(path)` removes the file. `raw::select_all(sql).run(&db)` returns a `ResultSet`; build one with
+`clear_schema_cache(path)` removes the file. `raw::select_all(sql).run().on(&db)` returns a `ResultSet`; build one with
 `ResultSet::new(columns, rows, types)` and call `cast_values()`. `CopyOptions::default().on(&db)` numbers copied
 migrations from the pool's clock. Errors reading or writing files are `Error::Io { path, kind, message }`.
 
@@ -548,11 +548,11 @@ associations use. `#[model(query_constraints = (a, b))]` is that declaration:
 # async fn run(db: &Db) -> Result<()> {
 # let shirt: Clothing = any();
 // #[model(table_name = "clothing_items", query_constraints = (clothing_type, color))]
-let shirt = Clothing::find(1, db).await?;                         // WHERE id = 1  (the key)
-shirt.clone().reload(db).await?;                                  // WHERE clothing_type = ? AND color = ?
-shirt.clone().change().set(Clothing::description, "Lovely").update(db).await?;   // UPDATE .. WHERE clothing_type = ? AND color = ?
-shirt.clone().change().set(Clothing::color, "blue").update(db).await?;           // SET color = 'blue' WHERE .. color = 'green'
-shirt.clone().destroy(db).await?;                                  // DELETE .. WHERE clothing_type = ? AND color = ?
+let shirt = Clothing::find(1).on(db).await?;                         // WHERE id = 1  (the key)
+shirt.clone().reload().on(db).await?;                                  // WHERE clothing_type = ? AND color = ?
+shirt.clone().change().set(Clothing::description, "Lovely").update().on(db).await?;   // UPDATE .. WHERE clothing_type = ? AND color = ?
+shirt.clone().change().set(Clothing::color, "blue").update().on(db).await?;           // SET color = 'blue' WHERE .. color = 'green'
+shirt.clone().destroy().on(db).await?;                                  // DELETE .. WHERE clothing_type = ? AND color = ?
 Clothing::query_constraints_list();                               // Some(["clothing_type", "color"])
 # Ok(()) }
 ```
@@ -581,13 +581,13 @@ pub struct Comment {
 
 # fn main() {}
 # async fn run(db: &Db, comment: Comment) -> Result<()> {
-comment.reload(db).await?;      // WHERE blog_id IS NULL AND id = ?   once blog_id is None
+comment.reload().on(db).await?;      // WHERE blog_id IS NULL AND id = ?   once blog_id is None
 # Ok(()) }
 ```
 
 A composite *key* may have a nullable component too (`Cpk::Order` is created with a NULL
 `shop_id`): `key = (shop_id, id)` over `shop_id: Option<i32>` is `CompositeKey<(Option<i32>, i64)>`,
-and `Order::find((None, 5), db)` is `WHERE shop_id IS NULL AND id = 5`. A link row is absent only
+and `Order::find((None, 5)).on(db)` is `WHERE shop_id IS NULL AND id = 5`. A link row is absent only
 when a non-nullable component of its key is NULL; a foreign key field has to be `Option<T>`
 where the key component is.
 
@@ -618,9 +618,9 @@ holds the columns the relation's first link reads; a column it does not set reac
 # #[belongs_to(author: Author)]
 # pub struct Note { pub id: Id<Note>, pub author_id: Id<Author>, pub body: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
-let held = Book::new().set(Book::author_id, 1).set(Book::id, Id::new(10)).related(Book::chapters).all(db).await?;  // the chapters of book (1, 10)
-let none = Book::new().set(Book::author_id, 1).related(Book::chapters).all(db).await?;         // no id: no rows, no statement
-let owner = Note::new().set(Note::author_id, Id::new(7)).related(Note::author).first(db).await?;         // a belongs_to reads its foreign key
+let held = Book::new().set(Book::author_id, 1).set(Book::id, Id::new(10)).related(Book::chapters).all().on(db).await?;  // the chapters of book (1, 10)
+let none = Book::new().set(Book::author_id, 1).related(Book::chapters).all().on(db).await?;         // no id: no rows, no statement
+let owner = Note::new().set(Note::author_id, Id::new(7)).related(Note::author).first().on(db).await?;         // a belongs_to reads its foreign key
 # Ok(()) }
 ```
 
@@ -655,7 +655,7 @@ column of the link moved.
 # pub struct CrBook { pub id: Id<CrBook>, pub shop_id: i32, pub cr_order_id: i64 }
 # async fn run(db: &Db) -> Result<()> {
 # let order: CrOrder = any();
-order.change().set(CrOrder::shop_id, 3).cascade(CrOrder::book).update(db).await?;
+order.change().set(CrOrder::shop_id, 3).cascade(CrOrder::book).update().on(db).await?;
 # Ok(()) }
 ```
 
@@ -690,7 +690,7 @@ before the next hop, so it never reads the rest.
 # async fn run(db: &Db) -> Result<()> {
 # let writer: Writer = any();
 // #[has_one(first_remark: Remark, through = newest_article, source = remarks)]
-let remark = writer.related(Writer::first_remark).first(db).await?;
+let remark = writer.related(Writer::first_remark).first().on(db).await?;
 # Ok(()) }
 ```
 
@@ -758,8 +758,8 @@ assert!(!spaces.predicate(Item::title));           // title? does
 #     pub doc: Option<serde_json::Value>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-let stored = Item::new().set(Item::active, false).create(db).await?;
-let found = Item::find(stored.id, db).await?;
+let stored = Item::new().set(Item::active, false).create().on(db).await?;
+let found = Item::find(stored.id).on(db).await?;
 assert!(found.present(Item::active));              // false is a value
 assert!(!found.predicate(Item::active));           // and is not true
 # Ok(()) }
@@ -785,12 +785,12 @@ assert!(!found.predicate(Item::active));           // and is not true
 # fn main() {}
 # async fn run(db: Db) -> Result<()> {
 for (value, expected) in [(None, false), (Some(0), false), (Some(1), true)] {
-    let row = Item::new().set(Item::qty, value).create(&db).await?;
-    assert_eq!(Item::find(row.id, &db).await?.predicate(Item::qty), expected);
+    let row = Item::new().set(Item::qty, value).create().on(&db).await?;
+    assert_eq!(Item::find(row.id).on(&db).await?.predicate(Item::qty), expected);
 }
 let rows = Item::query()
     .select((Item::id, sql::val(1).eq(sql::val(2)), sql::val(2).eq(sql::val(2))))
-    .all(&db)
+    .all().on(&db)
     .await?;
 assert!(!rows[0].1.predicate() && rows[0].2.predicate());
 # Ok(()) }
@@ -813,7 +813,7 @@ then has:
 Rails raises `NoMethodError` for nil assigned to an aggregate without `allow_nil` and for a value with no
 converter; here the call does not compile. `compose_none` takes no input, so no converter runs for nil
 (`gps_conversion_was_run` stays unset). The setters write ordinary columns: `changes()`, `attribute(col)`
-and the `UPDATE` see them, and `query.change().compose(&v).update_all(db)` writes a value object to many rows.
+and the `UPDATE` see them, and `query.change().compose(&v).update_all().on(db)` writes a value object to many rows.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -887,8 +887,8 @@ impl ComposedNil<Customer> for Address {
 
 let change = row.change().compose(&elm);
 assert_eq!(change.composed::<Address>(), Some(elm));   // in memory, before the write
-let saved = change.update(db).await?;
-let cleared = saved.change().compose_none::<Address>().update(db).await?;
+let saved = change.update().on(db).await?;
+let cleared = saved.change().compose_none::<Address>().update().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1120,7 +1120,7 @@ assigning the stored value back changes neither. A NULL document reads as `T::de
 # async fn run(db: &Db) -> Result<()> {
 # let john: Member = any();
 # let red = Settings { color: Some("red".into()), homepage: None };
-let saved = john.change().set(Member::settings, Json(red)).update_saved(db).await?;
+let saved = john.change().set(Member::settings, Json(red)).update_saved().on(db).await?;
 assert!(saved.saved_change_to_key(Member::COLOR));
 assert_eq!(saved.saved_key_change(Member::HOMEPAGE), None);
 assert_eq!(saved.key_before_last_save(Member::COLOR), Some(Some("black".to_owned())));
@@ -1213,7 +1213,7 @@ float is `Error::Decode`, and a value is found by exact equality as Rails' hash 
 # #[model(table_name = "at_rated_books")]
 # pub struct Book { pub id: Id<Book>, pub rating: Option<Rating> }
 # async fn run(db: &Db) -> Result<()> {
-let book = Book::new().set(Book::rating, Rating::Medium).create(db).await?;   // INSERT .. rating = 0.5
+let book = Book::new().set(Book::rating, Rating::Medium).create().on(db).await?;   // INSERT .. rating = 0.5
 assert_eq!(book.rating.map(|r| r.as_float()), Some(0.5));           // Rails `rating_for_database`
 # Ok(()) }
 ```
@@ -1284,9 +1284,9 @@ from them:
 # pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-Note::query().cache_key(db).await?;                    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
-Note::query().cache_key_with(Note::created_at, db).await?;   // another timestamp column of this model
-let rows = Note::query().load_keyed(db).await?;
+Note::query().cache_key().on(db).await?;              // "notes/query-<md5 of the SQL>-2-20260108123456123456"
+Note::query().cache_key_with(Note::created_at).on(db).await?;   // another timestamp column of this model
+let rows = Note::query().load_keyed().on(db).await?;
 rows.cache_key();                                      // no statement
 # Ok(()) }
 ```
@@ -1334,10 +1334,10 @@ pub struct User {
 
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-let user = User::new().set(User::token, "t").set(User::password_digest, User::password_digest.digest("abc123").expect("72 bytes at most")).create(db).await?;
+let user = User::new().set(User::token, "t").set(User::password_digest, User::password_digest.digest("abc123").expect("72 bytes at most")).create().on(db).await?;
 User::password_digest.authenticate(&user, "abc123");            // Some(&user)
 User::query()
-    .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123"), db)
+    .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123")).on(db)
     .await?;                                                     // Some(user)
 # Ok(()) }
 ```
@@ -1369,7 +1369,7 @@ nullable in the table); a row that is read is always `Some`.
 #     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
 # }
 # async fn run(db: &Db) -> Result<()> {
-let topic = Topic::new().create(db).await?;          // every column is NULL in the table
+let topic = Topic::new().create().on(db).await?;          // every column is NULL in the table
 assert_eq!(topic.settings, Some(Serialized(Hash::new())));
 assert_eq!(topic.tags, Some(Serialized(Vec::new())));
 assert_eq!(topic.blob, Some(SerializedBlob(Vec::new())));
@@ -1402,10 +1402,10 @@ in Rails, so `where(settings: nil)` finds both.
 #     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
 # }
 # async fn run(db: &Db) -> Result<()> {
-let topic = Topic::new().set(Topic::settings, Serialized(hash(&[("color", "blue")]))).create(db).await?;
-let cleared = topic.change().set(Topic::settings, None::<Serialized<Hash>>).update(db).await?;
+let topic = Topic::new().set(Topic::settings, Serialized(hash(&[("color", "blue")]))).create().on(db).await?;
+let cleared = topic.change().set(Topic::settings, None::<Serialized<Hash>>).update().on(db).await?;
 assert_eq!(cleared.settings, Some(Serialized(Hash::new())));       // NULL in the table, `{}` when read
-let nulls = Topic::query().filter(Topic::settings.is_null()).all(db).await?;
+let nulls = Topic::query().filter(Topic::settings.is_null()).all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1529,7 +1529,7 @@ counts as a change (NULL against `{}`), where Rails sees none. A model that need
 ### Composite keys from strings, readonly relations, module table names (D400)
 
 A string id is parsed at the caller boundary into the key's Rust type, then handed to the writer:
-`author.assoc(CrAuthor::books).set_ids(parsed, &tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
+`author.assoc(CrAuthor::books).set_ids(parsed).on(&tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
 `(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
@@ -1596,7 +1596,7 @@ let rows: Vec<Bestseller> = raw::query::<Bestseller>(
       GROUP BY b.title ORDER BY sold DESC LIMIT ?")
     .portable()
     .bind(10_i64)
-    .all(db)
+    .all().on(db)
     .await?;
 # let _ = rows;
 # Ok(()) }
@@ -1622,10 +1622,10 @@ pub struct BookLine {
 }
 
 # async fn guide_select_as(db: &Db) -> Result<()> {
-let lines: Vec<BookLine> = Book::query().order(Book::title).select_as::<BookLine>().all(db).await?;
+let lines: Vec<BookLine> = Book::query().order(Book::title).select_as::<BookLine>().all().on(db).await?;
 let cheap: Option<BookLine> = Book::filter(Book::price.lt(Decimal::from(10)))
     .select_as::<BookLine>()
-    .first(db)
+    .first().on(db)
     .await?;
 # let _ = (lines, cheap);
 # Ok(()) }
@@ -1656,7 +1656,7 @@ let stats: Vec<YearStat> = Book::query()
     .group(Book::year_published)
     .order(Book::year_published)
     .select_as::<YearStat>()
-    .all(db)
+    .all().on(db)
     .await?;
 # let _ = stats;
 # Ok(()) }
@@ -1714,7 +1714,7 @@ and `.into_query()` turns it into the ordinary `Query` (the `ORDER BY` and the s
 let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
 let page: loco_orm::KeysetQuery<_, _, _, _> = Book::query().keyset(&newest).limit(10);
 let plain = page.into_query().filter(Book::title.eq("Dune"));
-let rows = plain.all(db).await?;
+let rows = plain.all().on(db).await?;
 # let _ = rows;
 # Ok(()) }
 ```
@@ -1727,7 +1727,7 @@ let rows = plain.all(db).await?;
 use loco_orm::{Role, RoleDb};
 let reading: RoleDb = db.connected_to(Role::Reading);
 assert_eq!(reading.role(), Role::Reading);
-let n = Book::query().count(&reading).await?;
+let n = Book::query().count().on(&reading).await?;
 # let _ = n;
 # Ok(()) }
 ```
@@ -1781,7 +1781,7 @@ fn backfill(db: &Connection) -> DataFuture<'_> {
 ```
 
 **`raw::ExecQuery` and `raw::RawInsert`.** `raw::exec_query(sql)` (§430) builds an `ExecQuery` and `raw::insert(sql)` a `RawInsert`;
-each takes `.bind(v)` once per placeholder and ends in `.run(db)`.
+each takes `.bind(v)` once per placeholder and ends in `.run().on(db)`.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1868,7 +1868,7 @@ SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.r
 
 ## 545. The password reset token (XB, D2107)
 
-Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user, db)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token, db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
+Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token).on(db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 525. Time-zone-aware attributes (XG, D1838)
 

@@ -203,7 +203,8 @@ async fn active_record_schema__test_has_primary_key() {
         let db = m.db().clone();
         async move {
             raw::query::<(i64,)>("SELECT count(*) FROM schema_migrations")
-                .one(&db)
+                .one()
+                .on(&db)
                 .await
                 .unwrap_or_else(|e| panic!("count: {e}"))
                 .0
@@ -257,7 +258,8 @@ async fn select_all(m: &Mig, table: &str) -> serde_json::Value {
         "*"
     };
     let rs = loco_orm::raw::select_all(&format!("SELECT {list} FROM {table}"))
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let rows: Vec<Vec<serde_json::Value>> = rs

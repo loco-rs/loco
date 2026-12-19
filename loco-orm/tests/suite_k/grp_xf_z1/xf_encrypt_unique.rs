@@ -96,35 +96,40 @@ fn takens(r: Result<Person>, column: &str) -> usize {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     Person::new()
         .set(Person::ssn, Encrypted::new("111"))
         .set(Person::email, Encrypted::new("A@x.com"))
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     // The same ciphertext under the current and the previous scheme: reported twice, as Rails does.
     let dup = Person::new()
         .set(Person::ssn, Encrypted::new("111"))
         .set(Person::email, Encrypted::new("b@x.com"))
-        .create(db)
+        .create()
+        .on(db)
         .await;
     assert_eq!(takens(dup, "ssn"), 2);
     // A clear-text row is found by the clean-text query only.
     raw::execute("INSERT INTO xfe_people (ssn, email) VALUES ('222', 'c@x.com')")
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     let clear = Person::new()
         .set(Person::ssn, Encrypted::new("222"))
         .set(Person::email, Encrypted::new("d@x.com"))
-        .create(db)
+        .create()
+        .on(db)
         .await;
     assert_eq!(takens(clear, "ssn"), 1);
     // A downcased attribute: the previous query lowercases the ciphertext text and finds nothing: one `taken`.
     let folded = Person::new()
         .set(Person::ssn, Encrypted::new("333"))
         .set(Person::email, Encrypted::new("a@X.COM"))
-        .create(db)
+        .create()
+        .on(db)
         .await;
     assert_eq!(takens(folded, "email"), 1);
     // No match, no error.
@@ -133,7 +138,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Person::new()
                 .set(Person::ssn, Encrypted::new("444"))
                 .set(Person::email, Encrypted::new("e@x.com"))
-                .create(db)
+                .create()
+                .on(db)
                 .await,
             "ssn"
         ),

@@ -60,18 +60,20 @@ fn parse_reads_the_wall_clock_in_the_zone() {
 
 async fn scalar(db: &Db, ddl: &str) {
     raw::execute("DROP TABLE IF EXISTS d1838_zoned")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
-    raw::execute(ddl).run(db).await.unwrap();
+    raw::execute(ddl).run().on(db).await.unwrap();
     let pacific = Zone::named("America/Los_Angeles").unwrap();
     let wall = "2016-07-01 10:15:00";
     let row = Zoned::new()
         .set(Zoned::at, pacific.parse(wall).unwrap())
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let row = Zoned::find(row.id, db).await.unwrap();
+    let row = Zoned::find(row.id).on(db).await.unwrap();
     // same instant as `Time.zone.parse`, shown in the zone
     assert_eq!(row.at, pacific.parse(wall).unwrap());
     let shown = pacific.local(row.at);
@@ -82,18 +84,20 @@ async fn scalar(db: &Db, ddl: &str) {
 
 async fn array(db: &Db, ddl: &str) {
     raw::execute("DROP TABLE IF EXISTS d1838_zoned_arr")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
-    raw::execute(ddl).run(db).await.unwrap();
+    raw::execute(ddl).run().on(db).await.unwrap();
     let pacific = Zone::named("America/Los_Angeles").unwrap();
     let time = pacific.parse("2016-01-01 10:15:00").unwrap();
     let row = ZonedArr::new()
         .set(ZonedArr::ats, vec![time])
-        .create(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
-    let row = ZonedArr::find(row.id, db).await.unwrap();
+    let row = ZonedArr::find(row.id).on(db).await.unwrap();
     assert_eq!(row.ats, [time]);
     assert_eq!(
         pacific.local(row.ats[0]).to_rfc3339(),
@@ -129,11 +133,13 @@ async fn postgres() {
     )
     .await;
     raw::execute("DROP TABLE d1838_zoned")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE d1838_zoned_arr")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

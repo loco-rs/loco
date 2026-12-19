@@ -18,7 +18,8 @@ const FIXTURES_TOPICS: &[&str] = &["topics"];
 /// `clothing_items(:green_t_shirt)`.
 async fn green_t_shirt(tx: &Transaction<'_>) -> FcpClothing {
     FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
-        .first(tx)
+        .first()
+        .on(tx)
         .await
         .unwrap()
         .unwrap()
@@ -51,7 +52,8 @@ async fn persistence__test_update_uses_query_constraints_config() {
     let (updated, sql) = capture(
         item.change()
             .set(FcpClothing::description, "Lovely green t-shirt")
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     updated.unwrap();
@@ -72,7 +74,8 @@ async fn persistence__test_save_uses_query_constraints_config() {
     let (saved, sql) = capture(
         item.change()
             .set(FcpClothing::description, "Lovely green t-shirt")
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     saved.unwrap();
@@ -90,7 +93,7 @@ async fn persistence__test_reload_uses_query_constraints_config() {
     let tx = cx.tx().await;
     let item = green_t_shirt(&tx).await;
     let key = item.key();
-    let (reloaded, sql) = capture(item.reload(&tx)).await;
+    let (reloaded, sql) = capture(item.reload().on(&tx)).await;
     expect("reloaded key", reloaded.unwrap().key(), key);
     constraint_checks(["L1699", "L1700"], &sql, 0);
 }
@@ -102,17 +105,18 @@ async fn persistence__test_child_keeps_parents_query_constraints() {
     // `assert_uses_query_constraints_on_reload`: the parent's reload, then the child's.
     let item = green_t_shirt(&tx).await;
     let key = item.key();
-    let (reloaded, sql) = capture(item.reload(&tx)).await;
+    let (reloaded, sql) = capture(item.reload().on(&tx)).await;
     expect("reloaded key", reloaded.unwrap().key(), key);
     check_match("L1786", &sql.statements[0], r"WHERE .*clothing_type");
     check_match("L1786#1", &sql.statements[0], r"WHERE .*color");
     let used = FcpUsedClothing::filter(FcpUsedClothing::id.eq(clothing_items::USED_BLUE_JEANS))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
     let key = used.key();
-    let (reloaded, sql) = capture(used.reload(&tx)).await;
+    let (reloaded, sql) = capture(used.reload().on(&tx)).await;
     expect("reloaded key", reloaded.unwrap().key(), key);
     check_match("L1786#2", &sql.statements[0], r"WHERE .*clothing_type");
     check_match("L1786#3", &sql.statements[0], r"WHERE .*color");
@@ -130,13 +134,14 @@ async fn persistence__test_destroy_uses_query_constraints_config() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let item = green_t_shirt(&tx).await;
-    let (destroyed, sql) = capture(item.destroy(&tx)).await;
+    let (destroyed, sql) = capture(item.destroy().on(&tx)).await;
     destroyed.unwrap();
     constraint_checks(["L1706", "L1707"], &sql, 0);
     expect(
         "row after the delete",
         FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(|c| c.id),
@@ -150,13 +155,14 @@ async fn persistence__test_delete_uses_query_constraints_config() {
     let tx = cx.tx().await;
     let item = green_t_shirt(&tx).await;
     // `delete` skips callbacks and sends the one DELETE.
-    let (deleted, sql) = capture(item.destroy(&tx)).await;
+    let (deleted, sql) = capture(item.destroy().on(&tx)).await;
     deleted.unwrap();
     constraint_checks(["L1713", "L1714"], &sql, 0);
     expect(
         "row after the delete",
         FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await
             .unwrap()
             .map(|c| c.id),
@@ -172,7 +178,8 @@ async fn persistence__test_update_attribute_uses_query_constraints_config() {
     let (updated, sql) = capture(
         item.change()
             .set(FcpClothing::description, "Lovely green t-shirt")
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     updated.unwrap();
@@ -193,7 +200,8 @@ async fn persistence__test_it_is_possible_to_update_parts_of_the_query_constrain
         item.change()
             .set(FcpClothing::color, "blue")
             .set(FcpClothing::description, "Now it's a blue t-shirt")
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     updated.unwrap();
@@ -204,7 +212,8 @@ async fn persistence__test_it_is_possible_to_update_parts_of_the_query_constrain
         Some("Now it's a blue t-shirt"),
     );
     let found = FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L1732", &found.map(|c| c.color));
@@ -223,7 +232,8 @@ async fn persistence__test_child_class_with_query_constraints_overrides_parents(
 /// Whether a topic of this title is stored (`persisted?`).
 async fn stored(title: &str, tx: &Transaction<'_>) -> bool {
     Topic::filter(Topic::title.eq(title))
-        .exists(tx)
+        .exists()
+        .on(tx)
         .await
         .unwrap()
 }
@@ -272,7 +282,8 @@ async fn persistence__test_populates_non_primary_key_autoincremented_column_for_
         .set(FcpOrder::shop_id, 111_222)
         .set(FcpOrder::created_at, now)
         .set(FcpOrder::updated_at, now)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     check("L63", &Some(order.id));
@@ -283,10 +294,11 @@ async fn persistence__test_destroy_for_a_failed_to_destroy_cpk_record() {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     // `book.fail_destroy = true` makes `before_destroy` abort; `FcpFailBook` aborts every destroy.
-    let book = FcpFailBook::find((550_090_038, 342_015_473), &tx)
+    let book = FcpFailBook::find((550_090_038, 342_015_473))
+        .on(&tx)
         .await
         .unwrap();
-    let destroyed = book.destroy(&tx).await;
+    let destroyed = book.destroy().on(&tx).await;
     check_err("L952", &destroyed);
 }
 
@@ -296,10 +308,12 @@ async fn persistence__test_update_after_create() {
     let tx = cx.tx().await;
     let created = FcpAfterCreateTopic::new()
         .set(FcpAfterCreateTopic::title, "Another New Topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = Topic::find(Id::new(created.id.into_inner()), &tx)
+    let reloaded = Topic::find(Id::new(created.id.into_inner()))
+        .on(&tx)
         .await
         .unwrap();
     check("L853", &reloaded.title);
@@ -312,17 +326,20 @@ async fn persistence__test_update_attribute_after_update() {
     let tx = cx.tx().await;
     let created = FcpAfterUpdateTopic::new()
         .set(FcpAfterUpdateTopic::title, "New Topic")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     created
         .clone()
         .change()
         .set(FcpAfterUpdateTopic::title, "Another Topic")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = Topic::find(Id::new(created.id.into_inner()), &tx)
+    let reloaded = Topic::find(Id::new(created.id.into_inner()))
+        .on(&tx)
         .await
         .unwrap();
     check("L869", &reloaded.title);
@@ -338,7 +355,7 @@ async fn persistence__test_model_with_no_auto_populated_fields_still_returns_pri
     }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let record = FcpTriggerRecord::new().create(&tx).await.unwrap();
+    let record = FcpTriggerRecord::new().create().on(&tx).await.unwrap();
     check("L1738", &Some(record.id));
     check("L1739", &(record.id > 0));
 }

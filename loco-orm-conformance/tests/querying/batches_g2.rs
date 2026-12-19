@@ -38,14 +38,20 @@ fn ordered_by_id(sql: &Sql, tail: &str) -> Option<String> {
 
 /// `@total = Post.count`, taken outside the counted window.
 async fn total(tx: &Transaction<'_>) -> u64 {
-    u64::try_from(Post::query().count(tx).await.unwrap()).unwrap()
+    u64::try_from(Post::query().count().on(tx).await.unwrap()).unwrap()
 }
 
 #[tokio::test]
 async fn batches__test_each_should_execute_one_query_per_batch() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (walked, sql) = capture(Post::query().batch_size(1).find_each(&tx, async |_| Ok(()))).await;
+    let (walked, sql) = capture(
+        Post::query()
+            .batch_size(1)
+            .find_each(async |_| Ok(()))
+            .on(&tx),
+    )
+    .await;
     walked.unwrap();
     check("L19", &sent(&sql));
 }
@@ -59,7 +65,8 @@ async fn batches__test_each_should_not_return_query_chain_and_execute_only_one_q
     let (walked, sql) = capture(
         Post::query()
             .batch_size(100_000)
-            .find_each(&tx, async |_| Ok(())),
+            .find_each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -74,7 +81,8 @@ async fn batches__test_each_should_execute_if_id_is_in_select() {
     let (walked, sql) = capture(
         PostSlice::query()
             .batch_size(2)
-            .find_each(&tx, async |_| Ok(())),
+            .find_each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -89,10 +97,11 @@ async fn batches__test_find_each_should_honor_limit_if_passed_a_block() {
     let mut seen = 0_u64;
     Post::query()
         .limit(limit)
-        .find_each(&tx, async |_| {
+        .find_each(async |_| {
             seen += 1;
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     check("L81", &seen);
@@ -107,10 +116,11 @@ async fn batches__test_find_each_should_honor_limit_if_no_block_is_passed() {
     let mut rows = Vec::new();
     Post::query()
         .limit(limit)
-        .find_each(&tx, async |post| {
+        .find_each(async |post| {
             rows.push(post);
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     let mut seen = 0_u64;
@@ -127,7 +137,8 @@ async fn batches__test_logger_not_required() {
     // There is no logger to unset; the ordered walk (whose order is dropped) must not fail.
     let walked = Post::query()
         .order(Post::legacy_comments_count.desc())
-        .find_each(&tx, async |_| Ok(()))
+        .find_each(async |_| Ok(()))
+        .on(&tx)
         .await;
     check("L109", &walked.as_ref().err().map(ToString::to_string));
 }
@@ -139,7 +150,8 @@ async fn batches__test_find_in_batches_should_return_batches() {
     let (walked, sql) = capture(
         Post::query()
             .batch_size(1)
-            .find_in_batches(&tx, async |_| Ok(())),
+            .find_in_batches(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -156,7 +168,8 @@ async fn batches__test_find_in_batches_should_end_at_the_finish_option() {
             .in_batches()
             .load(true)
             .finish(5)
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -171,7 +184,8 @@ async fn batches__test_find_in_batches_shouldnt_execute_query_unless_needed() {
     let (walked, sql) = capture(
         Post::query()
             .batch_size(all)
-            .find_in_batches(&tx, async |_| Ok(())),
+            .find_in_batches(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -179,7 +193,8 @@ async fn batches__test_find_in_batches_shouldnt_execute_query_unless_needed() {
     let (walked, sql) = capture(
         Post::query()
             .batch_size(all + 1)
-            .find_in_batches(&tx, async |_| Ok(())),
+            .find_in_batches(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -193,7 +208,8 @@ async fn batches__test_find_in_batches_should_quote_batch_order() {
     let (walked, sql) = capture(
         Post::query()
             .batch_size(1)
-            .find_in_batches(&tx, async |_| Ok(())),
+            .find_in_batches(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -206,7 +222,8 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key() {
     let tx = cx.tx().await;
     let by_nick = Subscriber::query()
         .order(Subscriber::nick)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let start = by_nick[1].nick.clone();
@@ -217,12 +234,13 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key() {
         .in_batches()
         .load(true)
         .start(start)
-        .each(&tx, async |batch| {
+        .each(async |batch| {
             for row in batch.rows().unwrap_or_default() {
                 nicks.push(row.nick.clone());
             }
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     check("L266", &nicks);
@@ -236,7 +254,8 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key_when
     let (walked, sql) = capture(
         Subscriber::query()
             .batch_size(1)
-            .find_in_batches(&tx, async |_| Ok(())),
+            .find_in_batches(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -251,10 +270,11 @@ async fn batches__test_find_in_batches_should_honor_limit_if_passed_a_block() {
     let mut seen = 0_u64;
     Post::query()
         .limit(limit)
-        .find_in_batches(&tx, async |batch| {
+        .find_in_batches(async |batch| {
             seen += batch.len() as u64;
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     check("L299", &seen);
@@ -269,10 +289,11 @@ async fn batches__test_find_in_batches_should_honor_limit_if_no_block_is_passed(
     let mut batches: Vec<Vec<Post>> = Vec::new();
     Post::query()
         .limit(limit)
-        .find_in_batches(&tx, async |batch| {
+        .find_in_batches(async |batch| {
             batches.push(batch);
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     let seen: u64 = batches.iter().map(|b| b.len() as u64).sum();
@@ -287,7 +308,8 @@ async fn batches__test_in_batches_touch_all_returns_zero_when_no_batches() {
         .none()
         .batch_size(2)
         .in_batches()
-        .touch_all(None, &tx)
+        .touch_all(None)
+        .on(&tx)
         .await;
     check("L408", &n);
 }
@@ -300,7 +322,8 @@ async fn batches__test_in_batches_delete_all_returns_zero_when_no_batches() {
         .none()
         .batch_size(2)
         .in_batches()
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await;
     check("L423", &n);
 }
@@ -313,13 +336,15 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over
     let loaded = CkOrder::query()
         .order(CkOrder::shop_id)
         .order(CkOrder::id.desc())
-        .load(&tx)
+        .load()
+        .on(&tx)
         .await
         .unwrap();
     let sorted = CkOrder::query()
         .order(CkOrder::shop_id.desc())
         .order(CkOrder::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let expected = &sorted[1..sorted.len() - 1];
@@ -350,7 +375,8 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key() {
     let tx = cx.tx().await;
     let by_nick = Subscriber::query()
         .order(Subscriber::nick)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let start = by_nick[1].nick.clone();
@@ -359,12 +385,18 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key() {
         .batch_size(1)
         .in_batches()
         .start(start)
-        .each(&tx, async |batch| {
+        .each(async |batch| {
             // `subscribers.concat(relation)` loads the batch's relation.
-            let rows = batch.relation().order(Subscriber::nick).all(&tx).await?;
+            let rows = batch
+                .relation()
+                .order(Subscriber::nick)
+                .all()
+                .on(&tx)
+                .await?;
             nicks.extend(rows.into_iter().map(|r| r.nick));
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     check("L772", &nicks);
@@ -380,7 +412,8 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key_when_star
             .batch_size(1)
             .in_batches()
             .load(true)
-            .each(&tx, async |_| Ok(())),
+            .each(async |_| Ok(()))
+            .on(&tx),
     )
     .await;
     walked.unwrap();
@@ -405,10 +438,11 @@ async fn limited_total(
     }
     let mut seen = 0_u64;
     batches
-        .each(tx, async |batch| {
+        .each(async |batch| {
             seen += batch.len();
             Ok(())
         })
+        .on(tx)
         .await
         .unwrap();
     seen
@@ -497,10 +531,11 @@ async fn batches__test_find_each_iterates_over_composite_primary_key() {
     let mut seen: Vec<CkOrder> = Vec::new();
     CkOrder::query()
         .batch_size(1)
-        .find_each(&tx, async |order| {
+        .find_each(async |order| {
             seen.push(order);
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     for (i, order) in seen.iter().enumerate() {
@@ -513,7 +548,7 @@ async fn batches__test_find_each_iterates_over_composite_primary_key() {
 async fn batches__test_in_batches_with_scope_and_using_composite_primary_key() {
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
-    let firsts = by_key().limit(2).all(&tx).await.unwrap();
+    let firsts = by_key().limit(2).all().on(&tx).await.unwrap();
     let first = &firsts[0];
     // `where("shop_id > ? OR shop_id = ? AND id > ?", shop_id, shop_id, id)`
     let after = CkOrder::filter(Cond::any_of([
@@ -523,11 +558,12 @@ async fn batches__test_in_batches_with_scope_and_using_composite_primary_key() {
     let batch = after
         .batch_size(1)
         .in_batches()
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let relation = batch.relation().first(&tx).await.unwrap().unwrap();
+    let relation = batch.relation().first().on(&tx).await.unwrap().unwrap();
     check("L1080", &AsCpk(&relation));
 }
 
@@ -542,10 +578,11 @@ async fn batches__test_find_in_batches_should_ignore_the_order_default_scope() {
     // ignores the order of the relation, default scope included).
     let mut posts: Vec<EgDefaultPost> = Vec::new();
     EgDefaultPost::query()
-        .find_in_batches(&tx, async |batch| {
+        .find_in_batches(async |batch| {
             posts.extend(batch);
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     check("L208", &posts.first());
@@ -560,10 +597,11 @@ async fn batches__test_find_in_batches_should_not_ignore_the_default_scope_if_it
     let tx = cx.tx().await;
     let mut posts: Vec<SpecialPostWithDefaultScope> = Vec::new();
     SpecialPostWithDefaultScope::query()
-        .find_in_batches(&tx, async |batch| {
+        .find_in_batches(async |batch| {
             posts.extend(batch);
             Ok(())
         })
+        .on(&tx)
         .await
         .unwrap();
     let mut ids: Vec<i64> = posts.iter().map(|p| p.id.into_inner()).collect();

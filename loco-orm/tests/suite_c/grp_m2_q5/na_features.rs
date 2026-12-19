@@ -81,7 +81,8 @@ async fn kinds(member: &Member, tx: &Transaction<'_>) -> Result<Vec<(i32, i64)>>
     let rows = Membership::query()
         .filter(Membership::member_id.eq(*member.id.get()))
         .order(Membership::id)
-        .all(tx)
+        .all()
+        .on(tx)
         .await?;
     Ok(rows.iter().map(|m| (m.kind, *m.club_id.get())).collect())
 }
@@ -89,30 +90,33 @@ async fn kinds(member: &Member, tx: &Transaction<'_>) -> Result<Vec<(i32, i64)>>
 async fn guide_na_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
         let (a, b, c) = (
-            Club::new().set(Club::name, "a").create(tx).await?,
-            Club::new().set(Club::name, "b").create(tx).await?,
-            Club::new().set(Club::name, "c").create(tx).await?,
+            Club::new().set(Club::name, "a").create().on(tx).await?,
+            Club::new().set(Club::name, "b").create().on(tx).await?,
+            Club::new().set(Club::name, "c").create().on(tx).await?,
         );
         let member = Member::new()
             .set(Member::name, "groucho")
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
         // A row of another kind sits beside the one `current` reaches.
         Membership::new()
             .set(Membership::member_id, *member.id.get())
             .set(Membership::club_id, a.id)
             .set(Membership::kind, 0)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
         Membership::new()
             .set(Membership::member_id, *member.id.get())
             .set(Membership::club_id, a.id)
             .set(Membership::kind, 1)
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
 
         // `member.club = b` retargets the `kind = 1` row and leaves the other alone.
-        member.assoc(Member::club).set(&b, tx).await?;
+        member.assoc(Member::club).set(&b).on(tx).await?;
         assert_eq!(
             kinds(&member, tx).await?,
             [(0, *a.id.get()), (1, *b.id.get())]
@@ -120,26 +124,28 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         assert_eq!(
             member
                 .related(Member::club)
-                .first(tx)
+                .first()
+                .on(tx)
                 .await?
                 .map(|c| c.name),
             Some("b".into())
         );
 
         // `member.club = nil` destroys the `kind = 1` row only.
-        assert!(member.assoc(Member::club).clear(tx).await?);
+        assert!(member.assoc(Member::club).clear().on(tx).await?);
         assert_eq!(kinds(&member, tx).await?, [(0, *a.id.get())]);
         assert_eq!(
             member
                 .related(Member::club)
-                .first(tx)
+                .first()
+                .on(tx)
                 .await?
                 .map(|c| c.name),
             None
         );
 
         // A new join row carries the scope's `kind = 1`.
-        member.assoc(Member::club).set(&c, tx).await?;
+        member.assoc(Member::club).set(&c).on(tx).await?;
         assert_eq!(
             kinds(&member, tx).await?,
             [(0, *a.id.get()), (1, *c.id.get())]
@@ -151,12 +157,14 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         let items = || vec![ItemParams::new().label("a"), ItemParams::new().label("b")];
         let owner = Graph::create(Owner::new().set(Owner::name, "o"))
             .nested(Owner::items, items())
-            .save(tx)
+            .save()
+            .on(tx)
             .await?;
-        assert_eq!(owner.related(Owner::items).count(tx).await?, 2);
+        assert_eq!(owner.related(Owner::items).count().on(tx).await?, 2);
         let blank = Graph::create(Owner::new().set(Owner::name, "p"))
             .nested(Owner::plain_items, items())
-            .save(tx)
+            .save()
+            .on(tx)
             .await
             .unwrap_err();
         let Error::Validation(errors) = blank else {
@@ -169,7 +177,8 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         // A child with no owner and no parent is blank on its own key.
         let Error::Validation(errors) = Item::new()
             .set(Item::label, "x")
-            .create(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap_err()
         else {
@@ -188,7 +197,7 @@ async fn guide_na_page(db: &Db) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_na_page(&db).await
 }
@@ -201,7 +210,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_na_page(&db).await
 }

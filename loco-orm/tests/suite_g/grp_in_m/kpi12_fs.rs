@@ -29,7 +29,7 @@ async fn each_db(
         let url = format!("sqlite://{}?mode=rwc", path.display());
         let db = Db::connect(&url).await.unwrap();
         for sql in sqlite_ddl {
-            raw::execute(sql).run(&db).await.unwrap();
+            raw::execute(sql).run().on(&db).await.unwrap();
         }
         out.push(("sqlite", db));
         guards.push(path);
@@ -42,7 +42,7 @@ async fn each_db(
                 format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
                 format!("CREATE SCHEMA {schema}"),
             ] {
-                raw::execute(&sql).run(&admin).await.unwrap();
+                raw::execute(&sql).run().on(&admin).await.unwrap();
             }
             let db = Db::connect_with(
                 ConnectOptions::new(&pg_url)
@@ -51,7 +51,7 @@ async fn each_db(
             .await
             .unwrap();
             for sql in pg_ddl {
-                raw::execute(sql).run(&db).await.unwrap();
+                raw::execute(sql).run().on(&db).await.unwrap();
             }
             out.push(("postgres", db));
         }
@@ -96,62 +96,65 @@ macro_rules! shape {
                     let v: [$ty; 4] = $vals;
                     // write.create, in a shuffled order
                     for i in [2usize, 0, 3, 1] {
-                        let made = $M::new().set($M::v, v[i].clone()).create(&db).await?;
+                        let made = $M::new().set($M::v, v[i].clone()).create().on(&db).await?;
                         assert_eq!(made.v, v[i], "{d}: create returns the stored row");
                     }
                     // find.by / filter.eq: each value finds exactly itself
                     for x in &v {
-                        let got = $M::find_by($M::v.eq(x.clone()), &db).await?;
+                        let got = $M::find_by($M::v.eq(x.clone())).on(&db).await?;
                         assert_eq!(got.map(|r| r.v), Some(x.clone()), "{d}: find_by");
                         assert_eq!(
-                            $M::filter($M::v.eq(x.clone())).count(&db).await?,
+                            $M::filter($M::v.eq(x.clone())).count().on(&db).await?,
                             1,
                             "{d}: eq"
                         );
                     }
                     // the ordered comparisons
                     assert_eq!(
-                        $M::filter($M::v.ne(v[0].clone())).count(&db).await?,
+                        $M::filter($M::v.ne(v[0].clone())).count().on(&db).await?,
                         3,
                         "{d}: ne"
                     );
                     assert_eq!(
-                        $M::filter($M::v.lt(v[2].clone())).count(&db).await?,
+                        $M::filter($M::v.lt(v[2].clone())).count().on(&db).await?,
                         2,
                         "{d}: lt"
                     );
                     assert_eq!(
-                        $M::filter($M::v.le(v[2].clone())).count(&db).await?,
+                        $M::filter($M::v.le(v[2].clone())).count().on(&db).await?,
                         3,
                         "{d}: le"
                     );
                     assert_eq!(
-                        $M::filter($M::v.gt(v[1].clone())).count(&db).await?,
+                        $M::filter($M::v.gt(v[1].clone())).count().on(&db).await?,
                         2,
                         "{d}: gt"
                     );
                     assert_eq!(
-                        $M::filter($M::v.ge(v[1].clone())).count(&db).await?,
+                        $M::filter($M::v.ge(v[1].clone())).count().on(&db).await?,
                         3,
                         "{d}: ge"
                     );
                     assert_eq!(
                         $M::filter($M::v.between(v[1].clone(), v[2].clone()))
-                            .count(&db)
+                            .count()
+                            .on(&db)
                             .await?,
                         2,
                         "{d}: between"
                     );
                     assert_eq!(
                         $M::filter($M::v.in_list([v[0].clone(), v[3].clone()]))
-                            .count(&db)
+                            .count()
+                            .on(&db)
                             .await?,
                         2,
                         "{d}: in"
                     );
                     assert_eq!(
                         $M::filter($M::v.not_in_list([v[0].clone(), v[3].clone()]))
-                            .count(&db)
+                            .count()
+                            .on(&db)
                             .await?,
                         2,
                         "{d}: not_in"
@@ -159,7 +162,8 @@ macro_rules! shape {
                     // order.by, find.first, find.last, select.columns
                     let asc: Vec<$ty> = $M::query()
                         .order($M::v.asc())
-                        .all(&db)
+                        .all()
+                        .on(&db)
                         .await?
                         .into_iter()
                         .map(|r| r.v)
@@ -167,7 +171,8 @@ macro_rules! shape {
                     assert_eq!(asc, v.to_vec(), "{d}: order asc");
                     let desc: Vec<$ty> = $M::query()
                         .order($M::v.desc())
-                        .all(&db)
+                        .all()
+                        .on(&db)
                         .await?
                         .into_iter()
                         .map(|r| r.v)
@@ -175,85 +180,99 @@ macro_rules! shape {
                     let mut rev = v.to_vec();
                     rev.reverse();
                     assert_eq!(desc, rev, "{d}: order desc");
-                    let first = $M::query().order($M::v.asc()).first(&db).await?;
+                    let first = $M::query().order($M::v.asc()).first().on(&db).await?;
                     assert_eq!(first.map(|r| r.v), Some(v[0].clone()), "{d}: first");
-                    let last = $M::query().order($M::v.asc()).last(&db).await?;
+                    let last = $M::query().order($M::v.asc()).last().on(&db).await?;
                     assert_eq!(last.map(|r| r.v), Some(v[3].clone()), "{d}: last");
                     let projected: Vec<$ty> = $M::query()
                         .order($M::v.asc())
                         .select($M::v)
-                        .all(&db)
+                        .all()
+                        .on(&db)
                         .await?;
                     assert_eq!(projected, v.to_vec(), "{d}: select columns");
                     // agg.min / agg.max
                     assert_eq!(
-                        $M::query().minimum($M::v, &db).await?,
+                        $M::query().minimum($M::v).on(&db).await?,
                         Some(v[0].clone()),
                         "{d}: min"
                     );
                     assert_eq!(
-                        $M::query().maximum($M::v, &db).await?,
+                        $M::query().maximum($M::v).on(&db).await?,
                         Some(v[3].clone()),
                         "{d}: max"
                     );
                     // write.update and write.update_all
-                    let row = $M::find_by($M::v.eq(v[1].clone()), &db).await?.unwrap();
-                    let up = row.change().set($M::v, v[3].clone()).update(&db).await?;
+                    let row = $M::find_by($M::v.eq(v[1].clone())).on(&db).await?.unwrap();
+                    let up = row
+                        .change()
+                        .set($M::v, v[3].clone())
+                        .update()
+                        .on(&db)
+                        .await?;
                     assert_eq!(up.v, v[3], "{d}: update returns the row");
                     assert_eq!(
-                        $M::filter($M::v.eq(v[3].clone())).count(&db).await?,
+                        $M::filter($M::v.eq(v[3].clone())).count().on(&db).await?,
                         2,
                         "{d}: update"
                     );
                     assert_eq!(
-                        $M::filter($M::v.eq(v[1].clone())).count(&db).await?,
+                        $M::filter($M::v.eq(v[1].clone())).count().on(&db).await?,
                         0,
                         "{d}: update"
                     );
                     let n = $M::filter($M::v.eq(v[3].clone()))
                         .change()
                         .set($M::v, v[1].clone())
-                        .update_all(&db)
+                        .update_all()
+                        .on(&db)
                         .await?;
                     assert_eq!(n, 2, "{d}: update_all");
                     assert_eq!(
-                        $M::filter($M::v.eq(v[1].clone())).count(&db).await?,
+                        $M::filter($M::v.eq(v[1].clone())).count().on(&db).await?,
                         2,
                         "{d}: update_all"
                     );
                     // bulk.insert_all on an emptied table
-                    $M::filter($M::v.in_list(v.clone())).delete_all(&db).await?;
+                    $M::filter($M::v.in_list(v.clone()))
+                        .delete_all()
+                        .on(&db)
+                        .await?;
                     let rows = [3usize, 1, 0, 2].map(|i| $M::new().set($M::v, v[i].clone()));
-                    let wrote = $M::insert_all(rows).run(&db).await?;
+                    let wrote = $M::insert_all(rows).run().on(&db).await?;
                     assert_eq!(wrote, 4, "{d}: insert_many");
                     let all: Vec<$ty> = $M::query()
                         .order($M::v.asc())
-                        .all(&db)
+                        .all()
+                        .on(&db)
                         .await?
                         .into_iter()
                         .map(|r| r.v)
                         .collect();
                     assert_eq!(all, v.to_vec(), "{d}: insert_many rows");
                     // find.or_create: an existing value is found, a new one created once
-                    $M::filter($M::v.eq(v[0].clone())).delete_all(&db).await?;
+                    $M::filter($M::v.eq(v[0].clone()))
+                        .delete_all()
+                        .on(&db)
+                        .await?;
                     let (_, made) = $M::query()
                         .find_or_create_by(
                             $M::v.eq(v[0].clone()),
                             $M::new().set($M::v, v[0].clone()),
-                            &db,
                         )
+                        .on(&db)
                         .await?;
                     assert!(made, "{d}: or_create creates");
                     let (_, made) = $M::query()
                         .find_or_create_by(
                             $M::v.eq(v[0].clone()),
                             $M::new().set($M::v, v[0].clone()),
-                            &db,
                         )
+                        .on(&db)
                         .await?;
                     assert!(!made, "{d}: or_create finds");
                     assert_eq!(
-                        $M::filter($M::v.eq(v[0].clone())).count(&db).await?,
+                        $M::filter($M::v.eq(v[0].clone())).count().on(&db).await?,
                         1,
                         "{d}"
                     );

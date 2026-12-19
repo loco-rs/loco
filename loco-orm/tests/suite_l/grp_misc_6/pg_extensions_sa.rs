@@ -23,7 +23,7 @@ async fn run(db: &Db, version: i64, f: fn(&mut Schema)) -> Result<()> {
 }
 
 async fn exec(db: &Db, sql: &str) {
-    raw::execute(sql).run(db).await.unwrap();
+    raw::execute(sql).run().on(db).await.unwrap();
 }
 
 #[tokio::test]
@@ -53,7 +53,7 @@ async fn postgres() {
         "DELETE FROM schema_migrations",
     ] {
         // The migration table may not exist on a fresh database.
-        let _ = raw::execute(sql).run(&db).await;
+        let _ = raw::execute(sql).run().on(&db).await;
     }
 
     // enable_extension, and disable_extension, through a migration.

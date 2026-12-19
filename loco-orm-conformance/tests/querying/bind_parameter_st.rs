@@ -48,7 +48,8 @@ async fn bind_parameter__test_logs_binds_after_type_cast() {
     let sql = format!("select id from topics where \"id\" = {}", marker(&cx));
     loco_orm::raw::query::<(i64,)>(&sql)
         .bind(10_i64)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_match("L306", &line(&seen, "from topics"), r#"\[\["id", 10\]\]\z"#);
@@ -63,7 +64,8 @@ async fn bind_parameter__test_logs_unnamed_binds() {
     let sql = format!("select id from topics where lower(title) = {}", marker(&cx));
     loco_orm::raw::query::<(i64,)>(&sql)
         .bind("abcd".to_owned())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check_match(
@@ -89,7 +91,8 @@ async fn bind_parameter__test_binds_with_filtered_attributes() {
         let _filters = set_default([AttrFilter::name_contains("auth")]);
         loco_orm::raw::query::<(i64,)>(&sql)
             .bind("abcd".to_owned())
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap();
     }
@@ -101,7 +104,8 @@ async fn bind_parameter__test_binds_with_filtered_attributes() {
     seen.lock().unwrap_or_else(PoisonError::into_inner).clear();
     loco_orm::raw::query::<(i64,)>(&sql)
         .bind("abcd".to_owned())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // The unfiltered line after the default is reset has no oracle label: oracle_lint forbids a

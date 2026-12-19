@@ -41,7 +41,7 @@ async fn fixtures(cx: &Cx) {
         "INSERT INTO entrants (id, name, course_id) VALUES (2, 'Ruby Guru', 1)",
         "INSERT INTO entrants (id, name, course_id) VALUES (3, 'Java Lover', 2)",
     ] {
-        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
 }
 
@@ -50,11 +50,11 @@ async fn multiple_db__test_find() {
     let cx = Cx::isolated(&[]).await;
     fixtures(&cx).await;
     let db = cx.db();
-    check("L38", &XmCourse::find(1, db).await.unwrap().name);
-    check("L40", &XmCourse::find(2, db).await.unwrap().name);
-    check("L42", &XmEntrant::find(1, db).await.unwrap().name);
-    check("L44", &XmEntrant::find(2, db).await.unwrap().name);
-    check("L46", &XmEntrant::find(3, db).await.unwrap().name);
+    check("L38", &XmCourse::find(1).on(db).await.unwrap().name);
+    check("L40", &XmCourse::find(2).on(db).await.unwrap().name);
+    check("L42", &XmEntrant::find(1).on(db).await.unwrap().name);
+    check("L44", &XmEntrant::find(2).on(db).await.unwrap().name);
+    check("L46", &XmEntrant::find(3).on(db).await.unwrap().name);
 }
 
 #[tokio::test]
@@ -62,28 +62,30 @@ async fn multiple_db__test_associations() {
     let cx = Cx::isolated(&[]).await;
     fixtures(&cx).await;
     let db = cx.db();
-    let c1 = XmCourse::find(1, db).await.unwrap();
+    let c1 = XmCourse::find(1).on(db).await.unwrap();
     check(
         "L51",
-        &c1.related(XmCourse::entrants).count(db).await.unwrap(),
+        &c1.related(XmCourse::entrants).count().on(db).await.unwrap(),
     );
-    let e1 = XmEntrant::find(1, db).await.unwrap();
+    let e1 = XmEntrant::find(1).on(db).await.unwrap();
     let e1_course = e1
         .related(XmEntrant::course)
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .unwrap();
     check("L53", &e1_course.id);
-    let c2 = XmCourse::find(2, db).await.unwrap();
+    let c2 = XmCourse::find(2).on(db).await.unwrap();
     check(
         "L55",
-        &c2.related(XmCourse::entrants).count(db).await.unwrap(),
+        &c2.related(XmCourse::entrants).count().on(db).await.unwrap(),
     );
-    let e3 = XmEntrant::find(3, db).await.unwrap();
+    let e3 = XmEntrant::find(3).on(db).await.unwrap();
     let e3_course = e3
         .related(XmEntrant::course)
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .unwrap();
@@ -95,21 +97,31 @@ async fn multiple_db__test_transactions_across_databases() {
     let cx = Cx::isolated(&[]).await;
     fixtures(&cx).await;
     let db = cx.db();
-    let c1 = XmCourse::find(1, db).await.unwrap();
-    let e1 = XmEntrant::find(1, db).await.unwrap();
+    let c1 = XmCourse::find(1).on(db).await.unwrap();
+    let e1 = XmEntrant::find(1).on(db).await.unwrap();
     let mut seen = (String::new(), String::new());
     let _ = db
         .transaction::<_, (), loco_orm::Error>(async |ctx| {
-            let c1 = c1.change().set(XmCourse::name, "Typo").update(ctx).await?;
-            let e1 = e1.change().set(XmEntrant::name, "Typo").update(ctx).await?;
+            let c1 = c1
+                .change()
+                .set(XmCourse::name, "Typo")
+                .update()
+                .on(ctx)
+                .await?;
+            let e1 = e1
+                .change()
+                .set(XmEntrant::name, "Typo")
+                .update()
+                .on(ctx)
+                .await?;
             seen = (c1.name, e1.name);
             Err(loco_orm::Error::Configuration("No I messed up.".to_owned()))
         })
         .await;
     check("L87", &seen.0);
     check("L88", &seen.1);
-    check("L90", &XmCourse::find(1, db).await.unwrap().name);
-    check("L91", &XmEntrant::find(1, db).await.unwrap().name);
+    check("L90", &XmCourse::find(1).on(db).await.unwrap().name);
+    check("L91", &XmEntrant::find(1).on(db).await.unwrap().name);
 }
 
 #[tokio::test]
@@ -123,7 +135,10 @@ async fn multiple_db__test_count_on_custom_connection() {
     // with `ActiveRecord::Base`'s: connection objects, opaque in the trace.
     check_held("L101", &["assert_equal"], true);
     check_held("L102", &["refute_equal"], true);
-    check("L103", &XmCollege::query().count(cx.db()).await.unwrap());
+    check(
+        "L103",
+        &XmCollege::query().count().on(cx.db()).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -134,8 +149,8 @@ async fn multiple_db__test_associations_should_work_when_model_has_no_connection
     let cx = Cx::isolated(&[]).await;
     fixtures(&cx).await;
     let db = cx.db();
-    let college = XmCollege::query().first(db).await.unwrap().unwrap();
-    let course = college.related(XmCollege::courses).first(db).await;
+    let college = XmCollege::query().first().on(db).await.unwrap().unwrap();
+    let course = college.related(XmCollege::courses).first().on(db).await;
     // `assert_nothing_raised { College.first.courses.first }`.
     check_holds("L107", course.is_ok());
 }

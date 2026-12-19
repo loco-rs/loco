@@ -22,7 +22,7 @@ impl Callbacks for BeSaveTopic {
         op: Op,
         db: &E,
     ) -> Result<()> {
-        Book::new().create(db).await?;
+        Book::new().create().on(db).await?;
         Err(Error::aborted::<Self>(op))
     }
 }
@@ -37,7 +37,7 @@ pub struct BeDestroyTopic {
 
 impl Callbacks for BeDestroyTopic {
     async fn before_destroy_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
-        Book::new().create(db).await?;
+        Book::new().create().on(db).await?;
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }
@@ -85,7 +85,7 @@ impl Callbacks for BeCommitTopic {
         if op == Op::Create {
             // Boxed: the update runs this hook again, and an async fn cannot contain itself.
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
-                Box::pin(self.clone().change().update(db));
+                Box::pin(self.clone().change().update().on(db).into_future());
             write.await?;
         }
         Ok(())
@@ -107,7 +107,14 @@ impl Callbacks for BeValidTopic {
         if op == Op::Create {
             // Rails' `update` answers `false` when validation fails; it does not raise.
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
-                Box::pin(self.clone().change().set(Self::title, None).update(db));
+                Box::pin(
+                    self.clone()
+                        .change()
+                        .set(Self::title, None)
+                        .update()
+                        .on(db)
+                        .into_future(),
+                );
             match write.await {
                 Err(Error::Validation(_)) => VALID.with(|c| c.borrow_mut().push("validation")),
                 Ok(_) => VALID.with(|c| c.borrow_mut().push("saved")),
@@ -132,7 +139,8 @@ impl Callbacks for BeBeforeCommitTopic {
         self.clone()
             .change()
             .set(Self::title, "before commit title")
-            .update(db)
+            .update()
+            .on(db)
             .await?;
         Ok(())
     }
@@ -174,7 +182,7 @@ impl Callbacks for BeFrog {
         _op: Op,
         db: &E,
     ) -> Result<()> {
-        Self::query().lock().find(self.id, db).await?;
+        Self::query().lock().find(self.id).on(db).await?;
         Ok(())
     }
 }

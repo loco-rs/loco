@@ -39,7 +39,8 @@ async fn guide_stock_transfer(
         Stock::filter(Stock::id.eq(from))
             .change()
             .set(Stock::qty, Stock::qty - 1)
-            .update_all(tx)
+            .update_all()
+            .on(tx)
             .await?;
         if attempt < 2 {
             // Only the first round is choreographed: both now hold their source row.
@@ -50,7 +51,8 @@ async fn guide_stock_transfer(
         Stock::filter(Stock::id.eq(to))
             .change()
             .set(Stock::qty, Stock::qty + 1)
-            .update_all(tx)
+            .update_all()
+            .on(tx)
             .await?;
         Ok::<_, Error>(())
     })
@@ -63,17 +65,19 @@ async fn sqlite() -> Result<()> {
     // instead of deadlocking. The transfers themselves still balance.
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE srdl_stock (id INTEGER PRIMARY KEY, qty INTEGER NOT NULL)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("INSERT INTO srdl_stock (id, qty) VALUES (1, 5), (2, 5)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     let hold = Arc::new(Barrier::new(1));
     let attempts = Arc::new(AtomicU32::new(10));
     guide_stock_transfer(&db, 1, 2, hold.clone(), attempts.clone()).await?;
     guide_stock_transfer(&db, 2, 1, hold, attempts).await?;
-    assert_eq!(Stock::find(1, &db).await?.qty, 5);
-    assert_eq!(Stock::find(2, &db).await?.qty, 5);
+    assert_eq!(Stock::find(1).on(&db).await?.qty, 5);
+    assert_eq!(Stock::find(2).on(&db).await?.qty, 5);
     eprintln!("sr_deadlock: SQLite has no row locks; the deadlock run is a Postgres test");
     Ok(())
 }
@@ -86,13 +90,16 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(4)).await?;
     raw::execute("DROP TABLE IF EXISTS srdl_stock")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE TABLE srdl_stock (id integer PRIMARY KEY, qty bigint NOT NULL)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("INSERT INTO srdl_stock (id, qty) VALUES (1, 5), (2, 5)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await?;
 
     let hold = Arc::new(Barrier::new(2));
@@ -106,8 +113,8 @@ async fn postgres() -> Result<()> {
     // Two transfers committed, so there were at least three attempts: one was the deadlock victim.
     assert!(attempts.load(Ordering::SeqCst) >= 3, "no deadlock happened");
     // One unit each way: the totals and the rows are where they started.
-    assert_eq!(Stock::find(1, &db).await?.qty, 5);
-    assert_eq!(Stock::find(2, &db).await?.qty, 5);
-    raw::execute("DROP TABLE srdl_stock").run(&db).await?;
+    assert_eq!(Stock::find(1).on(&db).await?.qty, 5);
+    assert_eq!(Stock::find(2).on(&db).await?.qty, 5);
+    raw::execute("DROP TABLE srdl_stock").run().on(&db).await?;
     Ok(())
 }

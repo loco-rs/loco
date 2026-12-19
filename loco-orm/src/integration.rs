@@ -357,18 +357,16 @@ impl<M: Model> KeyedRows<M> {
     }
 }
 
+#[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// Read the rows and keep them with the query's digest (Rails `load`, then `cache_key`).
-    ///
-    /// # Errors
-    /// The read failed.
     pub async fn load_keyed<E: Executor>(self, db: &E) -> Result<KeyedRows<M>>
     where
         L: crate::load::LoadSet<M, Output = M>,
     {
         let digest = hexdigest(&self.to_sql_inline(db.dialect())?);
         Ok(KeyedRows {
-            rows: self.all(db).await?,
+            rows: self.__in_all(db).await?,
             digest,
         })
     }
@@ -487,7 +485,9 @@ async fn key_with_version_of<M: Model, E: Executor>(ast: &SelectAst, db: &E) -> 
 }
 
 macro_rules! collection_cache_api {
-    ($($generics:tt)*) => {
+    ([$($generics:tt)*] $ty:ty) => {
+        #[loco_orm_macros::terminals]
+        impl<$($generics)*> $ty {
         /// Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one
         /// statement; with `#[model(collection_cache_versioning)]` the key is
         /// `"<name>/query-<md5>"` and nothing is sent. A query over no row ends at `-0`.
@@ -500,9 +500,6 @@ macro_rules! collection_cache_api {
 
         /// [`cache_key`](Self::cache_key) over another timestamp column of the model
         /// (Rails `cache_key(:written_on)`). A column of another model does not compile.
-        ///
-        /// # Errors
-        /// The statement failed.
         pub async fn cache_key_with<C, E>(&self, _column: C, db: &E) -> Result<String>
         where
             C: Column<Model = M>,
@@ -534,13 +531,9 @@ macro_rules! collection_cache_api {
         pub async fn cache_key_with_version<E: Executor>(&self, db: &E) -> Result<String> {
             key_with_version_of::<M, E>(self.ast_ref(), db).await
         }
+        }
     };
 }
 
-impl<M: Model, S: Sync, L: Sync> Query<M, S, L> {
-    collection_cache_api!();
-}
-
-impl<M: Model, T: Sync> Select<M, T> {
-    collection_cache_api!();
-}
+collection_cache_api!([M: Model, S: Sync, L: Sync] Query<M, S, L>);
+collection_cache_api!([M: Model, T: Sync] Select<M, T>);

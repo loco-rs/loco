@@ -6,19 +6,23 @@ use loco_orm::{raw, Db};
 /// unprivileged role fails the same statement).
 pub async fn nosuper_db(admin: &Db) -> Db {
     let name = raw::query::<(String,)>("SELECT current_database()")
-        .one(admin)
+        .one()
+        .on(admin)
         .await
         .unwrap()
         .0;
     let _ = raw::execute("CREATE ROLE xm_nosuper LOGIN PASSWORD 'xm'")
-        .run(admin)
+        .run()
+        .on(admin)
         .await;
     raw::execute("GRANT ALL ON SCHEMA public TO xm_nosuper")
-        .run(admin)
+        .run()
+        .on(admin)
         .await
         .unwrap();
     raw::execute("GRANT ALL ON ALL TABLES IN SCHEMA public TO xm_nosuper")
-        .run(admin)
+        .run()
+        .on(admin)
         .await
         .unwrap();
     let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
@@ -73,7 +77,8 @@ pub async fn connect_same_db(
     options: impl FnOnce(loco_orm::ConnectOptions) -> loco_orm::ConnectOptions,
 ) -> Db {
     let name = raw::query::<(String,)>("SELECT current_database()")
-        .one(admin)
+        .one()
+        .on(admin)
         .await
         .unwrap()
         .0;

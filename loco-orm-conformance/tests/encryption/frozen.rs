@@ -20,7 +20,8 @@ async fn encryption__encryptable_record__test_can_t_modify_encrypted_attributes_
     let post = EncPost::new()
         .set(EncPost::title, Encrypted::new("Welcome"))
         .set(EncPost::body, Encrypted::new("Such a lovely day"))
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let change = post
@@ -50,7 +51,8 @@ async fn encryption__encryptable_record__test_can_only_save_unencrypted_attribut
             FrozenBook::name,
             Some(Encrypted::new("Agile Web Development with Rails")),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     // `book.update! updated_at: Time.now` in a frozen context: not an encrypted attribute.
@@ -58,7 +60,8 @@ async fn encryption__encryptable_record__test_can_only_save_unencrypted_attribut
         frozen(),
         book.change()
             .set(FrozenBook::updated_at, Some(chrono::Utc::now().naive_utc()))
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     touched.unwrap();
@@ -66,7 +69,8 @@ async fn encryption__encryptable_record__test_can_only_save_unencrypted_attribut
         frozen(),
         book.change()
             .set(FrozenBook::name, Some(Encrypted::new("Some new title")))
-            .update(&tx),
+            .update()
+            .on(&tx),
     )
     .await;
     check_err("L206", &renamed);
@@ -85,10 +89,11 @@ async fn encryption__encryptable_record__test_forced_encoding_for_deterministic_
             EncBook::name,
             Some(Encrypted::from_utf8_lossy(b"Hello \x93\xfa")),
         )
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let reloaded = book.reload(&tx).await.unwrap();
+    let reloaded = book.reload().on(&tx).await.unwrap();
     check("L336", &reloaded.name.map(|n| n.0));
 }
 

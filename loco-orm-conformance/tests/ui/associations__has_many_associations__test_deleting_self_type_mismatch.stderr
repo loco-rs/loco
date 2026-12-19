@@ -1,7 +1,7 @@
 error[E0308]: mismatched types
   --> tests/ui/associations__has_many_associations__test_deleting_self_type_mismatch.rs:27:38
    |
-27 |     firm.assoc(Firm::clients).delete(&others, db).await
+27 |     firm.assoc(Firm::clients).delete(&others).on(db).await
    |                               ------ ^^^^^^^ expected `&Client`, found `&Vec<Client>`
    |                               |
    |                               arguments to this method are incorrect

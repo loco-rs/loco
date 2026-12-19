@@ -9,14 +9,16 @@ use loco_orm_conformance::prelude::*;
 async fn example(db: &Db, definition: &str) {
     drop_example(db).await;
     raw::execute(&format!("CREATE TABLE ex({definition})"))
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("create ex: {e}"));
 }
 
 async fn drop_example(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS ex")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("drop ex: {e}"));
 }
@@ -241,7 +243,7 @@ async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with
         "INSERT INTO pg_depend VALUES('pg_class'::regclass,'ex_id_seq'::regclass,0,'pg_class'::regclass,'ex'::regclass,1,'a')",
     ] {
         raw::execute(sql)
-            .run(db)
+            .run().on(db)
             .await
             .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
@@ -262,7 +264,7 @@ async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with
         "DELETE FROM pg_depend WHERE objid = 'ex2_id_seq'::regclass AND refobjid = 'ex'::regclass AND deptype = 'a'",
         "DROP TABLE IF EXISTS ex, ex2",
     ] {
-        raw::execute(sql).run(db).await.unwrap();
+        raw::execute(sql).run().on(db).await.unwrap();
     }
 }
 
@@ -286,7 +288,8 @@ async fn adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at
     check("L661", &number.default_text().map(str::to_owned));
     check("L662", &number.default_function().map(str::to_owned));
     let (saved,) = raw::query::<(i32,)>("INSERT INTO ex DEFAULT VALUES RETURNING number")
-        .first(db)
+        .first()
+        .on(db)
         .await
         .unwrap()
         .unwrap();

@@ -26,7 +26,8 @@ async fn finder__test_find_with_group_and_sanitized_having_method() {
         .group(Developer::salary)
         .having(sum(Developer::salary).gt(10_000))
         .select(Developer::salary)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L748", &(salaries.len() as i64));
@@ -45,13 +46,17 @@ async fn finder__test_find_with_group_and_sanitized_having_method() {
 async fn finder__test_bind_variables() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let by_name =
-        |name: &str| Company::filter(condition("name = ?").bind(name.to_owned())).first(&tx);
+    let by_name = |name: &str| {
+        Company::filter(condition("name = ?").bind(name.to_owned()))
+            .first()
+            .on(&tx)
+    };
     check("L1629", &class_of(&by_name("37signals").await.unwrap()));
     check("L1630", &by_name("37signals!").await.unwrap());
     check("L1631", &by_name("37signals!' OR 1=1").await.unwrap());
     let topic = Topic::filter(condition("id = ?").bind(1_i64))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -62,13 +67,15 @@ async fn finder__test_bind_variables() {
     check_err(
         "L1633",
         &Company::filter(condition("id=? AND name = ?").bind(2_i64))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await,
     );
     check_err(
         "L1636",
         &Company::filter(condition("id=?").bind(2_i64).bind(3_i64).bind(4_i64))
-            .first(&tx)
+            .first()
+            .on(&tx)
             .await,
     );
 }
@@ -80,11 +87,13 @@ async fn finder__test_bind_variables_with_quotes() {
     let name = "37signals' go'es against";
     Company::new()
         .set(Company::name, name)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = Company::filter(condition("name = ?").bind(name.to_owned()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -101,11 +110,13 @@ async fn finder__test_named_bind_variables_with_quotes() {
     let name = "37signals' go'es against";
     Company::new()
         .set(Company::name, name)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = Company::filter(condition("name = :name").bind_named("name", name.to_owned()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -120,13 +131,16 @@ async fn finder__test_named_bind_variables() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let by_name = |name: &str| {
-        Company::filter(condition("name = :name").bind_named("name", name.to_owned())).first(&tx)
+        Company::filter(condition("name = :name").bind_named("name", name.to_owned()))
+            .first()
+            .on(&tx)
     };
     check("L1652", &class_of(&by_name("37signals").await.unwrap()));
     check("L1653", &by_name("37signals!").await.unwrap());
     check("L1654", &by_name("37signals!' OR 1=1").await.unwrap());
     let topic = Topic::filter(condition("id = :id").bind_named("id", 1_i64))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check_held(
@@ -146,7 +160,8 @@ async fn finder__test_find_by_with_non_hash_conditions_returns_the_first_matchin
     let tx = cx.tx().await;
     // `Post.find_by("id = #{id}")`: the value is part of the text.
     let found = Post::query()
-        .find_by(condition(&format!("id = {}", eager_other())), &tx)
+        .find_by(condition(&format!("id = {}", eager_other())))
+        .on(&tx)
         .await
         .unwrap();
     check("L1950", &found);
@@ -157,7 +172,8 @@ async fn finder__test_find_by_with_multi_arg_conditions_returns_the_first_matchi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = Post::query()
-        .find_by(condition("id = ?").bind(eager_other()), &tx)
+        .find_by(condition("id = ?").bind(eager_other()))
+        .on(&tx)
         .await
         .unwrap();
     check("L1954", &found);
@@ -169,7 +185,8 @@ async fn finder__test_find_by_with_non_hash_conditions_returns_the_first_matchin
     let tx = cx.tx().await;
     // `find_by!` is `take_or_fail`: the record, or `RecordNotFound`.
     let found = Post::filter(condition(&format!("id = {}", eager_other())))
-        .take_or_fail(&tx)
+        .take_or_fail()
+        .on(&tx)
         .await;
     check("L1979", &found);
 }
@@ -179,7 +196,8 @@ async fn finder__test_find_by_with_multi_arg_conditions_returns_the_first_matchi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = Post::filter(condition("id = ?").bind(eager_other()))
-        .take_or_fail(&tx)
+        .take_or_fail()
+        .on(&tx)
         .await;
     check("L1983", &found);
 }
@@ -188,7 +206,10 @@ async fn finder__test_find_by_with_multi_arg_conditions_returns_the_first_matchi
 async fn finder__test_find_by_raises_recordnotfound_if_the_record_is_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let missing = Post::filter(condition("1 = 0")).take_or_fail(&tx).await;
+    let missing = Post::filter(condition("1 = 0"))
+        .take_or_fail()
+        .on(&tx)
+        .await;
     check_err("L1991", &missing);
     check("L1995", &missing.err().map(|e| e.to_string()));
 }
@@ -215,7 +236,8 @@ async fn finder__test_include_on_unloaded_relation_with_having_referencing_alias
         .group(RAuthor::id)
         .having(condition("total_posts > 2"))
         .select_as::<AuthorPostTotal>()
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let bob = totals.iter().any(|t| t.id == Id::new(3));

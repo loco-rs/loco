@@ -18,7 +18,8 @@ const DATA: &[u8] = b"'\x1f\\";
 async fn via_to_sql(cx: &Cx) -> Vec<Vec<String>> {
     XqBytea::new()
         .set(XqBytea::payload, Some(DATA.to_vec()))
-        .create(cx.db())
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
     let sql = XqBytea::filter(XqBytea::payload.eq(DATA.to_vec()))
@@ -26,7 +27,8 @@ async fn via_to_sql(cx: &Cx) -> Vec<Vec<String>> {
         .to_sql_inline(cx.db().dialect())
         .unwrap();
     raw::query::<(Vec<u8>,)>(&sql)
-        .all(cx.db())
+        .all()
+        .on(cx.db())
         .await
         .unwrap()
         .into_iter()
@@ -36,7 +38,8 @@ async fn via_to_sql(cx: &Cx) -> Vec<Vec<String>> {
 
 async fn setup(cx: &Cx) {
     raw::execute("CREATE TABLE bytea_data_type (id bigserial PRIMARY KEY, payload bytea)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }
@@ -63,11 +66,13 @@ async fn adapters__postgresql__bytea__test_via_to_sql_with_complicating_connecti
     // how the inline SQL is written.
     let other = cx.db().acquire().await.unwrap();
     raw::execute("SET standard_conforming_strings = off")
-        .run(&other)
+        .run()
+        .on(&other)
         .await
         .unwrap();
     raw::execute("SET escape_string_warning = off")
-        .run(&other)
+        .run()
+        .on(&other)
         .await
         .unwrap();
     check("L85", &via_to_sql(&cx).await);

@@ -57,19 +57,21 @@ fn distinct_aggregate_snapshots() {
 
 async fn distinct_aggregate_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for qty in [2, 2, 4, 6] {
-        Line::new().set(Line::qty, qty).create(db).await?;
+        Line::new().set(Line::qty, qty).create().on(db).await?;
     }
-    let total: Option<i64> = Line::query().select(sum(Line::qty)).one(db).await?;
+    let total: Option<i64> = Line::query().select(sum(Line::qty)).one().on(db).await?;
     let distinct_total: Option<i64> = Line::query()
         .select(sum_distinct(Line::qty))
-        .one(db)
+        .one()
+        .on(db)
         .await?;
     let distinct_mean: Option<f64> = Line::query()
         .select(avg_distinct(Line::qty))
-        .one(db)
+        .one()
+        .on(db)
         .await?;
     assert_eq!(total, Some(14));
     assert_eq!(distinct_total, Some(12));
@@ -83,7 +85,8 @@ async fn count_values_checks(db: &Db) -> Result<()> {
     Line::new()
         .set(Line::qty, 8)
         .set(Line::note, "late")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     // Rows 1..=4 have no note, row 5 has one.
     let window = |limit| {
@@ -92,9 +95,9 @@ async fn count_values_checks(db: &Db) -> Result<()> {
             .limit(limit)
             .select(Line::note)
     };
-    assert_eq!(window(4).count_values(db).await?, 0);
-    assert_eq!(window(4).count(db).await?, 4);
-    assert_eq!(window(5).count_values(db).await?, 1);
+    assert_eq!(window(4).count_values().on(db).await?, 0);
+    assert_eq!(window(4).count().on(db).await?, 4);
+    assert_eq!(window(5).count_values().on(db).await?, 1);
     Ok(())
 }
 
@@ -103,7 +106,8 @@ async fn guide_distinct_aggregates(db: &Db) -> Result<()> {
     // Add up each quantity once, however often it was ordered.
     let once: Option<i64> = Line::query()
         .select(sum_distinct(Line::qty))
-        .one(db)
+        .one()
+        .on(db)
         .await?;
     assert_eq!(once, Some(12));
     Ok(())
@@ -123,6 +127,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     distinct_aggregate_checks(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE q3_lines").run(&db).await?;
+    raw::execute("DROP TABLE q3_lines").run().on(&db).await?;
     Ok(())
 }

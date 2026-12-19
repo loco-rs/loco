@@ -23,34 +23,41 @@ pub struct CcLine {
 }
 
 async fn count(db: &Db, shop: i32, id: i32) -> i32 {
-    CcOrder::find((shop, id), db).await.unwrap().cc_lines_count
+    CcOrder::find((shop, id))
+        .on(db)
+        .await
+        .unwrap()
+        .cc_lines_count
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
     raw::execute("INSERT INTO ea_cc_orders (shop_id, id, cc_lines_count) VALUES (1, 1, 0), (1, 2, 0), (2, 1, 0)")
-        .run(db)
+        .run().on(db)
         .await?;
     let a = CcLine::new()
         .set(CcLine::shop_id, 1)
         .set(CcLine::order_id, 1)
         .set(CcLine::name, "a")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let _b = CcLine::new()
         .set(CcLine::shop_id, 1)
         .set(CcLine::order_id, 1)
         .set(CcLine::name, "b")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     // The shop is part of the link: (2, 1) is another order.
     let _c = CcLine::new()
         .set(CcLine::shop_id, 2)
         .set(CcLine::order_id, 1)
         .set(CcLine::name, "c")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         (
@@ -61,7 +68,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         (2, 0, 1)
     );
     // Re-parenting moves one off the old order and onto the new.
-    let a = a.change().set(CcLine::order_id, 2).update(db).await?;
+    let a = a.change().set(CcLine::order_id, 2).update().on(db).await?;
     assert_eq!(
         (
             count(db, 1, 1).await,
@@ -70,7 +77,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ),
         (1, 1, 1)
     );
-    a.destroy(db).await?;
+    a.destroy().on(db).await?;
     assert_eq!(
         (
             count(db, 1, 1).await,
@@ -107,7 +114,10 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE ea_cc_lines").run(&db).await?;
-    raw::execute("DROP TABLE ea_cc_orders").run(&db).await?;
+    raw::execute("DROP TABLE ea_cc_lines").run().on(&db).await?;
+    raw::execute("DROP TABLE ea_cc_orders")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

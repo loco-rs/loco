@@ -104,14 +104,15 @@ fn explainable_statements() {
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<Shop> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let north = Shop::new().set(Shop::name, "North").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create().on(db).await?;
     for name in ["Tea", "Coffee"] {
         Item::new()
             .set(Item::shop_id, north.id)
             .set(Item::name, name)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(north)
@@ -133,7 +134,7 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
     );
 
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        Shop::find(north.id, tx).await?;
+        Shop::find(north.id).on(tx).await?;
         Ok(())
     })
     .await?;
@@ -158,7 +159,8 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
             Item::new()
                 .set(Item::shop_id, north.id)
                 .set(Item::name, "Mug")
-                .create(sp)
+                .create()
+                .on(sp)
                 .await?;
             sp.set_rollback_only();
             Ok(())
@@ -187,13 +189,13 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
 async fn explain(db: &Db, north: &Shop) -> Result<()> {
     let registry = Arc::new(ExplainRegistry::new());
     db.collect_explainable(&registry);
-    Shop::find(north.id, db).await?;
+    Shop::find(north.id).on(db).await?;
     assert!(
         registry.queries().is_empty(),
         "not collecting until started"
     );
     registry.set_collect(true);
-    Shop::find(north.id, db).await?;
+    Shop::find(north.id).on(db).await?;
     let queries = registry.queries();
     assert_eq!(queries.len(), 1);
     assert!(queries[0].0.contains("z1_shops"));
@@ -212,11 +214,11 @@ async fn deprecations(db: &Db, north: &Shop) -> Result<()> {
     let sink = Arc::clone(&seen);
     db.on_deprecated_association(move |u, _| sink.lock().unwrap().push(*u));
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
-    north.related(Shop::items).all(db).await?;
+    north.related(Shop::items).all().on(db).await?;
     assert!(seen.lock().unwrap().is_empty());
-    north.related(Shop::old_items).all(db).await?;
-    Shop::query().joins(Shop::old_items).count(db).await?;
-    Shop::query().includes(Shop::old_items).all(db).await?;
+    north.related(Shop::old_items).all().on(db).await?;
+    Shop::query().joins(Shop::old_items).count().on(db).await?;
+    Shop::query().includes(Shop::old_items).all().on(db).await?;
     let used = std::mem::take(&mut *seen.lock().unwrap());
     assert_eq!(
         used.iter().map(|u| u.context).collect::<Vec<_>>(),
@@ -232,7 +234,7 @@ async fn deprecations(db: &Db, north: &Shop) -> Result<()> {
     );
 
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Raise));
-    let raised = north.related(Shop::old_items).all(db).await;
+    let raised = north.related(Shop::old_items).all().on(db).await;
     assert!(matches!(raised, Err(Error::DeprecatedAssociation(_))));
     db.set_deprecated_associations(DeprecatedAssociations::default());
     Ok(())
@@ -241,44 +243,51 @@ async fn deprecations(db: &Db, north: &Shop) -> Result<()> {
 /// `Shop.where(name: "North").scoping { .. }` as a value.
 async fn guide_section_66(db: &Db) -> Result<()> {
     let scope = Shop::filter(Shop::name.eq("North")).scoping();
-    assert_eq!(scope.all().count(db).await?, 1);
+    assert_eq!(scope.all().count().on(db).await?, 1);
     // Nested: the inner `limit` wins and conditions add up.
     let nested = scope.scoping(Shop::query().limit(1));
-    assert_eq!(nested.all().all(db).await?.len(), 1);
+    assert_eq!(nested.all().all().on(db).await?.len(), 1);
     // `Shop.unscoped { .. }` leaves the outer scope out; the outer value is untouched.
-    assert_eq!(scope.unscoped().count(db).await?, 1);
-    assert_eq!(scope.all().count(db).await?, 1);
+    assert_eq!(scope.unscoped().count().on(db).await?, 1);
+    assert_eq!(scope.all().count().on(db).await?, 1);
     // `unscoped` also drops the model's default scope, as `Model.unscoped` does.
     Note::new()
         .set(Note::title, "live")
         .set(Note::archived, false)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     Note::new()
         .set(Note::title, "gone")
         .set(Note::archived, true)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let notes = Note::query().scoping();
-    assert_eq!(notes.all().count(db).await?, 1);
-    assert_eq!(notes.unscoped().count(db).await?, 2);
+    assert_eq!(notes.all().count().on(db).await?, 1);
+    assert_eq!(notes.unscoped().count().on(db).await?, 2);
     Ok(())
 }
 
 /// A bulk write through a deprecated association reports it too.
 async fn bulk_deprecations(db: &Db, north: &Shop) -> Result<()> {
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Raise));
-    let deleted = north.related(Shop::old_items).delete_all(db).await;
+    let deleted = north.related(Shop::old_items).delete_all().on(db).await;
     assert!(matches!(deleted, Err(Error::DeprecatedAssociation(_))));
     let updated = north
         .related(Shop::old_items)
         .change()
         .set(Item::name, "x")
-        .update_all(db)
+        .update_all()
+        .on(db)
         .await;
     assert!(matches!(updated, Err(Error::DeprecatedAssociation(_))));
     db.set_deprecated_associations(DeprecatedAssociations::default());
-    assert_eq!(Item::query().count(db).await?, 2, "nothing was written");
+    assert_eq!(
+        Item::query().count().on(db).await?,
+        2,
+        "nothing was written"
+    );
     Ok(())
 }
 

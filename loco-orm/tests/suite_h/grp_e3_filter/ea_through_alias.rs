@@ -49,12 +49,12 @@ const POSTGRES_DDL: [&str; 6] = [
 
 async fn run(db: &Db, ddl: &[&str]) {
     for sql in ddl {
-        raw::execute(sql).run(db).await.unwrap();
+        raw::execute(sql).run().on(db).await.unwrap();
     }
-    let a = User::new().create(db).await.unwrap();
-    let b = User::new().create(db).await.unwrap();
-    let c = User::new().create(db).await.unwrap();
-    let fam = Family::new().create(db).await.unwrap();
+    let a = User::new().create().on(db).await.unwrap();
+    let b = User::new().create().on(db).await.unwrap();
+    let c = User::new().create().on(db).await.unwrap();
+    let fam = Family::new().create().on(db).await.unwrap();
     for (u, token) in [(&a, None), (&b, None), (&c, Some("x"))] {
         let mut t = FamilyTree::new()
             .set(FamilyTree::family_id, fam.id)
@@ -62,12 +62,13 @@ async fn run(db: &Db, ddl: &[&str]) {
         if let Some(token) = token {
             t = t.set(FamilyTree::token, token);
         }
-        t.create(db).await.unwrap();
+        t.create().on(db).await.unwrap();
     }
     let ids = a
         .related(User::family_members)
         .order(User::id)
-        .all(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()

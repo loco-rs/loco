@@ -18,7 +18,8 @@ async fn a_written_value_is_unchanged_and_reads_back_as_written() {
     raw::execute(
         "CREATE TABLE bsr_owners (id INTEGER PRIMARY KEY, name text NOT NULL, blob blob NOT NULL)",
     )
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let name = String::from("héllo \u{1F600}");
@@ -27,11 +28,12 @@ async fn a_written_value_is_unchanged_and_reads_back_as_written() {
     let owner = Owner::new()
         .set(Owner::name, name.clone())
         .set(Owner::blob, blob.clone())
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!((&name, &blob), (&name_before, &blob_before));
-    let found = Owner::find(owner.id, &db).await.unwrap();
+    let found = Owner::find(owner.id).on(&db).await.unwrap();
     assert_eq!(found.name, name_before);
     assert_eq!(found.blob, blob_before);
 }

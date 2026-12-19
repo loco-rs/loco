@@ -67,12 +67,13 @@ async fn keys_follow_only_then_columns_then_includes() {
         "INSERT INTO d2701_pets VALUES (1, 1, 'rex')",
         "INSERT INTO d2701_toys VALUES (1, 1, 'ball')",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let owner = Owner::query()
         .includes(Owner::pets)
         .includes(Owner::toys)
-        .find(Id::new(1), &db)
+        .find(Id::new(1))
+        .on(&db)
         .await
         .unwrap();
     let all = Serializable::<_, Owner>::of(&owner).to_json().unwrap();

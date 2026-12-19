@@ -7,7 +7,8 @@ use loco_orm_conformance::prelude::*;
 /// `with_example_table(definition)`: `CREATE TABLE ex(<definition>)`.
 async fn ex(m: &Mig, definition: &str) {
     raw::execute(&format!("CREATE TABLE ex ({definition})"))
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
 }
@@ -23,10 +24,16 @@ fn int(c: &Cast) -> i64 {
 
 /// `exec_insert("insert into ex (number) VALUES (?)", vals)`, then `exec_query` it back.
 async fn insert_and_read(m: &Mig, insert: &str, select: &str) -> (i64, i64) {
-    raw::insert(insert).bind(10_i64).run(m.db()).await.unwrap();
+    raw::insert(insert)
+        .bind(10_i64)
+        .run()
+        .on(m.db())
+        .await
+        .unwrap();
     let r = raw::exec_query(select)
         .bind(10_i64)
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     (i64::try_from(r.len()).unwrap(), int(&r.rows()[0][0]))
@@ -78,18 +85,21 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_no_binds() {
     let m = Mig::new().await;
     ex(&m, "id int, data string").await;
     let r = raw::exec_query("SELECT id, data FROM ex")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     check("L432", &i64::try_from(r.len()).unwrap());
     check("L433", &i64::try_from(r.columns().len()).unwrap());
     check("L434", &strings(r.columns()));
     raw::exec_query("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let r = raw::exec_query("SELECT id, data FROM ex")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     check("L438", &i64::try_from(r.len()).unwrap());
@@ -116,12 +126,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_query_with_binds() {
     let m = Mig::new().await;
     ex(&m, "id int, data string").await;
     raw::exec_query("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let r = raw::exec_query("SELECT id, data FROM ex WHERE id = ?")
         .bind(1_i64)
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     check("L451", &i64::try_from(r.len()).unwrap());
@@ -138,7 +150,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_query_typecasts_bind_vals
     let m = Mig::new().await;
     ex(&m, "id int, data string").await;
     raw::exec_query("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let id = loco_orm::types::Attr::<loco_orm::types::IntegerAttr<i64>>::cast("1-fuu")
@@ -146,7 +159,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_query_typecasts_bind_vals
         .unwrap();
     let r = raw::exec_query("SELECT id, data FROM ex WHERE id = ?")
         .bind(id.0)
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     check("L465", &i64::try_from(r.len()).unwrap());
@@ -169,13 +183,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_quote_binary_column_escapes_it
     }
     let m = Mig::new().await;
     raw::execute("CREATE TABLE IF NOT EXISTS dual_encodings (id integer PRIMARY KEY AUTOINCREMENT, name varchar(255), data binary)")
-        .run(m.db())
+        .run().on(m.db())
         .await
         .unwrap();
     let row = DualEncoding::new()
         .set(DualEncoding::name, "いただきます！")
         .set(DualEncoding::data, vec![0x80_u8])
-        .create(m.db())
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     check("L483", &row.data.unwrap());
@@ -189,11 +204,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_execute() {
     let m = Mig::new().await;
     ex(&m, EX).await;
     raw::execute("INSERT INTO ex (number) VALUES (10)")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let r = raw::select_all("SELECT * FROM ex")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     check("L500", &i64::try_from(r.len()).unwrap());
@@ -211,11 +228,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_returning_dis
     ex(&m, EX).await;
     let id = raw::insert("insert into ex (number) VALUES ('foo')")
         .read_back("ex", "id")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let _max = raw::query::<(i64,)>("select max(id) from ex")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap()
         .0;
@@ -232,11 +251,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_default_values_wit
     ex(&m, EX).await;
     let id = raw::insert("insert into ex DEFAULT VALUES")
         .read_back("ex", "id")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let _max = raw::query::<(i64,)>("select max(id) from ex")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap()
         .0;
@@ -253,12 +274,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_select_rows() {
     for i in 0..2_i64 {
         raw::insert("INSERT INTO ex (number) VALUES (?)")
             .bind(i)
-            .run(m.db())
+            .run()
+            .on(m.db())
             .await
             .unwrap();
     }
     let rows = raw::select_all("select number, id from ex")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let rows: Vec<(i64, i64)> = rows
@@ -278,18 +301,21 @@ async fn adapters__sqlite3__sqlite3_adapter__test_transaction() {
     ex(&m, EX).await;
     let tx = m.db().begin().await.unwrap();
     raw::insert("INSERT INTO ex (number) VALUES (10)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let n = raw::query::<(i64,)>("select count(*) from ex")
-        .one(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap()
         .0;
     check("L588", &n);
     tx.rollback().await.unwrap();
     let n = raw::query::<(i64,)>("select count(*) from ex")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap()
         .0;
@@ -314,7 +340,8 @@ async fn col(m: &Mig, table: &str, name: &str) -> loco_orm::migrate::reflect::Db
 
 async fn count(m: &Mig, table: &str) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT COUNT(*) FROM {table}"))
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap()
         .0
@@ -361,14 +388,15 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_existing_recor
     .await
     .unwrap();
     raw::execute("INSERT INTO barcode_custom_pks (code, other_attr) VALUES ('214fe0c2-dd47-46df-b53b-66090b3c1d40', 'xxx')")
-        .run(m.db())
+        .run().on(m.db())
         .await
         .unwrap();
     m.apply(|s| s.remove_column("barcode_custom_pks", "other_attr"))
         .await
         .unwrap();
     let first = raw::query::<(String,)>("SELECT code FROM barcode_custom_pks")
-        .first(m.db())
+        .first()
+        .on(m.db())
         .await
         .unwrap()
         .unwrap();
@@ -392,7 +420,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_prim
     .await
     .unwrap();
     raw::execute("INSERT INTO barcode_cpks (region, code, other_attr) VALUES ('US', '214fe0c2-dd47-46df-b53b-66090b3c1d40', 'xxx')")
-        .run(m.db())
+        .run().on(m.db())
         .await
         .unwrap();
     m.apply(|s| s.remove_column("barcode_cpks", "other_attr"))
@@ -403,7 +431,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_prim
         &m.db().schema().primary_key("barcode_cpks").await.unwrap(),
     );
     let row = raw::query::<(String, String)>("SELECT region, code FROM barcode_cpks")
-        .one(m.db())
+        .one()
+        .on(m.db())
         .await
         .unwrap();
     check("L870", &row.0);
@@ -533,7 +562,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_auto_increment_preserved_on_ta
         let auto = col(m, "barcodes", "id").await.auto_increment;
         let sql =
             raw::query::<(String,)>("SELECT sql FROM sqlite_master WHERE tbl_name='barcodes'")
-                .first(m.db())
+                .first()
+                .on(m.db())
                 .await
                 .unwrap()
                 .unwrap()
@@ -591,11 +621,12 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_
     .await
     .unwrap();
     raw::execute("INSERT INTO authors (id, name) VALUES (1, 'Douglas Adams')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     raw::execute("INSERT INTO books (id, title, author_id) VALUES (42, 'The Hitchhiker''s Guide', 1), (43, 'Restaurant at the End', 1)")
-        .run(m.db())
+        .run().on(m.db())
         .await
         .unwrap();
     check("L1189", &count(&m, "books").await);
@@ -636,17 +667,20 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_
     .await
     .unwrap();
     raw::execute("INSERT INTO groups (id, name) VALUES (1, 'Admin Group')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     raw::execute("INSERT INTO users (id, username) VALUES (1, 'alice')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     raw::execute(
         "INSERT INTO reports (id, title, group_id) VALUES (1, 'Report A', 1), (2, 'Report B', 1)",
     )
-    .run(m.db())
+    .run()
+    .on(m.db())
     .await
     .unwrap();
     check("L1225", &count(&m, "reports").await);
@@ -690,15 +724,18 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_multiple_casc
     .await
     .unwrap();
     raw::execute("INSERT INTO authors (id, name) VALUES (1, 'Douglas Adams')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     raw::execute("INSERT INTO books (id, title, author_id) VALUES (1, 'HHGTTG', 1)")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     raw::execute("INSERT INTO articles (id, headline, author_id) VALUES (1, 'Towel Day', 1)")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     m.apply(|s| {
@@ -734,11 +771,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_rename_table_with_cascade_fk_p
     .await
     .unwrap();
     raw::execute("INSERT INTO authors (id, name) VALUES (1, 'Douglas Adams')")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     raw::execute("INSERT INTO books (id, title, author_id) VALUES (1, 'HHGTTG', 1)")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     m.apply(|s| s.rename_table("authors", "writers"))
@@ -757,7 +796,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned() {
     ex(&m, EX).await;
     let id = raw::insert("INSERT INTO ex (number) VALUES (10)")
         .id_value_of("vuvuzela")
-        .run_value(m.db())
+        .run_value()
+        .on(m.db())
         .await
         .unwrap();
     check("L527", &id.unwrap());
@@ -792,7 +832,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_select_rows_logged() {
     let log = logged(m.db(), async {
         raw::select_all("select * from ex")
             .named("foo")
-            .run(m.db())
+            .run()
+            .on(m.db())
             .await
             .unwrap();
     })
@@ -811,7 +852,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_insert_logged() {
         raw::insert("INSERT INTO ex (number) VALUES (10)")
             .named("foo")
             .returning_primary_key()
-            .run(m.db())
+            .run()
+            .on(m.db())
             .await
             .unwrap();
     })
@@ -901,7 +943,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_rowid_changes_column_equality(
     ex(&m, "id integer PRIMARY KEY AUTOINCREMENT").await;
     let rowid = m.db().schema().columns("ex").await.unwrap().remove(0);
     raw::execute("CREATE TABLE plain (id integer)")
-        .run(m.db())
+        .run()
+        .on(m.db())
         .await
         .unwrap();
     let regular = m.db().schema().columns("plain").await.unwrap().remove(0);
@@ -940,7 +983,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_generated_type_changes_column_
     raw::execute(
         "CREATE TABLE ex2 (base varchar, name varchar GENERATED ALWAYS AS (base) VIRTUAL)",
     )
-    .run(m.db())
+    .run()
+    .on(m.db())
     .await
     .unwrap();
     let stored = named_column(&m, "ex").await;

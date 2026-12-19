@@ -38,7 +38,7 @@ impl ComposedWrite<Customer> for Money {
 }
 
 async fn assign_nil(db: &Db, customer: Customer) {
-    let _ = customer.change().compose_none::<Money>().update(db).await;
+    let _ = customer.change().compose_none::<Money>().update().on(db).await;
 }
 
 fn main() {}

@@ -24,7 +24,7 @@ pub struct Project {
 }
 
 async fn assign(client: Client, project: Project, db: &Db) -> Result<Client> {
-    client.change().set(Client::firm_id, project.id).update(db).await
+    client.change().set(Client::firm_id, project.id).update().on(db).await
 }
 
 fn main() {}

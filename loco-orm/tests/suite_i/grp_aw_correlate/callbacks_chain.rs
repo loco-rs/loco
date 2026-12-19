@@ -175,12 +175,12 @@ impl Seen {
 
 /// `Note.create(title: ..)`: every callback of a create, then the commit ones, last first.
 async fn guide_example(db: &Db) -> Result<Note> {
-    Note::new().set(Note::title, "hello").create(db).await
+    Note::new().set(Note::title, "hello").create().on(db).await
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
     history();
@@ -212,12 +212,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(seen.take().len(), 1);
 
     // Update runs the update chain; a change that differs sends one UPDATE.
-    let found = Note::find(note.id, db).await?;
+    let found = Note::find(note.id).on(db).await?;
     assert_eq!(history(), ["after_find", "after_initialize(found)"]);
     found
         .change()
         .set(Note::title, "renamed")
-        .update(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(
         history(),
@@ -241,12 +242,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seen.take();
 
     // Destroy.
-    Note::find(note.id, db).await?.destroy(db).await?;
+    Note::find(note.id).on(db).await?.destroy().on(db).await?;
     history();
-    assert_eq!(Note::query().count(db).await?, 0);
-    let again = Note::new().set(Note::title, "again").create(db).await?;
+    assert_eq!(Note::query().count().on(db).await?, 0);
+    let again = Note::new()
+        .set(Note::title, "again")
+        .create()
+        .on(db)
+        .await?;
     history();
-    again.destroy(db).await?;
+    again.destroy().on(db).await?;
     assert_eq!(
         history(),
         [
@@ -264,13 +269,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Halting: `before_save` returning `Error::aborted` sends no statement and runs nothing after.
     seen.take();
-    let halted = Note::new().set(Note::title, "halt").create(db).await;
+    let halted = Note::new().set(Note::title, "halt").create().on(db).await;
     assert!(matches!(halted, Err(Error::Aborted { .. })));
     assert!(seen.take().is_empty());
     assert!(!history()
         .iter()
         .any(|e| e.starts_with("after_c") || e.starts_with("after_s")));
-    assert_eq!(Note::query().count(db).await?, 0);
+    assert_eq!(Note::query().count().on(db).await?, 0);
 
     // `valid?` is one thing: the sync check runs the validation callbacks too.
     history();
@@ -287,7 +292,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // `run_after_transaction_callbacks_in_order_defined`.
-    Ordered::new().set(Ordered::title, "x").create(db).await?;
+    Ordered::new()
+        .set(Ordered::title, "x")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(history(), ["first", "second"]);
     Ok(())
 }
@@ -303,7 +312,7 @@ async fn both_dialects() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE a3f_notes").run(&db).await?;
+    raw::execute("DROP TABLE a3f_notes").run().on(&db).await?;
     Ok(())
 }
 
@@ -312,7 +321,7 @@ async fn sql_snapshot() -> Result<()> {
     let _serial = SERIAL.lock().await;
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     let seen = Seen::on(&db);
     guide_example(&db).await?;

@@ -18,13 +18,15 @@ pub struct TvPet {
 async fn transient_rules_run_on_a_changeset() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     loco_orm::raw::execute("create table xb_tv_pets (id integer primary key, name text not null)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let pet = TvPet::new()
         .set(TvPet::name, "a")
         .set(TvPet::nickname, "n")
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let errors = pet

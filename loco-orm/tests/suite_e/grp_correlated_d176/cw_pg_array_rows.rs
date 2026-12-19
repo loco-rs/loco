@@ -29,7 +29,7 @@ async fn postgres_array_rows() {
         "CREATE TABLE cw_arr_rows (id bigserial PRIMARY KEY, grid text[][] NOT NULL, \
          nums integer[][] NOT NULL, holes text[] NOT NULL)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
 
     // test_multi_dimensional_with_strings / _with_integers
@@ -37,10 +37,11 @@ async fn postgres_array_rows() {
         .set(Rows::grid, vec![vec![s("a"), s("b")], vec![s("c"), s("d")]])
         .set(Rows::nums, vec![vec![1, 2], vec![3, 4]])
         .set(Rows::holes, vec![])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let found = Rows::find(row.id, &db).await.unwrap();
+    let found = Rows::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.grid, vec![vec![s("a"), s("b")], vec![s("c"), s("d")]]);
     assert_eq!(found.nums, vec![vec![1, 2], vec![3, 4]]);
 
@@ -49,10 +50,11 @@ async fn postgres_array_rows() {
         .set(Rows::grid, vec![vec![s(""), s("")], vec![s(""), s("x")]])
         .set(Rows::nums, vec![])
         .set(Rows::holes, vec![])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let found = Rows::find(row.id, &db).await.unwrap();
+    let found = Rows::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.grid, vec![vec![s(""), s("")], vec![s(""), s("x")]]);
 
     // multi_dimensional flatten: the server's flattened view equals the typed rows' concat
@@ -61,7 +63,8 @@ async fn postgres_array_rows() {
     let (joined,) = raw::query::<(String,)>(
         "SELECT array_to_string(grid, '|') FROM cw_arr_rows ORDER BY id DESC LIMIT 1",
     )
-    .one(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(joined, "|||x");
@@ -71,13 +74,15 @@ async fn postgres_array_rows() {
         .set(Rows::grid, vec![])
         .set(Rows::nums, vec![])
         .set(Rows::holes, vec![Some(s("a")), None, Some(s("")), None])
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let found = Rows::find(row.id, &db).await.unwrap();
+    let found = Rows::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.holes, vec![Some(s("a")), None, Some(s("")), None]);
     raw::execute("DROP TABLE cw_arr_rows")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

@@ -15,7 +15,8 @@ pub struct XmlDataType {
 
 async fn xml_setup(cx: &Cx) {
     raw::execute("CREATE TABLE xml_data_type (id bigserial PRIMARY KEY, payload xml)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
 }
@@ -51,10 +52,11 @@ async fn adapters__postgresql__xml__test_null_xml() {
     let cx = Cx::isolated(&[]).await;
     xml_setup(&cx).await;
     raw::execute("insert into xml_data_type (payload) VALUES(null)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
-    let first = XmlDataType::first(cx.db()).await.unwrap().unwrap();
+    let first = XmlDataType::first().on(cx.db()).await.unwrap().unwrap();
     check("L30", &text(&first.payload));
 }
 
@@ -66,10 +68,10 @@ async fn adapters__postgresql__xml__test_round_trip() {
     let cx = Cx::isolated(&[]).await;
     xml_setup(&cx).await;
     let data = XmlDataType::new().set(XmlDataType::payload, Xml::new("<foo>bar</foo>"));
-    let saved = data.create(cx.db()).await.unwrap();
+    let saved = data.create().on(cx.db()).await.unwrap();
     // The attribute as assigned (typed: `Xml` keeps the text) and as stored.
     check("L35", &text(&saved.payload));
-    let again = XmlDataType::find(saved.id, cx.db()).await.unwrap();
+    let again = XmlDataType::find(saved.id).on(cx.db()).await.unwrap();
     check("L37", &text(&again.payload));
 }
 
@@ -80,15 +82,16 @@ async fn adapters__postgresql__xml__test_update_all() {
     }
     let cx = Cx::isolated(&[]).await;
     xml_setup(&cx).await;
-    let data = XmlDataType::new().create(cx.db()).await.unwrap();
+    let data = XmlDataType::new().create().on(cx.db()).await.unwrap();
     XmlDataType::query()
         .all_rows()
         .change()
         .set(XmlDataType::payload, Xml::new("<bar>baz</bar>"))
-        .update_all(cx.db())
+        .update_all()
+        .on(cx.db())
         .await
         .unwrap();
-    let again = XmlDataType::find(data.id, cx.db()).await.unwrap();
+    let again = XmlDataType::find(data.id).on(cx.db()).await.unwrap();
     check("L43", &text(&again.payload));
 }
 
@@ -107,20 +110,22 @@ async fn adapters__postgresql__timestamp__test_group_by_date() {
     raw::execute(
         "CREATE TABLE ts_topics (id bigserial PRIMARY KEY, created_at timestamp NOT NULL)",
     )
-    .run(cx.db())
+    .run()
+    .on(cx.db())
     .await
     .unwrap();
     raw::execute(
         "INSERT INTO ts_topics (created_at) VALUES ('2003-07-16 14:28:11'), ('2003-07-16 14:28:12')",
     )
-    .run(cx.db())
+    .run().on(cx.db())
     .await
     .unwrap();
     // `Topic.group("date_trunc('month', created_at)").count.keys`
     let keys: Vec<Timestamp> = TsTopic::query()
         .group(date_trunc(TruncUnit::Month, TsTopic::created_at))
         .select((date_trunc(TruncUnit::Month, TsTopic::created_at), count()))
-        .all(cx.db())
+        .all()
+        .on(cx.db())
         .await
         .unwrap()
         .into_iter()
@@ -143,7 +148,8 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_converts_the_encodin
     }
     let cx = Cx::isolated(&[]).await;
     raw::execute("CREATE TABLE bytea_enc (id bigserial PRIMARY KEY, payload bytea)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     // `assert @column`: the column exists.
@@ -151,7 +157,8 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_converts_the_encodin
         "SELECT data_type FROM information_schema.columns \
          WHERE table_name = 'bytea_enc' AND column_name = 'payload'",
     )
-    .all(cx.db())
+    .all()
+    .on(cx.db())
     .await
     .unwrap();
     check_held("L42", &["assert"], found == vec![("bytea".to_owned(),)]);
@@ -167,7 +174,8 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_converts_the_encodin
         },
     );
     let stored = raw::query::<(Vec<u8>,)>("SELECT '\\x1f8b'::bytea")
-        .all(cx.db())
+        .all()
+        .on(cx.db())
         .await
         .unwrap();
     check(

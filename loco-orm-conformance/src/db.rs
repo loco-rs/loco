@@ -554,7 +554,8 @@ impl Drop for Release {
 
 async fn run<E: loco_orm::Primary>(db: &E, sql: &str) {
     raw::execute(sql)
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap_or_else(|e| panic!("oracle: setup statement failed: {e}\n{}", truncate(sql)));
 }

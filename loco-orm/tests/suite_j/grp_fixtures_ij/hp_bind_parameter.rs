@@ -16,11 +16,12 @@ use super::common;
 
 async fn posts(db: &Db) {
     raw::execute("CREATE TABLE posts (id integer PRIMARY KEY, title varchar(255))")
-        .run(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("INSERT INTO posts (id, title) VALUES (1, 'Welcome to the weblog'), (2, 'So I was thinking')")
-        .run(db).await.unwrap();
+        .run().on(db).await.unwrap();
 }
 
 /// `Post.where("title = ?", value)`: `quoted` stands for the value; the statement is what
@@ -29,7 +30,7 @@ async fn posts(db: &Db) {
 async fn check(db: &Db, dialect: Dialect, quoted: &str, expected: &str, matches: i64) {
     assert_eq!(quoted, expected);
     let sql = format!("SELECT count(*) FROM posts WHERE (title = {quoted})");
-    match raw::query::<(i64,)>(&sql).one(db).await {
+    match raw::query::<(i64,)>(&sql).one().on(db).await {
         Ok(r) => assert_eq!(r.0, matches),
         Err(e) => assert!(dialect == Dialect::Postgres && matches == 0, "{e}"),
     }

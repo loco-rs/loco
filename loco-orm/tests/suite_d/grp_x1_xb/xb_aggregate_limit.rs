@@ -15,7 +15,8 @@ pub struct AggItem {
 async fn run(url: &str) {
     let db = Db::connect(url).await.unwrap();
     raw::execute("drop table if exists xb_agg_items")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let pk = if url.starts_with("postgres") {
@@ -26,36 +27,45 @@ async fn run(url: &str) {
     raw::execute(&format!(
         "create table xb_agg_items (id {pk}, grp integer not null)"
     ))
-    .run(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     raw::execute("insert into xb_agg_items (grp) values (1), (2), (3)")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let q = AggItem::query;
     assert_eq!(
-        q().limit(2).sum(AggItem::grp, &db).await.unwrap(),
+        q().limit(2).sum(AggItem::grp).on(&db).await.unwrap(),
         Some(6),
         "a limit above zero keeps every row"
     );
     assert_eq!(
-        q().limit(0).sum(AggItem::grp, &db).await.unwrap(),
+        q().limit(0).sum(AggItem::grp).on(&db).await.unwrap(),
         Some(0),
         "Rails sums no row to zero"
     );
-    assert_eq!(q().offset(1).sum(AggItem::grp, &db).await.unwrap(), Some(0));
     assert_eq!(
-        q().offset(0).maximum(AggItem::grp, &db).await.unwrap(),
+        q().offset(1).sum(AggItem::grp).on(&db).await.unwrap(),
+        Some(0)
+    );
+    assert_eq!(
+        q().offset(0).maximum(AggItem::grp).on(&db).await.unwrap(),
         Some(3)
     );
-    assert_eq!(q().limit(0).average(AggItem::grp, &db).await.unwrap(), None);
     assert_eq!(
-        q().limit(1).minimum(AggItem::grp, &db).await.unwrap(),
+        q().limit(0).average(AggItem::grp).on(&db).await.unwrap(),
+        None
+    );
+    assert_eq!(
+        q().limit(1).minimum(AggItem::grp).on(&db).await.unwrap(),
         Some(1)
     );
     raw::execute("drop table xb_agg_items")
-        .run(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

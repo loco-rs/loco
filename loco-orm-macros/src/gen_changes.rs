@@ -166,13 +166,14 @@ impl<'a> Generator<'a> {
                     &self,
                     db: &E,
                 ) -> #p::Result<()> {
-                    self.0.validate_with(db).await
+                    self.0.__in_validate_with(db).await
                 }
             }
         });
         let update = (self.writable && self.has_key() && (self.has_rules() || self.callbacks))
             .then(|| {
                 quote! {
+                    #[#p::terminals(crate = #p)]
                     impl #changes<#p::OneRow> {
                         #update_extra
                     }
@@ -338,6 +339,7 @@ impl<'a> Generator<'a> {
         // Rails `reload` on a strict row: only for a model with a key (a keyless one has no row to read again).
         let reload_impl = self.has_key().then(|| {
             quote! {
+            #[#p::terminals(crate = #p)]
             impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
                     /// Rails `reload`: the row read again. The strict-loading mark stays and what was
                     /// preloaded goes (Rails clears the association cache), so the record comes back
@@ -346,7 +348,7 @@ impl<'a> Generator<'a> {
                         &self,
                         db: &E,
                     ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
-                        let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                        let fresh = <#model as #p::Record>::__in_reload(&self.model, db).await?;
                         ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
                     }
                 }

@@ -58,7 +58,7 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for sql in [
         "INSERT INTO ea_cte_posts (author, views) VALUES (1, 5)",
@@ -66,13 +66,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "INSERT INTO ea_cte_posts (author, views) VALUES (2, 7)",
         "INSERT INTO ea_cte_posts (author, views) VALUES (2, 1)",
     ] {
-        raw::execute(sql).run(db).await?;
+        raw::execute(sql).run().on(db).await?;
     }
     // The top post of each author, read through the common table.
     let top: Vec<Ranked> = ranked()
         .filter(Ranked::rank.eq(1))
         .order(Ranked::author)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(top.len(), 2);
     assert_eq!((top[0].author, top[0].rank), (1, 1));
@@ -81,14 +82,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .filter(Ranked::rank.eq(1))
         .order(Ranked::author)
         .select(Ranked::post_id)
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|id: Id<CtePost>| id.into_inner())
         .collect();
     assert_eq!(best, vec![2, 3]);
     // A recursive table.
-    let ns: Vec<i64> = series(4).order(Series::n).select(Series::n).all(db).await?;
+    let ns: Vec<i64> = series(4)
+        .order(Series::n)
+        .select(Series::n)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(ns, vec![1, 2, 3, 4]);
     Ok(())
 }
@@ -115,6 +122,9 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE ea_cte_posts").run(&db).await?;
+    raw::execute("DROP TABLE ea_cte_posts")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

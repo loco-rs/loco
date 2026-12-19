@@ -240,7 +240,12 @@ async fn logged_line(cx: &Cx, sql: &str, value: impl loco_orm::types::IntoBind) 
             .unwrap_or_else(PoisonError::into_inner)
             .push((event.sql().to_owned(), event.loggable_binds()));
     });
-    raw::select_all(sql).bind(value).run(cx.db()).await.unwrap();
+    raw::select_all(sql)
+        .bind(value)
+        .run()
+        .on(cx.db())
+        .await
+        .unwrap();
     let (statement, binds) = seen
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -285,7 +290,8 @@ async fn bind_parameter__test_logs_unnamed_binds() {
 async fn bind_parameter__test_binds_with_filtered_attributes() {
     let cx = Cx::isolated(&[]).await;
     raw::execute("CREATE TABLE xn_users (id integer, auth_token text)")
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap();
     // `ActiveRecord::Base.filter_attributes = [:auth]`

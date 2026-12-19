@@ -102,38 +102,45 @@ fn composed_sql() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let a = Note::new()
         .set(Note::title, "b")
         .set(Note::author, "x")
         .set(Note::street, "Hickory")
         .set(Note::city, "Oslo")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let b = Note::new()
         .set(Note::title, "a")
         .set(Note::author, "y")
         .set(Note::street, "Elm")
         .set(Note::city, "Oslo")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let c = Note::new()
         .set(Note::title, "a")
         .set(Note::author, "z")
         .set(Note::street, None)
         .set(Note::city, None)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     // `first` is `ORDER BY title, author, id`; `last` is that read backwards.
-    assert_eq!(Note::query().first(db).await?.map(|n| n.id), Some(b.id));
-    assert_eq!(Note::query().last(db).await?.map(|n| n.id), Some(a.id));
-    assert_eq!(Note::query().nth(1, db).await?.map(|n| n.id), Some(c.id));
+    assert_eq!(
+        Note::query().first().on(db).await?.map(|n| n.id),
+        Some(b.id)
+    );
+    assert_eq!(Note::query().last().on(db).await?.map(|n| n.id), Some(a.id));
+    assert_eq!(Note::query().nth(1).on(db).await?.map(|n| n.id), Some(c.id));
     // An order of the query wins.
     assert_eq!(
         Note::query()
             .order(Note::id.desc())
-            .first(db)
+            .first()
+            .on(db)
             .await?
             .map(|n| n.id),
         Some(c.id)
@@ -147,22 +154,32 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         street: "Elm".into(),
         city: "Oslo".into(),
     };
-    assert_eq!(Note::query().filter(home.matches()).all(db).await?.len(), 1);
+    assert_eq!(
+        Note::query()
+            .filter(home.matches())
+            .all()
+            .on(db)
+            .await?
+            .len(),
+        1
+    );
     let both = Note::query()
         .filter(Cond::any_of(
             [&home, &elm].into_iter().map(Composed::matches),
         ))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(both.len(), 2);
     assert!(Note::query()
         .filter(Cond::any_of(
             Vec::<&Address>::new().into_iter().map(Composed::matches)
         ))
-        .all(db)
+        .all()
+        .on(db)
         .await?
         .is_empty());
-    let blank = Note::query().filter(Address::blank()).all(db).await?;
+    let blank = Note::query().filter(Address::blank()).all().on(db).await?;
     assert_eq!(
         blank.into_iter().map(|n| n.id).collect::<Vec<_>>(),
         vec![c.id]
@@ -170,14 +187,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Address::compose(&a), Some(home));
     assert_eq!(Address::compose(&c), None);
 
-    Plain::new().set(Plain::title, "m").create(db).await?;
-    Plain::new().set(Plain::title, "a").create(db).await?;
+    Plain::new().set(Plain::title, "m").create().on(db).await?;
+    Plain::new().set(Plain::title, "a").create().on(db).await?;
     assert_eq!(
-        Plain::query().first(db).await?.map(|n| n.title),
+        Plain::query().first().on(db).await?.map(|n| n.title),
         Some("a".to_owned())
     );
     assert_eq!(
-        Plain::query().last(db).await?.map(|n| n.title),
+        Plain::query().last().on(db).await?.map(|n| n.title),
         Some("m".to_owned())
     );
     Ok(())
@@ -198,7 +215,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE q3_notes", "DROP TABLE q3_plain"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

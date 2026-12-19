@@ -38,7 +38,8 @@ async fn reply_of_first(tx: &Transaction<'_>) -> Reply {
         .set(Reply::created_at, march_31())
         .set(Reply::updated_at, march_31())
         .set(Reply::parent_id, Id::new(topics::FIRST))
-        .create(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap()
 }
@@ -49,15 +50,16 @@ async fn persistence__test_class_level_destroy() {
     let tx = cx.tx().await;
     let reply = reply_of_first(&tx).await;
     // `Topic.destroy(1)`: find, then destroy; the replies go with it (`dependent: :destroy`).
-    let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
-    topic.destroy(&tx).await.unwrap();
+    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
+    topic.destroy().on(&tx).await.unwrap();
     // `assert_predicate topic, :destroyed?`: the row is gone from the table.
     let exists = Topic::filter(Topic::id.eq(Id::new(topics::FIRST)))
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await;
     check("L1521", &exists.map(|e| !e));
-    check_err("L1523", &Topic::find(Id::new(topics::FIRST), &tx).await);
-    check_err("L1524", &Reply::find(reply.id, &tx).await);
+    check_err("L1523", &Topic::find(Id::new(topics::FIRST)).on(&tx).await);
+    check_err("L1524", &Reply::find(reply.id).on(&tx).await);
 }
 
 #[tokio::test]
@@ -67,11 +69,12 @@ async fn persistence__test_class_level_delete() {
     let reply = reply_of_first(&tx).await;
     // `Topic.delete(1)` is a delete by key: no callbacks, no dependents.
     Topic::filter(Topic::id.eq(Id::new(topics::FIRST)))
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await
         .unwrap();
-    check_err("L1544", &Topic::find(Id::new(topics::FIRST), &tx).await);
-    check("L1545", &decoded(&Reply::find(reply.id, &tx).await));
+    check_err("L1544", &Topic::find(Id::new(topics::FIRST)).on(&tx).await);
+    check("L1545", &decoded(&Reply::find(reply.id).on(&tx).await));
 }
 
 /// `Topic.where("1=0").scoping { .. }`: the scope is an explicit query; a key is never null,
@@ -83,15 +86,16 @@ async fn persistence__test_class_level_destroy_is_affected_by_scoping() {
     let reply = reply_of_first(&tx).await;
     let scoped = Topic::filter(Topic::id.is_null())
         .filter(Topic::id.eq(Id::new(topics::FIRST)))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .required();
     check_err("L1531", &scoped);
     check(
         "L1535",
-        &decoded(&Topic::find(Id::new(topics::FIRST), &tx).await),
+        &decoded(&Topic::find(Id::new(topics::FIRST)).on(&tx).await),
     );
-    check("L1536", &decoded(&Reply::find(reply.id, &tx).await));
+    check("L1536", &decoded(&Reply::find(reply.id).on(&tx).await));
 }
 
 #[tokio::test]
@@ -101,14 +105,15 @@ async fn persistence__test_class_level_delete_is_affected_by_scoping() {
     let reply = reply_of_first(&tx).await;
     let deleted = Topic::filter(Topic::id.is_null())
         .filter(Topic::id.eq(Id::new(topics::FIRST)))
-        .delete_all(&tx)
+        .delete_all()
+        .on(&tx)
         .await;
     deleted.unwrap();
     check(
         "L1564",
-        &decoded(&Topic::find(Id::new(topics::FIRST), &tx).await),
+        &decoded(&Topic::find(Id::new(topics::FIRST)).on(&tx).await),
     );
-    check("L1565", &decoded(&Reply::find(reply.id, &tx).await));
+    check("L1565", &decoded(&Reply::find(reply.id).on(&tx).await));
 }
 
 // ---- `update_column(s)` -------------------------------------------------------------------
@@ -119,7 +124,8 @@ async fn persistence__test_update_column_with_one_changed_and_one_updated() {
     let tx = cx.tx().await;
     let t = Topic::query()
         .order(Topic::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap()
         .unwrap();
@@ -131,14 +137,15 @@ async fn persistence__test_update_column_with_one_changed_and_one_updated() {
         .clone()
         .change()
         .set(Topic::title, "super_title")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L1252", &pending.attribute(Topic::author_name));
     check("L1253", &written.title);
     check("L1254", &pending.has_changes_to_save());
     check("L1255", &pending.will_save_change_to(Topic::author_name));
-    let reloaded = Topic::find(t.id, &tx).await.unwrap();
+    let reloaded = Topic::find(t.id).on(&tx).await.unwrap();
     check("L1258", &reloaded.author_name);
     check("L1259", &reloaded.title);
 }
@@ -169,14 +176,16 @@ async fn backdate(tx: &Transaction<'_>) -> NaiveDateTime {
         .change()
         .set(Topic::updated_at, then)
         .set(Topic::written_on, then)
-        .update_all(tx)
+        .update_all()
+        .on(tx)
         .await
         .unwrap();
     then
 }
 
 async fn stamped_topic(tx: &Transaction<'_>) -> StampedTopic {
-    StampedTopic::find(Id::new(topics::FIRST), tx)
+    StampedTopic::find(Id::new(topics::FIRST))
+        .on(tx)
         .await
         .unwrap()
 }
@@ -191,7 +200,8 @@ async fn persistence__test_update_column_touch_option() {
         .await
         .change()
         .set(StampedTopic::title, "super_title")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     let after = stamped_topic(&tx).await;
@@ -208,7 +218,8 @@ async fn persistence__test_update_columns_touch_option_updates_timestamps() {
         .change()
         .set(StampedTopic::title, "super_title")
         .touch()
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     written.unwrap();
     let after = stamped_topic(&tx).await;
@@ -225,11 +236,13 @@ async fn persistence__test_update_columns_touch_option_explicit_column_names() {
     let topic = topic
         .change()
         .set(StampedTopic::title, "super_title")
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     topic
-        .touch_columns(StampedTopic::written_on, &tx)
+        .touch_columns(StampedTopic::written_on)
+        .on(&tx)
         .await
         .unwrap();
     let after = stamped_topic(&tx).await;
@@ -270,16 +283,17 @@ async fn persistence__test_update_column_touch_option_with_specific_time() {
     let tx = cx.tx().await;
     // `update_column(:title, "super_title", touch: { time: t })`: an unmanaged `updated_at`
     // takes the instant given.
-    let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     let before = topic.updated_at;
     topic
         .change()
         .set(Topic::title, "super_title")
         .set(Topic::updated_at, march_31())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let stored = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let stored = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     changed_to("L1184#0", before, stored.updated_at);
 }
 
@@ -287,7 +301,8 @@ async fn persistence__test_update_column_touch_option_with_specific_time() {
 async fn persistence__test_update_columns_touch_option_with_specific_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = Topic::find(Id::new(topics::FIRST), &tx)
+    let before = Topic::find(Id::new(topics::FIRST))
+        .on(&tx)
         .await
         .unwrap()
         .updated_at;
@@ -296,10 +311,11 @@ async fn persistence__test_update_columns_touch_option_with_specific_time() {
         .change()
         .set(Topic::title, "super_title")
         .set(Topic::updated_at, march_31())
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await;
     written.unwrap();
-    let stored = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+    let stored = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     changed_to("L1322#0", before, stored.updated_at);
 }
 
@@ -315,7 +331,8 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
         .change()
         .set(StampedTopic::title, "super_title")
         .set(StampedTopic::updated_at, march_31())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     changed_to("L1304#0", before, stamped_topic(&tx).await.updated_at);
@@ -324,11 +341,12 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
 /// `developer.update_attribute(:updated_at, prev_month)`, then `(:salary, 80001)`.
 async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
     let prev = prev_month(tx);
-    let dev = StampedDeveloper::find(Id::new(1), tx).await.unwrap();
+    let dev = StampedDeveloper::find(Id::new(1)).on(tx).await.unwrap();
     let dev = dev
         .change()
         .set(StampedDeveloper::legacy_updated_at, prev)
-        .update(tx)
+        .update()
+        .on(tx)
         .await
         .unwrap();
     check_instants(
@@ -340,7 +358,8 @@ async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
     let dev = dev
         .change()
         .set(StampedDeveloper::salary, 80001)
-        .update(tx)
+        .update()
+        .on(tx)
         .await
         .unwrap();
     check_instants(
@@ -349,7 +368,7 @@ async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
         prev,
         dev.legacy_updated_at.unwrap(),
     );
-    let dev = dev.reload(tx).await.unwrap();
+    let dev = dev.reload().on(tx).await.unwrap();
     check_instants(
         keys[2],
         Instants::NotEqual,
@@ -376,12 +395,13 @@ async fn persistence__test_update_attribute_for_updated_at_on_2() {
 /// `update_column(s)(:updated_at, prev_month)` then `(:salary, ..)`: neither write restamps.
 async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction<'_>) {
     let prev = prev_month(tx);
-    let dev = StampedDeveloper::find(Id::new(1), tx).await.unwrap();
+    let dev = StampedDeveloper::find(Id::new(1)).on(tx).await.unwrap();
     let dev = dev
         .change()
         .set(StampedDeveloper::legacy_updated_at, prev)
         .no_touch()
-        .update(tx)
+        .update()
+        .on(tx)
         .await
         .unwrap();
     check_instants(
@@ -394,7 +414,8 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
         .change()
         .set(StampedDeveloper::salary, 80000)
         .no_touch()
-        .update(tx)
+        .update()
+        .on(tx)
         .await
         .unwrap();
     check_instants(
@@ -406,7 +427,7 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
     if let Some(key) = salary_keys {
         check(key, &dev.salary);
     }
-    let dev = dev.reload(tx).await.unwrap();
+    let dev = dev.reload().on(tx).await.unwrap();
     check_instants(
         keys[2],
         Instants::Equal,
@@ -442,21 +463,25 @@ async fn persistence__test_save_touch_false() {
         .set(Parrot::name, "Bob")
         .set(Parrot::created_at, day_ago)
         .set(Parrot::updated_at, day_ago)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     let bob = bob.unwrap();
     // `parrot.name = "Barb"; parrot.save!(touch: false)`.
-    let parrot = StampedParrot::find(Id::new(*bob.id.get()), &tx)
+    let parrot = StampedParrot::find(Id::new(*bob.id.get()))
+        .on(&tx)
         .await
         .unwrap();
     parrot
         .change()
         .set(StampedParrot::name, "Barb")
         .no_touch()
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
-    let after = StampedParrot::find(Id::new(*bob.id.get()), &tx)
+    let after = StampedParrot::find(Id::new(*bob.id.get()))
+        .on(&tx)
         .await
         .unwrap();
     check_instants("L1659", Instants::Equal, day_ago, after.created_at.unwrap());
@@ -480,34 +505,38 @@ async fn persistence__test_create_with_custom_timestamps() {
     let made = Parrot::new()
         .set(Parrot::name, "colombian")
         .set(Parrot::created_at, at)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let made = Parrot::find(made.id, &tx).await.unwrap();
+    let made = Parrot::find(made.id).on(&tx).await.unwrap();
     check_instants("L1573#0", Instants::Equal, at, made.created_at.unwrap());
     let made = Parrot::new()
         .set(Parrot::name, "colombian")
         .set(Parrot::created_on, at)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let made = Parrot::find(made.id, &tx).await.unwrap();
+    let made = Parrot::find(made.id).on(&tx).await.unwrap();
     check_instants("L1573#1", Instants::Equal, at, made.created_on.unwrap());
     let made = Parrot::new()
         .set(Parrot::name, "colombian")
         .set(Parrot::updated_at, at)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let made = Parrot::find(made.id, &tx).await.unwrap();
+    let made = Parrot::find(made.id).on(&tx).await.unwrap();
     check_instants("L1573#2", Instants::Equal, at, made.updated_at.unwrap());
     let made = Parrot::new()
         .set(Parrot::name, "colombian")
         .set(Parrot::updated_on, at)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let made = Parrot::find(made.id, &tx).await.unwrap();
+    let made = Parrot::find(made.id).on(&tx).await.unwrap();
     check_instants("L1573#3", Instants::Equal, at, made.updated_on.unwrap());
 }
 
@@ -524,7 +553,8 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
         .change()
         .set(StampedTopic::title, "super_title")
         .set(StampedTopic::updated_at, march_31())
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     changed_to("L1313#0", before, stamped_topic(&tx).await.updated_at);

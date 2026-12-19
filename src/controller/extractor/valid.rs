@@ -575,7 +575,7 @@ impl<'a> Rules<'a> {
 
     /// Whether any row of `M` matches `condition`, default scopes aside.
     async fn any<M: loco_orm::Model>(&self, condition: loco_orm::Cond<M>) -> crate::Result<bool> {
-        Ok(M::unscoped().filter(condition).exists(self.db).await?)
+        Ok(M::unscoped().filter(condition).exists().on(self.db).await?)
     }
 }
 

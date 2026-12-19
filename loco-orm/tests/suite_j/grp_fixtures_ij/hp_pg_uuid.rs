@@ -149,10 +149,11 @@ async fn adapters__postgresql__uuid__test_treat_blank_uuid_as_nil() {
     };
     UuidType::new()
         .set(UuidType::guid, guid(""))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let last = UuidType::query().first(&db).await.unwrap().unwrap();
+    let last = UuidType::query().first().on(&db).await.unwrap().unwrap();
     assert!(last.guid.is_none());
 }
 
@@ -163,7 +164,8 @@ async fn adapters__postgresql__uuid__test_treat_invalid_uuid_as_nil() {
     };
     let rec = UuidType::new()
         .set(UuidType::guid, guid("foobar"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert!(rec.guid.is_none());
@@ -185,15 +187,16 @@ async fn adapters__postgresql__uuid__test_invalid_uuid_dont_match_to_nil() {
     let Some(db) = uuid_data_type("hp_uu5").await else {
         return;
     };
-    UuidType::new().create(&db).await.unwrap();
+    UuidType::new().create().on(&db).await.unwrap();
     // "" and "foobar" cast to nil, so there is no uuid to compare with: no row matches
     // either as a value, while the nil row is still the only one that is null.
     assert!(guid("").is_none() && guid("foobar").is_none());
     let none_of = UuidType::filter(UuidType::guid.eq(guid(CANON).unwrap()));
-    assert_eq!(none_of.count(&db).await.unwrap(), 0);
+    assert_eq!(none_of.count().on(&db).await.unwrap(), 0);
     assert_eq!(
         UuidType::filter(UuidType::guid.is_null())
-            .count(&db)
+            .count()
+            .on(&db)
             .await
             .unwrap(),
         1
@@ -208,7 +211,8 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
     let text = "abcd-0123-4567-89ef-dead-beef-0101-1010";
     let model = UuidType::new()
         .set(UuidType::guid, guid(text))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let swapped: String = text
@@ -278,12 +282,14 @@ async fn adapters__postgresql__uuid__test_uuid_formats() {
     ] {
         UuidType::new()
             .set(UuidType::guid, guid(valid))
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let last = UuidType::query()
             .order(UuidType::id.desc())
-            .first(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -301,7 +307,8 @@ async fn adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid() {
             UuidType::guid,
             guid("a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11"),
         )
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let value = record.guid.clone().unwrap();
@@ -310,7 +317,8 @@ async fn adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid() {
     let dup = guid("A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11").unwrap();
     assert_eq!(dup, value);
     let taken = UuidType::filter(UuidType::guid.eq(dup))
-        .exists(&db)
+        .exists()
+        .on(&db)
         .await
         .unwrap();
     assert!(taken);
@@ -324,7 +332,7 @@ async fn adapters__postgresql__uuid__test_id_is_uuid() {
     let cols = db.schema().columns("pg_uuids").await.unwrap();
     let id = cols.iter().find(|c| c.name == "id").unwrap();
     assert_eq!(id.ty, DbColumnType::Guid);
-    assert!(PgUuid::query().first(&db).await.unwrap().is_none());
+    assert!(PgUuid::query().first().on(&db).await.unwrap().is_none());
 }
 
 #[tokio::test]
@@ -332,7 +340,7 @@ async fn adapters__postgresql__uuid__test_id_has_a_default() {
     let Some(db) = uuid_tables("hp_uu11").await else {
         return;
     };
-    let u = PgUuid::new().create(&db).await.unwrap();
+    let u = PgUuid::new().create().on(&db).await.unwrap();
     assert_ne!(u.id, Uuid::nil());
 }
 
@@ -341,8 +349,8 @@ async fn adapters__postgresql__uuid__test_auto_create_uuid() {
     let Some(db) = uuid_tables("hp_uu12").await else {
         return;
     };
-    let u = PgUuid::new().create(&db).await.unwrap();
-    let u = PgUuid::find(u.id, &db).await.unwrap();
+    let u = PgUuid::new().create().on(&db).await.unwrap();
+    let u = PgUuid::find(u.id).on(&db).await.unwrap();
     assert!(u.other_uuid.is_some());
 }
 
@@ -372,7 +380,8 @@ async fn adapters__postgresql__uuid__test_id_allows_default_override_via_nil() {
          LEFT OUTER JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum \
          WHERE a.attname = 'id' AND a.attrelid = 'pg_uuids'::regclass",
     )
-    .one(&db)
+    .one()
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(default.0, None);
@@ -383,23 +392,26 @@ async fn adapters__postgresql__uuid__test_collection_association_with_uuid() {
     let Some(db) = uuid_tables("hp_uu14").await else {
         return;
     };
-    let post = UuidPost::new().create(&db).await.unwrap();
+    let post = UuidPost::new().create().on(&db).await.unwrap();
     let comment = UuidComment::new()
         .set(UuidComment::uuid_post_id, post.id)
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = post
         .related(UuidPost::comments)
         .filter(UuidComment::id.eq(comment.id))
-        .first(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap();
     assert!(found.is_some());
     assert_eq!(
         comment
             .related(UuidComment::post)
-            .sole(&db)
+            .sole()
+            .on(&db)
             .await
             .unwrap()
             .id,
@@ -412,10 +424,10 @@ async fn adapters__postgresql__uuid__test_find_with_uuid() {
     let Some(db) = uuid_tables("hp_uu15").await else {
         return;
     };
-    UuidPost::new().create(&db).await.unwrap();
+    UuidPost::new().create().on(&db).await.unwrap();
     let missing = Uuid::from_u128(123_456);
     assert!(matches!(
-        UuidPost::find(missing, &db).await,
+        UuidPost::find(missing).on(&db).await,
         Err(Error::NotFound { .. })
     ));
 }
@@ -425,9 +437,10 @@ async fn adapters__postgresql__uuid__test_find_by_with_uuid() {
     let Some(db) = uuid_tables("hp_uu16").await else {
         return;
     };
-    UuidPost::new().create(&db).await.unwrap();
+    UuidPost::new().create().on(&db).await.unwrap();
     let missing = Uuid::from_u128(789);
-    assert!(UuidPost::find_by(UuidPost::id.eq(missing), &db)
+    assert!(UuidPost::find_by(UuidPost::id.eq(missing))
+        .on(&db)
         .await
         .unwrap()
         .is_none());
@@ -438,19 +451,21 @@ async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_wit
     let Some(db) = uuid_tables("hp_uu17").await else {
         return;
     };
-    let forum = UuidForum::new().create(&db).await.unwrap();
+    let forum = UuidForum::new().create().on(&db).await.unwrap();
     let mut want = Vec::new();
     for count in [2, 3] {
         let post = UuidPost::new()
             .set(UuidPost::uuid_forum_id, forum.id)
-            .create(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         for _ in 0..count {
             want.push(
                 UuidComment::new()
                     .set(UuidComment::uuid_post_id, post.id)
-                    .create(&db)
+                    .create()
+                    .on(&db)
                     .await
                     .unwrap()
                     .id,
@@ -462,7 +477,8 @@ async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_wit
         .related(UuidForum::comments)
         .order(UuidComment::id)
         .select(UuidComment::id)
-        .all(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     got.sort();

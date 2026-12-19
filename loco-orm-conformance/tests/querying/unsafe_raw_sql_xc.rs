@@ -15,7 +15,8 @@ async fn ordered_by(tx: &Transaction<'_>, text: &str) -> loco_orm::Result<Vec<Id
     Post::query()
         .order(raw_expr::<String>(text))
         .select(Post::id)
-        .all(tx)
+        .all()
+        .on(tx)
         .await
 }
 
@@ -26,7 +27,8 @@ async fn plucked<T: SqlType + 'static>(
     Post::query()
         .order(Post::id.asc())
         .select(raw_expr::<T>(text))
-        .all(tx)
+        .all()
+        .on(tx)
         .await
 }
 
@@ -107,7 +109,8 @@ async fn unsafe_raw_sql__test_order_allows_arel_sql_with_binds() {
                 .expr::<String>(),
         )
         .select(Post::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L145", &ids);
 }
@@ -121,11 +124,13 @@ async fn unsafe_raw_sql__test_order_allows_nulls_first_and_nulls_last_too() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     raw::execute("UPDATE posts SET type = NULL WHERE id = (SELECT MIN(id) FROM posts)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .expect("first");
     raw::execute("UPDATE posts SET type = 'Programming' WHERE id = (SELECT MAX(id) FROM posts)")
-        .run(&tx)
+        .run()
+        .on(&tx)
         .await
         .expect("last");
     for direction in ["asc", "desc", ""] {

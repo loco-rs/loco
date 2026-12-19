@@ -20,7 +20,7 @@ async fn finder__test_find_by_id_with_hash() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     // `Post.find_by_id(limit: 1)`: the typed finder takes a typed id; no hash to misread.
-    let found = Post::find_by(Post::id.eq(Id::new(1)), &tx).await;
+    let found = Post::find_by(Post::id.eq(Id::new(1))).on(&tx).await;
     check("L41", &raised(&found));
 }
 
@@ -28,7 +28,9 @@ async fn finder__test_find_by_id_with_hash() {
 async fn finder__test_find_by_title_and_id_with_hash() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let found = Post::find_by(Post::title.eq("foo") & Post::id.eq(Id::new(1)), &tx).await;
+    let found = Post::find_by(Post::title.eq("foo") & Post::id.eq(Id::new(1)))
+        .on(&tx)
+        .await;
     check("L47", &raised(&found));
 }
 
@@ -38,7 +40,8 @@ async fn finder_respond_to__test_should_respond_to_find_by_one_attribute_before_
     let tx = cx.tx().await;
     check(
         "L27",
-        &Topic::find_by(Topic::title.eq("The First Topic"), &tx)
+        &Topic::find_by(Topic::title.eq("The First Topic"))
+            .on(&tx)
             .await
             .is_ok(),
     );
@@ -50,7 +53,8 @@ async fn finder_respond_to__test_should_respond_to_find_by_with_bang() {
     let tx = cx.tx().await;
     check(
         "L32",
-        &Topic::find_by(Topic::title.eq("The First Topic"), &tx)
+        &Topic::find_by(Topic::title.eq("The First Topic"))
+            .on(&tx)
             .await
             .required()
             .is_ok(),
@@ -63,12 +67,10 @@ async fn finder_respond_to__test_should_respond_to_find_by_two_attributes() {
     let tx = cx.tx().await;
     check(
         "L37",
-        &Topic::find_by(
-            Topic::title.eq("The First Topic") & Topic::author_name.eq("David"),
-            &tx,
-        )
-        .await
-        .is_ok(),
+        &Topic::find_by(Topic::title.eq("The First Topic") & Topic::author_name.eq("David"))
+            .on(&tx)
+            .await
+            .is_ok(),
     );
 }
 
@@ -79,7 +81,8 @@ async fn finder_respond_to__test_should_respond_to_find_all_by_an_aliased_attrib
     let tx = cx.tx().await;
     check(
         "L42",
-        &AliasedTopic::find_by(AliasedTopic::heading.eq("The First Topic"), &tx)
+        &AliasedTopic::find_by(AliasedTopic::heading.eq("The First Topic"))
+            .on(&tx)
             .await
             .is_ok(),
     );
@@ -91,7 +94,8 @@ async fn relations__test_dynamic_finder() {
     let tx = cx.tx().await;
     // `Post.where("author_id = ?", 1).model.find_by_id`: the relation's model is `Post`.
     let found = Post::filter(Post::author_id.eq(Id::new(1)))
-        .find_by(Post::id.eq(Id::new(1)), &tx)
+        .find_by(Post::id.eq(Id::new(1)))
+        .on(&tx)
         .await;
     check("L63", &found.is_ok());
 }
@@ -101,14 +105,13 @@ async fn relations__test_respond_to_dynamic_finders() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let one = Topic::query()
-        .find_by(Topic::title.eq("The First Topic"), &tx)
+        .find_by(Topic::title.eq("The First Topic"))
+        .on(&tx)
         .await;
     check("L609", &one.is_ok());
     let two = Topic::query()
-        .find_by(
-            Topic::title.eq("The First Topic") & Topic::author_name.eq("David"),
-            &tx,
-        )
+        .find_by(Topic::title.eq("The First Topic") & Topic::author_name.eq("David"))
+        .on(&tx)
         .await;
     check("L609", &two.is_ok());
 }
@@ -120,7 +123,8 @@ async fn relations__test_respond_to_class_methods_and_scopes() {
     // `Topic.all.by_lifo`: a scope called on a relation.
     let by_lifo = Topic::query()
         .filter(Topic::author_name.eq("Lifo"))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check("L614", &by_lifo.is_ok());
 }
@@ -136,13 +140,15 @@ async fn scoping__named_scoping__test_method_missing_priority_when_delegating() 
     let a = Topic::filter(to())
         .filter(since())
         .order(Topic::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let second = Topic::filter(since())
         .filter(to())
         .order(Topic::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     // The Ruby test has one assertion (L64: the two orders commute); the oracle records it

@@ -93,15 +93,16 @@ fn join_on_is_target_first() {
 /// Two shops, three items: `North` has two, `South` one.
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let north = Shop::new().set(Shop::name, "North").create(db).await?;
-    let south = Shop::new().set(Shop::name, "South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create().on(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create().on(db).await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -110,8 +111,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// `Shop.left_joins(:items).distinct`: three joined rows, two distinct shops.
 async fn guide_exists_page(db: &Db) -> Result<()> {
     let shops = || Shop::query().left_joins(Shop::items).distinct();
-    assert!(shops().offset(1).exists(db).await?);
-    assert!(!shops().offset(2).exists(db).await?);
+    assert!(shops().offset(1).exists().on(db).await?);
+    assert!(!shops().offset(2).exists().on(db).await?);
     Ok(())
 }
 
@@ -120,13 +121,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_exists_page(db).await?;
     // Without `distinct` the joined rows are counted: three, so the third is there.
     let joined = || Shop::query().left_joins(Shop::items);
-    assert!(joined().offset(2).exists(db).await?);
-    assert!(!joined().offset(3).exists(db).await?);
+    assert!(joined().offset(2).exists().on(db).await?);
+    assert!(!joined().offset(3).exists().on(db).await?);
     // The join reads the same rows whichever side it starts from.
     let tea = Item::query()
         .joins(Item::shop)
         .filter(Shop::name.eq("North"))
-        .count(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(tea, 2);
     Ok(())
@@ -147,7 +149,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE q5_items", "DROP TABLE q5_shops"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

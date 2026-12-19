@@ -20,7 +20,7 @@ const ZAPHOD: i64 = 2;
 const BARNEY: i64 = 3;
 
 async fn customer(tx: &Transaction<'_>, id: i64) -> Customer {
-    Customer::find(Id::new(id), tx).await.unwrap()
+    Customer::find(Id::new(id)).on(tx).await.unwrap()
 }
 
 async fn address_of(tx: &Transaction<'_>, id: i64) -> Address {
@@ -34,7 +34,8 @@ async fn finder__test_exists_with_aggregate_having_three_mappings() {
     let existing = address_of(&tx, DAVID).await;
     let found = Customer::query()
         .filter(existing.matches())
-        .exists(&tx)
+        .exists()
+        .on(&tx)
         .await;
     check("L438", &found);
 }
@@ -56,16 +57,25 @@ async fn finder__test_exists_with_aggregate_having_three_mappings_with_one_diffe
         "L443",
         &Customer::query()
             .filter(country.matches())
-            .exists(&tx)
+            .exists()
+            .on(&tx)
             .await,
     );
     check(
         "L444",
-        &Customer::query().filter(city.matches()).exists(&tx).await,
+        &Customer::query()
+            .filter(city.matches())
+            .exists()
+            .on(&tx)
+            .await,
     );
     check(
         "L445",
-        &Customer::query().filter(street.matches()).exists(&tx).await,
+        &Customer::query()
+            .filter(street.matches())
+            .exists()
+            .on(&tx)
+            .await,
     );
 }
 
@@ -79,13 +89,15 @@ async fn finder__test_find_on_hash_conditions_with_explicit_table_name_and_aggre
     let found = Customer::query()
         .filter(Customer::name.eq(name.clone()))
         .filter(address.matches())
-        .find(DAVID, &tx)
+        .find(DAVID)
+        .on(&tx)
         .await;
     check("L1419", &found);
     let missing = Customer::query()
         .filter(Customer::name.eq(format!("{name}1")))
         .filter(address.matches())
-        .find(DAVID, &tx)
+        .find(DAVID)
+        .on(&tx)
         .await;
     check_err("L1420", &missing);
 }
@@ -98,7 +110,8 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping() {
     check("L1513", &balance);
     let found = Customer::query()
         .filter(balance.unwrap().matches())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1515", &found);
 }
@@ -118,7 +131,8 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings_a
                 .into_iter()
                 .map(Composed::matches),
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     if let Ok(rows) = found.as_mut() {
         rows.sort_by_key(|c| c.id);
@@ -138,7 +152,8 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_arra
         .filter(Cond::any_of(
             [&david, &zaphod].into_iter().map(Composed::matches),
         ))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     if let Ok(rows) = found.as_mut() {
         rows.sort_by_key(|c| c.id);
@@ -157,7 +172,8 @@ async fn finder__test_hash_condition_find_with_aggregate_attribute_having_same_n
     check("L1540", &gps);
     let found = Customer::query()
         .filter(gps.unwrap().matches())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1542", &found);
 }
@@ -171,7 +187,8 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_and_
     check("L1547", &balance);
     let found = Customer::query()
         .filter(Customer::balance.eq(balance.amount))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1549", &found);
 }
@@ -185,7 +202,8 @@ async fn finder__test_hash_condition_find_with_aggregate_attribute_having_same_n
     check("L1554", &gps);
     let found = Customer::query()
         .filter(Customer::gps_location.eq(gps.gps_location.clone()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1556", &found);
 }
@@ -203,7 +221,11 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings()
     };
     check(
         "L1563",
-        &customers().all(&tx).await.map(|r| Relation("Customer", r)),
+        &customers()
+            .all()
+            .on(&tx)
+            .await
+            .map(|r| Relation("Customer", r)),
     );
     // `unscope(where: [:address_city, :address_country])` keeps the street condition.
     let street = Customer::query()
@@ -211,7 +233,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings()
         .order(Customer::id);
     check(
         "L1564",
-        &street.all(&tx).await.map(|r| Relation("Customer", r)),
+        &street.all().on(&tx).await.map(|r| Relation("Customer", r)),
     );
 }
 
@@ -225,7 +247,8 @@ async fn finder__test_hash_condition_find_with_one_condition_being_aggregate_and
     let found = Customer::query()
         .filter(address.matches())
         .filter(Customer::name.eq(david.name.clone().unwrap()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1571", &found);
 }
@@ -239,7 +262,8 @@ async fn finder__test_hash_condition_find_nil_with_aggregate_having_one_mapping(
     let found = Customer::query()
         .filter(GpsLocation::blank())
         .filter(Customer::name.eq(zaphod.name.clone().unwrap()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1577", &found);
 }
@@ -255,7 +279,8 @@ async fn finder__test_hash_condition_find_nil_with_aggregate_having_multiple_map
         .set(Customer::address_street, None)
         .set(Customer::address_city, None)
         .set(Customer::address_country, None)
-        .update(&tx)
+        .update()
+        .on(&tx)
         .await
         .unwrap();
     check("L1582", &cleared.address_street);
@@ -263,7 +288,8 @@ async fn finder__test_hash_condition_find_nil_with_aggregate_having_multiple_map
     let found = Customer::query()
         .filter(Address::blank())
         .filter(Customer::name.eq(cleared.name.clone().unwrap()))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1585", &found);
 }
@@ -276,7 +302,8 @@ async fn finder__test_hash_condition_find_empty_array_with_aggregate_having_mult
         .filter(Cond::any_of(
             Vec::<&Address>::new().into_iter().map(Composed::matches),
         ))
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await;
     check("L1589", &none);
 }
@@ -297,7 +324,7 @@ fn ordered(sql: &Sql, tail: &str) -> Option<String> {
 async fn finder__test_first_with_at_least_implict_order_column() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(OrderedEdge::query().first(&tx)).await;
+    let (r, sql) = capture(OrderedEdge::query().first().on(&tx)).await;
     let failed = r
         .err()
         .map(|e| e.to_string())
@@ -309,7 +336,7 @@ async fn finder__test_first_with_at_least_implict_order_column() {
 async fn finder__test_last_with_at_least_implict_order_column() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(OrderedEdge::query().last(&tx)).await;
+    let (r, sql) = capture(OrderedEdge::query().last().on(&tx)).await;
     let failed = r
         .err()
         .map(|e| e.to_string())
@@ -322,7 +349,7 @@ async fn finder__test_last_with_at_least_query_constraints() {
     // `query_constraints "source_id"` on `Edge` orders by that column.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(OrderedEdge::query().last(&tx)).await;
+    let (r, sql) = capture(OrderedEdge::query().last().on(&tx)).await;
     let failed = r
         .err()
         .map(|e| e.to_string())
@@ -334,7 +361,7 @@ async fn finder__test_last_with_at_least_query_constraints() {
 async fn finder__test_implicit_order_column_is_configurable_with_multiple_values() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(TopicByTitleAuthor::query().last(&tx)).await;
+    let (_, sql) = capture(TopicByTitleAuthor::query().last().on(&tx)).await;
     check(
         "L1283",
         &ordered(
@@ -349,7 +376,7 @@ async fn finder__test_ordering_does_not_append_primary_keys_or_query_constraints
 ) {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(TopicByAuthorOnly::query().last(&tx)).await;
+    let (_, sql) = capture(TopicByAuthorOnly::query().last().on(&tx)).await;
     check(
         "L1294",
         &ordered(&sql, "ORDER BY topics.author_name DESC LIMIT"),
@@ -360,7 +387,7 @@ async fn finder__test_ordering_does_not_append_primary_keys_or_query_constraints
 async fn finder__test_implicit_order_set_to_primary_key() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(TopicById::query().last(&tx)).await;
+    let (_, sql) = capture(TopicById::query().last().on(&tx)).await;
     check("L1305", &ordered(&sql, "ORDER BY topics.id DESC LIMIT"));
 }
 
@@ -368,7 +395,7 @@ async fn finder__test_implicit_order_set_to_primary_key() {
 async fn finder__test_implicit_order_for_model_without_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(NonPrimaryKeyOrdered::query().last(&tx)).await;
+    let (_, sql) = capture(NonPrimaryKeyOrdered::query().last().on(&tx)).await;
     check(
         "L1316",
         &ordered(&sql, "ORDER BY non_primary_keys.created_at DESC LIMIT"),
@@ -379,7 +406,7 @@ async fn finder__test_implicit_order_for_model_without_primary_key() {
 async fn finder__test_implicit_order_column_reorders_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(ClothingByColor::query().first(&tx)).await;
+    let (r, sql) = capture(ClothingByColor::query().first().on(&tx)).await;
     check(
         "L1328",
         &ordered(
@@ -394,7 +421,7 @@ async fn finder__test_implicit_order_column_reorders_query_constraints() {
 async fn finder__test_implicit_order_column_prepends_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(ClothingByDescription::query().first(&tx)).await;
+    let (r, sql) = capture(ClothingByDescription::query().first().on(&tx)).await;
     check(
         "L1341",
         &ordered(
@@ -409,7 +436,7 @@ async fn finder__test_implicit_order_column_prepends_query_constraints() {
 async fn finder__test_last_for_a_model_with_composite_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(ClothingItem::query().last(&tx)).await;
+    let (_, sql) = capture(ClothingItem::query().last().on(&tx)).await;
     check(
         "L2050",
         &ordered(
@@ -423,7 +450,7 @@ async fn finder__test_last_for_a_model_with_composite_query_constraints() {
 async fn finder__test_first_for_a_model_with_composite_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(ClothingItem::query().first(&tx)).await;
+    let (_, sql) = capture(ClothingItem::query().first().on(&tx)).await;
     check(
         "L2059",
         &ordered(
@@ -440,10 +467,11 @@ async fn finder__test_find_by_with_alias() {
     // is Rails' `Account` (`AliasedAccount` is the same table with the alias).
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
-    let account = AliasedAccount::find(Id::new(4), &tx).await.unwrap();
+    let account = AliasedAccount::find(Id::new(4)).on(&tx).await.unwrap();
     let credit = account.credit_limit.unwrap();
     let found = AliasedAccount::query()
-        .find_by(AliasedAccount::available_credit.eq(credit), &tx)
+        .find_by(AliasedAccount::available_credit.eq(credit))
+        .on(&tx)
         .await;
     let mut recorded = loco_orm_conformance::ser::Ser::ser(&found.unwrap());
     let width = if matches!(cx.dialect(), OracleDialect::Sqlite) {

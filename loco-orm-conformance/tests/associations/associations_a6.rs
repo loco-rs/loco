@@ -41,7 +41,7 @@ const FIXTURES: &[&str] = &[
 async fn associations__test_subselect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::find(1, &tx).await.unwrap();
+    let author = Author::find(1).on(&tx).await.unwrap();
     // `author.author_favorites.where(author: Author.where(id: author.id))`
     let favs = author
         .related(Author::author_favorites)
@@ -53,7 +53,8 @@ async fn associations__test_subselect() {
             ),
         )
         .order(AuthorFavorite::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L70", &favs);
@@ -67,24 +68,28 @@ async fn associations__test_should_construct_new_finder_sql_after_create() {
     // form (D128, R17), so only the finder after the create (L114) is asserted.
     let person = Person::new()
         .set(Person::first_name, "clark")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let post = Post::new()
         .set(Post::title, "foo")
         .set(Post::body, "bar")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let reader = Reader::new()
         .set(Reader::person_id, person.id)
         .set(Reader::post_id, post.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let found = person
         .related(Person::readers)
-        .find(*reader.id.get(), &tx)
+        .find(*reader.id.get())
+        .on(&tx)
         .await
         .unwrap();
     check("L114", &found);
@@ -94,7 +99,7 @@ async fn associations__test_should_construct_new_finder_sql_after_create() {
 async fn associations__test_create_via_association_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(1, &tx).await.unwrap();
+    let david = Author::find(1).on(&tx).await.unwrap();
     // `create(title: ..) { |p| p.body = .. }`: the block's assignment is part of the builder.
     let post = david
         .related(Author::posts)
@@ -102,11 +107,11 @@ async fn associations__test_create_via_association_with_block() {
             Post::new()
                 .set(Post::title, "New on Edge")
                 .set(Post::body, "More cool stuff!"),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
-    let post = Post::find(*post.id.get(), &tx).await.unwrap();
+    let post = Post::find(*post.id.get()).on(&tx).await.unwrap();
     check("L599", &post.title);
     check("L600", &post.body);
 }
@@ -115,18 +120,18 @@ async fn associations__test_create_via_association_with_block() {
 async fn associations__test_create_with_bang_via_association_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(1, &tx).await.unwrap();
+    let david = Author::find(1).on(&tx).await.unwrap();
     let post = david
         .related(Author::posts)
         .create(
             Post::new()
                 .set(Post::title, "New on Edge")
                 .set(Post::body, "More cool stuff!"),
-            &tx,
         )
+        .on(&tx)
         .await
         .unwrap();
-    let post = Post::find(*post.id.get(), &tx).await.unwrap();
+    let post = Post::find(*post.id.get()).on(&tx).await.unwrap();
     check("L605", &post.title);
     check("L606", &post.body);
 }
@@ -135,11 +140,12 @@ async fn associations__test_create_with_bang_via_association_with_block() {
 async fn associations__test_preload_with_scope() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
-    let post = PPost::find(1, &tx).await.unwrap();
+    let post = PPost::find(1).on(&tx).await.unwrap();
     // `Preloader.new(records: [post], associations: :comments, scope: Comment.where(body: ..))`
     let loaded = PPost::query()
         .includes(PPost::comments.filter(PComment::body.eq("Thank you for the welcome")))
-        .preload_onto(vec![post], &tx)
+        .preload_onto(vec![post])
+        .on(&tx)
         .await
         .unwrap();
     let comments: loco_orm::Result<Vec<PComment>> = Ok(loaded[0].comments().to_vec());
@@ -150,11 +156,12 @@ async fn associations__test_preload_with_scope() {
 async fn associations__test_preload_makes_correct_number_of_queries_on_array() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
-    let post = PPost::find(1, &tx).await.unwrap();
+    let post = PPost::find(1).on(&tx).await.unwrap();
     let (_, sql) = capture(async {
         PPost::query()
             .includes(PPost::comments)
-            .preload_onto(vec![post], &tx)
+            .preload_onto(vec![post])
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -166,13 +173,14 @@ async fn associations__test_preload_makes_correct_number_of_queries_on_array() {
 async fn associations__test_preload_makes_correct_number_of_queries_on_relation() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
-    let post = PPost::find(1, &tx).await.unwrap();
+    let post = PPost::find(1).on(&tx).await.unwrap();
     // A relation is read first (one statement), then its comments are preloaded.
     let (_, sql) = capture(async {
         PPost::query()
             .filter(PPost::id.eq(post.id))
             .includes(PPost::comments)
-            .all(&tx)
+            .all()
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -184,16 +192,18 @@ async fn associations__test_preload_makes_correct_number_of_queries_on_relation(
 async fn associations__test_preload_does_not_concatenate_duplicate_records() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
-    let post = PPost::find(1, &tx).await.unwrap();
+    let post = PPost::find(1).on(&tx).await.unwrap();
     post.related(PPost::comments)
-        .create(PComment::new().set(PComment::body, "A new comment"), &tx)
+        .create(PComment::new().set(PComment::body, "A new comment"))
+        .on(&tx)
         .await
         .unwrap();
     // The same post twice in the rows (`post.reload` and `post` are one record in Rails): each
     // copy gets the comments once, not twice.
     let loaded = PPost::query()
         .includes(PPost::comments.order(PComment::id.asc()))
-        .preload_onto(vec![post.clone(), post.clone()], &tx)
+        .preload_onto(vec![post.clone(), post.clone()])
+        .on(&tx)
         .await
         .unwrap();
     check("L868", &(loaded[1].comments().len() as i64));
@@ -205,11 +215,12 @@ async fn associations__test_preload_does_not_concatenate_duplicate_records() {
 async fn associations__test_first_works_on_loaded_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = FirstAuthor::find(1, &tx).await.unwrap();
+    let david = FirstAuthor::find(1).on(&tx).await.unwrap();
     let first = david
         .related(FirstAuthor::first_posts)
         .order(FirstPost::id.asc())
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L657", &first);
@@ -221,11 +232,12 @@ async fn associations__test_first_works_on_loaded_associations() {
 async fn associations__test_pluck_uses_loaded_target() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = FirstAuthor::find(1, &tx).await.unwrap();
+    let david = FirstAuthor::find(1).on(&tx).await.unwrap();
     let titles = david
         .related(FirstAuthor::first_posts)
         .select(FirstPost::title)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L664", &titles);
@@ -237,11 +249,12 @@ async fn associations__test_pluck_uses_loaded_target() {
 async fn associations__test_pick_uses_loaded_target() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = FirstAuthor::find(1, &tx).await.unwrap();
+    let david = FirstAuthor::find(1).on(&tx).await.unwrap();
     let title = david
         .related(FirstAuthor::first_posts)
         .select(FirstPost::title)
-        .first(&tx)
+        .first()
+        .on(&tx)
         .await
         .unwrap();
     check("L671", &title);
@@ -256,12 +269,14 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
     let tx = cx.tx().await;
     let ship = Ship::new()
         .set(Ship::name, "The good ship Dollypop")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let part = ship
         .related(Ship::plain_parts)
-        .create(ShipPart::new().set(ShipPart::name, "Mast"), &tx)
+        .create(ShipPart::new().set(ShipPart::name, "Mast"))
+        .on(&tx)
         .await
         .unwrap();
     // `mark_for_destruction` is an in-memory flag; the row asserts that the target read after
@@ -270,13 +285,15 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
         .filter(ShipPart::id.eq(part.id))
         .change()
         .set(ShipPart::name, "Deck")
-        .update_all(&tx)
+        .update_all()
+        .on(&tx)
         .await
         .unwrap();
     let parts = ship
         .related(Ship::plain_parts)
         .order(ShipPart::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L85", &parts[0].name);
@@ -289,12 +306,14 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
     let tx = cx.tx().await;
     let ship = Ship::new()
         .set(Ship::name, "The good ship Dollypop")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let part = ship
         .related(Ship::parts)
-        .create(ShipPart::new().set(ShipPart::name, "Mast"), &tx)
+        .create(ShipPart::new().set(ShipPart::name, "Mast"))
+        .on(&tx)
         .await
         .unwrap();
     // `part.mark_for_destruction`: the stored part is queued for destruction on the pending
@@ -308,19 +327,21 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
 async fn associations__test_inverses_get_set_of_subsets_of_the_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = AHuman::new().create(&tx).await.unwrap();
+    let human = AHuman::new().create().on(&tx).await.unwrap();
     AInterest::new()
         .set(AInterest::human_id, human.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
-    let human = AHuman::find(*human.id.get(), &tx).await.unwrap();
+    let human = AHuman::find(*human.id.get()).on(&tx).await.unwrap();
     // `human.interests.where("1=1").first`: the interests of the held human, in one statement;
     // the declared inverse fills each interest's `human` without another.
     let (loaded, sql) = capture(async {
         AHuman::query()
             .includes(AHuman::interests.order(AInterest::id.asc()))
-            .preload_onto(vec![human], &tx)
+            .preload_onto(vec![human])
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -336,14 +357,16 @@ async fn associations__test_preload_grouped_queries_of_middle_records() {
     let comments = MComment::query()
         .filter(MComment::id.in_list([Id::new(6), Id::new(7)]))
         .order(MComment::id.asc())
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(async {
         MComment::query()
             .includes(MComment::author)
             .includes(MComment::ordinary_post)
-            .preload_onto(comments, &tx)
+            .preload_onto(comments)
+            .on(&tx)
             .await
             .unwrap()
     })
@@ -355,30 +378,34 @@ async fn associations__test_preload_grouped_queries_of_middle_records() {
 async fn associations__test_preload_for_hmt_with_conditions() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
-    let post = PPost::find(1, &tx).await.unwrap();
+    let post = PPost::find(1).on(&tx).await.unwrap();
     // `post.categories.create!(name: "Normal")` and `post.special_categories.create!(..)`: a
     // category and its `categories_posts` join row.
     let normal = SpecialCategory::new()
         .set(SpecialCategory::name, "Normal")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     CategoryPost::new()
         .set(CategoryPost::category_id, normal.id)
         .set(CategoryPost::post_id, post.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let special = SpecialCategory::new()
         .set(SpecialCategory::name, "Special")
         .set(SpecialCategory::type_, "SpecialCategory")
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     CategoryPost::new()
         .set(CategoryPost::category_id, special.id)
         .set(CategoryPost::post_id, post.id)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await
         .unwrap();
     let loaded = PPost::query()
@@ -387,7 +414,8 @@ async fn associations__test_preload_for_hmt_with_conditions() {
                 .filter(SpecialCategory::type_.eq("SpecialCategory"))
                 .filter(SpecialCategory::name.is_not_null()),
         )
-        .preload_onto(vec![post], &tx)
+        .preload_onto(vec![post])
+        .on(&tx)
         .await
         .unwrap();
     check("L880", &(loaded[0].hmt_special_categories().len() as i64));

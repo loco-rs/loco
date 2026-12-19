@@ -9,7 +9,7 @@ pub struct User {
 
 // Rails `topics(nil)` raises at run time; a label is a `&str`, so `None` does not compile.
 async fn probe(fixtures: &Fixtures, db: &Db) -> Result<User> {
-    fixtures.get::<User, _>(None, db).await
+    fixtures.get::<User>(None).on(db).await
 }
 
 fn main() {}

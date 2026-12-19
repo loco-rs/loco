@@ -8,7 +8,7 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["books", "authors", "author_addresses"];
 
 async fn awdr(tx: &impl Executor) -> EBook {
-    EBook::find(1, tx).await.unwrap()
+    EBook::find(1).on(tx).await.unwrap()
 }
 
 // ---- `enum :status, [:value_1], prefix: true` and `suffix: true` on two columns -----------------------------------
@@ -59,7 +59,7 @@ pub struct SuffixBook {
 async fn enum__test_declare_multiple_enums_with_prefix_true() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = AffixBook::find(1, &tx).await.unwrap();
+    let book = AffixBook::find(1).on(&tx).await.unwrap();
     check_held(
         "L722",
         &["assert_respond_to"],
@@ -76,7 +76,7 @@ async fn enum__test_declare_multiple_enums_with_prefix_true() {
 async fn enum__test_declare_multiple_enums_with_suffix_true() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = SuffixBook::find(1, &tx).await.unwrap();
+    let book = SuffixBook::find(1).on(&tx).await.unwrap();
     check_held(
         "L736",
         &["assert_respond_to"],
@@ -97,7 +97,7 @@ async fn enum__test_enum_methods_with_custom_suffix_defined() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let book = awdr(&tx).await;
-    let scoped = |q: Query<EBook>| async { q.count(&tx).await.is_ok() };
+    let scoped = |q: Query<EBook>| async { q.count().on(&tx).await.is_ok() };
     check_held(
         "L782",
         &["assert_respond_to"],
@@ -128,11 +128,11 @@ async fn enum__test_enum_methods_with_custom_suffix_defined() {
         &["assert_respond_to"],
         book.is_hard_to_read() == (book.difficulty == Some(Difficulty::Hard)),
     );
-    let saved = book.set_easy_to_read(&tx).await;
+    let saved = book.set_easy_to_read().on(&tx).await;
     check_held("L790", &["assert_respond_to"], saved.is_ok());
-    let saved = book.set_medium_to_read(&tx).await;
+    let saved = book.set_medium_to_read().on(&tx).await;
     check_held("L791", &["assert_respond_to"], saved.is_ok());
-    let saved = book.set_hard_to_read(&tx).await;
+    let saved = book.set_hard_to_read().on(&tx).await;
     check_held("L792", &["assert_respond_to"], saved.is_ok());
 }
 
@@ -174,7 +174,7 @@ impl EBook {
     where
         X: Executor + loco_orm::__private::Suits<<EBook as Model>::Write>,
     {
-        let saved = self.set_published(db).await?;
+        let saved = self.set_published().on(db).await?;
         Ok(("do publish work...", saved))
     }
 }
@@ -214,12 +214,12 @@ async fn enum__test_scopes_are_named_like_methods() {
     check_held(
         "L975",
         &["assert_respond_to"],
-        Cat::American_Bobtail().count(&tx).await.is_ok(),
+        Cat::American_Bobtail().count().on(&tx).await.is_ok(),
     );
     check_held(
         "L976",
         &["assert_respond_to"],
-        Cat::Balinese_Javanese().count(&tx).await.is_ok(),
+        Cat::Balinese_Javanese().count().on(&tx).await.is_ok(),
     );
 }
 

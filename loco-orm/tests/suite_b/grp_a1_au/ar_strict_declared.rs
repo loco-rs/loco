@@ -59,16 +59,25 @@ fn is_violation(error: &Error, model: &str, association: &str) -> bool {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    Note::new().set(Note::author_id, ann.id).create(db).await?;
-    Tag::new().set(Tag::label, "a").create(db).await?;
+    Note::new()
+        .set(Note::author_id, ann.id)
+        .create()
+        .on(db)
+        .await?;
+    Tag::new().set(Tag::label, "a").create().on(db).await?;
     let seen = capture(db);
 
     // Relation-level (Rails `Association#violates_strict_loading?`: `reflection.strict_loading?`
@@ -76,22 +85,24 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .includes(Author::books)
         .includes(Author::notes)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert!(!authors[0].is_strict_loading());
     let book = &authors[0].books()[0];
     assert!(!book.is_strict_loading());
-    assert!(book.related(Book::author).sole(db).await.is_ok());
+    assert!(book.related(Book::author).sole().on(db).await.is_ok());
     let note = &authors[0].notes()[0];
     assert!(!note.is_strict_loading());
-    assert!(note.related(Note::author).sole(db).await.is_ok());
+    assert!(note.related(Note::author).sole().on(db).await.is_ok());
 
     // An `eager_load` joins the rows and marks them (Rails `join_dependency.rb`: `model.strict_loading! if
     // node.strict_loading?`, D2807); the owner and the undeclared `notes` stay plain.
     let authors = Author::query()
         .eager_load(Author::books)
         .eager_load(Author::notes)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert!(!authors[0].is_strict_loading());
     assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
@@ -99,19 +110,28 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Relation-level, lazy path: reading the declared relation of a plain record is refused and sends
     // no statement; the undeclared relation reads as usual.
-    let ann_row = Author::query().find(ann.id, db).await?;
+    let ann_row = Author::query().find(ann.id).on(db).await?;
     seen.lock().unwrap().clear();
-    let error = ann_row.related(Author::books).all(db).await.unwrap_err();
+    let error = ann_row
+        .related(Author::books)
+        .all()
+        .on(db)
+        .await
+        .unwrap_err();
     assert!(is_violation(&error, "Author", "books"), "{error:?}");
     assert!(seen.lock().unwrap().is_empty());
-    let notes = ann_row.related(Author::notes).all(db).await?;
+    let notes = ann_row.related(Author::notes).all().on(db).await?;
     assert!(!notes[0].is_strict_loading());
     assert_eq!(seen.lock().unwrap().len(), 1);
 
     // `strict_loading = false` on the association wins over the model's default (D2807).
-    let memo = Memo::new().set(Memo::author_id, ann.id).create(db).await?;
+    let memo = Memo::new()
+        .set(Memo::author_id, ann.id)
+        .create()
+        .on(db)
+        .await?;
     assert!(memo.is_strict_loading());
-    assert!(memo.related(Memo::author).sole(db).await.is_ok());
+    assert!(memo.related(Memo::author).sole().on(db).await.is_ok());
     // The mode predicates: `all` is the default, `n_plus_one_only` is a form of the record (D2807).
     assert!(memo.is_strict_loading_all() && !memo.is_strict_loading_n_plus_one_only());
     let np = ann_row.clone().strict_loading_n_plus_one();
@@ -129,7 +149,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .clone()
         .strict_loading()
         .related(Author::notes)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         logged.lock().unwrap().as_slice(),
@@ -138,9 +159,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     db.set_action_on_strict_loading_violation(StrictLoadingAction::Raise);
 
     // Model-level: every row of Tag is strict, however it was loaded.
-    let tags = Tag::query().all(db).await?;
+    let tags = Tag::query().all().on(db).await?;
     assert!(tags[0].is_strict_loading());
-    let found = Tag::query().find(tags[0].id, db).await?;
+    let found = Tag::query().find(tags[0].id).on(db).await?;
     assert!(found.is_strict_loading());
     Ok(())
 }
@@ -186,7 +207,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["sd_tags", "sd_notes", "sd_books", "sd_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

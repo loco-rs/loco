@@ -1,7 +1,7 @@
 error[E0277]: column `loco_orm::col::Col<Topic, __names::title, 0, 1>` is `std::string::String` and NOT NULL; it cannot take `Unknown`
   --> tests/ui/misc_quoting__test_type_cast_unknown_should_raise_error.rs:15:22
    |
-15 |     Topic::new().set(Topic::title, Unknown).create(db).await
+15 |     Topic::new().set(Topic::title, Unknown).create().on(db).await
    |                  --- ^^^^^^^^^^^^ expected a `std::string::String` value
    |                  |
    |                  required by a bound introduced by this call

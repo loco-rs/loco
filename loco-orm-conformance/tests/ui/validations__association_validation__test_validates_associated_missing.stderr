@@ -1,5 +1,5 @@
 error[E0063]: missing field `topic_id` in initializer of `NewReply`
   --> tests/ui/validations__association_validation__test_validates_associated_missing.rs:21:19
    |
-21 |     Reply::create(NewReply { title: "A reply".into() }, db).await
+21 |     Reply::create(NewReply { title: "A reply".into() }).on(db).await
    |                   ^^^^^^^^ missing `topic_id`

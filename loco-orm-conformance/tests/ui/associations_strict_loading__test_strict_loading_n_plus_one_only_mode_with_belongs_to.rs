@@ -34,7 +34,7 @@ pub struct Trinket {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().includes(Developer::ship).first(db).await?.unwrap();
+    let dev = Developer::query().includes(Developer::ship).first().on(db).await?.unwrap();
     let _ = dev.ship().unwrap().parts();
     Ok(())
 }

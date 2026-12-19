@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn exists(topic: Topic, db: &Db) -> Result<bool> {
-    Topic::filter(Topic::id.eq(topic)).exists(db).await
+    Topic::filter(Topic::id.eq(topic)).exists().on(db).await
 }
 
 fn main() {}

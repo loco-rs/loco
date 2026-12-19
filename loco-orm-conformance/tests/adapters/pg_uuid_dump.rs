@@ -7,7 +7,8 @@ use loco_orm_conformance::prelude::*;
 
 async fn run(cx: &Cx, sql: &str) {
     raw::execute(sql)
-        .run(cx.db())
+        .run()
+        .on(cx.db())
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }

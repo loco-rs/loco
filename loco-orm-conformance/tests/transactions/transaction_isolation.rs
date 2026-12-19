@@ -27,7 +27,7 @@ fn level(isolation: Isolation) -> TxOptions {
 
 /// `Tag.count`.
 async fn tags(db: &impl Executor) -> Result<i64> {
-    Tag::query().count(db).await
+    Tag::query().count().on(db).await
 }
 
 // ---- TransactionIsolationUnsupportedTest (SQLite) -------------------------------------
@@ -59,7 +59,7 @@ async fn transaction_isolation__test_read_uncommitted() {
     let db = cx.db();
     db.transaction_with(level(Isolation::ReadUncommitted), async |tx| {
         check("L54", &tags(tx).await?);
-        Tag::new().create(db).await?;
+        Tag::new().create().on(db).await?;
         check("L56", &tags(tx).await?);
         Ok::<_, Error>(())
     })
@@ -78,7 +78,7 @@ async fn transaction_isolation__test_read_committed() {
         check("L64", &tags(tx).await?);
         // `Tag2.transaction { Tag2.create; Tag.count }`: another connection, not yet committed.
         db.transaction::<_, _, Error>(async |other| {
-            Tag::new().create(other).await?;
+            Tag::new().create().on(other).await?;
             check("L68", &tags(tx).await?);
             Ok(())
         })
@@ -105,7 +105,7 @@ async fn transaction_isolation__test_pool_transaction_isolation_level() {
     check("L84", &scoped.default_isolation());
     scoped
         .transaction::<_, _, Error>(async |tx| {
-            Tag::new().set(Tag::name, "jon").create(tx).await?;
+            Tag::new().set(Tag::name, "jon").create().on(tx).await?;
             Ok(())
         })
         .await
@@ -133,7 +133,7 @@ async fn transaction_isolation__test_pool_transaction_isolation_level_but_transa
     check("L110", &scoped.default_isolation());
     scoped
         .transaction_with(level(Isolation::RepeatableRead), async |tx| {
-            Tag::new().set(Tag::name, "jon").create(tx).await?;
+            Tag::new().set(Tag::name, "jon").create().on(tx).await?;
             Ok::<_, Error>(())
         })
         .await
@@ -166,10 +166,10 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
     tag_pool
         .transaction::<_, _, Error>(async |tx| {
             check("L135", &tx.isolation());
-            Tag::new().set(Tag::name, "jon").create(tx).await?;
+            Tag::new().set(Tag::name, "jon").create().on(tx).await?;
             // `Dog.create!` on the other pool: its implicit transaction takes that pool's default.
             check("L136", &dog_pool.default_isolation());
-            Dog::new().create(&dog_pool).await?;
+            Dog::new().create().on(&dog_pool).await?;
             Ok(())
         })
         .await
@@ -201,10 +201,11 @@ async fn transaction_isolation__test_with_transaction_isolation_level_implicit_t
     // handle's default level.
     Tag::new()
         .set(Tag::name, "jon")
-        .create(&tag_pool)
+        .create()
+        .on(&tag_pool)
         .await
         .unwrap();
-    Dog::new().create(&dog_pool).await.unwrap();
+    Dog::new().create().on(&dog_pool).await.unwrap();
     check("L298", &begins_with(&events, "READ COMMITTED"));
 }
 
@@ -227,7 +228,7 @@ async fn transaction_isolation__test_with_transaction_isolation_level_but_transa
     check("L203", &dog_pool.default_isolation());
     dog_pool
         .transaction_with(level(Isolation::RepeatableRead), async |tx| {
-            Dog::new().create(tx).await?;
+            Dog::new().create().on(tx).await?;
             Ok::<_, Error>(())
         })
         .await
@@ -245,9 +246,9 @@ async fn transaction_isolation__test_specifying_the_same_isolation_level_should_
     let inner = cx
         .db()
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
-            Tag::new().create(tx).await?;
+            Tag::new().create().on(tx).await?;
             tx.transaction_with(level(Isolation::ReadCommitted), async |sp| {
-                Tag::new().create(sp).await
+                Tag::new().create().on(sp).await
             })
             .await
         })
@@ -263,18 +264,28 @@ async fn transaction_isolation__test_repeatable_read() {
     }
     let cx = Cx::isolated(NONE).await;
     let db = cx.db();
-    let tag = Tag::new().set(Tag::name, "jon").create(db).await.unwrap();
+    let tag = Tag::new()
+        .set(Tag::name, "jon")
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     db.transaction_with(level(Isolation::RepeatableRead), async |tx| {
-        Tag::find(tag.id, tx).await?;
-        let other = Tag::find(tag.id, db).await?;
-        other.change().set(Tag::name, "emily").update(db).await?;
-        let seen = Tag::find(tag.id, tx).await?;
+        Tag::find(tag.id).on(tx).await?;
+        let other = Tag::find(tag.id).on(db).await?;
+        other
+            .change()
+            .set(Tag::name, "emily")
+            .update()
+            .on(db)
+            .await?;
+        let seen = Tag::find(tag.id).on(tx).await?;
         check("L236", &seen.name);
         Ok::<_, Error>(())
     })
     .await
     .unwrap();
-    let after = Tag::find(tag.id, db).await.unwrap();
+    let after = Tag::find(tag.id).on(db).await.unwrap();
     check("L240", &after.name);
 }
 
@@ -287,7 +298,7 @@ async fn transaction_isolation__test_serializable() {
     let created = cx
         .db()
         .transaction_with(level(Isolation::Serializable), async |tx| {
-            Tag::new().create(tx).await
+            Tag::new().create().on(tx).await
         })
         .await
         .unwrap();
@@ -400,11 +411,11 @@ async fn transaction_isolation__test_starting_a_transaction_with_isolation_does_
     let cx = Cx::isolated(NONE).await;
     // The `tags` row the earlier, committing tests of Rails' run leave behind: the ids of
     // the rows this test creates start after it.
-    Tag::new().create(cx.db()).await.unwrap();
+    Tag::new().create().on(cx.db()).await.unwrap();
     let created = cx
         .db()
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
-            Tag::new().create(tx).await
+            Tag::new().create().on(tx).await
         })
         .await
         .unwrap();
@@ -436,10 +447,10 @@ async fn transaction_isolation__test_starting_a_transaction_with_a_different_iso
     let cx = Cx::isolated(NONE).await;
     cx.db()
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
-            Tag::new().create(tx).await?;
+            Tag::new().create().on(tx).await?;
             let result = tx
                 .transaction_with(level(Isolation::RepeatableRead), async |sp| {
-                    Tag::new().create(sp).await
+                    Tag::new().create().on(sp).await
                 })
                 .await;
             check_err("L330", &result);
@@ -457,13 +468,13 @@ async fn transaction_isolation__test_specifying_the_same_isolation_level_does_no
     let cx = Cx::isolated(NONE).await;
     // The `tags` row the earlier, committing tests of Rails' run leave behind: the ids of
     // the rows this test creates start after it.
-    Tag::new().create(cx.db()).await.unwrap();
+    Tag::new().create().on(cx.db()).await.unwrap();
     let inner = cx
         .db()
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
-            Tag::new().create(tx).await?;
+            Tag::new().create().on(tx).await?;
             tx.transaction_with(level(Isolation::ReadCommitted), async |sp| {
-                Tag::new().create(sp).await
+                Tag::new().create().on(sp).await
             })
             .await
         })

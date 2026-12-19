@@ -360,7 +360,7 @@ let book: Book = Book::new()
     .set(Book::year_published, 2018)
     .set(Book::isbn, "978-1593278281")
     .set(Book::price, Decimal::new(3995, 2))
-    .create(db)
+    .create().on(db)
     .await?;
 
 assert!(!book.out_of_print);          // the database default, read back
@@ -376,8 +376,8 @@ gives back the row as the database stored it.
 Rails has `new` + `save` and `create`. Loco has no unsaved-record state: there is a
 create shape (not yet a `Book`) and a `Book` (a stored row).
 
-When the stored record is not needed, `.insert(db)` in place of `.create(db)` skips
-reading it back, and `Book::insert_all(rows).run(db)` inserts many rows in one
+When the stored record is not needed, `.insert().on(db)` in place of `.create().on(db)` skips
+reading it back, and `Book::insert_all(rows).run().on(db)` inserts many rows in one
 statement; both are in [querying §28](querying.md).
 
 ### 5.2 Read
@@ -385,22 +385,22 @@ statement; both are in [querying §28](querying.md).
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
-let all: Vec<Book> = Book::all(db).await?;
-let first: Option<Book> = Book::first(db).await?;
-let book: Book = Book::find(id, db).await?;                       // Err(Error::NotFound) when absent
-let found: Option<Book> = Book::find_by(Book::isbn.eq("978-1593278281"), db).await?;
+let all: Vec<Book> = Book::all().on(db).await?;
+let first: Option<Book> = Book::first().on(db).await?;
+let book: Book = Book::find(id).on(db).await?;                       // Err(Error::NotFound) when absent
+let found: Option<Book> = Book::find_by(Book::isbn.eq("978-1593278281")).on(db).await?;
 
 let recent: Vec<Book> = Book::filter(Book::year_published.ge(2020) & Book::out_of_print.eq(false))
     .order(Book::created_at.desc())
     .limit(10)
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
 
 `Book::title`, `Book::isbn` are typed column constants. `Book::isbn.eq(42)` does not
 compile; neither does `Book::isnb`. Every terminal of a query is also on the model:
-`Book::first(db)` is `Book::query().first(db)`. `Option` results become "or not
+`Book::first().on(db)` is `Book::query().first().on(db)`. `Option` results become "or not
 found" with `.required()`: `Book::find_by(cond, db).await.required()?`. The
 querying chapter covers the rest.
 
@@ -419,8 +419,8 @@ assert_eq!(col.name(), "isbn");
 assert!(!col.info().primary_key);
 assert!(Book::column_named("no_such_column").is_none());
 
-let found: Option<Book> = Book::find_by(col.eq_text("978-1593278281"), db).await?;
-let same: Vec<Book> = Book::filter(col.eq("978-1593278281".to_owned())).all(db).await?;
+let found: Option<Book> = Book::find_by(col.eq_text("978-1593278281")).on(db).await?;
+let same: Vec<Book> = Book::filter(col.eq("978-1593278281".to_owned())).all().on(db).await?;
 # let _ = (found, same);
 # Ok(()) }
 ```
@@ -433,14 +433,14 @@ let same: Vec<Book> = Book::filter(col.eq("978-1593278281".to_owned())).all(db).
 let book: Book = book.change()
     .set(Book::title, "The Rust Programming Language, 2nd edition")
     .set(Book::year_published, 2023)
-    .update(db)
+    .update().on(db)
     .await?;
 
 // Many rows, one statement; returns the number of rows.
 let n: u64 = Book::filter(Book::year_published.lt(1950))
     .change()
     .set(Book::out_of_print, true)
-    .update_all(db)
+    .update_all().on(db)
     .await?;
 # let _ = (book, n);
 # Ok(()) }
@@ -454,7 +454,7 @@ counters are bumped without a read-modify-write race:
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book) -> Result<()> {
-let book = book.change().set(Book::views, Book::views + 1).update(db).await?;
+let book = book.change().set(Book::views, Book::views + 1).update().on(db).await?;
 # let _ = book;
 # Ok(()) }
 ```
@@ -462,7 +462,7 @@ let book = book.change().set(Book::views, Book::views + 1).update(db).await?;
 `update_all` is a bare `UPDATE`, as in Rails (`Relation#update_all`): it writes the columns it is given,
 never `updated_at`, and moves a `#[lock_version]` up by one (the hash form does in Rails;
 `.keep_version()` leaves the lock column, as Rails' string form does). `touch_all` is the
-explicit stamp, and `.touch()` before `.update_all(db)` stamps in the same statement (Rails
+explicit stamp, and `.touch()` before `.update_all().on(db)` stamps in the same statement (Rails
 `update_columns(.., touch: true)`).
 
 ```rust
@@ -472,7 +472,7 @@ explicit stamp, and `.touch()` before `.update_all(db)` stamps in the same state
 let n: u64 = Book::filter(Book::views.lt(10))
     .change()
     .set(Book::views, Book::views + 1)
-    .update_all(db)
+    .update_all().on(db)
     .await?;
 # let _ = n;
 # Ok(()) }
@@ -504,7 +504,7 @@ A changeset has a name, so a helper can take or return one: `book.change()` is a
 fn republish(changes: BookChangeset<OneRow>) -> BookChangeset<OneRow> {
     changes.set(Book::out_of_print, false)
 }
-let book = republish(book.change()).update(db).await?;
+let book = republish(book.change()).update().on(db).await?;
 # let _ = book;
 # Ok(()) }
 ```
@@ -519,7 +519,7 @@ the same clock reading:
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer) -> Result<()> {
-let customer: Customer = customer.touch(db).await?;
+let customer: Customer = customer.touch().on(db).await?;
 # let _ = customer;
 # Ok(()) }
 ```
@@ -538,7 +538,7 @@ pub struct Article {
 
 # async fn run(db: &Db, article: Article) -> Result<()> {
 // updated_at and read_at, both set to the same instant.
-let article = article.touch_columns(Article::read_at, db).await?;
+let article = article.touch_columns(Article::read_at).on(db).await?;
 # let _ = article;
 # Ok(()) }
 ```
@@ -575,11 +575,11 @@ fails with `Error::Stale`.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Customer>) -> Result<()> {
-let mine = Customer::find(id, db).await?;
-let theirs = Customer::find(id, db).await?;
+let mine = Customer::find(id).on(db).await?;
+let theirs = Customer::find(id).on(db).await?;
 
-mine.change().set(Customer::first_name, "Ada").update(db).await?;       // version 0 -> 1
-let lost = theirs.change().set(Customer::first_name, "Grace").update(db).await;
+mine.change().set(Customer::first_name, "Ada").update().on(db).await?;       // version 0 -> 1
+let lost = theirs.change().set(Customer::first_name, "Grace").update().on(db).await;
 assert!(matches!(lost, Err(Error::Stale { .. })));       // they hold version 0
 # Ok(()) }
 ```
@@ -626,8 +626,8 @@ pub struct Comment {
 }
 
 # async fn run(db: &Db, post: Post) -> Result<()> {
-let comment = Comment::new().set(Comment::post_id, post.id).set(Comment::body, "hi").create(db).await?; // post touched
-comment.destroy(db).await?;                                                  // touched again
+let comment = Comment::new().set(Comment::post_id, post.id).set(Comment::body, "hi").create().on(db).await?; // post touched
+comment.destroy().on(db).await?;                                                  // touched again
 # Ok(()) }
 ```
 
@@ -654,18 +654,18 @@ let new_book = || Book::new().set(Book::author_id, author).set(Book::supplier_id
 let book: Option<Book> = Book::upsert(new_book())
     .on_conflict(Book::isbn)
     .update_all_columns()
-    .returning(db)
+    .returning().on(db)
     .await?;
 
 // Only these columns; a computed value from the stored and the proposed one.
 Book::upsert(new_book())
     .on_conflict(Book::isbn)
     .set(Book::views, Book::views + excluded(Book::views))
-    .run(db)
+    .run().on(db)
     .await?;
 
 // Keep the stored row.
-Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run(db).await?;
+Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run().on(db).await?;
 
 // Many rows on the pool (a list that needs several statements opens its own
 // transaction); equal isbns collapse into the last row, which takes the
@@ -673,7 +673,7 @@ Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run(db).await?;
 Book::upsert_all([new_book(), new_book()])
     .on_conflict(Book::isbn)
     .update(Book::title)
-    .run(db)
+    .run().on(db)
     .await?;
 # let _ = book;
 # Ok(()) }
@@ -682,7 +682,7 @@ Book::upsert_all([new_book(), new_book()])
 `returning` gives `None` for a row a conflict skipped. `updated_at` moves only when a
 value the conflict writes changes (Rails does the same). The target is the columns of
 the unique index; a partial index adds `.target_where(cond)`. A conflict clause that is
-not given a body (`on_conflict(..).run(db)`) does not compile.
+not given a body (`on_conflict(..).run().on(db)`) does not compile.
 
 ### 5.4 Delete
 
@@ -693,9 +693,9 @@ example to check that `find` now answers not-found.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book) -> Result<()> {
-book.destroy(db).await?;
+book.destroy().on(db).await?;
 
-let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_all(db).await?;
+let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_all().on(db).await?;
 # let _ = removed;
 # Ok(()) }
 ```
@@ -704,13 +704,13 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 `destroy` (callbacks) and `delete` (none); Loco has `delete` on a record (hooks run)
 and `delete_all` on a query (one statement, no hooks).
 
-`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all(db)`.
+`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all().on(db)`.
 A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
 not an `i64`; to match by key across tables use `.joins(Copy::book)`.
 
 `update_all` and `delete_all` on a query with no filter are refused with
 `Error::UnfilteredWrite`; say that every row is meant with `.all_rows()`:
-`Review::query().all_rows().delete_all(db)`. A query with a `limit` is not
+`Review::query().all_rows().delete_all().on(db)`. A query with a `limit` is not
 unfiltered: `order(..).limit(n)` followed by `update_all` or `delete_all` writes
 those `n` rows ([querying §29](querying.md)).
 
@@ -762,7 +762,7 @@ let result = Review::new()
     .set(Review::book_id, book.id)
     .set(Review::rating, 9)
     .set(Review::state, ReviewState::NotReviewed)
-    .create(db)
+    .create().on(db)
     .await;
 
 match result {
@@ -847,9 +847,9 @@ record is ever asked for a context by a raw string. `Owner::pets.holding(&pets)`
 `ChildCheck` is what `errors.children` accepts: one `Children`, or a tuple of up to three.
 `RuleInfo` is one declared `#[validate(..)]` rule, as `Model.validators` lists it.
 
-`Graph::save_ref(db)` is `Graph::save` that leaves the graph intact (a failed save keeps what
+`Graph::save_ref().on(db)` is `Graph::save` that leaves the graph intact (a failed save keeps what
 was built, so a second `save_ref` writes it, as Rails keeps the objects across a rolled-back
-`save!`); `Graph::save_saved(db)` also says what the write changed. That answer is a `Saved<M>`:
+`save!`); `Graph::save_saved().on(db)` also says what the write changed. That answer is a `Saved<M>`:
 `saved.saved_change_to_attribute(Car::name)` is Rails' `saved_change_to_attribute?`, each changed
 column is an `AttributeChange` (the value it held and the value it holds), and `saved.into_record()`
 is the record as stored. `saved.parent(Client::firm)` is the parent a `belongs_to` built, kept so
@@ -886,7 +886,7 @@ let profile = profile
     .set_some(Profile::name, patch.name)
     .set_some(Profile::bio, patch.bio)
     .set_some(Profile::age, patch.age)
-    .update(db)
+    .update().on(db)
     .await?;
 # let _ = profile;
 # Ok(()) }
@@ -914,7 +914,7 @@ pub struct Document {
 }
 
 # async fn run(db: &Db) -> Result<()> {
-let document = Document::new().set(Document::title, "Plan").create(db).await?;
+let document = Document::new().set(Document::title, "Plan").create().on(db).await?;
 assert_ne!(document.pid, Uuid::nil());
 # Ok(()) }
 ```
@@ -1006,7 +1006,7 @@ impl Callbacks for Subscriber {
 // On the pool the write opens a transaction of its own (Rails wraps every save), runs
 // the hooks inside it and commits; `after_commit` runs then. Inside
 // `db.transaction(..)` the write joins that transaction instead.
-let subscriber = Subscriber::new().set(Subscriber::email, "  Ann@Example.test ").create(db).await?;
+let subscriber = Subscriber::new().set(Subscriber::email, "  Ann@Example.test ").create().on(db).await?;
 assert_eq!(subscriber.email, "ann@example.test");
 # Ok(()) }
 ```
@@ -1089,10 +1089,10 @@ Relations are declared as attributes on the struct and used as typed constants:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, author: Author) -> Result<()> {
 // A query for one record's children.
-let books: Vec<Book> = author.related(Author::books).order(Book::title).all(db).await?;
+let books: Vec<Book> = author.related(Author::books).order(Book::title).all().on(db).await?;
 
 // Eager loading: two statements in total, whatever the number of authors.
-let authors = Author::query().includes(Author::books).all(db).await?;
+let authors = Author::query().includes(Author::books).all().on(db).await?;
 for a in &authors {
     println!("{} wrote {} books", a.last_name, a.books().len());
 }
@@ -1117,9 +1117,9 @@ let order: Order = db.transaction(async |tx| {
         .set(Order::customer_id, customer.id)
         .set(Order::status, OrderStatus::BeingPackaged)
         .set(Order::total, book.price)
-        .create(tx)
+        .create().on(tx)
         .await?;
-    LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id).set(LineItem::quantity, 1).create(tx).await?;
+    LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id).set(LineItem::quantity, 1).create().on(tx).await?;
     Ok(order)
 }).await?;
 # let _ = order;
@@ -1155,9 +1155,9 @@ A savepoint can be named and rolled back to without ending it (Rails
 # async fn run(db: &Db, order: Order, book: Book) -> Result<()> {
 db.transaction(async |tx| {
     let first = tx.savepoint("first").await?;
-    LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id).set(LineItem::quantity, 1).create(&first).await?;
+    LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id).set(LineItem::quantity, 1).create().on(&first).await?;
     first.rollback_to().await?; // the line item is gone, the savepoint is still open
-    LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id).set(LineItem::quantity, 2).create(&first).await?;
+    LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id).set(LineItem::quantity, 2).create().on(&first).await?;
     first.release().await?; // the second one stays, in the transaction
     Ok(())
 }).await?;
@@ -1170,21 +1170,32 @@ An operation that sends several statements (`dependent`, counter caches,
 `first_or_create`) only accepts an executor that is `InTransaction`, so calling it
 on the bare pool is a compile error that says to open a transaction.
 
-Code with no executor in hand runs on `Current`: `Current::get()` resolves to the
+A terminal (`first`, `all`, `create`, `update`, `with_lock`, `save`, ..) takes no executor.
+Awaited as is, it runs on the executor in scope, in this order: `.on(&e)` on the call, else the
 transaction or database of the enclosing block (`db.scope(..)`, or a `db.transaction(..)`
-block, which scopes its own transaction), else the default database (the first pool
-`Db::connect` opened, or `db.set_default()`'s), else `Error::Configuration`. A Loco app
-runs every request, task and worker job inside `ctx.db`'s scope, so a handler, and any
-helper it calls, gets one with `Current::get()?`. A `Current` is an executor like `db` or `tx`; resolve it once
-and pass `&Current` down. `loco_orm::transaction(async |cur| ..)` opens a transaction on it
-(joining the open one inside a block) and hands the closure a `&Current`; `Current::db()`
-is the pool behind it. Do not keep a `Current` taken inside a transaction block past the
-block: it holds the transaction, and ending it fails.
+block, which scopes its own transaction), else the default database (`db.set_default()`'s,
+or the pool `Db::connect` opened while it is the only one open), else it fails with
+`Error::Configuration("no database in scope: call .on(&db), or run inside Db::scope / a request")`.
+A Loco app runs every request, task and worker job inside `ctx.db`'s scope, so a handler,
+and any helper it calls, needs no `.on` at all. A `tokio::spawn`ed task leaves the scope and
+falls back to the default: spawn `db.scope_with(|| async { .. })` to keep it. `.on(&db)`
+inside an open transaction on that same `db` joins the transaction, and so does a guard or a
+cache over it (`.on(&db.preventing_writes())`, `db.cached(..)`'s handle); `.on` with another
+`Db`, or a replica, runs outside it.
+
+A terminal's value is a `Run`, which is `IntoFuture`, not `Future`: a helper that takes one
+is bounded `impl IntoFuture<Output = T>`. The migration runner and `integrity`'s checks keep
+their executor argument: like Rails' `connection.schema_cache` and migration context, they are
+connection-scoped admin APIs.
+`Current::get()?` is the scoped executor as a value, to keep or pass on;
+`loco_orm::transaction(async |cur| ..)` opens a transaction on it (joining the open one
+inside a block) and hands the closure a `&Current`. Do not keep a `Current` taken inside a
+transaction block past the block: it holds the transaction, and ending it fails.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 async fn cheapest() -> Result<Option<Book>> {
-    Book::query().order(Book::price).first(&Current::get()?).await
+    Book::query().order(Book::price).first().await
 }
 # async fn run(db: &Db) -> Result<()> {
 let book = db.scope(cheapest()).await?; // the same call inside db.transaction(..) reads in it
@@ -1359,12 +1370,12 @@ let primary = Db::connect("postgres://app@db.internal/bookstore").await?;
 let analytics = Db::connect("postgres://app@db.internal/analytics").await?;
 
 // The model says which table; the argument says which database.
-PageView::new().set(PageView::path, "/books/1").create(&analytics).await?;
-let views = PageView::count(&analytics).await?;
+PageView::new().set(PageView::path, "/books/1").create().on(&analytics).await?;
+let views = PageView::count().on(&analytics).await?;
 
 // A transaction belongs to one database, so two databases are two transactions.
 primary.transaction(async |tx| {
-    PageView::new().set(PageView::path, "/books/2").create(tx).await?;
+    PageView::new().set(PageView::path, "/books/2").create().on(tx).await?;
     Ok(())
 }).await?;
 # let _ = views;
@@ -1393,10 +1404,10 @@ The Rails sections of the multiple-databases guide, in this order:
   pools in one `Db`: `ConnectOptions::replica_url(..)`, and `db.replica()` is an executor
   that reads from it and does not compile for a typed write (§11). You choose
   per call whether a read may be stale: `Book::count(&db.replica())` against
-  `Book::count(&db)`. Rails' "wait for the replica after a write" delay and its
+  `Book::count().on(&db)`. Rails' "wait for the replica after a write" delay and its
   per-request role middleware are an application policy here, not a hidden default.
 - **Joins across databases and associations.** A relation lives inside one database:
-  `book.related(Book::author).sole(&db)` is one statement on `db`. For rows in two
+  `book.related(Book::author).sole().on(&db)` is one statement on `db`. For rows in two
   databases, load one side and pass its keys to the other
   (`Review::filter(Review::book_id.in_list(ids)).all(&analytics)`); there is nothing
   like `disable_joins` to turn on, because there is no implicit second query to disable.
@@ -1442,14 +1453,14 @@ pub struct Account {
 
 # async fn run(db: &Db) -> Result<()> {
 let prefs = Preferences { theme: "dark".into(), tags: vec!["a".into()], limit: None };
-let account = Account::new().set(Account::name, "ann").set(Account::preferences, Json(prefs.clone())).create(db).await?;
+let account = Account::new().set(Account::name, "ann").set(Account::preferences, Json(prefs.clone())).create().on(db).await?;
 assert_eq!(account.preferences.0, prefs);        // `.0` is the document
 
 // An update replaces the whole document, like any other column.
 let account = account
     .change()
     .set(Account::preferences, Json(Preferences { theme: "light".into(), ..prefs }))
-    .update(db)
+    .update().on(db)
     .await?;
 assert_eq!(account.preferences.0.theme, "light");
 # Ok(()) }
@@ -1490,12 +1501,12 @@ pub struct Pet {
 }
 
 # async fn run(db: &Db) -> Result<()> {
-let ann = Owner::new().set(Owner::id, Uuid::new_v4()).set(Owner::name, "ann").create(db).await?;
-let rex = Pet::new().set(Pet::id, Uuid::new_v4()).set(Pet::owner_id, ann.id).set(Pet::name, "rex").create(db).await?;
+let ann = Owner::new().set(Owner::id, Uuid::new_v4()).set(Owner::name, "ann").create().on(db).await?;
+let rex = Pet::new().set(Pet::id, Uuid::new_v4()).set(Pet::owner_id, ann.id).set(Pet::name, "rex").create().on(db).await?;
 
-let owner = rex.related(Pet::owner).sole(db).await?;          // follows the uuid key
-let pets = ann.related(Owner::pets).all(db).await?;
-let found = Owner::find(ann.id, db).await?;                    // `find` takes the Uuid
+let owner = rex.related(Pet::owner).sole().on(db).await?;          // follows the uuid key
+let pets = ann.related(Owner::pets).all().on(db).await?;
+let found = Owner::find(ann.id).on(db).await?;                    // `find` takes the Uuid
 assert_eq!((owner.id, pets.len(), found.id), (ann.id, 1, ann.id));
 # Ok(()) }
 ```
@@ -1517,7 +1528,7 @@ page, and a count of the same query without limit and offset).
 # async fn run(db: &Db) -> Result<()> {
 let page = Book::query()
     .order(Book::title)
-    .paginate(2, 20, db)       // page 2, 20 per page
+    .paginate(2, 20).on(db)       // page 2, 20 per page
     .await?;
 println!("{} of {} pages, {} books", page.page, page.total_pages, page.total_items);
 for book in &page.items {
@@ -1527,9 +1538,9 @@ for book in &page.items {
 // Any filter and order come first; `Model::paginate` is the whole table.
 let recent = Book::filter(Book::year_published.ge(2000))
     .order(Book::year_published.desc())
-    .paginate(1, 10, db)
+    .paginate(1, 10).on(db)
     .await?;
-let everything = Book::paginate(1, 50, db).await?;
+let everything = Book::paginate(1, 50).on(db).await?;
 # let _ = (recent, everything);
 # Ok(()) }
 ```
@@ -1607,10 +1618,10 @@ any statement; an update checks the columns it sets. `update_all`, `delete_all`,
 and the counter calls do not (they have no row values to check).
 
 *Skipping.* `.skip_validation()` on a create shape or an update is `save(validate: false)`:
-`Event::new()…skip_validation().create(db)`.
+`Event::new()…skip_validation().create().on(db)`.
 
 *Checking validity.* `new.validate()` is `valid?` for every rule that needs no query and
-answers `Result<(), ValidationErrors>`; `new.validate_with(db).await` also runs `uniqueness` and answers
+answers `Result<(), ValidationErrors>`; `new.validate_with().on(db).await` also runs `uniqueness` and answers
 `loco_orm::Result<()>`: the failure is `Error::Validation(errors)` (it can also be a database error), so
 match `Err(Error::Validation(errors))` to reach the `ValidationErrors`. A failed write is the same
 `Error::Validation(errors)`.
@@ -1631,7 +1642,7 @@ let errors = Checked::new().set(Checked::title, "ab").validate().unwrap_err();
 assert_eq!(errors.kinds_on(Checked::title).collect::<Vec<_>>(), [&ErrorKind::TooShort { count: 3 }]);
 assert_eq!(errors.full_messages(), ["Title is too short (minimum is 3 characters)"]);
 
-match Checked::new().set(Checked::title, "ab").create(db).await {
+match Checked::new().set(Checked::title, "ab").create().on(db).await {
     Err(Error::Validation(errors)) => assert!(!errors.is_empty()),
     other => { other?; }
 }
@@ -1942,18 +1953,18 @@ pub struct OrderLine {
 
 # async fn run(db: &Db) -> Result<()> {
 // `#find`: one key, or a list of keys.
-let one = OrderLine::find((7, 1), db).await?;
-let some = OrderLine::find_many([(7, 1), (7, 2)], db).await?;
+let one = OrderLine::find((7, 1)).on(db).await?;
+let some = OrderLine::find_many([(7, 1), (7, 2)]).on(db).await?;
 
 // `#where` on the key: `filter_keys` takes tuples, composes with other conditions
 // (the key list is parenthesised) and takes an empty list as "no row".
 let rows = OrderLine::filter(OrderLine::sku.eq("A-1"))
     .filter_keys([(7, 1), (8, 3)])
-    .all(db)
+    .all().on(db)
     .await?;
 
 // `#where` on one component is an ordinary condition.
-let order_seven = OrderLine::filter(OrderLine::order_id.eq(7)).count(db).await?;
+let order_seven = OrderLine::filter(OrderLine::order_id.eq(7)).count().on(db).await?;
 # let _ = (one, some, rows, order_seven);
 # Ok(()) }
 ```
@@ -1961,7 +1972,7 @@ let order_seven = OrderLine::filter(OrderLine::order_id.eq(7)).count(db).await?;
 Rails' *composite key parameters* and *forms* belong to the controller and the view: a
 Loco handler deserializes the two numbers of its path (`/orders/{order_id}/lines/{line_no}`)
 into a tuple and calls `find`. *Fixtures* with composite keys are not a thing here: a test inserts its rows with the typed
-create shapes (`OrderLine::new().set(OrderLine::order_id, 7).set(OrderLine::line_no, 1).set(OrderLine::sku, ..).create(db)`), whose key
+create shapes (`OrderLine::new().set(OrderLine::order_id, 7).set(OrderLine::line_no, 1).set(OrderLine::sku, ..).create().on(db)`), whose key
 components are plain required columns. `loco-orm/tests/d187_features.rs` runs the key calls
 on both databases.
 
@@ -2061,14 +2072,14 @@ sets a column (to a value, an expression or NULL); `Record::related_through` is 
 # #[tokio::main]
 # async fn main() -> Result<()> {
 # let db = Db::connect("sqlite::memory:").await?;
-# raw::execute("CREATE TABLE tl_widgets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run(&db).await?;
-let widget = Widget::new().set(Widget::name, "w").create(&db).await?;
+# raw::execute("CREATE TABLE tl_widgets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run().on(&db).await?;
+let widget = Widget::new().set(Widget::name, "w").create().on(&db).await?;
 // `touch_later(:created_at)`: both stamps are queued, one UPDATE at the commit.
 let tx = db.begin().await?;
-widget.touch_columns_later(Widget::created_at, &tx).await?;
+widget.touch_columns_later(Widget::created_at).on(&tx).await?;
 tx.commit().await?;
 // `reload(unscoped: true)`: the row again, without any default scope.
-let again = widget.reload_unscoped(&db).await?;
+let again = widget.reload_unscoped().on(&db).await?;
 assert_eq!(again.id, widget.id);
 # Ok(()) }
 ```
@@ -2097,12 +2108,12 @@ chain already in hand, so it skips the stages up to it.
   # #[tokio::main]
   # async fn main() -> Result<()> {
   # let db = Db::connect("sqlite::memory:").await?;
-  # raw::execute("CREATE TABLE pw_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
+  # raw::execute("CREATE TABLE pw_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run().on(&db).await?;
   let guard = db.preventing_writes();
-  assert!(matches!(Note::new().set(Note::body, "a").create(&guard).await, Err(Error::ReadOnly { .. })));
+  assert!(matches!(Note::new().set(Note::body, "a").create().on(&guard).await, Err(Error::ReadOnly { .. })));
   // `while_preventing_writes(false)` nested inside: writes through the inner executor land.
-  Note::new().set(Note::body, "b").create(guard.allowing_writes()).await?;
-  assert_eq!(Note::query().count(&guard).await?, 1);
+  Note::new().set(Note::body, "b").create().on(guard.allowing_writes()).await?;
+  assert_eq!(Note::query().count().on(&guard).await?, 1);
   # Ok(()) }
   ```
 - `Db::connected_to(Role::Reading)` is Rails' `connected_to(role: :reading)`: it answers a `RoleDb`
@@ -2119,12 +2130,12 @@ chain already in hand, so it skips the stages up to it.
   # #[tokio::main]
   # async fn main() -> Result<()> {
   # let db = Db::connect("sqlite::memory:").await?;
-  # raw::execute("CREATE TABLE ro_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
+  # raw::execute("CREATE TABLE ro_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run().on(&db).await?;
   let reader = db.connected_to(Role::Reading);
   assert_eq!(reader.role(), Role::Reading);
-  assert!(raw::query::<(i64,)>("SELECT id FROM ro_notes").all(&reader).await?.is_empty());
+  assert!(raw::query::<(i64,)>("SELECT id FROM ro_notes").all().on(&reader).await?.is_empty());
   // With no `replica_url` the reading role reads the primary.
-  assert_eq!(Note::query().count(&reader).await?, 0);
+  assert_eq!(Note::query().count().on(&reader).await?, 0);
   # Ok(()) }
   ```
 - `Locales::current_messages()` is the catalogue of the locale in force, and
@@ -2152,16 +2163,16 @@ chain already in hand, so it skips the stages up to it.
   # #[tokio::main]
   # async fn main() -> Result<()> {
   # let db = Db::connect("sqlite::memory:").await?;
-  # raw::execute("CREATE TABLE owners (id INTEGER PRIMARY KEY)").run(&db).await?;
-  # raw::execute("CREATE TABLE pets (id INTEGER PRIMARY KEY, owner_id INTEGER REFERENCES owners(id))").run(&db).await?;
+  # raw::execute("CREATE TABLE owners (id INTEGER PRIMARY KEY)").run().on(&db).await?;
+  # raw::execute("CREATE TABLE pets (id INTEGER PRIMARY KEY, owner_id INTEGER REFERENCES owners(id))").run().on(&db).await?;
   // SQLite has no deferrable-constraint switch.
   let err = set_constraints(&db, ConstraintMode::Deferred, &[]).await.unwrap_err();
   assert!(matches!(err, Error::Unsupported { .. }));
   // A pet with no owner is refused…
-  assert!(raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run(&db).await.is_err());
+  assert!(raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run().on(&db).await.is_err());
   // …unless the block runs with foreign keys unenforced.
   let n: u64 = integrity::disable_referential_integrity(&db, async || -> Result<u64> {
-      raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run(&db).await
+      raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run().on(&db).await
   })
   .await?;
   assert_eq!(n, 1);
@@ -2186,7 +2197,7 @@ the awaited value (`find_by(..).await?.required()?`).
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
+let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0")).on(db).await?;
 let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
 let state: Option<ReviewState> = ReviewState::from_int(2);
 let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
@@ -2202,9 +2213,9 @@ build one with `Error::not_found("Model")`.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
-let missing = Book::find(id, db).await;
+let missing = Book::find(id).on(db).await;
 assert!(matches!(missing, Err(Error::NotFound { .. })) || missing.is_ok());
-if let Err(e) = Book::find(id, db).await { let _ = e.is_not_found(); }
+if let Err(e) = Book::find(id).on(db).await { let _ = e.is_not_found(); }
 let make: Error = Error::not_found("Book");
 # let _ = make;
 # Ok(()) }
@@ -2232,10 +2243,10 @@ is gone (Rails freezes it), so keep what you need from it before `delete`.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
-let book = book.change().set(Book::year_published, book.year_published + 1).update(db).await?;
+let book = book.change().set(Book::year_published, book.year_published + 1).update().on(db).await?;
 let gone = other.id;
-other.destroy(db).await?;                         // `other` is moved; `gone` kept its id
-let again = Book::find_by(Book::id.eq(gone), db).await?;
+other.destroy().on(db).await?;                         // `other` is moved; `gone` kept its id
+let again = Book::find_by(Book::id.eq(gone)).on(db).await?;
 # let _ = (book, again);
 # Ok(()) }
 ```
@@ -2267,7 +2278,7 @@ let busy: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
     .group(Book::author_id)
     .having(sum(Book::price).gt(Decimal::new(50, 0)))
     .select((Book::author_id, sum(Book::price)))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = busy;
 # Ok(()) }
 ```
@@ -2281,7 +2292,7 @@ a `Transaction` and a `Savepoint` all satisfy.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 async fn seed(db: &impl Primary, title: &str) -> Result<Author> {
-    Author::new().set(Author::first_name, title).set(Author::last_name, "x").create(db).await
+    Author::new().set(Author::first_name, title).set(Author::last_name, "x").create().on(db).await
 }
 # async fn run(db: &Db) -> Result<()> {
 seed(db, "a").await?;

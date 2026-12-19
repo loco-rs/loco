@@ -174,12 +174,13 @@ async fn base__test_hashing() {
     let tx = cx.tx().await;
     // `[Topic.find(1)] & [Topic.find(2).topic]`: Topic 2's `topic` is its parent row. The t3 `Topic`
     // reads `content` as Rails' YAML scalar.
-    let second = StiTopic::find(Id::new(2), &tx).await.unwrap();
-    let parent = StiTopic::find(second.parent_id.unwrap(), &tx)
+    let second = StiTopic::find(Id::new(2)).on(&tx).await.unwrap();
+    let parent = StiTopic::find(second.parent_id.unwrap())
+        .on(&tx)
         .await
         .unwrap();
     let theirs: HashSet<ByKey<StiTopic>> = [ByKey(parent)].into_iter().collect();
-    let ours = [StiTopic::find(Id::new(1), &tx).await.unwrap()];
+    let ours = [StiTopic::find(Id::new(1)).on(&tx).await.unwrap()];
     let both: Vec<StiTopic> = ours
         .into_iter()
         .filter(|t| theirs.contains(&ByKey(t.clone())))

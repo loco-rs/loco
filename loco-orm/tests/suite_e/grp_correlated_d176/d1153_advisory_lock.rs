@@ -21,7 +21,8 @@ async fn get_and_release_advisory_lock() {
          AND ((classid::bigint << 32) | objid::bigint) = $1",
     )
     .bind(id)
-    .one(&conn)
+    .one()
+    .on(&conn)
     .await
     .unwrap();
     assert_eq!(n, 1);

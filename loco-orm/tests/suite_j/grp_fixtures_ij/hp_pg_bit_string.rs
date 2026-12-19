@@ -82,8 +82,8 @@ async fn adapters__postgresql__bit_string__test_default() {
     let Some(db) = setup("hp_bit_default").await else {
         return;
     };
-    let r = PostgresqlBitString::new().create(&db).await.unwrap();
-    let r = PostgresqlBitString::find(r.id, &db).await.unwrap();
+    let r = PostgresqlBitString::new().create().on(&db).await.unwrap();
+    let r = PostgresqlBitString::find(r.id).on(&db).await.unwrap();
     assert_eq!(r.a_bit.unwrap().to_string(), "00000011");
     assert_eq!(r.a_bit_varying.unwrap().to_string(), "0011");
 }
@@ -99,12 +99,14 @@ async fn adapters__postgresql__bit_string__test_assigning_invalid_hex_string_rai
     // a value of the wrong length is the server's error, not a silent cut
     assert!(PostgresqlBitString::new()
         .set(PostgresqlBitString::a_bit, bits("1111"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
     assert!(PostgresqlBitString::new()
         .set(PostgresqlBitString::a_bit_varying, bits("11111"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
 }
@@ -117,7 +119,8 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
     let r = PostgresqlBitString::new()
         .set(PostgresqlBitString::a_bit, bits("00001010"))
         .set(PostgresqlBitString::a_bit_varying, bits("0101"))
-        .create(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(r.a_bit.as_ref().unwrap().to_string(), "00001010");
@@ -127,10 +130,11 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
         .change()
         .set(PostgresqlBitString::a_bit, bits("11111111"))
         .set(PostgresqlBitString::a_bit_varying, bits("0xF"))
-        .update(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
-    let r = PostgresqlBitString::find(r.id, &db).await.unwrap();
+    let r = PostgresqlBitString::find(r.id).on(&db).await.unwrap();
     assert_eq!(r.a_bit.unwrap().to_string(), "11111111");
     assert_eq!(r.a_bit_varying.unwrap().to_string(), "1111");
 }

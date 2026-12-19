@@ -17,7 +17,8 @@ async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_
     let rows = CrOrder::query()
         .filter(CrOrder::id.in_query(subquery))
         .order(CrOrder::id)
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
     check("L970", &rows);
@@ -47,7 +48,8 @@ async fn relation__and__test_and_with_structurally_incompatible_scope() {
         .limit(10)
         .order(Post::body.asc())
         .and(Post::query().limit(10).offset(10).order(Post::id.asc()))
-        .all(&tx)
+        .all()
+        .on(&tx)
         .await;
     check_err("L33", &result);
     check("L37", &message(&result));

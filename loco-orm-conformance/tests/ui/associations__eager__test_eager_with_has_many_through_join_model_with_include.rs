@@ -24,7 +24,7 @@ pub struct Author {
 }
 
 async fn probe(db: &Db) -> Result<()> {
-    let a = Author::query().includes(Author::posts).first(db).await?.unwrap();
+    let a = Author::query().includes(Author::posts).first().on(db).await?.unwrap();
     let c = a.posts().first().unwrap();
     let _ = c.comments().first().unwrap().post();
     Ok(())

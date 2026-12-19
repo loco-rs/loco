@@ -140,24 +140,33 @@ fn reflection() {
 async fn delegated_behaviour(db: &Db) -> Result<()> {
     let message = Message::new()
         .set(Message::subject, "Hello world!")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let comment = Comment::new()
         .set(Comment::body, "a comment")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    let post = Post::new().set(Post::title, "a post").create(db).await?;
+    let post = Post::new()
+        .set(Post::title, "a post")
+        .create()
+        .on(db)
+        .await?;
     let with_message = Entry::new()
         .set(Entry::entryable, message.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let with_comment = Entry::new()
         .set(Entry::entryable, comment.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let with_post = Entry::new()
         .set(Entry::entryable, post.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
 
     // `entryable_class`, `entryable_name`, `thing_class`: the class of the stored type, whichever
@@ -172,20 +181,20 @@ async fn delegated_behaviour(db: &Db) -> Result<()> {
     assert!(with_post.is_post() && !with_message.is_post());
 
     // Scopes.
-    let messages = Entry::messages().order(Entry::id).all(db).await?;
+    let messages = Entry::messages().order(Entry::id).all().on(db).await?;
     assert_eq!(messages.len(), 1);
     assert!(messages[0].is_message());
-    assert_eq!(Entry::comments().count(db).await?, 1);
-    assert_eq!(Entry::posts().count(db).await?, 1);
+    assert_eq!(Entry::comments().count().on(db).await?, 1);
+    assert_eq!(Entry::posts().count().on(db).await?, 1);
 
     // The delegate's key, and the explicit load.
     assert_eq!(with_message.message_id(), Some(message.id));
     assert_eq!(with_message.comment_id(), None);
     assert_eq!(
-        with_message.message(db).await?.map(|m| m.subject),
+        with_message.message().on(db).await?.map(|m| m.subject),
         Some("Hello world!".to_owned())
     );
-    assert!(with_message.comment(db).await?.is_none());
+    assert!(with_message.comment().on(db).await?.is_none());
     Ok(())
 }
 
@@ -193,19 +202,21 @@ async fn delegated_behaviour(db: &Db) -> Result<()> {
 async fn guide_delegated_page(db: &Db) -> Result<()> {
     let message = Message::new()
         .set(Message::subject, "guide")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     let entry = Entry::new()
         .set(Entry::entryable, message.id)
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(entry.entryable_class().singular(), "message");
     assert!(entry.is_message() && !entry.is_comment());
-    let messages = Entry::messages().all(db).await?;
+    let messages = Entry::messages().all().on(db).await?;
     assert!(messages.iter().any(|m| m.id == entry.id));
     let id: Option<Id<Message>> = entry.message_id();
     assert_eq!(id, Some(message.id));
-    let delegate: Option<Message> = entry.message(db).await?;
+    let delegate: Option<Message> = entry.message().on(db).await?;
     assert_eq!(delegate.map(|m| m.id), Some(message.id));
     let types: &[EntryEntryableClass] = Entry::entryable_types();
     assert_eq!(types.len(), 2);
@@ -233,7 +244,7 @@ async fn instrumentation(db: &Db) -> Result<()> {
             .push((event.model().to_owned(), event.record_count()));
     });
 
-    let rows = Message::query().all(db).await?;
+    let rows = Message::query().all().on(db).await?;
     assert_eq!(
         instantiated.lock().unwrap().last(),
         Some(&("Message".to_owned(), rows.len()))
@@ -244,7 +255,7 @@ async fn instrumentation(db: &Db) -> Result<()> {
         Some(&(Operation::Select, false, true))
     );
     // `load_async`: the same statement, flagged.
-    let mut loading = Message::query().load_async(db);
+    let mut loading = Message::query().load_async().on(db).await.unwrap();
     loading.get().await?;
     assert_eq!(
         statements
@@ -257,7 +268,8 @@ async fn instrumentation(db: &Db) -> Result<()> {
     // A write is an `Insert`.
     Message::new()
         .set(Message::subject, "one more")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         statements.lock().unwrap().last().map(|s| s.0),
@@ -296,7 +308,7 @@ fn composite_link_columns() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     delegated_behaviour(db).await?;
     guide_delegated_page(db).await?;
@@ -324,7 +336,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE dt_comments",
         "DROP TABLE dt_posts",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

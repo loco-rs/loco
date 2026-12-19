@@ -6,7 +6,7 @@ use loco_orm::sql::max;
 async fn case(db: &Db) {
     let _: Result<Vec<i32>> = Post::query()
         .select(Post::votes + max(Post::votes))
-        .all(db)
+        .all().on(db)
         .await;
 }
 

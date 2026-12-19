@@ -9,7 +9,7 @@ use loco_orm_conformance::prelude::*;
 #[tokio::test]
 async fn arel__select_manager__test_from_makes_sql() {
     let cx = Cx::arel().await;
-    let (rows, sql) = capture(User::query().select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::query().select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1158", &sql);
 }
@@ -20,7 +20,7 @@ async fn arel__select_manager__test_take_knows_take() {
     let q = User::filter(User::id.eq(Id::<User>::new(1)))
         .limit(1)
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     // Both the id and the LIMIT are bound.
     check_sql("L1107", &sql);
@@ -30,7 +30,7 @@ async fn arel__select_manager__test_take_knows_take() {
 async fn arel__select_manager__test_where_knows_where() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.eq(Id::<User>::new(1))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1136", &sql);
 }
@@ -39,7 +39,7 @@ async fn arel__select_manager__test_where_knows_where() {
 async fn arel__select_manager__test_delete_copies_where() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.eq(Id::<User>::new(10)));
-    let (n, sql) = capture(q.delete_all(cx.db())).await;
+    let (n, sql) = capture(q.delete_all().on(cx.db())).await;
     n.expect("delete");
     check_sql("L942", &sql);
 }
@@ -47,7 +47,7 @@ async fn arel__select_manager__test_delete_copies_where() {
 #[tokio::test]
 async fn arel__select_manager__test_delete_copies_from() {
     let cx = Cx::arel().await;
-    let (n, sql) = capture(User::query().all_rows().delete_all(cx.db())).await;
+    let (n, sql) = capture(User::query().all_rows().delete_all().on(cx.db())).await;
     n.expect("delete");
     check_sql("L932", &sql);
 }
@@ -57,7 +57,7 @@ async fn arel__select_manager__test_delete_copies_from() {
 #[tokio::test]
 async fn arel__select_manager__test_order_generates_order_clauses() {
     let cx = Cx::arel().await;
-    let (rows, sql) = capture(User::query().order(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::query().order(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L408", &sql);
 }
@@ -66,7 +66,7 @@ async fn arel__select_manager__test_order_generates_order_clauses() {
 async fn arel__select_manager__test_order_takes_args() {
     let cx = Cx::arel().await;
     let q = User::query().order((User::id, User::name));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L420", &sql);
 }
@@ -74,7 +74,7 @@ async fn arel__select_manager__test_order_takes_args() {
 #[tokio::test]
 async fn arel__select_manager__test_order_has_order_attributes() {
     let cx = Cx::arel().await;
-    let (rows, sql) = capture(User::query().order(User::id.desc()).all(cx.db())).await;
+    let (rows, sql) = capture(User::query().order(User::id.desc()).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L437", &sql);
 }
@@ -84,7 +84,7 @@ async fn arel__select_manager__test_where_sql_handles_database_specific_statemen
     let cx = Cx::arel().await;
     // `matches` is `ILIKE` on PostgreSQL and `LIKE` on SQLite; Rails switches the visitor.
     let q = User::filter(User::id.eq(Id::<User>::new(10)) & name_matches("foo%")).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L974", &sql);
 }
@@ -93,7 +93,7 @@ async fn arel__select_manager__test_where_sql_handles_database_specific_statemen
 async fn arel__select_manager__test_union_should_union_two_managers() {
     let cx = Cx::arel().await;
     let q = User::filter(User::age.lt(18)).union(User::filter(User::age.gt(99)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L255", &sql);
 }
@@ -102,7 +102,7 @@ async fn arel__select_manager__test_union_should_union_two_managers() {
 async fn arel__select_manager__test_intersect_should_intersect_two_managers() {
     let cx = Cx::arel().await;
     let q = User::filter(User::age.gt(18)).intersect(User::filter(User::age.lt(99)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L287", &sql);
 }
@@ -111,7 +111,7 @@ async fn arel__select_manager__test_intersect_should_intersect_two_managers() {
 async fn arel__select_manager__test_except_should_except_two_managers() {
     let cx = Cx::arel().await;
     let q = User::filter(User::age.between(18, 60)).except(User::filter(User::age.between(40, 99)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L311", &sql);
 }
@@ -120,7 +120,7 @@ async fn arel__select_manager__test_except_should_except_two_managers() {
 async fn arel__select_manager__test_union_should_union_all() {
     let cx = Cx::arel().await;
     let q = User::filter(User::age.lt(18)).union_all(User::filter(User::age.gt(99)));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L263", &sql);
 }
@@ -134,7 +134,7 @@ async fn arel__select_manager__test_with_should_support_basic_with() {
     let q = Comment::query()
         .with_cte(&top)
         .filter(Comment::author_id.in_query(UsersTop::query().select(UsersTop::id.raw())));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L328", &sql);
 }
@@ -152,7 +152,7 @@ async fn arel__select_manager__test_with_should_support_with_recursive() {
                 .select((Comment::id, Comment::parent_id))
         },
     );
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L354", &sql);
 }
@@ -164,7 +164,7 @@ async fn arel__select_manager__test_join_takes_the_full_outer_join_class() {
     let q = User::query()
         .full_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L572", &sql);
 }
@@ -207,7 +207,7 @@ async fn arel__select_manager__test_joins_joins_itself() {
                 Users2::col(User::active),
             ),
         ));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L677", &sql);
 }
@@ -215,7 +215,7 @@ async fn arel__select_manager__test_joins_joins_itself() {
 /// The inner manager of the two `exists` rows: `SELECT * FROM "users"`, which the
 /// Rails assertion renders on its own as well.
 async fn every_user(cx: &Cx, key: &str) {
-    let (rows, sql) = capture(User::query().all(cx.db())).await;
+    let (rows, sql) = capture(User::query().all().on(cx.db())).await;
     rows.expect("query");
     check_sql(key, &sql);
 }
@@ -225,7 +225,7 @@ async fn arel__select_manager__test_exists_should_create_an_exists_clause() {
     let cx = Cx::arel().await;
     // `SelectManager.new.project(manager.exists)`: a select with no FROM.
     let q = select(exists(User::query()));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L224", &sql);
     every_user(&cx, "L224").await;
@@ -235,7 +235,7 @@ async fn arel__select_manager__test_exists_should_create_an_exists_clause() {
 async fn arel__select_manager__test_exists_can_be_aliased() {
     let cx = Cx::arel().await;
     let q = select(exists(User::query()).as_(Answer::foo));
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L233", &sql);
     every_user(&cx, "L233").await;
@@ -248,7 +248,8 @@ async fn arel__select_manager__test_comment_appends_a_comment_to_the_generated_q
         User::query()
             .select(User::id)
             .annotate("selecting")
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -261,7 +262,8 @@ async fn arel__select_manager__test_comment_appends_a_comment_to_the_generated_q
             .annotate("selecting")
             .annotate("with")
             .annotate("comment")
-            .all(cx.db()),
+            .all()
+            .on(cx.db()),
     )
     .await;
     rows.expect("query");
@@ -275,7 +277,7 @@ async fn arel__select_manager__test_window_definition_can_be_empty() {
     let q = Windowed::query()
         .bare_select()
         .window("a_window", Window::new());
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L734", &sql);
 }
 
@@ -286,7 +288,7 @@ async fn arel__select_manager__test_window_definition_takes_an_order() {
     let q = Windowed::query()
         .bare_select()
         .window("a_window", Window::new().order(Windowed::foo));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L744", &sql);
 }
 
@@ -298,7 +300,7 @@ async fn arel__select_manager__test_window_definition_takes_an_order_with_multip
         "a_window",
         Window::new().order((Windowed::foo.asc(), Windowed::bar.desc())),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L754", &sql);
 }
 
@@ -309,7 +311,7 @@ async fn arel__select_manager__test_window_definition_takes_a_partition() {
     let q = Windowed::query()
         .bare_select()
         .window("a_window", Window::new().partition_by(Windowed::bar));
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L764", &sql);
 }
 
@@ -323,7 +325,7 @@ async fn arel__select_manager__test_window_definition_takes_a_partition_and_an_o
             .partition_by(Windowed::foo)
             .order(Windowed::foo),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L774", &sql);
 }
 
@@ -335,7 +337,7 @@ async fn arel__select_manager__test_window_definition_takes_a_partition_with_mul
         "a_window",
         Window::new().partition_by((Windowed::bar, Windowed::baz)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L785", &sql);
 }
 
@@ -347,7 +349,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_unbound
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::UnboundedPreceding)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L795", &sql);
 }
 
@@ -359,7 +361,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_bounded
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::Preceding(5))),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L805", &sql);
 }
 
@@ -371,7 +373,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_unbound
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::UnboundedFollowing)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L815", &sql);
 }
 
@@ -383,7 +385,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_bounded
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::Following(5))),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L825", &sql);
 }
 
@@ -395,7 +397,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_current
         "a_window",
         Window::new().frame(Frame::rows_from(Bound::CurrentRow)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L835", &sql);
 }
 
@@ -407,7 +409,7 @@ async fn arel__select_manager__test_window_definition_takes_a_rows_frame_between
         "a_window",
         Window::new().frame(Frame::rows(Bound::UnboundedPreceding, Bound::CurrentRow)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L852", &sql);
 }
 
@@ -419,7 +421,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_unboun
         "a_window",
         Window::new().frame(Frame::range_from(Bound::UnboundedPreceding)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L862", &sql);
 }
 
@@ -431,7 +433,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_bounde
         "a_window",
         Window::new().frame(Frame::range_from(Bound::Preceding(5))),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L872", &sql);
 }
 
@@ -443,7 +445,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_unboun
         "a_window",
         Window::new().frame(Frame::range_from(Bound::UnboundedFollowing)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L882", &sql);
 }
 
@@ -455,7 +457,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_bounde
         "a_window",
         Window::new().frame(Frame::range_from(Bound::Following(5))),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L892", &sql);
 }
 
@@ -467,7 +469,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_curren
         "a_window",
         Window::new().frame(Frame::range_from(Bound::CurrentRow)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L902", &sql);
 }
 
@@ -479,7 +481,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_betwee
         "a_window",
         Window::new().frame(Frame::range(Bound::UnboundedPreceding, Bound::CurrentRow)),
     );
-    let (_rows, sql) = capture(q.all(cx.db())).await;
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L919", &sql);
 }
 
@@ -487,7 +489,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_betwee
 async fn arel__select_manager__test_group_takes_an_attribute() {
     let cx = Cx::arel().await;
     let q = User::query().group(User::id).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L697", &sql);
 }
@@ -496,14 +498,14 @@ async fn arel__select_manager__test_group_takes_an_attribute() {
 async fn arel__select_manager__test_group_takes_multiple_args() {
     let cx = Cx::arel().await;
     let q = User::query().group((User::id, User::name)).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L713", &sql);
 }
 
 async fn offset_only(cx: &Cx, key: &str) {
     let q = User::query().offset(10).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql(key, &sql);
 }
@@ -531,7 +533,7 @@ async fn arel__select_manager__test_offset_should_remove_an_offset() {
     let cx = Cx::arel().await;
     offset_only(&cx, "L203").await;
     // `mgr.offset = nil`: no OFFSET, no LIMIT.
-    let (rows, sql) = capture(User::query().select(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::query().select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L206", &sql);
 }
@@ -543,7 +545,7 @@ async fn arel__select_manager__test_join_responds_to_join() {
     let q = User::query()
         .join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L542", &sql);
 }
@@ -554,7 +556,7 @@ async fn arel__select_manager__test_join_takes_a_class() {
     let q = User::query()
         .left_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L557", &sql);
 }
@@ -565,7 +567,7 @@ async fn arel__select_manager__test_outer_join_responds_to_join() {
     let q = User::query()
         .left_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L619", &sql);
 }
@@ -578,7 +580,7 @@ async fn arel__select_manager__test_on_takes_two_params() {
             User::id.eq(Users2::col(User::id)) & User::id.eq(Users2::col(User::id)),
         )
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L452", &sql);
 }
@@ -593,7 +595,7 @@ async fn arel__select_manager__test_on_takes_three_params() {
                 & User::name.eq(Users2::col(User::name)),
         )
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L472", &sql);
 }
@@ -604,7 +606,7 @@ async fn arel__select_manager__test_join_takes_the_right_outer_join_class() {
     let q = User::query()
         .right_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L587", &sql);
 }
@@ -613,7 +615,7 @@ async fn arel__select_manager__test_join_takes_the_right_outer_join_class() {
 async fn arel__select_manager__test_where_sql_gives_me_back_the_where_sql() {
     let cx = Cx::arel().await;
     let q = User::filter(User::id.eq(Id::<User>::new(10))).select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L954", &sql);
 }
@@ -624,7 +626,7 @@ async fn arel__select_manager__test_where_sql_joins_wheres_with_and() {
     let q = User::filter(User::id.eq(Id::<User>::new(10)))
         .filter(User::id.eq(Id::<User>::new(11)))
         .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L963", &sql);
 }
@@ -633,7 +635,7 @@ async fn arel__select_manager__test_where_sql_joins_wheres_with_and() {
 async fn arel__select_manager__test_from_chains() {
     let cx = Cx::arel().await;
     let q = User::query().select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L1165", &sql);
 }

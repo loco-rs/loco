@@ -87,13 +87,15 @@ async fn seed(db: &Db) -> Result<()> {
             .set(Item::a, a)
             .set(Item::b, b)
             .set(Item::grp, grp)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
         for name in ["x", "y"] {
             Part::new()
                 .set(Part::item_id, item.id)
                 .set(Part::name, name)
-                .create(db)
+                .create()
+                .on(db)
                 .await?;
         }
     }
@@ -104,29 +106,29 @@ async fn seed(db: &Db) -> Result<()> {
 /// placement and the window; `limit(0)` matches nothing.
 async fn last_and_first_respect_order_and_window(db: &Db) -> Result<()> {
     let nulls_last = Item::query().order((Item::rank.asc().nulls_last(), Item::id));
-    let all = nulls_last.clone().all(db).await?;
-    assert_eq!(nulls_last.last(db).await?.as_ref(), all.last());
+    let all = nulls_last.clone().all().on(db).await?;
+    assert_eq!(nulls_last.last().on(db).await?.as_ref(), all.last());
 
     let nulls_first = Item::query().order((Item::rank.desc().nulls_first(), Item::id.desc()));
-    let all = nulls_first.clone().all(db).await?;
-    assert_eq!(nulls_first.last(db).await?.as_ref(), all.last());
+    let all = nulls_first.clone().all().on(db).await?;
+    assert_eq!(nulls_first.last().on(db).await?.as_ref(), all.last());
 
     let limited = Item::query().order(Item::id).limit(2);
-    let all = limited.clone().all(db).await?;
+    let all = limited.clone().all().on(db).await?;
     assert_eq!(all.len(), 2);
-    assert_eq!(limited.last(db).await?.as_ref(), all.last());
+    assert_eq!(limited.last().on(db).await?.as_ref(), all.last());
 
     let window = Item::query().order(Item::id.desc()).offset(1).limit(3);
-    let all = window.clone().all(db).await?;
-    assert_eq!(window.clone().last(db).await?.as_ref(), all.last());
-    assert_eq!(window.first(db).await?.as_ref(), all.first());
+    let all = window.clone().all().on(db).await?;
+    assert_eq!(window.clone().last().on(db).await?.as_ref(), all.last());
+    assert_eq!(window.first().on(db).await?.as_ref(), all.first());
 
     let skipped = Item::query().order(Item::id).offset(3);
-    let all = skipped.clone().all(db).await?;
-    assert_eq!(skipped.last(db).await?.as_ref(), all.last());
+    let all = skipped.clone().all().on(db).await?;
+    assert_eq!(skipped.last().on(db).await?.as_ref(), all.last());
 
-    assert_eq!(Item::query().limit(0).first(db).await?, None);
-    assert_eq!(Item::query().limit(0).last(db).await?, None);
+    assert_eq!(Item::query().limit(0).first().on(db).await?, None);
+    assert_eq!(Item::query().limit(0).last().on(db).await?, None);
     Ok(())
 }
 
@@ -139,41 +141,41 @@ fn length<T>(rows: &[T]) -> i64 {
 async fn count_matches_the_rows(db: &Db) -> Result<()> {
     let limited = Item::query().order(Item::id).limit(2);
     assert_eq!(
-        limited.clone().count(db).await?,
-        length(&limited.all(db).await?)
+        limited.clone().count().on(db).await?,
+        length(&limited.all().on(db).await?)
     );
 
     let skipped = Item::query().order(Item::id).offset(4);
     assert_eq!(
-        skipped.clone().count(db).await?,
-        length(&skipped.all(db).await?)
+        skipped.clone().count().on(db).await?,
+        length(&skipped.all().on(db).await?)
     );
-    assert_eq!(Item::query().limit(0).count(db).await?, 0);
+    assert_eq!(Item::query().limit(0).count().on(db).await?, 0);
 
     let distinct = Item::query().joins(Item::parts).distinct();
-    let rows = distinct.clone().all(db).await?;
-    let joined = Item::query().joins(Item::parts).all(db).await?;
+    let rows = distinct.clone().all().on(db).await?;
+    let joined = Item::query().joins(Item::parts).all().on(db).await?;
     assert!(rows.len() < joined.len());
-    assert_eq!(distinct.clone().count(db).await?, length(&rows));
-    let page = distinct.order(Item::id).paginate(1, 2, db).await?;
+    assert_eq!(distinct.clone().count().on(db).await?, length(&rows));
+    let page = distinct.order(Item::id).paginate(1, 2).on(db).await?;
     assert_eq!(page.total_items, length(&rows) as u64);
     assert_eq!(page.items.len(), 2);
 
     let groups = Item::query().select(Item::grp).distinct();
     assert_eq!(
-        groups.clone().count(db).await?,
-        length(&groups.all(db).await?)
+        groups.clone().count().on(db).await?,
+        length(&groups.all().on(db).await?)
     );
 
     let grouped = Item::query().group(Item::grp).select((Item::grp, count()));
-    let rows: Vec<(i32, i64)> = grouped.clone().all(db).await?;
+    let rows: Vec<(i32, i64)> = grouped.clone().all().on(db).await?;
     assert!(rows.len() < 5);
-    assert_eq!(grouped.count(db).await?, length(&rows));
+    assert_eq!(grouped.count().on(db).await?, length(&rows));
     Ok(())
 }
 
 async fn labelled(label: &str, db: &impl Executor) -> Result<i64> {
-    Item::filter(Item::label.eq(label)).count(db).await
+    Item::filter(Item::label.eq(label)).count().on(db).await
 }
 
 async fn add<E: Primary>(label: &str, db: &E) -> Result<Item> {
@@ -181,7 +183,8 @@ async fn add<E: Primary>(label: &str, db: &E) -> Result<Item> {
         .set(Item::label, label)
         .set(Item::a, 0)
         .set(Item::grp, 9)
-        .create(db)
+        .create()
+        .on(db)
         .await
 }
 
@@ -206,7 +209,10 @@ async fn savepoint_rollback_survives_cancellation(db: &Db) -> Result<()> {
     savepoint.commit().await?;
     tx.commit().await?;
     assert_eq!(labelled("kept", db).await?, 1);
-    Item::filter(Item::label.eq("kept")).delete_all(db).await?;
+    Item::filter(Item::label.eq("kept"))
+        .delete_all()
+        .on(db)
+        .await?;
     Ok(())
 }
 
@@ -283,7 +289,10 @@ async fn after_commit_follows_the_savepoint(db: &Db) -> Result<()> {
 /// replica is a pool of its own.
 async fn replica_is_read_only(db: &Db) -> Result<()> {
     let replica = db.replica();
-    assert_eq!(Item::count(&replica).await?, Item::count(db).await?);
+    assert_eq!(
+        Item::count().on(&replica).await?,
+        Item::count().on(db).await?
+    );
     // `raw::execute(..).run(&replica)` and `create(&replica)` do not compile:
     // tests/ui/g1_replica_raw_execute, g1_replica_create.
     Ok(())
@@ -296,9 +305,10 @@ async fn arithmetic_joins_nullability(db: &Db) -> Result<()> {
     let sums: Vec<Option<i32>> = Item::query()
         .order(Item::id)
         .select(Item::a + Item::b)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
-    let rows = Item::query().order(Item::id).all(db).await?;
+    let rows = Item::query().order(Item::id).all().on(db).await?;
     let expected: Vec<Option<i32>> = rows.iter().map(|r| r.b.map(|b| r.a + b)).collect();
     assert_eq!(sums, expected);
     assert!(sums.contains(&None));
@@ -306,7 +316,8 @@ async fn arithmetic_joins_nullability(db: &Db) -> Result<()> {
     let plain: Vec<i32> = Item::query()
         .order(Item::id)
         .select(Item::a + 1)
-        .all(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(plain, rows.iter().map(|r| r.a + 1).collect::<Vec<_>>());
     Ok(())
@@ -315,10 +326,14 @@ async fn arithmetic_joins_nullability(db: &Db) -> Result<()> {
 /// G1-N1: a bulk write with no filter is refused until `.all_rows()` says it is
 /// meant.
 async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
-    let before = Part::count(db).await?;
+    let before = Part::count().on(db).await?;
     let nothing: Option<Cond<Part>> = None;
 
-    let deleted = Part::query().filter(nothing.clone()).delete_all(db).await;
+    let deleted = Part::query()
+        .filter(nothing.clone())
+        .delete_all()
+        .on(db)
+        .await;
     assert!(matches!(
         deleted,
         Err(Error::UnfilteredWrite {
@@ -329,7 +344,8 @@ async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
         .filter(nothing)
         .change()
         .set(Part::name, "z")
-        .update_all(db)
+        .update_all()
+        .on(db)
         .await;
     assert!(matches!(
         updated,
@@ -338,22 +354,23 @@ async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
         })
     ));
     assert!(matches!(
-        Part::query().delete_all(db).await,
+        Part::query().delete_all().on(db).await,
         Err(Error::UnfilteredWrite { .. })
     ));
-    assert_eq!(Part::count(db).await?, before);
-    assert_eq!(Part::filter(Part::name.eq("z")).count(db).await?, 0);
+    assert_eq!(Part::count().on(db).await?, before);
+    assert_eq!(Part::filter(Part::name.eq("z")).count().on(db).await?, 0);
 
     let written = Part::query()
         .all_rows()
         .change()
         .set(Part::name, "z")
-        .update_all(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(i64::try_from(written).unwrap(), before);
-    let removed = Part::query().all_rows().delete_all(db).await?;
+    let removed = Part::query().all_rows().delete_all().on(db).await?;
     assert_eq!(i64::try_from(removed).unwrap(), before);
-    assert_eq!(Part::count(db).await?, 0);
+    assert_eq!(Part::count().on(db).await?, 0);
     Ok(())
 }
 
@@ -391,7 +408,7 @@ async fn transactions_compose(db: &Db) -> Result<()> {
     assert_eq!(labelled("composed-inner", db).await?, 0);
     assert_eq!(labelled("composed-kept", db).await?, 1);
 
-    Item::filter(Item::grp.eq(9)).delete_all(db).await?;
+    Item::filter(Item::grp.eq(9)).delete_all().on(db).await?;
     Ok(())
 }
 
@@ -404,9 +421,10 @@ async fn loaded_rows_have_a_name(db: &Db) -> Result<()> {
     let items: Vec<item::With<(item::parts,)>> = Item::query()
         .order(Item::id)
         .includes(Item::parts.order(Part::id))
-        .all(db)
+        .all()
+        .on(db)
         .await?;
-    let parts = Part::query().order(Part::id).all(db).await?;
+    let parts = Part::query().order(Part::id).all().on(db).await?;
     for item in &items {
         let expected: Vec<&str> = parts
             .iter()
@@ -420,24 +438,28 @@ async fn loaded_rows_have_a_name(db: &Db) -> Result<()> {
 
 /// DX-N1: "find or 404" without building the error by hand.
 async fn required_names_the_model(db: &Db) -> Result<()> {
-    let first = Item::query().order(Item::id).first(db).await?.unwrap();
+    let first = Item::query().order(Item::id).first().on(db).await?.unwrap();
     let found = Item::filter(Item::grp.ge(0))
-        .find_by(Item::label.eq(first.label.as_str()), db)
+        .find_by(Item::label.eq(first.label.as_str()))
+        .on(db)
         .await
         .required()?;
     assert_eq!(found, first);
-    let again = Item::find_by(Item::label.eq(first.label.as_str()), db)
+    let again = Item::find_by(Item::label.eq(first.label.as_str()))
+        .on(db)
         .await
         .required()?;
     assert_eq!(again, first);
 
     let missing = Item::query()
         .includes(Item::parts)
-        .find_by(Item::label.eq("no such label"), db)
+        .find_by(Item::label.eq("no such label"))
+        .on(db)
         .await
         .required();
     assert!(matches!(missing, Err(Error::NotFound { model, .. }) if model == Item::NAME));
-    let missing = Item::find_by(Item::label.eq("no such label"), db)
+    let missing = Item::find_by(Item::label.eq("no such label"))
+        .on(db)
         .await
         .required();
     assert!(matches!(missing, Err(Error::NotFound { model, .. }) if model == Item::NAME));
@@ -456,14 +478,18 @@ fn regroup(changes: ItemChangeset<ManyRows>) -> ItemChangeset<ManyRows> {
 async fn changesets_have_a_name(db: &Db) -> Result<()> {
     assert_eq!(Order::TABLE, "g1_orders");
     let by_label: Sort<Item, _> = Item::label.desc();
-    let first = Item::query().order(by_label).first(db).await?.unwrap();
+    let first = Item::query().order(by_label).first().on(db).await?.unwrap();
     let changes: <Item as Model>::Changes<OneRow> = first.clone().change();
-    let renamed = relabel(changes, "renamed").update(db).await?;
+    let renamed = relabel(changes, "renamed").update().on(db).await?;
     assert_eq!(renamed.label, "renamed");
-    let restored = relabel(renamed.change(), &first.label).update(db).await?;
+    let restored = relabel(renamed.change(), &first.label)
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(restored, first);
     let matched = regroup(Item::filter(Item::label.eq("no such label")).change())
-        .update_all(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(matched, 0);
     Ok(())
@@ -472,38 +498,43 @@ async fn changesets_have_a_name(db: &Db) -> Result<()> {
 /// G1-coherence 6, 7, 10: one raw verb each for rows and for row counts, the model
 /// has the query's terminals, and validation errors are keyed by column constants.
 async fn one_spelling_each(db: &Db) -> Result<()> {
-    let total = Item::count(db).await?;
-    let counted: (i64,) = raw::query("SELECT COUNT(*) FROM g1_items").one(db).await?;
+    let total = Item::count().on(db).await?;
+    let counted: (i64,) = raw::query("SELECT COUNT(*) FROM g1_items")
+        .one()
+        .on(db)
+        .await?;
     assert_eq!(counted.0, total);
     let text = match db.dialect() {
         Dialect::Postgres => "SELECT * FROM g1_items WHERE grp >= $1 ORDER BY id",
         _ => "SELECT * FROM g1_items WHERE grp >= ? ORDER BY id",
     };
-    let rows = raw::query::<Item>(text).bind(0_i32).all(db).await?;
-    assert_eq!(rows, Item::query().order(Item::id).all(db).await?);
+    let rows = raw::query::<Item>(text).bind(0_i32).all().on(db).await?;
+    assert_eq!(rows, Item::query().order(Item::id).all().on(db).await?);
     let labels: Vec<(String, Option<i32>)> =
         raw::query("SELECT label, b FROM g1_items ORDER BY id")
-            .all(&db.replica())
+            .all()
+            .on(&db.replica())
             .await?;
     assert_eq!(labels.len(), rows.len());
     assert_eq!(
         raw::execute("DELETE FROM g1_items WHERE label = 'no such label'")
-            .run(db)
+            .run()
+            .on(db)
             .await?,
         0
     );
 
-    assert_eq!(Item::first(db).await?, rows.first().cloned());
-    assert_eq!(Item::last(db).await?, rows.last().cloned());
-    assert_eq!(Item::exists(db).await?, total > 0);
-    let ids = Item::ids(db).await?;
+    assert_eq!(Item::first().on(db).await?, rows.first().cloned());
+    assert_eq!(Item::last().on(db).await?, rows.last().cloned());
+    assert_eq!(Item::exists().on(db).await?, total > 0);
+    let ids = Item::ids().on(db).await?;
     assert_eq!(ids.len(), rows.len());
-    let some = Item::find_many(ids.iter().copied().take(2), db).await?;
+    let some = Item::find_many(ids.iter().copied().take(2)).on(db).await?;
     assert_eq!(some.len(), rows.len().min(2));
-    let page = Item::paginate(1, 2, db).await?;
+    let page = Item::paginate(1, 2).on(db).await?;
     assert_eq!(page.items.len(), rows.len().min(2));
     // Page 0 is page 1 (kaminari): never an error.
-    assert_eq!(Item::paginate(0, 2, db).await?.page, 1);
+    assert_eq!(Item::paginate(0, 2).on(db).await?.page, 1);
 
     let mut errors = loco_orm::error::ValidationErrors::new();
     errors.add(Item::label, "is taken");
@@ -516,7 +547,7 @@ async fn one_spelling_each(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     seed(db).await?;
     last_and_first_respect_order_and_window(db).await?;
@@ -549,8 +580,8 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE g1_parts").run(&db).await?;
-    raw::execute("DROP TABLE g1_items").run(&db).await?;
+    raw::execute("DROP TABLE g1_parts").run().on(&db).await?;
+    raw::execute("DROP TABLE g1_items").run().on(&db).await?;
     Ok(())
 }
 
@@ -561,10 +592,10 @@ async fn replica_url_is_a_separate_pool() -> Result<()> {
     let options = ConnectOptions::new("sqlite::memory:").replica_url("sqlite::memory:");
     let db = Db::connect_with(options).await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     add("primary-only", &db).await?;
-    assert_eq!(Item::count(&db).await?, 1);
-    assert!(Item::count(&db.replica()).await.is_err());
+    assert_eq!(Item::count().on(&db).await?, 1);
+    assert!(Item::count().on(&db.replica()).await.is_err());
     Ok(())
 }

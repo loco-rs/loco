@@ -147,16 +147,18 @@ async fn guide_keyless_page(db: &Db) -> Result<()> {
         Edge::new()
             .set(Edge::source_id, source)
             .set(Edge::sink_id, sink)
-            .create(db)
+            .create()
+            .on(db)
             .await?;
     }
-    let first = Edge::query().first_in_order(Edge::source_id, db).await?;
+    let first = Edge::query().first_in_order(Edge::source_id).on(db).await?;
     assert_eq!(first.map(|e| (e.source_id, e.sink_id)), Some((1, 2)));
-    let last = Edge::query().last_in_order(Edge::source_id, db).await?;
+    let last = Edge::query().last_in_order(Edge::source_id).on(db).await?;
     assert_eq!(last.map(|e| (e.source_id, e.sink_id)), Some((3, 1)));
     // A filter before the order still applies; the order is added to the query's own.
     let filtered = Edge::filter(Edge::source_id.gt(1))
-        .first_in_order(Edge::sink_id.desc(), db)
+        .first_in_order(Edge::sink_id.desc())
+        .on(db)
         .await?;
     assert_eq!(filtered.map(|e| (e.source_id, e.sink_id)), Some((2, 3)));
     Ok(())
@@ -164,16 +166,18 @@ async fn guide_keyless_page(db: &Db) -> Result<()> {
 
 /// A through over a `belongs_to` source writes: `owner.tags << tag`.
 async fn guide_through_page(db: &Db) -> Result<()> {
-    let owner = Owner::new().set(Owner::name, "o").create(db).await?;
-    let red = Tag::new().set(Tag::label, "red").create(db).await?;
-    owner.assoc(Owner::tags).push(&red, db).await?;
+    let owner = Owner::new().set(Owner::name, "o").create().on(db).await?;
+    let red = Tag::new().set(Tag::label, "red").create().on(db).await?;
+    owner.assoc(Owner::tags).push(&red).on(db).await?;
     let blue = owner
         .assoc(Owner::tags)
-        .create(Tag::new().set(Tag::label, "blue"), db)
+        .create(Tag::new().set(Tag::label, "blue"))
+        .on(db)
         .await?;
     let mut labels: Vec<String> = Owner::query()
         .includes(Owner::tags)
-        .sole(db)
+        .sole()
+        .on(db)
         .await?
         .tags()
         .iter()
@@ -181,8 +185,8 @@ async fn guide_through_page(db: &Db) -> Result<()> {
         .collect();
     labels.sort();
     assert_eq!(labels, ["blue", "red"]);
-    owner.assoc(Owner::tags).delete(&blue, db).await?;
-    assert_eq!(Link::query().count(db).await?, 1);
+    owner.assoc(Owner::tags).delete(&blue).on(db).await?;
+    assert_eq!(Link::query().count().on(db).await?, 1);
     Ok(())
 }
 
@@ -194,74 +198,89 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
             .set(Book::name, name)
             .set(Book::hits, hits)
     };
-    row("a", "first", 1).create(db).await?;
+    row("a", "first", 1).create().on(db).await?;
     // `update_only:`: only `name` follows the proposed row.
     Book::upsert(row("a", "second", 10))
         .on_conflict(Book::isbn)
         .update(Book::name)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
-    let book = Book::filter(Book::isbn.eq("a")).sole(db).await?;
+    let book = Book::filter(Book::isbn.eq("a")).sole().on(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("second", 1));
     // `on_duplicate:`: `hits` accumulates, `name` is not touched.
     Book::upsert(row("a", "third", 10))
         .on_conflict(Book::isbn)
         .set(Book::hits, Book::hits + loco_orm::excluded(Book::hits))
-        .run(db)
+        .run()
+        .on(db)
         .await?;
-    let book = Book::filter(Book::isbn.eq("a")).sole(db).await?;
+    let book = Book::filter(Book::isbn.eq("a")).sole().on(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("second", 11));
     // `update` may be called again and adds columns.
     Book::upsert(row("a", "fourth", 20))
         .on_conflict(Book::isbn)
         .update(Book::name)
         .update(Book::hits)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
-    let book = Book::filter(Book::isbn.eq("a")).sole(db).await?;
+    let book = Book::filter(Book::isbn.eq("a")).sole().on(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("fourth", 20));
     // The target must be the key or a unique index: `name` is neither. Nothing is sent.
     let loose = Book::upsert(row("b", "x", 1))
         .on_conflict(Book::name)
         .update(Book::hits)
-        .run(db)
+        .run()
+        .on(db)
         .await;
     assert!(
         matches!(&loose, Err(Error::Configuration(m)) if m == "No unique index found for name"),
         "{loose:?}"
     );
-    assert_eq!(Book::query().count(db).await?, 1);
+    assert_eq!(Book::query().count().on(db).await?, 1);
     // The primary key is a target too, and so is a unique constraint (`isbn`).
     Book::upsert(row("c", "key", 1))
         .on_conflict(Book::id)
         .update(Book::name)
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     Book::upsert(row("a", "fifth", 1))
         .on_conflict(Book::isbn)
         .ignore()
-        .run(db)
+        .run()
+        .on(db)
         .await?;
     Ok(())
 }
 
 /// The foreign key `shop_ref` is the column `shop_id`: the children are found by it.
 async fn guide_foreign_key_page(db: &Db) -> Result<()> {
-    let shop = Shop::new().set(Shop::name, "s").create(db).await?;
+    let shop = Shop::new().set(Shop::name, "s").create().on(db).await?;
     Item::new()
         .set(Item::shop_ref, shop.id)
         .set(Item::name, "i")
-        .create(db)
+        .create()
+        .on(db)
         .await?;
-    let found = Shop::query().includes(Shop::items).sole(db).await?;
+    let found = Shop::query().includes(Shop::items).sole().on(db).await?;
     assert_eq!(found.items().len(), 1);
-    assert_eq!(Shop::query().includes(Shop::items).all(db).await?.len(), 1);
+    assert_eq!(
+        Shop::query()
+            .includes(Shop::items)
+            .all()
+            .on(db)
+            .await?
+            .len(),
+        1
+    );
     Ok(())
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_sa_page(db).await
 }
@@ -299,7 +318,8 @@ async fn postgres() -> Result<()> {
         "sa_edges",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

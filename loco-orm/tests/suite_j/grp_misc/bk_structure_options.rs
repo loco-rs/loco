@@ -17,7 +17,7 @@ async fn seed(url: &str) {
         "CREATE TABLE skip_me (id integer PRIMARY KEY)",
         "CREATE TABLE skip_too (id integer PRIMARY KEY)",
     ] {
-        raw::execute(ddl).run(&db).await.unwrap();
+        raw::execute(ddl).run().on(&db).await.unwrap();
     }
     db.close().await;
 }
@@ -102,7 +102,11 @@ async fn postgres_dump_options_and_failures() {
     // Dropping while another session is connected is refused (55006), as in Rails; it
     // works once that session is closed.
     let keep = Db::connect(&url).await.unwrap();
-    raw::query::<(i64,)>("SELECT 1").one(&keep).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1")
+        .one()
+        .on(&keep)
+        .await
+        .unwrap();
     assert!(Db::drop_database(&url).await.is_err());
     keep.close().await;
     assert!(Db::drop_database(&url).await.unwrap());
@@ -149,7 +153,7 @@ async fn postgres_dump_schemas_from_a_search_path() {
         "CREATE TABLE bar.in_bar (id integer)",
         "CREATE TABLE public.in_public (id integer)",
     ] {
-        raw::execute(ddl).run(&db).await.unwrap();
+        raw::execute(ddl).run().on(&db).await.unwrap();
     }
     db.close().await;
     let file = scratch::path(format!("bk_schemas_{}.sql", std::process::id()));
