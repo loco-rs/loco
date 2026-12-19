@@ -1497,7 +1497,7 @@ async fn m37(db: &Db) -> Value {
 }
 
 /// Run `n` tasks released together by a barrier; `f(task, barrier)` is each task's body.
-async fn race<T, F, Fut>(n: usize, f: F) -> Vec<T>
+async fn race<T, F, Fut>(db: &Db, n: usize, f: F) -> Vec<T>
 where
     T: Send + 'static,
     F: Fn(usize, std::sync::Arc<tokio::sync::Barrier>) -> Fut,
@@ -1505,7 +1505,11 @@ where
 {
     let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(n));
     let handles: Vec<_> = (0..n)
-        .map(|k| tokio::spawn(f(k, barrier.clone())))
+        .map(|k| {
+            // A scope does not cross `tokio::spawn`: each task enters the database's own.
+            let (db, fut) = (db.clone(), f(k, barrier.clone()));
+            tokio::spawn(async move { db.scope_with(move || fut).await })
+        })
         .collect();
     let mut out = Vec::new();
     for h in handles {
@@ -1517,7 +1521,7 @@ where
 /// M38 concurrent_send.
 async fn m38(db: &Db) -> Value {
     let conv = uuid(&a(210));
-    let sent = race(32, |k, barrier| {
+    let sent = race(db, 32, |k, barrier| {
         let db = db.clone();
         async move {
             barrier.wait().await;
@@ -1561,7 +1565,7 @@ async fn m38(db: &Db) -> Value {
 /// M39 dm_race.
 async fn m39(db: &Db) -> Value {
     let (alice, erin) = (uuid(&a(101)), uuid(&a(105)));
-    let res = race(8, |t, barrier| {
+    let res = race(db, 8, |t, barrier| {
         let db = db.clone();
         async move {
             barrier.wait().await;
@@ -1602,7 +1606,7 @@ async fn react(db: &Db, msg: Uuid, user: Uuid, emoji: &str) {
 /// M40 reaction_race.
 async fn m40(db: &Db) -> Value {
     let (seq4, tiny_c, popular) = (tiny_msg(db, 4).await.id, uuid(&a(3)), uuid(&a(321)));
-    race(16, |k, barrier| {
+    race(db, 16, |k, barrier| {
         let db = db.clone();
         async move {
             barrier.wait().await;
@@ -1624,7 +1628,7 @@ async fn m40(db: &Db) -> Value {
 /// M41 mark_read_race.
 async fn m41(db: &Db) -> Value {
     let (conv, alice) = (uuid(&a(202)), uuid(&a(101)));
-    race(8, |t, barrier| {
+    race(db, 8, |t, barrier| {
         let db = db.clone();
         async move {
             barrier.wait().await;
@@ -1661,7 +1665,7 @@ async fn m42(_db: &Db) -> Value {
     )
     .await
     .unwrap();
-    let res = race(8, |_, barrier| {
+    let res = race(_db, 8, |_, barrier| {
         let db = small.clone();
         async move {
             barrier.wait().await;
