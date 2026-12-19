@@ -81,12 +81,12 @@ use crate::{dtos::reports::ReportDto, models::reports::Report};
 
 pub async fn list(Extension(multi_db): Extension<MultiDb>) -> Result<Response> {
     let third_db = multi_db.get("third_db")?;
-    let reports = Report::query().all(third_db).await?;
+    let reports = Report::query().all().on(third_db).await?;
     format::json(reports.into_iter().map(ReportDto::from).collect::<Vec<_>>())
 }
 ```
 
-Every loco-orm query and write takes the connection as its last argument, so the same model runs against whichever `&Db` you hand it.
+A query or write names no database by default (see [how a query finds its database](/docs/explanation/finding-the-database)); `.on(..)` before the `.await` runs it on whichever `&Db` you hand it, so the same model works against any of your connections.
 
 `multi_db.get(name)` returns an error if that key isn't configured — no silent `None`/panic.
 

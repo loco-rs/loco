@@ -24,15 +24,17 @@ For tenant-owned data, enable the `multi-tenancy` feature, declare `TenantModel`
 ## 2. Build a simple filter
 
 ```rust
-let user = User::find_by(User::email.eq("user1@example.com"), &db).await?;
+let user = User::find_by(User::email.eq("user1@example.com")).on(&db).await?;
 ```
+
+The samples on this page run outside a request, so they name the database with `.on(&db)`. In a handler, a worker or a task, leave `.on(..)` out: the statement runs on the database in scope (see [how a query finds its database](/docs/explanation/finding-the-database)).
 
 `find_by` returns `Option<User>`: not finding a row is an ordinary outcome. Add `.required()` to turn `None` into a not-found error (a 404 in a handler). This is the pattern the starter app's `users` model uses for all of its lookups, e.g. `User::find_by_email` in `src/models/users.rs`:
 
 ```rust
 impl User {
     pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::email.eq(email), db).await
+        Self::find_by(Self::email.eq(email)).on(db).await
     }
 }
 ```
@@ -45,7 +47,8 @@ Conditions combine with Rust's own operators — `&` (AND), `|` (OR), `!` (NOT) 
 let published = Post::filter(Post::title.contains("loco") | Post::title.contains("Loco"))
     .filter(Post::views.gt(10))
     .filter(Post::published_at.is_not_null())
-    .all(&db)
+    .all()
+    .on(&db)
     .await?;
 ```
 
@@ -56,7 +59,8 @@ Available operators (see the [reference](/docs/reference/query-pagination#operat
 ```rust
 let pattern = format!("%{}%", orm::sanitize_like(term, '!'));
 let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape('!')))
-    .all(&db)
+    .all()
+    .on(&db)
     .await?;
 ```
 
@@ -66,7 +70,8 @@ let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape
 let posts = Post::query()
     .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
     .filter(params.min_views.map(|v| Post::views.ge(v)))
-    .all(&db)
+    .all()
+    .on(&db)
     .await?;
 ```
 
@@ -83,7 +88,7 @@ let cond = Post::created_at.ge(from) & Post::created_at.lt(to);
 // from <= created_at <= to (BETWEEN, inclusive on both ends)
 let cond = Post::created_at.between(from, to);
 
-let posts = Post::filter(cond).all(&db).await?;
+let posts = Post::filter(cond).all().on(&db).await?;
 ```
 
 <div class="infobox">
@@ -98,7 +103,8 @@ Pick the bounds explicitly: <code>between</code> is inclusive at both ends, so f
 let recent = Post::filter(cond)
     .order(Post::created_at.desc())
     .order(Post::id.desc())
-    .all(&db)
+    .all()
+    .on(&db)
     .await?;
 ```
 
@@ -118,7 +124,7 @@ let order = match direction {
     SortDirection::Asc => Post::created_at.asc(),
     SortDirection::Desc => Post::created_at.desc(),
 };
-let posts = Post::query().order(order).all(&db).await?;
+let posts = Post::query().order(order).all().on(&db).await?;
 ```
 
 ## 6. Name a query with a scope

@@ -130,14 +130,14 @@ pub struct Tag { /* .. */ }
 Then link, read and unlink through the post:
 
 ```rust
-post.assoc(Post::tags).push(&tag, &ctx.db).await?;      // one join row
-let tags = post.related(Post::tags).order(Tag::name).all(&ctx.db).await?;
+post.assoc(Post::tags).push(&tag).await?;      // one join row
+let tags = post.related(Post::tags).order(Tag::name).all().await?;
 let tagged = Post::query()
     .joins(Post::tags)
     .filter(Tag::name.eq("rust"))
-    .all(&ctx.db)
+    .all()
     .await?;
-post.assoc(Post::tags).delete(&tag, &ctx.db).await?;    // removes the join row only
+post.assoc(Post::tags).delete(&tag).await?;    // removes the join row only
 ```
 
 Destroying a post or a tag deletes its own join rows. `has_many .. through`, preloading and counter caches are in [Relate models](/docs/how-to/model-associations); the loco-orm guide (`loco-orm/docs/guide/associations-loading.md`) covers the rest.
@@ -235,7 +235,7 @@ let boot = boot_test::<App>().await?;
 let post = Post::new()
     .set(Post::user_id, Id::new(1))
     .set(Post::title, "hello")
-    .create(&boot.app_context.db)
+    .create().on(&boot.app_context.db)
     .await?;
 
 assert_eq!(post.title, "hello");
