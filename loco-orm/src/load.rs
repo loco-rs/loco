@@ -6682,6 +6682,19 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     load_by_keys_scoped::<M, E>(keys, |q| q, db).await
 }
 
+/// A polymorphic key's row: moved out when each key was asked for once (the flag), else cloned.
+#[doc(hidden)]
+pub fn morph_take<K: Hash + Eq, M: Clone>(
+    (once, rows): &mut (bool, crate::error::fx::FxHashMap<K, M>),
+    key: &K,
+) -> Option<M> {
+    if *once {
+        rows.remove(key)
+    } else {
+        rows.get(key).cloned()
+    }
+}
+
 /// [`load_by_keys`] through a `#[polymorphic(.., scope = f)]` scope on the target query.
 #[doc(hidden)]
 pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(

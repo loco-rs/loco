@@ -478,6 +478,7 @@ impl<'a> Generator<'a> {
         let maps: Vec<Ident> = (0..morph.targets.len())
             .map(|i| format_ident!("__rows_{}", i))
             .collect();
+        let counts: Vec<Ident> = key_lists.iter().map(|l| format_ident!("{l}_n")).collect();
         let declare: Vec<Tokens> = morph
             .targets
             .iter()
@@ -552,14 +553,16 @@ impl<'a> Generator<'a> {
                 }
             })
             .collect();
+        // A row each key reaches once moves out of its map; shared rows are cloned.
+        let fetch_all = quote! {
+            #(let #counts = #key_lists.len();)* #(#fetch)* #(let mut #maps = (#maps.len() == #counts, #maps);)*
+        };
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
             let variant = &target.variant;
             let ty = &target.ty;
             quote! {
-                #key_enum::#variant(__id) => match #map.get(__id) {
-                    ::core::option::Option::Some(__row) => {
-                        #record_enum::#variant(::core::clone::Clone::clone(__row))
-                    }
+                #key_enum::#variant(__id) => match #p::morph_take(&mut #map, __id) {
+                    ::core::option::Option::Some(__row) => #record_enum::#variant(__row),
                     ::core::option::Option::None => {
                         return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
                     }
@@ -602,9 +605,7 @@ impl<'a> Generator<'a> {
             .map(|(target, map)| {
                 let variant = &target.variant;
                 quote! {
-                    #key_enum::#variant(__id) => #map
-                        .get(__id)
-                        .map(|__row| #record_enum::#variant(::core::clone::Clone::clone(__row)))
+                    #key_enum::#variant(__id) => #p::morph_take(&mut #map, __id).map(#record_enum::#variant)
                 }
             })
             .collect::<Vec<_>>();
@@ -785,7 +786,7 @@ impl<'a> Generator<'a> {
                                 #(#collect,)*
                             }
                         }
-                        #(#fetch)*
+                        #fetch_all
                         let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
                         for __parent in __parents {
                             __out.push(match &__parent.#ident {
@@ -1214,7 +1215,7 @@ impl<'a> Generator<'a> {
                         for __parent in __parents {
                             #collect_parent
                         }
-                        #(#fetch)*
+                        #fetch_all
                         let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
                         for __parent in __parents {
                             __out.push(#attach_parent);

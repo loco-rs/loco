@@ -2134,11 +2134,7 @@ fn finish_item(cur: &mut String, quoted: &mut bool) -> Option<String> {
         Some(text)
     } else {
         let t = text.trim().to_owned();
-        if t.eq_ignore_ascii_case("null") {
-            None
-        } else {
-            Some(t)
-        }
+        (!t.eq_ignore_ascii_case("null")).then_some(t)
     }
 }
 
