@@ -346,6 +346,7 @@ struct Inner<C: SlotConn> {
     rng: AtomicU64,
     /// Bits the driver keeps about what the pool's connections have been asked to do
     /// ([`SlotPool::marks`]). They belong to this pool, never to the process.
+    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
     marks: std::sync::atomic::AtomicU8,
 }
 
@@ -748,6 +749,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Driver bits shared by every lease of this pool (SQLite: connection-local state was seen).
+    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
     pub(crate) fn marks(&self) -> &std::sync::atomic::AtomicU8 {
         &self.inner.marks
     }
@@ -2096,6 +2098,7 @@ pub(crate) struct Lease<C: SlotConn> {
 
 impl<C: SlotConn> Lease<C> {
     /// The driver bits of the pool this lease came from ([`SlotPool::marks`]).
+    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
     pub(crate) fn marks(&self) -> &std::sync::atomic::AtomicU8 {
         self.pool.marks()
     }
