@@ -60,6 +60,16 @@ pub(crate) fn func_expr<S, T, N>(func: Func, args: Vec<Node>) -> Expr<S, T, N> {
     Expr::from_node(Node::Func(func, args))
 }
 
+/// `func(a, b)`.
+fn func_pair<S, T, N>(func: Func, a: Node, b: Node) -> Expr<S, T, N> {
+    func_expr(func, vec![a, b])
+}
+
+/// `func(a, ?)`.
+fn func_bound<S, T, N>(func: Func, a: Node, bind: Bind) -> Expr<S, T, N> {
+    func_pair(func, a, Node::Bind(bind))
+}
+
 impl<S, T, N> Expr<S, T, N> {
     #[must_use]
     pub(crate) fn from_node(node: Node) -> Self {
@@ -1105,14 +1115,61 @@ fn text_array_cast(node: Node, text_array: bool) -> Node {
     }
 }
 
+/// `left op right` as a condition.
+fn binary_cond<S>(left: Node, op: BinOp, right: Fragment) -> Cond<S> {
+    Cond::from_node(left.binary(op, right.0))
+}
+
+/// `left op right` as an expression.
+fn binary_expr<S, T, N>(left: Node, op: BinOp, right: Fragment) -> Expr<S, T, N> {
+    Expr::from_node(left.binary(op, right.0))
+}
+
+/// `x IN list`, or `x NOT IN list` when `negated`; a one-value list is `x = v` / `x <> v` (Rails'
+/// `ArrayHandler`).
+fn one_or_within(x: Node, mut list: Vec<Node>, negated: bool) -> Node {
+    if list.len() == 1 {
+        let op = if negated { BinOp::Ne } else { BinOp::Eq };
+        return x.binary(op, list.remove(0));
+    }
+    Node::within(x, list, negated)
+}
+
+/// `x IN (values)` (or `NOT IN`), always the list form, even for one value.
+fn within_values<X: IntoExpr, L>(x: X, values: L, negated: bool) -> Cond<X::Scope>
+where
+    L: IntoIterator,
+    L::Item: Value<X, X::Type>,
+{
+    let list = bind_list::<X, X::Type, _>(values);
+    Cond::from_node(Node::within(x.into_node(), list, negated))
+}
+
+fn sort_by<X: IntoExpr>(x: X, desc: bool) -> Sort<X::Scope, (X::Type, X::Null)> {
+    Sort {
+        ast: OrderAst {
+            expr: x.into_node(),
+            desc,
+            nulls: None,
+            bare: false,
+        },
+        _marker: PhantomData,
+    }
+}
+
+fn distinct_from<X: IntoExpr, V: NullSafe<X, W>, W>(x: X, v: V, negated: bool) -> Cond<V::Out> {
+    Cond::from_node(Node::Distinct {
+        left: Box::new(x.into_node()),
+        right: Box::new(v.null_safe_node().0),
+        negated,
+    })
+}
+
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {
     /// `self = v`.
     fn eq<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(
-            text_array_cast(self.into_node(), V::compares_as_text_array())
-                .binary(BinOp::Eq, v.comparand_node().0),
-        )
+        compare_ordered(self, Cmp::Eq, v)
     }
 
     /// `self = v` for a value that may be absent: `Some(v)` is `self = v`, `None` is
@@ -1131,30 +1188,27 @@ pub trait Compare: IntoExpr {
 
     /// `self <> v`.
     fn ne<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(
-            text_array_cast(self.into_node(), V::compares_as_text_array())
-                .binary(BinOp::Ne, v.comparand_node().0),
-        )
+        compare_ordered(self, Cmp::Ne, v)
     }
 
     /// `self > v`.
     fn gt<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Gt, v.comparand_node().0))
+        compare_ordered(self, Cmp::Gt, v)
     }
 
     /// `self >= v`.
     fn ge<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Ge, v.comparand_node().0))
+        compare_ordered(self, Cmp::Ge, v)
     }
 
     /// `self < v`.
     fn lt<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Lt, v.comparand_node().0))
+        compare_ordered(self, Cmp::Lt, v)
     }
 
     /// `self <= v`.
     fn le<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Le, v.comparand_node().0))
+        compare_ordered(self, Cmp::Le, v)
     }
 
     /// `self IN (values)`. An empty list matches nothing and sends no SQL when it is
@@ -1164,12 +1218,8 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let mut list = bind_list::<Self, Self::Type, _>(values);
-        // Rails' `ArrayHandler`: a one-value list is `col = value`.
-        if list.len() == 1 {
-            return Cond::from_node(self.into_node().binary(BinOp::Eq, list.remove(0)));
-        }
-        Cond::from_node(Node::within(self.into_node(), list, false))
+        let list = bind_list::<Self, Self::Type, _>(values);
+        Cond::from_node(one_or_within(self.into_node(), list, false))
     }
 
     /// Rails `where(col: [1, nil])` (`ArrayHandler`): the values that are there go in `IN (..)`,
@@ -1215,12 +1265,8 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let mut list = bind_list::<Self, Self::Type, _>(values);
-        // `where.not(col: [value])` is `col != value`.
-        if list.len() == 1 {
-            return Cond::from_node(self.into_node().binary(BinOp::Ne, list.remove(0)));
-        }
-        Cond::from_node(Node::within(self.into_node(), list, true))
+        let list = bind_list::<Self, Self::Type, _>(values);
+        Cond::from_node(one_or_within(self.into_node(), list, true))
     }
 
     /// Arel's `attribute.in([..])`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as
@@ -1230,8 +1276,7 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let list = bind_list::<Self, Self::Type, _>(values);
-        Cond::from_node(Node::within(self.into_node(), list, false))
+        within_values(self, values, false)
     }
 
     /// Arel's `attribute.not_in([..])`: always `self NOT IN (..)`, even for one value. An empty list is `1=1`.
@@ -1240,8 +1285,7 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let list = bind_list::<Self, Self::Type, _>(values);
-        Cond::from_node(Node::within(self.into_node(), list, true))
+        within_values(self, values, true)
     }
 
     /// `low <= self AND self <= high`.
@@ -1294,23 +1338,14 @@ pub trait Compare: IntoExpr {
                 low: Box::new(bind(lo)),
                 high: Box::new(bind(hi)),
             },
-            (lo, hi) => {
-                let mut parts = Vec::new();
-                match lo {
-                    Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Ge, bind(v))),
-                    Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Gt, bind(v))),
-                    Bound::Unbounded => {}
-                }
-                match hi {
-                    Bound::Included(v) => parts.push(expr.binary(BinOp::Le, bind(v))),
-                    Bound::Excluded(v) => parts.push(expr.binary(BinOp::Lt, bind(v))),
-                    Bound::Unbounded => {}
-                }
-                parts
-                    .into_iter()
-                    .reduce(Node::and)
-                    .unwrap_or(Node::Const(true))
-            }
+            (lo, hi) => [
+                bound_cmp(|| expr.clone(), lo.map(bind), BinOp::Ge, BinOp::Gt),
+                bound_cmp(|| expr, hi.map(bind), BinOp::Le, BinOp::Lt),
+            ]
+            .into_iter()
+            .flatten()
+            .reduce(Node::and)
+            .unwrap_or(Node::Const(true)),
         };
         Cond::from_node(node)
     }
@@ -1322,29 +1357,24 @@ pub trait Compare: IntoExpr {
         R: std::ops::RangeBounds<V>,
         V: Clone + Value<Self, Self::Type>,
     {
-        use std::ops::Bound;
         let expr = self.into_node();
         let bind = |v: &V| Node::Bind(v.clone().into_bind());
         if empty_by_infinity(&range, |v: &V| v.clone().into_bind()) {
             // The range holds no value, so every row is outside it: `attribute.not_in([])`, `1=1`.
             return Cond::from_node(Node::within(expr, Vec::new(), true));
         }
-        let mut parts = Vec::new();
-        match range.start_bound() {
-            Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Lt, bind(v))),
-            Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Le, bind(v))),
-            Bound::Unbounded => {}
-        }
-        match range.end_bound() {
-            Bound::Included(v) => parts.push(expr.clone().binary(BinOp::Gt, bind(v))),
-            Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Ge, bind(v))),
-            Bound::Unbounded => {}
-        }
-        Cond::from_node(parts.into_iter().reduce(Node::or).unwrap_or(Node::within(
-            expr,
-            Vec::new(),
-            false,
-        )))
+        let low = range.start_bound().map(bind);
+        let high = range.end_bound().map(bind);
+        Cond::from_node(
+            [
+                bound_cmp(|| expr.clone(), low, BinOp::Lt, BinOp::Le),
+                bound_cmp(|| expr.clone(), high, BinOp::Gt, BinOp::Ge),
+            ]
+            .into_iter()
+            .flatten()
+            .reduce(Node::or)
+            .unwrap_or(Node::within(expr, Vec::new(), false)),
+        )
     }
 
     /// `self IS NULL`.
@@ -1365,47 +1395,23 @@ pub trait Compare: IntoExpr {
     /// renders `IS NOT`.
     #[allow(clippy::wrong_self_convention)]
     fn is_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(Node::Distinct {
-            left: Box::new(self.into_node()),
-            right: Box::new(v.null_safe_node().0),
-            negated: false,
-        })
+        distinct_from(self, v, false)
     }
 
     /// `self IS NOT DISTINCT FROM v`: NULL-safe equality. SQLite renders `IS`.
     #[allow(clippy::wrong_self_convention)]
     fn is_not_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(Node::Distinct {
-            left: Box::new(self.into_node()),
-            right: Box::new(v.null_safe_node().0),
-            negated: true,
-        })
+        distinct_from(self, v, true)
     }
 
     /// Ascending order.
     fn asc(self) -> Sort<Self::Scope, (Self::Type, Self::Null)> {
-        Sort {
-            ast: OrderAst {
-                expr: self.into_node(),
-                desc: false,
-                nulls: None,
-                bare: false,
-            },
-            _marker: PhantomData,
-        }
+        sort_by(self, false)
     }
 
     /// Descending order.
     fn desc(self) -> Sort<Self::Scope, (Self::Type, Self::Null)> {
-        Sort {
-            ast: OrderAst {
-                expr: self.into_node(),
-                desc: true,
-                nulls: None,
-                bare: false,
-            },
-            _marker: PhantomData,
-        }
+        sort_by(self, true)
     }
 }
 
@@ -1898,7 +1904,7 @@ where
     where
         V: Operand<Self, Self::Type>,
     {
-        Expr::from_node(self.into_node().binary(BinOp::BitAnd, v.operand_node().0))
+        binary_expr(self.into_node(), BinOp::BitAnd, v.operand_node())
     }
 
     /// `self | v`: the bits set in either.
@@ -1907,7 +1913,7 @@ where
     where
         V: Operand<Self, Self::Type>,
     {
-        Expr::from_node(self.into_node().binary(BinOp::BitOr, v.operand_node().0))
+        binary_expr(self.into_node(), BinOp::BitOr, v.operand_node())
     }
 
     /// The bits set in exactly one of the two: `self # v` on PostgreSQL; SQLite has
@@ -1917,7 +1923,7 @@ where
     where
         V: Operand<Self, Self::Type>,
     {
-        Expr::from_node(self.into_node().binary(BinOp::BitXor, v.operand_node().0))
+        binary_expr(self.into_node(), BinOp::BitXor, v.operand_node())
     }
 
     /// `~self`: every bit flipped.
@@ -1935,10 +1941,7 @@ where
     where
         V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
     {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::ShiftLeft, bits.operand_node().0),
-        )
+        binary_expr(self.into_node(), BinOp::ShiftLeft, bits.operand_node())
     }
 
     /// `self >> bits`; the sign bit is kept (an arithmetic shift) on both dialects.
@@ -1950,10 +1953,7 @@ where
     where
         V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
     {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::ShiftRight, bits.operand_node().0),
-        )
+        binary_expr(self.into_node(), BinOp::ShiftRight, bits.operand_node())
     }
 }
 
@@ -2018,17 +2018,19 @@ where
 {
     /// `self @> values`: the array holds every one of the values.
     fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out> {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::ArrayContains, values.operand_node().0),
+        binary_cond(
+            self.into_node(),
+            BinOp::ArrayContains,
+            values.operand_node(),
         )
     }
 
     /// `self && values`: the array holds at least one of the values.
     fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out> {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::ArrayOverlaps, values.operand_node().0),
+        binary_cond(
+            self.into_node(),
+            BinOp::ArrayOverlaps,
+            values.operand_node(),
         )
     }
 
@@ -2164,10 +2166,7 @@ where
     /// a whole `Meta`; use `Json<serde_json::Value>` for a column searched by a
     /// fragment.
     fn contains<V: Operand<Self, Self::Type>>(self, doc: V) -> Cond<V::Out> {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::JsonContains, doc.operand_node().0),
-        )
+        binary_cond(self.into_node(), BinOp::JsonContains, doc.operand_node())
     }
 }
 
@@ -2323,6 +2322,10 @@ pub struct Frame {
 }
 
 impl Frame {
+    const fn new(unit: FrameUnit, start: Bound, end: Option<Bound>) -> Self {
+        Self { unit, start, end }
+    }
+
     const fn end_ast(self) -> Option<FrameBound> {
         match self.end {
             Some(end) => Some(end.ast()),
@@ -2333,62 +2336,38 @@ impl Frame {
     /// `ROWS start`: from `start` to the current row.
     #[must_use]
     pub const fn rows_from(start: Bound) -> Self {
-        Self {
-            unit: FrameUnit::Rows,
-            start,
-            end: None,
-        }
+        Self::new(FrameUnit::Rows, start, None)
     }
 
     /// `RANGE start`: from `start` to the current row.
     #[must_use]
     pub const fn range_from(start: Bound) -> Self {
-        Self {
-            unit: FrameUnit::Range,
-            start,
-            end: None,
-        }
+        Self::new(FrameUnit::Range, start, None)
     }
 
     /// `GROUPS start`: from `start` to the current row.
     #[must_use]
     pub const fn groups_from(start: Bound) -> Self {
-        Self {
-            unit: FrameUnit::Groups,
-            start,
-            end: None,
-        }
+        Self::new(FrameUnit::Groups, start, None)
     }
 
     /// `ROWS BETWEEN start AND end`: bounds count rows.
     #[must_use]
     pub const fn rows(start: Bound, end: Bound) -> Self {
-        Self {
-            unit: FrameUnit::Rows,
-            start,
-            end: Some(end),
-        }
+        Self::new(FrameUnit::Rows, start, Some(end))
     }
 
     /// `RANGE BETWEEN start AND end`: bounds are distances in the ordering value;
     /// rows that tie with the current row are in the frame together.
     #[must_use]
     pub const fn range(start: Bound, end: Bound) -> Self {
-        Self {
-            unit: FrameUnit::Range,
-            start,
-            end: Some(end),
-        }
+        Self::new(FrameUnit::Range, start, Some(end))
     }
 
     /// `GROUPS BETWEEN start AND end`: bounds count groups of tied rows.
     #[must_use]
     pub const fn groups(start: Bound, end: Bound) -> Self {
-        Self {
-            unit: FrameUnit::Groups,
-            start,
-            end: Some(end),
-        }
+        Self::new(FrameUnit::Groups, start, Some(end))
     }
 }
 
@@ -2456,22 +2435,20 @@ impl<S> Window<S> {
     /// A reference to a window the query defines with `window(name, ..)`: `OVER "name"`.
     #[must_use]
     pub fn named(name: &'static str) -> Self {
-        Self {
-            ast: WindowAst {
-                named: Some((name, true)),
-                ..WindowAst::default()
-            },
-            _marker: PhantomData,
-        }
+        Self::reference(name, true)
     }
 
     /// Like [`Window::named`], with the name written as given instead of quoted: `OVER name`
     /// (Arel's `over(Arel.sql("name"))`).
     #[must_use]
     pub fn named_unquoted(name: &'static str) -> Self {
+        Self::reference(name, false)
+    }
+
+    fn reference(name: &'static str, quoted: bool) -> Self {
         Self {
             ast: WindowAst {
-                named: Some((name, false)),
+                named: Some((name, quoted)),
                 ..WindowAst::default()
             },
             _marker: PhantomData,
@@ -2546,6 +2523,22 @@ pub fn lag_by<X: IntoExpr>(expr: X, offset: i32) -> WindowFn<X::Scope, X::Type, 
     WindowFn::new(Func::LagBy, vec![expr.into_node(), val(offset).into_node()])
 }
 
+fn offset_or<X: IntoExpr>(
+    func: Func,
+    expr: X,
+    offset: i32,
+    default: X::Type,
+) -> WindowFn<X::Scope, X::Type, NotNull> {
+    WindowFn::new(
+        func,
+        vec![
+            expr.into_node(),
+            val(offset).into_node(),
+            val(default).into_node(),
+        ],
+    )
+}
+
 /// `LAG(expr, offset, default)`: like [`lag_by`], with `default` instead of NULL.
 pub fn lag_or<X: IntoExpr>(
     expr: X,
@@ -2555,14 +2548,7 @@ pub fn lag_or<X: IntoExpr>(
 where
     X::Type: SqlType,
 {
-    WindowFn::new(
-        Func::LagBy,
-        vec![
-            expr.into_node(),
-            val(offset).into_node(),
-            val(default).into_node(),
-        ],
-    )
+    offset_or(Func::LagBy, expr, offset, default)
 }
 
 /// `LEAD(expr, offset)`: the value `offset` rows ahead in the window; NULL after the last.
@@ -2582,14 +2568,7 @@ pub fn lead_or<X: IntoExpr>(
 where
     X::Type: SqlType,
 {
-    WindowFn::new(
-        Func::LeadBy,
-        vec![
-            expr.into_node(),
-            val(offset).into_node(),
-            val(default).into_node(),
-        ],
-    )
+    offset_or(Func::LeadBy, expr, offset, default)
 }
 
 /// `FIRST_VALUE(expr)`: `expr` in the first row of the window frame.
@@ -2670,6 +2649,18 @@ impl Summable for Decimal {
     }
 }
 
+fn summed<X, S, T, N>(func: Func, expr: X) -> Expr<S, T, N>
+where
+    X: IntoExpr,
+    X::Type: Summable,
+{
+    let node = Node::Func(func, vec![expr.into_node()]);
+    Expr::from_node(match <X::Type as Summable>::CAST {
+        Some(to) => Node::Cast(Box::new(node), to),
+        None => node,
+    })
+}
+
 /// `SUM(expr)`; NULL over no rows. Integer sums are cast to 64 bits, so a sum that
 /// does not fit is an error rather than a silent change of type.
 pub fn sum<X>(expr: X) -> Expr<Agg<X::Scope>, <X::Type as Summable>::Sum, Nullable>
@@ -2677,11 +2668,7 @@ where
     X: IntoExpr,
     X::Type: Summable,
 {
-    let node = Node::Func(Func::Sum, vec![expr.into_node()]);
-    Expr::from_node(match <X::Type as Summable>::CAST {
-        Some(to) => Node::Cast(Box::new(node), to),
-        None => node,
-    })
+    summed(Func::Sum, expr)
 }
 
 /// `SUM(DISTINCT expr)`: each value counted once. Rails' `distinct.sum(:col)`.
@@ -2690,11 +2677,12 @@ where
     X: IntoExpr,
     X::Type: Summable,
 {
-    let node = Node::Func(Func::SumDistinct, vec![expr.into_node()]);
-    Expr::from_node(match <X::Type as Summable>::CAST {
-        Some(to) => Node::Cast(Box::new(node), to),
-        None => node,
-    })
+    summed(Func::SumDistinct, expr)
+}
+
+fn avg_double<S, N>(func: Func, arg: Node) -> Expr<S, f64, N> {
+    let node = Node::Func(func, vec![arg]);
+    Expr::from_node(Node::Cast(Box::new(node), LogicalType::Double))
 }
 
 /// `AVG(DISTINCT expr)` as a double: each value counted once. Rails'
@@ -2704,8 +2692,7 @@ where
     X: IntoExpr,
     X::Type: Summable,
 {
-    let node = Node::Func(Func::AvgDistinct, vec![expr.into_node()]);
-    Expr::from_node(Node::Cast(Box::new(node), LogicalType::Double))
+    avg_double(Func::AvgDistinct, expr.into_node())
 }
 
 /// `AVG(expr)` as a double; NULL over no rows.
@@ -2714,8 +2701,7 @@ where
     X: IntoExpr,
     X::Type: Summable,
 {
-    let node = Node::Func(Func::Avg, vec![expr.into_node()]);
-    Expr::from_node(Node::Cast(Box::new(node), LogicalType::Double))
+    avg_double(Func::Avg, expr.into_node())
 }
 
 /// A type whose `AVG` the database computes exactly (integers and decimals).
@@ -2796,10 +2782,7 @@ where
     X: IntoExpr,
     V: Value<X, X::Type>,
 {
-    func_expr(
-        Func::Coalesce,
-        vec![expr.into_node(), Node::Bind(fallback.into_bind())],
-    )
+    func_bound(Func::Coalesce, expr.into_node(), fallback.into_bind())
 }
 
 /// `COALESCE(expr, fallback)` over a column of a left-joined table (D942): never NULL, and read as
@@ -2811,10 +2794,7 @@ where
     X: IntoExpr,
     V: Value<X, X::Type>,
 {
-    func_expr(
-        Func::Coalesce,
-        vec![expr.into_node(), Node::Bind(fallback.into_bind())],
-    )
+    func_bound(Func::Coalesce, expr.into_node(), fallback.into_bind())
 }
 
 /// The larger of an expression and a value, row by row (`GREATEST(x, v)`; SQLite's scalar
@@ -2824,10 +2804,7 @@ where
     X: IntoExpr,
     V: Value<X, X::Type>,
 {
-    func_expr(
-        Func::Greatest,
-        vec![expr.into_node(), Node::Bind(other.into_bind())],
-    )
+    func_bound(Func::Greatest, expr.into_node(), other.into_bind())
 }
 
 /// The smaller of an expression and a value, row by row (`LEAST(x, v)`; SQLite's scalar
@@ -2837,10 +2814,7 @@ where
     X: IntoExpr,
     V: Value<X, X::Type>,
 {
-    func_expr(
-        Func::Least,
-        vec![expr.into_node(), Node::Bind(other.into_bind())],
-    )
+    func_bound(Func::Least, expr.into_node(), other.into_bind())
 }
 
 /// The expression `coalesce_of(X, Y)` builds.
@@ -2857,10 +2831,7 @@ where
     X: IntoExpr,
     Y: IntoExpr<Type = X::Type>,
 {
-    func_expr(
-        Func::Coalesce,
-        vec![first.into_node(), fallback.into_node()],
-    )
+    func_pair(Func::Coalesce, first.into_node(), fallback.into_node())
 }
 
 /// A value read from a table the query joins, written as a value of the table being updated
@@ -2952,10 +2923,7 @@ where
     A: IntoExpr<Type = Timestamp>,
     B: IntoExpr<Type = Timestamp>,
 {
-    func_expr(
-        Func::SecondsBetween,
-        vec![later.into_node(), earlier.into_node()],
-    )
+    func_pair(Func::SecondsBetween, later.into_node(), earlier.into_node())
 }
 
 /// The text of one top-level key of a JSON document (D945, D946): `JsonPath::text_at(&[key])`.
@@ -2977,10 +2945,7 @@ pub fn days_between<A: IntoExpr, B: IntoExpr>(
     later: A,
     earlier: B,
 ) -> Expr<A::Scope, i64, Nullable> {
-    func_expr(
-        Func::DaysBetween,
-        vec![later.into_node(), earlier.into_node()],
-    )
+    func_pair(Func::DaysBetween, later.into_node(), earlier.into_node())
 }
 
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
@@ -2994,10 +2959,7 @@ pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
 /// argument's. `digits` is bound as a 32-bit integer, the width PostgreSQL's `round(numeric, int)`
 /// takes.
 pub fn round<X: IntoExpr>(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Null> {
-    func_expr(
-        Func::Round,
-        vec![expr.into_node(), Node::Bind(Bind::I32(digits))],
-    )
+    func_bound(Func::Round, expr.into_node(), Bind::I32(digits))
 }
 
 /// `expr` rounded to `digits` places by `mode` (D1551): the modes `round` (half away from zero)
@@ -3056,7 +3018,7 @@ where
     X: IntoExpr,
     V: ArithRhs<X>,
 {
-    Expr::from_node(left.into_node().binary(op.op(), right.arith_node().0))
+    binary_expr(left.into_node(), op.op(), right.arith_node())
 }
 
 /// A comparison between an expression and an operand; used by the comparison
@@ -3072,7 +3034,7 @@ where
     } else {
         left.into_node()
     };
-    Cond::from_node(left.binary(op.op(), right.operand_node().0))
+    binary_cond(left, op.op(), right.operand_node())
 }
 
 /// A comparison between an expression and a [`Comparand`]; used by every comparison method on
@@ -3086,8 +3048,10 @@ where
     V: Comparand<X, W>,
 {
     let text_array = matches!(op, Cmp::Eq | Cmp::Ne) && V::compares_as_text_array();
-    Cond::from_node(
-        text_array_cast(left.into_node(), text_array).binary(op.op(), right.comparand_node().0),
+    binary_cond(
+        text_array_cast(left.into_node(), text_array),
+        op.op(),
+        right.comparand_node(),
     )
 }
 
@@ -3533,6 +3497,21 @@ fn infinity_sign(bind: &crate::types::Bind) -> Option<i8> {
         Bind::F64(v) if v.is_infinite() => Some(if *v > 0.0 { 1 } else { -1 }),
         Bind::F32(v) if v.is_infinite() => Some(if *v > 0.0 { 1 } else { -1 }),
         _ => None,
+    }
+}
+
+/// `expr <op> bound`, `None` for no bound; `expr` is only built for a bound there is.
+fn bound_cmp(
+    expr: impl FnOnce() -> Node,
+    bound: std::ops::Bound<Node>,
+    included: BinOp,
+    excluded: BinOp,
+) -> Option<Node> {
+    use std::ops::Bound;
+    match bound {
+        Bound::Included(b) => Some(expr().binary(included, b)),
+        Bound::Excluded(b) => Some(expr().binary(excluded, b)),
+        Bound::Unbounded => None,
     }
 }
 

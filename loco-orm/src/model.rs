@@ -1925,7 +1925,6 @@ pub(crate) fn key_select_columns<M: Keyed>() -> Vec<Node> {
 /// The rows with none of these keys (D196): `key != ?`, `key NOT IN (..)`, or `NOT (a = ? AND
 /// b = ?)` per key of a composite key. No keys: no condition.
 pub(crate) fn keys_excluded<M: Keyed>(keys: &[M::Key]) -> Option<Node> {
-    use crate::ast::BinOp;
     let mut unique: Vec<&M::Key> = Vec::new();
     for key in keys {
         if !unique.contains(&key) {
@@ -2138,10 +2137,7 @@ fn static_find<M: Keyed>(
         Prepared::Ready(checked) => Ok(Some(checked.statement(vec![key_bind, Bind::I64(1)]))),
         Prepared::Refused => Ok(None),
         Prepared::Unchecked => {
-            let mut ast = Query::<M>::new().into_ast();
-            ast.and_filter(key_filter::<M>(key));
-            ast.limit = Some(1);
-            let statement = crate::render::select(&ast, dialect)?;
+            let statement = render_find::<M>(key, dialect)?;
             sql.check(
                 StaticKind::Find,
                 dialect,
@@ -2151,6 +2147,17 @@ fn static_find<M: Keyed>(
             Ok(Some(statement))
         }
     }
+}
+
+/// `SELECT .. WHERE key = ? LIMIT 1`, rendered.
+fn render_find<M: Keyed>(
+    key: &M::Key,
+    dialect: crate::error::Dialect,
+) -> Result<crate::ast::Statement> {
+    let mut ast = Query::<M>::new().into_ast();
+    ast.and_filter(key_filter::<M>(key));
+    ast.limit = Some(1);
+    crate::render::select(&ast, dialect)
 }
 
 type FindCache = std::sync::RwLock<
@@ -2194,10 +2201,7 @@ fn find_statement<M: Keyed>(
         Some(Some(entry)) => entry,
         Some(None) => return Ok(None),
         None => {
-            let mut ast = Query::<M>::new().into_ast();
-            ast.and_filter(key_filter::<M>(key));
-            ast.limit = Some(1);
-            let statement = crate::render::select(&ast, dialect)?;
+            let statement = render_find::<M>(key, dialect)?;
             let n = key_binds.len();
             let usable = statement.reports.is_empty()
                 && !statement.skip_cache
@@ -2321,35 +2325,34 @@ pub(crate) fn normalize_key_bind<M: Keyed>(bind: Bind) -> Bind {
 
 /// `key_filter` over a key already turned into its bind (a `Bind::Row` for a composite key).
 pub(crate) fn key_filter_bind<M: Keyed>(bind: Bind) -> Node {
-    use crate::ast::BinOp;
     match normalize_key_bind::<M>(bind) {
-        Bind::Row(items) => M::KEY_COLUMNS
-            .iter()
-            .zip(items)
-            .map(|(column, bind)| match bind {
-                // A nullable key component holding NULL is `IS NULL` (Rails `[nil, 5]`, D251).
-                Bind::Null(_) => Node::IsNull(Box::new(Node::column(M::TABLE, column))),
-                bind => Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)),
-            })
-            .reduce(|all, next| all.binary(BinOp::And, next))
-            .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
-        bind => Node::column(M::TABLE, M::KEY_COLUMNS[0]).binary(BinOp::Eq, Node::Bind(bind)),
+        Bind::Row(items) => all_equal::<M>(M::KEY_COLUMNS.iter().copied().zip(items)),
+        bind => column_equals::<M>(M::KEY_COLUMNS[0], bind),
     }
+}
+
+/// `column = bind`; a NULL is `IS NULL` (Rails `[nil, 5]`, D251).
+fn column_equals<M: Keyed>(column: &'static str, bind: Bind) -> Node {
+    let column = Node::column(M::TABLE, column);
+    match bind {
+        Bind::Null(_) => Node::IsNull(Box::new(column)),
+        bind => column.binary(BinOp::Eq, Node::Bind(bind)),
+    }
+}
+
+/// The columns each equal to its bind, joined by `AND`.
+fn all_equal<M: Keyed>(pairs: impl Iterator<Item = (&'static str, Bind)>) -> Node {
+    pairs
+        .map(|(column, bind)| column_equals::<M>(column, bind))
+        .reduce(|all, next| all.binary(BinOp::And, next))
+        .unwrap_or_else(|| Node::Bind(Bind::Bool(true)))
 }
 
 /// The `WHERE` that addresses one record's row: its `query_constraints` when the model
 /// declares them (a `None` column is `IS NULL`), else its key (D251).
 pub(crate) fn row_filter<M: Keyed>(record: &M) -> Node {
-    use crate::ast::BinOp;
     match record.__address() {
-        Some(pairs) => pairs
-            .into_iter()
-            .map(|(column, bind)| match bind {
-                Bind::Null(_) => Node::IsNull(Box::new(Node::column(M::TABLE, column))),
-                bind => Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)),
-            })
-            .reduce(|all, next| all.binary(BinOp::And, next))
-            .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
+        Some(pairs) => all_equal::<M>(pairs.into_iter()),
         None => key_filter::<M>(&record.key()),
     }
 }

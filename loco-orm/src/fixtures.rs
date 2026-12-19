@@ -103,9 +103,7 @@ pub fn all_table_names(
     let mut names = Vec::new();
     for dir in paths {
         let mut files = Vec::new();
-        collect_yml(dir, &mut files).map_err(|e| {
-            Error::Configuration(format!("fixtures: cannot read {}: {e}", dir.display()))
-        })?;
+        collect_yml(dir, &mut files).map_err(|e| unreadable(dir, e))?;
         for file in files {
             if file_fixture_path.is_some_and(|skip| file.starts_with(skip)) {
                 continue;
@@ -119,6 +117,43 @@ pub fn all_table_names(
     names.sort();
     names.dedup();
     Ok(names)
+}
+
+/// The latest table of the set for `table`.
+///
+/// # Panics
+/// With `call` when there is none: a builder call-order contract, a programming error in test setup.
+fn last_table<'a>(
+    tables: &'a mut [TableSet],
+    table: &str,
+    call: std::fmt::Arguments<'_>,
+) -> &'a mut TableSet {
+    tables
+        .iter_mut()
+        .rev()
+        .find(|t| t.table == table)
+        // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
+        .unwrap_or_else(|| panic!("fixtures: {call}"))
+}
+
+/// `?, ?` or `$1, $2`: the bind placeholders of `count` values.
+fn placeholders(count: usize, dialect: Dialect) -> String {
+    (1..=count)
+        .map(|n| match dialect {
+            Dialect::Postgres => format!("${n}"),
+            _ => "?".to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The error for a fixture file or directory that cannot be read.
+fn unreadable(path: &std::path::Path, e: impl std::fmt::Display) -> Error {
+    Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
+}
+
+fn read_text(path: &std::path::Path) -> Result<String> {
+    std::fs::read_to_string(path).map_err(|e| unreadable(path, e))
 }
 
 /// The `created_at` / `updated_at` / `created_on` / `updated_on` columns a join table has.
@@ -538,10 +573,7 @@ impl Fixtures {
         let path = dir
             .as_ref()
             .join(format!("{}.yml", join_table_of(relation)));
-        let text = std::fs::read_to_string(&path).map_err(|e| {
-            Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
-        })?;
-        self.join_table(relation, &text)
+        self.join_table(relation, &read_text(&path)?)
     }
 
     /// In the join table of `relation`, make the YAML key `key` a label of the relation's own
@@ -591,10 +623,7 @@ impl Fixtures {
     /// (`fixture is not a hash: <path>`).
     pub fn table_file<M: Model>(self, path: impl AsRef<std::path::Path>) -> Result<Self> {
         let path = path.as_ref();
-        let text = std::fs::read_to_string(path).map_err(|e| {
-            Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
-        })?;
-        let text = self.expand(M::TABLE, &text)?;
+        let text = self.expand(M::TABLE, &read_text(path)?)?;
         let (rows, model_class) = parse(M::TABLE, &text, Some(path))?;
         self.push_table::<M>(rows, model_class, true)
     }
@@ -605,12 +634,7 @@ impl Fixtures {
     /// is an error, as in Rails (`No fixture files found for <table>`).
     pub fn table_dir<M: Model>(self, dir: impl AsRef<std::path::Path>) -> Result<Self> {
         let mut files = Vec::new();
-        collect_yml(dir.as_ref(), &mut files).map_err(|e| {
-            Error::Configuration(format!(
-                "fixtures: cannot read {}: {e}",
-                dir.as_ref().display()
-            ))
-        })?;
+        collect_yml(dir.as_ref(), &mut files).map_err(|e| unreadable(dir.as_ref(), e))?;
         if files.is_empty() {
             return Err(Error::Configuration(format!(
                 "No fixture files found for {}",
@@ -634,9 +658,7 @@ impl Fixtures {
         let mut files = Vec::new();
         let dir = root.join(name);
         if dir.is_dir() {
-            collect_yml(&dir, &mut files).map_err(|e| {
-                Error::Configuration(format!("fixtures: cannot read {}: {e}", dir.display()))
-            })?;
+            collect_yml(&dir, &mut files).map_err(|e| unreadable(&dir, e))?;
             files.sort();
         }
         let file = root.join(format!("{name}.yml"));
@@ -657,10 +679,7 @@ impl Fixtures {
         let mut rows: Vec<Row> = Vec::new();
         let mut model_class = None;
         for file in files {
-            let text = std::fs::read_to_string(&file).map_err(|e| {
-                Error::Configuration(format!("fixtures: cannot read {}: {e}", file.display()))
-            })?;
-            let text = self.expand(M::TABLE, &text)?;
+            let text = self.expand(M::TABLE, &read_text(&file)?)?;
             let (found, class) = parse(M::TABLE, &text, Some(&file))?;
             model_class = model_class.or(class);
             for row in found {
@@ -690,10 +709,11 @@ impl Fixtures {
     /// The set of `C`'s table, for the per-column builder call `call`.
     fn column_set<C: crate::model::Column>(&mut self, call: &str) -> (&mut TableSet, &'static str) {
         let (table, column) = (<C::Model as Model>::TABLE, C::NAME);
-        let set = self.tables.iter_mut().rev().find(|t| t.table == table);
-        // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-        let set =
-            set.unwrap_or_else(|| panic!("fixtures: `{call}({table}.{column})` before its table"));
+        let set = last_table(
+            &mut self.tables,
+            table,
+            format_args!("`{call}({table}.{column})` before its table"),
+        );
         (set, column)
     }
 
@@ -814,19 +834,15 @@ impl Fixtures {
     #[must_use]
     pub fn refer<R: Relation>(mut self, relation: R) -> Self {
         let columns = foreign_key_columns(relation);
-        let set = self
-            .tables
-            .iter_mut()
-            .rev()
-            .find(|t| t.table == <R::Source as Model>::TABLE)
-            .unwrap_or_else(|| {
-                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-                panic!(
-                    "fixtures: `refer({})` before `table::<{}>()`",
-                    R::NAME,
-                    <R::Source as Model>::NAME
-                )
-            });
+        let set = last_table(
+            &mut self.tables,
+            <R::Source as Model>::TABLE,
+            format_args!(
+                "`refer({})` before `table::<{}>()`",
+                R::NAME,
+                <R::Source as Model>::NAME
+            ),
+        );
         assert!(
             R::KIND == "belongs_to" && !columns.is_empty(),
             "fixtures: `refer({})` needs a belongs_to",
@@ -870,18 +886,14 @@ impl Fixtures {
             P::ID_COLUMNS.len() == 1,
             "fixtures: `refer_morph({key})` needs a single-column key"
         );
-        let set = self
-            .tables
-            .iter_mut()
-            .rev()
-            .find(|t| t.table == <P::Model as Model>::TABLE)
-            .unwrap_or_else(|| {
-                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-                panic!(
-                    "fixtures: `refer_morph({key})` before `table::<{}>()`",
-                    <P::Model as Model>::NAME
-                )
-            });
+        let set = last_table(
+            &mut self.tables,
+            <P::Model as Model>::TABLE,
+            format_args!(
+                "`refer_morph({key})` before `table::<{}>()`",
+                <P::Model as Model>::NAME
+            ),
+        );
         set.morphs.push((key, P::TYPE_COLUMN, P::ID_COLUMN));
         self
     }
@@ -904,19 +916,15 @@ impl Fixtures {
             "fixtures: `habtm({})` needs a has_and_belongs_to_many or a has_many :through one join model",
             R::NAME
         );
-        let set = self
-            .tables
-            .iter_mut()
-            .rev()
-            .find(|t| t.table == <R::Source as Model>::TABLE)
-            .unwrap_or_else(|| {
-                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-                panic!(
-                    "fixtures: `habtm({})` before `table::<{}>()`",
-                    R::NAME,
-                    <R::Source as Model>::NAME
-                )
-            });
+        let set = last_table(
+            &mut self.tables,
+            <R::Source as Model>::TABLE,
+            format_args!(
+                "`habtm({})` before `table::<{}>()`",
+                R::NAME,
+                <R::Source as Model>::NAME
+            ),
+        );
         let mut owner = vec![(hops[0].to_col, hops[0].from_col)];
         owner.extend(hops[0].rest.iter().map(|(from, to)| (*to, *from)));
         set.habtm
@@ -1112,16 +1120,10 @@ impl Fixtures {
                 }
             }
         }
-        for set in self.joins.iter().rev() {
-            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
-                .await?;
-        }
-        for join in joins {
-            db.__execute(plain(&format!("DELETE FROM \"{join}\"")))
-                .await?;
-        }
-        for set in self.tables.iter().rev() {
-            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+        let own = self.joins.iter().rev().map(|set| set.table);
+        let models = self.tables.iter().rev().map(|set| set.table);
+        for table in own.chain(joins).chain(models) {
+            db.__execute(plain(&format!("DELETE FROM \"{table}\"")))
                 .await?;
         }
         restore_referential_integrity(db).await?;
@@ -1164,13 +1166,8 @@ impl Fixtures {
         M: Keyed<Key = Id<M>>,
         E: Executor,
     {
-        let found = self
-            .tables
-            .iter()
-            .filter(|t| t.table == M::TABLE)
-            .find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)));
-        let row = found.map(|(_, r)| r);
-        let Some(row) = row else {
+        let found = self.find_row::<M>(label);
+        let Some((_, row)) = found else {
             // Rails: `StandardError`, "No fixture named 'x' found for fixture set 'topics'".
             return Err(Error::not_found_where(
                 M::NAME,
@@ -1201,13 +1198,8 @@ impl Fixtures {
         M: Keyed,
         M::Key: CompositeFixtureKey,
     {
-        let found = self
-            .tables
-            .iter()
-            .filter(|t| t.table == M::TABLE)
-            .find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)));
-        let row = found.map(|(_, r)| r);
-        let Some(row) = row else {
+        let found = self.find_row::<M>(label);
+        let Some((_, row)) = found else {
             return Err(Error::Configuration(format!(
                 "fixtures: no `{label}` in the {} fixtures",
                 M::TABLE
@@ -1284,6 +1276,12 @@ impl Fixtures {
 }
 
 impl Fixtures {
+    /// The table set and row of `M` labelled `label`.
+    fn find_row<M: Model>(&self, label: &str) -> Option<(&TableSet, &Row)> {
+        let mut tables = self.tables.iter().filter(|t| t.table == M::TABLE);
+        tables.find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)))
+    }
+
     /// A fingerprint of everything that decides what [`load`](Self::load) writes: the tables,
     /// their rows, the references and the pinned time.
     #[must_use]
@@ -1776,19 +1774,18 @@ impl JoinSet {
             .map(|n| format!("\"{n}\""))
             .collect::<Vec<_>>()
             .join(", ");
-        let marks = (1..=binds.len())
-            .map(|n| match dialect {
-                Dialect::Postgres => format!("${n}"),
-                _ => "?".to_string(),
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
+        let marks = placeholders(binds.len(), dialect);
         let sql = format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", self.table);
         Ok(Statement::new(sql, binds))
     }
 }
 
 impl TableSet {
+    /// A configuration error about `row` of this table.
+    fn error_at(&self, row: &Row, detail: String) -> Error {
+        Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
+    }
+
     /// Rails' `TableRow#initialize` on one row (see [`Fixtures::table_rows`]): the row as Rails
     /// leaves it, and the join rows its inline `habtm` lists add, with their join table.
     fn table_row(
@@ -1880,9 +1877,7 @@ impl TableSet {
 
     /// [`Self::table_row`]'s polymorphic `label (Type)` values replaced by their type and id columns.
     fn resolve_morph_labels(&self, row: &Row, values: &mut Values) -> Result<()> {
-        let at = |detail: String| {
-            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
-        };
+        let at = |detail: String| self.error_at(row, detail);
         for (key, type_column, id_column) in &self.morphs {
             let Some(value) = values.remove(key) else {
                 continue;
@@ -1903,9 +1898,7 @@ impl TableSet {
 
     /// [`Self::table_row`]'s `belongs_to` labels replaced by the keys they stand for.
     fn resolve_ref_labels(&self, row: &Row, values: &mut Values) -> Result<()> {
-        let at = |detail: String| {
-            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
-        };
+        let at = |detail: String| self.error_at(row, detail);
         for (key, columns) in &self.refs {
             let Some(value) = values.remove(key) else {
                 continue;
@@ -1937,9 +1930,7 @@ impl TableSet {
         row: &Row,
         values: &mut Values,
     ) -> Result<Vec<(&'static str, FixtureRow)>> {
-        let at = |detail: String| {
-            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
-        };
+        let at = |detail: String| self.error_at(row, detail);
         let mut joins = Vec::new();
         for (key, join, owner_columns, target_column) in &self.habtm {
             let Some(value) = values.remove(key) else {
@@ -2064,19 +2055,11 @@ impl TableSet {
                         .collect();
                     &split
                 }
-                _ => {
-                    return Err(Error::Configuration(format!(
-                        "fixtures {} `{}`: `{key}` must be a list of labels",
-                        self.table, row.label
-                    )));
-                }
+                _ => return Err(self.error_at(row, format!("`{key}` must be a list of labels"))),
             };
             for label in labels {
                 let label = scalar_text(label).ok_or_else(|| {
-                    Error::Configuration(format!(
-                        "fixtures {} `{}`: `{key}` must be a list of labels",
-                        self.table, row.label
-                    ))
+                    self.error_at(row, format!("`{key}` must be a list of labels"))
                 })?;
                 // Timestamp columns the join table happens to have are filled, as Rails does.
                 let extra = stamps.get(join).map(Vec::as_slice).unwrap_or_default();
@@ -2091,13 +2074,7 @@ impl TableSet {
                     let _ = write!(names, ", \"{column}\"");
                     binds.push(Bind::Timestamp(now));
                 }
-                let marks = (1..=binds.len())
-                    .map(|n| match dialect {
-                        Dialect::Postgres => format!("${n}"),
-                        _ => "?".to_string(),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ");
+                let marks = placeholders(binds.len(), dialect);
                 let sql = format!("INSERT INTO \"{join}\" ({names}) VALUES ({marks})");
                 out.push(Statement::new(sql, binds));
             }
@@ -2151,9 +2128,7 @@ impl TableSet {
         (type_column, id_column): (&'static str, &'static str),
         given: &mut BTreeMap<&'static str, Bind>,
     ) -> Result<()> {
-        let at = |detail: String| {
-            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
-        };
+        let at = |detail: String| self.error_at(row, detail);
         let text =
             scalar_text(value).ok_or_else(|| at(format!("`{key}` must be `label (Type)`")))?;
         let (label, kind) = text
@@ -2177,9 +2152,7 @@ impl TableSet {
         column: &[&'static str],
         given: &mut BTreeMap<&'static str, Bind>,
     ) -> Result<()> {
-        let at = |detail: String| {
-            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
-        };
+        let at = |detail: String| self.error_at(row, detail);
         let label = scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
         if let Some(custom) = self.custom_keys.iter().find(|c| c.key == key) {
             // Rails' `PrimaryKeyError` message is not prefixed with the table and label.
@@ -2208,9 +2181,7 @@ impl TableSet {
         value: &Yaml,
         given: &mut BTreeMap<&'static str, Bind>,
     ) -> Result<()> {
-        let at = |detail: String| {
-            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
-        };
+        let at = |detail: String| self.error_at(row, detail);
         let column = self
             .columns
             .iter()
@@ -2620,15 +2591,18 @@ fn expand_template(
     Ok(out)
 }
 
+/// An integer literal or the value of a loop variable.
+fn loop_value(s: &str, vars: &[(String, i64)]) -> Option<i64> {
+    let s = s.trim();
+    s.parse()
+        .ok()
+        .or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
+}
+
 /// A loop header `(a..b).each do |v|` / `(a...b).each do |v|` / `N.times do |v|`: the variable
 /// and the values it takes.
 fn loop_header(code: &str, vars: &[(String, i64)]) -> Option<(String, Vec<i64>)> {
-    let value = |s: &str| -> Option<i64> {
-        let s = s.trim();
-        s.parse()
-            .ok()
-            .or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
-    };
+    let value = |s: &str| loop_value(s, vars);
     let (head, var) = code.rsplit_once("do")?;
     let var = var
         .trim()
@@ -2662,12 +2636,7 @@ fn loop_header(code: &str, vars: &[(String, i64)]) -> Option<(String, Vec<i64>)>
 
 /// `var`, `var + 1`, `var - 1`, `var * 2`, or an integer: the value of a loop expression.
 fn loop_expr(expr: &str, vars: &[(String, i64)]) -> Option<i64> {
-    let atom = |s: &str| -> Option<i64> {
-        let s = s.trim();
-        s.parse()
-            .ok()
-            .or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
-    };
+    let atom = |s: &str| loop_value(s, vars);
     if let Some(v) = atom(expr) {
         return Some(v);
     }
@@ -2778,9 +2747,7 @@ fn run_template(
 /// [`Error::Configuration`] when the file cannot be read.
 pub fn binary(path: impl AsRef<std::path::Path>) -> Result<String> {
     let path = path.as_ref();
-    let bytes = std::fs::read(path).map_err(|e| {
-        Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
-    })?;
+    let bytes = std::fs::read(path).map_err(|e| unreadable(path, e))?;
     Ok(format!("!binary \"{}\"", base64_encode(&bytes)))
 }
 
@@ -2853,30 +2820,12 @@ fn interpolate(value: &Yaml, label: &str) -> std::result::Result<Yaml, String> {
 }
 
 fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
+    use LogicalType as L;
     if matches!(value, Yaml::Null) {
         // A NULL for a NOT NULL column goes to the database, which refuses it
         // (`NotNullViolation`, as Rails' `insert_fixtures_set` does).
         return Ok(Bind::Null(column.logical));
     }
-    match column.logical {
-        LogicalType::Bool | LogicalType::SmallInt | LogicalType::Integer | LogicalType::BigInt => {
-            int_bind(column, value)
-        }
-        LogicalType::Real | LogicalType::Double | LogicalType::Decimal => float_bind(column, value),
-        LogicalType::Text | LogicalType::Enum(_) | LogicalType::Bytes | LogicalType::Json => {
-            text_bind(column, value)
-        }
-        LogicalType::Timestamp
-        | LogicalType::NaiveDateTime
-        | LogicalType::Date
-        | LogicalType::Time => time_bind(column, value),
-        LogicalType::Uuid | LogicalType::Pg(_) | LogicalType::Array(_) => other_bind(column, value),
-    }
-}
-
-/// [`bind_of`] for the boolean and integer columns.
-fn int_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
-    use LogicalType as L;
     let wrong = |what: &str| format!("expected {what}, got {value:?}");
     // Psych reads an unquoted `000` as the integer 0 (a YAML 1.1 octal); the YAML here keeps it
     // as text. Only all-zero text is read so: `012` is 10 unquoted and 12 quoted in Rails, and the
@@ -2892,37 +2841,21 @@ fn int_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Stri
             })
             .ok_or_else(|| wrong("an integer"))
     };
+    let num = || value.as_f64().ok_or_else(|| wrong("a number"));
+    let text = |what: &str| value.as_str().ok_or_else(|| wrong(what));
     Ok(match column.logical {
         L::Bool => Bind::Bool(value.as_bool().ok_or_else(|| wrong("a boolean"))?),
         L::SmallInt => Bind::I16(i16::try_from(int()?).map_err(|e| e.to_string())?),
         L::Integer => Bind::I32(i32::try_from(int()?).map_err(|e| e.to_string())?),
         L::BigInt => Bind::I64(int()?),
-        _ => return Err(wrong("a value of the column's type")),
-    })
-}
-
-/// [`bind_of`] for the floating point and decimal columns.
-fn float_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
-    use LogicalType as L;
-    let wrong = |what: &str| format!("expected {what}, got {value:?}");
-    Ok(match column.logical {
-        L::Real => Bind::F32(value.as_f64().ok_or_else(|| wrong("a number"))? as f32),
-        L::Double => Bind::F64(value.as_f64().ok_or_else(|| wrong("a number"))?),
+        L::Real => Bind::F32(num()? as f32),
+        L::Double => Bind::F64(num()?),
         L::Decimal => Bind::Decimal(
             scalar_text(value)
                 .ok_or_else(|| wrong("a decimal"))?
                 .parse()
                 .map_err(|e| format!("{e}"))?,
         ),
-        _ => return Err(wrong("a value of the column's type")),
-    })
-}
-
-/// [`bind_of`] for the text, enum, binary and JSON columns.
-fn text_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
-    use LogicalType as L;
-    let wrong = |what: &str| format!("expected {what}, got {value:?}");
-    Ok(match column.logical {
         // Rails' `with_yaml_fallback`: a list or map in a text column is written as its YAML.
         L::Text => match value {
             Yaml::Sequence(_) | Yaml::Mapping(_) => Bind::Text(yaml_dump(value)?),
@@ -2934,41 +2867,14 @@ fn text_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Str
             Yaml::Tagged(t) if is_binary_tag(&t.tag) => Bind::Bytes(base64_decode(
                 t.value.as_str().ok_or_else(|| wrong("base64 text"))?,
             )?),
-            _ => Bind::Bytes(
-                value
-                    .as_str()
-                    .ok_or_else(|| wrong("text or `!binary`"))?
-                    .as_bytes()
-                    .to_vec(),
-            ),
+            _ => Bind::Bytes(text("text or `!binary`")?.as_bytes().to_vec()),
         },
         L::Json => Bind::Json(serde_json::to_value(value).map_err(|e| e.to_string())?),
-        _ => return Err(wrong("a value of the column's type")),
-    })
-}
-
-/// [`bind_of`] for the date and time columns.
-fn time_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
-    use LogicalType as L;
-    let wrong = |what: &str| format!("expected {what}, got {value:?}");
-    Ok(match column.logical {
-        L::Timestamp => {
-            let text = value.as_str().ok_or_else(|| wrong("a timestamp"))?;
-            Bind::Timestamp(parse_timestamp(text)?)
-        }
-        L::NaiveDateTime => {
-            let text = value.as_str().ok_or_else(|| wrong("a datetime"))?;
-            Bind::NaiveDateTime(parse_timestamp(text)?.naive_utc())
-        }
-        L::Date => Bind::Date(
-            value
-                .as_str()
-                .ok_or_else(|| wrong("a date"))?
-                .parse()
-                .map_err(|e| format!("{e}"))?,
-        ),
+        L::Timestamp => Bind::Timestamp(parse_timestamp(text("a timestamp")?)?),
+        L::NaiveDateTime => Bind::NaiveDateTime(parse_timestamp(text("a datetime")?)?.naive_utc()),
+        L::Date => Bind::Date(text("a date")?.parse().map_err(|e| format!("{e}"))?),
         L::Time => {
-            let text = value.as_str().ok_or_else(|| wrong("a time"))?;
+            let text = text("a time")?;
             // Rails' Time type: a full date-time keeps its time of day in UTC
             // (`2005-01-30t15:28:00+01:00` is `14:28:00`).
             Bind::Time(match text.parse() {
@@ -2979,22 +2885,7 @@ fn time_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Str
                     .time(),
             })
         }
-        _ => return Err(wrong("a value of the column's type")),
-    })
-}
-
-/// [`bind_of`] for the uuid, PostgreSQL-specific and array columns.
-fn other_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
-    use LogicalType as L;
-    let wrong = |what: &str| format!("expected {what}, got {value:?}");
-    Ok(match column.logical {
-        L::Uuid => Bind::Uuid(
-            value
-                .as_str()
-                .ok_or_else(|| wrong("a uuid"))?
-                .parse()
-                .map_err(|e| format!("{e}"))?,
-        ),
+        L::Uuid => Bind::Uuid(text("a uuid")?.parse().map_err(|e| format!("{e}"))?),
         L::Pg(_) => {
             return Err(
                 "a PostgreSQL-specific column type (range, network, geometric, ..) has no \
@@ -3015,7 +2906,6 @@ fn other_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, St
             }
             Bind::Array(element, binds)
         }
-        _ => return Err(wrong("a value of the column's type")),
     })
 }
 
@@ -3026,56 +2916,23 @@ fn yaml_dump(value: &Yaml) -> std::result::Result<String, String> {
 }
 
 fn element_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> {
-    match element {
-        Element::Bool
-        | Element::SmallInt
-        | Element::Integer
-        | Element::BigInt
-        | Element::Double => element_number_bind(element, item),
-        Element::NaiveDateTime | Element::Timestamp => element_time_bind(element, item),
-        Element::Text | Element::Uuid | Element::Decimal | Element::Enum(..) | Element::Json => {
-            element_text_bind(element, item)
-        }
-    }
-}
-
-/// [`element_bind`] for the boolean and numeric elements.
-fn element_number_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> {
+    let int = || item.as_i64().ok_or(());
+    let text = || scalar_text(item).ok_or(());
     Ok(match element {
         Element::Bool => Bind::Bool(item.as_bool().ok_or(())?),
-        Element::SmallInt => Bind::I16(i16::try_from(item.as_i64().ok_or(())?).map_err(|_| ())?),
-        Element::Integer => Bind::I32(i32::try_from(item.as_i64().ok_or(())?).map_err(|_| ())?),
-        Element::BigInt => Bind::I64(item.as_i64().ok_or(())?),
+        Element::SmallInt => Bind::I16(i16::try_from(int()?).map_err(|_| ())?),
+        Element::Integer => Bind::I32(i32::try_from(int()?).map_err(|_| ())?),
+        Element::BigInt => Bind::I64(int()?),
         Element::Double => Bind::F64(item.as_f64().ok_or(())?),
-        _ => return Err(()),
-    })
-}
-
-/// [`element_bind`] for the date-time elements.
-fn element_time_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> {
-    Ok(match element {
         Element::NaiveDateTime => {
-            let text = scalar_text(item).ok_or(())?;
-            Bind::NaiveDateTime(parse_timestamp(&text).map_err(|_| ())?.naive_utc())
+            Bind::NaiveDateTime(parse_timestamp(&text()?).map_err(|_| ())?.naive_utc())
         }
-        Element::Timestamp => {
-            Bind::Timestamp(parse_timestamp(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
-        }
-        _ => return Err(()),
-    })
-}
-
-/// [`element_bind`] for the text, uuid, decimal, enum and JSON elements.
-fn element_text_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> {
-    Ok(match element {
-        Element::Text => Bind::Text(scalar_text(item).ok_or(())?),
+        Element::Timestamp => Bind::Timestamp(parse_timestamp(&text()?).map_err(|_| ())?),
+        Element::Text => Bind::Text(text()?),
         Element::Uuid => Bind::Uuid(item.as_str().ok_or(())?.parse().map_err(|_| ())?),
-        Element::Decimal => Bind::Decimal(scalar_text(item).ok_or(())?.parse().map_err(|_| ())?),
-        Element::Enum(ty, _) => Bind::Enum(ty, scalar_text(item).ok_or(())?),
-        Element::Json => {
-            Bind::Json(serde_json::from_str(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
-        }
-        _ => return Err(()),
+        Element::Decimal => Bind::Decimal(text()?.parse().map_err(|_| ())?),
+        Element::Enum(ty, _) => Bind::Enum(ty, text()?),
+        Element::Json => Bind::Json(serde_json::from_str(&text()?).map_err(|_| ())?),
     })
 }
 // reason: midnight is a valid time
