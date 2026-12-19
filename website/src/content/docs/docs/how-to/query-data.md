@@ -127,6 +127,76 @@ let order = match direction {
 let posts = Post::query().order(order).all().on(&db).await?;
 ```
 
+## 6. Name a query with a scope
+
+A filter you use in more than one place belongs on the model. Mark it `#[scope]` in a `#[scopes]` impl block; it takes the query so far and returns the refined query, and chains like any other method:
+
+```rust
+#[scopes(crate = loco_rs::orm)]
+impl Post {
+    #[scope]
+    pub fn published(q: ModelQuery<Post>) -> ModelQuery<Post> {
+        q.filter(Post::status.eq(PostStatus::Published))
+    }
+
+    #[scope]
+    pub fn newest(q: ModelQuery<Post>) -> ModelQuery<Post> {
+        q.order(Post::created_at.desc())
+    }
+}
+```
+
+```rust
+use crate::models::posts::PostScopes; // brings the chaining methods into scope
+
+let latest = Post::published().newest().limit(5).all().on(&db).await?;
+let mine = Post::filter(Post::user_id.eq(user.id))
+    .published()
+    .count()
+    .on(&db)
+    .await?;
+```
+
+<div class="infobox">
+Write <code>ModelQuery&lt;Post&gt;</code>, not <code>Query&lt;Post&gt;</code>: inside an app, <code>Query</code> from the prelude is axum's request extractor. A scope can also take arguments after the query. A <em>default</em> scope (applied to every query of the model) is covered in <code>loco-orm/docs/guide/querying.md</code> §15 and §50.
+</div>
+
+## 7. Walk a large table in batches
+
+`all` loads every matching row into memory. To process a whole table, walk it in primary-key order a slice at a time. `find_each` calls your closure per record; `find_in_batches` per slice:
+
+```rust
+let rows = Post::query()
+    .batch_size(500)
+    .find_each(async |post: Post| {
+        reindex(&post).await?; // your own function
+        Ok(())
+    })
+    .on(&db)
+    .await?;
+
+Post::query()
+    .batch_size(500)
+    .find_in_batches(async |posts: Vec<Post>| {
+        println!("got {} posts", posts.len());
+        Ok(())
+    })
+    .on(&db)
+    .await?;
+```
+
+`find_each` returns the number of rows it visited, and a closure error stops the walk. The default slice is 1000 rows. To change rows in slices instead of loading them, use `in_batches`, which hands you slices as relations you can update or delete:
+
+```rust
+let archived = Post::filter(Post::status.eq(PostStatus::Draft))
+    .in_batches()
+    .update_all(|c| c.set(Post::status, PostStatus::Archived))
+    .on(&db)
+    .await?;
+```
+
+Start-and-finish bounds, reverse order and batches over a composite key are in `loco-orm/docs/guide/querying.md` §2.2 and §65. For paging a result for a client, see [Paginate results](/docs/how-to/paginate).
+
 ## Result
 
 You have a typed `Cond<Post>` built from readable method calls and operators, checked against the model's column types at compile time, and it composes with `.filter()`, `.order()`, and — as the next guide shows — `.paginate()`.
@@ -134,4 +204,6 @@ You have a typed `Cond<Post>` built from readable method calls and operators, ch
 ## Next
 
 - [Paginate results](/docs/how-to/paginate) using the query you just built.
+- [Relate models](/docs/how-to/model-associations) to query across `has_many` and `belongs_to`.
+- The rest of the query surface (grouping, aggregates, subqueries, raw SQL) is in `loco-orm/docs/guide/querying.md`.
 - [Query DSL & pagination reference](/docs/reference/query-pagination) for every operator's exact SQL output.

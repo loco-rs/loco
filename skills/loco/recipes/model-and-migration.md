@@ -243,6 +243,54 @@ handler — see `endpoint.md`.
 
 `src/models/users.rs` in the starter app is a working instance.
 
+## Relations, enums and locks
+
+Declare both sides by hand (import the other model so the attribute can name
+it) and read through `related` / `includes` / `joins`; nothing loads lazily:
+
+```rust
+#[belongs_to(user: User)]
+#[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
+#[has_many(attachments: crate::models::attachments::Attachment, as = attachable)]
+#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
+pub struct Post { /* .. */ }
+
+let comments = post.related(Post::comments).order(Comment::created_at.desc()).all().await?;
+let posts = Post::query().includes(Post::comments).all().await?; // then post.comments()
+let commented = Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all().await?;
+```
+
+- A polymorphic column (`#[polymorphic(Post, Comment)] attachable: Attachable`)
+  is `t.morph("attachable")` in the migration, written by hand: the generator
+  has no field type for it. The generated `Attachable` enum is not
+  `Deserialize`, so remove `#[derive(serde::Deserialize)]` from that model.
+- A `lock_version` or enum column needs `.default(..)` in its
+  migration. `generate migration ... status:string!` and `lock_version:int!`
+  write `NOT NULL` with no default; edit the migration before it first runs
+  (`c.string().default("draft")`, `c.bigint().default(0)`).
+- An enum is `#[db_enum(crate = loco_rs::orm)] enum PostStatus { Draft, .. }`
+  stored as text; the field is `#[column(default)] pub status: PostStatus`, and
+  queries are typed: `Post::status.eq(PostStatus::Published)`.
+- `#[lock_version] pub lock_version: i64` makes a stale update fail with
+  `orm::Error::Stale` (a 409). `Post::filter(..).lock().one()` inside
+  `transaction(..)` is `FOR UPDATE` (no-op on SQLite; use
+  `db.transaction_with(TxOptions::new().immediate(), ..)` there). A
+  transaction block returning `loco_rs::Result` infers its error type;
+  `transaction_with` needs `orm::Result`. A `transaction(..)` inside a
+  transaction joins it (no savepoint); `tx.transaction(..)` on a
+  `db.transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens
+  one. Never call `db.transaction(..)` inside a transaction: it starts a
+  separate transaction on a second connection that commits on its own.
+- `Error::Validation` and `Error::Aborted` (a `before_*` callback returned
+  `Err(orm::Error::aborted::<Self>(Op::Create))`) answer 422; `Stale` and
+  `UniqueViolation` answer 409.
+
+The docs site has a how-to for each: `model-associations`,
+`model-validations-callbacks` and `transactions-locking`. Scopes and batches
+(`find_each`, `find_in_batches`) are in `query-data`, label fixtures in
+`model-tests`. Niche features (encryption, STI, composite keys, soft delete,
+upsert, JSON stores, PostgreSQL types) are in `loco-orm/docs/guide/`.
+
 ## Changing an existing schema
 
 Never edit a migration that has already run. Generate a new one:
