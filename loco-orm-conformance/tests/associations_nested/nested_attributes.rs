@@ -1044,6 +1044,10 @@ async fn nested_attributes__test_should_unset_association_when_an_existing_recor
         .await
         .unwrap();
     check("L550", &saved.pirate_id.map(|id| id.get().to_owned()));
+    check(
+        "L551",
+        &pirate_of(&saved, &tx).await.map(|p| p.id.get().to_owned()),
+    );
     let reloaded = Ship::find(ship_.id).on(&tx).await.unwrap();
     check("L555", &reloaded.pirate_id.map(|id| id.get().to_owned()));
     check(

@@ -173,7 +173,7 @@ impl Destinations for ProjectHooks {
             return Ok(None);
         };
         // `None`: the project was deleted after the job was queued.
-        let Some(project) = Project::find_by(Project::pid.eq(pid), &ctx.db).await? else {
+        let Some(project) = Project::find_by(Project::pid.eq(pid)).await? else {
             return Ok(None);
         };
         Ok(match channel {

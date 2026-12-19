@@ -152,7 +152,7 @@ async fn create(
     let item = Note::new()
         .set(Note::title, params.title)
         .set(Note::content, params.content)
-        .create(&ctx.db)
+        .create()
         .await?;
 
     Ok((StatusCode::CREATED, Json(NoteDto::from(item))).into_response())

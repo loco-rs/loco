@@ -17,6 +17,14 @@ async fn locking__test_lock_without_default_sets_version_to_zero() {
     let t1 = LockedWithoutDefault::find(t1.id).on(&tx).await.unwrap();
     check("L289", &t1.lock_version.unwrap_or_default());
     check("L290", &t1.lock_version);
+    // L283 on `LockWithoutDefault.new` (L284, `lock_version_before_type_cast`, has no counterpart).
+    let unsaved = LockedWithoutDefault::new();
+    check(
+        "L283",
+        &unsaved
+            .attribute(LockedWithoutDefault::lock_version)
+            .unwrap_or_default(),
+    );
 }
 
 #[tokio::test]
@@ -31,6 +39,14 @@ async fn locking__test_lock_with_custom_column_without_default_sets_version_to_z
     let t1 = LockedWithCustomColumn::find(t1.id).on(&tx).await.unwrap();
     check("L433", &t1.custom_lock_version.unwrap_or_default());
     check("L434", &t1.custom_lock_version);
+    // L427 on `LockWithCustomColumn.new` (L428, before type cast, has no counterpart).
+    let unsaved = LockedWithCustomColumn::new();
+    check(
+        "L427",
+        &unsaved
+            .attribute(LockedWithCustomColumn::custom_lock_version)
+            .unwrap_or_default(),
+    );
 }
 
 #[tokio::test]

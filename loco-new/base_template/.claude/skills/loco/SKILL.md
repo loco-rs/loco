@@ -30,7 +30,7 @@ are the answer to most "how do I get at X" questions:
 
 | Field | Use |
 |---|---|
-| `ctx.db` | `Db` — every loco-orm call takes `&ctx.db` (or a transaction) |
+| `ctx.db` | `Db` — loco-orm calls take no database argument: they run on the one in scope (see [how a query finds its database](/docs/explanation/finding-the-database)); name another with `.on(&db)` |
 | `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings. Your own `settings:` block: `ctx.settings::<T>()` (parsed once), `Settings(s): Settings<T>` in a handler |
 | `ctx.mailer` | mailer transport (mailers use it via `&ctx`) |
 | `ctx.storage` | file storage abstraction |
@@ -101,8 +101,8 @@ import or call you have not verified, check the index first.
 
 The inverse mistake is more common: reaching for the Rails or SQL name of a
 method that exists under another one. `.ge()` not `.gte()`, `.in_list()` not
-`.is_in()`, `a | b` not `Cond::or`, `change().set(Post::title, ..).update(db)` not
-`save(db)`. See `errors.md` §1 before concluding a method is missing.
+`.is_in()`, `a | b` not `Cond::or`, `change().set(Post::title, ..).update()` not
+`save()`. See `errors.md` §1 before concluding a method is missing.
 
 ## Escape hatch — reading framework source
 
