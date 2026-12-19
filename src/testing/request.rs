@@ -287,7 +287,8 @@ where
     )
     .unwrap();
 
-    callback(server, boot.app_context.clone()).await;
+    let ctx = boot.app_context.clone();
+    boot.app_context.db_scope(|| callback(server, ctx)).await;
 }
 
 /// Executes a test server request using the provided callback and the default boot process.
