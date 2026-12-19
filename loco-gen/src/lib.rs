@@ -232,7 +232,11 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
         Component::Worker { name } => {
-            let vars = json!({"name": name, "pkg_name": appinfo.app_name});
+            let vars = json!({
+                "name": name,
+                "pkg_name": appinfo.app_name,
+                "needs_worker_process": needs_worker_process(&appinfo.working_dir),
+            });
             render_template(rrgen, Path::new("worker"), &vars)?
         }
         Component::Mailer { name } => {
@@ -365,6 +369,18 @@ fn is_listed(list: &str, module: &str) -> bool {
         let code = line.split("//").next().unwrap_or_default();
         code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
             .any(|word| word == module)
+    })
+}
+
+/// Whether the app's queue runs workers in a separate process
+/// (`mode: BackgroundQueue`). `BackgroundAsync` and `ForegroundBlocking` run
+/// them inside the server, so `start --worker` would be no use there. An
+/// unreadable config counts as needing one.
+fn needs_worker_process(dir: &Path) -> bool {
+    std::fs::read_to_string(dir.join("config/development.yaml")).map_or(true, |yaml| {
+        yaml.lines()
+            .filter_map(|l| l.trim().strip_prefix("mode:"))
+            .all(|m| m.trim().trim_matches('"') == "BackgroundQueue")
     })
 }
 

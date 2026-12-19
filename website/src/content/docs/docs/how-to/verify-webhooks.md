@@ -89,7 +89,7 @@ async fn github(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/webhooks")
-        .add("/github", post(github))
+        .post("/github", github)
 }
 ```
 

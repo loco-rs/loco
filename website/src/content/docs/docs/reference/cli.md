@@ -131,6 +131,8 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 
 `enum DbCommands`, `src/cli.rs:524-566` — only present when `with-db` is enabled. Each command runs the migrations the app lists in `src/migrations/mod.rs` (handed over by `Hooks::migrations`) through loco-orm's migrator.
 
+`db` takes a global `-v/--verbose` (before or after the subcommand: `db migrate --verbose`, `db -v migrate`). By default `migrate`, `down`, `redo` and `reset` print one line per migration (`== 20240101000001 create_posts: migrated (0.0012s)`) and no SQL; `--verbose` also logs every SQL statement at the configured log level. `RUST_LOG` and a `trace` log level always show the SQL.
+
 | Command | Flags | Purpose |
 |---|---|---|
 | `create` | — | Create the schema/database |

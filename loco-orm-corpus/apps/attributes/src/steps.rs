@@ -41,19 +41,19 @@ fn tags(list: &[&str]) -> Attr<TagsAttr> {
     Attr(list.iter().map(|s| (*s).to_owned()).collect())
 }
 
-async fn find(id: i64, db: &Db) -> Product {
-    Product::find(pid(id), db).await.unwrap()
+async fn find(id: i64, _db: &Db) -> Product {
+    Product::find(pid(id)).await.unwrap()
 }
 
 fn prod(p: &Product) -> Value {
     json!({"name": p.name, "sku": p.sku, "price": p.price.0})
 }
 
-async fn raw_text(id: i64, col: &str, db: &Db) -> String {
+async fn raw_text(id: i64, col: &str, _db: &Db) -> String {
     let row: (String,) = raw::query(&format!(
         "SELECT CAST({col} AS TEXT) FROM products WHERE id = {id}"
     ))
-    .one(db)
+    .one()
     .await
     .unwrap();
     row.0
@@ -80,16 +80,16 @@ async fn a01(db: &Db) -> Value {
         .set(Product::code, "C-100")
         .set(Product::created_at, now())
         .set(Product::updated_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap();
     prod(&find(p.id.into_inner(), db).await)
 }
 
 /// A02 a normalizer also applies to a lookup value.
-async fn a02(db: &Db) -> Value {
+async fn a02(_db: &Db) -> Value {
     let found = Product::filter(Product::sku.eq(" an-1 "))
-        .first(db)
+        .first()
         .await
         .unwrap();
     json!({"by_sku": found.map(|p| p.name), "normalized": "AN-1"})
@@ -101,7 +101,7 @@ async fn a03(db: &Db) -> Value {
     let before = p.price.0;
     let change = p.change().set(Product::price, money("5.5"));
     let changed = change.will_save_change_to(Product::price);
-    let saved = change.update(db).await.unwrap();
+    let saved = change.update().await.unwrap();
     json!({"before": before, "after": saved.price.0, "changed": changed, "stored": raw_int(1, "price", db).await})
 }
 
@@ -123,7 +123,7 @@ async fn a05(db: &Db) -> Value {
     list.push("hd".to_owned());
     p.change()
         .set(Product::tags, Attr(list))
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"before": before, "stored": raw_text(3, "tags", db).await, "now": find(3, db).await.tags.0})
@@ -146,7 +146,7 @@ async fn a07(db: &Db) -> Value {
     next.color = Some("red".to_owned());
     let change = p.change().set(Product::settings, Json(next));
     let color_changed = change.will_save_change_to(Product::settings);
-    change.update(db).await.unwrap();
+    change.update().await.unwrap();
     let now = find(1, db).await;
     json!({
         "before": before, "changed": color_changed, "size_changed": false,
@@ -163,7 +163,7 @@ async fn a08(db: &Db) -> Value {
     next.size = Some("s".to_owned());
     p.change()
         .set(Product::settings, Json(next))
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"before": before, "stored": serde_json::from_str::<Value>(&raw_text(2, "settings", db).await).unwrap()})
@@ -171,7 +171,7 @@ async fn a08(db: &Db) -> Value {
 
 /// A09 enum with prefix: predicates and scopes.
 async fn a09(db: &Db) -> Value {
-    let count = |s: Status| Product::filter(Product::status.eq(s)).count(db);
+    let count = |s: Status| Product::filter(Product::status.eq(s)).count();
     let a = find(1, db).await;
     json!({
         "live": count(Status::Live).await.unwrap(),
@@ -187,21 +187,21 @@ async fn a09(db: &Db) -> Value {
 async fn a10(db: &Db) -> Value {
     let c = find(3, db).await;
     let digital_count = Product::filter(Product::kind.eq(Kind::Digital))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let a = find(1, db).await;
     let a = a
         .change()
         .set(Product::kind, Kind::Digital)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let after_bang = json!([a.kind.name(), raw_int(1, "kind", db).await]);
     let a = a
         .change()
         .set(Product::kind, Kind::Physical)
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({
@@ -229,7 +229,7 @@ async fn a12(db: &Db) -> Value {
 /// A13 other columns still update.
 async fn a13(db: &Db) -> Value {
     let p = find(1, db).await;
-    p.change().set(Product::stock, 6).update(db).await.unwrap();
+    p.change().set(Product::stock, 6).update().await.unwrap();
     let now = find(1, db).await;
     json!({"stock": now.stock, "code": now.code})
 }
@@ -270,7 +270,7 @@ async fn a15(db: &Db) -> Value {
         .change()
         .set(Product::name, "Balloon Pro")
         .set(Product::stock, 3);
-    let saved = change.update_saved(db).await.unwrap();
+    let saved = change.update_saved().await.unwrap();
     let mut keys: Vec<&str> = saved
         .saved_changes()
         .iter()
@@ -330,7 +330,7 @@ async fn a18(db: &Db) -> Value {
         .change()
         .set(Product::status, Status::Live)
         .set(Product::price, money("3.00"))
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let status = saved

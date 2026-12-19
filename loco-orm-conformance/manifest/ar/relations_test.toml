@@ -2010,8 +2010,8 @@ area = "querying"
 ruby = "test_intersection_with_array"
 class = "RelationTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D3840"
 
 [[test]]
 id = "relations__test_primary_key"

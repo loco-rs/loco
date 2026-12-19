@@ -1133,7 +1133,7 @@ since they restate the trait's own API.
 
 ### `EncryptedDocument<T, S>`
 
-- `fn` **new**`(value: T) -> Self` — Wrap a document for a write
+- `fn` **new**`(value: T) -> Self` — Wrap a value for a write
 
 ### `EncryptedJson<T, S>`
 
@@ -3223,7 +3223,6 @@ since they restate the trait's own API.
 - **check_target_version**`(version: Option<&str>) -> Result<()>`
 - **collation**`(config: &DbConfig) -> Result<Option<String>>`
 - **create**`(config: &DbConfig) -> Result<()>`
-- **create_with**`(self: &Self, config: &DbConfig) -> Result<()>`
 - **drop**`(config: &DbConfig) -> Result<()>`
 - **migrate**`(self: &Self, db: &Db, migrations: &Migrations, options: &MigrateOptions) -> Result<MigrateOutcome>`
 - **purge**`(config: &DbConfig) -> Result<()>`
@@ -3244,6 +3243,7 @@ since they restate the trait's own API.
 - **create_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
 - **create_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>`
 - **create_reported**`(config: &DbConfig) -> Result<TaskMessage>`
+- **create_with**`(self: &Self, config: &DbConfig) -> Result<()>`
 - **db_dir**`(self: &Self) -> &Path`
 - **drop_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
 - **drop_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>`
@@ -4274,8 +4274,9 @@ since they restate the trait's own API.
 - **toggle**`(self: &Self, column: C) -> Self::Changes`
 - **touch**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **touch_columns**`(self: &Self, columns: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
-- **valid**`(self: &Self) -> Result<(), ValidationErrors>`
+- **valid**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **valid_in**`(self: &Self, context: impl Trait) -> Result<(), ValidationErrors>`
+- **valid_without_queries**`(self: &Self) -> Result<(), ValidationErrors>`
 
 #### `trait Record`
 

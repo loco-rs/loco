@@ -28,12 +28,12 @@ steps! {
     "Y05" => y05, "Y06" => y06, "Y07" => y07, "Y08" => y08,
 }
 
-async fn state(db: &Db) -> Value {
-    let captains = Captain::query().order(Captain::id).all(db).await.unwrap();
-    let birds = Bird::query().order(Bird::id).all(db).await.unwrap();
-    let toys = Toy::query().order(Toy::id).all(db).await.unwrap();
-    let boats = Boat::query().order(Boat::id).all(db).await.unwrap();
-    let ships = Ship::query().order(Ship::id).all(db).await.unwrap();
+async fn state(_db: &Db) -> Value {
+    let captains = Captain::query().order(Captain::id).all().await.unwrap();
+    let birds = Bird::query().order(Bird::id).all().await.unwrap();
+    let toys = Toy::query().order(Toy::id).all().await.unwrap();
+    let boats = Boat::query().order(Boat::id).all().await.unwrap();
+    let ships = Ship::query().order(Ship::id).all().await.unwrap();
     json!({
         "captains": captains.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),
         "birds": birds.iter().map(|b| json!([b.name, b.color, b.captain_id.map(|i| *i.get())])).collect::<Vec<_>>(),
@@ -43,9 +43,9 @@ async fn state(db: &Db) -> Value {
     })
 }
 
-async fn hook(db: &Db) -> Captain {
+async fn hook(_db: &Db) -> Captain {
     Captain::filter(Captain::name.eq("Hook"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -67,7 +67,8 @@ async fn y01(db: &Db) -> Value {
     let c = hook(db).await;
     Graph::of(&c)
         .nested(Captain::boat, BoatParams::new().name("Galleon"))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     json!({"state": state(db).await})
@@ -77,18 +78,20 @@ async fn y01(db: &Db) -> Value {
 async fn y02(db: &Db) -> Value {
     let c = hook(db).await;
     let boat = Boat::filter(Boat::captain_id.eq(c.id))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     Graph::of(&c)
         .nested(Captain::boat, BoatParams::new().id(boat.id).destroy())
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     Graph::of(&c)
         .nested(Captain::ship, ShipParams::new().destroy())
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     json!({"state": state(db).await})
@@ -99,7 +102,7 @@ async fn y02(db: &Db) -> Value {
 async fn y03(db: &Db) -> Value {
     let c = hook(db).await;
     let polly = Bird::filter(Bird::name.eq("Polly"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -112,7 +115,8 @@ async fn y03(db: &Db) -> Value {
                 bird("", ""),
             ],
         )
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     Graph::of(&c)
@@ -123,7 +127,8 @@ async fn y03(db: &Db) -> Value {
                 ToyParams::new().name("ball"),
             ],
         )
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     json!({"state": state(db).await})
@@ -137,7 +142,8 @@ async fn y04(db: &Db) -> Value {
             Captain::birds,
             vec![bird("", "x"), bird("Fine", "y"), bird("", "z")],
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({"ok": r.is_ok(), "errors": r.err().map(|e| errors(&e)), "state": state(db).await})
 }
@@ -157,11 +163,13 @@ async fn y05(db: &Db) -> Value {
             Captain::birds,
             vec![bird("A", "1"), bird("B", "2"), bird("C", "3").destroy()],
         )
-        .save(db)
+        .save()
+        .on(db)
         .await;
     let four = Graph::of(&c)
         .nested(Captain::birds, vec![bird("D", "4"); 4])
-        .save(db)
+        .save()
+        .on(db)
         .await;
     json!({
         "three": three.as_ref().map_or_else(|e| label(e), |_| "ok"),
@@ -174,16 +182,17 @@ async fn y05(db: &Db) -> Value {
 async fn y06(db: &Db) -> Value {
     let c = Captain::new()
         .set(Captain::name, "Smee")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Graph::of(&c)
         .nested(Captain::ship, ShipParams::new().name("Skiff"))
-        .save(db)
+        .save()
+        .on(db)
         .await
         .unwrap();
     let ships = Ship::filter(Ship::captain_id.eq(c.id))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"ships": ships, "state": state(db).await})
@@ -198,7 +207,8 @@ async fn y07(db: &Db) -> Value {
                     Captain::toys,
                     vec![ToyParams::new().name("kite"), ToyParams::new().name("kite")],
                 )
-                .save(tx)
+                .save()
+                .on(tx)
                 .await?;
             Ok::<_, Error>(())
         })
@@ -211,12 +221,13 @@ async fn y08(db: &Db) -> Value {
     let tx = db.begin().await.unwrap();
     Graph::create(Captain::new().set(Captain::name, "Tootles"))
         .nested(Captain::toys, vec![ToyParams::new().name("drum")])
-        .save(&tx)
+        .save()
+        .on(&tx)
         .await
         .unwrap();
     tx.rollback().await.unwrap();
     let n = Captain::filter(Captain::name.eq("Tootles"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"rolled_back": n, "state": state(db).await})

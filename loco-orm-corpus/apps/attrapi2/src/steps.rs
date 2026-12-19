@@ -63,7 +63,7 @@ fn names<M: loco_orm::Model>(cols: &[loco_orm::write::dirty::ColumnRef<M>]) -> V
 }
 
 async fn doc(db: &Db, id: i64) -> Doc {
-    Doc::find(Id::<Doc>::new(id), db).await.unwrap()
+    Doc::find(Id::<Doc>::new(id)).on(db).await.unwrap()
 }
 
 /// Y01 `title_will_change!` then save.
@@ -72,7 +72,7 @@ async fn y01(db: &Db) -> Value {
     let d = doc(db, 1).await;
     let c = d.change().will_change(Doc::title);
     let changed = names(&c.changed());
-    let saved = c.update_saved(db).await.unwrap();
+    let saved = c.update_saved().await.unwrap();
     let (writes, cols) = written();
     json!({"changed": changed, "writes": writes, "columns": cols,
            "after": names(&(*saved).clone().change().changed())})
@@ -88,7 +88,7 @@ async fn y02(db: &Db) -> Value {
         .clear_change(Doc::title);
     let title = c.attribute(Doc::title);
     let changed = c.has_changes_to_save();
-    c.update(db).await.unwrap();
+    c.update().await.unwrap();
     let (writes, cols) = written();
     json!({"title": title, "changed": changed, "writes": writes, "columns": cols,
            "stored": doc(db, 1).await.title})
@@ -101,7 +101,7 @@ async fn y03(db: &Db) -> Value {
         .set(Doc::title, "new")
         .set(Doc::body, "x")
         .set(Doc::qty, 5)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let (_, cols) = written();
@@ -119,7 +119,7 @@ async fn y03(db: &Db) -> Value {
     let updated = created
         .change()
         .set(Doc::qty, 6)
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let on_update: Vec<Value> = updated
@@ -131,7 +131,7 @@ async fn y03(db: &Db) -> Value {
         .clone()
         .change()
         .will_change(Doc::body)
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let on_forced: Vec<Value> = forced
@@ -162,13 +162,13 @@ async fn y04(db: &Db) -> Value {
 async fn y05(db: &Db) -> Value {
     watch(db);
     let d = doc(db, 2).await;
-    let saved = d.change().set(Doc::qty, 9).update_saved(db).await.unwrap();
+    let saved = d.change().set(Doc::qty, 9).update_saved().await.unwrap();
     let after = (
         saved.saved_changes().len(),
         (*saved).clone().change().has_changes_to_save(),
     );
     written();
-    (*saved).clone().change().update(db).await.unwrap();
+    (*saved).clone().change().update().await.unwrap();
     let (writes, _) = written();
     json!({"after": after, "second_save_writes": writes})
 }

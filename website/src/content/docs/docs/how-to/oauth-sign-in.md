@@ -166,7 +166,7 @@ The state cookie (`loco_oauth_state_<provider>`, prefix set by `auth.oauth.state
 
 ```rust
 pub fn routes() -> Routes {
-    oauth::routes::<OAuth>().add("/github/setup", get(github_app_setup))
+    oauth::routes::<OAuth>().get("/github/setup", github_app_setup)
 }
 
 async fn github_app_setup(CurrentUser(user): CurrentUser<String>) -> Result<Response> {
