@@ -174,7 +174,12 @@ async fn synth_table(
                     1 + (seed + k as u64) % 27
                 ))
             } else {
-                qy.bind(format!("s{seed}r{k}"))
+                // Short: the column may be a `varchar(20)` that PostgreSQL enforces.
+                let v = format!("s{:x}r{k}", seed & 0xF_FFFF);
+                qy.bind(match declared_len(&ty) {
+                    Some(m) => v.chars().take(m).collect::<String>(),
+                    None => v,
+                })
             };
         }
         let _ = qy.execute(&mut *c).await;
@@ -312,6 +317,7 @@ async fn vary_table(
         }
         let donor = ids[rng.below(ids.len())].clone();
         let owner = ids[rng.below(ids.len())].clone();
+        let tbl = t;
         let names: Vec<String> = cols.iter().map(|c| q(&c.0)).collect();
         let exprs: Vec<String> = cols
             .iter()
@@ -343,13 +349,20 @@ async fn vary_table(
                         } else {
                             format!("date(b.{qn}, '+{days} days')")
                         }
-                    } else if let Some(max) = declared_len(&t) {
-                        // `varchar(N)` is enforced on PostgreSQL: keep the value within N with a short suffix.
-                        let suffix = format!("~{:x}{k}", seed & 0xF_FFFF);
-                        let keep = max.saturating_sub(suffix.len()).max(1);
-                        format!("substr(b.{qn}, 1, {keep}) || '{suffix}'")
                     } else {
-                        format!("b.{qn} || '~s{seed}n{k}'")
+                        // `varchar(N)` is enforced on PostgreSQL, but the SQLite type may not say N (a migration's
+                        // `limit`), so stay within the longest value already stored (or the declared N): a short
+                        // suffix, the original value cut to fit. A column too narrow for a suffix keeps its value
+                        // (the INSERT OR IGNORE then adds nothing unless another unique column differs).
+                        let suffix = format!("~{:x}{k}", seed & 0xF_FFFF);
+                        let n = suffix.len();
+                        let cap = match declared_len(&t) {
+                            Some(m) => format!("{m}"),
+                            None => format!("(SELECT MAX(length({qn})) FROM {})", q(tbl)),
+                        };
+                        format!(
+                            "CASE WHEN {cap} > {n} THEN substr(b.{qn}, 1, {cap} - {n}) || '{suffix}' ELSE b.{qn} END"
+                        )
                     }
                 } else {
                     format!("b.{qn}")

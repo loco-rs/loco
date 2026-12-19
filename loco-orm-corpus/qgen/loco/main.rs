@@ -547,6 +547,9 @@ macro_rules! row_arm {
 
 /// Rounds an average to six places: sqlite and postgres agree to far more than that.
 fn r6(x: f64) -> Value {
+    // 6 places is 16 significant digits at ~1e9, past what an f64 holds: round to 14 significant digits first
+    // (the same step as `avg6` in ar.rb) so both sides agree on the last place.
+    let x: f64 = format!("{x:.13e}").parse().unwrap_or(x);
     json!((x * 1e6).round() / 1e6)
 }
 /// A group key on the wire: stored text for an enum, the plain value otherwise.
