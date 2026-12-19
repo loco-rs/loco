@@ -833,9 +833,9 @@ impl<'a> Generator<'a> {
         };
         // A relation is a field named after it. A polymorphic reference's record enum is
         // not written (its loader is not generic, so it has no bound to wait on).
-        let ser_head = if is_include {
+        let ser_include = |target: Tokens| {
             quote! {
-                impl #loader_generics #p::SerHead<#model> for #head
+                impl #loader_generics #p::SerHead<#model> for #target
                 where
                     #loader_where
                     #head: #p::Load<#model>,
@@ -848,6 +848,12 @@ impl<'a> Generator<'a> {
                         __map.serialize_entry(#relation_text, __value)
                     }
                 }
+            }
+        };
+        let ser_head = if is_include {
+            let own = ser_include(quote!(#head));
+            quote! {
+                #own
             }
         } else {
             quote! {
@@ -863,20 +869,9 @@ impl<'a> Generator<'a> {
         };
         // The same relation joined into a parent's `eager_load` (EP, D248) reads like an include.
         let nested_impls = if is_include {
+            let joined = ser_include(quote!(#p::JoinedNested<#head>));
             quote! {
-                impl #loader_generics #p::SerHead<#model> for #p::JoinedNested<#head>
-                where
-                    #loader_where
-                    #head: #p::Load<#model>,
-                    <#head as #p::Load<#model>>::Value: #p::serde::Serialize,
-                {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        __value: &<Self as #p::Load<#model>>::Value,
-                        __map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        __map.serialize_entry(#relation_text, __value)
-                    }
-                }
+                #joined
 
                 impl #generics #has<#p::Here> for (#p::JoinedNested<#head>, T)
                 where
