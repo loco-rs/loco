@@ -22,7 +22,7 @@ pub async fn migrate(db: &Db) {
         ],
     };
     for sql in ddl {
-        raw::execute(sql).run(db).await.expect("create things");
+        raw::execute(sql).run().await.expect("create things");
     }
 }
 

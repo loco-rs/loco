@@ -344,6 +344,9 @@ struct Inner<C: SlotConn> {
     closing: std::sync::atomic::AtomicUsize,
     next_id: AtomicU64,
     rng: AtomicU64,
+    /// Bits the driver keeps about what the pool's connections have been asked to do
+    /// ([`SlotPool::marks`]). They belong to this pool, never to the process.
+    marks: std::sync::atomic::AtomicU8,
 }
 
 /// The pool.
@@ -563,6 +566,7 @@ impl<C: SlotConn> SlotPool<C> {
                 closing: std::sync::atomic::AtomicUsize::new(0),
                 next_id: AtomicU64::new(1),
                 rng: AtomicU64::new(seed),
+                marks: std::sync::atomic::AtomicU8::new(0),
             }),
         }
     }
@@ -741,6 +745,11 @@ impl<C: SlotConn> SlotPool<C> {
             );
         }
         stat
+    }
+
+    /// Driver bits shared by every lease of this pool (SQLite: connection-local state was seen).
+    pub(crate) fn marks(&self) -> &std::sync::atomic::AtomicU8 {
+        &self.inner.marks
     }
 
     /// The pool's counts with no lock taken: as of the last change to the pool, so a caller racing a checkout sees
@@ -2086,6 +2095,11 @@ pub(crate) struct Lease<C: SlotConn> {
 }
 
 impl<C: SlotConn> Lease<C> {
+    /// The driver bits of the pool this lease came from ([`SlotPool::marks`]).
+    pub(crate) fn marks(&self) -> &std::sync::atomic::AtomicU8 {
+        self.pool.marks()
+    }
+
     /// Give the slot up instead of returning it: a connection that is known dead (sqlx `detach`,
     /// `close_on_drop`): its place is free at once and the connection closes in the background.
     pub(crate) fn discard(&mut self) {

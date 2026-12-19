@@ -61,11 +61,11 @@ fn walk(start: i64, max: i32) -> Query<Route> {
 }
 
 /// logistics.01 multi_leg_routes: every route of at most 3 legs out of Amsterdam to Budapest.
-async fn l01(db: &Db) -> Value {
+async fn l01(_db: &Db) -> Value {
     let routes: Vec<Route> = walk(1, 3)
         .filter(Route::location_id.eq(loc(6)))
         .order((Route::hours, Route::hops))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -77,7 +77,7 @@ async fn l01(db: &Db) -> Value {
 }
 
 /// logistics.02 fastest_per_destination: min hours and fewest hops per reachable place.
-async fn l02(db: &Db) -> Value {
+async fn l02(_db: &Db) -> Value {
     type Row = (Id<Location>, i64, Option<i32>, Option<i32>);
     let rows: Vec<Row> = Location::query()
         .with_cte(&walk(1, 4))
@@ -85,7 +85,7 @@ async fn l02(db: &Db) -> Value {
         .order(Location::id)
         .group(Location::id)
         .select((Location::id, count(), min(Route::hours), min(Route::hops)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -96,7 +96,7 @@ async fn l02(db: &Db) -> Value {
 }
 
 /// logistics.03 cycle_safe_reach: UNION walk over the FRA-VIE-BUD-ZAG-FRA loop terminates.
-async fn l03(db: &Db) -> Value {
+async fn l03(_db: &Db) -> Value {
     let reach = Query::<Reach>::recursive_cte_distinct(
         Leg::filter(Leg::from_id.eq(loc(2))).select(Leg::to_id),
         |r| {
@@ -109,7 +109,7 @@ async fn l03(db: &Db) -> Value {
         .filter(Location::id.in_query(Reach::query().select(Reach::location_id)))
         .order(Location::code)
         .select(Location::code)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"reach": codes})
@@ -120,49 +120,49 @@ fn code_of(s: &Shipment) -> Value {
 }
 
 /// logistics.04 state_machine_lock: two handles on one shipment; the second write is stale.
-async fn l04(db: &Db) -> Value {
-    let mine = Shipment::find(1, db).await.unwrap();
-    let theirs = Shipment::find(1, db).await.unwrap();
+async fn l04(_db: &Db) -> Value {
+    let mine = Shipment::find(1).await.unwrap();
+    let theirs = Shipment::find(1).await.unwrap();
     let a = mine
         .change()
         .set(Shipment::status, "picked_up")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let lost = theirs
         .change()
         .set(Shipment::status, "cancelled")
-        .update(db)
+        .update()
         .await;
     let lost_label = match &lost {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),
     };
     // Retry from a fresh read, then a stale delete.
-    let fresh = Shipment::find(1, db).await.unwrap();
+    let fresh = Shipment::find(1).await.unwrap();
     let b = fresh
         .change()
         .set(Shipment::status, "in_transit")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let a_json = code_of(&a);
-    let stale_delete = a.destroy(db).await;
+    let stale_delete = a.destroy().await;
     let del_label = match &stale_delete {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),
     };
-    let now_row = Shipment::find(1, db).await.unwrap();
+    let now_row = Shipment::find(1).await.unwrap();
     json!({"a": a_json, "lost": lost_label, "b": code_of(&b), "stale_delete": del_label, "now": code_of(&now_row)})
 }
 
 /// logistics.05 numeric_ranges: weight bands and a lat/lng box.
-async fn l05(db: &Db) -> Value {
+async fn l05(_db: &Db) -> Value {
     let light: Vec<String> =
         Shipment::filter(Shipment::weight_kg.between(Decimal::new(300, 2), Decimal::new(1000, 2)))
             .order(Shipment::tracking)
             .select(Shipment::tracking)
-            .all(db)
+            .all()
             .await
             .unwrap();
     let boxed: Vec<String> = Location::filter(
@@ -171,12 +171,12 @@ async fn l05(db: &Db) -> Value {
     )
     .order(Location::code)
     .select(Location::code)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let (n, total, heavy): (i64, Option<Decimal>, Option<Decimal>) = Shipment::query()
         .select((count(), sum(Shipment::weight_kg), max(Shipment::weight_kg)))
-        .one(db)
+        .one()
         .await
         .unwrap();
     json!({"light": light, "box": boxed, "n": n, "total": total.map(|d| dec(d, 2)), "heaviest": heavy.map(|d| dec(d, 2))})
@@ -187,19 +187,19 @@ async fn l06(db: &Db) -> Value {
     let ids: Vec<Id<Shipment>> = Shipment::filter(Shipment::status.eq("created"))
         .order(Shipment::id)
         .select(Shipment::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let moved = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let n = Shipment::filter(Shipment::id.in_list(ids.clone()))
                 .change()
                 .set(Shipment::status, "picked_up")
-                .update_all(tx)
+                .update_all()
                 .await?;
             let rows: Vec<Shipment> = Shipment::filter(Shipment::id.in_list(ids.clone()))
                 .order(Shipment::id)
-                .all(tx)
+                .all()
                 .await?;
             Ok::<_, Error>((n, rows))
         })
@@ -209,75 +209,75 @@ async fn l06(db: &Db) -> Value {
 }
 
 /// logistics.07 soft_delete: delete, hide, restore, force delete.
-async fn l07(db: &Db) -> Value {
-    let s = Shipment::find(11, db).await.unwrap();
-    s.destroy(db).await.unwrap();
-    let hidden = Shipment::find(11, db).await.map(|_| true).unwrap_or(false);
-    let live = Shipment::query().count(db).await.unwrap();
-    let all = Shipment::query().with_deleted().count(db).await.unwrap();
+async fn l07(_db: &Db) -> Value {
+    let s = Shipment::find(11).await.unwrap();
+    s.destroy().await.unwrap();
+    let hidden = Shipment::find(11).await.map(|_| true).unwrap_or(false);
+    let live = Shipment::query().count().await.unwrap();
+    let all = Shipment::query().with_deleted().count().await.unwrap();
     let gone: Vec<String> = Shipment::query()
         .only_deleted()
         .order(Shipment::tracking)
         .select(Shipment::tracking)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let back = Shipment::query()
         .only_deleted()
-        .sole(db)
+        .sole()
         .await
         .unwrap()
-        .restore(db)
+        .restore()
         .await
         .unwrap();
     let removed = Shipment::filter(Shipment::status.eq("delivered"))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     let still = Shipment::query()
         .with_deleted()
         .filter(Shipment::status.eq("delivered"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let forced = Shipment::filter(Shipment::tracking.eq("LG-0012"))
-        .force_delete_all(db)
+        .force_delete_all()
         .await
         .unwrap();
     json!({"hidden": !hidden, "live": live, "all": all, "gone": gone,
            "restored": back.deleted_at.is_none(), "bulk_deleted": removed, "kept": still, "forced": forced,
-           "total": Shipment::query().with_deleted().count(db).await.unwrap()})
+           "total": Shipment::query().with_deleted().count().await.unwrap()})
 }
 
 /// logistics.08 polymorphic_events: events on shipments and locations.
-async fn l08(db: &Db) -> Value {
+async fn l08(_db: &Db) -> Value {
     let on_ship = Event::filter(Event::subject.is_a::<Shipment>())
-        .count(db)
+        .count()
         .await
         .unwrap();
     let on_loc = Event::filter(Event::subject.is_a::<Location>())
-        .count(db)
+        .count()
         .await
         .unwrap();
-    let ship = Shipment::find(5, db).await.unwrap();
+    let ship = Shipment::find(5).await.unwrap();
     Event::new()
         .set(Event::subject, ship.id)
         .set(Event::kind, "scan")
         .set(Event::note, Some("hub FRA".to_owned()))
         .set(Event::occurred_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap();
     Event::new()
         .set(Event::subject, Subject::Location(loc(2)))
         .set(Event::kind, "closure")
         .set(Event::occurred_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let evs: Vec<Event> = Event::query().order(Event::id).all(db).await.unwrap();
+    let evs: Vec<Event> = Event::query().order(Event::id).all().await.unwrap();
     let of_5 = Event::filter(Event::subject.eq(Subject::Shipment(ship.id)))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"ship": on_ship, "loc": on_loc, "of_5": of_5,
@@ -286,20 +286,15 @@ async fn l08(db: &Db) -> Value {
 }
 
 /// logistics.09 unique_with_deleted: a tracking number of a soft-deleted row is still taken.
-async fn l09(db: &Db) -> Value {
-    Shipment::find(3, db)
-        .await
-        .unwrap()
-        .destroy(db)
-        .await
-        .unwrap();
+async fn l09(_db: &Db) -> Value {
+    Shipment::find(3).await.unwrap().destroy().await.unwrap();
     let dup = Shipment::new()
         .set(Shipment::tracking, "LG-0003")
         .set(Shipment::origin_id, loc(1))
         .set(Shipment::destination_id, loc(2))
         .set(Shipment::status, "created")
         .set(Shipment::weight_kg, Decimal::new(100, 2))
-        .create(db)
+        .create()
         .await;
     json!({"error": dup.err().map(|e| e.label())})
 }
@@ -317,7 +312,7 @@ async fn l10(db: &Db) -> Value {
         })
         .collect();
     let stored = db
-        .transaction(async |tx| Shipment::insert_all(rows).returning(tx).await)
+        .transaction(async |_tx| Shipment::insert_all(rows).returning().await)
         .await
         .unwrap();
     Value::Array(

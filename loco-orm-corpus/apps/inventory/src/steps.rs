@@ -81,7 +81,8 @@ async fn receive(tx: &Transaction<'_>, w: i64, p: i64, qty: i32) -> Result<()> {
         StockLevel::on_hand,
         StockLevel::on_hand + excluded(StockLevel::on_hand),
     )
-    .run(tx)
+    .run()
+    .on(tx)
     .await?;
     StockMove::new()
         .set(StockMove::warehouse_id, wh(w))
@@ -91,13 +92,14 @@ async fn receive(tx: &Transaction<'_>, w: i64, p: i64, qty: i32) -> Result<()> {
         .set(StockMove::reason, None::<String>)
         .set(StockMove::moved_at, now())
         .set(StockMove::transfer_id, None::<Id<Transfer>>)
-        .create(tx)
+        .create()
+        .on(tx)
         .await?;
     Ok(())
 }
 
 /// W01 on-hand and reserved totals per warehouse, by warehouse id.
-async fn w01(db: &Db) -> Value {
+async fn w01(_db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<i64>, Option<i64>)> = StockLevel::query()
         .joins(StockLevel::warehouse)
         .group(Warehouse::id)
@@ -107,7 +109,7 @@ async fn w01(db: &Db) -> Value {
             sum(StockLevel::reserved),
         ))
         .order(Warehouse::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -117,14 +119,14 @@ async fn w01(db: &Db) -> Value {
 }
 
 /// W02 stock value per warehouse: sum(on_hand * unit_cost), 2 places.
-async fn w02(db: &Db) -> Value {
+async fn w02(_db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<Decimal>)> = StockLevel::query()
         .joins(StockLevel::warehouse)
         .joins(StockLevel::product)
         .group(Warehouse::id)
         .select((Warehouse::id, sum(Product::unit_cost * StockLevel::on_hand)))
         .order(Warehouse::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -146,19 +148,19 @@ async fn w03(db: &Db) -> Value {
     let rows = StockLevel::filter(level(2, 2) | level(1, 2))
         .order(StockLevel::warehouse_id)
         .order(StockLevel::product_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let moves = StockMove::query().count(db).await.unwrap();
+    let moves = StockMove::query().count().await.unwrap();
     json!({"ok": r.is_ok(), "moves": moves,
            "levels": rows.iter().map(|l| json!([l.warehouse_id.get(), l.product_id.get(), l.on_hand, l.reserved])).collect::<Vec<_>>()})
 }
 
 /// W04 issue more than on hand: check_violation, the move is rolled back with it.
 async fn w04(db: &Db) -> Value {
-    let before = StockMove::query().count(db).await.unwrap();
+    let before = StockMove::query().count().await.unwrap();
     let r: Result<(), Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             StockMove::new()
                 .set(StockMove::warehouse_id, wh(1))
                 .set(StockMove::product_id, pr(1))
@@ -167,26 +169,26 @@ async fn w04(db: &Db) -> Value {
                 .set(StockMove::reason, "oversell")
                 .set(StockMove::moved_at, now())
                 .set(StockMove::transfer_id, None::<Id<Transfer>>)
-                .create(tx)
+                .create()
                 .await?;
             StockLevel::filter(level(1, 1))
                 .change()
                 .set(StockLevel::on_hand, StockLevel::on_hand - 100)
-                .update_all(tx)
+                .update_all()
                 .await?;
             Ok(())
         })
         .await;
-    let after = StockMove::query().count(db).await.unwrap();
-    let l = StockLevel::find((wh(1), pr(1)), db).await.unwrap();
+    let after = StockMove::query().count().await.unwrap();
+    let l = StockLevel::find((wh(1), pr(1))).await.unwrap();
     json!({"err": r.err().map(|e| e.label().to_string()), "moves": [before, after], "on_hand": l.on_hand})
 }
 
 /// W05 reserve: the first order fits, the second exceeds what is available.
 async fn w05(db: &Db) -> Value {
     async fn reserve(db: &Db, order: &str, w: i64, p: i64, qty: i32) -> Result<i64, String> {
-        db.transaction(async |tx| {
-            let l = StockLevel::find((wh(w), pr(p)), tx).await?;
+        db.transaction(async |_tx| {
+            let l = StockLevel::find((wh(w), pr(p))).await?;
             if l.on_hand - l.reserved < qty {
                 return Ok(Err("conflict".to_string()));
             }
@@ -198,12 +200,12 @@ async fn w05(db: &Db) -> Value {
                 .set(Reservation::status, "active")
                 .set(Reservation::created_at, now())
                 .set(Reservation::expires_at, now() + chrono::Duration::days(2))
-                .create(tx)
+                .create()
                 .await?;
             StockLevel::filter(level(w, p))
                 .change()
                 .set(StockLevel::reserved, StockLevel::reserved + qty)
-                .update_all(tx)
+                .update_all()
                 .await?;
             Ok(Ok(*r.id.get()))
         })
@@ -214,43 +216,40 @@ async fn w05(db: &Db) -> Value {
     let a = reserve(db, "SO-0100", 1, 1, 5).await;
     let b = reserve(db, "SO-0101", 1, 1, 1000).await;
     let c = reserve(db, "SO-0100", 1, 2, 1).await;
-    let l = StockLevel::find((wh(1), pr(1)), db).await.unwrap();
+    let l = StockLevel::find((wh(1), pr(1))).await.unwrap();
     json!({"first": a, "second": b, "dup_ref": c, "reserved": l.reserved, "on_hand": l.on_hand})
 }
 
 /// W06 release expired active reservations and give their quantity back.
 async fn w06(db: &Db) -> Value {
     let released: Vec<String> = db
-        .transaction(async |tx| -> Result<Vec<String>> {
+        .transaction(async |_tx| -> Result<Vec<String>> {
             let due = Reservation::filter(
                 Reservation::status.eq("active") & Reservation::expires_at.lt(now()),
             )
             .order(Reservation::id)
-            .all(tx)
+            .all()
             .await?;
             let mut refs = vec![];
             for r in due {
                 StockLevel::filter(level(*r.warehouse_id.get(), *r.product_id.get()))
                     .change()
                     .set(StockLevel::reserved, StockLevel::reserved - r.qty)
-                    .update_all(tx)
+                    .update_all()
                     .await?;
                 refs.push(r.order_ref.clone());
                 r.change()
                     .set(Reservation::status, "released")
-                    .update(tx)
+                    .update()
                     .await?;
             }
             Ok(refs)
         })
         .await
         .unwrap();
-    let total = StockLevel::query()
-        .sum(StockLevel::reserved, db)
-        .await
-        .unwrap();
+    let total = StockLevel::query().sum(StockLevel::reserved).await.unwrap();
     let active = Reservation::filter(Reservation::status.eq("active"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"released": released, "reserved_total": total, "active": active})
@@ -261,16 +260,16 @@ async fn w07(db: &Db) -> Value {
     let r: Result<(), String> = db
         .transaction(async |tx| -> Result<()> {
             // ship transfer 3
-            let t = Transfer::find(Id::new(3), tx).await?;
+            let t = Transfer::find(Id::new(3)).await?;
             let lines = TransferLine::filter(TransferLine::transfer_id.eq(t.id))
                 .order(TransferLine::id)
-                .all(tx)
+                .all()
                 .await?;
             for l in &lines {
                 StockLevel::filter(level(*t.from_wh_id.get(), *l.product_id.get()))
                     .change()
                     .set(StockLevel::on_hand, StockLevel::on_hand - l.qty)
-                    .update_all(tx)
+                    .update_all()
                     .await?;
                 StockMove::new()
                     .set(StockMove::warehouse_id, t.from_wh_id)
@@ -280,18 +279,18 @@ async fn w07(db: &Db) -> Value {
                     .set(StockMove::reason, None::<String>)
                     .set(StockMove::moved_at, now())
                     .set(StockMove::transfer_id, Some(t.id))
-                    .create(tx)
+                    .create()
                     .await?;
             }
             t.change()
                 .set(Transfer::status, "in_transit")
-                .update(tx)
+                .update()
                 .await?;
             // receive transfer 2
-            let t = Transfer::find(Id::new(2), tx).await?;
+            let t = Transfer::find(Id::new(2)).await?;
             let lines = TransferLine::filter(TransferLine::transfer_id.eq(t.id))
                 .order(TransferLine::id)
-                .all(tx)
+                .all()
                 .await?;
             for l in &lines {
                 receive(tx, *t.to_wh_id.get(), *l.product_id.get(), l.qty).await?;
@@ -299,17 +298,14 @@ async fn w07(db: &Db) -> Value {
             t.change()
                 .set(Transfer::status, "received")
                 .set(Transfer::received_at, Some(now()))
-                .update(tx)
+                .update()
                 .await?;
             Ok(())
         })
         .await
         .map_err(|e: Error| e.label().to_string());
-    let ts = Transfer::query().order(Transfer::id).all(db).await.unwrap();
-    let on_hand = StockLevel::query()
-        .sum(StockLevel::on_hand, db)
-        .await
-        .unwrap();
+    let ts = Transfer::query().order(Transfer::id).all().await.unwrap();
+    let on_hand = StockLevel::query().sum(StockLevel::on_hand).await.unwrap();
     json!({"ok": r.is_ok(),
            "transfers": ts.iter().map(|t| json!([t.id.get(), t.status, t.received_at.is_some()])).collect::<Vec<_>>(),
            "on_hand_total": on_hand})
@@ -317,31 +313,25 @@ async fn w07(db: &Db) -> Value {
 
 /// W08 a two-line shipment whose second line exceeds stock: the whole shipment rolls back.
 async fn w08(db: &Db) -> Value {
-    let before = StockLevel::query()
-        .sum(StockLevel::on_hand, db)
-        .await
-        .unwrap();
+    let before = StockLevel::query().sum(StockLevel::on_hand).await.unwrap();
     let r: Result<(), Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             for (p, q) in [(1_i64, 2_i32), (2, 10_000)] {
                 StockLevel::filter(level(1, p))
                     .change()
                     .set(StockLevel::on_hand, StockLevel::on_hand - q)
-                    .update_all(tx)
+                    .update_all()
                     .await?;
             }
             Ok(())
         })
         .await;
-    let after = StockLevel::query()
-        .sum(StockLevel::on_hand, db)
-        .await
-        .unwrap();
+    let after = StockLevel::query().sum(StockLevel::on_hand).await.unwrap();
     json!({"err": r.err().map(|e| e.label().to_string()), "before": before, "after": after})
 }
 
 /// W10 moves by kind: count, net quantity and moved volume (sum of |qty|).
-async fn w10(db: &Db) -> Value {
+async fn w10(_db: &Db) -> Value {
     type Row = (String, i64, Option<i64>, Option<i64>);
     let rows: Vec<Row> = StockMove::query()
         .group(StockMove::kind)
@@ -352,7 +342,7 @@ async fn w10(db: &Db) -> Value {
             sum(abs(StockMove::qty)),
         ))
         .order(StockMove::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -362,7 +352,7 @@ async fn w10(db: &Db) -> Value {
 }
 
 /// W11 running balance of warehouse 1's moves per product, and each move's rank by size.
-async fn w11(db: &Db) -> Value {
+async fn w11(_db: &Db) -> Value {
     type Row = (Id<StockMove>, Id<Product>, i32, Option<i64>, i64);
     let rows: Vec<Row> = StockMove::filter(StockMove::warehouse_id.eq(wh(1)))
         .select((
@@ -382,7 +372,7 @@ async fn w11(db: &Db) -> Value {
         ))
         .order(StockMove::product_id)
         .order(StockMove::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -392,7 +382,7 @@ async fn w11(db: &Db) -> Value {
 }
 
 /// W12 products whose total on hand is below their reorder point, by sku.
-async fn w12(db: &Db) -> Value {
+async fn w12(_db: &Db) -> Value {
     let rows: Vec<(String, Option<i64>, i32)> = StockLevel::query()
         .joins(StockLevel::product)
         .group(Product::id)
@@ -403,7 +393,7 @@ async fn w12(db: &Db) -> Value {
             Product::reorder_point,
         ))
         .order(Product::sku)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -413,18 +403,18 @@ async fn w12(db: &Db) -> Value {
 }
 
 /// W09 levels whose on_hand differs from the sum of their ledger moves (correlated subquery).
-async fn w09(db: &Db) -> Value {
+async fn w09(_db: &Db) -> Value {
     // Break two levels first so there is something to find.
     StockLevel::filter(level(1, 1))
         .change()
         .set(StockLevel::on_hand, StockLevel::on_hand + 1)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     StockLevel::filter(level(3, 3))
         .change()
         .set(StockLevel::on_hand, StockLevel::on_hand - 2)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let ledger = StockMove::query()
@@ -437,7 +427,7 @@ async fn w09(db: &Db) -> Value {
     let rows = StockLevel::filter(StockLevel::on_hand.ne(ledger))
         .order(StockLevel::warehouse_id)
         .order(StockLevel::product_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -447,14 +437,14 @@ async fn w09(db: &Db) -> Value {
 }
 
 /// W13 transfers with their line counts, zero included; then those with no lines at all.
-async fn w13(db: &Db) -> Value {
+async fn w13(_db: &Db) -> Value {
     Transfer::new()
         .set(Transfer::from_wh_id, wh(3))
         .set(Transfer::to_wh_id, wh(1))
         .set(Transfer::status, "draft")
         .set(Transfer::created_at, now())
         .set(Transfer::received_at, None::<Timestamp>)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let counts: Vec<(Id<Transfer>, i64)> = Transfer::query()
@@ -462,12 +452,12 @@ async fn w13(db: &Db) -> Value {
         .group(Transfer::id)
         .select((Transfer::id, count_of(TransferLine::id)))
         .order(Transfer::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let empty = Transfer::filter(Transfer::lines.missing())
         .order(Transfer::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"counts": counts.into_iter().map(|(i, n)| json!([i.get(), n])).collect::<Vec<_>>(),
@@ -475,13 +465,13 @@ async fn w13(db: &Db) -> Value {
 }
 
 /// W15 ledger keyset page: three moves strictly after the cursor (moved_at, id), by that order.
-async fn w15(db: &Db) -> Value {
+async fn w15(_db: &Db) -> Value {
     let cursor = (now(), Id::<StockMove>::new(20));
     let rows = StockMove::filter((StockMove::moved_at, StockMove::id).gt(cursor))
         .order(StockMove::moved_at)
         .order(StockMove::id)
         .limit(3)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows.iter().map(|m| m.id.get()).collect::<Vec<_>>())
@@ -493,38 +483,39 @@ async fn w16(db: &Db) -> Value {
     let mut net = 0_i64;
     StockMove::query()
         .batch_size(7)
-        .find_in_batches(db, async |batch: Vec<StockMove>| {
+        .find_in_batches(async |batch: Vec<StockMove>| {
             sizes.push(batch.len());
             net += batch.iter().map(|m| i64::from(m.qty)).sum::<i64>();
             Ok(())
         })
+        .on(db)
         .await
         .unwrap();
     json!({"sizes": sizes, "net": net})
 }
 
 /// W17 optimistic lock on a product: two editors, the second one is stale.
-async fn w17(db: &Db) -> Value {
-    let a = Product::find(pr(1), db).await.unwrap();
-    let b = Product::find(pr(1), db).await.unwrap();
+async fn w17(_db: &Db) -> Value {
+    let a = Product::find(pr(1)).await.unwrap();
+    let b = Product::find(pr(1)).await.unwrap();
     a.change()
         .set(Product::reorder_point, 99)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let lost = b
         .change()
         .set(Product::perishable, true)
-        .update(db)
+        .update()
         .await
         .err()
         .map(|e| e.label().to_string());
-    let p = Product::find(pr(1), db).await.unwrap();
+    let p = Product::find(pr(1)).await.unwrap();
     json!({"lost": lost, "reorder_point": p.reorder_point, "perishable": p.perishable, "version": p.lock_version})
 }
 
 /// W18 constraint labels: unique, foreign key, check (three kinds).
-async fn w18(db: &Db) -> Value {
+async fn w18(_db: &Db) -> Value {
     let line = |t: i64, p: i64, q: i32| {
         TransferLine::new()
             .set(TransferLine::transfer_id, Id::new(t))
@@ -532,17 +523,17 @@ async fn w18(db: &Db) -> Value {
             .set(TransferLine::qty, q)
     };
     let dup = line(1, 1, 1)
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
     let fk = line(1, 999, 1)
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
     let zero = line(1, 7, 0)
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
@@ -550,7 +541,7 @@ async fn w18(db: &Db) -> Value {
         .set(Warehouse::code, "EAST")
         .set(Warehouse::name, "again")
         .set(Warehouse::region, "x")
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
@@ -560,7 +551,7 @@ async fn w18(db: &Db) -> Value {
         .set(Transfer::status, "draft")
         .set(Transfer::created_at, now())
         .set(Transfer::received_at, None::<Timestamp>)
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
@@ -572,7 +563,7 @@ async fn w18(db: &Db) -> Value {
         .set(StockMove::reason, None::<String>)
         .set(StockMove::moved_at, now())
         .set(StockMove::transfer_id, None::<Id<Transfer>>)
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
@@ -580,22 +571,22 @@ async fn w18(db: &Db) -> Value {
 }
 
 /// W19 delete with a subquery: lines of draft transfers; then inactive reservations.
-async fn w19(db: &Db) -> Value {
+async fn w19(_db: &Db) -> Value {
     let drafts = Transfer::filter(Transfer::status.eq("draft")).select(Transfer::id);
     let lines = TransferLine::filter(TransferLine::transfer_id.in_query(drafts))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     let res = Reservation::filter(Reservation::status.ne("active"))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    let left = TransferLine::query().count(db).await.unwrap();
+    let left = TransferLine::query().count().await.unwrap();
     json!({"lines": lines, "reservations": res, "lines_left": left})
 }
 
 /// W20 bulk adjust: one multi-row insert, then the adjusted total.
-async fn w20(db: &Db) -> Value {
+async fn w20(_db: &Db) -> Value {
     let rows: Vec<_> = (1..=4_i64)
         .map(|p| {
             StockMove::new()
@@ -608,29 +599,29 @@ async fn w20(db: &Db) -> Value {
                 .set(StockMove::transfer_id, None::<Id<Transfer>>)
         })
         .collect();
-    let n = StockMove::insert_all(rows).run(db).await.unwrap();
+    let n = StockMove::insert_all(rows).run().await.unwrap();
     let net = StockMove::filter(StockMove::kind.eq("adjust"))
-        .sum(StockMove::qty, db)
+        .sum(StockMove::qty)
         .await
         .unwrap();
     json!({"inserted": n, "net": net})
 }
 
 /// W21 order refs with LIKE metacharacters: literal `_` and `%`, and case-insensitive match.
-async fn w21(db: &Db) -> Value {
+async fn w21(_db: &Db) -> Value {
     let under =
         Reservation::filter(Reservation::order_ref.like(LikePattern::new("SO\\_%").escape('\\')))
             .order(Reservation::order_ref)
-            .all(db)
+            .all()
             .await
             .unwrap();
     let pct =
         Reservation::filter(Reservation::order_ref.like(LikePattern::new("%\\%").escape('\\')))
-            .all(db)
+            .all()
             .await
             .unwrap();
     let ci = Reservation::filter(Reservation::order_ref.ilike("so-000%"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"under": under.iter().map(|r| r.order_ref.clone()).collect::<Vec<_>>(),
@@ -638,12 +629,12 @@ async fn w21(db: &Db) -> Value {
 }
 
 /// W22 reservations by day of expiry (extract day), count per day.
-async fn w22(db: &Db) -> Value {
+async fn w22(_db: &Db) -> Value {
     let rows: Vec<(loco_orm::types::Date, i64)> = Reservation::query()
         .group(date(Reservation::expires_at))
         .select((date(Reservation::expires_at), count()))
         .order(date(Reservation::expires_at))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -653,7 +644,7 @@ async fn w22(db: &Db) -> Value {
 }
 
 /// W23 inbound vs outbound quantity per warehouse with CASE sums.
-async fn w23(db: &Db) -> Value {
+async fn w23(_db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<i64>, Option<i64>)> = StockMove::query()
         .group(StockMove::warehouse_id)
         .select((
@@ -666,7 +657,7 @@ async fn w23(db: &Db) -> Value {
                 .otherwise(0)),
         ))
         .order(StockMove::warehouse_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -676,11 +667,11 @@ async fn w23(db: &Db) -> Value {
 }
 
 /// W24 eager load: warehouses with their stocked product ids (sorted).
-async fn w24(db: &Db) -> Value {
+async fn w24(_db: &Db) -> Value {
     let whs = Warehouse::query()
         .order(Warehouse::id)
         .includes(Warehouse::stock_levels)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(whs
@@ -698,7 +689,7 @@ async fn w24(db: &Db) -> Value {
 }
 
 /// W25 distinct products ever moved per warehouse, and whether anything was ever issued from #3.
-async fn w25(db: &Db) -> Value {
+async fn w25(_db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, i64)> = StockMove::query()
         .group(StockMove::warehouse_id)
         .select((
@@ -706,11 +697,11 @@ async fn w25(db: &Db) -> Value {
             count_distinct(StockMove::product_id),
         ))
         .order(StockMove::warehouse_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let issued = StockMove::filter(StockMove::warehouse_id.eq(wh(3)) & StockMove::kind.eq("issue"))
-        .exists(db)
+        .exists()
         .await
         .unwrap();
     json!({"distinct": rows.into_iter().map(|(w, n)| json!([w.get(), n])).collect::<Vec<_>>(), "issued_from_3": issued})

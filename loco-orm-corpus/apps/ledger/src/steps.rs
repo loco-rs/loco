@@ -80,9 +80,9 @@ macro_rules! posted {
     };
 }
 
-pub(crate) async fn book_id(db: &Db, slug: &str) -> i64 {
+pub(crate) async fn book_id(_db: &Db, slug: &str) -> i64 {
     *Book::filter(Book::slug.eq(slug))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -90,9 +90,9 @@ pub(crate) async fn book_id(db: &Db, slug: &str) -> i64 {
         .get()
 }
 
-async fn accounts(db: &Db, book: i64) -> BTreeMap<i64, Account> {
+async fn accounts(_db: &Db, book: i64) -> BTreeMap<i64, Account> {
     Account::filter(Account::book_id.eq(book))
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -117,7 +117,7 @@ async fn g01(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let rows = Account::filter(Account::book_id.eq(book))
         .order(Account::code)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out = Vec::new();
@@ -145,7 +145,7 @@ async fn g02(db: &Db) -> Value {
             sum(Entry::amount).filter(Entry::amount.lt(Decimal::ZERO)),
         ))
         .order(Account::code)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let totals = posted!(book)
@@ -157,7 +157,7 @@ async fn g02(db: &Db) -> Value {
             sum(Entry::amount).filter(Entry::amount.lt(Decimal::ZERO)),
         ))
         .order(Entry::currency)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -177,7 +177,7 @@ async fn g03(db: &Db) -> Value {
     let (feb, end) = (day("2026-02-01"), day("2026-02-28"));
     let opening = z(posted!(book)
         .filter(Account::code.eq("1000") & Journal::effective_date.lt(feb))
-        .sum(Entry::amount, db)
+        .sum(Entry::amount)
         .await
         .unwrap());
     let rows = posted!(book)
@@ -198,7 +198,7 @@ async fn g03(db: &Db) -> Value {
             ))),
         ))
         .order((Journal::effective_date, Entry::journal_id, Entry::line_no))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut closing = opening;
@@ -222,7 +222,7 @@ async fn g04(db: &Db) -> Value {
         .group(Account::kind)
         .select((Account::kind, sum(Entry::amount)))
         .order(Account::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut by: BTreeMap<String, Decimal> = ["asset", "equity", "liability"]
@@ -251,7 +251,7 @@ async fn g05(db: &Db) -> Value {
         .group((Account::code, Account::kind))
         .select((Account::code, Account::kind, sum(Entry::amount)))
         .order(Account::code)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut net = Decimal::ZERO;
@@ -273,14 +273,14 @@ async fn g06(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let j = Journal::filter(Journal::book_id.eq(book))
         .filter(Journal::external_ref.eq("anchor-j-fx"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let accts = accounts(db, book).await;
     let es = Entry::filter(Entry::journal_id.eq(*j.id.get()))
         .order(Entry::line_no)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -294,13 +294,13 @@ async fn g06(db: &Db) -> Value {
 }
 
 /// G07 unbalanced_journals: `GROUP BY journal, currency HAVING SUM(amount) <> 0`.
-async fn g07(db: &Db) -> Value {
+async fn g07(_db: &Db) -> Value {
     let rows = Entry::query()
         .group((Entry::journal_id, Entry::currency))
         .having(sum(Entry::amount).ne(Decimal::ZERO))
         .select(Entry::journal_id)
         .order(Entry::journal_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut ids = rows;
@@ -308,10 +308,10 @@ async fn g07(db: &Db) -> Value {
     json!(ids)
 }
 
-async fn holds_sum(db: &Db, account: i64) -> Decimal {
+async fn holds_sum(_db: &Db, account: i64) -> Decimal {
     z(Hold::filter(Hold::account_id.eq(account))
         .filter(Hold::status.eq("active"))
-        .sum(Hold::amount, db)
+        .sum(Hold::amount)
         .await
         .unwrap())
 }
@@ -344,7 +344,7 @@ async fn g09(db: &Db) -> Value {
     for a in list {
         let bal = z(posted!(book)
             .filter(Account::code.eq(a.code.as_str()) & Journal::effective_date.le(asof))
-            .sum(Entry::amount, db)
+            .sum(Entry::amount)
             .await
             .unwrap());
         let disp = display(&a.kind, bal);
@@ -352,7 +352,7 @@ async fn g09(db: &Db) -> Value {
             .filter(ExchangeRate::quote.eq("USD"))
             .filter(ExchangeRate::as_of.le(asof))
             .order(ExchangeRate::as_of.desc())
-            .first(db)
+            .first()
             .await
             .unwrap()
             .unwrap();
@@ -377,7 +377,7 @@ async fn g10(db: &Db) -> Value {
         .select((Journal::id, total()))
         .order((total().desc(), Journal::id))
         .limit(10)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -395,7 +395,7 @@ async fn g11(db: &Db) -> Value {
         .filter(Period::starts_on.ge(day("2026-01-01")))
         .filter(Period::starts_on.le(day("2026-12-31")))
         .order(Period::starts_on)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(ps.iter().map(|p| json!({"starts_on": p.starts_on.to_string(), "ends_on": p.ends_on.to_string(), "status": p.status})).collect())
@@ -416,7 +416,7 @@ async fn g12(db: &Db) -> Value {
             count_distinct(Journal::id),
             sum(Entry::amount).filter(Entry::amount.gt(Decimal::ZERO)),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut m: BTreeMap<String, (i64, Decimal)> = (1..=12)
@@ -455,7 +455,7 @@ async fn g13(db: &Db) -> Value {
         .having(round(sum(Entry::amount), 4).ne(BalanceSnapshot::balance))
         .select((Account::code, BalanceSnapshot::as_of))
         .order((Account::code, BalanceSnapshot::as_of))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -476,7 +476,7 @@ async fn g14(db: &Db) -> Value {
             .limit(50)
             .offset(offset)
     };
-    let page2 = page(50).all(db).await.unwrap();
+    let page2 = page(50).all().await.unwrap();
     let keyset = match page2.last() {
         Some((last_id, last_date, _)) => posted!(book)
             .filter(Account::code.eq("W-ALICE"))
@@ -487,12 +487,12 @@ async fn g14(db: &Db) -> Value {
             .select((Entry::id, Journal::effective_date, Entry::amount))
             .order((Journal::effective_date.desc(), Entry::id.desc()))
             .limit(50)
-            .all(db)
+            .all()
             .await
             .unwrap(),
         None => Vec::new(),
     };
-    let offset = page(100).all(db).await.unwrap();
+    let offset = page(100).all().await.unwrap();
     let equal = keyset.iter().map(|r| r.0).eq(offset.iter().map(|r| r.0));
     json!({
         "rows": keyset.iter().map(|(id, d, a)| json!({"id": *id.get(), "effective_date": d.to_string(), "amount": dec(*a, 4)})).collect::<Vec<_>>(),
@@ -508,7 +508,7 @@ async fn g15(db: &Db) -> Value {
     let hs = Hold::filter(Hold::account_id.eq(*a.id.get()))
         .filter(Hold::status.eq("active"))
         .order((Hold::expires_at, Hold::reference))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(hs.iter().map(|h| json!({"reference": h.reference, "amount": dec(h.amount, 4), "expires_at": ts(h.expires_at)})).collect())
@@ -566,7 +566,7 @@ async fn g16(db: &Db) -> Value {
     let legs = [("1000", d("125.5000")), ("4000", d("-125.5000"))];
     match post_tx(db, book, Some("step-g16"), "2026-03-01", &legs).await {
         Ok(p) => {
-            let j = Journal::find(p.journal_id, db).await.unwrap();
+            let j = Journal::find(p.journal_id).await.unwrap();
             json!({"status": j.status, "posted_at": ts(j.posted_at.unwrap()),
                    "balances": balances(db, book, &["1000", "4000"], true).await})
         }
@@ -615,7 +615,7 @@ async fn g20(db: &Db) -> Value {
     ];
     match post_tx(db, book, Some("step-g20"), "2026-03-01", &legs).await {
         Ok(p) => {
-            json!({"entries": Entry::filter(Entry::journal_id.eq(p.journal_id)).count(db).await.unwrap(),
+            json!({"entries": Entry::filter(Entry::journal_id.eq(p.journal_id)).count().await.unwrap(),
                         "balances": balances(db, book, &["1000", "1200", "2900", "2901"], false).await})
         }
         Err(e) => post_error(e),
@@ -684,12 +684,12 @@ async fn g22(db: &Db) -> Value {
 async fn reverse(db: &Db, book: i64, reference: &str) -> Result<(String, i64), PostError> {
     let by_id: BTreeMap<i64, Account> = accounts(db, book).await;
     let orig = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(reference))
-        .first(db)
+        .first()
         .await?
         .unwrap();
     let entries = Entry::filter(Entry::journal_id.eq(*orig.id.get()))
         .order(Entry::line_no)
-        .all(db)
+        .all()
         .await?;
     let legs: Vec<(&str, Decimal)> = entries
         .iter()
@@ -722,7 +722,7 @@ async fn g23(db: &Db) -> Value {
             let by_id = accounts(db, book).await;
             let es = Entry::filter(Entry::journal_id.eq(jid))
                 .order(Entry::line_no)
-                .all(db)
+                .all()
                 .await
                 .unwrap();
             json!({"reverses_ref": "anchor-j-2",
@@ -746,15 +746,15 @@ async fn g24(db: &Db) -> Value {
 /// Close the period starting `starts`: no pending journals, one snapshot per non-header
 /// account with posted entries up to the period end, then `closed`. One transaction.
 async fn close_period(db: &Db, book: i64, starts: &str) -> Result<i64, PostError> {
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         let period = Period::filter(Period::book_id.eq(book) & Period::starts_on.eq(day(starts)))
-            .first(tx)
+            .first()
             .await?
             .unwrap();
         let pending = Journal::filter(
             Journal::period_id.eq(*period.id.get()) & Journal::status.eq("pending"),
         )
-        .count(tx)
+        .count()
         .await?;
         if pending > 0 {
             return Err(PostError::Validation("pending_journals"));
@@ -764,7 +764,7 @@ async fn close_period(db: &Db, book: i64, starts: &str) -> Result<i64, PostError
         let lines: Vec<(i64, Decimal)> = posted!(book)
             .filter(Journal::effective_date.le(period.ends_on) & Account::is_header.eq(false))
             .select((Entry::account_id, Entry::amount))
-            .all(tx)
+            .all()
             .await?;
         let mut per: BTreeMap<i64, (Decimal, i64)> = BTreeMap::new();
         for (account, amount) in lines {
@@ -780,14 +780,14 @@ async fn close_period(db: &Db, book: i64, starts: &str) -> Result<i64, PostError
                 .set(BalanceSnapshot::as_of, period.ends_on)
                 .set(BalanceSnapshot::balance, z(balance))
                 .set(BalanceSnapshot::entries_count, entries as i32)
-                .create(tx)
+                .create()
                 .await?;
         }
         period
             .change()
             .set(Period::status, "closed".to_string())
             .set(Period::closed_at, Some(posting::now()))
-            .update(tx)
+            .update()
             .await?;
         Ok::<_, PostError>(n)
     })
@@ -808,9 +808,9 @@ async fn g25(db: &Db) -> Value {
     json!({"jan": jan, "feb": feb})
 }
 
-pub(crate) async fn wallet<E: Executor>(db: &E, book: i64, code: &str) -> Account {
+pub(crate) async fn wallet<E: Executor>(_db: &E, book: i64, code: &str) -> Account {
     Account::filter(Account::book_id.eq(book) & Account::code.eq(code))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -831,7 +831,7 @@ async fn place_hold(db: &Db, book: i64, code: &str, reference: &str, amount: Dec
                 .set(Hold::amount, amount)
                 .set(Hold::status, "active".to_string())
                 .set(Hold::expires_at, posting::now() + chrono::Duration::days(7))
-                .create(tx)
+                .create()
                 .await?;
             Ok::<_, PostError>(avail - amount)
         })
@@ -860,7 +860,7 @@ async fn g28(db: &Db) -> Value {
     let r = db
         .transaction(async |tx| {
             let hold = Hold::filter(Hold::reference.eq("H-1"))
-                .first(tx)
+                .first()
                 .await?
                 .unwrap();
             let p = posting::post(
@@ -876,7 +876,7 @@ async fn g28(db: &Db) -> Value {
             hold.change()
                 .set(Hold::status, "captured".to_string())
                 .set(Hold::journal_id, Some(p.journal_id))
-                .update(tx)
+                .update()
                 .await?;
             Ok::<_, PostError>(())
         })
@@ -888,7 +888,7 @@ async fn g28(db: &Db) -> Value {
     let disp = display(&a.kind, a.balance);
     let held = posting::held(db, *a.id.get()).await.unwrap();
     let status = Hold::filter(Hold::reference.eq("H-1"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -897,11 +897,11 @@ async fn g28(db: &Db) -> Value {
 }
 
 /// G29 expire_holds.
-async fn g29(db: &Db) -> Value {
+async fn g29(_db: &Db) -> Value {
     let due = Hold::filter(Hold::status.eq("active") & Hold::expires_at.le(posting::now()));
     let mut refs: Vec<String> = due
         .clone()
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -911,7 +911,7 @@ async fn g29(db: &Db) -> Value {
     let n = due
         .change()
         .set(Hold::status, "expired".to_string())
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     json!({"expired": n, "references": refs})
@@ -921,21 +921,21 @@ async fn g29(db: &Db) -> Value {
 async fn g30(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let find = || Account::filter(Account::book_id.eq(book) & Account::code.eq("5100"));
-    let first = find().first(db).await.unwrap().unwrap();
-    let second = find().first(db).await.unwrap().unwrap();
+    let first = find().first().await.unwrap().unwrap();
+    let second = find().first().await.unwrap().unwrap();
     let mut out = Vec::new();
     for copy in [first, second] {
         let outcome = match copy
             .change()
             .set(Account::name, "Cost centre A (North)".to_string())
-            .update(db)
+            .update()
             .await
         {
             Ok(_) => json!("updated"),
             Err(Error::Stale { .. }) => json!({"error": "stale"}),
             Err(e) => panic!("{e}"),
         };
-        let name = find().first(db).await.unwrap().unwrap().name;
+        let name = find().first().await.unwrap().unwrap().name;
         out.push(json!({"outcome": outcome, "name": name}));
     }
     Value::Array(out)
@@ -958,7 +958,8 @@ async fn write_journal<E: Primary + InTransaction>(
         .set(Journal::status, "posted".to_string())
         .set(Journal::posted_at, Some(posting::now()))
         .set(Journal::reverses_id, None)
-        .create(tx)
+        .create()
+        .on(tx)
         .await?;
     for (i, (a, amt)) in legs.iter().enumerate() {
         Entry::new()
@@ -967,7 +968,8 @@ async fn write_journal<E: Primary + InTransaction>(
             .set(Entry::account_id, *a.id.get())
             .set(Entry::amount, *amt)
             .set(Entry::currency, a.currency.clone())
-            .create(tx)
+            .create()
+            .on(tx)
             .await?;
     }
     Ok(*journal.id.get())
@@ -983,7 +985,7 @@ async fn g31(db: &Db) -> Value {
                     & Period::starts_on.le(day("2026-03-01"))
                     & Period::ends_on.ge(day("2026-03-01")),
             )
-            .first(tx)
+            .first()
             .await?
             .unwrap()
             .id
@@ -1006,12 +1008,12 @@ async fn g31(db: &Db) -> Value {
                     .transaction(async |sp| {
                         let cash =
                             Account::filter(Account::book_id.eq(book) & Account::code.eq("1000"))
-                                .first(sp)
+                                .first()
                                 .await?
                                 .unwrap();
                         let rev =
                             Account::filter(Account::book_id.eq(book) & Account::code.eq("4000"))
-                                .first(sp)
+                                .first()
                                 .await?
                                 .unwrap();
                         let jid = write_journal(
@@ -1026,7 +1028,7 @@ async fn g31(db: &Db) -> Value {
                             Entry::filter(Entry::journal_id.eq(jid))
                                 .group(Entry::currency)
                                 .select((Entry::currency, sum(Entry::amount)))
-                                .all(sp)
+                                .all()
                                 .await?;
                         if sums.iter().any(|(_, v)| !z(*v).is_zero()) {
                             return Err(PostError::Validation("unbalanced"));
@@ -1035,13 +1037,13 @@ async fn g31(db: &Db) -> Value {
                         cash.change()
                             .set(Account::balance, cb)
                             .set(Account::entries_count, cn)
-                            .update(sp)
+                            .update()
                             .await?;
                         let (rb, rn) = (rev.balance - credit, rev.entries_count + 1);
                         rev.change()
                             .set(Account::balance, rb)
                             .set(Account::entries_count, rn)
-                            .update(sp)
+                            .update()
                             .await?;
                         Ok::<_, PostError>(())
                     })
@@ -1097,7 +1099,8 @@ async fn g32(db: &Db) -> Value {
         .set(Entry::account_id, -1)
         .set(Entry::amount, Decimal::ONE)
         .set(Entry::currency, "USD".to_string())
-        .create(&s5)
+        .create()
+        .on(&s5)
         .await;
     let bad = bad.unwrap_err();
     assert!(matches!(bad, Error::ForeignKeyViolation(_)), "{bad:?}");
@@ -1111,7 +1114,7 @@ async fn g32(db: &Db) -> Value {
     tx.commit().await.unwrap();
     let mut refs: Vec<String> =
         Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.starts_with("nest-"))
-            .all(db)
+            .all()
             .await
             .unwrap()
             .into_iter()
@@ -1119,7 +1122,7 @@ async fn g32(db: &Db) -> Value {
             .collect();
     refs.sort();
     let suspense = Account::filter(Account::book_id.eq(book) & Account::code.eq("9000"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -1130,7 +1133,7 @@ async fn g32(db: &Db) -> Value {
 async fn g33(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let before = Account::filter(Account::book_id.eq(book) & Account::code.eq("1000"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -1155,11 +1158,11 @@ async fn g33(db: &Db) -> Value {
     assert!(r.is_err());
     let journals =
         Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.starts_with("rb-"))
-            .count(db)
+            .count()
             .await
             .unwrap();
     let after = Account::filter(Account::book_id.eq(book) & Account::code.eq("1000"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -1171,17 +1174,17 @@ async fn g33(db: &Db) -> Value {
 async fn g34(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let code = |c: &'static str| Account::filter(Account::book_id.eq(book) & Account::code.eq(c));
-    let acct_5000 = code("5000").first(db).await.unwrap().unwrap();
-    let acct_1000 = code("1000").first(db).await.unwrap().unwrap();
+    let acct_5000 = code("5000").first().await.unwrap().unwrap();
+    let acct_1000 = code("1000").first().await.unwrap().unwrap();
     let (before_5000, before_1000) = (acct_5000.balance, acct_1000.balance);
     let (r, delta) = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let period = *Period::filter(
                 Period::book_id.eq(book)
                     & Period::starts_on.le(day("2026-03-01"))
                     & Period::ends_on.ge(day("2026-03-01")),
             )
-            .first(tx)
+            .first()
             .await?
             .unwrap()
             .id
@@ -1204,12 +1207,12 @@ async fn g34(db: &Db) -> Value {
                             .set(Journal::reverses_id, None)
                     })
                     .collect();
-                journals += Journal::insert_all(rows).run(tx).await?;
+                journals += Journal::insert_all(rows).run().await?;
             }
             let ids: BTreeMap<String, i64> = Journal::filter(
                 Journal::book_id.eq(book) & Journal::external_ref.starts_with("bf-"),
             )
-            .all(tx)
+            .all()
             .await?
             .into_iter()
             .filter_map(|j| Some((j.external_ref?, *j.id.get())))
@@ -1239,29 +1242,29 @@ async fn g34(db: &Db) -> Value {
                             .set(Entry::currency, "USD".to_string()),
                     );
                 }
-                entries += Entry::insert_all(rows).run(tx).await?;
+                entries += Entry::insert_all(rows).run().await?;
             }
             code("5000")
                 .change()
                 .set(Account::balance, Account::balance + delta)
                 .set(Account::entries_count, Account::entries_count + 5000)
                 .keep_version()
-                .update_all(tx)
+                .update_all()
                 .await?;
             code("1000")
                 .change()
                 .set(Account::balance, Account::balance - delta)
                 .set(Account::entries_count, Account::entries_count + 5000)
                 .keep_version()
-                .update_all(tx)
+                .update_all()
                 .await?;
             Ok::<_, Error>(((journals, entries), delta))
         })
         .await
         .unwrap();
     let _ = delta;
-    let after_5000 = code("5000").first(db).await.unwrap().unwrap().balance;
-    let after_1000 = code("1000").first(db).await.unwrap().unwrap().balance;
+    let after_5000 = code("5000").first().await.unwrap().unwrap().balance;
+    let after_1000 = code("1000").first().await.unwrap().unwrap().balance;
     json!({"journals": r.0, "entries": r.1,
            "delta_5000": dec(after_5000 - before_5000, 4),
            "delta_1000": dec(after_1000 - before_1000, 4)})
@@ -1274,7 +1277,7 @@ async fn g35(db: &Db) -> Value {
     let mut sums: BTreeMap<i64, (Decimal, i64)> = BTreeMap::new();
     for (id, amount) in posted!(book)
         .select((Entry::account_id, Entry::amount))
-        .all(db)
+        .all()
         .await
         .unwrap()
     {
@@ -1283,14 +1286,14 @@ async fn g35(db: &Db) -> Value {
         e.1 += 1;
     }
     let mut changed = 0;
-    db.transaction(async |tx| {
+    db.transaction(async |_tx| {
         for (id, a) in accounts(db, book).await {
             let (balance, n) = sums.get(&id).copied().unwrap_or((Decimal::ZERO, 0));
             if a.balance != balance || i64::from(a.entries_count) != n {
                 a.change()
                     .set(Account::balance, balance)
                     .set(Account::entries_count, n as i32)
-                    .update(tx)
+                    .update()
                     .await?;
                 changed += 1;
             }
@@ -1319,7 +1322,7 @@ async fn g36(db: &Db) -> Value {
             .set(Account::balance, Decimal::ZERO)
             .set(Account::entries_count, 0)
             .set(Account::closed_at, None)
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
@@ -1336,7 +1339,7 @@ async fn g36(db: &Db) -> Value {
     let big = d("9999999999999999.99");
     post(vec![("X-MAX", big), ("9000", -big)]).await.unwrap();
     let max = Account::filter(Account::book_id.eq(book) & Account::code.eq("X-MAX"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();

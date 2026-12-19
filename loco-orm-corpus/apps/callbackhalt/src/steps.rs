@@ -44,10 +44,10 @@ fn outcome<T>(r: &Result<T>) -> Value {
     }
 }
 
-async fn titles(db: &Db) -> Vec<String> {
+async fn titles(_db: &Db) -> Vec<String> {
     Note::query()
         .order(Note::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -55,20 +55,20 @@ async fn titles(db: &Db) -> Vec<String> {
         .collect()
 }
 
-async fn note(db: &Db, title: &str) -> Note {
+async fn note(_db: &Db, title: &str) -> Note {
     Note::filter(Note::title.eq(title))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
 }
 
 /// A fresh note without its callbacks noise: written, then the log cleared.
-async fn make(db: &Db, title: &str) -> Note {
+async fn make(_db: &Db, title: &str) -> Note {
     let n = Note::new()
         .set(Note::title, title)
         .set(Note::hits, 0)
-        .create(db)
+        .create()
         .await
         .unwrap();
     take_log();
@@ -85,19 +85,19 @@ async fn h01(db: &Db) -> Value {
     let r = Note::new()
         .set(Note::title, "halt:before_save_2")
         .set(Note::hits, 0)
-        .create(db)
+        .create()
         .await;
     json!({"log": take_log(), "failed": r.is_err(),
            "stored": titles(db).await.iter().any(|t| t.starts_with("halt:"))})
 }
 
 /// H02 `create!` halted by `before_create`: `RecordNotSaved`, "Failed to save the record".
-async fn h02(db: &Db) -> Value {
+async fn h02(_db: &Db) -> Value {
     take_log();
     let r = Note::new()
         .set(Note::title, "halt:before_create")
         .set(Note::hits, 0)
-        .create(db)
+        .create()
         .await;
     json!({"log": take_log(), "error": outcome(&r)})
 }
@@ -109,13 +109,13 @@ async fn h03(db: &Db) -> Value {
         .clone()
         .change()
         .set(Note::title, "halt:before_update")
-        .update(db)
+        .update()
         .await;
     let first = take_log();
     let r = n
         .change()
         .set(Note::title, "halt:before_update")
-        .update(db)
+        .update()
         .await;
     json!({"log": [first, take_log()], "failed": plain.is_err(), "error": outcome(&r),
            "title": note(db, "three").await.title})
@@ -125,48 +125,48 @@ async fn h03(db: &Db) -> Value {
 async fn h04(db: &Db) -> Value {
     let n = make(db, "halt:before_destroy_2").await;
     let id = id_of(&n);
-    let r = n.destroy(db).await;
+    let r = n.destroy().await;
     json!({"log": take_log(), "error": outcome(&r), "id": id,
            "stored": titles(db).await.iter().filter(|t| *t == "halt:before_destroy_2").count()})
 }
 
 /// H05 `throw(:abort)` in `before_validation`: `save` is `false`, `save!` is `RecordNotSaved`.
-async fn h05(db: &Db) -> Value {
+async fn h05(_db: &Db) -> Value {
     take_log();
     let r = Note::new()
         .set(Note::title, "halt:before_validation")
         .set(Note::hits, 0)
-        .create(db)
+        .create()
         .await;
     json!({"log": take_log(), "error": outcome(&r)})
 }
 
 /// H06 the halting order: a halt in the first `before_save` stops the later ones, and a halt in
 /// `before_create` runs every `before_save` first.
-async fn h06(db: &Db) -> Value {
+async fn h06(_db: &Db) -> Value {
     take_log();
     let a = Note::new()
         .set(Note::title, "halt:before_save_1")
         .set(Note::hits, 0)
-        .create(db)
+        .create()
         .await;
     let first = take_log();
     let b = Note::new()
         .set(Note::title, "halt:before_create")
         .set(Note::hits, 0)
-        .create(db)
+        .create()
         .await;
     json!({"before_save_1": first, "before_create": take_log(),
            "failed": [a.is_err(), b.is_err()]})
 }
 
 /// H07 `prepend: true`: the callbacks written last run first (create).
-async fn h07(db: &Db) -> Value {
+async fn h07(_db: &Db) -> Value {
     take_log();
     let r = Note::new()
         .set(Note::title, "seven")
         .set(Note::hits, 0)
-        .create(db)
+        .create()
         .await;
     json!({"log": take_log(), "ok": r.is_ok()})
 }
@@ -177,11 +177,11 @@ async fn h08(db: &Db) -> Value {
     let n = n
         .change()
         .set(Note::title, "eight b")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let u = take_log();
-    n.destroy(db).await.unwrap();
+    n.destroy().await.unwrap();
     json!({"update": u, "destroy": take_log()})
 }
 
@@ -189,7 +189,7 @@ async fn h08(db: &Db) -> Value {
 async fn h09(db: &Db) -> Value {
     take_log();
     let n = Note::filter(Note::title.eq("alpha"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -198,7 +198,7 @@ async fn h09(db: &Db) -> Value {
         .set(Note::hits, 5)
         .set(Note::title, "alpha b")
         .no_touch()
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let after = note(db, "alpha b").await;
@@ -209,7 +209,7 @@ async fn h09(db: &Db) -> Value {
 /// H10 `update_columns` writes a title the callbacks would halt on: nothing runs, the row is written.
 async fn h10(db: &Db) -> Value {
     let n = Note::filter(Note::title.eq("beta"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -217,7 +217,7 @@ async fn h10(db: &Db) -> Value {
         .change()
         .set(Note::title, "halt:before_save_1")
         .no_touch()
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     json!({"log": take_log(), "title": note(db, "halt:before_save_1").await.title})
@@ -229,7 +229,7 @@ async fn h11(db: &Db) -> Value {
     let r = Note::new()
         .set(Note::title, "raise")
         .set(Note::hits, 0)
-        .create(db)
+        .create()
         .await;
     json!({"log": take_log(), "failed": r.is_err(),
            "stored": titles(db).await.iter().any(|t| t == "raise")})
@@ -242,17 +242,20 @@ async fn h12(db: &Db) -> Value {
     let a = Note::new()
         .set(Note::title, "twelve-a")
         .set(Note::hits, 0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     let b = Note::new()
         .set(Note::title, "halt:before_save_1")
         .set(Note::hits, 0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     let c = Note::new()
         .set(Note::title, "twelve-c")
         .set(Note::hits, 0)
-        .create(&tx)
+        .create()
+        .on(&tx)
         .await;
     tx.commit().await.unwrap();
     json!({"log": take_log(), "ok": [a.is_ok(), b.is_ok(), c.is_ok()],

@@ -263,7 +263,7 @@ fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
     Statement::new(crate::ast::SqlText::from(sql.into()), binds)
 }
 
-const fn placeholder(dialect: Dialect, n: usize) -> &'static str {
+pub(super) const fn placeholder(dialect: Dialect, n: usize) -> &'static str {
     match (dialect, n) {
         (Dialect::Postgres, 1) => "$1",
         (Dialect::Postgres, 2) => "$2",
@@ -550,9 +550,6 @@ impl AdvisoryLock {
     }
 
     /// Rails `release_advisory_lock(id)` on the migrator's connection: `false` when the lock was not held.
-    ///
-    /// # Errors
-    /// The database's.
     pub async fn release(&self) -> Result<bool> {
         self.0.unlock().await
     }
@@ -846,9 +843,6 @@ impl<'a> Migrator<'a> {
 
     /// Rails `with_advisory_lock { .. }`: run `f` holding the migrator's lock (PostgreSQL), and
     /// fail with `Error::ConcurrentMigration` when the lock is not there to release afterwards.
-    ///
-    /// # Errors
-    /// `f`'s, or `Error::ConcurrentMigration`.
     pub async fn with_advisory_lock<T>(
         &self,
         f: impl AsyncFnOnce(&AdvisoryLock) -> Result<T>,

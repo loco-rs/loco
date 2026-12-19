@@ -558,3 +558,5 @@ Provenance of this 5-pass table:
 
 How to read the SQLite columns: loco-orm uses its own direct SQLite driver (`loco-orm-sqlite-ffi`), not sqlx. Its SQLite lead over raw sqlx (about 16x on b1, loco-orm / raw sqlx = 0.06) comes mostly from that driver, not only from the ORM layer. Compare SQLite ratios against SeaORM or raw sqlx as "loco-orm as shipped", not as "ORM overhead". On PostgreSQL loco-orm uses sqlx underneath, so there the ratios are close to 1 and show the ORM layer alone.
 
+
+- Size: migrate/schema.rs `singular()` (about 100 lines) replaced by `loco_inflector::singularize` (`0e15dcbb0`, F6 -99). The old rules gave `statu_id`, `bu_id`, `analysi_id`; Rails gives `status_id`, `bus_id`... i.e. the shared inflector is the Rails-correct one. No corpus app, template or generator output relied on the old forms (grep for the 10 affected stems found none).

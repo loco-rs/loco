@@ -258,8 +258,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::F32(_) | Bind::F64(_) if sqlite => {
             return Err(unsupported("a non-finite float in DDL", dialect));
         }
-        Bind::F32(v) => nonfinite_literal(f64::from(*v)),
-        Bind::F64(v) => nonfinite_literal(*v),
+        Bind::F32(v) => non_finite(f64::from(*v)),
+        Bind::F64(v) => non_finite(*v),
         Bind::Decimal(v) if sqlite => text_literal(&v.to_string()),
         Bind::Decimal(v) => v.to_string(),
         // A bare literal on both dialects, as Rails writes a `BigDecimal` or a big integer.
@@ -296,16 +296,6 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
             ));
         }
     })
-}
-
-fn nonfinite_literal(v: f64) -> String {
-    if v.is_nan() {
-        "'NaN'".to_owned()
-    } else if v > 0.0 {
-        "'Infinity'".to_owned()
-    } else {
-        "'-Infinity'".to_owned()
-    }
 }
 
 /// A value in a migration's DDL or backfill: Rails writes it with `quote`, and a boolean is
@@ -1701,6 +1691,16 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
         DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
     })
+}
+
+pub(crate) fn non_finite(v: f64) -> String {
+    if v.is_nan() {
+        "'NaN'".to_owned()
+    } else if v > 0.0 {
+        "'Infinity'".to_owned()
+    } else {
+        "'-Infinity'".to_owned()
+    }
 }
 
 #[cfg(test)]

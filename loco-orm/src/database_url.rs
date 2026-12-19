@@ -97,9 +97,6 @@ impl DatabaseUrl {
     }
 
     /// [`DatabaseUrl::parse`] that also knows the scheme aliases of `adapters`.
-    ///
-    /// # Errors
-    /// As [`DatabaseUrl::parse`].
     pub fn parse_with(url: &str, adapters: &Adapters) -> Result<Self> {
         let (scheme, rest) = split_scheme(url)
             .ok_or_else(|| bad(format!("`{url}` is not a database URL: it has no scheme")))?;
@@ -620,9 +617,6 @@ impl DatabaseConfigs {
 
     /// Every environment's settings, with `url` (the `DATABASE_URL`) laid over `current`'s
     /// alone: the other environments keep what they were given.
-    ///
-    /// # Errors
-    /// As [`DatabaseConfigs::resolve`].
     pub fn resolve_all(
         &self,
         current: &str,
@@ -986,9 +980,6 @@ impl TestDatabases {
     /// Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name`
     /// (replicas included) is renamed `<database>_<i>`, and `reconstruct` runs for each one that
     /// runs database tasks (Rails `reconstruct_from_schema`). The order of the configurations is kept.
-    ///
-    /// # Errors
-    /// The first error `reconstruct` returns.
     pub fn create_and_load_schema(
         configs: &mut DatabaseConfigs,
         i: usize,
@@ -1011,9 +1002,6 @@ impl TestDatabases {
 
     /// The after-fork hook of worker `i`: `create_and_load_schema`, but only when `parallelize` (Rails
     /// `ActiveSupport.parallelize_test_databases`) is on.
-    ///
-    /// # Errors
-    /// As [`TestDatabases::create_and_load_schema`].
     pub fn after_fork(
         configs: &mut DatabaseConfigs,
         i: usize,

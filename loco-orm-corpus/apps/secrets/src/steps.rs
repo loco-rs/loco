@@ -45,30 +45,30 @@ fn view(a: &Account) -> Value {
            "recovery": a.recovery.as_ref().map(|p| p.0.clone())})
 }
 
-async fn by_name(db: &Db, name: &str) -> Account {
+async fn by_name(_db: &Db, name: &str) -> Account {
     Account::filter(Account::name.eq(name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
 }
 
-async fn by_token(db: &Db, t: &str) -> Vec<Account> {
+async fn by_token(_db: &Db, t: &str) -> Vec<Account> {
     Account::filter(Account::token.in_list(Encrypted::<Token>::candidates(t)))
-        .all(db)
+        .all()
         .await
         .unwrap()
 }
 
-async fn by_email(db: &Db, e: &str) -> Vec<Account> {
+async fn by_email(_db: &Db, e: &str) -> Vec<Account> {
     Account::filter(Account::email.in_list(Email::queries(e)))
-        .all(db)
+        .all()
         .await
         .unwrap()
 }
 
 async fn add(
-    db: &Db,
+    _db: &Db,
     name: &str,
     token: &str,
     tier: &str,
@@ -83,7 +83,7 @@ async fn add(
         .set(Account::email, Some(folded))
         .set(Account::original_email, Some(original))
         .set(Account::pin, pin.map(Encrypted::new))
-        .create(db)
+        .create()
         .await
 }
 
@@ -111,12 +111,12 @@ async fn sc02(db: &Db) -> Value {
         .flat_map(|s| Encrypted::<Token>::candidates(s))
         .collect();
     let list = Account::filter(Account::token.in_list(wanted))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let legacy = by_token(db, "tok-legacy-2").await;
     json!({"one": names(&one), "miss": names(&miss), "list": names(&list), "legacy": names(&legacy),
-           "count": Account::filter(Account::token.eq(Encrypted::<Token>::new("tok-a1"))).count(db).await.unwrap()})
+           "count": Account::filter(Account::token.eq(Encrypted::<Token>::new("tok-a1"))).count().await.unwrap()})
 }
 
 /// SC03: ignore_case.
@@ -141,11 +141,11 @@ async fn sc03(db: &Db) -> Value {
 }
 
 /// SC04: group by a deterministic encrypted column.
-async fn sc04(db: &Db) -> Value {
+async fn sc04(_db: &Db) -> Value {
     let rows: Vec<(Encrypted<Tier>, i64)> = Account::query()
         .group(Account::tier)
         .select((Account::tier, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out: Vec<(String, i64)> = rows.into_iter().map(|(t, n)| (t.0, n)).collect();
@@ -154,24 +154,24 @@ async fn sc04(db: &Db) -> Value {
 }
 
 /// SC05: pluck, distinct, count distinct.
-async fn sc05(db: &Db) -> Value {
+async fn sc05(_db: &Db) -> Value {
     let tokens: Vec<(Id<Account>, Encrypted<Token>, Encrypted<Tier>)> = Account::query()
         .order(Account::id)
         .select((Account::id, Account::token, Account::tier))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let tiers: Vec<Encrypted<Tier>> = Account::query()
         .distinct()
         .select(Account::tier)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut tiers: Vec<String> = tiers.into_iter().map(|t| t.0).collect();
     tiers.sort();
     let n: i64 = Account::query()
         .select(count_distinct(Account::tier))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -179,19 +179,19 @@ async fn sc05(db: &Db) -> Value {
 }
 
 /// SC06: where.not and exists.
-async fn sc06(db: &Db) -> Value {
+async fn sc06(_db: &Db) -> Value {
     // Rails' `where.not(tier: "basic")` is not extended with the clear-text value (extended_deterministic_queries.rb:96-106
     // patches only `where` / `exists?` / `find_by`), so only the encrypted form is compared.
     let not_basic = Account::filter(!Account::tier.eq(Encrypted::<Tier>::new("basic")))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let has_pro = Account::filter(Account::tier.in_list(Encrypted::<Tier>::candidates("pro")))
-        .exists(db)
+        .exists()
         .await
         .unwrap();
     let has_gold = Account::filter(Account::tier.in_list(Encrypted::<Tier>::candidates("gold")))
-        .exists(db)
+        .exists()
         .await
         .unwrap();
     json!({"not_basic": names(&not_basic), "has_pro": has_pro, "has_gold": has_gold})
@@ -202,7 +202,7 @@ async fn sc07(db: &Db) -> Value {
     let bob = by_name(db, "bob").await;
     bob.change()
         .set(Account::token, Encrypted::new("tok-b2-new"))
-        .update(db)
+        .update()
         .await
         .unwrap();
     let old = by_token(db, "tok-b2").await;
@@ -210,11 +210,11 @@ async fn sc07(db: &Db) -> Value {
     let n = Account::filter(Account::tier.in_list(Encrypted::<Tier>::candidates("basic")))
         .change()
         .set(Account::tier, Encrypted::new("free"))
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let free = Account::filter(Account::tier.in_list(Encrypted::<Tier>::candidates("free")))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"old": names(&old), "new": names(&new), "updated": n, "free": names(&free)})
@@ -222,9 +222,9 @@ async fn sc07(db: &Db) -> Value {
 
 /// SC08: duplicate unique deterministic value.
 async fn sc08(db: &Db) -> Value {
-    let before = Account::query().count(db).await.unwrap();
+    let before = Account::query().count().await.unwrap();
     let r = add(db, "dup", "tok-a1", "pro", "dup@example.com", None).await;
-    let after = Account::query().count(db).await.unwrap();
+    let after = Account::query().count().await.unwrap();
     json!({"error": r.err().map(|e| e.label().to_string()), "before": before, "after": after})
 }
 
@@ -238,16 +238,16 @@ async fn sc09(db: &Db) -> Value {
             OldAccount::recovery,
             Some(Encrypted::<OldRecovery>::new("blue heron")),
         )
-        .create(db)
+        .create()
         .await
         .unwrap();
     let a = by_name(db, "oldie").await;
     json!({"recovery": a.recovery.as_ref().map(|r| r.0.clone()), "token_found": names(&by_token(db, "tok-old-1").await)})
 }
 
-async fn stored(db: &Db, name: &str) -> Stored {
+async fn stored(_db: &Db, name: &str) -> Stored {
     Stored::filter(Stored::name.eq(name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -273,7 +273,7 @@ async fn sc10(db: &Db) -> Value {
                 ("tz", "UTC"),
             ])))),
         )
-        .update(db)
+        .update()
         .await
         .unwrap();
     let set = a.prefs.as_ref().map(|p| p.0 .0.clone());
@@ -283,7 +283,7 @@ async fn sc10(db: &Db) -> Value {
             Account::prefs,
             Some(AsText(Serialized(map(&[("units", "imperial")])))),
         )
-        .update(db)
+        .update()
         .await
         .unwrap();
     let raw = stored(db, "alice").await.prefs;
@@ -303,7 +303,7 @@ async fn sc11(db: &Db) -> Value {
     p.insert("lang".into(), "fr".into());
     a.change()
         .set(Account::profile, Some(AsText(Serialized(p))))
-        .update(db)
+        .update()
         .await
         .unwrap();
     let a = by_name(db, "cara").await;
@@ -315,7 +315,7 @@ async fn sc11(db: &Db) -> Value {
     p.insert("theme".into(), "light".into());
     a.change()
         .set(Account::profile, Some(AsText(Serialized(p))))
-        .update(db)
+        .update()
         .await
         .unwrap();
     let a = by_name(db, "cara").await;
@@ -339,9 +339,9 @@ async fn sc12(db: &Db) -> Value {
 
 /// SC13: random column, equal plaintexts, distinct ciphertexts.
 async fn sc13(db: &Db) -> Value {
-    let pins = Account::filter(Account::pin.is_not_null()).all(db).await;
+    let pins = Account::filter(Account::pin.is_not_null()).all().await;
     let _ = pins;
-    let rows: Vec<Stored> = Stored::query().order(Stored::id).all(db).await.unwrap();
+    let rows: Vec<Stored> = Stored::query().order(Stored::id).all().await.unwrap();
     let a = by_name(db, "alice").await;
     let b = by_name(db, "bob").await;
     let (sa, sb) = (stored(db, "alice").await.pin, stored(db, "bob").await.pin);
@@ -350,8 +350,8 @@ async fn sc13(db: &Db) -> Value {
 }
 
 /// SC14: final view.
-async fn sc14(db: &Db) -> Value {
-    let rows = Account::query().order(Account::id).all(db).await.unwrap();
+async fn sc14(_db: &Db) -> Value {
+    let rows = Account::query().order(Account::id).all().await.unwrap();
     json!(rows.iter().map(view).collect::<Vec<_>>())
 }
 
