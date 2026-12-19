@@ -101,6 +101,35 @@ pub fn morph_vars(fields: &[(String, String)]) -> Result<Vec<Value>> {
     Ok(morphs)
 }
 
+/// The `use super::<module>::<Model>;` lines of a model: its reference and polymorphic targets
+/// (other than itself), deduplicated and ordered by module so the file is already rustfmt-sorted.
+fn model_imports(self_module: &str, references: &[Value], morphs: &[Value]) -> Vec<Value> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    let mut add = |module: &Value, model: &Value| {
+        let (module, model) = (
+            module.as_str().unwrap_or_default(),
+            model.as_str().unwrap_or_default(),
+        );
+        if module != self_module && !found.iter().any(|(m, _)| m == module) {
+            found.push((module.to_string(), model.to_string()));
+        }
+    };
+    for r in references {
+        add(&r["module"], &r["model"]);
+    }
+    for t in morphs
+        .iter()
+        .flat_map(|m| m["targets"].as_array().into_iter().flatten())
+    {
+        add(&t["module"], &t["model"]);
+    }
+    found.sort();
+    found
+        .into_iter()
+        .map(|(module, model)| json!({"module": module, "model": model}))
+        .collect()
+}
+
 /// A polymorphic target must be a model of the app (the model is imported by it).
 fn require_morph_targets(rrgen: &RRgen, self_module: &str, morphs: &[Value]) -> Result<()> {
     for m in morphs {
@@ -184,6 +213,7 @@ pub fn generate(
     let morphs = morph_vars(fields)?;
     require_morph_targets(rrgen, &module, &morphs)?;
     let targets = has_many_targets(rrgen, &module, &references);
+    let imports = model_imports(&module, &references, &morphs);
     let enums: Vec<&Value> = columns
         .iter()
         .filter(|c| !c["enum_name"].is_null())
@@ -197,6 +227,7 @@ pub fn generate(
         "columns": columns,
         "references": references,
         "morphs": morphs,
+        "imports": imports,
         "has_many_targets": targets,
         "enums": enums,
     });
