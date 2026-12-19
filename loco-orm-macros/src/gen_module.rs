@@ -506,6 +506,11 @@ impl<'a> Generator<'a> {
                 }
             })
             .collect();
+        // A row each key reaches once moves out of its map; shared rows are cloned.
+        let counts: Vec<Ident> = key_lists.iter().map(|l| format_ident!("{l}_n")).collect();
+        let fetch_all = quote! {
+            #(let #counts = #key_lists.len();)* #(#fetch)* #(let mut #maps = (#maps.len() == #counts, #maps);)*
+        };
         // The arms that read a parent's target out of the loaded `maps` into `out` (required,
         // optional), and the match over a parent's reference that uses them.
         let attach_arms = |out: &Ident, maps: &[Ident]| -> (Vec<Tokens>, Vec<Tokens>) {
@@ -517,19 +522,15 @@ impl<'a> Generator<'a> {
                     let variant = &target.variant;
                     let ty = &target.ty;
                     let required = quote! {
-                        #key_enum::#variant(__id) => match #map.get(__id) {
-                            ::core::option::Option::Some(__row) => {
-                                #out::#variant(::core::clone::Clone::clone(__row))
-                            }
+                        #key_enum::#variant(__id) => match #p::morph_take(&mut #map, __id) {
+                            ::core::option::Option::Some(__row) => #out::#variant(__row),
                             ::core::option::Option::None => {
                                 return ::core::result::Result::Err(#p::Error::not_found(<#ty as #p::Model>::NAME));
                             }
                         }
                     };
                     let optional = quote! {
-                        #key_enum::#variant(__id) => #map
-                            .get(__id)
-                            .map(|__row| #out::#variant(::core::clone::Clone::clone(__row)))
+                        #key_enum::#variant(__id) => #p::morph_take(&mut #map, __id).map(#out::#variant)
                     };
                     (required, optional)
                 })
@@ -739,7 +740,7 @@ impl<'a> Generator<'a> {
                                 #(#collect,)*
                             }
                         }
-                        #(#fetch)*
+                        #fetch_all
                         let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
                         for __parent in __parents {
                             __out.push(match &__parent.#ident {
@@ -838,10 +839,10 @@ impl<'a> Generator<'a> {
                 let map = &maps[i];
                 let idx = syn::Index::from(i);
                 let done = &dones[i];
-                quote! { let #done = {
+                quote! { let mut #done = (#map.0, {
                     let mut __ids = ::std::vec::Vec::new();
                     let mut __rows: ::std::vec::Vec<#ty> = ::std::vec::Vec::new();
-                    for (__k, __v) in #map.iter() {
+                    for (__k, __v) in #map.1.iter() {
                         __ids.push(::core::clone::Clone::clone(__k));
                         __rows.push(::core::clone::Clone::clone(__v));
                     }
@@ -852,7 +853,7 @@ impl<'a> Generator<'a> {
                         .map(|(__k, (__r, __v))| (__k, <#g as #p::LoadSet<#ty>>::wrap(__r, __v)))
                         .collect();
                     #done
-                }; }
+                }); }
             }).collect();
             let nested_value = if nullable {
                 quote!(::core::option::Option<#loaded<#(#gens),*>>)
@@ -970,7 +971,7 @@ impl<'a> Generator<'a> {
                             for __parent in __parents {
                                 #collect_parent
                             }
-                            #(#fetch)*
+                            #fetch_all
                             #(#done_scoped)*
                             let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
                             for __parent in __parents {
@@ -1106,7 +1107,7 @@ impl<'a> Generator<'a> {
                         for __parent in __parents {
                             #collect_parent
                         }
-                        #(#fetch)*
+                        #fetch_all
                         let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
                         for __parent in __parents {
                             __out.push(#attach_parent);
