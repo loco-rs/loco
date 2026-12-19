@@ -118,21 +118,21 @@ impl S {
         self.ctx = Some(c);
         self
     }
-    async fn create(self, db: &Db) -> Result<User, Error> {
+    async fn create(self, _db: &Db) -> Result<User, Error> {
         let c = self.ctx;
         let _ = c;
-        mk!(self).create(db).await
+        mk!(self).create().await
     }
-    async fn validate_with(self, db: &Db) -> Result<(), Error> {
+    async fn validate_with(self, _db: &Db) -> Result<(), Error> {
         match self.ctx {
-            Some(c) => mk!(self).context(c).validate_with(db).await,
-            None => mk!(self).validate_with(db).await,
+            Some(c) => mk!(self).context(c).validate_with().await,
+            None => mk!(self).validate_with().await,
         }
     }
 }
 
-async fn users(db: &Db) -> i64 {
-    User::query().count(db).await.unwrap()
+async fn users(_db: &Db) -> i64 {
+    User::query().count().await.unwrap()
 }
 
 /// VL01: a valid user; valid? then create.
@@ -174,11 +174,11 @@ async fn vl04(db: &Db) -> Value {
 /// VL05: uniqueness of email; the record itself.
 async fn vl05(db: &Db) -> Value {
     let dup = outcome(&S::n(14).email("ann@example.com").create(db).await);
-    let ann = User::find(Id::<User>::new(1), db).await.unwrap();
+    let ann = User::find(Id::<User>::new(1)).on(db).await.unwrap();
     let again = outcome(
         &ann.change()
             .set(User::email, "ann@example.com")
-            .update(db)
+            .update()
             .await
             .map(|_| ()),
     );
@@ -241,19 +241,19 @@ async fn vl12(db: &Db) -> Value {
 /// VL13: contexts.
 async fn vl13(db: &Db) -> Value {
     let no_password = outcome(&S::n(28).password(None).validate_with(db).await);
-    let ann = User::find(Id::<User>::new(1), db).await.unwrap();
+    let ann = User::find(Id::<User>::new(1)).on(db).await.unwrap();
     let update_no_note = outcome(
         &ann.clone()
             .change()
             .set(User::bio, Some("hi".to_owned()))
-            .update(db)
+            .update()
             .await
             .map(|_| ()),
     );
     let update_note = outcome(
         &ann.change()
             .set(User::note, Some("n".to_owned()))
-            .update(db)
+            .update()
             .await
             .map(|_| ()),
     );
@@ -275,29 +275,29 @@ async fn vl13(db: &Db) -> Value {
 }
 
 /// VL14: required belongs_to and has_many presence.
-async fn vl14(db: &Db) -> Value {
+async fn vl14(_db: &Db) -> Value {
     let no_org = outcome(
         &Member::new()
             .set(Member::name, "m")
             .set(Member::org_id, None)
-            .create(db)
+            .create()
             .await,
     );
     let bad_org = outcome(
         &Member::new()
             .set(Member::name, "m")
             .set(Member::org_id, Some(Id::<Org>::new(999)))
-            .create(db)
+            .create()
             .await,
     );
     let ok = outcome(
         &Member::new()
             .set(Member::name, "m")
             .set(Member::org_id, Some(Id::<Org>::new(1)))
-            .create(db)
+            .create()
             .await,
     );
-    let no_players = outcome(&Team::new().set(Team::name, "empty").validate_with(db).await);
+    let no_players = outcome(&Team::new().set(Team::name, "empty").validate_with().await);
     let _ = (Player::query(), Org::query());
     json!({"no_org": no_org, "missing_org": bad_org, "ok": ok, "team_without_players": no_players})
 }
@@ -318,5 +318,5 @@ async fn vl15(db: &Db) -> Value {
 
 /// VL16: tallies.
 async fn vl16(db: &Db) -> Value {
-    json!({"users": users(db).await, "members": Member::query().count(db).await.unwrap()})
+    json!({"users": users(db).await, "members": Member::query().count().await.unwrap()})
 }

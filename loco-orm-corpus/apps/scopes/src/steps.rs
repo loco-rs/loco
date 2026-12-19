@@ -38,22 +38,22 @@ fn nums(ids: Vec<Id<Article>>) -> Vec<i64> {
     ids.into_iter().map(Id::into_inner).collect()
 }
 
-async fn ids(q: Query<Article>, db: &Db) -> Vec<i64> {
+async fn ids(q: Query<Article>, _db: &Db) -> Vec<i64> {
     nums(
         q.order(Article::id)
             .select(Article::id)
-            .all(db)
+            .all()
             .await
             .unwrap(),
     )
 }
 
 /// S01 default_scope on count; unscoped.
-async fn s01(db: &Db) -> Value {
+async fn s01(_db: &Db) -> Value {
     json!({
-        "scoped": Article::query().count(db).await.unwrap(),
-        "unscoped": Article::unscoped().count(db).await.unwrap(),
-        "deleted": Article::unscoped().filter(Article::deleted.eq(true)).count(db).await.unwrap(),
+        "scoped": Article::query().count().await.unwrap(),
+        "unscoped": Article::unscoped().count().await.unwrap(),
+        "deleted": Article::unscoped().filter(Article::deleted.eq(true)).count().await.unwrap(),
     })
 }
 
@@ -62,8 +62,8 @@ async fn s02(db: &Db) -> Value {
     let d = db.dialect();
     let ordered = Article::query().order(Article::title);
     json!({
-        "where_deleted": Article::query().unscope(Article::deleted).count(db).await.unwrap(),
-        "all_where": Article::query().published().unscope(Clause::Where).count(db).await.unwrap(),
+        "where_deleted": Article::query().unscope(Article::deleted).count().await.unwrap(),
+        "all_where": Article::query().published().unscope(Clause::Where).count().await.unwrap(),
         "order_kept": ordered.to_sql(d).unwrap().contains("ORDER BY"),
         "order_dropped": !ordered.unscope(Clause::Order).to_sql(d).unwrap().contains("ORDER BY"),
     })
@@ -102,7 +102,7 @@ async fn s05(db: &Db) -> Value {
 }
 
 /// S06 merge of a joined model's scope.
-async fn s06(db: &Db) -> Value {
+async fn s06(_db: &Db) -> Value {
     let authors = |q: Query<Article>| async move {
         let rows: Vec<Id<Author>> = Author::query()
             .joins(Author::articles)
@@ -110,7 +110,7 @@ async fn s06(db: &Db) -> Value {
             .order(Author::id)
             .select(Author::id)
             .distinct()
-            .all(db)
+            .all()
             .await
             .unwrap();
         rows.into_iter().map(Id::into_inner).collect::<Vec<_>>()
@@ -131,40 +131,40 @@ async fn s07(db: &Db) -> Value {
 }
 
 /// S08 reorder and reverse_order.
-async fn s08(db: &Db) -> Value {
+async fn s08(_db: &Db) -> Value {
     let first = Article::query()
         .order(Article::title)
         .reorder(Article::views.desc())
-        .first(db)
+        .first()
         .await
         .unwrap();
     json!({
         "first_by_views": first.map(|a| a.id.into_inner()),
-        "reversed": nums(Article::query().order(Article::id).reverse_order().select(Article::id).all(db).await.unwrap()),
-        "reordered": nums(Article::query().order(Article::title).reorder(Article::views).select(Article::id).all(db).await.unwrap()),
+        "reversed": nums(Article::query().order(Article::id).reverse_order().select(Article::id).all().await.unwrap()),
+        "reordered": nums(Article::query().order(Article::title).reorder(Article::views).select(Article::id).all().await.unwrap()),
     })
 }
 
 /// S09 reselect.
-async fn s09(db: &Db) -> Value {
+async fn s09(_db: &Db) -> Value {
     let views: Vec<i32> = Article::query()
         .order(Article::id)
         .select(Article::title)
         .reselect(Article::views)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"views": views})
 }
 
 /// S10 none.
-async fn s10(db: &Db) -> Value {
+async fn s10(_db: &Db) -> Value {
     json!({
-        "count": Article::query().none().count(db).await.unwrap(),
-        "all": Article::query().none().all(db).await.unwrap().len(),
-        "chained": Article::query().published().none().exists(db).await.unwrap(),
-        "merged": Article::query().published().merge(Article::query().none()).count(db).await.unwrap(),
-        "still": Article::query().published().count(db).await.unwrap(),
+        "count": Article::query().none().count().await.unwrap(),
+        "all": Article::query().none().all().await.unwrap().len(),
+        "chained": Article::query().published().none().exists().await.unwrap(),
+        "merged": Article::query().published().merge(Article::query().none()).count().await.unwrap(),
+        "still": Article::query().published().count().await.unwrap(),
     })
 }
 
@@ -179,46 +179,46 @@ async fn s11(db: &Db) -> Value {
 }
 
 /// S12 default_scope in associations.
-async fn s12(db: &Db) -> Value {
-    let a = Author::find(aid(1), db).await.unwrap();
+async fn s12(_db: &Db) -> Value {
+    let a = Author::find(aid(1)).await.unwrap();
     let scoped = || a.related(Author::articles);
     let all = || a.related(Author::articles).unscope(Article::deleted);
     json!({
-        "articles": scoped().count(db).await.unwrap(),
-        "all": all().count(db).await.unwrap(),
-        "ids": nums(scoped().order(Article::id).select(Article::id).all(db).await.unwrap()),
-        "all_ids": nums(all().order(Article::id).select(Article::id).all(db).await.unwrap()),
+        "articles": scoped().count().await.unwrap(),
+        "all": all().count().await.unwrap(),
+        "ids": nums(scoped().order(Article::id).select(Article::id).all().await.unwrap()),
+        "all_ids": nums(all().order(Article::id).select(Article::id).all().await.unwrap()),
     })
 }
 
 /// S13 aggregates under the default scope.
-async fn s13(db: &Db) -> Value {
+async fn s13(_db: &Db) -> Value {
     let by_status: Vec<(String, i64)> = Article::query()
         .group(Article::status)
         .order(Article::status)
         .select((Article::status, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let by_status: serde_json::Map<String, Value> =
         by_status.into_iter().map(|(k, v)| (k, json!(v))).collect();
     json!({
-        "sum": Article::query().sum(Article::views, db).await.unwrap(),
-        "unscoped_sum": Article::unscoped().sum(Article::views, db).await.unwrap(),
-        "max": Article::query().maximum(Article::views, db).await.unwrap(),
+        "sum": Article::query().sum(Article::views).await.unwrap(),
+        "unscoped_sum": Article::unscoped().sum(Article::views).await.unwrap(),
+        "max": Article::query().maximum(Article::views).await.unwrap(),
         "by_status": by_status,
-        "exists_deleted": Article::query().filter(Article::id.eq(Id::from(3))).exists(db).await.unwrap(),
+        "exists_deleted": Article::query().filter(Article::id.eq(Id::from(3))).exists().await.unwrap(),
     })
 }
 
 /// S14 joins and the default scope.
-async fn s14(db: &Db) -> Value {
+async fn s14(_db: &Db) -> Value {
     let per_author: Vec<(Id<Author>, i64)> = Author::query()
         .joins(Author::articles)
         .group(Author::id)
         .order(Author::id)
         .select((Author::id, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let per_author: serde_json::Map<String, Value> = per_author
@@ -226,31 +226,31 @@ async fn s14(db: &Db) -> Value {
         .map(|(k, v)| (k.into_inner().to_string(), json!(v)))
         .collect();
     json!({
-        "joined": Author::query().joins(Author::articles).count(db).await.unwrap(),
+        "joined": Author::query().joins(Author::articles).count().await.unwrap(),
         "per_author": per_author,
     })
 }
 
 /// S15 scoping blocks.
-async fn s15(db: &Db) -> Value {
+async fn s15(_db: &Db) -> Value {
     let scope = Article::query().published().scoping();
     json!({
-        "count": scope.all().count(db).await.unwrap(),
-        "ids": nums(scope.all().order(Article::id).select(Article::id).all(db).await.unwrap()),
-        "unscoped": scope.unscoped().count(db).await.unwrap(),
+        "count": scope.all().count().await.unwrap(),
+        "ids": nums(scope.all().order(Article::id).select(Article::id).all().await.unwrap()),
+        "unscoped": scope.unscoped().count().await.unwrap(),
     })
 }
 
 /// S16 unscoped blocks.
-async fn s16(db: &Db) -> Value {
+async fn s16(_db: &Db) -> Value {
     json!({
-        "count": Article::unscoped().count(db).await.unwrap(),
-        "ids": nums(Article::unscoped().order(Article::id).select(Article::id).all(db).await.unwrap()),
+        "count": Article::unscoped().count().await.unwrap(),
+        "ids": nums(Article::unscoped().order(Article::id).select(Article::id).all().await.unwrap()),
     })
 }
 
 /// S17 create applies the default scope, create_with wins over where.
-async fn s17(db: &Db) -> Value {
+async fn s17(_db: &Db) -> Value {
     // `Article.create!(..)`: a create through the model's relation, which holds the default scope.
     let a = Article::query()
         .create(
@@ -260,7 +260,6 @@ async fn s17(db: &Db) -> Value {
                 .set(Article::status, "draft")
                 .set(Article::views, 0)
                 .set(Article::created_at, now()),
-            db,
         )
         .await
         .unwrap();
@@ -272,14 +271,13 @@ async fn s17(db: &Db) -> Value {
                 .set(Article::author_id, aid(2))
                 .set(Article::title, "Lima")
                 .set(Article::created_at, now()),
-            db,
         )
         .await
         .unwrap();
     json!({
         "plain": [a.deleted, a.status],
         "with": [b.status, b.views, b.deleted],
-        "count": Article::query().count(db).await.unwrap(),
+        "count": Article::query().count().await.unwrap(),
     })
 }
 
@@ -288,17 +286,17 @@ async fn s18(db: &Db) -> Value {
     Article::filter(Article::status.eq("archived"))
         .change()
         .set(Article::views, 1)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let deleted_draft_views = Article::unscoped()
         .filter(Article::deleted.eq(true))
         .filter(Article::status.eq("draft"))
-        .sum(Article::views, db)
+        .sum(Article::views)
         .await
         .unwrap();
     let removed = Article::filter(Article::status.eq("draft"))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     json!({

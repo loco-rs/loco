@@ -136,6 +136,35 @@ impl Codec for JsonEscaped {
     }
 }
 
+/// `Clone`, `Debug` and `PartialEq` of a codec wrapper, through the value it holds.
+macro_rules! wrapper_impls {
+    ($name:ident, $codec:ident) => {
+        impl<C: $codec> Clone for $name<C> {
+            fn clone(&self) -> Self {
+                Self(self.0.clone())
+            }
+        }
+
+        impl<C: $codec> std::fmt::Debug for $name<C>
+        where
+            C::Value: std::fmt::Debug,
+        {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_tuple(stringify!($name)).field(&self.0).finish()
+            }
+        }
+
+        impl<C: $codec> PartialEq for $name<C>
+        where
+            C::Value: PartialEq,
+        {
+            fn eq(&self, other: &Self) -> bool {
+                self.0 == other.0
+            }
+        }
+    };
+}
+
 /// A `text` column read and written through the [`Codec`] `C`.
 pub struct Coded<C: Codec>(pub C::Value);
 
@@ -163,29 +192,7 @@ where
     }
 }
 
-impl<C: Codec> Clone for Coded<C> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
-    }
-}
-
-impl<C: Codec> std::fmt::Debug for Coded<C>
-where
-    C::Value: std::fmt::Debug,
-{
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("Coded").field(&self.0).finish()
-    }
-}
-
-impl<C: Codec> PartialEq for Coded<C>
-where
-    C::Value: PartialEq,
-{
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+wrapper_impls!(Coded, Codec);
 
 impl<C: Codec> SqlType for Coded<C> {
     const LOGICAL: LogicalType = LogicalType::Text;
@@ -243,29 +250,7 @@ pub trait HstoreCodec: Send + Sync + 'static {
 /// An `hstore` column read and written through the [`HstoreCodec`] `C`. The value is `.0`.
 pub struct CodedHstore<C: HstoreCodec>(pub C::Value);
 
-impl<C: HstoreCodec> Clone for CodedHstore<C> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
-    }
-}
-
-impl<C: HstoreCodec> std::fmt::Debug for CodedHstore<C>
-where
-    C::Value: std::fmt::Debug,
-{
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("CodedHstore").field(&self.0).finish()
-    }
-}
-
-impl<C: HstoreCodec> PartialEq for CodedHstore<C>
-where
-    C::Value: PartialEq,
-{
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
+wrapper_impls!(CodedHstore, HstoreCodec);
 
 impl<C: HstoreCodec> SqlType for CodedHstore<C> {
     const LOGICAL: LogicalType = <crate::pg_value::Hstore as SqlType>::LOGICAL;

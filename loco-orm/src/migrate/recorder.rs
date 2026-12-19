@@ -8,9 +8,7 @@ use crate::ast::ddl::DdlOp;
 use super::recorded::{
     ColumnSpec, IndexSpec, JoinTableSpec, MorphSpec, RecordedOp, TimestampsSpec,
 };
-use super::schema::{
-    modes_swapped, singular, ColumnBuilder, Compat, DefaultValue, Op, Schema, TableBuilder,
-};
+use super::schema::{modes_swapped, ColumnBuilder, Compat, DefaultValue, Op, Schema, TableBuilder};
 
 /// One `Op` from `ops`: their steps in order, and their inverse steps in reverse
 /// order (none when one of them has no inverse).
@@ -172,7 +170,9 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
             for table in [a, b] {
                 let key = t.bigint(&format!(
                     "{}_id",
-                    singular(table.rsplit('.').next().unwrap_or(table).trim_matches('"'))
+                    loco_inflector::singularize(
+                        table.rsplit('.').next().unwrap_or(table).trim_matches('"')
+                    )
                 ));
                 // `Migration[5.0]` and older: integer keys (`column_options.reverse_merge!(type: :integer)`).
                 key.def.ty = if compat <= Compat::V5_0 {

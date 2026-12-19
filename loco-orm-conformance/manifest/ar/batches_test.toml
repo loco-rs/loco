@@ -198,8 +198,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
+decision = "D3840"
 
 [[test]]
 id = "batches__test_find_in_batches_should_ignore_the_order_default_scope"

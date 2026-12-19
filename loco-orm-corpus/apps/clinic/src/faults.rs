@@ -36,12 +36,12 @@ fn invariants() -> Vec<(String, String)> {
 }
 
 /// Every invariant returns zero rows; the number of failing ones is returned.
-async fn broken(db: &Db) -> Vec<String> {
+async fn broken(_db: &Db) -> Vec<String> {
     let mut bad = vec![];
     for (id, sql) in invariants() {
         let sql = sql.trim().trim_end_matches(';').to_owned();
         let (n,): (i64,) = raw::query(&format!("SELECT COUNT(*) FROM ({sql}) q"))
-            .one(db)
+            .one()
             .await
             .expect("invariant query");
         if n != 0 {
@@ -51,9 +51,9 @@ async fn broken(db: &Db) -> Vec<String> {
     bad
 }
 
-async fn appointments(db: &Db) -> i64 {
+async fn appointments(_db: &Db) -> i64 {
     let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM appointments")
-        .one(db)
+        .one()
         .await
         .expect("count");
     n
@@ -84,14 +84,15 @@ async fn insert(
         .set(Appointment::cancelled_at, None)
         .set(Appointment::cancel_reason, None)
         .set(Appointment::created_at, now())
-        .create(tx)
+        .create()
+        .on(tx)
         .await?;
     Ok(*a.id.get())
 }
 
-async fn first_patient(db: &Db) -> i64 {
+async fn first_patient(_db: &Db) -> i64 {
     *Patient::filter(Patient::id.gt(Id::new(0)))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .expect("seeded patient")
@@ -111,10 +112,11 @@ async fn f1(url: &str, db: &Db) -> Value {
         let r = db
             .transaction::<_, _, loco_orm::Error>(async |tx| {
                 insert(tx, patient, 9).await?;
-                let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one(tx).await?;
+                let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one().on(tx).await?;
                 let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
                     .bind(pid)
-                    .one(&admin)
+                    .one()
+                    .on(&admin)
                     .await?;
                 assert!(gone);
                 insert(tx, patient, 10).await?;
@@ -159,14 +161,14 @@ async fn f1(url: &str, db: &Db) -> Value {
 }
 
 /// Delete the fault-run appointment at `hour` so the next scenario starts clean.
-async fn remove(db: &Db, hour: u32) {
+async fn remove(_db: &Db, hour: u32) {
     let start: Timestamp = format!("2026-06-01T{hour:02}:00:00Z").parse().unwrap();
     let row = Appointment::filter(Appointment::starts_at.eq(start))
-        .first(db)
+        .first()
         .await
         .expect("find")
         .expect("fault row");
-    row.destroy(db).await.expect("cleanup");
+    row.destroy().await.expect("cleanup");
 }
 
 /// F2 the commit itself fails: the booking row refers to a patient that does not exist and
@@ -177,14 +179,15 @@ async fn f2(db: &Db) -> Value {
     let pg = db.dialect() == Dialect::Postgres;
     if pg {
         raw::execute("ALTER TABLE appointments ALTER CONSTRAINT fk_appointments_patient_id DEFERRABLE INITIALLY DEFERRED")
-            .run(db)
+            .run()
             .await
             .expect("defer fk");
     }
     let tx = db.begin().await.expect("begin");
     if !pg {
         raw::execute("PRAGMA defer_foreign_keys = ON")
-            .run(&tx)
+            .run()
+            .on(&tx)
             .await
             .expect("pragma");
     }
@@ -192,7 +195,8 @@ async fn f2(db: &Db) -> Value {
         .await
         .expect("insert is deferred");
     let inside = Appointment::filter(Appointment::id.eq(Id::new(id)))
-        .count(&tx)
+        .count()
+        .on(&tx)
         .await
         .expect("count");
     let err = tx.commit().await.expect_err("commit must fail");
@@ -200,7 +204,7 @@ async fn f2(db: &Db) -> Value {
         raw::execute(
             "ALTER TABLE appointments ALTER CONSTRAINT fk_appointments_patient_id NOT DEFERRABLE",
         )
-        .run(db)
+        .run()
         .await
         .expect("restore fk");
     }
@@ -231,17 +235,21 @@ async fn f3(url: &str) -> Value {
     // Two checked-out connections (a held pool slot each, as a slow request would hold one).
     let a = db.acquire().await.expect("hold a");
     let b = db.acquire().await.expect("hold b");
-    raw::execute("SELECT 1").run(&a).await.expect("a live");
-    raw::execute("SELECT 1").run(&b).await.expect("b live");
+    raw::execute("SELECT 1").run().on(&a).await.expect("a live");
+    raw::execute("SELECT 1").run().on(&b).await.expect("b live");
     let started = Instant::now();
     let waiters: Vec<_> = (0..6)
         .map(|i| {
             let db = db.clone();
             tokio::spawn(async move {
-                db.transaction::<_, _, loco_orm::Error>(async |tx| {
-                    insert(tx, patient, 12 + i).await
-                })
-                .await
+                db.clone()
+                    .scope_with(move || async move {
+                        db.transaction::<_, _, loco_orm::Error>(async |tx| {
+                            insert(tx, patient, 12 + i).await
+                        })
+                        .await
+                    })
+                    .await
             })
         })
         .collect();
@@ -269,20 +277,20 @@ async fn f3(url: &str) -> Value {
 }
 
 /// A schema-only database (PG tier) has no rows: give it one provider and one patient.
-async fn fixtures(db: &Db) {
+async fn fixtures(_db: &Db) {
     let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM providers")
-        .one(db)
+        .one()
         .await
         .unwrap();
     if n == 0 {
         raw::execute(
             "INSERT INTO providers (id, name, specialty, active) VALUES (1, 'Fault P', 'gp', true)",
         )
-        .run(db)
+        .run()
         .await
         .unwrap();
         raw::execute("INSERT INTO patients (id, mrn, name, born_on, created_at, updated_at) VALUES (1, 'F-1', 'Fault Q', '1990-01-01', '2026-03-01 12:00:00', '2026-03-01 12:00:00')")
-            .run(db)
+            .run()
             .await
             .unwrap();
     }

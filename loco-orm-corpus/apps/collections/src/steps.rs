@@ -61,8 +61,8 @@ fn ids(rows: &[Book]) -> Vec<i64> {
     rows.iter().map(|b| b.id.into_inner()).collect()
 }
 
-async fn shelf(db: &Db, id: i64) -> Shelf {
-    Shelf::find(Id::new(id), db).await.unwrap()
+async fn shelf(_db: &Db, id: i64) -> Shelf {
+    Shelf::find(Id::new(id)).await.unwrap()
 }
 
 /// C01 build / create / create! / `<<` through a has_many.
@@ -78,24 +78,24 @@ async fn c01(db: &Db) -> Value {
     });
     let created = s1
         .assoc(Shelf::books)
-        .create(Book::new().set(Book::title, "made").set(Book::pages, 5), db)
+        .create(Book::new().set(Book::title, "made").set(Book::pages, 5))
         .await
         .unwrap();
-    let count = s1.related(Shelf::books).count(db).await.unwrap();
+    let count = s1.related(Shelf::books).count().await.unwrap();
     let bad = s1
         .assoc(Shelf::books)
-        .create(Book::new().set(Book::title, "bad").set(Book::pages, -1), db)
+        .create(Book::new().set(Book::title, "bad").set(Book::pages, -1))
         .await;
     let s2 = shelf(db, 2).await;
-    let loose = Book::find(Id::new(5), db).await.unwrap();
-    s2.assoc(Shelf::books).push(&loose, db).await.unwrap();
-    let moved = Book::find(Id::new(5), db).await.unwrap();
+    let loose = Book::find(Id::new(5)).await.unwrap();
+    s2.assoc(Shelf::books).push(&loose).await.unwrap();
+    let moved = Book::find(Id::new(5)).await.unwrap();
     json!({
         "build": built,
         "create": {"persisted": true, "shelf_id": created.shelf_id.map(Id::into_inner), "count": count},
         "create_bang": match bad { Ok(_) => json!("ok"), Err(e) => json!({"error": e.label()}) },
         "push": {"shelf_id": moved.shelf_id.map(Id::into_inner),
-                 "count": s2.related(Shelf::books).count(db).await.unwrap()},
+                 "count": s2.related(Shelf::books).count().await.unwrap()},
     })
 }
 
@@ -105,19 +105,19 @@ async fn c02(db: &Db) -> Value {
     let s = shelf(db, 1).await;
     take();
     let books = s.assoc(Shelf::books);
-    let n = books.collection().size(db).await.unwrap();
+    let n = books.collection().size().await.unwrap();
     let size_unloaded = json!([n, take()]);
-    let n = books.load(db).await.unwrap().len();
+    let n = books.load().on(db).await.unwrap().len();
     let length_unloaded = json!([n, take()]);
-    let n = s.related(Shelf::books).count(db).await.unwrap();
+    let n = s.related(Shelf::books).count().await.unwrap();
     let count_unloaded = json!([n, take()]);
-    let loaded = books.load(db).await.unwrap();
+    let loaded = books.load().on(db).await.unwrap();
     take();
-    let n = loaded.size(db).await.unwrap();
+    let n = loaded.size().await.unwrap();
     let size_loaded = json!([n, take()]);
     let n = loaded.len();
     let length_loaded = json!([n, take()]);
-    let n = s.related(Shelf::books).count(db).await.unwrap();
+    let n = s.related(Shelf::books).count().await.unwrap();
     let count_loaded = json!([n, take()]);
     json!({
         "size_unloaded": size_unloaded, "length_unloaded": length_unloaded,
@@ -134,13 +134,13 @@ async fn c03(db: &Db) -> Value {
         let s = shelf(db, id).await;
         take();
         let rel = || s.related(Shelf::books);
-        let empty = !rel().exists(db).await.unwrap();
+        let empty = !rel().exists().await.unwrap();
         let empty_u = json!([empty, take()]);
-        let any = rel().exists(db).await.unwrap();
+        let any = rel().exists().await.unwrap();
         let any_u = json!([any, take()]);
-        let many = rel().many(db).await.unwrap();
+        let many = rel().many().await.unwrap();
         let many_u = json!([many, take()]);
-        let loaded = s.assoc(Shelf::books).load(db).await.unwrap();
+        let loaded = s.assoc(Shelf::books).load().on(db).await.unwrap();
         take();
         let empty_l = json!([loaded.is_empty(), take()]);
         let any_l = json!([!loaded.is_empty(), take()]);
@@ -162,13 +162,13 @@ async fn c04(db: &Db) -> Value {
         let s = shelf(db, id).await;
         take();
         let rel = || s.related(Shelf::books);
-        let first = rel().first(db).await.unwrap();
+        let first = rel().first().await.unwrap();
         let first_u = json!([first.map(|b| b.id.into_inner()), take()]);
-        let last = rel().last(db).await.unwrap();
+        let last = rel().last().await.unwrap();
         let last_u = json!([last.map(|b| b.id.into_inner()), take()]);
-        let two = rel().first_n(2, db).await.unwrap();
+        let two = rel().first_n(2).await.unwrap();
         let two_u = json!([ids(&two), take()]);
-        let loaded = s.assoc(Shelf::books).load(db).await.unwrap();
+        let loaded = s.assoc(Shelf::books).load().on(db).await.unwrap();
         take();
         let first_l = json!([loaded.first().map(|b| b.id.into_inner()), take()]);
         let last_l = json!([loaded.last().map(|b| b.id.into_inner()), take()]);
@@ -181,11 +181,11 @@ async fn c04(db: &Db) -> Value {
     Value::Object(out)
 }
 
-async fn tables(db: &Db) -> Value {
-    let book = Book::find(Id::new(1), db).await.unwrap();
+async fn tables(_db: &Db) -> Value {
+    let book = Book::find(Id::new(1)).await.unwrap();
     let mut readers: Vec<i64> = book
         .related(Book::readers)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -193,21 +193,21 @@ async fn tables(db: &Db) -> Value {
         .collect();
     readers.sort_unstable();
     json!({
-        "loans": Loan::query().count(db).await.unwrap(),
-        "readers": Reader::query().count(db).await.unwrap(),
+        "loans": Loan::query().count().await.unwrap(),
+        "readers": Reader::query().count().await.unwrap(),
         "book1_readers": readers,
     })
 }
 
 /// C05 `delete` vs `destroy` on a has_many through: the join rows go, the readers stay.
 async fn c05(db: &Db) -> Value {
-    let book = Book::find(Id::new(1), db).await.unwrap();
-    let r1 = Reader::find(Id::new(1), db).await.unwrap();
-    let r2 = Reader::find(Id::new(2), db).await.unwrap();
+    let book = Book::find(Id::new(1)).await.unwrap();
+    let r1 = Reader::find(Id::new(1)).await.unwrap();
+    let r2 = Reader::find(Id::new(2)).await.unwrap();
     let before = tables(db).await;
-    book.assoc(Book::readers).delete(&r1, db).await.unwrap();
+    book.assoc(Book::readers).delete(&r1).await.unwrap();
     let after_delete = tables(db).await;
-    book.assoc(Book::readers).destroy(&r2, db).await.unwrap();
+    book.assoc(Book::readers).destroy(&r2).await.unwrap();
     let after_destroy = tables(db).await;
     json!({"before": before, "after_delete": after_delete, "after_destroy": after_destroy})
 }
@@ -215,24 +215,24 @@ async fn c05(db: &Db) -> Value {
 /// C06 `replace`, `reload` and `reset`.
 async fn c06(db: &Db) -> Value {
     let s = shelf(db, 2).await;
-    let b4 = Book::find(Id::new(4), db).await.unwrap();
-    let b5 = Book::find(Id::new(5), db).await.unwrap();
+    let b4 = Book::find(Id::new(4)).await.unwrap();
+    let b5 = Book::find(Id::new(5)).await.unwrap();
     let books = s.assoc(Shelf::books);
-    books.replace(&[b5.clone(), b4.clone()], db).await.unwrap();
-    let mut first = s.assoc(Shelf::books).ids(db).await.unwrap();
+    books.replace(&[b5.clone(), b4.clone()]).await.unwrap();
+    let mut first = s.assoc(Shelf::books).ids().on(db).await.unwrap();
     first.sort_unstable();
-    books.replace(&[b5.clone()], db).await.unwrap();
-    let mut second = s.assoc(Shelf::books).ids(db).await.unwrap();
+    books.replace(&[b5.clone()]).await.unwrap();
+    let mut second = s.assoc(Shelf::books).ids().on(db).await.unwrap();
     second.sort_unstable();
-    let b4_after = Book::find(Id::new(4), db).await.unwrap();
+    let b4_after = Book::find(Id::new(4)).await.unwrap();
     let mut c = books.collection();
     let loaded_new = c.loaded();
-    c.load(db).await.unwrap();
+    c.load().await.unwrap();
     let loaded_after_load = c.loaded();
     let len = c.len();
     c.reset();
     let loaded_after_reset = c.loaded();
-    c.reload(db).await.unwrap();
+    c.reload().await.unwrap();
     json!({
         "after_first": first.iter().map(|i| i.into_inner()).collect::<Vec<_>>(),
         "after_second": second.iter().map(|i| i.into_inner()).collect::<Vec<_>>(),
@@ -264,20 +264,15 @@ async fn c07(db: &Db) -> Value {
         .related(Shelf::books)
         .cheap()
         .order(Book::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let titled = s
-        .related(Shelf::books)
-        .titled("beta")
-        .all(db)
-        .await
-        .unwrap();
+    let titled = s.related(Shelf::books).titled("beta").all().await.unwrap();
     let chained = s
         .related(Shelf::books)
         .cheap()
         .titled("alpha")
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"cheap": ids(&cheap), "titled": ids(&titled), "chained_count": chained})

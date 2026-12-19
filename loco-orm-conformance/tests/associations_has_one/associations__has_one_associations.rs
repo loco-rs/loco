@@ -1096,7 +1096,11 @@ async fn associations__has_one_associations__test_replacement_failure_due_to_exi
         .await
         .unwrap()
         .unwrap();
-    check_held("L628", &["refute_predicate"], ship.valid().is_err());
+    check_held(
+        "L628",
+        &["refute_predicate"],
+        ship.valid_without_queries().is_err(),
+    );
     let interceptor = Ship::find(Id::new(INTERCEPTOR)).on(&tx).await.unwrap();
     let result = pirate.assoc(Pirate::ship).set(&interceptor).on(&tx).await;
     check_err("L629", &result);

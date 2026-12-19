@@ -59,9 +59,6 @@ impl DestroyJob {
     }
 
     /// Destroy the children; the number destroyed.
-    ///
-    /// # Errors
-    /// The first failing delete.
     pub async fn run(self, db: &Db) -> Result<u64> {
         (self.body)(db).await
     }
@@ -71,9 +68,6 @@ impl DestroyJob {
 /// transaction commits; the app queues the job and calls [`DestroyJob::run`] from a worker.
 pub trait AsyncDestroyer: Send + Sync + 'static {
     /// Take the job. An error is returned to the caller of the owner's delete, after the commit.
-    ///
-    /// # Errors
-    /// Whatever the queue refuses with.
     fn enqueue(&self, job: DestroyJob) -> Result<()>;
 }
 

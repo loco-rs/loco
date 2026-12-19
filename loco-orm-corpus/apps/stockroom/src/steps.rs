@@ -60,45 +60,45 @@ fn item_json(i: &Item) -> Value {
 }
 
 /// stockroom.01 json_reads: key reads, numeric and boolean paths, a replaced document.
-async fn i01(db: &Db) -> Value {
+async fn i01(_db: &Db) -> Value {
     let grey: Vec<String> = Item::filter(json_text(Item::attrs, "color").eq("grey"))
         .order(Item::sku)
         .select(Item::sku)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let no_color: Vec<String> = Item::filter(json_text(Item::attrs, "color").is_null())
         .order(Item::sku)
         .select(Item::sku)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let heavy = Item::filter(Item::attrs.number_at(&["weight"]).gt(0.5))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let hazardous: Vec<String> = Item::filter(Item::attrs.bool_at(&["hazard"]).eq(true))
         .order(Item::sku)
         .select(Item::sku)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let widest: Vec<String> = Item::filter(Item::attrs.number_at(&["dims", "w"]).is_not_null())
         .order((Item::attrs.number_at(&["dims", "w"]).desc(), Item::sku))
         .select(Item::sku)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let ham = Item::filter(Item::sku.eq("HAM-1")).sole(db).await.unwrap();
+    let ham = Item::filter(Item::sku.eq("HAM-1")).sole().await.unwrap();
     ham.change()
         .set(
             Item::attrs,
             Json(json!({"color":"green","tags":["steel","hand","new"],"dims":{"w":31,"h":4}})),
         )
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let after = Item::filter(Item::sku.eq("HAM-1")).sole(db).await.unwrap();
+    let after = Item::filter(Item::sku.eq("HAM-1")).sole().await.unwrap();
     json!({"grey": grey, "no_color": no_color, "heavy": heavy, "hazardous": hazardous,
            "widest": widest, "ham": after.attrs.0})
 }
@@ -110,9 +110,9 @@ pub struct Tree {
 }
 
 /// stockroom.02 recursive_cte: every location under the warehouse with its depth.
-async fn i02(db: &Db) -> Value {
+async fn i02(_db: &Db) -> Value {
     let root = Location::filter(Location::name.eq("Warehouse"))
-        .sole(db)
+        .sole()
         .await
         .unwrap();
     let tree = Query::<Tree>::recursive_cte(
@@ -127,7 +127,7 @@ async fn i02(db: &Db) -> Value {
         .join_on::<Tree, _, _>(Tree::id.eq(Location::id))
         .order((Tree::depth, Location::name))
         .select((Location::name, Tree::depth))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let deepest = rows.iter().map(|r| r.1).max();
@@ -142,7 +142,7 @@ pub struct ItemTotal {
 }
 
 /// stockroom.03 cte_join: per-item move totals as a CTE, joined back to items.
-async fn i03(db: &Db) -> Value {
+async fn i03(_db: &Db) -> Value {
     let totals = Query::<ItemTotal>::cte(StockMove::query().group(StockMove::item_id).select((
         StockMove::item_id,
         sum(StockMove::delta),
@@ -154,13 +154,13 @@ async fn i03(db: &Db) -> Value {
         .filter(ItemTotal::net.gt(100))
         .order(Item::sku)
         .select((Item::sku, ItemTotal::net, ItemTotal::n))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"rows": rows})
 }
 /// stockroom.04 windows: running sum, lag, row_number, ntile, first_value, moving sum.
-async fn i04(db: &Db) -> Value {
+async fn i04(_db: &Db) -> Value {
     macro_rules! per_item {
         () => {
             Window::new()
@@ -199,7 +199,7 @@ async fn i04(db: &Db) -> Value {
                     .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
             ),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"rows": rows})
@@ -207,11 +207,11 @@ async fn i04(db: &Db) -> Value {
 /// stockroom.05 insert_many_returning: items and moves inserted in a transaction, read back.
 async fn i05(db: &Db) -> Value {
     let shelf = Location::filter(Location::name.eq("Shelf A1"))
-        .sole(db)
+        .sole()
         .await
         .unwrap();
     let out = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             let items = Item::insert_all([
                 Item::new()
                     .set(Item::sku, "TAP-1")
@@ -241,7 +241,7 @@ async fn i05(db: &Db) -> Value {
                     .set(Item::qty, 5000)
                     .set(Item::attrs, Json(json!({"tags":["m8"],"weight":0.01}))),
             ])
-            .returning(tx)
+            .returning()
             .await?;
             let moves = StockMove::insert_all(items.iter().enumerate().map(|(n, i)| {
                 let m = StockMove::new()
@@ -260,7 +260,7 @@ async fn i05(db: &Db) -> Value {
                     m.set(StockMove::meta, None)
                 }
             }))
-            .returning(tx)
+            .returning()
             .await?;
             Ok::<_, Error>((items, moves))
         })
@@ -278,10 +278,10 @@ async fn i05(db: &Db) -> Value {
         })
         .collect();
     json!({"items": out.0.iter().map(item_json).collect::<Vec<_>>(), "moves": moves,
-           "total": Item::query().count(db).await.unwrap()})
+           "total": Item::query().count().await.unwrap()})
 }
 /// stockroom.06 upsert_many_returning: one existing sku is updated, one is new.
-async fn i06(db: &Db) -> Value {
+async fn i06(_db: &Db) -> Value {
     let rows = [
         Item::new()
             .set(Item::sku, "HAM-1")
@@ -302,41 +302,41 @@ async fn i06(db: &Db) -> Value {
         .on_conflict(Item::sku)
         .set(Item::price, excluded(Item::price))
         .set(Item::qty, Item::qty + excluded(Item::qty))
-        .returning(db)
+        .returning()
         .await
         .unwrap();
     let mut back: Vec<Value> = back.iter().map(item_json).collect();
     back.sort_by_key(|v| v[0].as_i64());
-    json!({"rows": back, "count": Item::query().count(db).await.unwrap()})
+    json!({"rows": back, "count": Item::query().count().await.unwrap()})
 }
 /// stockroom.07 joined_writes: a joined update_all copying a column, a joined delete_all, an
 /// expression update_all.
-async fn i07(db: &Db) -> Value {
+async fn i07(_db: &Db) -> Value {
     let repriced = StockMove::query()
         .joins(StockMove::item)
         .filter(Item::kind.eq(Kind::Packaging))
         .change()
         .set(StockMove::unit_cost, joined::<StockMove, _>(Item::price))
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let removed = StockMove::query()
         .joins(StockMove::item)
         .filter(Item::kind.eq(Kind::Fluid))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     let bumped = Item::filter(Item::kind.eq(Kind::Part))
         .change()
         .set(Item::qty, Item::qty + 5)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let costs: Vec<(i32, String)> = StockMove::query()
         .joins(StockMove::item)
         .filter(Item::kind.eq(Kind::Packaging))
         .order(StockMove::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -344,50 +344,50 @@ async fn i07(db: &Db) -> Value {
         .collect();
     let parts: Vec<(String, i32)> = Item::filter(Item::kind.eq(Kind::Part))
         .order(Item::sku)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
         .map(|i| (i.sku.clone(), i.qty))
         .collect();
     json!({"repriced": repriced, "removed": removed, "bumped": bumped, "costs": costs,
-           "parts": parts, "moves": StockMove::query().count(db).await.unwrap()})
+           "parts": parts, "moves": StockMove::query().count().await.unwrap()})
 }
 /// stockroom.08 savepoints: a nested block that fails is undone alone; a rollback-only outer
 /// transaction undoes everything.
 async fn i08(db: &Db) -> Value {
     let shelf = Location::filter(Location::name.eq("Shelf A2"))
-        .sole(db)
+        .sole()
         .await
         .unwrap();
-    let ham = Item::filter(Item::sku.eq("HAM-1")).sole(db).await.unwrap();
-    let saw = Item::filter(Item::sku.eq("SAW-1")).sole(db).await.unwrap();
+    let ham = Item::filter(Item::sku.eq("HAM-1")).sole().await.unwrap();
+    let saw = Item::filter(Item::sku.eq("SAW-1")).sole().await.unwrap();
     let (kept, failed) = db
         .transaction(async |tx| {
             Item::filter(Item::sku.eq("HAM-1"))
                 .change()
                 .set(Item::qty, Item::qty - 1)
-                .update_all(tx)
+                .update_all()
                 .await?;
             let ok = tx
-                .transaction(async |sp| {
+                .transaction(async |_sp| {
                     StockMove::new()
                         .set(StockMove::item_id, saw.id)
                         .set(StockMove::location_id, shelf.id)
                         .set(StockMove::delta, -3)
                         .set(StockMove::unit_cost, Decimal::new(1700, 2))
                         .set(StockMove::moved_at, now())
-                        .insert(sp)
+                        .insert()
                         .await?;
                     Ok::<_, Error>(())
                 })
                 .await;
             let bad = tx
-                .transaction(async |sp| {
+                .transaction(async |_sp| {
                     Item::filter(Item::sku.eq("HAM-1"))
                         .change()
                         .set(Item::qty, 0)
-                        .update_all(sp)
+                        .update_all()
                         .await?;
                     Item::new()
                         .set(Item::sku, "HAM-1")
@@ -396,7 +396,7 @@ async fn i08(db: &Db) -> Value {
                         .set(Item::price, Decimal::new(1, 0))
                         .set(Item::qty, 1)
                         .set(Item::attrs, Json(json!({})))
-                        .insert(sp)
+                        .insert()
                         .await?;
                     Ok::<_, Error>(())
                 })
@@ -405,63 +405,63 @@ async fn i08(db: &Db) -> Value {
         })
         .await
         .unwrap();
-    let after_commit = Item::find(ham.id, db).await.unwrap().qty;
+    let after_commit = Item::find(ham.id).await.unwrap().qty;
     db.transaction(async |tx| {
         Item::filter(Item::sku.eq("SAW-1"))
             .change()
             .set(Item::qty, 0)
-            .update_all(tx)
+            .update_all()
             .await?;
         StockMove::filter(StockMove::item_id.eq(saw.id))
-            .delete_all(tx)
+            .delete_all()
             .await?;
         tx.set_rollback_only();
         Ok::<_, Error>(())
     })
     .await
     .unwrap();
-    let saw_after = Item::find(saw.id, db).await.unwrap().qty;
+    let saw_after = Item::find(saw.id).await.unwrap().qty;
     let saw_moves = StockMove::filter(StockMove::item_id.eq(saw.id))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"nested_ok": kept, "nested_failed": failed, "ham_qty": after_commit,
            "saw_qty": saw_after, "saw_moves": saw_moves})
 }
 /// stockroom.09 enums: filter, IN list, grouped counts, a change, an ordered read.
-async fn i09(db: &Db) -> Value {
+async fn i09(_db: &Db) -> Value {
     let tools: Vec<String> = Item::filter(Item::kind.eq(Kind::Tool))
         .order(Item::sku)
         .select(Item::sku)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let some: i64 = Item::filter(Item::kind.in_list([Kind::Fluid, Kind::Packaging]))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let not_part: i64 = Item::filter(Item::kind.ne(Kind::Part))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let before: Vec<(Kind, i64)> = Item::query()
         .group(Item::kind)
         .order(Item::kind)
         .select((Item::kind, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let moved = Item::filter(Item::kind.eq(Kind::Fluid) & Item::qty.gt(30))
         .change()
         .set(Item::kind, Kind::Part)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let after: Vec<(Kind, i64)> = Item::query()
         .group(Item::kind)
         .order(Item::kind)
         .select((Item::kind, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let norm = |v: Vec<(Kind, i64)>| -> Vec<Value> {
@@ -472,12 +472,12 @@ async fn i09(db: &Db) -> Value {
 }
 /// stockroom.10 decimals: grouped sums of price * qty, averages, and exact client-side
 /// arithmetic with half-away-from-zero rounding.
-async fn i10(db: &Db) -> Value {
+async fn i10(_db: &Db) -> Value {
     let by_kind: Vec<(Kind, Option<Decimal>)> = Item::query()
         .group(Item::kind)
         .order(Item::kind)
         .select((Item::kind, sum(Item::price * cast::<Decimal, _>(Item::qty))))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let by_kind: Vec<Value> = by_kind
@@ -488,14 +488,14 @@ async fn i10(db: &Db) -> Value {
         .group(StockMove::item_id)
         .order(StockMove::item_id)
         .select((StockMove::item_id, avg_decimal(StockMove::unit_cost)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let avg_cost: Vec<Value> = avg_cost
         .iter()
         .map(|(i, v)| json!([i.get(), v.as_ref().map(|d| dec(d, 4))]))
         .collect();
-    let items = Item::query().order(Item::sku).all(db).await.unwrap();
+    let items = Item::query().order(Item::sku).all().await.unwrap();
     let tax = Decimal::new(1075, 3);
     let gross: Vec<Value> = items
         .iter()
@@ -513,7 +513,7 @@ async fn i10(db: &Db) -> Value {
     let cheapest = Item::query()
         .order(Item::price)
         .limit(2)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"by_kind": by_kind, "avg_cost": avg_cost, "gross": gross, "total": dec(&total, 2),
