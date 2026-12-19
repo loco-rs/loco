@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 
-use crate::ast::Statement;
+use crate::ast::{SqlText, Statement};
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::Executor;
@@ -137,13 +137,6 @@ impl PgKind {
         let base = lower.trim_end_matches("[]");
         let head = base.split('(').next().unwrap_or(base).trim();
         let head = head.rsplit('.').next().unwrap_or(head).trim_matches('"');
-        Self::parse_geometric(head)
-            .or_else(|| Self::parse_scalar(head))
-            .or_else(|| Self::parse_range(head))
-    }
-
-    /// The geometric kind a bare type name names.
-    fn parse_geometric(head: &str) -> Option<Self> {
         Some(match head {
             "point" => Self::Point,
             "line" => Self::Line,
@@ -152,13 +145,6 @@ impl PgKind {
             "path" => Self::Path,
             "polygon" => Self::Polygon,
             "circle" => Self::Circle,
-            _ => return None,
-        })
-    }
-
-    /// The money, interval, network, text-extension or bit kind a bare type name names.
-    fn parse_scalar(head: &str) -> Option<Self> {
-        Some(match head {
             "money" => Self::Money,
             "interval" => Self::Interval,
             "inet" => Self::Inet,
@@ -168,13 +154,6 @@ impl PgKind {
             "citext" => Self::Citext,
             "bit" => Self::Bit,
             "bit varying" | "varbit" => Self::VarBit,
-            _ => return None,
-        })
-    }
-
-    /// The range kind a bare type name names.
-    fn parse_range(head: &str) -> Option<Self> {
-        Some(match head {
             "int4range" => Self::Int4Range,
             "int8range" => Self::Int8Range,
             "numrange" => Self::NumRange,
@@ -347,6 +326,28 @@ pub struct DbIndex {
     /// `pg_index.indisvalid`: false for the leftover of a failed `CREATE INDEX CONCURRENTLY`.
     /// Always true on SQLite.
     pub valid: bool,
+}
+
+impl DbIndex {
+    /// A plain index with no keys, predicate or options yet.
+    fn bare(name: String, table: String, unique: bool) -> Self {
+        Self {
+            name,
+            table,
+            columns: Vec::new(),
+            expressions: Vec::new(),
+            unique,
+            where_clause: None,
+            comment: None,
+            using: None,
+            desc: Vec::new(),
+            order: Vec::new(),
+            opclass: Vec::new(),
+            nulls_not_distinct: false,
+            include: Vec::new(),
+            valid: true,
+        }
+    }
 }
 
 /// A SQLite virtual table: `CREATE VIRTUAL TABLE name USING module(values)`.
@@ -922,22 +923,7 @@ fn sqlite_index_row(found: &mut Vec<Found>, r: &Row, automatic: bool) -> Result<
 /// A new SQLite index, with no key columns yet, from its first row.
 fn sqlite_found(r: &Row, table: String, name: String) -> Result<Found> {
     Ok(Found {
-        index: DbIndex {
-            name,
-            table,
-            columns: Vec::new(),
-            expressions: Vec::new(),
-            unique: flag(r, 2)?,
-            where_clause: None,
-            comment: None,
-            using: None,
-            desc: Vec::new(),
-            order: Vec::new(),
-            opclass: Vec::new(),
-            nulls_not_distinct: false,
-            include: Vec::new(),
-            valid: true,
-        },
+        index: DbIndex::bare(name, table, flag(r, 2)?),
         partial: flag(r, 3)?,
         expression: false,
         sql: st(r, 7)?,
@@ -1027,8 +1013,24 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.exec.dialect() == Dialect::Postgres
     }
 
+    /// `Unsupported` unless the connection is PostgreSQL.
+    fn require_pg(&self, feature: &'static str) -> Result<()> {
+        if self.postgres() {
+            return Ok(());
+        }
+        Err(Error::Unsupported {
+            feature,
+            dialect: self.exec.dialect(),
+        })
+    }
+
     /// One literal catalog statement, named `SCHEMA` and sent without binds (the text Rails sends on SQLite).
     async fn schema_text(&self, sql: String) -> Result<Vec<Row>> {
+        self.schema_fetch(sql, Vec::new()).await
+    }
+
+    /// One internal `SCHEMA` statement, never cached.
+    async fn schema_fetch(&self, sql: impl Into<SqlText>, binds: Vec<Bind>) -> Result<Vec<Row>> {
         self.exec
             .__fetch(Statement {
                 skip_cache: true,
@@ -1037,7 +1039,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     "",
                     crate::ast::StatementKind::Schema,
                 )),
-                ..Statement::new(sql, Vec::new())
+                ..Statement::new(sql, binds)
             })
             .await
     }
@@ -1058,27 +1060,15 @@ impl<E: Executor> SchemaReader<'_, E> {
             (Some(schema), table) => format!("{schema}.{table}"),
             (None, table) => table,
         });
-        self.exec
-            .__fetch(Statement {
-                skip_cache: true,
-                internal: self.internal,
-                label: Some(crate::ast::Label::new(
-                    "",
-                    crate::ast::StatementKind::Schema,
-                )),
-                ..Statement::new(
-                    text_sql,
-                    binds
-                        .iter()
-                        .enumerate()
-                        .map(|(i, b)| match (i, &normalized) {
-                            (0, Some(n)) => text(n),
-                            _ => b.map_or(Bind::Null(LogicalType::Text), text),
-                        })
-                        .collect(),
-                )
+        let binds = binds
+            .iter()
+            .enumerate()
+            .map(|(i, b)| match (i, &normalized) {
+                (0, Some(n)) => text(n),
+                _ => b.map_or(Bind::Null(LogicalType::Text), text),
             })
-            .await
+            .collect();
+        self.schema_fetch(text_sql, binds).await
     }
 
     /// Rails `connection.database_version`: the server's version as one number. PostgreSQL's own `server_version_num`
@@ -1090,18 +1080,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         } else {
             "SELECT sqlite_version()"
         };
-        let rows = self
-            .exec
-            .__fetch(Statement {
-                skip_cache: true,
-                internal: self.internal,
-                label: Some(crate::ast::Label::new(
-                    "",
-                    crate::ast::StatementKind::Schema,
-                )),
-                ..Statement::new(sql, Vec::new())
-            })
-            .await?;
+        let rows = self.schema_fetch(sql, Vec::new()).await?;
         let text = rows
             .first()
             .map(|r| st(r, 0))
@@ -1121,6 +1100,15 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(a * 10_000 + b * 100 + c)
     }
 
+    /// The first column of one catalog statement, as names.
+    async fn names(&self, read: Read, binds: &[Option<&str>]) -> Result<Vec<String>> {
+        self.rows(read, binds)
+            .await?
+            .iter()
+            .map(|r| st(r, 0))
+            .collect()
+    }
+
     /// Every table, by name.
     pub async fn tables(&self) -> Result<Vec<String>> {
         if !self.postgres() {
@@ -1134,20 +1122,12 @@ impl<E: Executor> SchemaReader<'_, E> {
             names.sort();
             return Ok(names);
         }
-        self.rows(Read::Tables, &[None])
-            .await?
-            .iter()
-            .map(|r| st(r, 0))
-            .collect()
+        self.names(Read::Tables, &[None]).await
     }
 
     /// Every view, by name.
     pub async fn views(&self) -> Result<Vec<String>> {
-        self.rows(Read::Views, &[])
-            .await?
-            .iter()
-            .map(|r| st(r, 0))
-            .collect()
+        self.names(Read::Views, &[]).await
     }
 
     /// Rails' `table_exists?`.
@@ -1195,11 +1175,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(Vec::new());
         }
-        self.rows(Read::ForeignTables, &[])
-            .await?
-            .iter()
-            .map(|r| st(r, 0))
-            .collect()
+        self.names(Read::ForeignTables, &[]).await
     }
 
     /// Rails' `foreign_table_exists?` (PostgreSQL; `false` elsewhere). A table, a view or a
@@ -1291,22 +1267,13 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(Vec::new());
         }
-        self.rows(Read::Schemas, &[])
-            .await?
-            .iter()
-            .map(|r| st(r, 0))
-            .collect()
+        self.names(Read::Schemas, &[]).await
     }
 
     /// Rails `serial_sequence(table, column)` (PostgreSQL): `pg_get_serial_sequence`, as `schema.sequence`; `None` when the
     /// column owns no sequence. A table that does not exist is an error (Rails raises `StatementInvalid`).
     pub async fn serial_sequence(&self, table: &str, column: &str) -> Result<Option<String>> {
-        if !self.postgres() {
-            return Err(Error::Unsupported {
-                feature: "sequences",
-                dialect: self.exec.dialect(),
-            });
-        }
+        self.require_pg("sequences")?;
         let row = crate::raw::query::<(Option<String>,)>(
             "SELECT pg_get_serial_sequence($1::text, $2::text)",
         )
@@ -1346,12 +1313,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails `current_schema` (PostgreSQL): the first schema of the search path that exists.
     pub async fn current_schema(&self) -> Result<String> {
-        if !self.postgres() {
-            return Err(Error::Unsupported {
-                feature: "schemas",
-                dialect: self.exec.dialect(),
-            });
-        }
+        self.require_pg("schemas")?;
         crate::raw::query::<(String,)>("SELECT current_schema()::text")
             .__in_first(self.exec)
             .await?
@@ -1409,12 +1371,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     async fn pg_database_setting(&self, sql: &str, feature: &'static str) -> Result<String> {
-        if !self.postgres() {
-            return Err(Error::Unsupported {
-                feature,
-                dialect: self.exec.dialect(),
-            });
-        }
+        self.require_pg(feature)?;
         Ok(crate::raw::query::<(String,)>(sql)
             .__in_first(self.exec)
             .await?
@@ -1433,12 +1390,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     async fn pg_scalar(&self, read: Read, feature: &'static str) -> Result<String> {
-        if !self.postgres() {
-            return Err(Error::Unsupported {
-                feature,
-                dialect: self.exec.dialect(),
-            });
-        }
+        self.require_pg(feature)?;
         let rows = self.rows(read, &[]).await?;
         rows.first().map_or_else(|| Ok(String::new()), |r| st(r, 0))
     }
@@ -1449,11 +1401,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(Vec::new());
         }
-        self.rows(Read::Extensions, &[])
-            .await?
-            .iter()
-            .map(|r| st(r, 0))
-            .collect()
+        self.names(Read::Extensions, &[]).await
     }
 
     /// Rails `pk_and_sequence_for(table)` (PostgreSQL): the primary key's column and the
@@ -1461,12 +1409,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// unowned sequence is found as well as a `serial`'s. `None` when the table has no such key.
     /// `table` may be schema-qualified (`schema.table`).
     pub async fn pk_and_sequence_for(&self, table: &str) -> Result<Option<PkSequence>> {
-        if !self.postgres() {
-            return Err(Error::Unsupported {
-                feature: "sequences",
-                dialect: self.exec.dialect(),
-            });
-        }
+        self.require_pg("sequences")?;
         let sql = "SELECT a.attname::text, sn.nspname::text, sc.relname::text \
              FROM pg_index i \
              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
@@ -1630,12 +1573,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// see raises (Rails' `StatementInvalid`: PostgreSQL's `relation "t" does not exist`,
     /// SQLite's `Could not find table 't'`).
     pub async fn columns(&self, table: &str) -> Result<Vec<DbColumn>> {
-        let columns: Vec<DbColumn> = self
-            .load_columns(Some(table), None)
-            .await?
-            .into_iter()
-            .map(|(_, c)| c)
-            .collect();
+        let columns = self.columns_if_exists(table).await?;
         if columns.is_empty()
             && !self.table_exists(table).await?
             && !self.view_exists(table).await?
@@ -1651,11 +1589,7 @@ impl<E: Executor> SchemaReader<'_, E> {
             return Err(Error::Database(crate::error::DatabaseError {
                 code,
                 message,
-                dialect: if self.postgres() {
-                    Dialect::Postgres
-                } else {
-                    Dialect::Sqlite
-                },
+                dialect: self.exec.dialect(),
                 statement: None,
                 connection_pool: None,
             }));
@@ -1772,20 +1706,9 @@ impl<E: Executor> SchemaReader<'_, E> {
         // PostgreSQL lists a `UNIQUE` constraint apart from its index; a conflict target may name it.
         for unique in self.load_uniques(Some(table)).await? {
             all.push(DbIndex {
-                name: unique.name,
-                table: unique.table,
                 columns: unique.columns,
-                expressions: Vec::new(),
-                unique: true,
-                where_clause: None,
-                comment: None,
-                using: None,
-                desc: Vec::new(),
-                order: Vec::new(),
-                opclass: Vec::new(),
                 nulls_not_distinct: unique.nulls_not_distinct,
-                include: Vec::new(),
-                valid: true,
+                ..DbIndex::bare(unique.name, unique.table, true)
             });
         }
         Ok(all)
@@ -1980,23 +1903,13 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `unique_constraints(table)` (PostgreSQL).
     pub async fn unique_constraints(&self, table: &str) -> Result<Vec<DbUnique>> {
-        if !self.postgres() {
-            return Err(Error::Unsupported {
-                feature: "schema reflection of this kind",
-                dialect: self.exec.dialect(),
-            });
-        }
+        self.require_pg("schema reflection of this kind")?;
         self.load_uniques(Some(table)).await
     }
 
     /// Rails' `exclusion_constraints(table)` (PostgreSQL).
     pub async fn exclusion_constraints(&self, table: &str) -> Result<Vec<DbExclusion>> {
-        if !self.postgres() {
-            return Err(Error::Unsupported {
-                feature: "schema reflection of this kind",
-                dialect: self.exec.dialect(),
-            });
-        }
+        self.require_pg("schema reflection of this kind")?;
         self.load_exclusions(Some(table)).await
     }
 
@@ -2138,22 +2051,7 @@ fn strip_check(def: &str) -> String {
 /// `(a)` -> `a` when the first `(` closes at the end.
 fn unwrap_parens(text: &str) -> Option<&str> {
     let inner = text.strip_prefix('(')?.strip_suffix(')')?;
-    let mut depth = 0i32;
-    let mut quote = false;
-    for c in inner.chars() {
-        match c {
-            '\'' => quote = !quote,
-            '(' if !quote => depth += 1,
-            ')' if !quote => {
-                depth -= 1;
-                if depth < 0 {
-                    return None;
-                }
-            }
-            _ => {}
-        }
-    }
-    (depth == 0).then_some(inner.trim())
+    balanced(inner).then_some(inner.trim())
 }
 
 /// `EXCLUDE USING gist (daterange(a, b) WITH &&) WHERE ((a IS NOT NULL))` and the
@@ -2497,9 +2395,9 @@ fn type_head_args(base: &str) -> (String, Vec<u32>) {
 /// A column's type, limit, precision and scale.
 type TypeShape = (DbColumnType, Option<u32>, Option<u32>, Option<u32>);
 
-/// The shape of an integer, floating-point or numeric type head; `None` for every other head.
-fn numeric_shape(head: &str, args: &[u32]) -> Option<TypeShape> {
-    Some(match head {
+/// The shape of a type head (`Other` for an unknown one).
+fn type_shape(head: &str, args: &[u32]) -> TypeShape {
+    match head {
         "smallint" | "int2" => (DbColumnType::SmallInt, None, None, None),
         "integer" | "int" | "int4" | "mediumint" => (DbColumnType::Integer, None, None, None),
         "bigint" | "int8" => (DbColumnType::BigInt, None, None, None),
@@ -2511,13 +2409,6 @@ fn numeric_shape(head: &str, args: &[u32]) -> Option<TypeShape> {
             args.first().copied(),
             args.get(1).copied(),
         ),
-        _ => return None,
-    })
-}
-
-/// The shape of a non-numeric type head (`Other` for an unknown one).
-fn other_shape(head: &str, args: &[u32]) -> TypeShape {
-    match head {
         "character varying" | "varchar" | "character" | "char" | "nvarchar"
         | "varying character" => (DbColumnType::Varchar, args.first().copied(), None, None),
         "text" | "clob" => (DbColumnType::LongText, None, None, None),
@@ -2550,8 +2441,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
     let array = lower.ends_with("[]");
     let base = lower.trim_end_matches("[]");
     let (head, args) = type_head_args(base);
-    let (ty, limit, precision, scale) =
-        numeric_shape(&head, &args).unwrap_or_else(|| other_shape(&head, &args));
+    let (ty, limit, precision, scale) = type_shape(&head, &args);
     DbColumn {
         name,
         sql_type: sql_type.to_owned(),
@@ -2940,12 +2830,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Option<PgType>>> + Send + 'a>>
     {
         Box::pin(async move {
-            if !self.postgres() {
-                return Err(Error::Unsupported {
-                    feature: "type map",
-                    dialect: self.exec.dialect(),
-                });
-            }
+            self.require_pg("type map")?;
             let row = crate::raw::query::<(String, String, i64, String, Option<i64>)>(
                 "SELECT t.typname::text, t.typdelim::text, t.typelem::int8, t.typtype::text, \
                         (SELECT rngsubtype::int8 FROM pg_range WHERE rngtypid = t.oid) \

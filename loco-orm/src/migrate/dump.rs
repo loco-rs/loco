@@ -290,24 +290,19 @@ impl Db {
         else {
             return dump_on(self, options).await;
         };
+        let all_in = async |sql: &'static str| -> Result<Vec<String>> {
+            let rows = crate::raw::query::<(String,)>(sql).__in_all(self).await?;
+            Ok(rows.into_iter().map(|r| r.0).collect())
+        };
         let names: Vec<String> = match spec {
             DumpSchemas::Named(names) => names,
-            DumpSchemas::All => crate::raw::query::<(String,)>(
+            DumpSchemas::All => all_in(
                 "SELECT nspname::text FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY nspname",
             )
-            .__in_all(self)
-            .await?
-            .into_iter()
-            .map(|r| r.0)
-            .collect(),
-            DumpSchemas::SearchPath => crate::raw::query::<(String,)>(
-                "SELECT unnest(current_schemas(false))::text",
-            )
-            .__in_all(self)
-            .await?
-            .into_iter()
-            .map(|r| r.0)
-            .collect(),
+            .await?,
+            DumpSchemas::SearchPath => {
+                all_in("SELECT unnest(current_schemas(false))::text").await?
+            }
         };
         let qualify = names.len() > 1;
         let mut merged: Option<SchemaDump> = None;
@@ -426,16 +421,31 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
     let digits = params(text).and_then(|p| p.trim().parse::<u32>().ok());
     // `timestamp(3) with time zone` carries the precision before the zone words.
     let zone = text.contains("with time zone");
-    if let Some(ty) = pg_numeric_type(base, text) {
-        return ty;
-    }
-    if let Some(ty) = pg_textual_type(base, digits) {
-        return ty;
-    }
+    // The value-type names are disjoint from every name matched below.
     if let Some(kind) = pg_value_kind(base, text) {
         return DumpType::Pg(kind);
     }
     match base {
+        "boolean" => DumpType::Boolean,
+        "smallint" => DumpType::SmallInt,
+        "integer" => DumpType::Integer(None),
+        "bigint" => DumpType::BigInt,
+        "real" => DumpType::Real,
+        "double precision" => DumpType::Float,
+        "numeric" => DumpType::Decimal(params(text).and_then(|p| {
+            let mut it = p.split(',');
+            let precision = it.next()?.trim().parse().ok()?;
+            let scale = it.next().map_or(Some(0), |v| v.trim().parse().ok())?;
+            Some((precision, scale))
+        })),
+        "character varying" => DumpType::Varchar(digits),
+        "character" => DumpType::Char(digits.unwrap_or(1)),
+        "text" => DumpType::Text,
+        "bytea" => DumpType::Binary,
+        "date" => DumpType::Date,
+        "uuid" => DumpType::Uuid,
+        "json" => DumpType::Json,
+        "jsonb" => DumpType::Jsonb,
         "bit" => DumpType::Bits(false, digits),
         "bit varying" => DumpType::Bits(true, digits),
         t if t.starts_with("timestamp") => {
@@ -452,40 +462,6 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         }
         _ => DumpType::Other(text.to_owned()),
     }
-}
-
-/// The boolean and numeric PostgreSQL types by base name; `None` for every other name.
-fn pg_numeric_type(base: &str, text: &str) -> Option<DumpType> {
-    Some(match base {
-        "boolean" => DumpType::Boolean,
-        "smallint" => DumpType::SmallInt,
-        "integer" => DumpType::Integer(None),
-        "bigint" => DumpType::BigInt,
-        "real" => DumpType::Real,
-        "double precision" => DumpType::Float,
-        "numeric" => DumpType::Decimal(params(text).and_then(|p| {
-            let mut it = p.split(',');
-            let precision = it.next()?.trim().parse().ok()?;
-            let scale = it.next().map_or(Some(0), |v| v.trim().parse().ok())?;
-            Some((precision, scale))
-        })),
-        _ => return None,
-    })
-}
-
-/// The string, binary, date, uuid and JSON PostgreSQL types by base name; `None` for every other name.
-fn pg_textual_type(base: &str, digits: Option<u32>) -> Option<DumpType> {
-    Some(match base {
-        "character varying" => DumpType::Varchar(digits),
-        "character" => DumpType::Char(digits.unwrap_or(1)),
-        "text" => DumpType::Text,
-        "bytea" => DumpType::Binary,
-        "date" => DumpType::Date,
-        "uuid" => DumpType::Uuid,
-        "json" => DumpType::Json,
-        "jsonb" => DumpType::Jsonb,
-        _ => return None,
-    })
 }
 
 /// The DSL column of a PostgreSQL value type (`point`, `inet`, ranges) by base name.
@@ -896,10 +872,17 @@ fn sqlite_type(text: &str) -> DumpType {
         .map(|p| p.split(',').filter_map(|v| v.trim().parse().ok()).collect())
         .unwrap_or_default();
     let first = numbers.first().copied();
-    if let Some(ty) = sqlite_numeric_type(base, &numbers) {
-        return ty;
-    }
     match base {
+        "boolean" | "bool" => DumpType::Boolean,
+        "smallint" => DumpType::SmallInt,
+        "integer" | "int" | "mediumint" | "tinyint" => DumpType::Integer(first),
+        "bigint" => DumpType::BigInt,
+        "float" => DumpType::Float,
+        "real" => DumpType::Real,
+        "double" | "double precision" => DumpType::Double,
+        "decimal" | "numeric" | "number" => {
+            DumpType::Decimal(first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))))
+        }
         "varchar" | "character varying" | "nvarchar" => DumpType::Varchar(first),
         "char" | "character" => DumpType::Char(first.unwrap_or(1)),
         "text" | "clob" => DumpType::Text,
@@ -913,24 +896,6 @@ fn sqlite_type(text: &str) -> DumpType {
         "jsonb" => DumpType::Jsonb,
         _ => DumpType::Other(text.trim().to_owned()),
     }
-}
-
-/// The boolean and numeric SQLite types by base name; `None` for every other name.
-fn sqlite_numeric_type(base: &str, numbers: &[u32]) -> Option<DumpType> {
-    let first = numbers.first().copied();
-    Some(match base {
-        "boolean" | "bool" => DumpType::Boolean,
-        "smallint" => DumpType::SmallInt,
-        "integer" | "int" | "mediumint" | "tinyint" => DumpType::Integer(first),
-        "bigint" => DumpType::BigInt,
-        "float" => DumpType::Float,
-        "real" => DumpType::Real,
-        "double" | "double precision" => DumpType::Double,
-        "decimal" | "numeric" | "number" => {
-            DumpType::Decimal(first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))))
-        }
-        _ => return None,
-    })
 }
 
 fn sqlite_default(raw: &str, ty: &DumpType) -> DumpDefault {
@@ -1035,85 +1000,38 @@ impl DumpColumn {
         timestamptz: bool,
         tail: &mut String,
     ) -> Option<String> {
+        let sqlite = dialect == Dialect::Sqlite;
+        // `t.id()` is the sole identity `id` key.
+        let id_key = sole_key && self.name == "id" && self.primary_key && self.identity;
+        fn opt(tail: &mut String, prefix: &str, v: &Option<u32>) {
+            if let Some(v) = v {
+                let _ = write!(tail, ".{prefix}({v})");
+            }
+        }
         Some(match &self.ty {
-            DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt => {
-                self.integer_call(n, sole_key, dialect, tail)
-            }
-            DumpType::Boolean
-            | DumpType::Float
-            | DumpType::Real
-            | DumpType::Double
-            | DumpType::Decimal(_) => self.number_call(n),
-            DumpType::Date | DumpType::Time(_) | DumpType::Timestamp(_) | DumpType::DateTime(_) => {
-                self.temporal_call(n, timestamptz, tail)
-            }
-            DumpType::Pg(_) | DumpType::Bits(..) | DumpType::Enum(_) | DumpType::Array(_) => {
-                self.pg_call(n)
-            }
-            DumpType::Other(_) => return None,
-            _ => self.text_call(n, tail),
-        })
-    }
-
-    /// The call of a `SmallInt`, `Integer` or `BigInt` column (`t.id()` for the sole identity `id` key).
-    fn integer_call(&self, n: &str, sole_key: bool, dialect: Dialect, tail: &mut String) -> String {
-        match &self.ty {
             // Rails' sqlite3 adapter reads a `smallint` column as a plain `integer` (no limit), so its
             // `schema.rb` says `t.integer`; PostgreSQL keeps `limit: 2`.
-            DumpType::SmallInt if dialect == Dialect::Sqlite => format!("t.integer({n})"),
+            DumpType::SmallInt if sqlite => format!("t.integer({n})"),
             DumpType::SmallInt => format!("t.small_integer({n})"),
-            DumpType::Integer(None)
-                if dialect == Dialect::Sqlite
-                    && sole_key
-                    && self.name == "id"
-                    && self.primary_key
-                    && self.identity =>
-            {
-                "t.id()".to_owned()
-            }
-            DumpType::Integer(limit) => {
-                if let Some(l) = limit {
-                    let _ = write!(tail, ".limit({l})");
-                }
+            DumpType::Integer(None) if sqlite && id_key => "t.id()".to_owned(),
+            DumpType::Integer(l) => {
+                opt(tail, "limit", l);
                 format!("t.integer({n})")
             }
-            _ => self.big_integer_call(n, sole_key, dialect),
-        }
-    }
-
-    /// The call of a `BigInt` column (`t.id()` for the sole identity `id` key).
-    fn big_integer_call(&self, n: &str, sole_key: bool, dialect: Dialect) -> String {
-        if sole_key && self.name == "id" && self.primary_key && self.identity {
             // `t.id()` is a `bigserial` on PostgreSQL; an identity key says so.
-            if dialect == Dialect::Postgres && !self.serial {
+            DumpType::BigInt if id_key && dialect == Dialect::Postgres && !self.serial => {
                 "t.id().identity()".to_owned()
-            } else {
-                "t.id()".to_owned()
             }
-        } else {
-            format!("t.bigint({n})")
-        }
-    }
-
-    /// The call of a `Boolean`, `Float`, `Real`, `Double` or `Decimal` column.
-    fn number_call(&self, n: &str) -> String {
-        match &self.ty {
+            DumpType::BigInt if id_key => "t.id()".to_owned(),
+            DumpType::BigInt => format!("t.bigint({n})"),
             DumpType::Boolean => format!("t.boolean({n})"),
             DumpType::Float => format!("t.float({n})"),
             DumpType::Real => format!("t.real({n})"),
             DumpType::Double => format!("t.double({n})"),
             DumpType::Decimal(Some((p, sc))) => format!("t.decimal({n}, {p}, {sc})"),
-            _ => format!("t.decimal_unbounded({n})"),
-        }
-    }
-
-    /// The call of a string, binary, uuid or JSON column.
-    fn text_call(&self, n: &str, tail: &mut String) -> String {
-        match &self.ty {
-            DumpType::Varchar(limit) => {
-                if let Some(l) = limit {
-                    let _ = write!(tail, ".limit({l})");
-                }
+            DumpType::Decimal(None) => format!("t.decimal_unbounded({n})"),
+            DumpType::Varchar(l) => {
+                opt(tail, "limit", l);
                 format!("t.string({n})")
             }
             DumpType::Char(l) => format!("t.char({n}, {l})"),
@@ -1121,52 +1039,29 @@ impl DumpColumn {
             DumpType::Binary => format!("t.binary({n})"),
             DumpType::Uuid => format!("t.uuid({n})"),
             DumpType::Json => format!("t.json({n})"),
-            _ => format!("t.jsonb({n})"),
-        }
-    }
-
-    /// The call of a `Date`, `Time`, `Timestamp` or `DateTime` column.
-    fn temporal_call(&self, n: &str, timestamptz: bool, tail: &mut String) -> String {
-        match &self.ty {
+            DumpType::Jsonb => format!("t.jsonb({n})"),
             DumpType::Date => format!("t.date({n})"),
             DumpType::Time(p) => {
-                if let Some(p) = p {
-                    let _ = write!(tail, ".precision({p})");
-                }
+                opt(tail, "precision", p);
                 format!("t.time({n})")
             }
-            DumpType::Timestamp(p) => {
+            // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it as
+            // `datetime`), and a column without a zone is the explicit `timestamp_naive` (Rails:
+            // `timestamp`).
+            DumpType::Timestamp(p) | DumpType::DateTime(p) => {
                 if let Some(t) = p.tail() {
                     tail.push_str(&t);
                 }
-                // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it
-                // as `datetime`).
-                if timestamptz {
-                    format!("t.datetime({n})")
-                } else {
-                    format!("t.timestamp({n})")
-                }
+                let zoned = matches!(self.ty, DumpType::Timestamp(_));
+                let method = match (zoned, timestamptz) {
+                    (true, true) | (false, false) => "datetime",
+                    (true, false) => "timestamp",
+                    (false, true) => "timestamp_naive",
+                };
+                format!("t.{method}({n})")
             }
-            DumpType::DateTime(p) => {
-                if let Some(t) = p.tail() {
-                    tail.push_str(&t);
-                }
-                // ... and a column without a zone is the explicit `timestamp_naive` (Rails: `timestamp`).
-                if timestamptz {
-                    format!("t.timestamp_naive({n})")
-                } else {
-                    format!("t.datetime({n})")
-                }
-            }
-            _ => String::new(),
-        }
-    }
-
-    /// The call of a PostgreSQL value, bit string, enum or array column.
-    fn pg_call(&self, n: &str) -> String {
-        match &self.ty {
             DumpType::Pg(method) => format!("t.{method}({n})"),
-            DumpType::Bits(varying, limit) => match (varying, limit) {
+            DumpType::Bits(varying, l) => match (varying, l) {
                 (false, Some(l)) => format!("t.bit({n}, {l})"),
                 (true, Some(l)) => format!("t.bit_varying({n}, {l})"),
                 (false, None) => format!("t.bit_unsized({n})"),
@@ -1174,15 +1069,14 @@ impl DumpColumn {
             },
             DumpType::Enum(name) => format!("t.enum_native({n}, {})", rust_str(name)),
             DumpType::Array(inner) => {
-                let element = array_element(inner);
                 if let DumpType::Decimal(Some((p, sc))) = &**inner {
                     format!("t.array({n}, |e| {{ e.decimal({p}, {sc}); }})")
                 } else {
-                    format!("t.array({n}, |e| {{ e.{element}(); }})")
+                    format!("t.array({n}, |e| {{ e.{}(); }})", array_element(inner))
                 }
             }
-            _ => String::new(),
-        }
+            DumpType::Other(_) => return None,
+        })
     }
 
     /// Pushes the collation, key or null, default, generated and comment options to `call`.
@@ -1241,13 +1135,6 @@ fn array_element(inner: &DumpType) -> &'static str {
         DumpType::Real => "real",
         DumpType::Double => "double",
         DumpType::Decimal(_) => "decimal_unbounded",
-        _ => array_text_element(inner),
-    }
-}
-
-/// The DSL method of a non-numeric array element type (`text` for one it has no element for).
-fn array_text_element(inner: &DumpType) -> &'static str {
-    match inner {
         DumpType::Varchar(_) => "string",
         DumpType::Text => "text",
         DumpType::Binary => "binary",

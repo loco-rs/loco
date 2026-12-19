@@ -147,6 +147,16 @@ pub struct Op {
     pub data: Vec<DataStep>,
 }
 
+/// The recorded operation and its step, over the same string fields (each a `&str` in scope).
+macro_rules! pair {
+    ($recorded:ident, $step:ident { $($f:ident),* }) => {
+        (
+            RecordedOp::$recorded { $($f: $f.to_owned()),* },
+            DdlOp::$step { $($f: $f.to_owned()),* },
+        )
+    };
+}
+
 impl Op {
     fn new(
         recorded: RecordedOp,
@@ -1145,11 +1155,17 @@ fn unique_op(b: &UniqueBuilder, add: bool, by_name: bool) -> Op {
     };
     let target = format!("{}.{}", def.table, def.name);
     // A removal by columns (no name given) finds the constraint on those columns.
+    // A removal by name alone carries no columns either.
     let removal = UniqueDef {
         name: if named {
             def.name.clone()
         } else {
             String::new()
+        },
+        columns: if by_name && !add {
+            Vec::new()
+        } else {
+            def.columns.clone()
         },
         ..def.clone()
     };
@@ -1174,14 +1190,6 @@ fn unique_op(b: &UniqueBuilder, add: bool, by_name: bool) -> Op {
                 vec![DdlOp::AddUnique(def)],
             )
         });
-        let removal = if by_name {
-            UniqueDef {
-                columns: Vec::new(),
-                ..removal
-            }
-        } else {
-            removal
-        };
         Op::new(
             RecordedOp::RemoveUniqueConstraint(spec),
             target,
@@ -1209,6 +1217,11 @@ fn exclusion_op(b: &ExclusionBuilder, add: bool, by_name: bool) -> Op {
         } else {
             String::new()
         },
+        expression: if by_name && !add {
+            String::new()
+        } else {
+            def.expression.clone()
+        },
         ..def.clone()
     };
     if add {
@@ -1228,14 +1241,6 @@ fn exclusion_op(b: &ExclusionBuilder, add: bool, by_name: bool) -> Op {
                 vec![DdlOp::AddExclusion(def)],
             )
         });
-        let removal = if by_name {
-            ExclusionDef {
-                expression: String::new(),
-                ..removal
-            }
-        } else {
-            removal
-        };
         Op::new(
             RecordedOp::RemoveExclusionConstraint(spec),
             target,
@@ -2841,87 +2846,53 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, vali
 
 /// Rails runs `validate_*` as-is while a migration reverts (it is not a recorded command),
 /// then the add it follows is undone: so a validate inverts to nothing.
-fn validating(op: Op) -> Op {
-    let inverse = Some((op.recorded.clone(), Vec::new()));
-    Op { inverse, ..op }
+fn validating(recorded: RecordedOp, target: String, step: DdlOp) -> Op {
+    let inverse = Some((recorded.clone(), Vec::new()));
+    Op::new(recorded, target, vec![step], inverse)
 }
 
 fn validate_fk_op(def: ForeignKeyDef) -> Op {
-    let spec = ForeignKeySpec::of(&def);
     let target = format!("{}.{}", def.table, def.name);
-    validating(Op::new(
-        RecordedOp::ValidateForeignKey(spec),
+    validating(
+        RecordedOp::ValidateForeignKey(ForeignKeySpec::of(&def)),
         target,
-        vec![DdlOp::ValidateForeignKey(def)],
-        None,
-    ))
+        DdlOp::ValidateForeignKey(def),
+    )
 }
 
 fn validate_constraint_op(table: &str, name: &str) -> Op {
-    validating(Op::new(
-        RecordedOp::ValidateConstraint {
-            table: table.to_owned(),
-            name: name.to_owned(),
-        },
-        format!("{table}.{name}"),
-        vec![DdlOp::ValidateConstraint {
-            table: table.to_owned(),
-            name: name.to_owned(),
-        }],
-        None,
-    ))
+    let (rec, step) = pair!(ValidateConstraint, ValidateConstraint { table, name });
+    validating(rec, format!("{table}.{name}"), step)
 }
 
 fn validate_check_op(table: &str, name: &str) -> Op {
     let name = check_name(table, name, None);
     let target = format!("{table}.{name}");
-    validating(Op::new(
-        RecordedOp::ValidateCheck {
-            table: table.to_owned(),
-            name: name.clone(),
-        },
-        target,
-        vec![DdlOp::ValidateCheck {
-            table: table.to_owned(),
-            name,
-        }],
-        None,
-    ))
+    let (rec, step) = pair!(ValidateCheck, ValidateCheck { table, name });
+    validating(rec, target, step)
+}
+
+/// A rename of `target` by `rename(from, to)`; its inverse renames back.
+fn renaming(
+    target: impl Into<String>,
+    from: &str,
+    to: &str,
+    rename: impl Fn(&str, &str) -> (RecordedOp, DdlOp),
+) -> Op {
+    let one = |(recorded, step)| (recorded, vec![step]);
+    let (recorded, steps) = one(rename(from, to));
+    Op::new(recorded, target, steps, Some(one(rename(to, from))))
 }
 
 fn rename_column_op(table: &str, from: &str, to: &str) -> Op {
-    let rename = |from: &str, to: &str| {
-        (
-            RecordedOp::RenameColumn {
-                table: table.to_owned(),
-                from: from.to_owned(),
-                to: to.to_owned(),
-            },
-            vec![DdlOp::RenameColumn {
-                table: table.to_owned(),
-                from: from.to_owned(),
-                to: to.to_owned(),
-            }],
-        )
-    };
-    let (recorded, steps) = rename(from, to);
-    Op::new(
-        recorded,
-        format!("{table}.{from}"),
-        steps,
-        Some(rename(to, from)),
-    )
+    renaming(format!("{table}.{from}"), from, to, |from, to| {
+        pair!(RenameColumn, RenameColumn { table, from, to })
+    })
 }
 
 fn extension_op(name: &str, enable: bool, cascade: bool) -> Op {
-    let on = (
-        RecordedOp::EnableExtension {
-            name: name.to_owned(),
-        },
-        vec![DdlOp::EnableExtension {
-            name: name.to_owned(),
-        }],
-    );
+    let (rec, step) = pair!(EnableExtension, EnableExtension { name });
+    let on = (rec, vec![step]);
     let off = (
         RecordedOp::DisableExtension {
             name: name.to_owned(),
@@ -3006,27 +2977,9 @@ fn create_schema_op(name: &str, if_not_exists: bool, force: bool, create: bool) 
 }
 
 fn rename_schema_op(from: &str, to: &str) -> Op {
-    Op::new(
-        RecordedOp::RenameSchema {
-            from: from.to_owned(),
-            to: to.to_owned(),
-        },
-        from,
-        vec![DdlOp::RenameSchema {
-            from: from.to_owned(),
-            to: to.to_owned(),
-        }],
-        Some((
-            RecordedOp::RenameSchema {
-                from: to.to_owned(),
-                to: from.to_owned(),
-            },
-            vec![DdlOp::RenameSchema {
-                from: to.to_owned(),
-                to: from.to_owned(),
-            }],
-        )),
-    )
+    renaming(from, from, to, |from, to| {
+        pair!(RenameSchema, RenameSchema { from, to })
+    })
 }
 
 /// A query a table can be created from (`Schema::create_table_as_query`): a `Query` or a
@@ -3118,68 +3071,21 @@ impl Force {
 }
 
 fn rename_index_op(table: &str, from: &str, to: &str) -> Op {
-    let rename = |from: &str, to: &str| {
-        (
-            RecordedOp::RenameIndex {
-                table: table.to_owned(),
-                from: from.to_owned(),
-                to: to.to_owned(),
-            },
-            vec![DdlOp::RenameIndexTo {
-                table: table.to_owned(),
-                from: from.to_owned(),
-                to: to.to_owned(),
-            }],
-        )
-    };
-    let (recorded, steps) = rename(from, to);
-    Op::new(
-        recorded,
-        format!("{table}.{from}"),
-        steps,
-        Some(rename(to, from)),
-    )
+    renaming(format!("{table}.{from}"), from, to, |from, to| {
+        pair!(RenameIndex, RenameIndexTo { table, from, to })
+    })
 }
 
 fn rename_enum_op(from: &str, to: &str) -> Op {
-    let rename = |from: &str, to: &str| {
-        (
-            RecordedOp::RenameEnum {
-                from: from.to_owned(),
-                to: to.to_owned(),
-            },
-            vec![DdlOp::RenameEnum {
-                from: from.to_owned(),
-                to: to.to_owned(),
-            }],
-        )
-    };
-    let (recorded, steps) = rename(from, to);
-    Op::new(recorded, from, steps, Some(rename(to, from)))
+    renaming(from, from, to, |from, to| {
+        pair!(RenameEnum, RenameEnum { from, to })
+    })
 }
 
 fn rename_enum_value_op(name: &str, from: &str, to: &str) -> Op {
-    let rename = |from: &str, to: &str| {
-        (
-            RecordedOp::RenameEnumValue {
-                name: name.to_owned(),
-                from: from.to_owned(),
-                to: to.to_owned(),
-            },
-            vec![DdlOp::RenameEnumValue {
-                name: name.to_owned(),
-                from: from.to_owned(),
-                to: to.to_owned(),
-            }],
-        )
-    };
-    let (recorded, steps) = rename(from, to);
-    Op::new(
-        recorded,
-        format!("{name}.{from}"),
-        steps,
-        Some(rename(to, from)),
-    )
+    renaming(format!("{name}.{from}"), from, to, |from, to| {
+        pair!(RenameEnumValue, RenameEnumValue { name, from, to })
+    })
 }
 
 fn change_default_op(
@@ -3683,11 +3589,7 @@ impl Schema {
         skip: bool,
         force: Force,
     ) {
-        let mut t = TableBuilder::new(name, false);
-        t.key_prefix = self.key_prefix;
-        t.compat = self.compat;
-        t.datetime_type = self.datetime_type;
-        f(&mut t);
+        let t = self.new_table(name, f);
         let (def, indexes) = t.definition(&mut self.errors);
         let mut spec = TableSpec::of(&def, &indexes);
         spec.comment.clone_from(&t.comment);
@@ -3812,11 +3714,7 @@ impl Schema {
     }
 
     fn drop_table_with_cond(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder), skip: bool) {
-        let mut t = TableBuilder::new(name, false);
-        t.key_prefix = self.key_prefix;
-        t.compat = self.compat;
-        t.datetime_type = self.datetime_type;
-        f(&mut t);
+        let t = self.new_table(name, f);
         let (def, indexes) = t.definition(&mut self.errors);
         let spec = TableSpec::of(&def, &indexes);
         self.push(Op::new(
@@ -3843,38 +3741,15 @@ impl Schema {
 
     /// Rename a table; inverse swapped.
     pub fn rename_table(&mut self, from: &str, to: &str) {
-        self.push_legacy(Op::new(
-            RecordedOp::RenameTable {
-                from: from.to_owned(),
-                to: to.to_owned(),
-            },
-            from,
-            vec![DdlOp::RenameTable {
-                from: from.to_owned(),
-                to: to.to_owned(),
-            }],
-            Some((
-                RecordedOp::RenameTable {
-                    from: to.to_owned(),
-                    to: from.to_owned(),
-                },
-                vec![DdlOp::RenameTable {
-                    from: to.to_owned(),
-                    to: from.to_owned(),
-                }],
-            )),
-        ));
+        self.push_legacy(renaming(from, from, to, |from, to| {
+            pair!(RenameTable, RenameTable { from, to })
+        }));
     }
 
     /// A block of operations on one table (Rails `change_table`): every call in it is
     /// recorded as its own operation.
     pub fn change_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
-        let mut t = TableBuilder::new(name, true);
-        t.compat = self.compat;
-        t.datetime_type = self.datetime_type;
-        t.probe = self.probe.clone();
-        t.prior = self.finish().0;
-        f(&mut t);
+        let t = self.changed_table(name, f);
         for op in t.change_ops(&mut self.errors) {
             self.push(op);
         }
@@ -3885,12 +3760,7 @@ impl Schema {
     /// default); an index, rename or other statement ends the group. SQLite has no bulk alter and
     /// runs them one by one. One operation, whose inverse is the block's inverses in reverse order.
     pub fn change_table_bulk(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
-        let mut t = TableBuilder::new(name, true);
-        t.compat = self.compat;
-        t.datetime_type = self.datetime_type;
-        t.probe = self.probe.clone();
-        t.prior = self.finish().0;
-        f(&mut t);
+        let t = self.changed_table(name, f);
         let ops = t.change_ops(&mut self.errors);
         let recorded = RecordedOp::ChangeTable {
             table: name.to_owned(),
@@ -3917,13 +3787,46 @@ impl Schema {
         self.push(Op::new(recorded, name, steps, inverse));
     }
 
-    /// `add_column(table, name, |c| { c.integer().default(0); })`; inverse `remove_column`.
-    pub fn add_column(&mut self, table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) {
+    /// A table builder for `create_table` / `drop_table { .. }`, after `f`.
+    fn new_table(&self, name: &str, f: impl FnOnce(&mut TableBuilder)) -> TableBuilder {
+        let mut t = TableBuilder::new(name, false);
+        t.key_prefix = self.key_prefix;
+        t.compat = self.compat;
+        t.datetime_type = self.datetime_type;
+        f(&mut t);
+        t
+    }
+
+    /// A table builder for `change_table`, after `f`, seeing the schema so far.
+    fn changed_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) -> TableBuilder {
+        let mut t = TableBuilder::new(name, true);
+        t.compat = self.compat;
+        t.datetime_type = self.datetime_type;
+        t.probe = self.probe.clone();
+        t.prior = self.finish().0;
+        f(&mut t);
+        t
+    }
+
+    /// The `add_column` operation of the column `f` describes.
+    fn column_op(
+        &mut self,
+        table: &str,
+        name: &str,
+        f: impl FnOnce(&mut ColumnBuilder),
+        if_not_exists: bool,
+    ) -> Op {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
         c.legacy_precision(self.compat, self.datetime_type);
         let (column, index) = c.finish(table, &mut self.errors);
-        self.push(add_column_op(table, column, index, false));
+        add_column_op(table, column, index, if_not_exists)
+    }
+
+    /// `add_column(table, name, |c| { c.integer().default(0); })`; inverse `remove_column`.
+    pub fn add_column(&mut self, table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) {
+        let op = self.column_op(table, name, f, false);
+        self.push(op);
     }
 
     /// `add_column(.., if_not_exists: true)`: does nothing when the column is there
@@ -3934,11 +3837,8 @@ impl Schema {
         name: &str,
         f: impl FnOnce(&mut ColumnBuilder),
     ) {
-        let mut c = ColumnBuilder::untyped(name);
-        f(&mut c);
-        c.legacy_precision(self.compat, self.datetime_type);
-        let (column, index) = c.finish(table, &mut self.errors);
-        self.push(add_column_op(table, column, index, true));
+        let op = self.column_op(table, name, f, true);
+        self.push(op);
     }
 
     /// Remove a column. Irreversible; `remove_column_with` is reversible.
@@ -3959,12 +3859,7 @@ impl Schema {
         name: &str,
         f: impl FnOnce(&mut ColumnBuilder),
     ) {
-        let mut c = ColumnBuilder::untyped(name);
-        f(&mut c);
-        c.legacy_precision(self.compat, self.datetime_type);
-        let (column, index) = c.finish(table, &mut self.errors);
-        let mut op = add_column_op(table, column, index, false);
-        op = op.invert();
+        let op = self.column_op(table, name, f, false).invert();
         self.push(op);
     }
 
