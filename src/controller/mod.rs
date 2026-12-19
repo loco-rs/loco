@@ -67,7 +67,7 @@ pub mod monitoring;
 pub(crate) mod route_table;
 mod routes;
 pub(crate) mod scope;
-mod scoped_body;
+pub(crate) mod scoped_body;
 pub mod turbo;
 pub mod views;
 

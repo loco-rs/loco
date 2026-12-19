@@ -584,20 +584,14 @@ impl Queue {
     /// Wraps a third-party (or built-in) [`QueueProvider`] as a [`Queue`].
     #[must_use]
     pub fn from_provider(provider: Arc<dyn QueueProvider>) -> Self {
-        Self(
-            provider,
-            std::sync::OnceLock::new(),
-        )
+        Self(provider, std::sync::OnceLock::new())
     }
 
     /// A [`Queue`] with no configured provider. Replaces the old
     /// `Queue::None` enum variant.
     #[must_use]
     pub fn empty() -> Self {
-        Self(
-            Arc::new(NoopQueue),
-            std::sync::OnceLock::new(),
-        )
+        Self(Arc::new(NoopQueue), std::sync::OnceLock::new())
     }
 
     /// Runs every job of a worker registered from now on with `ctx`'s clock

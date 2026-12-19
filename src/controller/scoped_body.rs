@@ -51,7 +51,27 @@ pub(crate) fn scope_body(response: Response, scope: BodyScope) -> Response {
     }
     let (mut parts, inner) = response.into_parts();
     parts.extensions.insert(Scoped);
+    #[cfg(test)]
+    WRAPS.with(|wraps| wraps.set(wraps.get() + 1));
     Response::from_parts(parts, Body::new(ScopedBody { inner, scope }))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many bodies [`scope_body`] wrapped on this thread.
+    static WRAPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many bodies [`scope_body`] has wrapped on this thread so far.
+#[cfg(test)]
+pub(crate) fn wraps() -> usize {
+    WRAPS.with(std::cell::Cell::get)
+}
+
+/// Whether [`scope_body`] wrapped `response`'s body.
+#[cfg(test)]
+pub(crate) fn is_scoped(response: &Response) -> bool {
+    response.extensions().get::<Scoped>().is_some()
 }
 
 /// A body whose frames are polled inside its [`BodyScope`].
