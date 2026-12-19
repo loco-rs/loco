@@ -77,6 +77,7 @@ pub fn get_database_config() -> config::Database {
         dangerously_truncate: false,
         dangerously_recreate: false,
         run_on_start: None,
+        replica_uri: None,
     }
 }
 

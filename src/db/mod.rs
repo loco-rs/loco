@@ -80,6 +80,9 @@ impl MultiDb {
 /// `idle_timeout` and `enable_logging` (an `on_statement` hook logging at DEBUG under the
 /// target `loco_rs::db`), then runs `run_on_start`.
 ///
+/// `replica_uri` becomes `ConnectOptions::replica_url`: a second pool with the same
+/// settings that reads go to.
+///
 /// `sqlite.pragmas` go to `ConnectOptions::pragma`, run on every new SQLite connection
 /// after loco-orm's own defaults.
 ///
@@ -95,6 +98,9 @@ pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> 
         ))
         .idle_timeout(Some(Duration::from_millis(config.idle_timeout)))
         .clock(OrmClock(clock.clone()));
+    if let Some(replica) = &config.replica_uri {
+        options = options.replica_url(replica.clone());
+    }
     for (name, value) in &config.sqlite.pragmas {
         options = options.pragma(name.clone(), value.clone());
     }
@@ -323,4 +329,23 @@ where
     loco_orm::InsertMany::<M>::new(rows).run().on(db).await?;
     db.reset_key_sequence::<M>().await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod replica_tests {
+    use loco_orm::Role;
+
+    use crate::{clock::Clock, tests_cfg::config::get_database_config};
+
+    #[tokio::test]
+    async fn replica_uri_opens_a_reading_pool_of_its_own() {
+        let clock = Clock::default();
+        let mut config = get_database_config();
+        let db = super::connect(&config, &clock).await.unwrap();
+        assert_eq!(db.pool_id(Role::Reading), db.pool_id(Role::Writing));
+
+        config.replica_uri = Some("sqlite::memory:".to_string());
+        let db = super::connect(&config, &clock).await.unwrap();
+        assert_ne!(db.pool_id(Role::Reading), db.pool_id(Role::Writing));
+    }
 }
