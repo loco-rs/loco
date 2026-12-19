@@ -440,3 +440,64 @@ async fn prelude_block_has_a_transactions_surface_pg() {
     };
     prelude_block_has_a_transactions_surface(db).await;
 }
+
+/// `Db::sync_scope` names the database for synchronous code, and joins a block open on it.
+#[tokio::test]
+async fn sync_scope_names_the_database() {
+    let (a, b, _paths) = sqlite_pair("ss").await;
+    setup(&a).await;
+    setup(&b).await;
+    let current = b.sync_scope(Current::get).unwrap();
+    raw::execute("INSERT INTO sj_log VALUES (1)")
+        .run()
+        .on(&current)
+        .await
+        .unwrap();
+    assert_eq!((logged(&a).await, logged(&b).await), (0, 1));
+    a.transaction(async |tx| {
+        let joined = a.sync_scope(Current::get)?;
+        assert_eq!(joined.transaction_uuid(), tx.transaction_uuid());
+        assert_eq!(b.sync_scope(Current::get)?.transaction_uuid(), None);
+        tx.set_rollback_only();
+        Ok::<_, Error>(())
+    })
+    .await
+    .unwrap();
+}
+
+/// `Current::savepoint` opens a named savepoint in the transaction statements run in.
+async fn current_names_savepoints(db: Db) {
+    setup(&db).await;
+    db.scope(async {
+        loco_orm::transaction(async |c| {
+            let sp = c.savepoint("first").await?;
+            log().await?;
+            sp.rollback_to().await?;
+            log().await?;
+            sp.release().await?;
+            Ok::<_, Error>(())
+        })
+        .await
+    })
+    .await
+    .unwrap();
+    assert_eq!(logged(&db).await, 1);
+    let out = db
+        .scope(async { Current::get()?.savepoint("outside").await.map(|_| ()) })
+        .await;
+    assert!(matches!(out, Err(Error::Configuration(_))), "{out:?}");
+}
+
+#[tokio::test]
+async fn current_names_savepoints_sqlite() {
+    let (a, _b, _paths) = sqlite_pair("sp").await;
+    current_names_savepoints(a).await;
+}
+
+#[tokio::test]
+async fn current_names_savepoints_pg() {
+    let Some(db) = common::pg("sj_sp").await else {
+        return;
+    };
+    current_names_savepoints(db).await;
+}

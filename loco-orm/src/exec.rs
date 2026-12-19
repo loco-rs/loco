@@ -1456,6 +1456,18 @@ pub(crate) fn enter_scope<F: Future>(
     SCOPED.scope(TaskScope { exec, caller }, fut)
 }
 
+/// `f` run synchronously with `exec` as the executor in scope, the caller kept.
+fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
+    let caller = SCOPED.try_with(|s| s.caller.clone()).ok().flatten();
+    SCOPED.sync_scope(
+        TaskScope {
+            exec: Some(exec),
+            caller,
+        },
+        f,
+    )
+}
+
 /// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
 /// unnamed statements on that handle, guards and cache included.
 pub(crate) fn scoped<E: Executor, F: Future>(
@@ -1659,6 +1671,25 @@ impl Current {
         };
         db.transaction_with(options, async |tx| enter(tx, prevent, &f).await)
             .await
+    }
+}
+
+impl Current {
+    /// [`Transaction::savepoint`] in the transaction statements run in (Rails
+    /// `connection.create_savepoint(name)`): the guard's [`Savepoint::rollback_to`] goes back
+    /// to it and [`Savepoint::release`] ends it.
+    ///
+    /// # Errors
+    /// `Error::Configuration` outside a transaction (a pool has no connection to hold the
+    /// savepoint on) or for a name `Transaction::savepoint` refuses; else the statement's error.
+    pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
+        match self.__tx_ref() {
+            Some(TxRef::Tx(t)) => t.savepoint(name).await,
+            Some(TxRef::Savepoint(s)) => s.savepoint(name).await,
+            None => Err(Error::Configuration(format!(
+                "savepoint `{name}`: no transaction is open"
+            ))),
+        }
     }
 }
 
@@ -2398,6 +2429,12 @@ impl Db {
         make: impl FnOnce() -> F,
     ) -> impl Future<Output = F::Output> {
         enter_scope(Some(self.__share().0), async move { make().await })
+    }
+
+    /// [`Db::scope`] for synchronous code: `f` runs with this database as the one statements
+    /// use when none is named ([`Current`]); inside a transaction block open on it, the block.
+    pub fn sync_scope<R>(&self, f: impl FnOnce() -> R) -> R {
+        enter_scope_sync(self.__share().0, f)
     }
 
     /// The executor of a transaction block open around this call on this database: a
