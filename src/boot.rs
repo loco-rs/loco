@@ -473,6 +473,8 @@ pub async fn create_app<H: Hooks>(
         &app_context.config.database,
     ))
     .await?;
+    #[cfg(loco_db)]
+    Box::pin(cache::converge(&app_context)).await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
         Box::pin(bgworker::converge(queue, config)).await?;
@@ -894,5 +896,28 @@ mod create_app_future {
             crate::tests_cfg::config::test_config(),
         );
         assert!(std::mem::size_of_val(&future) < 16 * 1024);
+    }
+
+    /// The database cache's table is there once the app has booted, before
+    /// any request: no first use can then create it inside an app's
+    /// transaction block.
+    #[tokio::test]
+    async fn creates_the_database_cache_table() {
+        let (database, _tree) = crate::tests_cfg::config::get_sqlite_test_config("boot_cache");
+        let mut config = crate::tests_cfg::config::test_config();
+        config.database = database;
+        config.cache = crate::config::CacheConfig::Database(Default::default());
+        let boot = super::create_app::<crate::tests_cfg::db::AppHook>(
+            super::StartMode::ServerOnly,
+            &crate::environment::Environment::Test,
+            config,
+        )
+        .await
+        .unwrap();
+        loco_orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM loco_cache")
+            .one()
+            .on(&boot.app_context.db)
+            .await
+            .unwrap();
     }
 }

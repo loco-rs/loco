@@ -54,13 +54,13 @@ fn second_connection_blocked(db: &Db, access: Access) -> Option<&'static str> {
 ///
 /// `loco_orm::Error::Configuration` naming `who` and the reason.
 pub(crate) fn check(db: &Db, who: &str, access: Access) -> loco_orm::Result<()> {
-    if in_block_on(db) {
-        if let Some(reason) = second_connection_blocked(db, access) {
-            return Err(loco_orm::Error::Configuration(format!(
-                "{who} runs on its own connection and cannot run inside a transaction block \
-                 on the same database: {reason}. Call it after the block."
-            )));
-        }
+    if in_block_on(db)
+        && let Some(reason) = second_connection_blocked(db, access)
+    {
+        return Err(loco_orm::Error::Configuration(format!(
+            "{who} runs on its own connection and cannot run inside a transaction block on \
+             the same database: {reason}. Call it after the block."
+        )));
     }
     Ok(())
 }

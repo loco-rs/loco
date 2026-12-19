@@ -136,11 +136,13 @@ impl Database {
         let stmt = args
             .into_iter()
             .fold(raw::execute(sql).portable(), |stmt, arg| arg.exec(stmt));
-        Ok(stmt.run().on(conn).await?)
+        self.failed_if_err(stmt.run().on(conn).await)
+            .map_err(Into::into)
     }
 
     /// Fetches the `value` column of the first row, if any.
     async fn fetch_value(
+        &self,
         conn: &Connection,
         sql: &str,
         args: Vec<Arg>,
@@ -150,16 +152,27 @@ impl Database {
             .fold(raw::query::<(Vec<u8>,)>(sql).portable(), |stmt, arg| {
                 arg.query(stmt)
             });
-        Ok(stmt.first().on(conn).await?.map(|(value,)| value))
+        self.failed_if_err(stmt.first().on(conn).await)
+            .map(|row| row.map(|(value,)| value))
     }
 
-    /// Creates the table if it is not there. Runs once per driver and again
-    /// only if the first attempt failed; the statements are idempotent, so a
-    /// race between two first calls is harmless.
-    ///
-    /// It happens on first use rather than at boot so that a
-    /// `dangerously_recreate` reset, which drops every table after the
-    /// context is built, cannot leave the cache without its table.
+    /// Passes `result` through. On an error the table is no longer taken
+    /// for granted: the next call runs the idempotent `CREATE` again, so a
+    /// table dropped behind the driver's back (a reset while the app runs)
+    /// costs one failed call, not every call until a restart.
+    fn failed_if_err<T>(&self, result: loco_orm::Result<T>) -> loco_orm::Result<T> {
+        if result.is_err() {
+            self.ready.store(false, Ordering::Release);
+        }
+        result
+    }
+
+    /// Creates the table if it is not there. Boot calls it once the database
+    /// has converged (`crate::cache::converge`, after a `dangerously_recreate`
+    /// reset has dropped every table); here it is the fallback for a driver
+    /// built by hand and for a table dropped later. It runs again only after a
+    /// failed call; the statements are idempotent, so a race between two
+    /// first calls is harmless.
     ///
     /// `conn` is the cache's own connection in autocommit, never the app's
     /// transaction, so once both statements return the table is committed
@@ -262,15 +275,16 @@ impl CacheDriver for Database {
 
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
         let conn = self.connection(Access::Read).await?;
-        let value = Self::fetch_value(
-            &conn,
-            &format!(
-                "SELECT value FROM {TABLE} WHERE \"key\" = ? \
+        let value = self
+            .fetch_value(
+                &conn,
+                &format!(
+                    "SELECT value FROM {TABLE} WHERE \"key\" = ? \
                      AND (expires_at IS NULL OR expires_at > ?)"
-            ),
-            vec![Arg::Text(key.to_string()), Arg::Int(self.now_ms())],
-        )
-        .await?;
+                ),
+                vec![Arg::Text(key.to_string()), Arg::Int(self.now_ms())],
+            )
+            .await?;
         value
             .map(|value| {
                 String::from_utf8(value).map_err(|e| CacheError::Deserialization(e.to_string()))
@@ -368,10 +382,11 @@ impl CacheDriver for Database {
                 ),
             )
         };
-        let row = Self::fetch_value(
-            &conn,
-            &format!(
-                "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
+        let row = self
+            .fetch_value(
+                &conn,
+                &format!(
+                    "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
                  VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
                  value = CASE WHEN {expired} THEN excluded.value ELSE {sum} END, \
                  expires_at = CASE WHEN {expired} THEN excluded.expires_at \
@@ -379,28 +394,28 @@ impl CacheDriver for Database {
                  created_at = CASE WHEN {expired} THEN excluded.created_at \
                  ELSE {TABLE}.created_at END \
                  WHERE {expired} OR {is_integer} RETURNING value"
-            ),
-            values,
-        )
-        .await
-        .map_err(|err| {
-            // Postgres: `bigint out of range` (22003), a value past 19 digits
-            // (22P02), or a value that is not UTF-8 text (22021).
-            let message = err.to_string();
-            let code = match &err {
-                loco_orm::Error::Database(e) => e.code.as_deref(),
-                _ => None,
-            };
-            if matches!(err, loco_orm::Error::ValueOutOfRange { .. })
-                || matches!(code, Some("22021" | "22003" | "22P02"))
-                || message.contains("out of range")
-                || message.contains("invalid input syntax")
-            {
-                CacheError::NotAnInteger(key.to_string())
-            } else {
-                CacheError::Database(err)
-            }
-        })?;
+                ),
+                values,
+            )
+            .await
+            .map_err(|err| {
+                // Postgres: `bigint out of range` (22003), a value past 19 digits
+                // (22P02), or a value that is not UTF-8 text (22021).
+                let message = err.to_string();
+                let code = match &err {
+                    loco_orm::Error::Database(e) => e.code.as_deref(),
+                    _ => None,
+                };
+                if matches!(err, loco_orm::Error::ValueOutOfRange { .. })
+                    || matches!(code, Some("22021" | "22003" | "22P02"))
+                    || message.contains("out of range")
+                    || message.contains("invalid input syntax")
+                {
+                    CacheError::NotAnInteger(key.to_string())
+                } else {
+                    CacheError::Database(err)
+                }
+            })?;
         let value = row
             .and_then(|value| String::from_utf8(value).ok())
             .and_then(|text| text.parse::<i64>().ok())
@@ -635,6 +650,39 @@ mod tests {
         assert_eq!(fresh.get("a").await.unwrap(), None);
         fresh.insert("a", "2").await.unwrap();
         assert_eq!(fresh.get("a").await.unwrap().as_deref(), Some("2"));
+    }
+
+    #[tokio::test]
+    async fn sqlite_recreates_a_table_dropped_while_running() {
+        let (cache, _tree) = sqlite().await;
+        cache.insert("a", "1").await.unwrap();
+        raw::execute(&format!("DROP TABLE {TABLE}"))
+            .run()
+            .on(&cache.db)
+            .await
+            .unwrap();
+        // One call fails on the missing table; the same driver then makes it again.
+        assert!(cache.get("a").await.is_err());
+        assert_eq!(cache.get("a").await.unwrap(), None);
+        cache.insert("a", "2").await.unwrap();
+        assert_eq!(cache.get("a").await.unwrap().as_deref(), Some("2"));
+    }
+
+    // A task outside every scope (no request, no `Db::scope`; `Current::get`
+    // errors, or resolves to a default pool outside any block) is in no
+    // transaction block: the cache just runs, even on a one-connection pool.
+    #[tokio::test]
+    async fn a_task_with_no_scope_is_not_in_a_block() {
+        let (db, _tree) = sqlite_pool("no_scope", 1).await;
+        let cache = std::sync::Arc::new(Database::new(db, 1, 10));
+        let task = std::sync::Arc::clone(&cache);
+        tokio::spawn(async move {
+            task.insert("a", "1").await.unwrap();
+            task.get("a").await.unwrap()
+        })
+        .await
+        .map(|got| assert_eq!(got.as_deref(), Some("1")))
+        .unwrap();
     }
 
     #[tokio::test]
