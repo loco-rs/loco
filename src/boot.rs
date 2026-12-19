@@ -325,21 +325,18 @@ pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
 #[allow(clippy::cognitive_complexity)]
 pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
     match cmd {
+        // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
-            tracing::warn!("migrate:");
-            db::migrate::<H>(&app_context.db).await?;
+            db::cli_migrator::<H>(&app_context.db).up().await?;
         }
         RunDbCommand::Down(steps) => {
-            tracing::warn!("down:");
-            db::down::<H>(&app_context.db, steps).await?;
+            db::cli_migrator::<H>(&app_context.db).down(steps).await?;
         }
         RunDbCommand::Redo(steps) => {
-            tracing::warn!("redo:");
-            db::redo::<H>(&app_context.db, steps).await?;
+            db::cli_migrator::<H>(&app_context.db).redo(steps).await?;
         }
         RunDbCommand::Reset => {
-            tracing::warn!("reset:");
-            db::reset::<H>(&app_context.db).await?;
+            db::cli_migrator::<H>(&app_context.db).reset().await?;
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
@@ -356,7 +353,7 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
                 H::dump(app_context, &from).await?;
             } else {
                 if reset {
-                    db::reset::<H>(&app_context.db).await?;
+                    db::cli_migrator::<H>(&app_context.db).reset().await?;
                 }
                 H::seed(app_context, &from).await?;
             }
