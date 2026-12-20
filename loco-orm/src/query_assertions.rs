@@ -23,7 +23,7 @@ use crate::exec::{Current, Db, Run};
 /// failed one does.
 #[allow(
     clippy::panic,
-    reason = "an invariant documented where it is relied on"
+    reason = "a query assertion with no pool in scope is a broken test, reported by panicking"
 )]
 fn db_in_scope() -> Db {
     Current::db().unwrap_or_else(|| match Current::get() {
@@ -146,7 +146,7 @@ pub fn check_queries_count<T>(
 /// Rails `assert_queries_count(n) { .. }`: panics unless the block sent exactly `n` statements.
 #[allow(
     clippy::panic,
-    reason = "an invariant documented where it is relied on"
+    reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
 )]
 pub fn assert_queries_count<T>(
     count: usize,
@@ -164,7 +164,7 @@ pub fn assert_queries_count<T>(
 /// Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one statement.
 #[allow(
     clippy::panic,
-    reason = "an invariant documented where it is relied on"
+    reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
 )]
 pub fn assert_any_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future<Output = T>> {
     Run::__new(async move {
@@ -211,7 +211,7 @@ pub fn check_queries_match<T>(
 /// `None`) match.
 #[allow(
     clippy::panic,
-    reason = "an invariant documented where it is relied on"
+    reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
 )]
 pub fn assert_queries_match<T>(
     matcher: impl QueryMatch,

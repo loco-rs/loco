@@ -1376,7 +1376,7 @@ impl FixtureSets {
     /// written then). Each load is atomic per database; the databases do not commit together.
     #[allow(
         clippy::expect_used,
-        reason = "an invariant documented where it is relied on"
+        reason = "every set name was checked against `dbs` above"
     )]
     pub async fn load(&self, dbs: &[(&str, &crate::exec::Db)]) -> Result<Vec<(String, usize)>> {
         for (name, _) in &self.sets {
@@ -3125,10 +3125,7 @@ fn element_text_bind(element: Element, item: &Yaml) -> std::result::Result<Bind,
 }
 // reason: midnight is a valid time
 
-#[allow(
-    clippy::expect_used,
-    reason = "an invariant documented where it is relied on"
-)]
+#[allow(clippy::expect_used, reason = "midnight exists on every date")]
 fn parse_timestamp(text: &str) -> std::result::Result<Timestamp, String> {
     if let Ok(t) = chrono::DateTime::parse_from_rfc3339(text) {
         return Ok(t.with_timezone(&chrono::Utc));

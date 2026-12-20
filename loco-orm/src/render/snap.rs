@@ -64,7 +64,7 @@ impl Snap {
 
     #[allow(
         clippy::expect_used,
-        reason = "an invariant documented where it is relied on"
+        reason = "test snapshot I/O: a failed write is the failing test"
     )]
     pub(crate) fn finish(self, digest: u64) {
         let path = format!(
