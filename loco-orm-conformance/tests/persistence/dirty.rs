@@ -920,7 +920,23 @@ async fn dirty__test_partial_update() {
     })
     .await;
     check("L370", &sql.statements.len());
+    // `pirate.catchphrase = "bar"; pirate.save!` under `assert_queries_count(3)`: one `UPDATE`
+    // of the changed column and the stamp, in a savepoint (`WRAP`, D170).
+    let (saved, sql) = capture(
+        pirate
+            .change()
+            .set(StampedPirate::catchphrase, "bar")
+            .update()
+            .on(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L373", &(sql.statements.len() + WRAP));
 }
+
+/// `assert_queries_count(3)` counts the `SAVEPOINT` and `RELEASE` around the one write (the test
+/// runs in a transaction), which is one statement here (D170).
+const WRAP: usize = 2;
 
 #[tokio::test]
 async fn dirty__test_partial_update_with_optimistic_locking() {
@@ -933,12 +949,24 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
         .await
         .unwrap();
     let (_, sql) = capture(async {
-        let once = person.change().update().on(&tx).await?;
+        let once = person.clone().change().update().on(&tx).await?;
         once.change().update().on(&tx).await
     })
     .await;
     // L390 reads a lock version that the partial-writes-off saves before it moved.
     check("L389", &sql.statements.len());
+    // `person.first_name = "bar"; person.save!`: one `UPDATE` (the name, the stamp and the lock
+    // version), in a savepoint (`WRAP`).
+    let (saved, sql) = capture(
+        person
+            .change()
+            .set(CountedPerson::first_name, "bar")
+            .update()
+            .on(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L392", &(sql.statements.len() + WRAP));
 }
 
 /// `pirate.catchphrase = "*hic*"` then back to the stored phrase: the change is gone.

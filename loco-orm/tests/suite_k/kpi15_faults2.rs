@@ -16,12 +16,15 @@ use loco_orm::{raw, ConnectOptions};
 
 const BOUND: Duration = Duration::from_secs(30);
 
-fn url() -> Option<String> {
-    let url = crate::common::pg_url().ok();
-    if url.is_none() {
+/// The Postgres URL with every session it opens named `tag`, so a check sees this test's
+/// sessions only (the tests of this binary run at once, some holding a transaction open).
+fn url(tag: &str) -> Option<String> {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("kpi15_faults2: ORM_PG_URL is not set; skipped");
-    }
-    url
+        return None;
+    };
+    let sep = if url.contains('?') { '&' } else { '?' };
+    Some(format!("{url}{sep}application_name={tag}"))
 }
 
 async fn table(db: &Db, name: &str) {
@@ -50,9 +53,9 @@ async fn ids(db: &impl Executor, name: &str) -> Vec<i64> {
         .collect()
 }
 
-/// The pool serves a fresh query within 5 s, and no session of this database is idle in a
-/// transaction (watched from `watch`, a pool other than the one under test).
-async fn recovered(db: &Db, watch: &Db) {
+/// The pool serves a fresh query within 5 s, and none of this test's sessions (`tag`) is idle
+/// in a transaction (watched from `watch`).
+async fn recovered(db: &Db, watch: &Db, tag: &str) {
     let one = tokio::time::timeout(
         Duration::from_secs(5),
         raw::query::<(i32,)>("SELECT 1").one().on(db),
@@ -63,10 +66,11 @@ async fn recovered(db: &Db, watch: &Db) {
     assert_eq!(one.0, 1);
     let mut left = -1;
     for _ in 0..40 {
-        left = raw::query::<(i64,)>(
+        left = raw::query::<(i64,)>(&format!(
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
-             AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()",
-        )
+             AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid() \
+             AND application_name = '{tag}'"
+        ))
         .one()
         .on(watch)
         .await
@@ -95,7 +99,7 @@ async fn connect(url: &str, options: impl FnOnce(ConnectOptions) -> ConnectOptio
 /// commits its own writes, without the nested block's.
 #[tokio::test]
 async fn statement_timeout_in_a_nested_block_leaves_the_outer_transaction_usable() {
-    let Some(url) = url() else { return };
+    let Some(url) = url("kf2_nested") else { return };
     let db = connect(&url, |o| o.max_connections(2)).await;
     table(&db, "kf2_nested").await;
     let started = Instant::now();
@@ -137,7 +141,7 @@ async fn statement_timeout_in_a_nested_block_leaves_the_outer_transaction_usable
     assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
     assert!(!err.is_retryable());
     assert_eq!(ids(&db, "kf2_nested").await, vec![1, 3]);
-    recovered(&db, &db).await;
+    recovered(&db, &db, "kf2_nested").await;
     raw::execute("DROP TABLE kf2_nested")
         .run()
         .on(&db)
@@ -150,7 +154,9 @@ async fn statement_timeout_in_a_nested_block_leaves_the_outer_transaction_usable
 /// nothing, even writes made before the savepoint was opened.
 #[tokio::test]
 async fn statement_timeout_in_a_nested_block_propagates_and_applies_nothing() {
-    let Some(url) = url() else { return };
+    let Some(url) = url("kf2_nested2") else {
+        return;
+    };
     let db = connect(&url, |o| o.max_connections(2)).await;
     table(&db, "kf2_nested2").await;
     let started = Instant::now();
@@ -183,7 +189,7 @@ async fn statement_timeout_in_a_nested_block_propagates_and_applies_nothing() {
     assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
     assert!(!err.is_retryable());
     assert!(ids(&db, "kf2_nested2").await.is_empty());
-    recovered(&db, &db).await;
+    recovered(&db, &db, "kf2_nested2").await;
     raw::execute("DROP TABLE kf2_nested2")
         .run()
         .on(&db)
@@ -201,7 +207,7 @@ async fn statement_timeout_in_a_nested_block_propagates_and_applies_nothing() {
 /// rolls back to its savepoint, keeps writing, and commits exactly its own rows.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
-    let Some(url) = url() else { return };
+    let Some(url) = url("kf2_pool") else { return };
     let watch = connect(&url, |o| o.max_connections(1)).await;
     let db = connect(&url, |o| {
         o.max_connections(1)
@@ -268,7 +274,7 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
     sp.release().await.unwrap();
     tx.commit().await.unwrap();
     assert_eq!(ids(&watch, "kf2_pool").await, vec![1, 3]);
-    recovered(&db, &watch).await;
+    recovered(&db, &watch, "kf2_pool").await;
     raw::execute("DROP TABLE kf2_pool")
         .run()
         .on(&watch)
@@ -284,7 +290,9 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
 /// back, the outer transaction goes on and commits its own rows.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn pool_reentry_inside_a_savepoint_is_a_typed_timeout_not_a_hang() {
-    let Some(url) = url() else { return };
+    let Some(url) = url("kf2_reentry") else {
+        return;
+    };
     let watch = connect(&url, |o| o.max_connections(1)).await;
     let db = connect(&url, |o| {
         o.max_connections(1)
@@ -328,7 +336,7 @@ async fn pool_reentry_inside_a_savepoint_is_a_typed_timeout_not_a_hang() {
     assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
     assert!(err.is_retryable());
     assert_eq!(ids(&watch, "kf2_reentry").await, vec![1, 3]);
-    recovered(&db, &watch).await;
+    recovered(&db, &watch, "kf2_reentry").await;
     raw::execute("DROP TABLE kf2_reentry")
         .run()
         .on(&watch)
@@ -364,7 +372,7 @@ fn bulk_rows() -> impl Iterator<Item = loco_orm::Build<Bulk>> {
 /// timer (the realistic cancellation) does the same; nothing is left idle in a transaction.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancelled_insert_many_is_all_or_nothing() {
-    let Some(url) = url() else { return };
+    let Some(url) = url("kf2_bulk") else { return };
     let db = connect(&url, |o| {
         o.max_connections(1).acquire_timeout(Duration::from_secs(5))
     })
@@ -444,7 +452,7 @@ async fn cancelled_insert_many_is_all_or_nothing() {
         .await;
     }
     assert!(dropped > 0, "no cancellation landed mid-run");
-    recovered(&db, &watch).await;
+    recovered(&db, &watch, "kf2_bulk").await;
     raw::execute("DROP TABLE kf2_bulk")
         .run()
         .on(&db)
@@ -529,13 +537,14 @@ struct Rig {
     proxy: Proxy,
     through: Db,
     direct: Db,
+    tag: String,
 }
 
 /// A table (`id bigint`, `n bigint`) with one row, and a one-connection pool through the
 /// proxy. A statement bound with the text `MARK` reaches the server in two round trips
 /// (Parse/Describe, then Bind/Execute); `MARK` is only in the second.
 async fn rig(table_name: &str) -> Option<Rig> {
-    let url = url()?;
+    let url = url(table_name)?;
     let direct = connect(&url, |o| o.max_connections(2)).await;
     table(&direct, table_name).await;
     raw::execute(&format!("INSERT INTO {table_name} VALUES (1, 10)"))
@@ -552,6 +561,7 @@ async fn rig(table_name: &str) -> Option<Rig> {
         proxy,
         through,
         direct,
+        tag: table_name.to_owned(),
     })
 }
 
@@ -599,7 +609,7 @@ async fn restart_between_prepare_and_execute_read() {
     .expect("the retry hung")
     .unwrap();
     assert_eq!(again.0, 10, "wrong data after the restart");
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kf2_prep_r")
         .run()
         .on(&r.direct)
@@ -698,7 +708,7 @@ async fn restart_between_prepare_and_execute_write() {
         .unwrap();
     assert_eq!(n, 1);
     assert_eq!(ids(&r.direct, "kf2_prep_w").await, vec![1, 2]);
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kf2_prep_w")
         .run()
         .on(&r.direct)
@@ -746,7 +756,7 @@ async fn restart_after_prepare_cached_statement_recovers() {
         .await
         .unwrap();
     assert_eq!(third.0, 10);
-    recovered(&r.through, &r.direct).await;
+    recovered(&r.through, &r.direct, &r.tag).await;
     raw::execute("DROP TABLE kf2_prep_c")
         .run()
         .on(&r.direct)

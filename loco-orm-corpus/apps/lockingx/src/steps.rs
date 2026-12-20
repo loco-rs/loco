@@ -94,7 +94,10 @@ async fn l03(db: &Db) -> Value {
                 .all()
                 .on(tx)
                 .await?;
-            let held = db
+            // A separate pool connection, like AR's `Thread` + `with_connection`: `db.transaction`
+            // inside the open transaction would join it and hold the lock itself.
+            let other = db.acquire().await?;
+            let held = other
                 .transaction(async |inner| {
                     Item::query()
                         .filter(Item::id.eq(iid(1)))

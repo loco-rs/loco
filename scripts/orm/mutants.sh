@@ -12,9 +12,9 @@
 #   MUTANTS_TIMEOUT  secs  per-mutant test timeout (default 120); a mutant that times out is counted as missed
 #                          (cargo-mutants does not count a hang as caught, and neither does the score).
 #   MUTANTS_JOBS     n     mutants tested in parallel (default 1; each copy's build tree peaks near 20 GB).
-#   MUTANTS_TESTS    names integration-test binaries run with --lib (default: suite_a..suite_f, which hold exactly
+#   MUTANTS_TESTS    names integration-test binaries run with --lib (default: suite_a..suite_f and suite_k, which hold exactly
 #                          the render/write-heavy groups qgen_sr, st_w4, a1_au, m2_q5, d1838_dy, correlated_d176,
-#                          xc_xe, x1_xb and enc_rows_*).
+#                          xc_xe, x1_xb and enc_rows_*; suite_k adds the write-path fault and driver tests).
 #
 # `caught` is the number of viable mutants the tests failed on; `total` is caught + missed + timed out. Unviable mutants
 # (they do not compile) are in neither. KPI 5 reads {caught, total} from summary.json (verify.sh copies mutants.json).
@@ -30,7 +30,7 @@ JOBS="${MUTANTS_JOBS:-1}"
 mkdir -p "$D"
 OUT="$D/mutants.out"
 TESTS=""
-for t in ${MUTANTS_TESTS:-suite_a suite_b suite_c suite_d suite_e suite_f}; do
+for t in ${MUTANTS_TESTS:-suite_a suite_b suite_c suite_d suite_e suite_f suite_k}; do
   TESTS="$TESTS --test $t"
 done
 

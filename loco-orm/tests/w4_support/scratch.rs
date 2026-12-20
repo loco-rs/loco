@@ -166,3 +166,7 @@ impl Drop for SerialGuard {
         let _ = self.0.unlock();
     }
 }
+
+/// Extensions are database-wide: every test that creates or drops one holds this, so one test's
+/// `DROP EXTENSION ... CASCADE` never runs under another's use of the same extension.
+pub static PG_EXTENSIONS: Serial = Serial::new("pg_extensions");

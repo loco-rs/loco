@@ -87,6 +87,7 @@ D="$FINAL.running"
 [ -e "$FINAL" ] && { echo "verify.sh: $FINAL exists; verify runs are never overwritten" >&2; exit 2; }
 [ -e "$D" ] && { echo "verify.sh: $D exists (another run, or a crashed one: remove it)" >&2; exit 2; }
 mkdir -p "$D"
+git -C "$L" rev-parse HEAD >"$D/HEAD"
 # P1 (process review): a run that reaches V3 gets its own PostgreSQL database, created here and
 # dropped on exit, so nothing a test leaves behind (tables, extensions, schemas, types, sequence
 # state) can reach a later run, as precheck.sh does with orm_precheck (D391). The run's

@@ -139,12 +139,17 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     assert_eq!(
         sent.last().unwrap(),
         &format!(
-            r#"UPDATE "ctm_post_tags" SET "tag_shop" = {}, "tag_code" = {} WHERE "ctm_post_tags"."id" = {}"#,
+            r#"UPDATE "ctm_post_tags" SET "tag_shop" = {}, "tag_code" = {} WHERE "ctm_post_tags"."blog_id" = {} AND "ctm_post_tags"."post_id" = {} AND ("ctm_post_tags"."tag_shop" = {} AND "ctm_post_tags"."tag_code" = {})"#,
             ph(1),
             ph(2),
-            ph(3)
+            ph(3),
+            ph(4),
+            ph(5),
+            ph(6)
         )
     );
+    // Rails' `delete_records(.., :nullify)` is one `update_all` by key: no read of the join rows.
+    assert!(!sent.iter().any(|s| s.starts_with("SELECT")), "{sent:?}");
     assert_eq!(
         links(db).await?,
         [
@@ -153,8 +158,9 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
             (other.id, Some(5), Some(10))
         ]
     );
-    // `clear` unlinks the rest of this post's tags the same way.
-    assert_eq!(post.assoc(Post::tags).clear().on(db).await?, 2);
+    // `clear` unlinks the rest of this post's tags the same way: Rails loads the collection (tag
+    // `b`; the row nullified above links no tag) and writes the join rows of those targets.
+    assert_eq!(post.assoc(Post::tags).clear().on(db).await?, 1);
     assert_eq!(
         links(db).await?,
         [

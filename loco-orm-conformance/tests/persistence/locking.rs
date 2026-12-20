@@ -359,8 +359,10 @@ async fn locking__test_touch_stale_object_with_lock_without_default() {
     // L345 (`saved_changes?`) is dirty tracking; not ported.
 }
 
-/// `assert_queries_count(3)` counts `BEGIN` and `COMMIT` around one statement; a write
-/// without hooks is one statement here, so only the values are checked.
+/// `assert_queries_count(3)` counts the `SAVEPOINT` and `RELEASE` around one statement (the
+/// test runs in a transaction); a write without hooks is that one statement here (`WRAP`, D170).
+const WRAP: usize = 2;
+
 #[tokio::test]
 async fn locking__test_lock_without_default_queries_count() {
     use loco_orm_conformance::ar::LockedWithoutDefault;
@@ -374,23 +376,32 @@ async fn locking__test_lock_without_default_queries_count() {
         .unwrap();
     check("L406", &t1.title);
     check("L407", &t1.lock_version.unwrap_or(0));
-    let t1 = t1
-        .change()
-        .set(LockedWithoutDefault::title, "title2")
-        .update()
+    let (t1, sql) = capture(
+        t1.change()
+            .set(LockedWithoutDefault::title, "title2")
+            .update()
+            .on(&tx),
+    )
+    .await;
+    check("L409", &(sql.statements.len() + WRAP));
+    let t1 = LockedWithoutDefault::find(t1.unwrap().id)
         .on(&tx)
         .await
         .unwrap();
-    let t1 = LockedWithoutDefault::find(t1.id).on(&tx).await.unwrap();
     check("L412", &t1.title);
     check("L413", &t1.lock_version.unwrap_or(0));
-    let t2 = LockedWithoutDefault::new()
-        .set(LockedWithoutDefault::title, "title1")
-        .create()
+    let (t2, sql) = capture(
+        LockedWithoutDefault::new()
+            .set(LockedWithoutDefault::title, "title1")
+            .create()
+            .on(&tx),
+    )
+    .await;
+    check("L417", &(sql.statements.len() + WRAP));
+    let t2 = LockedWithoutDefault::find(t2.unwrap().id)
         .on(&tx)
         .await
         .unwrap();
-    let t2 = LockedWithoutDefault::find(t2.id).on(&tx).await.unwrap();
     check("L420", &t2.title);
     check("L421", &t2.lock_version.unwrap_or(0));
 }
@@ -408,23 +419,32 @@ async fn locking__test_lock_with_custom_column_without_default_queries_count() {
         .unwrap();
     check("L463", &t1.title);
     check("L464", &t1.custom_lock_version.unwrap_or(0));
-    let t1 = t1
-        .change()
-        .set(LockedWithCustomColumn::title, "title2")
-        .update()
+    let (t1, sql) = capture(
+        t1.change()
+            .set(LockedWithCustomColumn::title, "title2")
+            .update()
+            .on(&tx),
+    )
+    .await;
+    check("L466", &(sql.statements.len() + WRAP));
+    let t1 = LockedWithCustomColumn::find(t1.unwrap().id)
         .on(&tx)
         .await
         .unwrap();
-    let t1 = LockedWithCustomColumn::find(t1.id).on(&tx).await.unwrap();
     check("L469", &t1.title);
     check("L470", &t1.custom_lock_version.unwrap_or(0));
-    let t2 = LockedWithCustomColumn::new()
-        .set(LockedWithCustomColumn::title, "title1")
-        .create()
+    let (t2, sql) = capture(
+        LockedWithCustomColumn::new()
+            .set(LockedWithCustomColumn::title, "title1")
+            .create()
+            .on(&tx),
+    )
+    .await;
+    check("L474", &(sql.statements.len() + WRAP));
+    let t2 = LockedWithCustomColumn::find(t2.unwrap().id)
         .on(&tx)
         .await
         .unwrap();
-    let t2 = LockedWithCustomColumn::find(t2.id).on(&tx).await.unwrap();
     check("L477", &t2.title);
     check("L478", &t2.custom_lock_version.unwrap_or(0));
 }
