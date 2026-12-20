@@ -41,6 +41,10 @@ async fn with_table() -> Mig {
     m
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn iso(v: &Option<PgInterval>) -> Value {
     v.map_or(Value::Null, |i| json!(i.iso8601()))
 }

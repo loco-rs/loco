@@ -194,6 +194,10 @@ async fn stored(tx: &Transaction<'_>, id: i64) -> String {
 }
 
 /// A read that fails to decrypt: `Errors::Decryption` (a column that does not decode).
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every caller passes a temporary it no longer needs"
+)]
 fn decryption<T>(key: &str, r: Result<T, loco_orm::error::Error>) {
     let got = matches!(r, Err(loco_orm::error::Error::Decode { .. })).then_some("decryption");
     check_raised(key, "ActiveRecord::Encryption::Errors::Decryption", got);

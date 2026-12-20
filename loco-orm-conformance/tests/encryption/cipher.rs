@@ -92,6 +92,10 @@ async fn encryption__cipher__test_decrypt_can_work_with_multiple_keys() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::tuple_array_conversions,
+    reason = "`a` and `b` are the two thread results, named separately above"
+)]
 async fn encryption__cipher__test_decrypt_will_raise_an_activerecord_encryption_errors_decryption_error_when_none_of_the_keys_works(
 ) {
     let _cx = Cx::new(&[]).await;

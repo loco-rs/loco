@@ -30,6 +30,10 @@ fn first(pk: Vec<String>) -> Option<String> {
     pk.into_iter().next()
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn sequence(pk: &Option<PkSequence>) -> Option<String> {
     pk.as_ref().map(|p| format!("{}.{}", p.schema, p.name))
 }

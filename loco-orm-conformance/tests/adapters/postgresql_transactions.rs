@@ -22,6 +22,10 @@ pub struct Sample {
     pub value: i32,
 }
 
+#[allow(
+    clippy::future_not_send,
+    reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`"
+)]
 async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
     tokio::task::LocalSet::new().run_until(f).await
 }
@@ -127,6 +131,11 @@ async fn write_skew(db: Db, before: Arc<Barrier>, after: Arc<Barrier>, nested: b
     .await
 }
 
+#[allow(
+    clippy::future_not_send,
+    clippy::tuple_array_conversions,
+    reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`; `a` and `b` are the two thread results, named separately above"
+)]
 async fn serialization(db: &Db, nested: bool) -> Result<()> {
     let before = Arc::new(Barrier::new(2));
     let after = Arc::new(Barrier::new(2));
@@ -191,6 +200,11 @@ async fn two_rows(db: &Db) {
     run(db, "INSERT INTO samples (id, value) VALUES (1, 1), (2, 2)").await;
 }
 
+#[allow(
+    clippy::future_not_send,
+    clippy::tuple_array_conversions,
+    reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`; `a` and `b` are the two thread results, named separately above"
+)]
 async fn deadlock(db: &Db, nested: bool) -> Result<()> {
     two_rows(db).await;
     let barrier = Arc::new(Barrier::new(2));
@@ -374,6 +388,10 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
 
 /// A second session holds the row (`Sample.lock.find`); this one runs `setup_sql` and waits
 /// for it. `cancel` also has a third session `pg_cancel_backend` the waiting one.
+#[allow(
+    clippy::future_not_send,
+    reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`"
+)]
 async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Result<()> {
     run(db, "INSERT INTO samples (id, value) VALUES (1, 1)").await;
     let held = Arc::new(Barrier::new(2));

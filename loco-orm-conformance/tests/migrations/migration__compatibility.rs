@@ -875,7 +875,7 @@ async fn dump_of(m: &Mig, table: &str) -> String {
 
 /// `assert_legacy_primary_key` (`compatibility_test.rb:1320`): the key is the `id` column, an
 /// integer, not a bigint; PostgreSQL's dump spells it `serial`.
-async fn assert_legacy_primary_key(m: &mut Mig) {
+async fn assert_legacy_primary_key(m: &Mig) {
     let table = m
         .db()
         .schema()
@@ -925,7 +925,7 @@ async fn migration__compatibility__test_legacy_primary_key_should_be_auto_increm
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    assert_legacy_primary_key(&mut m).await;
+    assert_legacy_primary_key(&m).await;
     let ty = declared_type(&mut m, "legacy_primary_keys", "legacy_ref_id")
         .await
         .unwrap_or_default()
@@ -997,7 +997,7 @@ async fn migration__compatibility__test_legacy_primary_key_in_create_table_shoul
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    assert_legacy_primary_key(&mut m).await;
+    assert_legacy_primary_key(&m).await;
 }
 
 #[tokio::test]
@@ -1086,7 +1086,7 @@ async fn migration__compatibility__test_legacy_primary_key_in_change_table_shoul
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    assert_legacy_primary_key(&mut m).await;
+    assert_legacy_primary_key(&m).await;
 }
 
 #[tokio::test]
@@ -1112,7 +1112,7 @@ async fn migration__compatibility__test_add_column_with_legacy_primary_key_shoul
     })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
-    assert_legacy_primary_key(&mut m).await;
+    assert_legacy_primary_key(&m).await;
 }
 
 // ---- `Migration[6.0]` and `Migration[7.0]` (D3104) ---------------------------------------------

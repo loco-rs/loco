@@ -458,6 +458,10 @@ async fn geometric_row(
     PgGeometric::find(g.id).on(db).await.unwrap()
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn shown<T: std::fmt::Display>(value: &Option<T>) -> Option<String> {
     value.as_ref().map(ToString::to_string)
 }

@@ -55,6 +55,10 @@ impl RubyClass for NaiveDateTime {
 }
 
 /// `assert_kind_of K, value`: the class, or `nil` for a NULL.
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn kind_of<T: RubyClass>(value: &Option<T>) -> Value {
     match value {
         Some(_) => json!({ "__class": T::CLASS }),

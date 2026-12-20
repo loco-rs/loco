@@ -65,7 +65,8 @@ fn len(db: &Db) -> usize {
 
 #[allow(
     clippy::cast_precision_loss,
-    reason = "test durations are far below 2^53"
+    clippy::unnecessary_wraps,
+    reason = "test durations are far below 2^53; the Option return matches the call site"
 )]
 const fn secs(n: u64) -> Option<f64> {
     Some(n as f64)

@@ -282,6 +282,10 @@ async fn fixtures__test_serialized_fixtures() {
 // ---- HasManyThroughFixture ----------------------------------------------------------------
 
 /// `FixtureSet.new(nil, "parrots", parrot, parrots).table_rows` for the parrot model `M`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every caller passes a temporary it no longer needs"
+)]
 fn parrot_table_rows<M: Model>(fx: Fixtures) -> Vec<(&'static str, Vec<FixtureRow>)> {
     fx.table_rows::<M>(chrono::Utc::now()).unwrap()
 }

@@ -48,6 +48,10 @@ fn record_statements(m: &Mig) -> Arc<Mutex<Vec<String>>> {
 }
 
 /// `assert_queries_match(pattern)`: Rails records `nil` when a statement matches.
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 fn matched(seen: &Mutex<Vec<String>>, pattern: &str) -> Option<String> {
     let seen = seen
         .lock()

@@ -73,6 +73,10 @@ async fn tasks__database_tasks__test_db_dir_ignored_if_included_in_schema_dump()
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[allow(
+    clippy::literal_string_with_formatting_args,
+    reason = "`{dir}` is a literal placeholder replaced by hand, not a format string"
+)]
 async fn dump_all_count(first: &str, second: &str, dir_name: &str) -> (Cx, usize) {
     let cx = Cx::new(&[]).await;
     let dir = tmp(dir_name);
@@ -469,6 +473,10 @@ fn rails_name(path: &str) -> String {
         .map_or_else(|| path.to_owned(), |p| format!("{p}.rb"))
 }
 
+#[allow(
+    clippy::single_option_map,
+    reason = "kept as a named helper so the call sites read like the Rails ones"
+)]
 fn path_text(p: Option<std::path::PathBuf>) -> Option<String> {
     p.map(|p| p.display().to_string())
 }

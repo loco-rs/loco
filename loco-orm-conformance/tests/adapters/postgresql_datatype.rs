@@ -34,6 +34,10 @@ async fn with_row() -> Mig {
     m
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn duration(i: &Option<PgInterval>) -> Value {
     json!({"__duration": i.map(loco_orm::pg::PgInterval::iso8601)})
 }

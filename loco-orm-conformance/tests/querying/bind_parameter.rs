@@ -39,6 +39,10 @@ fn listen(cx: &Cx) -> Seen {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 async fn bind_parameter__test_binds_are_logged() {
     // `exec_query("select * from topics where id = ?", "SQL", [QueryAttribute("id", 1)])`, then
     // `assert_equal binds, message[:binds]`: the oracle keeps each bind as `[name, value]`; the

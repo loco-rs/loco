@@ -533,6 +533,10 @@ async fn adapters__postgresql__hstore__test_schema_dump_with_shorthand() {
 // ---- store accessors over the settings column --------------------------------------------------------------
 
 /// `store_accessor :settings, :language, :timezone`: a key read from the document, by name.
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn key(settings: &Option<Hstore>, name: &str) -> Option<String> {
     settings
         .as_ref()

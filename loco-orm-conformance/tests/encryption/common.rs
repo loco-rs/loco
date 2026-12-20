@@ -32,6 +32,10 @@ pub const fn label_of(kind: ErrorKind) -> &'static str {
 
 /// `assert_raises(class)` at `key`: the port's call returned an `Err` the class maps to.
 #[track_caller]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every caller passes a temporary it no longer needs"
+)]
 pub fn raises<T: std::fmt::Debug>(key: &str, class: &str, result: Result<T, EncryptionError>) {
     let got = result.as_ref().err().map(|e| label_of(e.kind()));
     loco_orm_conformance::prelude::check_raised(key, class, got);

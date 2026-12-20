@@ -16,6 +16,10 @@ fn guid(input: impl Into<AttributeInput>) -> Option<Guid> {
     Guid::cast(input).unwrap()
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn text_of(g: &Option<Guid>) -> Option<String> {
     g.as_ref().map(|g| g.0.to_string())
 }

@@ -31,6 +31,10 @@ const fn at(y: i32, m: u32, d: u32) -> Timestamp {
         .and_utc()
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 const fn float_of(v: &Option<Infinitable<Timestamp>>) -> f64 {
     match v {
         Some(Infinitable::Infinity) => f64::INFINITY,
@@ -39,6 +43,10 @@ const fn float_of(v: &Option<Infinitable<Timestamp>>) -> f64 {
     }
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 const fn text_of(v: &Option<Infinitable<Timestamp>>) -> Option<Timestamp> {
     match v {
         Some(Infinitable::Finite(t)) => Some(*t),

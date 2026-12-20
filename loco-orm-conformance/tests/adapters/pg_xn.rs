@@ -21,6 +21,10 @@ async fn xml_setup(cx: &Cx) {
         .unwrap();
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn text(v: &Option<Xml>) -> Option<String> {
     v.as_ref().map(|x| x.as_str().to_owned())
 }

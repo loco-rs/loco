@@ -23,10 +23,18 @@ impl Ser for Pool {
     }
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn pool(found: &Option<EnvConfig>) -> Option<Pool> {
     found.as_ref().map(|_| Pool)
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn database(found: &Option<EnvConfig>) -> Option<String> {
     found.as_ref().and_then(|c| c.database().map(str::to_owned))
 }

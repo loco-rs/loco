@@ -13,6 +13,10 @@ pub struct PgDateTopic {
     pub last_read: Option<Infinitable<Date>>,
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "called with `&row.column` at every call site"
+)]
 fn inf(v: &Infinitable<Date>) -> Value {
     match v {
         Infinitable::Infinity => json!({"__float": "Infinity"}),
