@@ -1,0 +1,11 @@
+{
+ "repeat_identical": true,
+ "tiers": {
+  "V0": "pass",
+  "V1": "pass",
+  "V2": "fail",
+  "V3": "pass",
+  "V4": "pass",
+  "V5": "fail"
+ }
+}

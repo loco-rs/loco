@@ -1,0 +1,20 @@
+   Compiling futures-util v0.3.34
+   Compiling chrono v0.4.46
+   Compiling chrono-tz v0.10.4
+   Compiling futures-executor v0.3.34
+   Compiling sqlx-core v0.9.1
+   Compiling futures v0.3.34
+   Compiling sqlx-postgres v0.9.1
+   Compiling sqlx-sqlite v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 51.45s
+     Running tests/suite_l/main.rs (target/debug/deps/suite_l-1adee12a2d5e3c54)
+
+running 1 test
+test kpi12_apps::every_corpus_app has been running for over 60 seconds
+test kpi12_apps::every_corpus_app ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 132 filtered out; finished in 564.64s
+

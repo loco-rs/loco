@@ -1,0 +1,370 @@
+ Downloading crates ...
+  Downloaded arrow-data v60.2.0
+  Downloaded darling_macro v0.20.11
+  Downloaded sea-orm-arrow v2.0.0-rc.5
+  Downloaded diesel_table_macro_syntax v0.4.0
+  Downloaded aliasable v0.1.3
+  Downloaded memoffset v0.9.1
+  Downloaded ouroboros v0.18.5
+  Downloaded atoi v3.1.1
+  Downloaded sea-bae v0.2.2
+  Downloaded strum v0.28.0
+  Downloaded ahash v0.8.17
+  Downloaded mac_address v1.2.2
+  Downloaded arrow-cmp v60.2.0
+  Downloaded pluralizer v0.5.0
+  Downloaded diesel_attribute_parser v0.1.0
+  Downloaded proc-macro2-diagnostics v0.10.1
+  Downloaded downcast-rs v2.0.2
+  Downloaded dsl_auto_type v0.3.0
+  Downloaded lexical-parse-integer v1.0.6
+  Downloaded ordered-float v4.6.0
+  Downloaded pgvector v0.4.2
+  Downloaded sqlstate v0.2.0
+  Downloaded darling v0.20.11
+  Downloaded heck v0.4.1
+  Downloaded ouroboros_macro v0.18.5
+  Downloaded sea-schema-derive v0.3.0
+  Downloaded derive-where v1.7.0
+  Downloaded lexical-write-integer v1.0.6
+  Downloaded sea-query-sqlx v0.9.1
+  Downloaded arrow-ord v60.2.0
+  Downloaded arrow-arith v60.2.0
+  Downloaded darling_core v0.20.11
+  Downloaded arrow-row v60.2.0
+  Downloaded half v2.7.1
+  Downloaded arrow-schema v60.2.0
+  Downloaded arrow-string v60.2.0
+  Downloaded lexical-util v1.0.7
+  Downloaded lexical-write-float v1.0.6
+  Downloaded sea-orm-macros v2.0.4
+  Downloaded sea-query-derive v1.0.0
+  Downloaded arrow v60.2.0
+  Downloaded arrow-cast v60.2.0
+  Downloaded arrow-buffer v60.2.0
+  Downloaded diesel_derives v2.4.1
+  Downloaded arrow-select v60.2.0
+  Downloaded zerocopy-derive v0.8.66
+  Downloaded lexical-parse-float v1.0.6
+  Downloaded sea-query v1.0.2
+  Downloaded arrow-array v60.2.0
+  Downloaded nix v0.32.0
+  Downloaded diesel v2.4.1
+  Downloaded lexical-core v1.0.6
+  Downloaded sea-schema v0.18.1
+  Downloaded sea-orm v2.0.4
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling syn v3.0.10
+   Compiling libc v0.2.191
+   Compiling synstructure v0.14.0
+   Compiling serde_core v1.0.230
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling cfg-if v1.0.5
+   Compiling autocfg v1.5.2
+   Compiling zerovec-derive v0.11.7
+   Compiling serde_derive v1.0.230
+   Compiling displaydoc v0.2.7
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cc v1.15.0
+   Compiling num-traits v0.2.19
+   Compiling typenum v1.20.1
+   Compiling serde v1.0.230
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling cpufeatures v0.3.2
+   Compiling ring v0.17.14
+   Compiling zerofrom v0.1.8
+   Compiling stable_deref_trait v1.2.1
+   Compiling yoke v0.8.4
+   Compiling syn v2.0.119
+   Compiling getrandom v0.2.17
+   Compiling parking_lot_core v0.9.12
+   Compiling zerovec v0.11.9
+   Compiling hybrid-array v0.4.16
+   Compiling version_check v0.9.5
+   Compiling memchr v2.8.4
+   Compiling zmij v1.0.23
+   Compiling getrandom v0.4.4
+   Compiling crossbeam-utils v0.8.23
+   Compiling thiserror v2.0.21
+   Compiling libm v0.2.16
+   Compiling crypto-common v0.2.2
+   Compiling tinystr v0.8.5
+   Compiling smallvec v1.16.7
+   Compiling bigdecimal v0.4.11
+   Compiling thiserror-impl v2.0.21
+   Compiling utf_types v1.0.0
+   Compiling pkg-config v0.3.34
+   Compiling vcpkg v0.2.15
+   Compiling rustls v0.23.49
+   Compiling num-conv v0.2.2
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling time-core v0.1.9
+   Compiling time-macros v0.2.32
+   Compiling icu_locale_core v2.4.0
+   Compiling utf8_iter v1.1.0
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling pin-project-lite v0.2.19
+   Compiling futures-core v0.3.34
+   Compiling cmov v0.5.4
+   Compiling ctutils v0.4.9
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling block-buffer v0.12.3
+   Compiling either v1.19.0
+   Compiling tracing-attributes v0.1.32
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling digest v0.11.3
+   Compiling equivalent v1.0.3
+   Compiling const-oid v0.10.3
+   Compiling futures-sink v0.3.34
+   Compiling zeroize v1.9.2
+   Compiling rand_core v0.10.1
+   Compiling subtle v2.6.1
+   Compiling rustls-pki-types v1.16.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling generic-array v0.14.7
+   Compiling ident_case v1.0.1
+   Compiling once_cell v1.21.4
+   Compiling untrusted v0.9.0
+   Compiling idna_adapter v1.2.2
+   Compiling num-integer v0.1.47
+   Compiling mio v1.2.6
+   Compiling socket2 v0.6.7
+   Compiling futures-task v0.3.34
+   Compiling foldhash v0.2.0
+   Compiling slab v0.4.12
+   Compiling allocator-api2 v0.2.22
+   Compiling futures-io v0.3.34
+   Compiling hashbrown v0.17.2
+   Compiling percent-encoding v2.3.2
+   Compiling bytes v1.12.2
+   Compiling serde_json v1.0.157
+   Compiling rust_decimal v1.43.0
+   Compiling tokio v1.54.2
+   Compiling form_urlencoded v1.2.3
+   Compiling indexmap v2.15.0
+   Compiling futures-util v0.3.34
+   Compiling hashbrown v0.16.1
+   Compiling num-bigint v0.4.8
+   Compiling idna v1.1.0
+   Compiling parking_lot v0.12.5
+   Compiling rustls-webpki v0.103.17
+   Compiling itoa v1.0.19
+   Compiling heck v0.5.0
+   Compiling parking v2.2.1
+   Compiling log v0.4.35
+   Compiling iana-time-zone v0.1.65
+   Compiling deranged v0.5.9
+   Compiling crc-catalog v2.5.0
+   Compiling powerfmt v0.2.1
+   Compiling arrayvec v0.7.9
+   Compiling tracing-core v0.1.37
+   Compiling chrono v0.4.46
+   Compiling tracing v0.1.45
+   Compiling time v0.3.55
+   Compiling crc v3.4.0
+   Compiling event-listener v5.4.2
+   Compiling futures-intrusive v0.5.0
+   Compiling url v2.5.9
+   Compiling crossbeam-queue v0.3.14
+   Compiling hashlink v0.11.1
+   Compiling tokio-stream v0.1.19
+   Compiling sha2 v0.11.3
+   Compiling webpki-roots v1.0.12
+   Compiling libsqlite3-sys v0.40.0
+   Compiling rand_core v0.6.4
+   Compiling tokio-macros v2.7.2
+   Compiling tinyvec v1.13.3
+   Compiling base64 v0.22.1
+   Compiling uuid v1.29.3
+   Compiling sha1_smol v1.0.1
+   Compiling sqlx-core v0.9.1
+   Compiling unicode-normalization v0.1.26
+   Compiling crypto-common v0.1.7
+   Compiling chacha20 v0.10.2
+   Compiling futures-channel v0.3.34
+   Compiling hmac v0.13.0
+   Compiling spin v0.9.9
+   Compiling atoi v2.0.0
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling stringprep v0.1.5
+   Compiling flume v0.12.0
+   Compiling hkdf v0.13.0
+   Compiling rand v0.10.5
+   Compiling futures-executor v0.3.34
+   Compiling md-5 v0.11.0
+   Compiling aho-corasick v1.1.5
+   Compiling whoami v2.1.3
+   Compiling regex-syntax v0.8.12
+   Compiling bitflags v2.13.2
+   Compiling byteorder v1.5.1
+   Compiling dotenvy v0.15.7
+   Compiling heck v0.4.1
+   Compiling hex v0.4.3
+   Compiling sqlx-postgres v0.9.1
+   Compiling regex-automata v0.4.19
+   Compiling sqlx-sqlite v0.9.1
+   Compiling fnv v1.0.7
+   Compiling darling_core v0.20.11
+   Compiling sqlx-macros-core v0.9.1
+   Compiling regex v1.13.2
+   Compiling strsim v0.11.1
+   Compiling darling_core v0.24.1
+   Compiling sqlx-macros v0.9.1
+   Compiling darling_macro v0.20.11
+   Compiling inout v0.1.4
+   Compiling proc-macro2-diagnostics v0.10.1
+   Compiling cpufeatures v0.2.17
+   Compiling cipher v0.4.4
+   Compiling darling v0.20.11
+   Compiling sqlx v0.9.1
+   Compiling darling_macro v0.24.1
+   Compiling universal-hash v0.5.1
+   Compiling inout v0.2.6
+   Compiling crc32fast v1.5.6
+   Compiling yansi v1.0.1
+   Compiling opaque-debug v0.3.1
+   Compiling siphasher v1.0.5
+   Compiling phf_shared v0.12.1
+   Compiling polyval v0.6.2
+   Compiling cipher v0.5.2
+   Compiling darling v0.24.1
+   Compiling sea-query-derive v1.0.0
+   Compiling ordered-float v4.6.0
+   Compiling chrono-tz v0.10.4
+   Compiling adler2 v2.0.1
+   Compiling diesel_derives v2.4.1
+   Compiling simd-adler32 v0.3.10
+   Compiling unicode-xid v0.2.6
+   Compiling derive_more-impl v2.1.1
+   Compiling miniz_oxide v0.9.1
+   Compiling sea-query v1.0.2
+   Compiling dsl_auto_type v0.3.0
+   Compiling blowfish v0.10.0
+   Compiling ouroboros_macro v0.18.5
+   Compiling ghash v0.5.1
+   Compiling phf v0.12.1
+   Compiling aes v0.8.4
+   Compiling ctr v0.9.2
+   Compiling pluralizer v0.5.0
+   Compiling loco-inflector v0.1.0 (/home/user/loco/loco-inflector)
+   Compiling sea-bae v0.2.2
+   Compiling aead v0.5.2
+   Compiling itertools v0.14.0
+   Compiling async-stream-impl v0.3.6
+   Compiling diesel_table_macro_syntax v0.4.0
+   Compiling diesel_attribute_parser v0.1.0
+   Compiling static_assertions v1.1.0
+   Compiling unsafe-libyaml v0.2.11
+   Compiling aliasable v0.1.3
+   Compiling diesel v2.4.1
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+   Compiling base64 v0.23.1
+   Compiling ryu v1.0.23
+   Compiling serde_yaml_ng v0.10.0
+   Compiling bcrypt v0.19.3
+   Compiling ouroboros v0.18.5
+   Compiling async-stream v0.3.6
+   Compiling sea-orm-macros v2.0.4
+   Compiling aes-gcm v0.10.3
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+   Compiling flate2 v1.1.11
+   Compiling sea-query-sqlx v0.9.1
+   Compiling derive_more v2.1.1
+   Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+   Compiling sha1 v0.11.0
+   Compiling async-trait v0.1.92
+   Compiling derive-where v1.7.0
+   Compiling sqlstate v0.2.0
+   Compiling strum v0.28.0
+   Compiling downcast-rs v2.0.2
+   Compiling sea-orm v2.0.4
+   Compiling loco-orm-bench v0.1.0 (/home/user/loco/loco-orm-bench)
+    Finished `release` profile [optimized] target(s) in 9m 22s
+running sqlite (loco-orm, sqlx, sea-orm, diesel)
+  sqlite b1 find by pk x10,000
+  sqlite b2 list 100 ordered x1,000
+  sqlite b3 insert one x5,000
+  sqlite b4 update one column x5,000
+  sqlite b5 eager 100 users+posts x200
+  diesel/postgres: skipped: built without the `diesel-postgres` feature (needs libpq)
+running postgres (loco-orm, sqlx, sea-orm)
+  postgres b1 find by pk x10,000
+  postgres b2 list 100 ordered x1,000
+  postgres b3 insert one x5,000
+  postgres b4 update one column x5,000
+  postgres b5 eager 100 users+posts x200
+
+sqlite (median of 10 runs, microseconds per op; ratio = contender / sqlx)
+
+operation                                   loco-orm                sqlx             sea-orm              diesel
+----------------------------------------------------------------------------------------------------------------
+b1 find by pk x10,000                    1.6 (0.04x)                37.5        87.2 (2.32x)         1.6 (0.04x)
+b2 list 100 ordered x1,000              25.0 (0.07x)               365.1       363.9 (1.00x)        29.8 (0.08x)
+b3 insert one x5,000                    13.6 (0.18x)                77.8        77.7 (1.00x)        12.4 (0.16x)
+b4 update one column x5,000              7.9 (0.17x)                47.4        78.7 (1.66x)        12.1 (0.25x)
+b5 eager 100 users+posts x200         1723.7 (0.41x)              4252.2      4435.8 (1.04x)      1720.7 (0.40x)
+
+postgres (median of 10 runs, microseconds per op; ratio = contender / sqlx)
+
+operation                                   loco-orm                sqlx             sea-orm
+--------------------------------------------------------------------------------------------
+b1 find by pk x10,000                   54.5 (0.86x)                63.1        69.5 (1.10x)
+b2 list 100 ordered x1,000             129.3 (0.92x)               140.4       154.6 (1.10x)
+b3 insert one x5,000                   125.7 (0.83x)               150.9       161.5 (1.07x)
+b4 update one column x5,000            115.8 (0.81x)               143.3       140.2 (0.98x)
+b5 eager 100 users+posts x200         8887.9 (0.98x)              9100.7      9460.2 (1.04x)
+
+skipped diesel/postgres: skipped: built without the `diesel-postgres` feature (needs libpq)
+  sqlite find by pk x8 tasks
+  sqlite find by pk x32 tasks
+  sqlite find by pk x128 tasks
+  sqlite list 100 ordered x8 tasks
+  sqlite list 100 ordered x32 tasks
+  sqlite list 100 ordered x128 tasks
+  sqlite insert one x8 tasks
+  sqlite insert one x32 tasks
+  sqlite insert one x128 tasks
+  sqlite update one column x8 tasks
+  sqlite update one column x32 tasks
+  sqlite update one column x128 tasks
+  sqlite bulk insert 1000 rows
+  postgres find by pk x8 tasks
+  postgres find by pk x32 tasks
+  postgres find by pk x128 tasks
+  postgres list 100 ordered x8 tasks
+  postgres list 100 ordered x32 tasks
+  postgres list 100 ordered x128 tasks
+  postgres insert one x8 tasks
+  postgres insert one x32 tasks
+  postgres insert one x128 tasks
+  postgres update one column x8 tasks
+  postgres update one column x32 tasks
+  postgres update one column x128 tasks
+  postgres bulk insert 1000 rows
+{
+ "sqlite": {
+  "b1_find_by_pk": 0.044,
+  "b2_list_100": 0.068,
+  "b3_insert": 0.175,
+  "b4_update_one_column": 0.167,
+  "b5_eager_100x10": 0.405
+ },
+ "postgres": {
+  "b1_find_by_pk": 0.864,
+  "b2_list_100": 0.921,
+  "b3_insert": 0.833,
+  "b4_update_one_column": 0.808,
+  "b5_eager_100x10": 0.977
+ }
+} compile_time_s 3.41

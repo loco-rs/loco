@@ -1,0 +1,1 @@
+mutants.sh: cargo-mutants is not installed (cargo install cargo-mutants --locked)
