@@ -1303,7 +1303,7 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
     assert!(
         created.author_id == Some(david.id),
         "the created categorization lost its author"
-    )
+    );
 }
 
 /// `for_first_author` joins `posts`, which the through chain already reads: the scope's join is read

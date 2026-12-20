@@ -1746,7 +1746,7 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
     assert!(
         !specials.iter().any(|p| *p.id.get() == *other.id.get()),
         "`developer.special_projects` holds the other project"
-    )
+    );
 }
 
 // ---- singular/collection writers over a join table (W2, D122) ---------------------------------
@@ -2034,7 +2034,7 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
     assert!(
         projects.unwrap().iter().any(|p| p.id == sp.id),
         "`developer.sym_special_projects` lacks the created project"
-    )
+    );
 }
 
 /// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
@@ -2057,7 +2057,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     assert!(
         articles.unwrap().iter().any(|a| a.id == article.id),
         "`magazine.articles` lacks the article"
-    )
+    );
 }
 
 /// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
@@ -2080,7 +2080,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     assert!(
         tags.unwrap().iter().any(|t| t.id == tag.id),
         "`article.tags` lacks the tag"
-    )
+    );
 }
 
 /// `developers(:david).shared_computers.first`: Rails fills `computers_developers` from the

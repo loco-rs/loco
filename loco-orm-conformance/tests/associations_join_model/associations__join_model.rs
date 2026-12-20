@@ -1644,7 +1644,7 @@ mod sti {
         assert!(
             found.iter().any(|c| c.id == Id::new(categories::STI_TEST)),
             "`mary.categories` lacks the sti_test category: {found:?}"
-        )
+        );
     }
 
     #[tokio::test]
@@ -1661,7 +1661,7 @@ mod sti {
         assert!(
             authors_of.iter().any(|a| a.id == Id::new(authors::MARY)),
             "`sti_test.authors` lacks mary: {authors_of:?}"
-        )
+        );
     }
 
     /// `abstract_class` (`SubAbstractStiPost`) has no counterpart.

@@ -980,7 +980,7 @@ async fn autosave_association__test_should_not_resave_destroyed_association() {
     assert!(
         rows.unwrap().is_empty(),
         "a destroyed bird was written back by the owner's save"
-    )
+    );
 }
 
 #[tokio::test]

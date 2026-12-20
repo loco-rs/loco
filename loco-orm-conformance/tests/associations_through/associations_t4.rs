@@ -281,7 +281,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .create(t4::Developer::new().set(t4::Developer::name, "0"))
         .on(&tx)
         .await;
-    assert!(!outcome.is_ok(), "a developer named `0` was saved");
+    assert!(outcome.is_err(), "a developer named `0` was saved");
     let after = firm
         .related(t4::Company::developers)
         .count()
@@ -787,7 +787,7 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
     assert!(
         people.iter().any(|person| person.first_name == "Bob"),
         "the saved person is not in the relation"
-    )
+    );
 }
 
 #[tokio::test]
@@ -813,7 +813,7 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
     assert!(
         people.iter().any(|person| person.first_name == "Bob"),
         "the saved person is not in the relation"
-    )
+    );
 }
 
 #[tokio::test]

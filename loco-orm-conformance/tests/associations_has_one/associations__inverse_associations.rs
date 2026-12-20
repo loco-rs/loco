@@ -1139,5 +1139,5 @@ async fn check_order_of(book: &loco_orm_conformance::ar::assoc::xi::XiBook, tx: 
     assert!(
         order.status.as_deref() == Some("paid"),
         "the saved book's order is not the one built"
-    )
+    );
 }

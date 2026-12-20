@@ -53,7 +53,7 @@ async fn associations__has_many_through_associations__test_assign_array_to_new_r
         !(joins.len() != 1 || joins[0].author_id != Some(author.id)),
         "expected one join row for the author, found {} rows",
         joins.len()
-    )
+    );
 }
 
 #[tokio::test]

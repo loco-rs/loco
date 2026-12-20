@@ -1195,7 +1195,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
         assert!(
             rows.unwrap().is_empty() == (kind == StiAhCommentKind::Comment),
             "{key}: the STI join returned the wrong rows"
-        )
+        );
     }
 }
 
@@ -1229,7 +1229,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
         assert!(
             rows.unwrap().is_empty() == (kind == StiAhCommentKind::Comment),
             "{key}: the STI join returned the wrong rows"
-        )
+        );
     }
 }
 

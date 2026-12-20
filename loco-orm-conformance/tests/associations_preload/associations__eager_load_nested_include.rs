@@ -94,7 +94,7 @@ async fn associations__eager_load_nested_include__test_include_query() {
     })
     .await;
     assert!(seen, "a loaded row lacks its nested record");
-    assert!(sql.statements.is_empty(), "reading the loaded rows queried")
+    assert!(sql.statements.is_empty(), "reading the loaded rows queried");
 }
 
 #[tokio::test]
