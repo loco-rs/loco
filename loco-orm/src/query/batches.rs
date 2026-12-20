@@ -55,6 +55,10 @@ pub struct Batch<M: Keyed> {
     len: u64,
 }
 
+#[allow(
+    clippy::missing_fields_in_debug,
+    reason = "Debug shows the identifying fields only; the rest are handles or closures with no useful Debug"
+)]
 impl<M: Keyed> std::fmt::Debug for Batch<M> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Batch")
@@ -346,6 +350,10 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     /// The condition on the key at `bound`, Rails' `batch_condition`: for one column
     /// `key <op> ?`; for a composite key the chain `a > ? OR a = ? AND b >= ?`, strict on every
     /// column but the last, each column compared in its own direction.
+    #[allow(
+        clippy::unused_self,
+        reason = "method kept so it reads like its siblings and can use `self` later without a signature change"
+    )]
     fn bound_node(&self, bound: Bound, key: &C::Key, directions: &[BatchOrder]) -> Node {
         let binds = match key.to_bind() {
             crate::types::Bind::Row(items) => items,
@@ -606,6 +614,10 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     }
 
     /// `key IN (keys)` in place of the query's own conditions on the key (Rails `rewhere`).
+    #[allow(
+        clippy::unused_self,
+        reason = "method kept so it reads like its siblings and can use `self` later without a signature change"
+    )]
     fn in_relation(&self, original: &SelectAst, keys: &[C::Key]) -> Query<M> {
         let mut ast = original.clone();
         if let Some(filter) = ast.filter.take() {

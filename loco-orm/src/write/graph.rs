@@ -485,6 +485,10 @@ impl<T: Keyed + Writable + Sync> Pending<T> for Sibling<T> {
     fn __stored(&self) -> Option<&T> {
         self.0.get()
     }
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; this impl has nothing to await"
+    )]
     async fn __persist<E: Executor>(
         self,
         _inject: Vec<(&'static str, Bind)>,
@@ -1465,6 +1469,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             .map(Saved::into_record)
     }
 
+    #[allow(
+        clippy::similar_names,
+        reason = "names kept as written; a rename would touch unrelated lines"
+    )]
     async fn persist_saved<E: Executor>(
         self,
         inject: Vec<(&'static str, Bind)>,

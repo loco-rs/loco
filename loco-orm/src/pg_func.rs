@@ -1266,6 +1266,7 @@ impl<X: IntoExpr<Type = Tsvector>> TsvectorMore for X {}
 
 /// The select node for a column or expression of `logical`: a multirange is wrapped so it
 /// reads as an array of ranges (D1611).
+#[must_use]
 pub fn read_node(node: Node, logical: crate::types::LogicalType) -> Node {
     if matches!(logical, crate::types::LogicalType::Pg(k) if k.is_multirange()) {
         crate::ast::Node::Func(crate::ast::Func::MultirangeRead, vec![node])

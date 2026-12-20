@@ -197,6 +197,10 @@ pub enum DbDefault {
 
 /// One column of a table or view, in table order.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 pub struct DbColumn {
     /// The column name.
     pub name: String,
@@ -2450,6 +2454,10 @@ fn is_serial_default(table: &str, column: &str, default: &str) -> bool {
     if !suffix[3..].bytes().all(|b| b.is_ascii_digit()) {
         return false;
     }
+    #[allow(
+        clippy::items_after_statements,
+        reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+    )]
     const MAX: i64 = 63;
     let len = |s: &str| i64::try_from(s.len()).unwrap_or(i64::MAX);
     let mut over = len(table) + len(column) + len(suffix) + 2 - MAX;

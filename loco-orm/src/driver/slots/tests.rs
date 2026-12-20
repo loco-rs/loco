@@ -5,6 +5,10 @@
     clippy::panic,
     reason = "test code: a failed unwrap is the failing test"
 )]
+#![allow(
+    clippy::collection_is_never_read,
+    reason = "the collection exists to be dropped in order, which is what the test checks"
+)]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

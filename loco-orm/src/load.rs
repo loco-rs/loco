@@ -41,6 +41,10 @@ impl std::hash::Hash for BindKey {
     // One word for an integer key (the width folded into the top bits), so a lookup costs one
     // hash step; equal keys still hash alike.
     #[inline]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "deliberate `as` conversion; the value is a bit pattern or is known non-negative here"
+    )]
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         match self {
             Self::Int(width, v) => state.write_u64((*v as u64) ^ (u64::from(*width) << 62)),
@@ -655,6 +659,10 @@ pub struct Hop {
 /// join, `related`, `exists`/`any`/`missing` and `dependent` (D101).
 #[doc(hidden)]
 #[derive(Clone, Debug, Default, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 pub struct HopScope {
     /// The condition (`AND`ed into the join's `ON` or the statement's `WHERE`).
     pub filter: Option<Node>,
@@ -1373,6 +1381,10 @@ fn own_use<R: Relation>(
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
+)]
 pub(crate) fn push_forward_joins<R: Relation>(
     ast: &mut SelectAst,
     left: bool,
@@ -3040,6 +3052,10 @@ pub fn foreign_key_columns<R: Relation>(_relation: R) -> Vec<&'static str> {
 
 /// A relation as the introspection functions describe it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 pub struct RelationInfo {
     /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
     pub kind: &'static str,
@@ -4733,6 +4749,10 @@ fn distinct_by<T, K: Hash + Eq>(
 
 /// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
 /// after `stage` stages, and the keys the next stage reads.
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "guard scope kept as written; tightening it would change how long the lock is held"
+)]
 fn walk_stages<R: Relation>(
     hops: &[Hop],
     owners: &[Bind],
@@ -5251,9 +5271,9 @@ where
                     return;
                 }
                 done.store(true, Ordering::SeqCst);
-                if let Ok(mut rows) = this.hop_targets(&owners, fetched) {
+                if let Ok(rows) = this.hop_targets(&owners, fetched) {
                     let targets: Vec<R::Target> =
-                        rows.drain(..).map(|(target, _)| target).collect();
+                        rows.into_iter().map(|(target, _)| target).collect();
                     this.nested.plan(&targets, plan);
                 }
             }));
@@ -5274,6 +5294,10 @@ where
 
     /// The targets of each owner, read stage by stage from `fetched` (the pool covers the keys of
     /// the last link it holds a row for).
+    #[allow(
+        clippy::iter_with_drain,
+        reason = "the vector is reused across loop iterations; `drain(..)` keeps its buffer"
+    )]
     fn hop_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
@@ -5461,6 +5485,10 @@ where
     #[allow(
         clippy::expect_used,
         reason = "`shared` holds only owners whose `scopes` entry was `Some` above"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
     )]
     fn load_erased<E: Executor>(
         &self,
@@ -6079,6 +6107,10 @@ fn association_lift<R: Relation>(missing: bool) -> Option<crate::expr::Lift> {
     let hops = R::hops();
     let last = hops.last()?;
     let column = last.to_cols().into_iter().next()?;
+    #[allow(
+        clippy::items_after_statements,
+        reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+    )]
     fn push<R: Relation>(ast: &mut SelectAst, left: bool) -> &'static str {
         ast.joins_collection |= !<R::Card as Cardinality>::SINGLE;
         push_forward_joins::<R>(ast, left, true, None, None, None)

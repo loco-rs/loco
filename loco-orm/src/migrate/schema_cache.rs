@@ -392,6 +392,10 @@ fn rails_yaml(_text: &[u8]) -> crate::error::Result<CacheFile> {
 /// dropped and the members read as plain data. `columns_hash` and `version` are ignored (a 5.1 dump has no indexes;
 /// that table then misses the cache and is read from the database).
 #[cfg(feature = "yaml")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
+)]
 fn rails_yaml(text: &[u8]) -> crate::error::Result<CacheFile> {
     use serde_yaml::Value;
     fn plain(v: Value) -> Value {

@@ -137,6 +137,10 @@ fn check_pragma_value(name: &str, value: &str) -> Result<()> {
     bad.map_or(Ok(()), |message| Err(Error::Configuration(message)))
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
+)]
 pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let in_memory = super::is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
@@ -276,6 +280,10 @@ fn inline_limit(statement: &mut Statement) -> Option<String> {
 }
 
 /// [`inline_limit`] without changing the statement: the rewritten text and how many binds stay.
+#[allow(
+    clippy::items_after_statements,
+    reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+)]
 fn inline_limit_view(statement: &Statement) -> Option<(String, usize)> {
     const LIMIT: &str = " LIMIT ?";
     const BOTH: &str = " LIMIT ? OFFSET ?";
@@ -600,6 +608,10 @@ pub(super) fn get_bytes(row: &SRow, index: usize) -> Result<Option<Vec<u8>>> {
 /// SQLite stores. chrono's strftime parser re-reads its format string for every cell, which was
 /// ~25% of the instructions of a 100-row read. `None` means "not this shape": the caller falls
 /// back to the general parsers, so the set of accepted inputs does not change.
+#[allow(
+    clippy::inline_always,
+    reason = "decode or scope hot path; inlining is deliberate to hold the Ir/op budget"
+)]
 fn parse_naive_fast(value: &str) -> Option<NaiveDateTime> {
     const ZEROS: u64 = u64::from_le_bytes(*b"00000000");
     /// Bytes 0..8 (`YYYY-MM-`) and 8..16 (`DD HH:MM`) as eight lanes: digit lanes become
@@ -875,6 +887,10 @@ mod fast_timestamp_tests {
     use chrono::Timelike as _;
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+    )]
     fn fractional_one_to_nine_digits() {
         for n in 1..=9usize {
             let value = format!("2024-03-05 06:07:08.{}", "123456789".get(..n).unwrap());
@@ -1027,6 +1043,10 @@ pub struct DirectRow {
     at: usize,
 }
 
+#[allow(
+    clippy::inline_always,
+    reason = "decode or scope hot path; inlining is deliberate to hold the Ir/op budget"
+)]
 impl DirectRow {
     #[inline(always)]
     fn cell(&self, index: usize) -> Result<CellRef<'_>> {
@@ -1387,6 +1407,10 @@ impl ReadPool {
         }))
     }
 
+    #[allow(
+        clippy::significant_drop_in_scrutinee,
+        reason = "the guard is meant to live for the whole `if let` body"
+    )]
     fn take(&self) -> Option<ReadConn> {
         use std::sync::atomic::Ordering::Relaxed;
         if self.broken.load(Relaxed) {

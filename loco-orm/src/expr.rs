@@ -1341,11 +1341,12 @@ pub trait Compare: IntoExpr {
             Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Ge, bind(v))),
             Bound::Unbounded => {}
         }
-        Cond::from_node(parts.into_iter().reduce(Node::or).unwrap_or(Node::within(
-            expr,
-            Vec::new(),
-            false,
-        )))
+        Cond::from_node(
+            parts
+                .into_iter()
+                .reduce(Node::or)
+                .unwrap_or_else(|| Node::within(expr, Vec::new(), false)),
+        )
     }
 
     /// `self IS NULL`.

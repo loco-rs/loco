@@ -1398,6 +1398,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.in_order_values(column, values, false)
     }
 
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
+    )]
     fn in_order_values<X, V, W>(mut self, column: X, values: V, filter: bool) -> Self
     where
         X: IntoExpr,
@@ -1994,6 +1998,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// by each of its columns. The relation's key must be the target's key (a `belongs_to`
     /// with `primary_key = ..` pointing elsewhere is not supported); a group whose key is
     /// NULL or names no record is left out.
+    #[allow(
+        clippy::no_effect_underscore_binding,
+        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
+    )]
+    #[allow(
+        clippy::used_underscore_binding,
+        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
+    )]
     pub async fn group_by_relation<R, E>(
         self,
         _relation: R,
@@ -3573,6 +3585,10 @@ where
     fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {
         let at = *index;
         *index += 1;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         type Nullish<X, S, I> = <<X as IntoExpr>::Null as Nullability>::Or<
             <<X as IntoExpr>::Scope as Within<S, I>>::Null,
         >;
@@ -4105,6 +4121,14 @@ impl<S, T> Select<S, T> {
     /// Each row with the record its `belongs_to` key names (Rails `select(..).group(..).includes(:author)`: the relation is
     /// preloaded under a projection, one extra statement, and reading it later sends none). `key` reads the foreign key out of
     /// a row (`None` is no record); a key that names no record is no record, not an error.
+    #[allow(
+        clippy::no_effect_underscore_binding,
+        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
+    )]
+    #[allow(
+        clippy::used_underscore_binding,
+        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
+    )]
     pub async fn with_related<R, K, E>(
         self,
         _relation: R,

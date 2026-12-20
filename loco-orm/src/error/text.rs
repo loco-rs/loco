@@ -153,6 +153,10 @@ impl Word<'_> {
         self.text.len()
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "signature matches its sibling `same`-style checks that can return `None`"
+    )]
     fn same(&self) -> Option<String> {
         Some(self.text.to_owned())
     }

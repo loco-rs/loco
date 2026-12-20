@@ -53,6 +53,10 @@ impl MessagePackSerializer {
     }
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+)]
 fn write_sized(out: &mut Vec<u8>, len: usize, tags: [u8; 3]) {
     if let Ok(n) = u8::try_from(len) {
         out.extend([tags[0], n]);
@@ -65,6 +69,10 @@ fn write_sized(out: &mut Vec<u8>, len: usize, tags: [u8; 3]) {
     }
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+)]
 fn write_str(out: &mut Vec<u8>, s: &str) {
     if s.len() < 32 {
         out.push(0xa0 | s.len() as u8);
@@ -79,6 +87,10 @@ fn write_bin(out: &mut Vec<u8>, b: &[u8]) {
     out.extend(b);
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+)]
 fn write_map_len(out: &mut Vec<u8>, n: usize) {
     if n < 16 {
         out.push(0x80 | n as u8);
@@ -88,6 +100,10 @@ fn write_map_len(out: &mut Vec<u8>, n: usize) {
     }
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+)]
 fn write_message(out: &mut Vec<u8>, m: &Message) {
     write_map_len(out, 2);
     write_str(out, "p");
@@ -192,6 +208,10 @@ fn read_val(r: &mut Reader<'_>, depth: usize) -> Res<Val> {
 }
 
 /// An extension value (`ext 8/16/32`): the one kind this format uses is a nested message.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
+)]
 fn read_ext(r: &mut Reader<'_>, tag: u8, depth: usize) -> Res<Val> {
     let n = r.be(1 << (tag - 0xc7))?;
     let kind = r.u8()? as i8;

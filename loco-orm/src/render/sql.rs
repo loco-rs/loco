@@ -598,6 +598,11 @@ fn scalar_element(out: &mut String, item: &Bind) -> Result<()> {
 }
 
 #[cfg(test)]
+#[allow(clippy::panic, reason = "test code: a panic is the failing test")]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod tests {
     use super::super::dialect::{Postgres, Sqlite};
     use super::*;

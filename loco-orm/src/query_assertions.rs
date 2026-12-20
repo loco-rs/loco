@@ -148,6 +148,10 @@ pub fn check_queries_count<T>(
     clippy::panic,
     reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
 )]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "test and fixture helper: it panics by design to fail the test"
+)]
 pub fn assert_queries_count<T>(
     count: usize,
     fut: impl IntoFuture<Output = T>,
@@ -166,6 +170,10 @@ pub fn assert_queries_count<T>(
     clippy::panic,
     reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
 )]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "test and fixture helper: it panics by design to fail the test"
+)]
 pub fn assert_any_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future<Output = T>> {
     Run::__new(async move {
         let (out, verdict) = check_queries_count(None, false, fut).await;
@@ -182,6 +190,10 @@ pub fn assert_no_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future
 }
 
 /// [`assert_queries_match`] as a value.
+#[allow(
+    clippy::similar_names,
+    reason = "names kept as written; a rename would touch unrelated lines"
+)]
 pub fn check_queries_match<T>(
     matcher: impl QueryMatch,
     count: Option<usize>,
@@ -212,6 +224,10 @@ pub fn check_queries_match<T>(
 #[allow(
     clippy::panic,
     reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
+)]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "test and fixture helper: it panics by design to fail the test"
 )]
 pub fn assert_queries_match<T>(
     matcher: impl QueryMatch,

@@ -307,6 +307,10 @@ pub trait Interleaved<M: Model>: Send {
 pub struct NoKids;
 
 impl<M: Model> Interleaved<M> for NoKids {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; this impl has nothing to await"
+    )]
     async fn __at<E: Executor>(&mut self, _: &'static str, _: &M, _: &E) -> Result<()> {
         Ok(())
     }

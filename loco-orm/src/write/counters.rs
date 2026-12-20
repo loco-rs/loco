@@ -31,6 +31,10 @@ pub trait CounterReset<M: Keyed>: Send {
 
 impl<M: Keyed> CounterReset<M> for () {
     const ACTIVE: bool = false;
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; this impl has nothing to await"
+    )]
     async fn counts<E: Executor>(
         &self,
         _key: &M::Key,

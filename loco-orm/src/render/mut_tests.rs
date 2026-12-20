@@ -5,6 +5,10 @@
     clippy::panic,
     reason = "test code: a failed unwrap is the failing test"
 )]
+#![allow(
+    clippy::cast_possible_wrap,
+    reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
+)]
 
 use super::*;
 use crate::ast::plain_join;

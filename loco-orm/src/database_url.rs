@@ -904,6 +904,10 @@ impl EnvConfig {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod dbconsole_tests {
     use super::*;
 

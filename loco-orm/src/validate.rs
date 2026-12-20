@@ -132,6 +132,10 @@ pub enum NumCheck {
 /// and `OnlyInteger`.
 #[doc(hidden)]
 #[must_use]
+#[allow(
+    clippy::float_cmp,
+    reason = "`rem_euclid(2.0) == 1.0` and `fract() != 0.0` are exact tests of whole-number-ness"
+)]
 pub fn numeric_check<T: Numeric + PartialOrd + ToString>(
     v: &T,
     check: NumCheck,

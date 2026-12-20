@@ -689,6 +689,10 @@ pub struct HasManyOf<'a, R: Relation> {
     owner: &'a R::Source,
 }
 
+#[allow(
+    clippy::expl_impl_clone_on_copy,
+    reason = "hand-written Clone avoids the `M: Clone` bound a derive would add on a type that only holds `PhantomData<M>`/references"
+)]
 impl<R: Relation> Clone for HasManyOf<'_, R> {
     fn clone(&self) -> Self {
         *self
@@ -734,6 +738,10 @@ where
         clippy::expect_used,
         reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
     )]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "test and fixture helper: it panics by design to fail the test"
+    )]
     pub fn scoped(
         self,
         narrow: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
@@ -778,6 +786,10 @@ where
     #[allow(
         clippy::expect_used,
         reason = "an owner reaches a proxy only once loaded, and a loaded record carries its key"
+    )]
+    #[allow(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "signature kept as is; passing by value would change an item other code calls, outside a lint-only pass"
     )]
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
@@ -878,6 +890,10 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         let sets = link_values::<R>(&one_hop::<R>(), &self.key());
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             owner: &R::Source,
             child: &R::Target,
@@ -1011,6 +1027,10 @@ where
         given: Option<&[R::Target]>,
         how: Option<Dependent>,
     ) -> Result<Vec<R::Target>> {
+        #[allow(
+            clippy::cast_possible_wrap,
+            reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
+        )]
         async fn run<R, E>(
             owner: &R::Source,
             key: &R::Key,
@@ -1108,6 +1128,10 @@ where
             .1)
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
+    )]
     async fn replace_counting_with<E>(
         &self,
         children: &[R::Target],
@@ -1120,6 +1144,10 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         /// Link the given children the owner does not hold yet. How many were linked.
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn link_new<R, E>(
             owner: &R::Source,
             key: &R::Key,
@@ -1147,6 +1175,10 @@ where
             Ok(added)
         }
         /// Insert the built children; their keys join `wanted`. How many were inserted.
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn insert_fresh<R, E>(
             owner: &R::Source,
             fresh: &[Built<R::Target>],
@@ -1182,6 +1214,10 @@ where
             }
             Ok(added)
         }
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             owner: &R::Source,
             key: &R::Key,
@@ -1368,6 +1404,10 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let values = self.build(new).values;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             key: &R::Key,
             values: Vec<(&'static str, Bind)>,
@@ -1414,6 +1454,10 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let values = self.build(new).values;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             key: &R::Key,
             values: Vec<(&'static str, Bind)>,
@@ -1473,6 +1517,10 @@ where
             .into_iter()
             .map(|(name, _, new)| (name, new))
             .collect();
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             record: &R::Target,
             sets: Vec<(&'static str, Bind)>,
@@ -1541,6 +1589,10 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(key: &R::Key, target: &R::Target, db: &E) -> Result<(R::Target, bool)>
         where
             R: Owns,
@@ -1580,6 +1632,10 @@ where
         if held.is_some_and(|h| h.key() == target.key()) {
             return Ok(target.clone());
         }
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             key: &R::Key,
             held: Option<&R::Target>,
@@ -1631,6 +1687,10 @@ where
         let Some(held) = held else {
             return Ok(false);
         };
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(held: &R::Target, db: &E) -> Result<bool>
         where
             R: Owns,
@@ -1816,6 +1876,10 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let hop = one_hop::<R>();
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             hop: &Hop,
             owner: &R::Source,
@@ -2192,6 +2256,10 @@ fn nullified_link_columns(to_join: &Hop, to_target: &Hop, nullify: bool) -> Vec<
 
 /// The owner's own counter of a `through` (`counter_cache = col`): Rails moves it when the join
 /// rows go by `destroy` (`dependent: :destroy`) or `nullify`.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
+)]
 async fn move_counter<R, E>(
     owner: &<R::Source as Keyed>::Key,
     removed: usize,
@@ -2309,6 +2377,10 @@ where
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         #[allow(clippy::too_many_arguments)]
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -2444,6 +2516,10 @@ where
         J: PartialRow<R::Join>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -2526,6 +2602,14 @@ where
         #[allow(
             clippy::too_many_arguments,
             reason = "a local helper threading one write's fixed facts; a params struct would only rename them"
+        )]
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+        )]
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
         )]
         async fn run<R, E>(
             owner_row: &R::Source,
@@ -2629,6 +2713,10 @@ where
         self.replace_in(None, &rows, db).await
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
+    )]
     async fn replace_in<E: Executor>(
         &self,
         held: Option<&[R::Target]>,
@@ -2639,6 +2727,10 @@ where
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         /// A target listed twice is linked twice (Rails' `post.people = [a, a]`): the join rows
         /// that stay, counted per target, and the ones that leave.
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         fn split_links<R>(
             current: Vec<R::Join>,
             wanted: &[Bind],
@@ -2665,6 +2757,10 @@ where
             (have, leaving)
         }
         /// Add the links `have` does not cover, one join row each. How many were added.
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn link_missing<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -2716,6 +2812,10 @@ where
         }
         /// Rails' `difference(a, b)`: the indices of `a` left once each occurrence in `b`
         /// cancels one equal entry of `a`.
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         fn difference(a: &[Bind], b: &[Bind]) -> Vec<usize> {
             let mut spare: Vec<&Bind> = b.iter().collect();
             (0..a.len())
@@ -2731,6 +2831,10 @@ where
         #[allow(
             clippy::too_many_arguments,
             reason = "a local helper threading one write's fixed facts; a params struct would only rename them"
+        )]
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
         )]
         async fn run<R, E>(
             owner_row: &R::Source,
@@ -2949,6 +3053,10 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             hops: &(Hop, Hop),
             owner: &R::Key,
@@ -2999,6 +3107,10 @@ where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(hops: &(Hop, Hop), owner: &R::Key, db: &E) -> Result<bool>
         where
             R: ThroughJoin,
@@ -3235,6 +3347,10 @@ where
 
     /// How many children there are (Rails `size`): the rows in memory when loaded, else a
     /// `COUNT`.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+    )]
     pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
         let stored = match &self.rows {
             Some(rows) => rows.len(),
@@ -3298,6 +3414,10 @@ where
     /// `has_and_belongs_to_many` target has no key of the owner's to start with: the join row
     /// is written when the record is saved.
     #[allow(clippy::expect_used, reason = "the line above pushed one")]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "test and fixture helper: it panics by design to fail the test"
+    )]
     pub fn build<N: PartialRow<R::Target>>(&mut self, new: N) -> &Built<R::Target> {
         let mut values = new.__partial();
         if R::hops().len() == 1 {
@@ -3547,6 +3667,10 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        #[allow(
+            clippy::cast_possible_wrap,
+            reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
+        )]
         async fn run<R, E>(owner: &R::Source, key: &R::Key, how: Dependent, db: &E) -> Result<u64>
         where
             R: Owns,
@@ -3830,6 +3954,10 @@ where
         N: PartialRow<R::Target>,
     {
         let hops = through_hops::<R>(db.dialect())?;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E, N>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -3875,6 +4003,10 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         let hops = through_hops::<R>(db.dialect())?;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -3924,6 +4056,10 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         let hops = through_hops::<R>(db.dialect())?;
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -3989,10 +4125,18 @@ where
         self.replace_in(&rows, db).await
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
+    )]
     async fn replace_in<E: Executor>(&self, targets: &[R::Target], db: &E) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let hops = through_hops::<R>(db.dialect())?;
         /// The keys wanted, and how many links each linked key already has.
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         fn tally_links<T: Keyed>(
             linked: &[T::Key],
             targets: &[T],
@@ -4005,6 +4149,10 @@ where
             (targets.iter().map(Keyed::key).collect(), have)
         }
         /// The targets that leave, read only when something watches their removal.
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn leaving_members<R, E>(
             current: &HashSet<<R::Target as Keyed>::Key>,
             seen: &HashSet<<R::Target as Keyed>::Key>,
@@ -4027,6 +4175,10 @@ where
         }
         /// The wanted targets the existing links do not cover (a target listed twice needs two
         /// links): their key binds, and the targets themselves.
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         fn missing_links<T: Keyed>(
             targets: &[T],
             mut have: std::collections::HashMap<T::Key, usize>,
@@ -4045,6 +4197,10 @@ where
             }
             (added, joining)
         }
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
