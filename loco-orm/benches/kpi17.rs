@@ -9,7 +9,12 @@
 //!
 //! The raw side sends the statements a careful hand-written program would send (`RETURNING *`,
 //! one multi-row `INSERT`, one `IN` query per preload level) and decodes from the row buffer.
-
+#![allow(
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    reason = "bench counts"
+)]
+#![allow(clippy::doc_markdown, reason = "env var names in prose")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stdout)]
 
 use std::collections::HashMap;
