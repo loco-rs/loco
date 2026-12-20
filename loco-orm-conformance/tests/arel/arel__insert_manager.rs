@@ -66,11 +66,11 @@ async fn arel__insert_manager__test_combo_combines_columns_and_values_list_in_or
     clear(&cx).await;
     let rows = [(1, "aaron"), (2, "david")]
         .map(|(id, name)| User::new().set(User::id, Id::new(id)).set(User::name, name));
-    let (n, sql) = capture(
-        cx.db()
-            .transaction(async |tx| User::insert_all(rows).run().on(tx).await),
-    )
-    .await;
+    let (n, sql) =
+        Box::pin(capture(cx.db().transaction(async |tx| {
+            User::insert_all(rows).run().on(tx).await
+        })))
+        .await;
     n.expect("insert");
     check_sql("L209", &sql);
     clear(&cx).await;

@@ -1525,7 +1525,10 @@ async fn associations__has_and_belongs_to_many_associations__test_preloaded_asso
         .unwrap()
         .unwrap();
     check("L955", &size);
-    check("L958", &(preloaded.salaried_developers().len() as i64));
+    check(
+        "L958",
+        &i64::try_from(preloaded.salaried_developers().len()).unwrap(),
+    );
     let david = Developer::query()
         .order(Developer::id)
         .first()
@@ -1554,7 +1557,10 @@ async fn associations__has_and_belongs_to_many_associations__test_preloaded_asso
         .find(|p| p.id == first_project.id)
         .unwrap();
     check("L969", &(!nested.projects().is_empty()));
-    check("L970", &(nested_project.salaried_developers().len() as i64));
+    check(
+        "L970",
+        &i64::try_from(nested_project.salaried_developers().len()).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -1799,7 +1805,7 @@ async fn associations__has_and_belongs_to_many_associations__test_replace_with_n
         .on(&tx)
         .await
         .unwrap();
-    check("L627", &(projects.len() as i64));
+    check("L627", &i64::try_from(projects.len()).unwrap());
     // L628 `assert_not_includes david.projects, active_record` records the whole relation with
     // its SQL text, so it has no key; the two projects of L627 are the two the list names.
 }
@@ -2102,7 +2108,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_with_ref
     let david = BmDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
     // `assert_equal computers(:laptop), developers(:david).shared_computers.first`: the join read,
     // then the fixture accessor's own load.
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let first = david
             .related(BmDeveloper::shared_computers)
             .first()
@@ -2110,7 +2116,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_with_ref
             .await?;
         let laptop = BmComputer::find(Id::new(536_958_526)).on(&tx).await?;
         Ok::<_, loco_orm::Error>((first, laptop))
-    })
+    }))
     .await;
     let (first, _laptop) = rows.unwrap();
     check("L922", &first);

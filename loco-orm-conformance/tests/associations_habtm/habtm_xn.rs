@@ -310,7 +310,10 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_collecti
     // `devel.projects.build`: a new record in the target, counted with the stored one.
     let mut projects = devel.assoc(Developer::projects).collection();
     projects.build(Project::new());
-    check("L290", &(projects.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L290",
+        &i64::try_from(projects.size().on(&tx).await.unwrap()).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -376,7 +379,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.new.projects`: a relation of a record that is not stored reads nothing and sends no query.
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let projects = Developer::new().related(Developer::projects);
         let all = projects.all().on(&tx).await.unwrap();
         let count = Developer::new()
@@ -386,7 +389,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
             .await
             .unwrap();
         (all.len(), count)
-    })
+    }))
     .await;
     check_held(
         "L857",

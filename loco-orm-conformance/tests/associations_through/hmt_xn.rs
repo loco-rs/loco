@@ -59,7 +59,7 @@ async fn associations__has_many_through_associations__test_has_many_through_uses
     let (done, _sql, control) =
         capture_counted(post.assoc(CPost::people).replace(&[david, michael]).on(&tx)).await;
     done.unwrap();
-    check("L937", &((control / 2) as i64));
+    check("L937", &i64::try_from((control / 2)).unwrap());
 }
 
 // ---- a post whose author is set but not saved: through reads over the author (`Post.new.author = mary`) ----------------
@@ -169,7 +169,7 @@ async fn associations__has_many_through_associations__test_get_ids_for_has_many_
     // `posts(:welcome).misc_tag_ids`: one read of the keys, no preload statement behind it.
     let (ids, sql) = capture(welcome.related(TaggedPost::misc_tags).ids().on(&tx)).await;
     ids.unwrap();
-    check("L903", &((sql.statements.len() - 1) as i64));
+    check("L903", &i64::try_from((sql.statements.len() - 1)).unwrap());
 }
 
 // ---- built records through a graph: `person.references.build.build_job`, `author.posts.build.comments.build` ---------
@@ -591,7 +591,7 @@ async fn associations__has_many_through_associations__test_singleton_has_many_th
         .on(&tx)
         .await
         .unwrap();
-    check("L159", &(subscribers.len() as i64));
+    check("L159", &i64::try_from(subscribers.len()).unwrap());
     // `assert_instance_of subscriber, s` for each: a typed read yields the model.
     for s in &subscribers {
         check_held("L161", &["assert_instance_of"], !s.nick.is_empty());

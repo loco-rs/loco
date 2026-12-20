@@ -46,7 +46,7 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
     let book = PlBook::find(1).on(&tx).await.unwrap();
     let welcome = post(WELCOME, &tx).await;
     // One statement reads the authors of a book and of a post.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Preloader::on(vec![book])
             .includes(PlBook::author)
             .also(Preloader::on(vec![welcome]).includes(PlPost::author))
@@ -54,7 +54,7 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L888", &sql.statements.len());
     check("L888/1:assert_equal", &sql.statements.len());
@@ -352,14 +352,14 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_poly
         .on(&tx)
         .await
         .unwrap();
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         PlSponsor::query()
             .includes(PlSponsor::sponsorable)
             .find(sponsor.id)
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L358", &sql.statements.len());
     check("L358/1:assert_equal", &sql.statements.len());
@@ -386,14 +386,14 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
         .on(&tx)
         .await
         .unwrap();
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         PlSponsor::query()
             .includes(PlSponsor::sponsorable)
             .find(sponsor.id)
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L367", &sql.statements.len());
     check("L367/2:assert_equal", &sql.statements.len());

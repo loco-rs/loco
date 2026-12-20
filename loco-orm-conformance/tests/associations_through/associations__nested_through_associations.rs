@@ -1115,14 +1115,14 @@ async fn associations__nested_through_associations__test_has_many_through_polymo
         .on(&tx)
         .await
         .unwrap();
-    let (n, sql) = capture(async {
+    let (n, sql) = Box::pin(capture(async {
         SrNPost::query()
             .joins(SrNPost::authors_of_essays_named_bob)
             .count()
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check_sql_tail("L652", &sql);
     check("L652", &n);

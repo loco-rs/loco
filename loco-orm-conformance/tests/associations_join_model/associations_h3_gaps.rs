@@ -1039,7 +1039,7 @@ async fn associations__test_preload_groups_queries_with_same_scope_at_second_lev
     let tx = cx.tx().await;
     // `Author.where(name: "David").includes(thinking_posts: :comments, welcome_posts: :comments).first`:
     // authors, the two filtered posts reads, and one comments read for both second levels.
-    let (author, sql) = capture(
+    let (author, sql) = Box::pin(capture(
         IjAuthor::query()
             .filter(IjAuthor::name.eq("David"))
             .includes(IjAuthor::thinking_posts.includes(IjPost::comments))
@@ -1047,7 +1047,7 @@ async fn associations__test_preload_groups_queries_with_same_scope_at_second_lev
             .order(IjAuthor::id)
             .first()
             .on(&tx),
-    )
+    ))
     .await;
     check("L1110", &sql.statements.len());
     let author = author.unwrap().unwrap();
@@ -1072,7 +1072,7 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
     let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
     let tx = cx.tx().await;
     // As above with `comments_with_extending` at the second include: the same statement.
-    let (author, sql) = capture(
+    let (author, sql) = Box::pin(capture(
         IjAuthor::query()
             .filter(IjAuthor::name.eq("David"))
             .includes(IjAuthor::thinking_posts.includes(IjPost::comments))
@@ -1080,7 +1080,7 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
             .order(IjAuthor::id)
             .first()
             .on(&tx),
-    )
+    ))
     .await;
     check("L1131", &sql.statements.len());
     let author = author.unwrap().unwrap();

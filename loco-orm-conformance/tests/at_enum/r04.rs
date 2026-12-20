@@ -161,7 +161,10 @@ async fn enum__test_assign_false_value_to_a_field_defined_as_boolean() {
 async fn enum__test_attribute_before_type_cast() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = EBook::find(books::AWDR as i32).on(&tx).await.unwrap();
+    let book = EBook::find(i32::try_from(books::AWDR).unwrap())
+        .on(&tx)
+        .await
+        .unwrap();
     // A record from the database keeps the stored integer as its text.
     let stored = Casted::from_database(
         book.status.map(|s| s.as_int()).unwrap().to_string(),

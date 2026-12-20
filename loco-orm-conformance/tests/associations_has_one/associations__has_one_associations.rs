@@ -43,10 +43,10 @@ async fn associations__has_one_associations__test_has_one() {
 async fn associations__has_one_associations__test_has_one_does_not_use_order_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let firm = Company::find(1).on(&tx).await?;
         firm.related(Company::account).limit(1).all().on(&tx).await
-    })
+    }))
     .await;
     let no_order = sql
         .statements

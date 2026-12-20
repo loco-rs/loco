@@ -359,7 +359,7 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
         .on(&tx)
         .await
         .unwrap();
-    let (saved, sql, control) = capture_counted(
+    let (saved, sql, control) = Box::pin(capture_counted(
         Graph::of(&ship)
             .belongs_to(
                 XfCycShip::pirate,
@@ -372,12 +372,12 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
             )
             .save()
             .on(&tx),
-    )
+    ))
     .await;
     saved.unwrap();
     check("L1695", &(sql.statements.len() + control));
     let parrot = XfParrot::find(parrot.id).on(&tx).await.unwrap();
-    let (saved, sql, control) = capture_counted(
+    let (saved, sql, control) = Box::pin(capture_counted(
         Graph::of(&ship)
             .belongs_to(
                 XfCycShip::pirate,
@@ -387,7 +387,7 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
             )
             .save()
             .on(&tx),
-    )
+    ))
     .await;
     saved.unwrap();
     check("L1696", &(sql.statements.len() + control));

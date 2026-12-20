@@ -1060,7 +1060,10 @@ async fn associations__inverse_associations__test_building_has_many_parent_assoc
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let graph = Graph::create(Interest::new()).belongs_to(Interest::human, Human::new());
-    check("L919", &(graph.inverse_size(Interest::human) as i64));
+    check(
+        "L919",
+        &i64::try_from(graph.inverse_size(Interest::human)).unwrap(),
+    );
     let interest = graph.save().on(&tx).await.unwrap();
     let human = interest
         .related(Interest::human)

@@ -89,7 +89,7 @@ async fn associations__join_model__test_has_many() {
     // .. LIMIT` probe with the key bound: `contains` (Rails `include?`), compared as SQL.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         let david = Author::find(DAVID).on(&tx).await?;
         let general = Category::find(GENERAL_CATEGORY).on(&tx).await?;
         david
@@ -97,7 +97,7 @@ async fn associations__join_model__test_has_many() {
             .contains(general.id)
             .on(&tx)
             .await
-    })
+    }))
     .await;
     same(found.unwrap(), true);
     check_sql("L29", &sql);
@@ -623,7 +623,7 @@ async fn associations__join_model__test_include_has_many_through() {
         let n = post.related(Post::authors).count().on(&tx).await.unwrap();
         let len = no_queries!("L251", loaded.authors().len());
         check("L251", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -645,7 +645,7 @@ async fn associations__join_model__test_include_polymorphic_has_many_through() {
         let n = post.related(Post::tags).count().on(&tx).await.unwrap();
         let len = no_queries!("L276", loaded.tags().len());
         check("L276", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -667,7 +667,7 @@ async fn associations__join_model__test_include_polymorphic_has_many() {
         let n = post.related(Post::taggings).count().on(&tx).await.unwrap();
         let len = no_queries!("L285", loaded.taggings().len());
         check("L285", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -689,7 +689,7 @@ async fn associations__join_model__test_preload_polymorphic_has_many_through() {
         let n = post.related(Post::tags).count().on(&tx).await.unwrap();
         let len = no_queries!("L675", loaded.tags().len());
         check("L675", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -711,7 +711,7 @@ async fn associations__join_model__test_preload_polymorphic_has_many() {
         let n = post.related(Post::taggings).count().on(&tx).await.unwrap();
         let len = no_queries!("L702", loaded.taggings().len());
         check("L702", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -1305,7 +1305,7 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
     // Rails inserts into a keyless table with no RETURNING and reads nothing back: `insert`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ((), sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         let v1 = Vertex::find(1).on(&tx).await.unwrap();
         let v5 = Vertex::find(5).on(&tx).await.unwrap();
         Edge::new()
@@ -1315,7 +1315,7 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
             .on(&tx)
             .await
             .unwrap();
-    })
+    }))
     .await;
     check_sql("L533", &sql);
 }

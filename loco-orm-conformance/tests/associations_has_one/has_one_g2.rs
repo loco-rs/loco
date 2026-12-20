@@ -428,14 +428,14 @@ async fn associations__has_one_associations__test_has_one_transaction() {
         .on(&tx)
         .await
         .unwrap();
-    let ((), sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         company
             .assoc(AwFirm::account)
             .set_over(held.as_ref(), &account)
             .on(&tx)
             .await
             .unwrap();
-    })
+    }))
     .await;
     // The three reads above are the setup of the Rails test; `accounts` keeps a 63/64-character
     // column loco-orm does not map, so a Rails star over it cannot be expanded and the reads are
@@ -443,7 +443,7 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     check("L721", &sql.statements.len());
     // `company.account = nil` destroys the account (its `before_destroy` reads the firm: the
     // `SELECT companies` of the window), then `= nil` again sends nothing (L724).
-    let ((), sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         company
             .assoc(AwFirm::account)
             .clear_over(held.as_ref())
@@ -456,20 +456,20 @@ async fn associations__has_one_associations__test_has_one_transaction() {
             .on(&tx)
             .await
             .unwrap();
-    })
+    }))
     .await;
     check_sql_tail("L724", &sql);
     // `account = Account.find(2)`; `company.account = account` with no target held: the
     // `UPDATE` of the account inside its transaction, `assert_queries_count(3)` (L726).
     let account = AwAccount::find(2).on(&tx).await.unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         company
             .assoc(AwFirm::account)
             .set_over(None, &account)
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L726", &(sql.statements.len() + WRAP));
     // `Firm.new.account = account` (L728): an unsaved owner has no relation to write through
@@ -508,14 +508,14 @@ async fn associations__has_one_associations__test_has_one_assignment_triggers_sa
         .await
         .unwrap();
     // `pirate.ship = new_ship` with the old ship held: the old one is nullified, the new one saved.
-    let (stored, sql) = capture(async {
+    let (stored, sql) = Box::pin(capture(async {
         pirate
             .assoc(Pirate::ship)
             .set_over(Some(&old), &new_ship)
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check_sql_tail("L752", &sql);
     check("L757", &Ship::find(stored.id).on(&tx).await.unwrap().name);

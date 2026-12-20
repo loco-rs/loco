@@ -126,7 +126,7 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `chef = Chef.create(employable: DrinkDesignerWithPolymorphicTouchChef.new); employable = chef.employable; employable.chef == chef`
-    let (chef_and_back, sql) = capture(async {
+    let (chef_and_back, sql) = Box::pin(capture(async {
         let chef = Graph::create(TouchChef::new())
             .belongs_to_morph(TouchChef::employable, TouchDesigner::new())
             .save()
@@ -147,7 +147,7 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
             .await
             .unwrap();
         (chef, back)
-    })
+    }))
     .await;
     // Rails counts 6 statements here, the fetch of the record the touch needs included; the row is about the chef that is read back
     // after the commit (not a cached copy), and the touch writes by key without reading.

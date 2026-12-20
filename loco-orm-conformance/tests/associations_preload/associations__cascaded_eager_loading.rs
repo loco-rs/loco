@@ -574,8 +574,8 @@ mod sti {
             .unwrap();
         let (sizes, sql) = capture(async {
             (
-                topics[0].replies().len() as i64 == first,
-                topics[1].replies().len() as i64 == second,
+                i64::try_from(topics[0].replies().len()).unwrap() == first,
+                i64::try_from(topics[1].replies().len()).unwrap() == second,
             )
         })
         .await;

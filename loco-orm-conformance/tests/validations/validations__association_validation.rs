@@ -21,7 +21,10 @@ async fn validations__association_validation__test_validates_presence_of_belongs
         .unwrap();
     let interest = HumanInterest::new()
         .set(HumanInterest::topic, "Airplanes")
-        .set(HumanInterest::human_id, *human.id.get() as i32);
+        .set(
+            HumanInterest::human_id,
+            i32::try_from(*human.id.get()).unwrap(),
+        );
     check("L96", &interest.validate().is_ok());
 }
 

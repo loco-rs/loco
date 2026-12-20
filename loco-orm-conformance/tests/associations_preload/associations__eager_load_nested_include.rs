@@ -55,7 +55,7 @@ async fn associations__eager_load_nested_include__test_include_query() {
         paint.create().on(&tx).await.unwrap();
     }
     // `ShapeExpression.all.merge!(includes: [:shape, { paint: :non_poly }]).to_a`
-    let (res, sql) = capture(async {
+    let (res, sql) = Box::pin(capture(async {
         MpShapeExpression::query()
             .includes(MpShapeExpression::shape)
             .includes(
@@ -67,7 +67,7 @@ async fn associations__eager_load_nested_include__test_include_query() {
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L95", &res.len());
     // The recorded run: the expressions, the three shape tables, the two paint tables, then the

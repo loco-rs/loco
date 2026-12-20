@@ -713,11 +713,11 @@ async fn associations__has_many_through_associations__test_destroy_all() {
 async fn associations__has_many_through_associations__test_clear_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (post, sql) = capture(async {
+    let (post, sql) = Box::pin(capture(async {
         let post = WPost::find(1).on(&tx).await.unwrap();
         post.related(WPost::people).all().on(&tx).await.unwrap();
         post
-    })
+    }))
     .await;
     check("L815", &sql.statements.len());
     let (cleared, sql) = capture(post.assoc(WPost::people).clear().on(&tx)).await;
@@ -952,7 +952,7 @@ async fn associations__has_many_through_associations__test_delete_all_for_with_d
     let person = CPerson::find(2).on(&tx).await.unwrap();
     // The window's last four statements (the person's `SELECT *` names columns this port's
     // model does not map): the collection load, the `UPDATE`, the two counts.
-    let (n, sql) = capture(async {
+    let (n, sql) = Box::pin(capture(async {
         let n = person
             .assoc(CPerson::jobs_with_dependent_nullify)
             .clear()
@@ -962,7 +962,7 @@ async fn associations__has_many_through_associations__test_delete_all_for_with_d
         CReference::query().count().on(&tx).await.unwrap();
         CJob::query().count().on(&tx).await.unwrap();
         n
-    })
+    }))
     .await;
     check("L256", &n);
     check_sql_tail("L258", &sql);
@@ -1124,13 +1124,13 @@ async fn associations__has_many_through_associations__test_replace_association()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_queries_count(4)`: the post, David, Michael, and the post's people (loaded).
-    let ((post, david, held), sql) = capture(async {
+    let ((post, david, held), sql) = Box::pin(capture(async {
         let post = CPost::find(1).on(&tx).await.unwrap();
         let david = HmtPerson::find(2).on(&tx).await.unwrap();
         HmtPerson::find(1).on(&tx).await.unwrap();
         let held = post.related(CPost::people).all().on(&tx).await.unwrap();
         (post, david, held)
-    })
+    }))
     .await;
     check("L670", &sql.statements.len());
     // `posts(:welcome).people = [people(:david)]` over the loaded collection: Michael's join row
@@ -1316,13 +1316,15 @@ async fn associations__has_many_through_associations__test_associate_existing_re
     let tx = cx.tx().await;
     let post = WPost::find(2).on(&tx).await.unwrap();
     let person = WPerson::find(2).on(&tx).await.unwrap();
-    let before = post
-        .related(WPost::people)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap()
-        .len() as i64;
+    let before = i64::try_from(
+        post.related(WPost::people)
+            .all()
+            .on(&tx)
+            .await
+            .unwrap()
+            .len(),
+    )
+    .unwrap();
     post.assoc(WPost::people)
         .push(&person)
         .on(&tx)
@@ -1335,13 +1337,15 @@ async fn associations__has_many_through_associations__test_associate_existing_re
         .unwrap();
     check(
         "L297",
-        &(post
-            .related(WPost::people)
-            .all()
-            .on(&tx)
-            .await
-            .unwrap()
-            .len() as i64
+        &(i64::try_from(
+            post.related(WPost::people)
+                .all()
+                .on(&tx)
+                .await
+                .unwrap()
+                .len(),
+        )
+        .unwrap()
             - before),
     );
 }

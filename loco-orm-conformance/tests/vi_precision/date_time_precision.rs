@@ -446,7 +446,7 @@ async fn zone_aware_precision(keys: [&str; 7], timestamptz: bool) {
         foos(Some(0), Some(4)).await
     };
     let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
-    with_zone(pacific, async {
+    Box::pin(with_zone(pacific, async {
         let date = pacific.show(
             NaiveDate::from_ymd_opt(2014, 8, 17)
                 .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
@@ -482,17 +482,17 @@ async fn zone_aware_precision(keys: [&str; 7], timestamptz: bool) {
         check(keys[4], &updated.to_rails_string());
         check(keys[5], &(created.utc().timestamp_subsec_micros()));
         check(keys[6], &(updated.utc().timestamp_subsec_micros()));
-    })
+    }))
     .await;
 }
 
 #[tokio::test]
 async fn date_time_precision__test_formatting_datetime_according_to_precision_when_time_zone_aware()
 {
-    zone_aware_precision(
+    Box::pin(zone_aware_precision(
         ["L121", "L122", "L123", "L124", "L125", "L126", "L127"],
         false,
-    )
+    ))
     .await;
 }
 
@@ -503,10 +503,10 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_wh
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
-    zone_aware_precision(
+    Box::pin(zone_aware_precision(
         ["L163", "L164", "L165", "L166", "L167", "L168", "L169"],
         true,
-    )
+    ))
     .await;
 }
 
