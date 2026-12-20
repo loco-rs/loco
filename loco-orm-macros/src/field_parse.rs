@@ -851,10 +851,7 @@ pub fn inject_implied_fields(
         if fields.iter().any(|f| f.ident.as_ref() == Some(name)) {
             return;
         }
-        #[allow(
-            clippy::expect_used,
-            reason = "`name` is an ident and `ty` a parsed type, so `pub name: ty` always parses"
-        )]
+        #[allow(clippy::expect_used, reason = "`pub name: ty` always parses")]
         let parsed = syn::Field::parse_named
             .parse2(quote!(#attr pub #name: #ty))
             .expect("an implied field parses");

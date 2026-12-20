@@ -41,10 +41,7 @@ impl std::hash::Hash for BindKey {
     // One word for an integer key (the width folded into the top bits), so a lookup costs one
     // hash step; equal keys still hash alike.
     #[inline]
-    #[allow(
-        clippy::cast_sign_loss,
-        reason = "deliberate `as` conversion; the value is a bit pattern or is known non-negative here"
-    )]
+    #[allow(clippy::cast_sign_loss, reason = "bit pattern or known non-negative")]
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         match self {
             Self::Int(width, v) => state.write_u64((*v as u64) ^ (u64::from(*width) << 62)),
@@ -659,10 +656,7 @@ pub struct Hop {
 /// join, `related`, `exists`/`any`/`missing` and `dependent` (D101).
 #[doc(hidden)]
 #[derive(Clone, Debug, Default, PartialEq)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct HopScope {
     /// The condition (`AND`ed into the join's `ON` or the statement's `WHERE`).
     pub filter: Option<Node>,
@@ -975,10 +969,7 @@ pub fn scope_last<M: Model, S, L: LoadSet<M>>(
 /// Give the first link of `hops` that reaches `M`'s table the scope `f` builds on a fresh query
 /// of `M` (a `scope_on` on a `through` relation: the condition sits on an intermediate link).
 #[doc(hidden)]
-#[allow(
-    clippy::expect_used,
-    reason = "an invariant documented where it is relied on"
-)]
+#[allow(clippy::expect_used, reason = "invariant documented at use")]
 pub fn scope_link<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
     let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
     let link = hops
@@ -1381,10 +1372,7 @@ fn own_use<R: Relation>(
     }
 }
 
-#[allow(
-    clippy::too_many_lines,
-    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-)]
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub(crate) fn push_forward_joins<R: Relation>(
     ast: &mut SelectAst,
     left: bool,
@@ -3052,10 +3040,7 @@ pub fn foreign_key_columns<R: Relation>(_relation: R) -> Vec<&'static str> {
 
 /// A relation as the introspection functions describe it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct RelationInfo {
     /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
     pub kind: &'static str,
@@ -3385,10 +3370,7 @@ pub fn inverse_of<R: Reflected>(relation: R) -> Option<RelationInfo> {
 
 /// Compile-time check behind `inverse_of = other`: `I` goes from the target back to the source.
 #[doc(hidden)]
-#[allow(
-    clippy::missing_const_for_fn,
-    reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
-)]
+#[allow(clippy::missing_const_for_fn, reason = "signature quoted in tests/ui")]
 pub fn check_inverse<R, I>()
 where
     R: Relation,
@@ -4749,10 +4731,7 @@ fn distinct_by<T, K: Hash + Eq>(
 
 /// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
 /// after `stage` stages, and the keys the next stage reads.
-#[allow(
-    clippy::significant_drop_tightening,
-    reason = "guard scope kept as written; tightening it would change how long the lock is held"
-)]
+#[allow(clippy::significant_drop_tightening, reason = "guard scope kept")]
 fn walk_stages<R: Relation>(
     hops: &[Hop],
     owners: &[Bind],
@@ -5294,10 +5273,7 @@ where
 
     /// The targets of each owner, read stage by stage from `fetched` (the pool covers the keys of
     /// the last link it holds a row for).
-    #[allow(
-        clippy::iter_with_drain,
-        reason = "the vector is reused across loop iterations; `drain(..)` keeps its buffer"
-    )]
+    #[allow(clippy::iter_with_drain, reason = "`drain(..)` keeps the buffer")]
     fn hop_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
@@ -5482,14 +5458,8 @@ where
         }
     }
 
-    #[allow(
-        clippy::expect_used,
-        reason = "`shared` holds only owners whose `scopes` entry was `Some` above"
-    )]
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-    )]
+    #[allow(clippy::expect_used, reason = "`scopes` entry was `Some` above")]
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
     fn load_erased<E: Executor>(
         &self,
         parents: &[R::Source],
@@ -6107,10 +6077,7 @@ fn association_lift<R: Relation>(missing: bool) -> Option<crate::expr::Lift> {
     let hops = R::hops();
     let last = hops.last()?;
     let column = last.to_cols().into_iter().next()?;
-    #[allow(
-        clippy::items_after_statements,
-        reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
-    )]
+    #[allow(clippy::items_after_statements, reason = "helper by its single use")]
     fn push<R: Relation>(ast: &mut SelectAst, left: bool) -> &'static str {
         ast.joins_collection |= !<R::Card as Cardinality>::SINGLE;
         push_forward_joins::<R>(ast, left, true, None, None, None)
@@ -6302,10 +6269,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
 /// Compile-time check that a `through` relation declared to reach `D` does:
 /// `through` reaches the model `source` starts from, and `source` reaches `D`.
 #[doc(hidden)]
-#[allow(
-    clippy::missing_const_for_fn,
-    reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
-)]
+#[allow(clippy::missing_const_for_fn, reason = "signature quoted in tests/ui")]
 pub fn check_through<D, A, B>(_through: A, _source: B)
 where
     A: Relation,
@@ -6315,10 +6279,7 @@ where
 
 /// As [`check_through`], with a polymorphic `source`.
 #[doc(hidden)]
-#[allow(
-    clippy::missing_const_for_fn,
-    reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
-)]
+#[allow(clippy::missing_const_for_fn, reason = "signature quoted in tests/ui")]
 pub fn check_through_morph<D: Keyed, A, P>(_through: A, _source: P)
 where
     A: Relation<Target = P::Model>,
@@ -6328,10 +6289,7 @@ where
 
 /// `through` and `source` of a `has_one … through` reach one row each.
 #[doc(hidden)]
-#[allow(
-    clippy::missing_const_for_fn,
-    reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
-)]
+#[allow(clippy::missing_const_for_fn, reason = "signature quoted in tests/ui")]
 pub fn check_single<A: Relation>(_relation: A)
 where
     A::Card: SingleCard,
@@ -7232,7 +7190,7 @@ impl<A: Participant, B: Participant> Participant for Group<A, B> {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod scope_join_tests {
     use super::*;

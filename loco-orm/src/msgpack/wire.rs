@@ -95,14 +95,8 @@ fn bind_of(logical: LogicalType, cell: &Cell) -> Result<Bind> {
 }
 
 /// A boolean, number, text or byte string; `None` for another logical type.
-#[allow(
-    clippy::cast_possible_truncation,
-    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
-)]
-#[allow(
-    clippy::ref_option,
-    reason = "signature kept as is; the `&Option<T>` is what the callers hold, and changing it is outside a lint-only pass"
-)]
+#[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
+#[allow(clippy::ref_option, reason = "callers hold `&Option<T>`")]
 fn scalar_bind(
     logical: LogicalType,
     cell: &Cell,
@@ -145,10 +139,7 @@ fn scalar_bind(
 }
 
 /// A date, time, uuid, decimal or JSON value read from its text; `None` for another logical type.
-#[allow(
-    clippy::ref_option,
-    reason = "signature kept as is; the `&Option<T>` is what the callers hold, and changing it is outside a lint-only pass"
-)]
+#[allow(clippy::ref_option, reason = "callers hold `&Option<T>`")]
 fn moment_bind(
     logical: LogicalType,
     text: &Option<String>,
@@ -190,10 +181,7 @@ fn moment_bind(
     })
 }
 
-#[allow(
-    clippy::ref_option,
-    reason = "signature kept as is; the `&Option<T>` is what the callers hold, and changing it is outside a lint-only pass"
-)]
+#[allow(clippy::ref_option, reason = "callers hold `&Option<T>`")]
 fn int(cell: &Cell, text: &Option<String>) -> Option<i64> {
     match cell {
         Cell::Int(n) => Some(*n),
@@ -201,14 +189,8 @@ fn int(cell: &Cell, text: &Option<String>) -> Option<i64> {
     }
 }
 
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "deliberate `as` conversion; the rounding to f64 is the documented semantics at this site"
-)]
-#[allow(
-    clippy::ref_option,
-    reason = "signature kept as is; the `&Option<T>` is what the callers hold, and changing it is outside a lint-only pass"
-)]
+#[allow(clippy::cast_precision_loss, reason = "f64 rounding is the semantics")]
+#[allow(clippy::ref_option, reason = "callers hold `&Option<T>`")]
 fn float(cell: &Cell, text: &Option<String>) -> Option<f64> {
     match cell {
         Cell::Float(n) => Some(*n),
@@ -520,10 +502,7 @@ fn str_bytes(out: &mut Vec<u8>, s: &str) {
     out.extend(s.as_bytes());
 }
 
-#[allow(
-    clippy::cast_sign_loss,
-    reason = "deliberate `as` conversion; the value is a bit pattern or is known non-negative here"
-)]
+#[allow(clippy::cast_sign_loss, reason = "bit pattern or known non-negative")]
 fn ext(out: &mut Vec<u8>, kind: i8, body: &[u8]) {
     let n = body.len();
     if let Ok(n) = u8::try_from(n) {
@@ -573,10 +552,7 @@ impl<'a> Reader<'a> {
         self.take(1).map(|b| b[0])
     }
 
-    #[allow(
-        clippy::cast_possible_wrap,
-        reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
-    )]
+    #[allow(clippy::cast_possible_wrap, reason = "count or index, far below max")]
     fn ext(&mut self) -> Option<(i8, &'a [u8])> {
         let tag = self.byte()?;
         let n = match tag {

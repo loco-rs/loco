@@ -68,10 +68,7 @@ impl Signing {
 
     /// `purpose: :v1`.
     #[must_use]
-    #[allow(
-        clippy::missing_const_for_fn,
-        reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
-    )]
+    #[allow(clippy::missing_const_for_fn, reason = "signature quoted in tests/ui")]
     pub fn purpose<P: Purpose>(mut self) -> Self {
         self.purpose = Some(P::NAME);
         self
@@ -500,7 +497,7 @@ impl MessageVerifiers {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod tests {
     use super::*;

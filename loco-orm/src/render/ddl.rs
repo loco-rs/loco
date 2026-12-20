@@ -1706,7 +1706,7 @@ pub fn non_finite(v: f64) -> String {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod tests {
     #[test]
@@ -2024,18 +2024,9 @@ mod tests {
 /// are today's output, which the conformance suites pin against Rails; this is the
 /// unit-level pin that `--lib` mutation runs can see.
 #[cfg(test)]
-#[allow(
-    clippy::format_push_string,
-    reason = "DDL text built once per statement; the extra allocation is not on a find/create/update path"
-)]
-#[allow(
-    clippy::too_many_lines,
-    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-)]
-#[allow(
-    clippy::unwrap_used,
-    reason = "test code: a failed unwrap is the failing test"
-)]
+#[allow(clippy::format_push_string, reason = "DDL built once, not hot")]
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
+#[allow(clippy::unwrap_used, reason = "test code")]
 mod golden {
     use super::*;
     use crate::ast::ddl::Presence;

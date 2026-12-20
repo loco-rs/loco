@@ -246,10 +246,7 @@ fn strip_direction(text: &str) -> String {
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "deliberate `as` conversion; the rounding to f64 is the documented semantics at this site"
-)]
+#[allow(clippy::cast_precision_loss, reason = "f64 rounding is the semantics")]
 mod label_bench {
     use super::read_label;
     use crate::ast::{Label, StatementKind};

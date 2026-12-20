@@ -56,10 +56,7 @@ impl ArrayText {
         out
     }
 
-    #[allow(
-        clippy::trivially_copy_pass_by_ref,
-        reason = "signature kept as is; passing by value would change an item other code calls, outside a lint-only pass"
-    )]
+    #[allow(clippy::trivially_copy_pass_by_ref, reason = "public signature kept")]
     fn quote(&self, s: &str, out: &mut String) {
         let plain = !s.is_empty()
             && !s.eq_ignore_ascii_case("null")
@@ -124,10 +121,7 @@ impl ArrayText {
     }
 
     /// An unquoted element, up to the delimiter or `}`; a bare `NULL` is no value.
-    #[allow(
-        clippy::trivially_copy_pass_by_ref,
-        reason = "signature kept as is; passing by value would change an item other code calls, outside a lint-only pass"
-    )]
+    #[allow(clippy::trivially_copy_pass_by_ref, reason = "public signature kept")]
     fn parse_bare(&self, chars: &[char], at: &mut usize) -> ArrayValue {
         let start = *at;
         while let Some(c) = chars.get(*at) {
@@ -145,10 +139,7 @@ impl ArrayText {
         }
     }
 
-    #[allow(
-        clippy::trivially_copy_pass_by_ref,
-        reason = "signature kept as is; passing by value would change an item other code calls, outside a lint-only pass"
-    )]
+    #[allow(clippy::trivially_copy_pass_by_ref, reason = "public signature kept")]
     fn parse(&self, chars: &[char], at: &mut usize) -> Result<Vec<ArrayValue>> {
         let bad = |m: &str| Error::Configuration(format!("malformed array literal: {m}"));
         if chars.get(*at) != Some(&'{') {
@@ -184,7 +175,7 @@ impl ArrayText {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod tests {
     use super::*;

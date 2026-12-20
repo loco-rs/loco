@@ -567,7 +567,7 @@ impl Generator<'_> {
                     #(#record_variants,)*
                 }
 
-                #[allow(unused_imports, reason = "a re-export for the caller: a binary that never names the nested or loaded form leaves it unused")]
+                #[allow(unused_imports, reason = "re-export; may be unused")]
                 #vis use #module::{#nested_name, #loaded_name};
 
                 #(#conversions)*

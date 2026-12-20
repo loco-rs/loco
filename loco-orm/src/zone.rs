@@ -268,10 +268,7 @@ impl TimeZone {
         }
     }
 
-    #[allow(
-        clippy::trivially_copy_pass_by_ref,
-        reason = "signature kept as is; passing by value would change an item other code calls, outside a lint-only pass"
-    )]
+    #[allow(clippy::trivially_copy_pass_by_ref, reason = "public signature kept")]
     fn offset_at(&self, instant: Timestamp) -> FixedOffset {
         match self.0 {
             Kind::Tz(tz) => tz.offset_from_utc_datetime(&instant.naive_utc()).fix(),
@@ -307,7 +304,7 @@ impl TimeZone {
     #[must_use]
     #[allow(
         clippy::many_single_char_names,
-        reason = "short names follow the format or algorithm being implemented"
+        reason = "follow the algorithm's names"
     )]
     pub fn local(&self, y: i32, m: u32, d: u32, h: u32, mi: u32, s: u32) -> Option<TimeWithZone> {
         let wall = NaiveDate::from_ymd_opt(y, m, d)?.and_hms_opt(h, mi, s)?;

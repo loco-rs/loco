@@ -82,7 +82,10 @@ pub trait Numeric {
 }
 macro_rules! numeric {
     ($($t:ty),*) => {$(impl Numeric for $t {
-        #[allow(clippy::cast_lossless, clippy::cast_precision_loss, reason = "i64 has no `From` into f64; the rounding is the conversion a bound compares with")]
+        #[allow(
+            clippy::cast_lossless, clippy::cast_precision_loss,
+            reason = "i64 has no `From` into f64; rounding is intended"
+        )]
         fn as_f64(&self) -> f64 { *self as f64 }
     })*};
 }
@@ -132,10 +135,7 @@ pub enum NumCheck {
 /// and `OnlyInteger`.
 #[doc(hidden)]
 #[must_use]
-#[allow(
-    clippy::float_cmp,
-    reason = "`rem_euclid(2.0) == 1.0` and `fract() != 0.0` are exact tests of whole-number-ness"
-)]
+#[allow(clippy::float_cmp, reason = "exact whole-number tests")]
 pub fn numeric_check<T: Numeric + PartialOrd + ToString>(
     v: &T,
     check: NumCheck,

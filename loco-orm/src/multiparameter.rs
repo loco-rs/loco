@@ -29,10 +29,7 @@ pub enum Part {
 }
 
 impl Part {
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
-    )]
+    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
     const fn int(&self) -> Option<i64> {
         match self {
             Self::Int(i) => Some(*i),

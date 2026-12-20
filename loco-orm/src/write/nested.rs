@@ -651,10 +651,7 @@ where
     ///
     /// Creates are validated by `Graph::validate` already (when they need no read, see
     /// `__validate`); `creates` is true for the ones that were not.
-    #[allow(
-        clippy::unused_self,
-        reason = "method kept so it reads like its siblings and can use `self` later without a signature change"
-    )]
+    #[allow(clippy::unused_self, reason = "kept to read like its sibling methods")]
     fn validate_ops(
         &self,
         ops: &[(usize, Op<R::Target>)],

@@ -412,7 +412,7 @@ impl Messages {
     #[must_use]
     #[allow(
         clippy::literal_string_with_formatting_args,
-        reason = "the braces are literal template text shown in the message, not a format string"
+        reason = "literal template text"
     )]
     pub fn generate_message<C: Column>(
         &self,
@@ -513,7 +513,7 @@ impl Messages {
 
     #[allow(
         clippy::literal_string_with_formatting_args,
-        reason = "the braces are literal template text shown in the message, not a format string"
+        reason = "literal template text"
     )]
     fn full_message(&self, model: &str, name: &str, message: &str) -> String {
         if name == "base" {
@@ -554,7 +554,7 @@ impl Messages {
     /// One entry's text under the overrides of `model`'s scope.
     #[allow(
         clippy::literal_string_with_formatting_args,
-        reason = "the braces are literal template text shown in the message, not a format string"
+        reason = "literal template text"
     )]
     fn rendered(
         &self,
@@ -631,7 +631,7 @@ impl Messages {
     #[must_use]
     #[allow(
         clippy::literal_string_with_formatting_args,
-        reason = "the braces are literal template text shown in the message, not a format string"
+        reason = "literal template text"
     )]
     pub fn full_messages_in<R: crate::load::Relation>(
         &self,
@@ -684,7 +684,7 @@ impl Messages {
     #[must_use]
     #[allow(
         clippy::literal_string_with_formatting_args,
-        reason = "the braces are literal template text shown in the message, not a format string"
+        reason = "literal template text"
     )]
     pub fn record_invalid_message_of<M: Model>(&self, errors: &ValidationErrors) -> String {
         let full = self.full_messages::<M>(errors).join(", ");
@@ -699,7 +699,7 @@ impl Messages {
     #[must_use]
     #[allow(
         clippy::literal_string_with_formatting_args,
-        reason = "the braces are literal template text shown in the message, not a format string"
+        reason = "literal template text"
     )]
     pub fn record_invalid_message(&self, errors: &ValidationErrors) -> String {
         self.chain()

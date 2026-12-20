@@ -8,10 +8,7 @@ use crate::prelude::*;
 /// A value of any type, for the variables a fragment starts from. Never called: the doctests that use it
 /// are `no_run`.
 #[must_use]
-#[allow(
-    clippy::unimplemented,
-    reason = "a documentation-only placeholder that is never called"
-)]
+#[allow(clippy::unimplemented, reason = "doc placeholder, never called")]
 pub fn any<T>() -> T {
     unimplemented!("a guide fragment's starting value")
 }
@@ -206,10 +203,7 @@ pub struct Member {
 }
 
 /// A fresh in-memory SQLite database, for the guide fragments that run.
-#[allow(
-    clippy::expect_used,
-    reason = "a guide helper: an in-memory SQLite database always opens"
-)]
+#[allow(clippy::expect_used, reason = "in-memory SQLite always opens")]
 pub async fn memory_db() -> Db {
     Db::connect("sqlite::memory:")
         .await

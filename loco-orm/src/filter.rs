@@ -35,10 +35,7 @@ pub struct AttrFilter(Rule);
 impl AttrFilter {
     /// Exactly this column of its model (a typed constant: `AttrFilter::column(User::token)`).
     #[must_use]
-    #[allow(
-        clippy::missing_const_for_fn,
-        reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
-    )]
+    #[allow(clippy::missing_const_for_fn, reason = "signature quoted in tests/ui")]
     pub fn column<C: Column>(_column: C) -> Self {
         Self(Rule::Column {
             model: TypeId::of::<C::Model>(),

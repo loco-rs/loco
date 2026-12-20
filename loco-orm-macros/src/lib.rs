@@ -411,10 +411,7 @@ const RESERVED: &[&str] = &[
 // parsing
 
 #[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    reason = "test code: a failed unwrap is the failing test"
-)]
+#[allow(clippy::unwrap_used, reason = "test code")]
 mod tests {
     use super::*;
 

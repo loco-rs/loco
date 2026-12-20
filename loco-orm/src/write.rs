@@ -1807,10 +1807,7 @@ pub enum Dependent {
 
 /// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
 #[doc(hidden)]
-#[allow(
-    clippy::too_many_lines,
-    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-)]
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub async fn run_dependent<R, E>(how: Dependent, source: &R::Source, db: &E) -> Result<()>
 where
     R: crate::load::Relation,
@@ -2338,10 +2335,7 @@ pub(crate) struct RowHint {
     pub(crate) explicit: Vec<&'static str>,
 }
 
-#[allow(
-    clippy::too_many_lines,
-    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-)]
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub(crate) fn stored_row_hinted<M: Model>(
     given: Vec<(&'static str, Bind)>,
     now: Timestamp,
@@ -2815,10 +2809,7 @@ enum Target<M> {
 /// The changeset behind the type `#[model]` generates (`PostChangeset<T>`), which is
 /// the one to name: the columns to write and what to write them on (SPEC §6.3).
 #[doc(hidden)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Changes<M, T> {
     sets: Vec<(&'static str, Node)>,
     /// Columns marked changed whatever their value (`will_change`).
@@ -3549,10 +3540,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     }
 
     /// [`update_in`](Self::update_in), handing `kids` control at each `autosave(relation)` marker.
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
     async fn update_in_with<E: Executor, K: callbacks::Interleaved<M>>(
         self,
         db: &E,
@@ -3882,10 +3870,7 @@ impl<M: Writable> Changes<M, ManyRows> {
     /// # Panics
     /// On a model without a key, or with a composite one.
     #[must_use]
-    #[allow(
-        clippy::panic,
-        reason = "documented misuse (`# Panics`); the model is fixed at compile time, not by runtime input"
-    )]
+    #[allow(clippy::panic, reason = "documented misuse (`# Panics`)")]
     pub fn rekey_with<X: crate::expr::IntoExpr>(self, expr: X) -> Self {
         let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
         let (Some(column), None) = (keys.next(), keys.next()) else {
@@ -3959,14 +3944,8 @@ impl<M: Writable> Changes<M, ManyRows> {
         self.update_all_at(time, true, &columns.__names(), db).await
     }
 
-    #[allow(
-        clippy::similar_names,
-        reason = "names kept as written; a rename would touch unrelated lines"
-    )]
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-    )]
+    #[allow(clippy::similar_names, reason = "names kept as written")]
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
     async fn update_all_at<E>(
         self,
         time: Option<Timestamp>,
@@ -4379,10 +4358,7 @@ fn skipped_destroy<M: Model>(record: &M, pending: callbacks::Staged<M>) -> Resul
     Err(Error::aborted::<M>(Op::Delete))
 }
 
-#[allow(
-    clippy::too_many_lines,
-    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-)]
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 async fn delete_body<M: Keyed>(
     record: &M,
     db: &Erased<'_>,
@@ -5076,7 +5052,7 @@ where
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod tests {
     use super::*;

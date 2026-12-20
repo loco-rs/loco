@@ -197,10 +197,7 @@ pub enum Tweak {
 
 /// What the pool knows of one slot.
 #[derive(Clone, Debug)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct SlotInfo {
     pub id: u64,
     pub in_use: bool,
@@ -214,10 +211,7 @@ pub struct SlotInfo {
     pub pool_jitter: f64,
 }
 
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 struct Meta<C> {
     id: u64,
     in_use: bool,
@@ -488,10 +482,7 @@ impl<C: SlotConn> Inner<C> {
     }
 
     /// A number in `0.0..1.0`: splitmix64 over a counter, seeded from the clock once.
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "deliberate `as` conversion; the rounding to f64 is the documented semantics at this site"
-    )]
+    #[allow(clippy::cast_precision_loss, reason = "f64 rounding is the semantics")]
     fn random(&self) -> f64 {
         let mut x = self
             .rng
@@ -537,10 +528,7 @@ impl<C: SlotConn> Inner<C> {
 }
 
 impl<C: SlotConn> SlotPool<C> {
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
-    )]
+    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
     pub(crate) fn new(settings: Settings, connect: Connector<C>, clock: Clock) -> Self {
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -720,10 +708,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Rails `pool.stat`.
-    #[allow(
-        clippy::significant_drop_tightening,
-        reason = "guard scope kept as written; tightening it would change how long the lock is held"
-    )]
+    #[allow(clippy::significant_drop_tightening, reason = "guard scope kept")]
     pub(crate) fn stat(&self) -> Stat {
         let settings = self.inner.settings();
         let state = self.inner.state();
@@ -795,10 +780,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Rails `@max_connections` (`None` is unlimited).
-    #[allow(
-        clippy::significant_drop_tightening,
-        reason = "guard scope kept as written; tightening it would change how long the lock is held"
-    )]
+    #[allow(clippy::significant_drop_tightening, reason = "guard scope kept")]
     pub(crate) fn set_max(&self, max: Option<usize>) {
         let mut settings = lock(&self.inner.settings);
         settings.max = max;
@@ -1147,14 +1129,8 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// An idle connected slot if there is one right now, else `None` (sqlx `try_acquire`).
-    #[allow(
-        clippy::unused_async,
-        reason = "kept async: callers `.await` it and the pool API is async by design"
-    )]
-    #[allow(
-        clippy::unused_async_trait_impl,
-        reason = "the trait method is async; this impl has nothing to await"
-    )]
+    #[allow(clippy::unused_async, reason = "kept async: callers `.await` it")]
+    #[allow(clippy::unused_async_trait_impl, reason = "trait method is async")]
     pub(crate) async fn try_checkout(&self) -> Option<Lease<C>> {
         let (id, raw) = {
             let mut state = self.inner.state();
@@ -1556,10 +1532,7 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Close idle slots idle at least `minimum_idle` (Rails `flush`), keeping `min` slots unless
     /// `minimum_idle` is zero or less. Returns how many closed.
-    #[allow(
-        clippy::cast_possible_wrap,
-        reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
-    )]
+    #[allow(clippy::cast_possible_wrap, reason = "count or index, far below max")]
     pub(crate) async fn flush(&self, minimum_idle: Option<f64>) -> usize {
         let Some(minimum_idle) = minimum_idle else {
             return 0;
@@ -1618,10 +1591,7 @@ impl<C: SlotConn> SlotPool<C> {
     /// checkout timeout for every matching leased connection to come back, then close them all. `force` (the bang
     /// forms) proceeds after the timeout, taking the leases that did not return; otherwise the pool is restored and
     /// [`Error::ExclusiveConnectionTimeout`] is returned (Rails `with_exclusively_acquired_all_connections`).
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
     pub(crate) async fn disconnect_all(&self, force: bool, reloadable_only: bool) -> Result<()> {
         // Rails waits twice the checkout timeout for the other holders (`attempt_to_checkout_all_existing_connections`).
         let timeout = self.inner.settings().checkout_timeout * 2;
@@ -1851,10 +1821,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Rails `reap`: a lease its owner abandoned is returned or removed.
-    #[allow(
-        clippy::similar_names,
-        reason = "names kept as written; a rename would touch unrelated lines"
-    )]
+    #[allow(clippy::similar_names, reason = "names kept as written")]
     pub(crate) fn reap(&self) {
         let mut state = self.inner.state();
         let stale: Vec<u64> = state
@@ -1871,14 +1838,8 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Rails `prepopulate`: open slots until the pool has `min`, each allowed to preconnect.
-    #[allow(
-        clippy::unused_async,
-        reason = "kept async: callers `.await` it and the pool API is async by design"
-    )]
-    #[allow(
-        clippy::unused_async_trait_impl,
-        reason = "the trait method is async; this impl has nothing to await"
-    )]
+    #[allow(clippy::unused_async, reason = "kept async: callers `.await` it")]
+    #[allow(clippy::unused_async_trait_impl, reason = "trait method is async")]
     pub(crate) async fn prepopulate(&self) -> Result<usize> {
         let min = self.inner.settings().min;
         if self.is_closed() || !self.activated() {
@@ -2114,10 +2075,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Rails `disconnect!` of the idle slots, then the pool refuses new checkouts.
-    #[allow(
-        clippy::significant_drop_tightening,
-        reason = "guard scope kept as written; tightening it would change how long the lock is held"
-    )]
+    #[allow(clippy::significant_drop_tightening, reason = "guard scope kept")]
     pub(crate) async fn close(&self) {
         self.inner.closed.store(true, Ordering::Release);
         let removed: Vec<Option<C>> = {
@@ -2251,10 +2209,7 @@ impl<C: SlotConn> Lease<C> {
 
 impl<C: SlotConn> std::ops::Deref for Lease<C> {
     type Target = C;
-    #[allow(
-        clippy::expect_used,
-        reason = "a `Lease` is built connected, and `conn` is taken only by `drop` and the consuming methods"
-    )]
+    #[allow(clippy::expect_used, reason = "`conn` taken only on drop/consume")]
     fn deref(&self) -> &C {
         // reason: a `Lease` is built connected, and `conn` is taken only by `drop` and the consuming methods.
         self.conn.as_ref().expect("a leased slot is connected")

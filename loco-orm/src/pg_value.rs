@@ -335,7 +335,7 @@ macro_rules! pg_type {
         impl PgElem for $t {
             #[allow(
                 clippy::redundant_closure_for_method_calls,
-                reason = "`$parse` is caller-written; a method path cannot be named for every `$cur` type"
+                reason = "`$parse` is caller-written; no method path fits every type"
             )]
             fn read(bytes: &[u8], index: usize) -> Result<Self> {
                 let mut $cur = Cur::new(bytes, index, $what);
@@ -736,10 +736,7 @@ impl From<Decimal> for PgNumeric {
 }
 
 /// The binary form of a `numeric`: `ndigits`, `weight`, `sign`, `dscale`, then base-10000 digits.
-#[allow(
-    clippy::cast_sign_loss,
-    reason = "deliberate `as` conversion; the value is a bit pattern or is known non-negative here"
-)]
+#[allow(clippy::cast_sign_loss, reason = "bit pattern or known non-negative")]
 fn read_numeric(c: &mut Cur<'_>) -> Result<PgNumeric> {
     let ndigits = c.i16()?;
     let weight = i32::from(c.i16()?);
@@ -1051,7 +1048,7 @@ fn interval_array_text(array: &IntervalArray) -> String {
 /// consume the whole element).
 #[allow(
     clippy::redundant_closure_for_method_calls,
-    reason = "the closure sits inside a macro-generated reader where the method path cannot be named"
+    reason = "macro-generated reader; no method path can be named"
 )]
 fn read_nullable_array<T>(
     cur: &mut Cur<'_>,
@@ -1138,7 +1135,7 @@ impl fmt::Display for Cidr {
 impl fmt::Display for MacAddr {
     #[allow(
         clippy::many_single_char_names,
-        reason = "short names follow the format or algorithm being implemented"
+        reason = "follow the algorithm's names"
     )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let [a, b, c, d, e, g] = self.0;
@@ -1939,10 +1936,7 @@ fn epoch() -> NaiveDate {
 }
 
 /// `YYYY-MM-DD`, with `BC` for years before 1 (chrono year 0 is 1 BC; PostgreSQL has no year 0).
-#[allow(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "signature kept as is; passing by value would change an item other code calls, outside a lint-only pass"
-)]
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "public signature kept")]
 fn date_text(d: &Date) -> String {
     let year = d.year();
     if year >= 1 {
@@ -2731,10 +2725,7 @@ pub fn returning_name(name: &'static str, logical: LogicalType) -> &'static str 
     if !matches!(logical, LogicalType::Pg(k) if k.is_multirange()) {
         return name;
     }
-    #[allow(
-        clippy::items_after_statements,
-        reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
-    )]
+    #[allow(clippy::items_after_statements, reason = "helper by its single use")]
     static NAMES: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
     let mut names = NAMES
         .get_or_init(Mutex::default)
@@ -2774,7 +2765,7 @@ pg_array! {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod tests {
     use super::*;
@@ -2984,13 +2975,10 @@ impl From<[f64; 2]> for Point {
 
 impl Line {
     /// The line through two points, as PostgreSQL builds it (`[(0,0),(1,1)]` is `{1,-1,0}`).
-    #[allow(
-        clippy::float_cmp,
-        reason = "the vertical and horizontal cases compare the given coordinates exactly"
-    )]
+    #[allow(clippy::float_cmp, reason = "exact coordinate comparison")]
     #[allow(
         clippy::suboptimal_flops,
-        reason = "plain arithmetic keeps the last bit identical to the expected PostgreSQL text; a fused multiply-add would not"
+        reason = "plain arithmetic matches the PostgreSQL text bit for bit"
     )]
     pub fn through(p: Point, q: Point) -> std::result::Result<Self, ParseError> {
         if p == q {
@@ -3024,7 +3012,7 @@ impl std::str::FromStr for Line {
     /// `{a,b,c}`, or two points (`[(0,0),(1,1)]`, `(0,0),(1,1)`, `0,0,1,1`).
     #[allow(
         clippy::many_single_char_names,
-        reason = "short names follow the format or algorithm being implemented"
+        reason = "follow the algorithm's names"
     )]
     fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
         let n = numbers("line", s)?;

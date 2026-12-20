@@ -269,10 +269,7 @@ fn store<M: Model>(names: Option<Arc<[&'static str]>>) -> Option<Arc<[&'static s
 /// was set before.
 #[must_use = "dropping the guard restores the previous list; call `keep` to leave it set"]
 pub struct InspectList<M: Model> {
-    #[allow(
-        clippy::option_option,
-        reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
-    )]
+    #[allow(clippy::option_option, reason = "outer: not given; inner: value")]
     previous: Option<Option<Arc<[&'static str]>>>,
     _model: PhantomData<fn() -> M>,
 }

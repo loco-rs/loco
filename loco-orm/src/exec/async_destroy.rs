@@ -93,10 +93,7 @@ pub async fn enqueue_after_commit<E: Executor>(job: DestroyJob, db: &E) -> Resul
     }
 }
 
-#[allow(
-    clippy::missing_fields_in_debug,
-    reason = "Debug shows the identifying fields only; the rest are handles or closures with no useful Debug"
-)]
+#[allow(clippy::missing_fields_in_debug, reason = "identifying fields only")]
 impl std::fmt::Debug for DestroyJob {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DestroyJob")

@@ -3224,10 +3224,7 @@ pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
 /// is `id_column IS NULL` (Rails `where(field: [nil, a])`), in the order first seen.
 #[doc(hidden)]
 #[must_use]
-#[allow(
-    clippy::expect_used,
-    reason = "a group is created with its first key, so it is never empty"
-)]
+#[allow(clippy::expect_used, reason = "a group is never empty")]
 pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<P::Model> {
     let mut groups: Vec<(Option<&'static str>, Vec<Bind>)> = Vec::new();
     for entry in refs {

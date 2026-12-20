@@ -21,10 +21,7 @@ use crate::exec::{Current, Db, Run};
 
 /// The pool of the database in scope ([`Current`]); an assertion with none panics, as a
 /// failed one does.
-#[allow(
-    clippy::panic,
-    reason = "a query assertion with no pool in scope is a broken test, reported by panicking"
-)]
+#[allow(clippy::panic, reason = "assertion with no pool is a broken test")]
 fn db_in_scope() -> Db {
     Current::db().unwrap_or_else(|| match Current::get() {
         Err(e) => panic!("{e}"),
@@ -144,14 +141,8 @@ pub fn check_queries_count<T>(
 }
 
 /// Rails `assert_queries_count(n) { .. }`: panics unless the block sent exactly `n` statements.
-#[allow(
-    clippy::panic,
-    reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
-)]
-#[allow(
-    clippy::missing_panics_doc,
-    reason = "test and fixture helper: it panics by design to fail the test"
-)]
+#[allow(clippy::panic, reason = "assertions panic, as in Rails")]
+#[allow(clippy::missing_panics_doc, reason = "test helper; panics by design")]
 pub fn assert_queries_count<T>(
     count: usize,
     fut: impl IntoFuture<Output = T>,
@@ -166,14 +157,8 @@ pub fn assert_queries_count<T>(
 }
 
 /// Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one statement.
-#[allow(
-    clippy::panic,
-    reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
-)]
-#[allow(
-    clippy::missing_panics_doc,
-    reason = "test and fixture helper: it panics by design to fail the test"
-)]
+#[allow(clippy::panic, reason = "assertions panic, as in Rails")]
+#[allow(clippy::missing_panics_doc, reason = "test helper; panics by design")]
 pub fn assert_any_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future<Output = T>> {
     Run::__new(async move {
         let (out, verdict) = check_queries_count(None, false, fut).await;
@@ -190,10 +175,7 @@ pub fn assert_no_queries<T>(fut: impl IntoFuture<Output = T>) -> Run<impl Future
 }
 
 /// [`assert_queries_match`] as a value.
-#[allow(
-    clippy::similar_names,
-    reason = "names kept as written; a rename would touch unrelated lines"
-)]
+#[allow(clippy::similar_names, reason = "names kept as written")]
 pub fn check_queries_match<T>(
     matcher: impl QueryMatch,
     count: Option<usize>,
@@ -221,14 +203,8 @@ pub fn check_queries_match<T>(
 
 /// Rails `assert_queries_match(pattern, count: ..) { .. }`: panics unless `count` statements (at least one when
 /// `None`) match.
-#[allow(
-    clippy::panic,
-    reason = "a failed assertion reports by panicking, as Rails' `assert_*` raise"
-)]
-#[allow(
-    clippy::missing_panics_doc,
-    reason = "test and fixture helper: it panics by design to fail the test"
-)]
+#[allow(clippy::panic, reason = "assertions panic, as in Rails")]
+#[allow(clippy::missing_panics_doc, reason = "test helper; panics by design")]
 pub fn assert_queries_match<T>(
     matcher: impl QueryMatch,
     count: Option<usize>,

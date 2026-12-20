@@ -26,10 +26,7 @@ pub struct InMemory {
 impl InMemory {
     /// `rows` ordered by the position of their key among the ids, a group of one key in the
     /// order it was read, then offset and limit.
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
-    )]
+    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
     pub(crate) fn arrange<M: Model>(&self, rows: Vec<M>) -> Vec<M> {
         let key_of = |row: &M| -> Option<Bind> {
             let mut parts: Vec<Bind> = self
@@ -183,10 +180,7 @@ async fn next_ids<E: Executor>(
 }
 
 /// Order `ast` by the position of its key among `ids`, as the in-memory order does.
-#[allow(
-    clippy::cast_possible_wrap,
-    reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
-)]
+#[allow(clippy::cast_possible_wrap, reason = "count or index, far below max")]
 fn order_by_ids(ast: &mut SelectAst, key_cols: &[&'static str], ids: &[Bind]) {
     let arms: Vec<(Node, Node)> = ids
         .iter()

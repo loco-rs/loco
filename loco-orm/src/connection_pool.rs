@@ -54,10 +54,7 @@ pub fn permanent_connection_checkout() -> PermanentCheckout {
 
 /// One slot of the pool (Rails: one connection of `pool.connections`).
 #[derive(Clone, Debug, PartialEq)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct ConnectionInfo {
     /// The slot's number, stable while it lives.
     pub id: u64,
@@ -596,10 +593,7 @@ pub struct PoolConnection {
 }
 
 impl PoolConnection {
-    #[allow(
-        clippy::expect_used,
-        reason = "an invariant documented where it is relied on"
-    )]
+    #[allow(clippy::expect_used, reason = "invariant documented at use")]
     fn lease(&self) -> &dyn LeaseOps {
         self.lease
             .as_deref()
@@ -614,10 +608,7 @@ impl PoolConnection {
     }
 
     /// Rails `connect!` / `verify!`: connect the slot if it is not, ping it if it was idle a while.
-    #[allow(
-        clippy::expect_used,
-        reason = "an invariant documented where it is relied on"
-    )]
+    #[allow(clippy::expect_used, reason = "invariant documented at use")]
     pub async fn connect(&mut self) -> Result<()> {
         self.lease
             .as_mut()
@@ -640,10 +631,7 @@ impl PoolConnection {
     }
 
     /// Rails `active?`: the connection answers a ping. A slot that is not connected is not active.
-    #[allow(
-        clippy::expect_used,
-        reason = "an invariant documented where it is relied on"
-    )]
+    #[allow(clippy::expect_used, reason = "invariant documented at use")]
     pub async fn active(&mut self) -> bool {
         self.lease
             .as_mut()
@@ -655,10 +643,7 @@ impl PoolConnection {
 
     /// The server's process number for the connection (PostgreSQL `pg_backend_pid()`); `None` where the
     /// server has none or the slot is not connected.
-    #[allow(
-        clippy::expect_used,
-        reason = "an invariant documented where it is relied on"
-    )]
+    #[allow(clippy::expect_used, reason = "invariant documented at use")]
     pub async fn backend_pid(&mut self) -> Option<i64> {
         self.lease
             .as_mut()
@@ -819,10 +804,7 @@ impl LeasedConnection {
     }
 }
 
-#[allow(
-    clippy::missing_fields_in_debug,
-    reason = "Debug shows the identifying fields only; the rest are handles or closures with no useful Debug"
-)]
+#[allow(clippy::missing_fields_in_debug, reason = "identifying fields only")]
 impl std::fmt::Debug for LeasedConnection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("LeasedConnection")

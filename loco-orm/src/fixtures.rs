@@ -561,10 +561,7 @@ impl Fixtures {
         self.join_ref_to(relation, key, column)
     }
 
-    #[allow(
-        clippy::panic,
-        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
-    )]
+    #[allow(clippy::panic, reason = "documented call-order contract")]
     fn join_ref_to<R: Relation>(
         mut self,
         relation: R,
@@ -692,10 +689,7 @@ impl Fixtures {
     }
 
     /// The set of `C`'s table, for the per-column builder call `call`.
-    #[allow(
-        clippy::panic,
-        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
-    )]
+    #[allow(clippy::panic, reason = "documented call-order contract")]
     fn column_set<C: crate::model::Column>(&mut self, call: &str) -> (&mut TableSet, &'static str) {
         let (table, column) = (<C::Model as Model>::TABLE, C::NAME);
         let set = self.tables.iter_mut().rev().find(|t| t.table == table);
@@ -797,10 +791,7 @@ impl Fixtures {
     /// [`encrypted`](Self::encrypted) for a `json` column: the YAML mapping is encrypted as a JSON
     /// document and stored as the column's JSON value (`EncryptedDocument`, D2131).
     #[must_use]
-    #[allow(
-        clippy::used_underscore_binding,
-        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
-    )]
+    #[allow(clippy::used_underscore_binding, reason = "type witness, never read")]
     pub fn encrypted_document<S: crate::encryption::Scheme>(
         mut self,
         _column: impl crate::model::Column,
@@ -824,14 +815,8 @@ impl Fixtures {
     /// writes `author_id` as <code>[identify]("david")</code>. The relation's source model must already
     /// be a table of the set.
     #[must_use]
-    #[allow(
-        clippy::panic,
-        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
-    )]
-    #[allow(
-        clippy::missing_panics_doc,
-        reason = "test and fixture helper: it panics by design to fail the test"
-    )]
+    #[allow(clippy::panic, reason = "documented call-order contract")]
+    #[allow(clippy::missing_panics_doc, reason = "test helper; panics by design")]
     pub fn refer<R: Relation>(mut self, relation: R) -> Self {
         let columns = foreign_key_columns(relation);
         let set = self
@@ -884,14 +869,8 @@ impl Fixtures {
     /// `commentable: ann (Post)`: the id column gets <code>[identify]("ann")</code> and the type column
     /// gets `Type` as written. The `#[polymorphic]` field's model must already be a table of the set.
     #[must_use]
-    #[allow(
-        clippy::panic,
-        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
-    )]
-    #[allow(
-        clippy::missing_panics_doc,
-        reason = "test and fixture helper: it panics by design to fail the test"
-    )]
+    #[allow(clippy::panic, reason = "documented call-order contract")]
+    #[allow(clippy::missing_panics_doc, reason = "test helper; panics by design")]
     pub fn refer_morph<P: Morph>(mut self, key: &'static str, morph: P) -> Self {
         let _ = morph;
         assert!(
@@ -920,14 +899,8 @@ impl Fixtures {
     /// `has_many :through` a join model (`has_many :treasures, through: :parrot_treasures`)
     /// takes the same list and fills the join model's table.
     #[must_use]
-    #[allow(
-        clippy::panic,
-        reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
-    )]
-    #[allow(
-        clippy::missing_panics_doc,
-        reason = "test and fixture helper: it panics by design to fail the test"
-    )]
+    #[allow(clippy::panic, reason = "documented call-order contract")]
+    #[allow(clippy::missing_panics_doc, reason = "test helper; panics by design")]
     pub fn habtm<R: Relation>(mut self, relation: R) -> Self {
         let _ = relation;
         let hops = R::hops();
@@ -1390,14 +1363,8 @@ impl FixtureSets {
     /// Load each set into the handle of the same name. A set with no handle, or a handle
     /// with no set, is a [`Configuration`](Error::Configuration) error naming it (nothing is
     /// written then). Each load is atomic per database; the databases do not commit together.
-    #[allow(
-        clippy::expect_used,
-        reason = "every set name was checked against `dbs` above"
-    )]
-    #[allow(
-        clippy::missing_panics_doc,
-        reason = "test and fixture helper: it panics by design to fail the test"
-    )]
+    #[allow(clippy::expect_used, reason = "name checked against `dbs` above")]
+    #[allow(clippy::missing_panics_doc, reason = "test helper; panics by design")]
     pub async fn load(&self, dbs: &[(&str, &crate::exec::Db)]) -> Result<Vec<(String, usize)>> {
         for (name, _) in &self.sets {
             if !dbs.iter().any(|(n, _)| n == name) {
@@ -2878,10 +2845,7 @@ fn is_binary_tag(tag: &serde_yaml::value::Tag) -> bool {
     )
 }
 
-#[allow(
-    clippy::cast_possible_truncation,
-    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
-)]
+#[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
 fn base64_decode(text: &str) -> std::result::Result<Vec<u8>, String> {
     let mut out = Vec::new();
     let (mut acc, mut bits) = (0u32, 0u32);
@@ -2971,10 +2935,7 @@ fn int_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Stri
 }
 
 /// [`bind_of`] for the floating point and decimal columns.
-#[allow(
-    clippy::cast_possible_truncation,
-    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
-)]
+#[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
 fn float_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
     use LogicalType as L;
     let wrong = |what: &str| format!("expected {what}, got {value:?}");
@@ -3235,7 +3196,7 @@ async fn superuser<E: Primary>(db: &E) -> Result<bool> {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod tests {
     use super::*;

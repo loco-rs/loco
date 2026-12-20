@@ -160,10 +160,7 @@ impl Generator<'_> {
                         "`foreign_key = (..)` does not combine with `as`",
                     ));
                 }
-                #[allow(
-                    clippy::expect_used,
-                    reason = "`parse_relation` fills `foreign_key_rest` only after `foreign_key`"
-                )]
+                #[allow(clippy::expect_used, reason = "filled only after `foreign_key`")]
                 let mut fks = vec![relation
                     .foreign_key
                     .clone()
@@ -211,7 +208,7 @@ impl Generator<'_> {
                         let types: Vec<_> = fks
                             .iter()
                             .map(|fk| {
-                                #[allow(clippy::expect_used, reason = "the loop above returned an error for any `fk` that is not a field")]
+                                #[allow(clippy::expect_used, reason = "checked above")]
                                 let f = self
                                     .fields
                                     .iter()

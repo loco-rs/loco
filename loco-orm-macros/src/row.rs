@@ -24,10 +24,7 @@ pub fn derive_row_impl(input: Tokens) -> Result<Tokens> {
     let name_text = name.to_string();
     let mut reads = Vec::new();
     for field in &fields.named {
-        #[allow(
-            clippy::expect_used,
-            reason = "`fields` is `Fields::Named`, whose fields all have an ident"
-        )]
+        #[allow(clippy::expect_used, reason = "`Fields::Named` fields have idents")]
         let ident = field.ident.as_ref().expect("named field");
         let mut column = ident.unraw().to_string();
         for attr in field.attrs.iter().filter(|a| a.path().is_ident("row")) {
@@ -94,10 +91,7 @@ pub fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut reads = Vec::new();
     let mut names = Vec::new();
     for field in &mut fields.named {
-        #[allow(
-            clippy::expect_used,
-            reason = "`fields` is `Fields::Named`, whose fields all have an ident"
-        )]
+        #[allow(clippy::expect_used, reason = "`Fields::Named` fields have idents")]
         let ident = field.ident.clone().expect("named field");
         names.push(ident.to_string());
         let mut expr: Option<Expr> = None;

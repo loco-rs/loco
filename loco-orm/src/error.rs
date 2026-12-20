@@ -1095,10 +1095,7 @@ impl Error {
 }
 
 impl fmt::Display for Error {
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-    )]
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Warning(w) => write!(f, "[loco_orm::Warning] {w}"),

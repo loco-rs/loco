@@ -726,7 +726,7 @@ impl AdapterRegistry {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod adapter_tests {
     use super::*;
@@ -904,10 +904,7 @@ impl EnvConfig {
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    reason = "test code: a failed unwrap is the failing test"
-)]
+#[allow(clippy::unwrap_used, reason = "test code")]
 mod dbconsole_tests {
     use super::*;
 

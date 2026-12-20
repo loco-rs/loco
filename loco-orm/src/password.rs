@@ -149,10 +149,7 @@ pub trait ResetsPassword: SecurePassword {
 /// purpose: `user.generate_token_for::<ResetToken<User::password_digest>>()`.
 pub struct ResetToken<C>(std::marker::PhantomData<fn() -> C>);
 
-#[allow(
-    clippy::type_repetition_in_bounds,
-    reason = "the `'static` bound is kept apart from the trait bound it qualifies, for readability"
-)]
+#[allow(clippy::type_repetition_in_bounds, reason = "`'static` kept apart")]
 impl<C: ResetsPassword> crate::model::TokenFor<C::Model> for ResetToken<C>
 where
     C: 'static,
@@ -314,7 +311,7 @@ fn all_checked<T>(items: &[T], mut check: impl FnMut(&T) -> bool) -> bool {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod all_checked_tests {
     use super::all_checked;
@@ -418,7 +415,7 @@ pub fn validate_password(
 #[must_use]
 #[allow(
     clippy::expect_used,
-    reason = "test helper, documented under Panics: bcrypt refuses only a cost outside 4..=31"
+    reason = "test helper; bcrypt refuses only a cost outside 4..=31"
 )]
 pub fn digest_for_tests(plain: &str, cost: u32) -> String {
     bcrypt::hash(plain, cost).expect("bcrypt cost")

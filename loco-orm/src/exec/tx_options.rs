@@ -118,10 +118,7 @@ impl AsDbError for Error {
 /// # let _ = options;
 /// ```
 #[derive(Clone, Debug, Default)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct TxOptions {
     isolation: Option<Isolation>,
     read_only: bool,

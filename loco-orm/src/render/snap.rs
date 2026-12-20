@@ -62,10 +62,7 @@ impl Snap {
         self.line(&line);
     }
 
-    #[allow(
-        clippy::expect_used,
-        reason = "test snapshot I/O: a failed write is the failing test"
-    )]
+    #[allow(clippy::expect_used, reason = "test snapshot I/O")]
     pub(crate) fn finish(self, digest: u64) {
         let path = format!(
             "{}/src/render/testdata/{}.head",

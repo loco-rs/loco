@@ -482,7 +482,7 @@ const fn sqlite_lookup(what: Reflect) -> Option<&'static str> {
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
+    reason = "test code"
 )]
 mod tests {
     use super::*;

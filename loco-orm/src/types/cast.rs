@@ -154,7 +154,7 @@ pub fn integer_serialize(text: &str, bytes: u32) -> Result<Option<i64>, RangeErr
 /// The leading float of Ruby's `String#to_f` (`"1e3"` is 1000, `"1.5x"` is 1.5, `"x"` is 0).
 #[allow(
     clippy::many_single_char_names,
-    reason = "short names follow the format or algorithm being implemented"
+    reason = "follow the algorithm's names"
 )]
 fn ruby_to_f(text: &str) -> f64 {
     let t = text.trim_start();
@@ -244,7 +244,7 @@ pub fn decimal(text: &str) -> Option<Decimal> {
 
 #[allow(
     clippy::many_single_char_names,
-    reason = "short names follow the format or algorithm being implemented"
+    reason = "follow the algorithm's names"
 )]
 fn ruby_to_decimal_text(text: &str) -> String {
     let t = text.trim_start();

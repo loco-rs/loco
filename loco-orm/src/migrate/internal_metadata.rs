@@ -103,10 +103,7 @@ impl InternalMetadata {
     }
 
     /// Whether the table is there. `false` when the metadata is disabled.
-    #[allow(
-        clippy::items_after_statements,
-        reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
-    )]
+    #[allow(clippy::items_after_statements, reason = "helper by its single use")]
     pub async fn table_exists<E: Executor>(&self, db: &E) -> Result<bool> {
         if !self.enabled {
             return Ok(false);

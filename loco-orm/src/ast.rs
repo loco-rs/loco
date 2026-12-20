@@ -741,10 +741,7 @@ pub struct OrderAst {
 
 /// One join.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct JoinAst {
     pub left: bool,
     /// `FULL JOIN` (both sides keep their unmatched rows); `left` is false when set.
@@ -815,10 +812,7 @@ pub struct CteAst {
 
 /// A `SELECT`.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct SelectAst {
     pub table: &'static str,
     /// The model the select reads for, so its statement is named for it (`Book Load`).
@@ -1409,10 +1403,7 @@ impl PartialEq<SqlText> for String {
 
 /// Rendered SQL and its binds.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Statement {
     pub sql: SqlText,
     pub binds: Vec<Bind>,

@@ -84,7 +84,7 @@ impl Probe {
 
     #[allow(
         clippy::significant_drop_tightening,
-        reason = "`f` borrows the table's state, so the lock must stay held while it runs"
+        reason = "`f` borrows the state, so the lock stays held"
     )]
     fn with_table<T>(&self, table: &str, f: impl FnOnce(Option<&TableState>) -> T) -> T {
         let mut state = self

@@ -155,10 +155,7 @@ impl Encryptor {
     /// When `C` is not zlib and `compress` is `false`: Rails refuses `compress: false` together with a
     /// `compressor:` (see [`Encryptor::try_with_compressor`] for the error).
     #[must_use]
-    #[allow(
-        clippy::panic,
-        reason = "the panicking form of `try_with_compressor`: a refused combination is a configuration bug"
-    )]
+    #[allow(clippy::panic, reason = "panicking form; a config bug")]
     pub fn with_compressor<C: crate::crypto::Compressor + Send + Sync + 'static>(
         self,
         compress: bool,

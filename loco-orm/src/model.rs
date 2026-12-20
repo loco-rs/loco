@@ -23,10 +23,7 @@ pub use signed::{GeneratesTokens, SignedId, TokenFor};
 /// What Loco knows about one column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[doc(hidden)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct ColumnInfo {
     /// Column name in the database.
     pub name: &'static str,
@@ -2791,10 +2788,7 @@ pub trait Record: Keyed {
     /// whose `belongs_to :topic, counter_cache: true, touch: true` target is loaded): the counter
     /// goes down silently, and the given parent runs its touch callbacks. By id
     /// ([`destroy`](Self::destroy)) the touch stays silent (D2208).
-    #[allow(
-        clippy::used_underscore_binding,
-        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
-    )]
+    #[allow(clippy::used_underscore_binding, reason = "type witness, never read")]
     fn destroy_with<R, E>(
         self,
         _relation: R,
@@ -3548,10 +3542,7 @@ pub struct DynColumn<M: Model> {
     _model: std::marker::PhantomData<fn() -> M>,
 }
 
-#[allow(
-    clippy::expl_impl_clone_on_copy,
-    reason = "hand-written Clone avoids the `M: Clone` bound a derive would add on a type that only holds `PhantomData<M>`/references"
-)]
+#[allow(clippy::expl_impl_clone_on_copy, reason = "avoids a derive's M: Clone")]
 impl<M: Model> Clone for DynColumn<M> {
     fn clone(&self) -> Self {
         *self

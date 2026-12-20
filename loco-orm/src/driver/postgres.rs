@@ -151,10 +151,7 @@ impl sqlx::Encode<'_, sqlx::Postgres> for Untyped {
 type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
-#[allow(
-    clippy::too_many_lines,
-    reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
-)]
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 fn prepare(statement: Statement) -> Result<Query> {
     let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
     let sql = statement.sql.shared();
@@ -705,10 +702,7 @@ pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Op
 }
 
 /// A `real` column, or a `float` / `double precision` one (Rails' `t.float` is `float8`) narrowed to the field's `f32`.
-#[allow(
-    clippy::cast_possible_truncation,
-    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
-)]
+#[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
 pub(super) fn get_f32(row: &PgRow, index: usize) -> Result<Option<f32>> {
     use sqlx::{TypeInfo, ValueRef};
     let wide = row
@@ -849,10 +843,7 @@ pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
 }
 
 /// The value of a key column as a [`Bind`], by its PostgreSQL type (`disable_joins`, D231).
-#[allow(
-    clippy::cast_possible_truncation,
-    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
-)]
+#[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
 pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     use sqlx::{TypeInfo, ValueRef};
     let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
@@ -892,18 +883,12 @@ pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
 
 /// A binary `smallint` / `integer` / `bigint` cell no wider than `T`, widened; `None` takes the
 /// general path (sqlx's type checks and errors).
-#[allow(
-    clippy::option_option,
-    reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
-)]
+#[allow(clippy::option_option, reason = "outer: not given; inner: value")]
 fn binary_int<T: TryFrom<i64>>(row: &PgRow, index: usize) -> Option<Option<T>> {
     int_of(binary_cell(row, index)?)
 }
 
-#[allow(
-    clippy::option_option,
-    reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
-)]
+#[allow(clippy::option_option, reason = "outer: not given; inner: value")]
 fn int_of<T: TryFrom<i64>>(cell: (u32, Option<&[u8]>)) -> Option<Option<T>> {
     let (oid, b) = match cell {
         (_, None) => return Some(None),

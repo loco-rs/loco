@@ -1398,10 +1398,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.in_order_values(column, values, false)
     }
 
-    #[allow(
-        clippy::cast_possible_wrap,
-        reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
-    )]
+    #[allow(clippy::cast_possible_wrap, reason = "count or index, far below max")]
     fn in_order_values<X, V, W>(mut self, column: X, values: V, filter: bool) -> Self
     where
         X: IntoExpr,
@@ -2000,11 +1997,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// NULL or names no record is left out.
     #[allow(
         clippy::no_effect_underscore_binding,
-        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
-    )]
-    #[allow(
         clippy::used_underscore_binding,
-        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
+        reason = "`_relation`/`_column` is a type witness, never read"
     )]
     pub async fn group_by_relation<R, E>(
         self,
@@ -3585,10 +3579,7 @@ where
     fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {
         let at = *index;
         *index += 1;
-        #[allow(
-            clippy::items_after_statements,
-            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
-        )]
+        #[allow(clippy::items_after_statements, reason = "helper by its single use")]
         type Nullish<X, S, I> = <<X as IntoExpr>::Null as Nullability>::Or<
             <<X as IntoExpr>::Scope as Within<S, I>>::Null,
         >;
@@ -4123,11 +4114,8 @@ impl<S, T> Select<S, T> {
     /// a row (`None` is no record); a key that names no record is no record, not an error.
     #[allow(
         clippy::no_effect_underscore_binding,
-        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
-    )]
-    #[allow(
         clippy::used_underscore_binding,
-        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
+        reason = "`_relation`/`_column` is a type witness, never read"
     )]
     pub async fn with_related<R, K, E>(
         self,

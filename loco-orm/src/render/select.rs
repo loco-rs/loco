@@ -477,10 +477,7 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
 /// The statement for a select that filters on one column against one value, from the text rendered
 /// for the same select with another value: only that bind differs, so the text is shared and the
 /// bind swapped in. Anything else renders as usual (`None`: the caller renders).
-#[allow(
-    clippy::similar_names,
-    reason = "names kept as written; a rename would touch unrelated lines"
-)]
+#[allow(clippy::similar_names, reason = "names kept as written")]
 pub fn select_shaped(ast: &mut SelectAst, dialect: Dialect) -> Out<Statement> {
     use std::sync::{OnceLock, RwLock};
     type Shapes =

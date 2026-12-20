@@ -96,10 +96,7 @@ enum DumpDefault {
 
 /// One column.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 struct DumpColumn {
     pub name: String,
     pub ty: DumpType,
@@ -146,10 +143,7 @@ pub enum DumpSchemas {
     Named(Vec<String>),
 }
 
-#[allow(
-    clippy::missing_fields_in_debug,
-    reason = "Debug shows the identifying fields only; the rest are handles or closures with no useful Debug"
-)]
+#[allow(clippy::missing_fields_in_debug, reason = "identifying fields only")]
 impl std::fmt::Debug for DumpOptions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DumpOptions")
@@ -661,10 +655,7 @@ fn is_infinite(t: &str) -> bool {
 
 /// One bound as a Rust expression (`Some(None)` when unbounded), wrapped in `Infinitable` when
 /// `wrap`; `None` for a bound the DSL cannot spell.
-#[allow(
-    clippy::option_option,
-    reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
-)]
+#[allow(clippy::option_option, reason = "outer: not given; inner: value")]
 fn range_bound(kind: &str, text: Option<&str>, wrap: bool) -> Option<Option<String>> {
     let Some(text) = text else { return Some(None) };
     if wrap && is_infinite(text) {
@@ -685,10 +676,7 @@ fn range_bound(kind: &str, text: Option<&str>, wrap: bool) -> Option<Option<Stri
 
 /// The `PgRange` constructor call for the bounds: a Rust range when one spells it, `new` with
 /// explicit `Bound`s otherwise.
-#[allow(
-    clippy::ref_option,
-    reason = "signature kept as is; the `&Option<T>` is what the callers hold, and changing it is outside a lint-only pass"
-)]
+#[allow(clippy::ref_option, reason = "callers hold `&Option<T>`")]
 fn range_expr(
     range: &str,
     lo: &Option<String>,
@@ -780,7 +768,7 @@ fn numrange_value(text: &str) -> Option<String> {
 /// One finite `tsrange`/`tstzrange` bound as a timestamp expression.
 #[allow(
     clippy::many_single_char_names,
-    reason = "short names follow the format or algorithm being implemented"
+    reason = "follow the algorithm's names"
 )]
 fn timestamp_value(kind: &str, text: &str) -> Option<String> {
     let text = if kind == "tstzrange" {

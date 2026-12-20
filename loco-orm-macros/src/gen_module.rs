@@ -296,10 +296,7 @@ impl Generator<'_> {
         let decoys_before = decoys.len();
         self.relation_markers(&mut items, &mut decoys, &mut checks)?;
         for d in decoys.iter().skip(decoys_before) {
-            #[allow(
-                clippy::expect_used,
-                reason = "the decoy was built as a marker whose third token is the name ident"
-            )]
+            #[allow(clippy::expect_used, reason = "third token is the name ident")]
             let name: syn::Ident = syn::parse2(
                 d.clone()
                     .into_iter()

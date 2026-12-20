@@ -101,14 +101,8 @@ impl Base {
     ///
     /// # Errors
     /// Always [`Error::TableNotSpecified`].
-    #[allow(
-        clippy::unused_async,
-        reason = "kept async: callers `.await` it and the pool API is async by design"
-    )]
-    #[allow(
-        clippy::unused_async_trait_impl,
-        reason = "the trait method is async; this impl has nothing to await"
-    )]
+    #[allow(clippy::unused_async, reason = "kept async: callers `.await` it")]
+    #[allow(clippy::unused_async_trait_impl, reason = "trait method is async")]
     pub async fn columns_hash(self, _db: &Db) -> Result<Vec<String>> {
         Err(Error::TableNotSpecified { class: self.0 })
     }
