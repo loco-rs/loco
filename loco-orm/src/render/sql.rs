@@ -305,12 +305,6 @@ impl<D: SqlDialect> Sink for Inline<D> {
 /// Collects binds only: the cache-hit path. Writes no text. Test-only: nothing in the
 /// shipped renderer takes this path.
 #[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    reason = "test code: a failed unwrap is the failing test"
-)]
 pub struct BindsOnly(pub Vec<Bind>);
 
 #[cfg(test)]
