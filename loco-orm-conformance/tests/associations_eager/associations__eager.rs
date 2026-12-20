@@ -874,10 +874,9 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
         .unwrap();
     check("L236", &*comment);
     let children = comment.children().to_vec();
-    assert!(
-        children.iter().map(|c| c.id).collect::<Vec<_>>() == [child.id],
-        "`comment.children` is not [child]: {children:?}"
-    );
+    if children.iter().map(|c| c.id).collect::<Vec<_>>() != [child.id] {
+        panic!("`comment.children` is not [child]: {children:?}");
+    }
     check(
         "L237",
         &relation("Comment", &Ok::<_, loco_orm::Error>(children)),
@@ -1146,10 +1145,9 @@ async fn associations__eager__test_three_level_nested_preloading_does_not_raise_
         .await
         .unwrap()
         .unwrap();
-    assert!(
-        nested.id.get() == post.id.get(),
-        "the nested preload found another post"
-    );
+    if nested.id.get() != post.id.get() {
+        panic!("the nested preload found another post");
+    }
 }
 
 #[tokio::test]
@@ -3150,7 +3148,9 @@ async fn associations__eager__test_preloading_through_a_polymorphic_association_
             .collect::<Vec<_>>()
     })
     .await;
-    assert!(!seen.is_empty(), "no sponsors loaded");
+    if seen.is_empty() {
+        panic!("no sponsors loaded");
+    }
     check("L1642/1:assert_equal", &sql.statements.len());
 }
 
@@ -3202,7 +3202,9 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
             .collect::<Vec<_>>()
     })
     .await;
-    assert!(!seen.is_empty(), "no sponsors loaded");
+    if seen.is_empty() {
+        panic!("no sponsors loaded");
+    }
     check("L1653/1:assert_equal", &sql.statements.len());
 }
 

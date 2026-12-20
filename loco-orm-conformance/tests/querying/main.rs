@@ -4,6 +4,10 @@
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/querying/<module>.rs`) when porting its first test.
 #![allow(
+    clippy::manual_assert,
+    reason = "conformance tests fail by panic, not by assert"
+)]
+#![allow(
     non_snake_case,
     dead_code,
     unused_must_use,

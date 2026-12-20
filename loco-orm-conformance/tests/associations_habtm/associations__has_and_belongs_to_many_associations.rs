@@ -1728,10 +1728,9 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
         .unwrap();
     let (projects, sql) = capture(developer.related(JsDeveloper::projects).all().on(&tx)).await;
     check_relation_sql("L646", &sql);
-    assert!(
-        projects.unwrap().iter().any(|p| p.id == special.id),
-        "`developer.projects` lacks the special project"
-    );
+    if !projects.unwrap().iter().any(|p| p.id == special.id) {
+        panic!("`developer.projects` lacks the special project");
+    }
     let (specials, sql) = capture(
         developer
             .related(JsDeveloper::special_projects)
@@ -1741,10 +1740,9 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
     .await;
     check_relation_sql("L647", &sql);
     let specials = specials.unwrap();
-    assert!(
-        specials.iter().any(|p| *p.id.get() == *special.id.get()),
-        "`developer.special_projects` lacks the special project"
-    );
+    if !specials.iter().any(|p| *p.id.get() == *special.id.get()) {
+        panic!("`developer.special_projects` lacks the special project");
+    }
     let (_, sql) = capture(
         developer
             .related(JsDeveloper::special_projects)
@@ -1753,10 +1751,9 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
     )
     .await;
     check_relation_sql("L648", &sql);
-    assert!(
-        !specials.iter().any(|p| *p.id.get() == *other.id.get()),
-        "`developer.special_projects` holds the other project"
-    );
+    if specials.iter().any(|p| *p.id.get() == *other.id.get()) {
+        panic!("`developer.special_projects` holds the other project");
+    }
 }
 
 // ---- singular/collection writers over a join table (W2, D122) ---------------------------------
@@ -2041,10 +2038,9 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
     )
     .await;
     check_relation_sql("L655", &sql);
-    assert!(
-        projects.unwrap().iter().any(|p| p.id == sp.id),
-        "`developer.sym_special_projects` lacks the created project"
-    );
+    if !projects.unwrap().iter().any(|p| p.id == sp.id) {
+        panic!("`developer.sym_special_projects` lacks the created project");
+    }
 }
 
 /// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
@@ -2064,10 +2060,9 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         .unwrap();
     let (articles, sql) = capture(magazine.related(NqMagazine::articles).all().on(&tx)).await;
     check_relation_sql("L899", &sql);
-    assert!(
-        articles.unwrap().iter().any(|a| a.id == article.id),
-        "`magazine.articles` lacks the article"
-    );
+    if !articles.unwrap().iter().any(|a| a.id == article.id) {
+        panic!("`magazine.articles` lacks the article");
+    }
 }
 
 /// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
@@ -2087,10 +2082,9 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         .unwrap();
     let (tags, sql) = capture(article.related(NqArticle::tags).all().on(&tx)).await;
     check_relation_sql("L908", &sql);
-    assert!(
-        tags.unwrap().iter().any(|t| t.id == tag.id),
-        "`article.tags` lacks the tag"
-    );
+    if !tags.unwrap().iter().any(|t| t.id == tag.id) {
+        panic!("`article.tags` lacks the tag");
+    }
 }
 
 /// `developers(:david).shared_computers.first`: Rails fills `computers_developers` from the

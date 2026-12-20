@@ -691,10 +691,9 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a
     use loco_orm_conformance::ar::assoc::ri::{Company, SpecialContract};
     let _cx = Cx::new(&[]).await;
     // L122 `assert contacts_reflection.scope`; L123 `assert_not company_reflection.scope`.
-    assert!(
-        RelationInfo::describe(Company::special_contracts).scoped,
-        "scope not recorded on the declaration"
-    );
+    if !RelationInfo::describe(Company::special_contracts).scoped {
+        panic!("scope not recorded on the declaration");
+    }
     check(
         "L123",
         &RelationInfo::describe(SpecialContract::company)
@@ -713,10 +712,9 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_
     use loco_orm_conformance::ar::assoc::ri::{Author, Post};
     let _cx = Cx::new(&[]).await;
     // L136 `assert post_reflection.scope`; L137 `assert_not author_reflection.scope`.
-    assert!(
-        RelationInfo::describe(Author::recent_post).scoped,
-        "scope not recorded on the declaration"
-    );
+    if !RelationInfo::describe(Author::recent_post).scoped {
+        panic!("scope not recorded on the declaration");
+    }
     check(
         "L137",
         &RelationInfo::describe(Post::author).scoped.then_some(1),
@@ -761,10 +759,9 @@ async fn associations__inverse_associations__test_has_many_with_scoped_belongs_t
             .scoped
             .then_some(1),
     );
-    assert!(
-        RelationInfo::describe(Subscription::book).scoped,
-        "scope not recorded on the declaration"
-    );
+    if !RelationInfo::describe(Subscription::book).scoped {
+        panic!("scope not recorded on the declaration");
+    }
     check("L159", &read(&sub).await.unwrap().map(|b| b.id));
 }
 
@@ -1143,8 +1140,7 @@ async fn check_order_of(book: &loco_orm_conformance::ar::assoc::xi::XiBook, tx: 
         .await
         .unwrap()
         .unwrap();
-    assert!(
-        order.status.as_deref() == Some("paid"),
-        "the saved book's order is not the one built"
-    );
+    if order.status.as_deref() != Some("paid") {
+        panic!("the saved book's order is not the one built");
+    }
 }

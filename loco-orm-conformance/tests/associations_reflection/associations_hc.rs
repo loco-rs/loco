@@ -495,5 +495,7 @@ async fn associations__eager__test_eager_with_multiple_associations_with_same_ta
 
 /// A fact the Rails assertion states by comparing two reads: the port stops when it does not hold.
 fn must(what: &str, holds: bool) {
-    assert!(holds, "{what}");
+    if !holds {
+        panic!("{what}");
+    }
 }

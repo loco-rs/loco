@@ -60,7 +60,9 @@ const DVD: i64 = 1;
     reason = "call sites of the port pass the values by value; test code"
 )]
 fn same<T: PartialEq + std::fmt::Debug>(a: T, b: T) {
-    assert!(a == b, "{a:?} != {b:?}");
+    if a != b {
+        panic!("{a:?} != {b:?}");
+    }
 }
 
 /// `refute_predicate relation, :loaded?`: a relation is a query, building it sends nothing.
@@ -1645,10 +1647,9 @@ mod sti {
         let (found, sql) = capture(mary.related(Author::categories).all().on(&tx)).await;
         check_relation_sql("L33", &sql);
         let found = found.unwrap();
-        assert!(
-            found.iter().any(|c| c.id == Id::new(categories::STI_TEST)),
-            "`mary.categories` lacks the sti_test category: {found:?}"
-        );
+        if !found.iter().any(|c| c.id == Id::new(categories::STI_TEST)) {
+            panic!("`mary.categories` lacks the sti_test category: {found:?}");
+        }
     }
 
     #[tokio::test]
@@ -1662,10 +1663,9 @@ mod sti {
         let (authors_of, sql) = capture(sti_test.related(Category::authors).all().on(&tx)).await;
         check_relation_sql("L37", &sql);
         let authors_of = authors_of.unwrap();
-        assert!(
-            authors_of.iter().any(|a| a.id == Id::new(authors::MARY)),
-            "`sti_test.authors` lacks mary: {authors_of:?}"
-        );
+        if !authors_of.iter().any(|a| a.id == Id::new(authors::MARY)) {
+            panic!("`sti_test.authors` lacks mary: {authors_of:?}");
+        }
     }
 
     /// `abstract_class` (`SubAbstractStiPost`) has no counterpart.

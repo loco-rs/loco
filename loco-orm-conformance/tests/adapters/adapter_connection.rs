@@ -276,10 +276,9 @@ async fn disconnected__test_reconnects_to_execute_statements_when_disconnected()
     let second = backend_pid(&conn).await;
     // `refute_equal second_connection, first_connection`: Rails records an object id, which is volatile; the
     // statement must have run on a new server backend.
-    assert!(
-        !(second.is_some() && second == first),
-        "the statement after disconnect ran on the old backend {first:?}"
-    );
+    if second.is_some() && second == first {
+        panic!("the statement after disconnect ran on the old backend {first:?}");
+    }
 }
 
 #[tokio::test]

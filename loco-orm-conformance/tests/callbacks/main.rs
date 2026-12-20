@@ -4,6 +4,10 @@
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/callbacks/<module>.rs`) when porting its first test.
 #![allow(
+    clippy::manual_assert,
+    reason = "conformance tests fail by panic, not by assert"
+)]
+#![allow(
     clippy::items_after_statements,
     clippy::similar_names,
     clippy::too_many_lines,

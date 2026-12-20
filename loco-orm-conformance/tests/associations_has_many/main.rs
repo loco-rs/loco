@@ -2,6 +2,10 @@
 //! `tests/associations` so each test binary builds in bounded memory: one module per Rails test file,
 //! one test per manifest row, named exactly after its id. See PORTING.md.
 #![allow(
+    clippy::manual_assert,
+    reason = "conformance tests fail by panic, not by assert"
+)]
+#![allow(
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

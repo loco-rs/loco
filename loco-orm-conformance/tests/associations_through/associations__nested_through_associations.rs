@@ -109,11 +109,15 @@ macro_rules! joins_equal_alias {
     reason = "call sites of the port pass the values by value; test code"
 )]
 fn same<T: PartialEq + std::fmt::Debug>(a: T, b: T) {
-    assert!(a == b, "{a:?} != {b:?}");
+    if a != b {
+        panic!("{a:?} != {b:?}");
+    }
 }
 
 fn is_true(v: bool) {
-    assert!(v, "expected true");
+    if !v {
+        panic!("expected true");
+    }
 }
 
 /// A loaded association as the relation the oracle records.
@@ -1200,10 +1204,9 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
         let (rows, sql) = capture(scope.all().on(&tx)).await;
         check_relation_sql(key, &sql);
         // `assert_empty` for `Comment`, `assert_not_empty` for the two STI kinds.
-        assert!(
-            rows.unwrap().is_empty() == (kind == StiAhCommentKind::Comment),
-            "{key}: the STI join returned the wrong rows"
-        );
+        if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
+            panic!("{key}: the STI join returned the wrong rows");
+        }
     }
 }
 
@@ -1234,10 +1237,9 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
             .filter(AhSpecialComment::type_.eq(kind));
         let (rows, sql) = capture(scope.all().on(&tx)).await;
         check_relation_sql(key, &sql);
-        assert!(
-            rows.unwrap().is_empty() == (kind == StiAhCommentKind::Comment),
-            "{key}: the STI join returned the wrong rows"
-        );
+        if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
+            panic!("{key}: the STI join returned the wrong rows");
+        }
     }
 }
 

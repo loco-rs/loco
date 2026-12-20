@@ -441,7 +441,9 @@ async fn associations__has_many_associations__test_first_or_initialize_adds_the_
         .on(&tx)
         .await
         .unwrap();
-    assert!(found.is_none(), "the lookup found a client");
+    if found.is_some() {
+        panic!("the lookup found a client");
+    }
     let count = client_count(&tx).await;
     let graph = Graph::of(&firm).has_many(
         CFirm::clients_of_firm,

@@ -35,10 +35,12 @@ fn constraint_checks(keys: [&str; 2], sql: &Sql, statement: usize) {
 /// A write that did not take, or a read that found something else: the test fails with both values.
 #[allow(
     clippy::needless_pass_by_value,
-    reason = "takes both operands by value like assert_eq!, and callers pass temporaries"
+    reason = "takes both operands by value, and callers pass temporaries"
 )]
 fn expect<T: PartialEq + std::fmt::Debug>(what: &str, got: T, want: T) {
-    assert!(got == want, "{what}: found {got:?}, expected {want:?}");
+    if got != want {
+        panic!("{what}: found {got:?}, expected {want:?}");
+    }
 }
 
 /// The stored `description` of the green t-shirt, read again from the table.

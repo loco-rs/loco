@@ -585,7 +585,9 @@ const JOIN_MODEL_FIXTURES: &[&str] = &["tags", "taggings", "posts"];
 /// A fact the Rails assertion only implies (an unlink that left a join row would fail the next
 /// read): the port stops when it does not hold.
 fn must(what: &str, holds: bool) {
-    assert!(holds, "{what}");
+    if !holds {
+        panic!("{what}");
+    }
 }
 
 /// `posts(:thinking)`.

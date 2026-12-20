@@ -981,10 +981,9 @@ async fn autosave_association__test_should_not_resave_destroyed_association() {
     let pirate = Pirate::find(pirate.id).on(&tx).await.unwrap();
     let (rows, sql) = capture(pirate.related(Pirate::birds).all().on(&tx)).await;
     check_relation_sql("L1366", &sql);
-    assert!(
-        rows.unwrap().is_empty(),
-        "a destroyed bird was written back by the owner's save"
-    );
+    if !rows.unwrap().is_empty() {
+        panic!("a destroyed bird was written back by the owner's save");
+    }
 }
 
 #[tokio::test]

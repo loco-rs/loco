@@ -28,15 +28,16 @@ async fn locking__test_removing_has_and_belongs_to_many_associations_upon_destro
     // L574 `assert_not_empty p.treasures` records the relation and its SQL.
     let (rows, sql) = capture(person.related(RichPerson::treasures).all().on(&tx)).await;
     check_relation_sql("L574", &sql);
-    assert!(!rows.unwrap().is_empty(), "the person has no treasure");
+    if rows.unwrap().is_empty() {
+        panic!("the person has no treasure");
+    }
     person.clone().destroy().on(&tx).await.unwrap();
     // L576 `assert_empty p.treasures` on the destroyed person.
     let (rows, sql) = capture(person.related(RichPerson::treasures).all().on(&tx)).await;
     check_relation_sql("L576", &sql);
-    assert!(
-        rows.unwrap().is_empty(),
-        "a destroyed person still has treasures"
-    );
+    if !rows.unwrap().is_empty() {
+        panic!("a destroyed person still has treasures");
+    }
     let joins = raw::query::<(i64, i64)>(&format!(
         "SELECT rich_person_id, treasure_id FROM peoples_treasures WHERE rich_person_id = {}",
         *person.id.get()

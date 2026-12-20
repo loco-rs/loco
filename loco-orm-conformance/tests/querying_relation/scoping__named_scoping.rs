@@ -655,10 +655,9 @@ mod r3 {
         }))
         .await;
         // asserted without an oracle key (D180): the loaded relation holds rows to read.
-        assert!(
-            !(first.is_none() || last.is_none()),
-            "the base scope loaded no topics"
-        );
+        if first.is_none() || last.is_none() {
+            panic!("the base scope loaded no topics");
+        }
         check_sql("L222", &sql);
     }
 
@@ -674,7 +673,9 @@ mod r3 {
         }))
         .await;
         // asserted without an oracle key (D180): `assert_predicate topics, :any?`.
-        assert!(any, "the base scope loaded no topics");
+        if !any {
+            panic!("the base scope loaded no topics");
+        }
         check_sql("L258", &sql);
     }
 
@@ -690,7 +691,9 @@ mod r3 {
         }))
         .await;
         // asserted without an oracle key (D180): `assert_predicate topics, :many?`.
-        assert!(many, "the base scope loaded one topic or none");
+        if !many {
+            panic!("the base scope loaded one topic or none");
+        }
         check_sql("L288", &sql);
     }
 
@@ -706,7 +709,9 @@ mod r3 {
         }))
         .await;
         // asserted without an oracle key (D180): `topics.size` of a loaded relation.
-        assert!(size != 0, "the base scope loaded no topics");
+        if size == 0 {
+            panic!("the base scope loaded no topics");
+        }
         check_sql("L438", &sql);
     }
 

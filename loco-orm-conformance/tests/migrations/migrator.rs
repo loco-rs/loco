@@ -474,11 +474,9 @@ async fn migrator__test_finds_migrations() {
     let dirs = [one.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    assert!(
-        list.len() == 3,
-        "expected 3 migrations, found {}",
-        list.len()
-    );
+    if list.len() != 3 {
+        panic!("expected 3 migrations, found {}", list.len());
+    }
     for i in 0..3 {
         check(&format!("L96#{i}"), &list.get(i).map(|m| m.0));
         check(&format!("L97#{i}"), &list.get(i).map(|m| class_name(&m.1)));
@@ -494,11 +492,9 @@ async fn migrator__test_finds_migrations_in_subdirectories() {
     let dirs = [one.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    assert!(
-        list.len() == 3,
-        "expected 3 migrations, found {}",
-        list.len()
-    );
+    if list.len() != 3 {
+        panic!("expected 3 migrations, found {}", list.len());
+    }
     for i in 0..3 {
         check(&format!("L105#{i}"), &list.get(i).map(|m| m.0));
         check(&format!("L106#{i}"), &list.get(i).map(|m| class_name(&m.1)));
@@ -517,11 +513,9 @@ async fn migrator__test_finds_migrations_from_two_directories() {
     let dirs = [one.as_path(), two.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    assert!(
-        list.len() == 5,
-        "expected 5 migrations, found {}",
-        list.len()
-    );
+    if list.len() != 5 {
+        panic!("expected 5 migrations, found {}", list.len());
+    }
     for i in 0..5 {
         check(&format!("L119#{i}"), &list.get(i).map(|m| m.0));
         check(&format!("L120#{i}"), &list.get(i).map(|m| class_name(&m.1)));

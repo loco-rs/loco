@@ -1,6 +1,10 @@
 //! Conformance tests, area `adapters` (D3004): one module per Rails adapter test file, one test
 //! per manifest row, named exactly after its id. See PORTING.md.
 #![allow(
+    clippy::manual_assert,
+    reason = "conformance tests fail by panic, not by assert"
+)]
+#![allow(
     non_snake_case,
     dead_code,
     unused_must_use,

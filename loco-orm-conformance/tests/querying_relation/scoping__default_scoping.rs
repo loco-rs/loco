@@ -77,10 +77,9 @@ fn rails_form(statement: &str) -> String {
 /// compares the recorded side.
 #[track_caller]
 fn same_as_rails_other_side<T: PartialEq + std::fmt::Debug>(other: &T, recorded_side: &T) {
-    assert!(
-        other == recorded_side,
-        "the two sides of the Rails assertion differ: {other:?} vs {recorded_side:?}"
-    );
+    if other != recorded_side {
+        panic!("the two sides of the Rails assertion differ: {other:?} vs {recorded_side:?}");
+    }
 }
 
 /// A relation as the oracle records it: its class and the rows it loads.
@@ -1147,10 +1146,9 @@ async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_defa
         .on(&tx)
         .await
         .unwrap();
-    assert!(
-        scoped < i64::try_from(rows.len()).unwrap(),
-        "the default scope did not narrow the join"
-    );
+    if scoped >= i64::try_from(rows.len()).unwrap() {
+        panic!("the default scope did not narrow the join");
+    }
     check("L603", &rows);
 }
 

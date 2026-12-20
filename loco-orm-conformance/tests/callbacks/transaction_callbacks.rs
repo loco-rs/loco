@@ -1230,10 +1230,9 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
         .await
         .unwrap();
     let control = tx::take_log();
-    assert!(
-        control == [*record_2.id.get(), *record_3.id.get()],
-        "the control run recorded {control:?}"
-    );
+    if control != [*record_2.id.get(), *record_3.id.get()] {
+        panic!("the control run recorded {control:?}");
+    }
 }
 
 // ---- `..._and_doesnt_leaky` (unit AG, D392) ---------------------------------------------------

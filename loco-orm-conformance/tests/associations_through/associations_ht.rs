@@ -67,7 +67,9 @@ fn difference(after: Option<i64>, before: Option<i64>) -> Option<i64> {
 /// A check Rails makes only by what follows from it (the join rows after an unlink): it stops the
 /// port when it does not hold.
 fn must(what: &str, holds: bool) {
-    assert!(holds, "{what}");
+    if !holds {
+        panic!("{what}");
+    }
 }
 
 /// How many taggings point at `tag`.
@@ -1300,10 +1302,9 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
             &Ok::<_, loco_orm::Error>(eager.general_posts().to_vec()),
         ),
     );
-    assert!(
-        created.author_id == Some(david.id),
-        "the created categorization lost its author"
-    );
+    if created.author_id != Some(david.id) {
+        panic!("the created categorization lost its author");
+    }
 }
 
 /// `for_first_author` joins `posts`, which the through chain already reads: the scope's join is read
