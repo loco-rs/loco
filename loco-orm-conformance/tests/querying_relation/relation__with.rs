@@ -295,15 +295,15 @@ async fn relation__with__test_unscoping() {
     check("L163", &with.only().contains("posts_with_comments"));
     let relation = relation.unscope(Clause::With);
     // `assert_equal Post.count, relation.count`: both counts are sent.
-    let (count, without) = capture(async {
+    let (count, without) = Box::pin(capture(async {
         RqPost::query().count().on(&tx).await?;
         let count = relation.count().on(&tx).await?;
         Ok::<_, loco_orm::Error>(count)
-    })
+    }))
     .await;
     check(
         "L165",
-        &Option::<bool>::None.or(without.nth(1).only().contains("WITH").then_some(true)),
+        &Option::<bool>::None.or_else(|| without.nth(1).only().contains("WITH").then_some(true)),
     );
     check("L166", &count.unwrap());
     check_sql("L166", &without);

@@ -355,7 +355,7 @@ fn now() -> loco_orm::Timestamp {
     loco_orm::Timestamp::from_timestamp(1_790_000_000, 0).unwrap_or_default()
 }
 
-fn in_2016() -> loco_orm::NaiveDateTime {
+const fn in_2016() -> loco_orm::NaiveDateTime {
     loco_orm::Date::from_ymd_opt(2016, 4, 17)
         .unwrap()
         .and_hms_opt(0, 0, 0)
@@ -399,7 +399,7 @@ impl Stamps for ShipOff {
 
 fn check_years(first_line: u32, years: [Option<i32>; 4]) {
     for (i, y) in years.iter().enumerate() {
-        check(&format!("L{}", first_line + i as u32), y);
+        check(&format!("L{}", first_line + u32::try_from(i).unwrap()), y);
     }
 }
 

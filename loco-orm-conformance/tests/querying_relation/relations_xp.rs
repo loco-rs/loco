@@ -25,7 +25,7 @@ const FIXTURES: &[&str] = &[
 
 /// The statement count of a block, or an impossible count when its values are not Rails' (the
 /// `relations_r2.rs` convention for `assert_queries_count`).
-fn counted(sql: &Sql, values_hold: bool) -> usize {
+const fn counted(sql: &Sql, values_hold: bool) -> usize {
     if values_hold {
         sql.statements.len()
     } else {

@@ -92,7 +92,7 @@ impl<M: loco_orm_conformance::ser::Ser> loco_orm_conformance::ser::Ser for Rel<'
     }
 }
 
-fn id_of(n: i64) -> Id<Post> {
+const fn id_of(n: i64) -> Id<Post> {
     Id::new(n)
 }
 

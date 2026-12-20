@@ -237,7 +237,7 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
         .await
         .unwrap();
     let molecule = QlMolecule::new()
-        .set(QlMolecule::liquid_id, *liquid.id.get() as i32)
+        .set(QlMolecule::liquid_id, i32::try_from(*liquid.id.get()).unwrap())
         .set(QlMolecule::name, "molecule_1")
         .create()
         .on(&tx)
@@ -245,7 +245,7 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
         .unwrap();
     for name in ["electron_1", "electron_2"] {
         QlElectron::new()
-            .set(QlElectron::molecule_id, *molecule.id.get() as i32)
+            .set(QlElectron::molecule_id, i32::try_from(*molecule.id.get()).unwrap())
             .set(QlElectron::name, name)
             .create()
             .on(&tx)

@@ -83,7 +83,7 @@ mod poly {
     type Of = R4PriceEstimateEstimateOf;
     type OfRecord = R4PriceEstimateEstimateOfRecord;
 
-    fn treasure(id: i64) -> Id<R4Treasure> {
+    const fn treasure(id: i64) -> Id<R4Treasure> {
         Id::new(id)
     }
 
@@ -514,13 +514,13 @@ mod rows {
         let david = loco_orm_conformance::fixtures::authors::DAVID;
         let names = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::name);
         // `author = authors(:david)` is the first statement, then the one-statement block.
-        let (rows, sql) = capture(async {
+        let (rows, sql) = Box::pin(capture(async {
             R4Author::find(Id::new(david)).on(&tx).await?;
             Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
                 .all()
                 .on(&tx)
                 .await
-        })
+        }))
         .await;
         rows.unwrap();
         check_sql("L460", &sql);

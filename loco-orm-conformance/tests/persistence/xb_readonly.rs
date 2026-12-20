@@ -280,7 +280,7 @@ async fn touch_later__test_touching_through_nested_attributes_without_before_com
     // here (nothing is ambient): the pet's write says it does not touch, which is the same outcome.
     let run = match loco_orm_conformance::oracle::Dialect::current() {
         loco_orm_conformance::oracle::Dialect::Postgres => 1_796_486_455,
-        _ => 1_796_231_118,
+        loco_orm_conformance::oracle::Dialect::Sqlite => 1_796_231_118,
     };
     let cx = Cx::at(
         &["owners", "pets"],

@@ -38,13 +38,13 @@ async fn null_relation__test_null_relation_used_with_constraints() {
 async fn null_relation__test_none() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         (
             Developer::query().none().all().on(&tx).await,
             // `Developer.all.none`
             Developer::query().none().all().on(&tx).await,
         )
-    })
+    }))
     .await;
     let (none, all_none) = rows;
     // No statement and no row: both are `0`.
@@ -75,7 +75,7 @@ async fn null_relation__test_none_chainable() {
 async fn null_relation__test_none_chained_to_methods_firing_queries_straight_to_db() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (out, sql) = capture(async {
+    let (out, sql) = Box::pin(capture(async {
         let plucked = Developer::query()
             .none()
             .select((Developer::id, Developer::name))
@@ -103,7 +103,7 @@ async fn null_relation__test_none_chained_to_methods_firing_queries_straight_to_
             .on(&tx)
             .await;
         (plucked, deleted, updated, deleted_one, exists)
-    })
+    }))
     .await;
     check("L41", &sql.statements.len());
     let (plucked, deleted, updated, deleted_one, exists) = out;
@@ -119,7 +119,7 @@ async fn null_relation__test_null_relation_content_size_methods() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none = || Developer::query().none();
-    let (out, sql) = capture(async {
+    let (out, sql) = Box::pin(capture(async {
         (
             none().size().on(&tx).await,
             none().count().on(&tx).await,
@@ -129,7 +129,7 @@ async fn null_relation__test_null_relation_content_size_methods() {
             none().exactly_one().on(&tx).await,
             none().many().on(&tx).await,
         )
-    })
+    }))
     .await;
     check("L51", &sql.statements.len());
     let (size, count, empty, has_none, any, one, many) = out;
@@ -147,7 +147,7 @@ async fn null_relation__test_null_relation_content_size_methods() {
 async fn null_relation__test_null_relation_method() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (out, sql) = capture(async {
+    let (out, sql) = Box::pin(capture(async {
         (
             Comment::query().none().count().on(&tx).await,
             Comment::query()
@@ -158,7 +158,7 @@ async fn null_relation__test_null_relation_method() {
                 .on(&tx)
                 .await,
         )
-    })
+    }))
     .await;
     check("L83", &sql.statements.len());
     let (total, grouped) = out;
@@ -174,7 +174,7 @@ async fn null_relation__test_null_relation_method() {
 async fn null_relation__test_null_relation_method_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (out, sql) = capture(async {
+    let (out, sql) = Box::pin(capture(async {
         (
             RawComment::query()
                 .none()
@@ -189,7 +189,7 @@ async fn null_relation__test_null_relation_method_2() {
                 .on(&tx)
                 .await,
         )
-    })
+    }))
     .await;
     check("L99", &sql.statements.len());
     let (average, grouped) = out;
@@ -247,7 +247,7 @@ async fn null_relation__test_async_query_on_null_relation() {
 async fn null_relation__test_null_relation_method_async() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (out, sql) = capture(async {
+    let (out, sql) = Box::pin(capture(async {
         (
             Comment::query().none().count().on(&tx).await,
             Comment::query()
@@ -258,7 +258,7 @@ async fn null_relation__test_null_relation_method_async() {
                 .on(&tx)
                 .await,
         )
-    })
+    }))
     .await;
     check("L90", &sql.statements.len());
     let (total, grouped) = out;
@@ -272,7 +272,7 @@ async fn null_relation__test_null_relation_method_async() {
 async fn null_relation__test_null_relation_method_async_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (out, sql) = capture(async {
+    let (out, sql) = Box::pin(capture(async {
         (
             RawComment::query()
                 .none()
@@ -287,7 +287,7 @@ async fn null_relation__test_null_relation_method_async_2() {
                 .on(&tx)
                 .await,
         )
-    })
+    }))
     .await;
     check("L106", &sql.statements.len());
     let (average, grouped) = out;

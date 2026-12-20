@@ -77,9 +77,10 @@ fn rails_form(statement: &str) -> String {
 /// compares the recorded side.
 #[track_caller]
 fn same_as_rails_other_side<T: PartialEq + std::fmt::Debug>(other: &T, recorded_side: &T) {
-    if other != recorded_side {
-        panic!("the two sides of the Rails assertion differ: {other:?} vs {recorded_side:?}");
-    }
+    assert!(
+        other == recorded_side,
+        "the two sides of the Rails assertion differ: {other:?} vs {recorded_side:?}"
+    );
 }
 
 /// A relation as the oracle records it: its class and the rows it loads.
@@ -273,7 +274,7 @@ async fn scoping__default_scoping__test_combined_default_scope_without_and_with_
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         MixedScopes::new()
             .set(MixedScopes::name, "Steve")
@@ -291,7 +292,7 @@ async fn scoping__default_scoping__test_combined_default_scope_without_and_with_
             .update()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L89", &rails_form(&sql.statements[1]));
     check("L90", &rails_form(&sql.statements[1]));
@@ -335,7 +336,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_c
 async fn scoping__default_scoping__test_default_scope_runs_on_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         MentorScoped::new()
             .set(MentorScoped::name, "Eileen")
@@ -346,7 +347,7 @@ async fn scoping__default_scoping__test_default_scope_runs_on_select() {
             .find_by(MentorScoped::name.eq("Eileen"))
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L125", &rails_form(sql.statements.last().unwrap()));
 }
@@ -355,7 +356,7 @@ async fn scoping__default_scoping__test_default_scope_runs_on_select() {
 async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         MentorAllQueries::new()
             .set(MentorAllQueries::name, "Eileen")
@@ -366,7 +367,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_s
             .find_by(MentorAllQueries::name.eq("Eileen"))
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L133", &rails_form(sql.statements.last().unwrap()));
 }
@@ -375,7 +376,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_s
 async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         NilableFirm::new()
             .set(NilableFirm::name, "Nikita")
             .create()
@@ -385,7 +386,7 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
             .find_by(NilableFirm::name.eq("Nikita"))
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L140", &rails_form(sql.statements.last().unwrap()));
 }
@@ -394,7 +395,7 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
 async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         let dev = MentorAllQueries::new()
             .set(MentorAllQueries::name, "Eileen")
@@ -406,7 +407,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_u
             .update()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L156", &rails_form(sql.statements.last().unwrap()));
 }
@@ -416,7 +417,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update_colum
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `update_columns` is `change().update` here: one verb, no callbacks to skip.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         let dev = MentorScoped::new()
             .set(MentorScoped::name, "Eileen")
@@ -428,7 +429,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update_colum
             .update()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L171", &rails_form(sql.statements.last().unwrap()));
 }
@@ -437,7 +438,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update_colum
 async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_update_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         let dev = MentorAllQueries::new()
             .set(MentorAllQueries::name, "Eileen")
@@ -449,7 +450,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_u
             .update()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L179", &rails_form(sql.statements.last().unwrap()));
 }
@@ -459,7 +460,7 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let dev = NilableFirm::new()
             .set(NilableFirm::name, "Nikita")
             .create()
@@ -470,7 +471,7 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
             .update()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L186", &rails_form(sql.statements.last().unwrap()));
 }
@@ -496,7 +497,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_d
 async fn scoping__default_scoping__test_default_scope_doesnt_run_on_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         let dev = MentorScoped::new()
             .set(MentorScoped::name, "Eileen")
@@ -504,7 +505,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_reload() {
             .on(&tx)
             .await?;
         dev.reload().on(&tx).await
-    })
+    }))
     .await;
     check("L217", &rails_form(sql.statements.last().unwrap()));
 }
@@ -513,7 +514,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_reload() {
 async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         let dev = MentorAllQueries::new()
             .set(MentorAllQueries::name, "Eileen")
@@ -521,7 +522,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_r
             .on(&tx)
             .await?;
         dev.reload().on(&tx).await
-    })
+    }))
     .await;
     check("L225", &rails_form(sql.statements.last().unwrap()));
 }
@@ -531,7 +532,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_r
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         let dev = MixedScopes::new()
             .set(MixedScopes::name, "Eileen")
@@ -539,7 +540,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_r
             .on(&tx)
             .await?;
         dev.reload().on(&tx).await
-    })
+    }))
     .await;
     check("L233", &rails_form(sql.statements.last().unwrap()));
     check("L234", &rails_form(sql.statements.last().unwrap()));
@@ -549,14 +550,14 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_r
 async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let dev = NilableFirm::new()
             .set(NilableFirm::name, "Nikita")
             .create()
             .on(&tx)
             .await?;
         dev.reload().on(&tx).await
-    })
+    }))
     .await;
     check("L241", &rails_form(sql.statements.last().unwrap()));
 }
@@ -566,7 +567,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_doesnt_ru
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let dev = MentorAllQueries::new()
             .set(MentorAllQueries::name, "Eileen")
             .set(MentorAllQueries::mentor_id, 2)
@@ -574,7 +575,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_doesnt_ru
             .on(&tx)
             .await?;
         dev.reload_unscoped().on(&tx).await
-    })
+    }))
     .await;
     check("L248", &rails_form(sql.statements.last().unwrap()));
 }
@@ -1150,9 +1151,10 @@ async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_defa
         .on(&tx)
         .await
         .unwrap();
-    if scoped >= i64::try_from(rows.len()).unwrap() {
-        panic!("the default scope did not narrow the join");
-    }
+    assert!(
+        scoped < i64::try_from(rows.len()).unwrap(),
+        "the default scope did not narrow the join"
+    );
     check("L603", &rows);
 }
 
@@ -1870,7 +1872,7 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
 async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         let dev = MentorScoped::new()
             .set(MentorScoped::name, "Eileen")
@@ -1882,7 +1884,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update() {
             .update()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the
     // statement under test is the write itself.
@@ -1903,7 +1905,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update() {
 async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let dev = NilableFirm::new()
             .set(NilableFirm::name, "Nikita")
             .create()
@@ -1914,7 +1916,7 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
             .update()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the
     // statement under test is the write itself.

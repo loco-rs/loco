@@ -15,7 +15,7 @@ const FIXTURES: &[&str] = &[
     "topics",
 ];
 
-fn silent(values_hold: bool) -> usize {
+const fn silent(values_hold: bool) -> usize {
     if values_hold {
         0
     } else {

@@ -21,7 +21,7 @@ const FIXTURES: &[&str] = &["accounts", "toys", "companies", "cpk_orders"];
 
 const MINUTE: Duration = Duration::from_secs(60);
 
-fn minutes(n: i64) -> chrono::Duration {
+const fn minutes(n: i64) -> chrono::Duration {
     chrono::Duration::minutes(n)
 }
 

@@ -128,7 +128,7 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     let thinking = post(fixtures::posts::THINKING, &tx).await;
     // `Post.excluding(@post, Post.where(id: thinking))`: Rails reads the query's rows (one
     // statement), then excludes both (a second one).
-    let (records, sql) = capture(async {
+    let (records, sql) = Box::pin(capture(async {
         let mut skipped = RqPost::filter(RqPost::id.eq(thinking.id))
             .all()
             .on(&tx)
@@ -140,7 +140,7 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
             .all()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     let records = records.unwrap();
     check("L49/1:assert_equal", &n(sql.statements.len()));
@@ -273,7 +273,7 @@ async fn excluding__test_does_not_exclude_records_when_no_arguments() {
     // relations' SQL is not compared, their rows and counts are.
     let none: [&RqPost; 0] = [];
     let no_records: Vec<&RqPost> = Vec::new();
-    let nil_inside = [None::<&RqPost>].into_iter().flatten();
+    let nil_inside = std::iter::once(None::<&RqPost>).flatten();
     let relations = [
         RqPost::query().excluding(none),
         RqPost::query().excluding(None),

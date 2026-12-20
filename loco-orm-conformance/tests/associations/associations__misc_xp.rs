@@ -104,7 +104,7 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
         .await
         .unwrap()
         .flatten()
-        .map_or(0, |id| id.into_inner());
+        .map_or(0, loco_orm::Id::into_inner);
     let gaga = F1Person::new()
         .set(F1Person::id, Id::new(past + 100))
         .set(F1Person::first_name, "Gaga")

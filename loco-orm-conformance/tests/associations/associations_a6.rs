@@ -175,7 +175,7 @@ async fn associations__test_preload_makes_correct_number_of_queries_on_relation(
     let tx = cx.tx().await;
     let post = PPost::find(1).on(&tx).await.unwrap();
     // A relation is read first (one statement), then its comments are preloaded.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         PPost::query()
             .filter(PPost::id.eq(post.id))
             .includes(PPost::comments)
@@ -183,7 +183,7 @@ async fn associations__test_preload_makes_correct_number_of_queries_on_relation(
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L855", &sql.statements.len());
 }

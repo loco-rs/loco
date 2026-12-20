@@ -365,7 +365,7 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
         .collect();
     let recorded: [&str; 3] = match cx.dialect() {
         OracleDialect::Sqlite => ["Goliath", "John", "Doe"],
-        _ => ["John", "Goliath", "Doe"],
+        OracleDialect::Postgres => ["John", "Goliath", "Doe"],
     };
     names.sort_by_key(|name| recorded.iter().position(|r| Some(*r) == name.as_deref()));
     for name in &names {
@@ -579,7 +579,7 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
     check_match(
         "L502",
         sql.only(),
-        r#"(?is)\AUPDATE .+ \(SELECT .* ORDER BY .* DESC\)\z"#,
+        r"(?is)\AUPDATE .+ \(SELECT .* ORDER BY .* DESC\)\z",
     );
 }
 

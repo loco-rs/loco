@@ -102,12 +102,12 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
     check_held("L2312", &["refute_predicate"], !clients.loaded());
     // `firm.clients.first; .second; .last`: with a new record in the target the association loads
     // once and the three reads index it.
-    let (members, sql) = capture(async {
+    let (members, sql) = Box::pin(capture(async {
         let first = clients.nth(0).on(&tx).await.unwrap();
         let second = clients.nth(1).on(&tx).await.unwrap();
         let last = clients.last_entry().on(&tx).await.unwrap();
         (first, second, last)
-    })
+    }))
     .await;
     check("L2314", &sql.statements.len());
     check_held("L2320", &["assert_predicate"], clients.loaded());
@@ -163,7 +163,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .await
         .unwrap();
     // `topic.replies << [reply1, reply2]`
-    let (_, sql, control) = capture_counted(async {
+    let ((), sql, control) = capture_counted(async {
         tx.transaction(async |sp| {
             topic.assoc(Topic::replies).push(&reply1).on(sp).await?;
             topic.assoc(Topic::replies).push(&reply2).on(sp).await?;
@@ -195,7 +195,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     let categorization1 = XdCategorization::new().create().on(&tx).await.unwrap();
     let categorization2 = XdCategorization::new().create().on(&tx).await.unwrap();
     // `category.categorizations << [categorization1, categorization2]`
-    let (_, sql, control) = capture_counted(async {
+    let ((), sql, control) = capture_counted(async {
         tx.transaction(async |sp| {
             category
                 .assoc(XdCategory::categorizations)
@@ -542,7 +542,7 @@ async fn associations__has_many_associations__test_in_memory_replacements_do_not
     // `car.bulbs = [new_bulb]` with `new_bulb = Bulb.find(bulb.id)`: the same record, replaced in
     // memory, sends nothing and runs no `after_add`.
     let new_bulb = XdBulb::find(bulb.id).on(&tx).await.unwrap();
-    let (_, sql) = capture(async { bulbs.replace_in_memory(vec![new_bulb]) }).await;
+    let ((), sql) = capture(async { bulbs.replace_in_memory(vec![new_bulb]) }).await;
     let mut records = bulbs.as_slice().ser();
     if let Some(list) = records.as_array_mut() {
         for record in list {

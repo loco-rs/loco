@@ -152,7 +152,7 @@ async fn relation__test_empty_scope() {
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query();
     check_held("L132", &["assert_predicate"], q.is_empty_scope());
-    let merged = q.clone().merge(q.clone());
+    let merged = q.clone().merge(q);
     check_held("L135", &["assert_predicate"], merged.is_empty_scope());
     let none = FakeKlass::query().none();
     check_held("L137", &["refute_predicate"], !none.is_empty_scope());

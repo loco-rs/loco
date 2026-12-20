@@ -202,11 +202,11 @@ async fn associations__test_preload_keeps_built_has_many_records_no_ops() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `post = Post.new; comment = post.comments.build`, then a preload: nothing is read.
-    let ((stored, built), sql, control) = capture_counted(async {
+    let ((stored, built), sql, control) = Box::pin(capture_counted(async {
         let post = Graph::create(FPost::new()).has_many(FPost::comments, FComment::new());
         let loaded = post.load_target(FPost::comments).on(&tx).await.unwrap();
         (loaded.stored.len(), loaded.built.len())
-    })
+    }))
     .await;
     check("L1577/1:assert", &(built == 1 && stored == 0));
     check(
@@ -245,11 +245,11 @@ async fn associations__test_preload_keeps_built_has_many_records_after_query() {
         .unwrap();
     // `post = posts(:welcome); comment = post.comments.build`, then a preload: one query, and the
     // target holds the stored rows and the built record.
-    let ((stored, built), sql, control) = capture_counted(async {
+    let ((stored, built), sql, control) = Box::pin(capture_counted(async {
         let held = Graph::of(&post).has_many(FPost::comments, FComment::new());
         let loaded = held.load_target(FPost::comments).on(&tx).await.unwrap();
         (loaded.stored.len(), loaded.built.len())
-    })
+    }))
     .await;
     check(
         "L1599/4:assert_equal",
@@ -262,7 +262,7 @@ async fn associations__test_preload_keeps_built_has_many_records_after_query() {
 async fn associations__test_preload_keeps_built_belongs_to_records_no_ops() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (built, sql, control) = capture_counted(async {
+    let (built, sql, control) = Box::pin(capture_counted(async {
         let post = Graph::create(FPost::new()).belongs_to(FPost::author, FAuthor::new());
         post.load_target(FPost::author)
             .on(&tx)
@@ -270,7 +270,7 @@ async fn associations__test_preload_keeps_built_belongs_to_records_no_ops() {
             .unwrap()
             .built
             .len()
-    })
+    }))
     .await;
     check("L1611/1:assert", &(built == 1));
     check(
@@ -286,7 +286,7 @@ async fn associations__test_preload_keeps_built_belongs_to_records_after_query()
     let post = FPost::find(Id::new(1)).on(&tx).await.unwrap();
     // `post = posts(:welcome); author = post.build_author`: the relation is loaded as built, so a
     // preload reads nothing.
-    let (built, sql, control) = capture_counted(async {
+    let (built, sql, control) = Box::pin(capture_counted(async {
         let held = Graph::of(&post).belongs_to(FPost::author, FAuthor::new());
         held.load_target(FPost::author)
             .on(&tx)
@@ -294,7 +294,7 @@ async fn associations__test_preload_keeps_built_belongs_to_records_after_query()
             .unwrap()
             .built
             .len()
-    })
+    }))
     .await;
     check("L1622/1:assert", &(built == 1));
     check(
@@ -307,7 +307,7 @@ async fn associations__test_preload_keeps_built_belongs_to_records_after_query()
 async fn associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let ((with, without), sql, control) = capture_counted(async {
+    let ((with, without), sql, control) = Box::pin(capture_counted(async {
         let with = Graph::create(KqBook::new()).belongs_to(KqBook::order, KqOrder::new());
         let without = Graph::create(KqBook::new());
         (
@@ -324,7 +324,7 @@ async fn associations__test_preload_with_unpersisted_records_with_composite_fore
                 .unwrap()
                 .len(),
         )
-    })
+    }))
     .await;
     check("L1458/1:assert", &(with == 1));
     check(
@@ -349,7 +349,7 @@ async fn associations__test_preload_loaded_belongs_to_association_with_composite
         .await
         .unwrap();
     // `comment.blog_post` loaded it; a preload over it reads nothing.
-    let (loaded, sql, control) = capture_counted(async {
+    let (loaded, sql, control) = Box::pin(capture_counted(async {
         match &parent {
             Some(parent) => {
                 let held = Graph::of(&comment).belongs_to(CkComment::blog_post, Graph::of(parent));
@@ -361,7 +361,7 @@ async fn associations__test_preload_loaded_belongs_to_association_with_composite
             }
             None => 0,
         }
-    })
+    }))
     .await;
     let _: Option<CkBlogPost> = parent;
     check("L1507/0:assert", &(loaded == 1));
@@ -392,7 +392,7 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association(
     let held = Graph::of(&comment).belongs_to(
         CkComment::blog_post,
         CkBlogPost::new()
-            .set(CkBlogPost::blog_id, another as i32)
+            .set(CkBlogPost::blog_id, i32::try_from(another).unwrap())
             .set(CkBlogPost::title, "New post"),
     );
     let link = held.assigned_link(CkComment::blog_post);

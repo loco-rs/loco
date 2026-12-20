@@ -874,9 +874,10 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
         .unwrap();
     check("L236", &*comment);
     let children = comment.children().to_vec();
-    if children.iter().map(|c| c.id).collect::<Vec<_>>() != [child.id] {
-        panic!("`comment.children` is not [child]: {children:?}");
-    }
+    assert!(
+        children.iter().map(|c| c.id).collect::<Vec<_>>() == [child.id],
+        "`comment.children` is not [child]: {children:?}"
+    );
     check(
         "L237",
         &relation("Comment", &Ok::<_, loco_orm::Error>(children)),
@@ -1145,9 +1146,10 @@ async fn associations__eager__test_three_level_nested_preloading_does_not_raise_
         .await
         .unwrap()
         .unwrap();
-    if nested.id.get() != post.id.get() {
-        panic!("the nested preload found another post");
-    }
+    assert!(
+        nested.id.get() == post.id.get(),
+        "the nested preload found another post"
+    );
 }
 
 #[tokio::test]
@@ -1507,7 +1509,7 @@ async fn associations__eager__test_eager_loading_with_conditions_on_string_joine
             .await
             .unwrap();
         // `assert_queries_count(2)`: the posts and the preload of their authors.
-        let (_, sql) = capture(async {
+        let (_, sql) = Box::pin(capture(async {
             j1::Post::query()
                 .distinct()
                 .joins(j1::Post::comments)
@@ -1518,7 +1520,7 @@ async fn associations__eager__test_eager_loading_with_conditions_on_string_joine
                 .on(&tx)
                 .await
                 .unwrap()
-        })
+        }))
         .await;
         check(
             if nth == 0 { "L1222" } else { "L1228" },
@@ -2129,7 +2131,7 @@ async fn associations__eager__test_limited_eager_with_numeric_in_association() {
     let cx = Cx::new(&["people", "readers"]).await;
     let tx = cx.tx().await;
     // The fixture accessors `people(:david, :susan)` send two finds before the statement under test.
-    let (people, sql) = loco_orm_conformance::sql::capture(async {
+    let (people, sql) = Box::pin(loco_orm_conformance::sql::capture(async {
         for id in [2, 3] {
             EaPerson::find(Id::new(id)).on(&tx).await.unwrap();
         }
@@ -2144,7 +2146,7 @@ async fn associations__eager__test_limited_eager_with_numeric_in_association() {
             .all()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     let people = people.unwrap();
     // The two fixture finds are compared. The `limited_ids_for` statement under them names
@@ -2667,14 +2669,14 @@ async fn associations__eager__test_preloading_through_empty_belongs_to() {
         .on(&tx)
         .await
         .unwrap();
-    let (_client, sql) = capture(async {
+    let (_client, sql) = Box::pin(capture(async {
         F3Client::query()
             .includes(F3Client::accounts)
             .find(*c.id.get())
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L1319", &sql.statements.len());
 }
@@ -2742,7 +2744,7 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
     let tx = cx.tx().await;
     // `Sponsor.includes(:thing).where(id: sponsor.id).first`: two statements, the member by the
     // `sponsorable_type` / `sponsorable_id` columns the reference names.
-    let (sponsor, sql) = capture(async {
+    let (sponsor, sql) = Box::pin(capture(async {
         AhSponsor::query()
             .includes(AhSponsor::thing)
             .filter(AhSponsor::id.eq(Id::new(sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO)))
@@ -2752,7 +2754,7 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
             .await
             .unwrap()
             .unwrap()
-    })
+    }))
     .await;
     check("L1351/1:assert_equal", &sql.statements.len());
     // `assert_no_queries { assert_equal groucho, sponsor.thing }`
@@ -2815,11 +2817,11 @@ async fn associations__eager__test_eager_load_multiple_associations_with_referen
             .eager_load(EpProject::developers.eager_load(EpDeveloper::contracts))
     };
     // Rails calls `projects.last` twice (the relation stays unloaded): two statements each.
-    let (loaded, sql) = capture(async {
+    let (loaded, sql) = Box::pin(capture(async {
         let first = tree().last().on(&tx).await?;
         let second = tree().last().on(&tx).await?;
         Ok::<_, Error>((first, second))
-    })
+    }))
     .await;
     check_sql_tail("L1389", &sql);
     let (via_mentor, via_habtm) = loaded.unwrap();
@@ -2925,7 +2927,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
     // existential-predicate test below); `.select(:name).any?` is the same existence read.
     let cx = Cx::new(&[FIXTURES, &["essays"]].concat()).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         let david = HmAuthor::find(Id::new(authors::DAVID))
             .on(&tx)
             .await
@@ -2937,7 +2939,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
             .await
             .unwrap()
             .unwrap();
-    })
+    }))
     .await;
     check_sql("L1456", &sql);
     let david = SrAuthor::find(Id::new(authors::DAVID))
@@ -2957,14 +2959,14 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         david
             .related(HmAuthor::essays)
             .exists()
             .on(&tx)
             .await
             .unwrap();
-    })
+    }))
     .await;
     check_sql("L1458", &sql);
 }
@@ -3000,7 +3002,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
     // preload of `SrEssay` is a read of its own.
     let cx = Cx::new(&[FIXTURES, &["essays"]].concat()).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         let david = HmAuthor::find(Id::new(authors::DAVID))
             .on(&tx)
             .await
@@ -3012,7 +3014,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
             .await
             .unwrap()
             .unwrap();
-    })
+    }))
     .await;
     check_sql("L1473", &sql);
     let david = SrAuthor::find(Id::new(authors::DAVID))
@@ -3032,7 +3034,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         for _ in 0..2 {
             david
                 .related(HmAuthor::essays)
@@ -3048,7 +3050,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
             .on(&tx)
             .await
             .unwrap();
-    })
+    }))
     .await;
     check_sql("L1475", &sql);
 }
@@ -3115,7 +3117,7 @@ async fn associations__eager__test_preloading_through_a_polymorphic_association_
     // `Sponsor.where(sponsorable_id: 1).preload(sponsorable: [:post, :membership])`: the sponsors,
     // each target class once (author, member), then each nested association once, in the
     // declared order (posts of the authors, memberships of the members).
-    let (sponsors, sql) = capture(async {
+    let (sponsors, sql) = Box::pin(capture(async {
         MpSponsor::query()
             .filter(MpSponsor::id.in_list([
                 Id::<MpSponsor>::new(256_486_143),
@@ -3130,7 +3132,7 @@ async fn associations__eager__test_preloading_through_a_polymorphic_association_
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L1638/1:assert_equal", &sql.statements.len());
     // `sponsors.map(&:sponsorable).map { |s| s.respond_to?(:posts) ? s.post.author : s.membership }`
@@ -3153,9 +3155,7 @@ async fn associations__eager__test_preloading_through_a_polymorphic_association_
             .collect::<Vec<_>>()
     })
     .await;
-    if seen.is_empty() {
-        panic!("no sponsors loaded");
-    }
+    assert!(!seen.is_empty(), "no sponsors loaded");
     check("L1642/1:assert_equal", &sql.statements.len());
 }
 
@@ -3169,7 +3169,7 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
     let tx = _cx.tx().await;
     // `preload(sponsorable: [{ post: :first_comment }, :membership])`: the L1636 five, then the
     // comments of the posts (a regular association, only on the types that have it).
-    let (sponsors, sql) = capture(async {
+    let (sponsors, sql) = Box::pin(capture(async {
         MpSponsor::query()
             .filter(MpSponsor::id.in_list([
                 Id::<MpSponsor>::new(256_486_143),
@@ -3184,7 +3184,7 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L1649/1:assert_equal", &sql.statements.len());
     // `sponsors.map(&:sponsorable).map { |s| s.respond_to?(:posts) ? s.post.author : s.membership }`
@@ -3207,9 +3207,7 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
             .collect::<Vec<_>>()
     })
     .await;
-    if seen.is_empty() {
-        panic!("no sponsors loaded");
-    }
+    assert!(!seen.is_empty(), "no sponsors loaded");
     check("L1653/1:assert_equal", &sql.statements.len());
 }
 
@@ -3250,7 +3248,7 @@ async fn associations__eager__test_preloading_belongs_to_association_associated_
 async fn associations__eager__test_preloading_belongs_to_association_sql() {
     let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let (comments, sql) = capture(async {
+    let (comments, sql) = Box::pin(capture(async {
         let posts = ShBlogPost::query()
             .filter(ShBlogPost::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
             .includes(ShBlogPost::comments)
@@ -3263,7 +3261,7 @@ async fn associations__eager__test_preloading_belongs_to_association_sql() {
                 .map(|post| post.comments().to_vec())
                 .collect::<Vec<_>>(),
         )
-    })
+    }))
     .await;
     check("L1681", &comments.unwrap().len());
     // The preload reads the comments of every post's whole `(blog_id, blog_post_id)` pair.

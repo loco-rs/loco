@@ -189,7 +189,7 @@ async fn relation__load_async__test_eager_loading_query() {
         .map(|p| AnyPost::from_base((**p).clone()).unwrap())
         .collect::<Vec<_>>();
     check("L251", &loaded);
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         for post in rows {
             let _ = post.comments();
         }
@@ -397,7 +397,7 @@ async fn relation__load_async__test_eager_loading_query_2() {
         .map(|p| AnyPost::from_base((**p).clone()).unwrap())
         .collect::<Vec<_>>();
     check("L387", &loaded);
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         for post in rows {
             let _ = post.comments();
         }
@@ -412,13 +412,13 @@ async fn relation__load_async__test_eager_loading_query_2() {
 async fn relation__load_async__test_contradiction_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let none: [Id<Post>; 0] = [];
         Post::filter(Post::id.in_list(none))
             .load_now()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L399", &sql.statements.len());
     let _ = rows.unwrap();
@@ -547,7 +547,7 @@ async fn relation__load_async__test_eager_loading_query_3() {
         .map(|p| AnyPost::from_base((**p).clone()).unwrap())
         .collect::<Vec<_>>();
     check("L531", &loaded);
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         for post in rows {
             let _ = post.comments();
         }

@@ -34,9 +34,7 @@ fn constraint_checks(keys: [&str; 2], sql: &Sql, statement: usize) {
 
 /// A write that did not take, or a read that found something else: the test fails with both values.
 fn expect<T: PartialEq + std::fmt::Debug>(what: &str, got: T, want: T) {
-    if got != want {
-        panic!("{what}: found {got:?}, expected {want:?}");
-    }
+    assert!(got == want, "{what}: found {got:?}, expected {want:?}");
 }
 
 /// The stored `description` of the green t-shirt, read again from the table.

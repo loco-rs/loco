@@ -480,10 +480,10 @@ async fn associations__has_many_associations__test_subsequent_calls_to_many_shou
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         clients(&firm).limit(2).count().on(&tx).await?;
         clients(&firm).limit(2).count().on(&tx).await
-    })
+    }))
     .await;
     check("L2394", &sql.statements.len());
 }
@@ -495,11 +495,11 @@ async fn associations__has_many_associations__test_calling_many_should_return_fa
     let tx = cx.tx().await;
     let another = Company::find(15).on(&tx).await.unwrap();
     let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
-    check("L2412", &!(ms().count().on(&tx).await.unwrap() > 1));
+    check("L2412", &(ms().count().on(&tx).await.unwrap() <= 1));
     check("L2413", &ms().count().on(&tx).await.unwrap());
     let firm = Company::find(1).on(&tx).await.unwrap();
     let limited = || clients(&firm).order(Client::id).limit(1);
-    check("L2416", &!(limited().count().on(&tx).await.unwrap() > 1));
+    check("L2416", &(limited().count().on(&tx).await.unwrap() <= 1));
     check("L2417", &limited().count().on(&tx).await.unwrap());
 }
 
@@ -559,10 +559,10 @@ async fn associations__has_many_associations__test_subsequent_calls_to_one_shoul
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         clients(&firm).limit(2).count().on(&tx).await?;
         clients(&firm).limit(2).count().on(&tx).await
-    })
+    }))
     .await;
     check("L2478", &sql.statements.len());
 }
@@ -573,7 +573,7 @@ async fn associations__has_many_associations__test_calling_one_should_return_fal
     let tx = cx.tx().await;
     let another = Company::find(15).on(&tx).await.unwrap();
     let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
-    check("L2496", &!(ms().count().on(&tx).await.unwrap() == 1));
+    check("L2496", &(ms().count().on(&tx).await.unwrap() != 1));
     check("L2497", &ms().count().on(&tx).await.unwrap());
 }
 
@@ -594,7 +594,7 @@ async fn associations__has_many_associations__test_calling_one_should_return_fal
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
     let n = clients(&firm).count().on(&tx).await.unwrap();
-    check("L2508", &!(n == 1));
+    check("L2508", &(n != 1));
     check("L2509", &n);
 }
 
@@ -1247,13 +1247,7 @@ async fn associations__has_many_associations__test_clearing_an_association_colle
     );
     // Not dependent: the client is still there, with no firm.
     let kept = WClient::find(client_id).on(&tx).await;
-    check(
-        "L1613",
-        &kept
-            .as_ref()
-            .map(|c| c.client_of.is_none())
-            .unwrap_or(false),
-    );
+    check("L1613", &kept.as_ref().is_ok_and(|c| c.client_of.is_none()));
 }
 
 #[tokio::test]
@@ -1424,12 +1418,12 @@ async fn associations__has_many_associations__test_find_each() {
     let firm = CFirm::find(1).on(&tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     check("L837", &!clients.collection().loaded());
-    let (n, sql) = capture(
+    let (n, sql) = Box::pin(capture(
         firm.related(CFirm::clients)
             .batch_size(1)
             .find_each(async |_| Ok(()))
             .on(&tx),
-    )
+    ))
     .await;
     n.unwrap();
     check("L839", &sql.statements.len());
@@ -1445,7 +1439,10 @@ async fn associations__has_many_associations__test_find_each_with_conditions() {
     let query = firm
         .related(CFirm::clients)
         .filter(CClient::name.eq("Microsoft"));
-    let (n, sql) = capture(query.batch_size(1).find_each(async |_| Ok(())).on(&tx)).await;
+    let (n, sql) = Box::pin(capture(
+        query.batch_size(1).find_each(async |_| Ok(())).on(&tx),
+    ))
+    .await;
     n.unwrap();
     check("L849", &sql.statements.len());
     check("L856", &!clients.collection().loaded());
@@ -1458,12 +1455,12 @@ async fn associations__has_many_associations__test_find_in_batches() {
     let firm = CFirm::find(1).on(&tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     check("L862", &!clients.collection().loaded());
-    let (n, sql) = capture(
+    let (n, sql) = Box::pin(capture(
         firm.related(CFirm::clients)
             .batch_size(2)
             .find_in_batches(async |_| Ok(()))
             .on(&tx),
-    )
+    ))
     .await;
     n.unwrap();
     check("L864", &sql.statements.len());
@@ -1687,11 +1684,11 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
         .await
         .unwrap();
     check("L2344", &!clients.collection().loaded());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         firm.related(CFirm::clients).first().on(&tx).await?;
         firm.related(CFirm::clients).nth(1).on(&tx).await?;
         firm.related(CFirm::clients).last().on(&tx).await
-    })
+    }))
     .await;
     check("L2346", &sql.statements.len());
     check("L2352", &!clients.collection().loaded());
@@ -1714,10 +1711,10 @@ async fn associations__has_many_associations__test_calling_first_or_last_with_in
         .await
         .unwrap();
     check("L2368", &!clients.collection().loaded());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         firm.related(CFirm::clients).first_n(2).on(&tx).await?;
         firm.related(CFirm::clients).last_n(2).on(&tx).await
-    })
+    }))
     .await;
     check("L2370", &sql.statements.len());
     check("L2375", &!clients.collection().loaded());
@@ -2902,8 +2899,10 @@ async fn associations__has_many_associations__test_belongs_to_with_new_object() 
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let client = Client::new();
-    let (firm, sql, control) =
-        capture_counted(async { client.related(Client::firm).first().on(&tx).await }).await;
+    let (firm, sql, control) = Box::pin(capture_counted(async {
+        client.related(Client::firm).first().on(&tx).await
+    }))
+    .await;
     check("L779", &firm.unwrap().as_ref().map(AsRails));
     check("L779/0:assert", &(sql.statements.len() + control == 0));
 }
@@ -3102,7 +3101,7 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let firm = Company::new();
-    let (_, sql, control) = capture_counted(async {
+    let ((), sql, control) = Box::pin(capture_counted(async {
         let _ = firm.clone().related(Company::clients).first().on(&tx).await;
         let _ = firm
             .clone()
@@ -3118,7 +3117,7 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
             .first()
             .on(&tx)
             .await;
-    })
+    }))
     .await;
     check(
         "L2358/1:assert_equal",
@@ -3164,7 +3163,8 @@ async fn associations__has_many_associations__test_has_many_associations_on_new_
             .await
             .unwrap();
         let bodies: Vec<String> = all.iter().map(|c| c.body.clone()).collect();
-        let sum: Option<i64> = None.or(all.iter().map(|c| *c.id.get()).reduce(|a, b| a + b));
+        let sum: Option<i64> =
+            None.or_else(|| all.iter().map(|c| *c.id.get()).reduce(|a, b| a + b));
         let count = post
             .clone()
             .related(Post::comments)
@@ -3514,10 +3514,10 @@ async fn associations__has_many_associations__test_build_without_loading_associa
         "L1208",
         &(replies.load().on(&tx).await.unwrap().len() as i64),
     );
-    let (size, sql) = capture(async {
+    let (size, sql) = Box::pin(capture(async {
         replies.build(CReply::new().set(CReply::title, "Not saved"));
         replies.size().on(&tx).await.unwrap() as i64
-    })
+    }))
     .await;
     check("L1210", &(sql.statements.len() as i64));
     check("L1210/0:assert_equal", &size);
@@ -3811,8 +3811,10 @@ async fn associations__has_many_associations__test_find_first_after_reload() {
     let firm = xi_first_firm(&tx).await;
     let mut collection = firm.assoc(XiClientsFirm::clients).collection();
     xi_first_twice("L922", &mut collection, &tx).await;
-    let (reloaded, sql) =
-        capture(async { collection.reload().on(&tx).await.map(<[_]>::len) }).await;
+    let (reloaded, sql) = Box::pin(capture(async {
+        collection.reload().on(&tx).await.map(<[_]>::len)
+    }))
+    .await;
     reloaded.unwrap();
     let fresh = collection.first().cloned();
     // `refute_same`: a new record, from one read.

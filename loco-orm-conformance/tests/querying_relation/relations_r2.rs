@@ -17,7 +17,7 @@ const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "c
 /// What `assert_no_queries { assert_equal want, loaded.size }` records (zero), or an impossible
 /// count when the value is wrong. A `Loaded` read is a plain method, not `async`: it cannot
 /// send a statement, which is the guarantee `assert_no_queries` checks, enforced by the type.
-fn silent(values_hold: bool) -> usize {
+const fn silent(values_hold: bool) -> usize {
     if values_hold {
         0
     } else {
@@ -27,7 +27,7 @@ fn silent(values_hold: bool) -> usize {
 
 /// The statement count of a block, or an impossible count when the block's values are not the
 /// ones Rails asserted.
-fn counted(sql: &Sql, values_hold: bool) -> usize {
+const fn counted(sql: &Sql, values_hold: bool) -> usize {
     if values_hold {
         sql.statements.len()
     } else {
@@ -104,14 +104,14 @@ async fn relations__test_any() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `any?` is `exists`; with a block it loads once and reads the rows.
-    let (r, sql) = capture(async {
+    let (r, sql) = Box::pin(capture(async {
         let some = Post::query().exists().on(&tx).await?;
         let none = Post::filter(Post::id.is_null()).exists().on(&tx).await?;
         let rows = Post::query().load().on(&tx).await?;
         let held =
             some && !none && rows.any_of(|p| *p.id.get() > 0) && !rows.any_of(|p| *p.id.get() <= 0);
         Ok::<_, loco_orm::Error>((held, rows))
-    })
+    }))
     .await;
     let (held, _rows) = r.unwrap();
     check("L1202", &counted(&sql, held));
@@ -121,12 +121,12 @@ async fn relations__test_any() {
 async fn relations__test_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(async {
+    let (r, sql) = Box::pin(capture(async {
         let many = Post::query().many().on(&tx).await?;
         let rows = Post::query().load().on(&tx).await?;
         let held = many && rows.many_of(|p| *p.id.get() > 0) && !rows.many_of(|p| *p.id.get() < 2);
         Ok::<_, loco_orm::Error>((held, rows))
-    })
+    }))
     .await;
     let (held, _rows) = r.unwrap();
     check("L1219", &counted(&sql, held));

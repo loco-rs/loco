@@ -40,11 +40,11 @@ fn stored(kind: Option<VegetableKind>) -> Option<&'static str> {
     kind.map(|k| loco_orm::__private::DbEnum::as_db(&k))
 }
 
-fn company(id: i64) -> Id<Company> {
+const fn company(id: i64) -> Id<Company> {
     Id::new(id)
 }
 
-fn vegetable(id: i64) -> Id<Vegetable> {
+const fn vegetable(id: i64) -> Id<Vegetable> {
     Id::new(id)
 }
 

@@ -429,10 +429,10 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
                 & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
         );
     // `expected = people(:susan)` is a read of its own, before the query.
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         Person::find(Id::<Person>::new(3)).on(&tx).await.unwrap();
         q.all().on(&tx).await
-    })
+    }))
     .await;
     let _ = rows.unwrap();
     check_sql("L60", &sql);
@@ -448,10 +448,10 @@ async fn associations__inner_join_association__test_deduplicate_joins() {
         .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
         .joins(Author::author_address)
         .filter(Post::type_.eq("SpecialPost"));
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         Author::find(Id::<Author>::new(1)).on(&tx).await.unwrap();
         q.all().on(&tx).await
-    })
+    }))
     .await;
     check("L84", &relation("Author", &rows));
     check_sql("L84", &sql);
@@ -526,10 +526,10 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
     let q = Person::query()
         .join_alias::<AgentsPeople2, _, _>(Person::agents)
         .joins_sql("JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id");
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         Person::find(Id::<Person>::new(3)).on(&tx).await.unwrap();
         q.all().on(&tx).await
-    })
+    }))
     .await;
     let _ = rows.unwrap();
     check_sql("L49", &sql);

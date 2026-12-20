@@ -141,7 +141,7 @@ async fn relations__test_reload() {
     let (first, sql) = capture(Topic::query().load().on(&tx)).await;
     check_sql("L159", &sql);
     first.unwrap();
-    let (second, sql) = capture(async {
+    let (second, sql) = Box::pin(capture(async {
         Topic::new()
             .set(Topic::title, "fake")
             .create()
@@ -149,7 +149,7 @@ async fn relations__test_reload() {
             .await
             .unwrap();
         Topic::query().load().on(&tx).await
-    })
+    }))
     .await;
     check_sql("L168", &sql);
     check("L169", &second.unwrap().size());
@@ -177,7 +177,7 @@ async fn relations__test_find_all_using_where_twice_should_or_the_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `authors(:david)` then the three conditions, which are ANDed (the test's name is stale).
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let david = Author::query().find(1).on(&tx).await.unwrap();
         Author::query()
             .filter(Author::name.eq(david.name.as_str()))
@@ -186,7 +186,7 @@ async fn relations__test_find_all_using_where_twice_should_or_the_relation() {
             .all()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L891", &rows.unwrap());
     check_sql("L891", &sql);
@@ -207,7 +207,7 @@ async fn relations__test_multi_where_ands_queries() {
 async fn relations__test_find_all_with_multiple_should_use_and() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let david = Author::query().find(1).on(&tx).await.unwrap();
         Author::query()
             .filter(Author::name.eq(david.name.as_str()))
@@ -216,7 +216,7 @@ async fn relations__test_find_all_with_multiple_should_use_and() {
             .all()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L910", &rows.unwrap());
     check_sql("L910", &sql);
@@ -226,10 +226,10 @@ async fn relations__test_find_all_with_multiple_should_use_and() {
 async fn relations__test_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (last, sql) = capture(async {
+    let (last, sql) = Box::pin(capture(async {
         Author::query().find(3).on(&tx).await.unwrap();
         Author::query().order(Author::id.asc()).last().on(&tx).await
-    })
+    }))
     .await;
     check("L1012", &last.unwrap());
     check_sql("L1012", &sql);
@@ -415,11 +415,11 @@ async fn relations__test_finding_with_asc_order_with_string() {
     check("L402", &topics.len());
     check_sql("L402", &sql);
     // `[topics(:first), .., topics(:fifth)]`: the five fixture rows, found one by one.
-    let ((), lookups) = capture(async {
+    let ((), lookups) = Box::pin(capture(async {
         for id in 1..=5 {
             RTopic::query().find(id).on(&tx).await.unwrap();
         }
-    })
+    }))
     .await;
     // The recorded value is the fixture list; `to_a` is read against it.
     check("L403", &topics);
@@ -770,14 +770,14 @@ async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
     let tx = cx.tx().await;
     // `Post.with_comments.with_tags.first` (`with_tags` is `preload(:taggings)`): the posts, then
     // the comments, then the taggings.
-    let (post, sql) = capture(
+    let (post, sql) = Box::pin(capture(
         f1::Post::query()
             .order(f1::Post::id.asc())
             .includes(f1::Post::comments)
             .includes(f1::Post::taggings)
             .first()
             .on(&tx),
-    )
+    ))
     .await;
     check("L662/0:assert", &*post.unwrap().unwrap());
     check("L662", &sql.statements.len());
@@ -804,9 +804,9 @@ async fn relations__test_extracted_association() {
                 .collect::<Vec<_>>()
         })
     };
-    let (relation_authors, sql) = authors().await;
+    let (relation_authors, sql) = Box::pin(authors()).await;
     check("L669", &sql.statements.len());
-    let (_, sql) = authors().await;
+    let (_, sql) = Box::pin(authors()).await;
     check("L670", &sql.statements.len());
     check("L671", &relation_authors);
     // `Post.all.collect(&:author)`: each post's author read by an explicit statement.
@@ -864,7 +864,7 @@ async fn relations__test_pluck_with_subquery_in_from_uses_original_table_name() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `pluck(:id)` is the key list of the query.
-    let (ids, sql) = capture(async {
+    let (ids, sql) = Box::pin(capture(async {
         RComment::query()
             .joins(RComment::post)
             .order(RComment::id.asc())
@@ -880,7 +880,7 @@ async fn relations__test_pluck_with_subquery_in_from_uses_original_table_name() 
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L228", &ids);
     check_sql("L228", &sql);

@@ -463,6 +463,6 @@ async fn relations__test_select_with_block() {
         .filter(|d| *d.id.get() % 2 == 0)
         .map(|d| *d.id.get())
         .collect();
-    even_ids.sort();
+    even_ids.sort_unstable();
     check("L542", &even_ids);
 }

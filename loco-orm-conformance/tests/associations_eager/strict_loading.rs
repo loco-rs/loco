@@ -431,7 +431,9 @@ async fn strict_loading__test_preload_audit_logs_are_strict_loading_because_pare
     check_held(
         "L374",
         &["assert"],
-        dev.audit_logs().iter().all(|l| l.is_strict_loading()),
+        dev.audit_logs()
+            .iter()
+            .all(loco_orm_conformance::ar::assoc::xi::LoadedPlainLog::is_strict_loading),
     );
 }
 
@@ -454,7 +456,9 @@ async fn strict_loading__test_preload_audit_logs_are_strict_loading_because_it_i
     check_held(
         "L388",
         &["assert"],
-        dev.sbd_audit_logs().iter().all(|l| l.is_strict_loading()),
+        dev.sbd_audit_logs()
+            .iter()
+            .all(loco_orm_conformance::ar::assoc::xi::LoadedSbdLog::is_strict_loading),
     );
 }
 
@@ -478,7 +482,9 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_p
     check_held(
         "L418",
         &["assert"],
-        dev.audit_logs().iter().all(|l| l.is_strict_loading()),
+        dev.audit_logs()
+            .iter()
+            .all(loco_orm_conformance::ar::assoc::xi::LoadedPlainLog::is_strict_loading),
     );
     let dev = AuditedDeveloper::query()
         .eager_load(AuditedDeveloper::audit_logs)
@@ -524,7 +530,9 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_i
     check_held(
         "L438",
         &["assert"],
-        dev.sbd_audit_logs().iter().all(|l| l.is_strict_loading()),
+        dev.sbd_audit_logs()
+            .iter()
+            .all(loco_orm_conformance::ar::assoc::xi::LoadedSbdLog::is_strict_loading),
     );
 }
 
@@ -550,7 +558,7 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_p
         &["assert"],
         dev.strict_loading_audit_logs()
             .iter()
-            .all(|l| l.is_strict_loading()),
+            .all(loco_orm_conformance::ar::assoc::xi::LoadedPlainLog::is_strict_loading),
     );
     let dev = AuditedDeveloper::query()
         .eager_load(AuditedDeveloper::strict_loading_audit_logs)
@@ -833,7 +841,10 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager
     check_held(
         "L106",
         &["assert_nothing_raised"],
-        read.is_ok() && all.iter().all(|p| p.is_strict_loading()),
+        read.is_ok()
+            && all
+                .iter()
+                .all(loco_orm_conformance::ar::assoc::xi::LoadedFirmProject::is_strict_loading),
     );
 }
 

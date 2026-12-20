@@ -1120,14 +1120,14 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     // one) and reverses it under `ORACLE_PERTURB`.
     let (updated, owned) = (car.updated_at, car.wheels_owned_at);
     cx.travel(chrono::Duration::seconds(1));
-    let (car, sql) = capture(async {
+    let (car, sql) = Box::pin(capture(async {
         LtCtWheel::new()
             .set(LtCtWheel::wheelable, Some(LtCtWheelable::from(car.id)))
             .create()
             .on(&tx)
             .await?;
         car.reload().on(&tx).await
-    })
+    }))
     .await;
     let car = car.unwrap();
     check_sql("L525", &sql);
@@ -1144,7 +1144,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     // `car.wheels.first.update(size: 42)`: the key does not move, so the touch runs alone.
     let (updated, owned) = (car.updated_at, car.wheels_owned_at);
     cx.travel(chrono::Duration::seconds(2));
-    let (car, sql) = capture(async {
+    let (car, sql) = Box::pin(capture(async {
         let wheel = car
             .assoc(LtCtCar::wheels)
             .load()
@@ -1159,7 +1159,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
             .on(&tx)
             .await?;
         car.reload().on(&tx).await
-    })
+    }))
     .await;
     let car = car.unwrap();
     check_sql("L536", &sql);
@@ -1176,7 +1176,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     // `car.wheels.first.destroy!`: counter, stamps and lock in one `UPDATE`.
     let (updated, owned) = (car.updated_at, car.wheels_owned_at);
     cx.travel(chrono::Duration::seconds(3));
-    let (car, sql) = capture(async {
+    let (car, sql) = Box::pin(capture(async {
         let wheel = car
             .assoc(LtCtCar::wheels)
             .load()
@@ -1186,7 +1186,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
             .remove(0);
         wheel.destroy().on(&tx).await?;
         car.reload().on(&tx).await
-    })
+    }))
     .await;
     let car = car.unwrap();
     check_sql("L547", &sql);
@@ -1202,10 +1202,10 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
 
     // `car.wheels << Wheel.create!`: the key changes from NULL, so a counter moves.
     let spare = LtCtWheel::new().create().on(&tx).await.unwrap();
-    let (car, sql) = capture(async {
+    let (car, sql) = Box::pin(capture(async {
         car.assoc(LtCtCar::wheels).push(&spare).on(&tx).await?;
         car.reload().on(&tx).await
-    })
+    }))
     .await;
     let car = car.unwrap();
     check_sql("L553", &sql);

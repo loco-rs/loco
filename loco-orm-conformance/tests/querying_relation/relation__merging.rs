@@ -262,7 +262,7 @@ async fn relation__merging__test_merge_doesnt_duplicate_same_clauses() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A clause merged with itself is there once. The window starts at `authors(:david, ..)`.
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let [_, mary, bob] = three(&tx).await;
         let non_mary_and_bob = || Author::filter(Author::id.not_in_list([mary.id, bob.id]));
         non_mary_and_bob()
@@ -270,7 +270,7 @@ async fn relation__merging__test_merge_doesnt_duplicate_same_clauses() {
             .all()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     rows.unwrap();
     check_sql("L142", &sql);
@@ -417,7 +417,7 @@ async fn relation__merging__test_relation_merging_with_left_outer_joins() {
 async fn relation__merging__test_relation_merging_with_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (n, sql) = capture(async {
+    let (n, sql) = Box::pin(capture(async {
         let post = Post::filter(Post::body.eq("Such a lovely day"))
             .order(Post::id.asc())
             .first()
@@ -430,7 +430,7 @@ async fn relation__merging__test_relation_merging_with_association() {
             .count()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     n.unwrap();
     check("L238", &sql.statements.len());

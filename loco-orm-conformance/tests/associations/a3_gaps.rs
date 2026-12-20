@@ -57,9 +57,10 @@ async fn autosave_association__test_parent_should_save_children_record_with_fore
     // L915 `assert_not_empty company.reload.new_contracts` records the relation and its SQL.
     let (rows, sql) = capture(company.related(BkCompany::new_contracts).all().on(&tx)).await;
     check_relation_sql("L915", &sql);
-    if rows.expect("read").is_empty() {
-        panic!("the company has no new contracts");
-    }
+    assert!(
+        !rows.expect("read").is_empty(),
+        "the company has no new contracts"
+    );
 }
 
 #[tokio::test]

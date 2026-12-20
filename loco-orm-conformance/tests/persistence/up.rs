@@ -7,7 +7,7 @@ use loco_orm_conformance::ar::assoc::t1::Speedometer;
 use loco_orm_conformance::prelude::*;
 
 /// `Speedometer.upsert_all [{ speedometer_id: "s1", .. }]` with no unique index on its configured
-/// primary key: `ArgumentError`, "No unique index found for speedometer_id", before any statement.
+/// primary key: `ArgumentError`, "No unique index found for `speedometer_id`", before any statement.
 #[tokio::test]
 async fn insert_all__test_upsert_all_updates_existing_record_by_configured_primary_key_fails_when_database_supports_insert_conflict_target(
 ) {

@@ -1,9 +1,20 @@
-//! Conformance tests, area `associations` (PLAN §4.5), the eager loading, has_many, has_many :through and join-model rows; split out of
+//! Conformance tests, area `associations` (PLAN §4.5), the eager loading, `has_many`, `has_many` :through and join-model rows; split out of
 //! `tests/associations` so each test binary builds in bounded memory: one module per Rails test file,
 //! one test per manifest row, named exactly after its id. See PORTING.md.
 //!
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/associations_eager/<module>.rs`) when porting its first test.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    clippy::similar_names,
+    clippy::many_single_char_names,
+    clippy::items_after_statements,
+    clippy::float_cmp,
+    reason = "test code"
+)]
 #![allow(
     non_snake_case,
     dead_code,

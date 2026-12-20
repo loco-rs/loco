@@ -20,14 +20,14 @@ fn comment_free(sql: &Sql) -> bool {
 async fn associations__test_belongs_to_with_annotation_includes_a_query_comment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (pirate, _) = capture(async {
+    let (pirate, _) = Box::pin(capture(async {
         SpacePirate::query()
             .filter(SpacePirate::parrot_id.is_not_null())
             .first()
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     let pirate = pirate.unwrap();
     check("L1676", &pirate);
@@ -151,13 +151,13 @@ async fn associations__test_has_many_through_with_annotation_includes_a_query_co
     .await;
     check("L1756", &!plain.statements.is_empty());
     check("L1757", &comment_free(&plain));
-    let (_, loaded) = capture(
+    let (_, loaded) = Box::pin(capture(
         SpacePirate::query()
             .includes(SpacePirate::treasure_estimates_with_annotation)
             .includes(SpacePirate::treasures)
             .first()
             .on(&tx),
-    )
+    ))
     .await;
     check_sql("L1759", &loaded);
 }

@@ -1,4 +1,4 @@
-//! `relations_test.rb` inspect / pretty_print rows (D3602): `Query::inspect`,
+//! `relations_test.rb` inspect / `pretty_print` rows (D3602): `Query::inspect`,
 //! `Query::pretty_print` and `inspect::relation` for records already loaded. Rails builds each
 //! row as its own class, so the rows are read through the `posts` family (`AnyPost`): a
 //! `SpecialPost` row reads `#<SpecialPost id: 2, ..>`.
