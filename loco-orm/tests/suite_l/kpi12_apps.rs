@@ -117,6 +117,10 @@ fn jobs() -> usize {
         .unwrap_or(2)
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "the arms stay separate so each case reads on its own"
+)]
 #[test]
 fn every_corpus_app() {
     if !enabled() {

@@ -888,6 +888,14 @@ async fn s_str_like_meta() {
 
 // ---- str.quoting ------------------------------------------------------------------------------
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the test values are small and in range"
+)]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the test values are small and in range"
+)]
 async fn str_quoting(d: &str, db: &Db) -> Result<()> {
     let values: Vec<String> = [
         "'",
@@ -1374,6 +1382,14 @@ pub struct Jn {
     pub doc: Option<serde_json::Value>,
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the test values are small and in range"
+)]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the test values are small and in range"
+)]
 async fn json_null(d: &str, db: &Db) -> Result<()> {
     use serde_json::{json, Value};
     let cases: Vec<(&str, Option<Value>)> = vec![
@@ -2488,6 +2504,10 @@ async fn s_null_all() {
     cell!("na", &[SQ_NL], &[PG_NL], null_all);
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "the test values are small and in range"
+)]
 async fn null_heavy(d: &str, db: &Db) -> Result<()> {
     for i in 0..100_i64 {
         Nl::new()

@@ -346,6 +346,14 @@ pub struct BookDisk {
 }
 
 /// `normalizes :name, with: -> name { name.downcase }`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn lower(name: Encrypted<Det>) -> Option<Encrypted<Det>> {
     Some(Encrypted::new(name.0.to_lowercase()))
 }

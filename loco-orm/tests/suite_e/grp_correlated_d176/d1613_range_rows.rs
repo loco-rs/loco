@@ -52,10 +52,10 @@ const fn d(y: i32, m: u32, day: u32) -> Date {
 fn dec(s: &str) -> Decimal {
     s.parse().unwrap()
 }
-fn ndt(h: u32, micro: u32) -> NaiveDateTime {
+const fn ndt(h: u32, micro: u32) -> NaiveDateTime {
     d(2024, 3, 4).and_hms_micro_opt(h, 0, 0, micro).unwrap()
 }
-fn at(h: u32, micro: u32) -> Timestamp {
+const fn at(h: u32, micro: u32) -> Timestamp {
     ndt(h, micro).and_utc()
 }
 

@@ -19,6 +19,10 @@ async fn pg() -> Option<Db> {
     Some(Db::connect(&url).await.unwrap())
 }
 
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
 async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
     tokio::task::LocalSet::new().run_until(f).await
 }
@@ -53,6 +57,10 @@ async fn values(db: &Db, table: &str) -> Vec<i32> {
 
 /// Two serializable blocks: the left updates and commits after the right has read; the right
 /// then writes. `nested` puts the right's failing write in a savepoint block.
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
 async fn serialization_round(db: &Db, nested: bool) -> (Result<(), Error>, Result<(), Error>) {
     reset(db, &["dec_s", "dec_b"]).await;
     raw::execute("INSERT INTO dec_s (value) VALUES (1)")
@@ -244,6 +252,10 @@ async fn serialization_failure_in_a_savepoint_is_recoverable() {
 /// `Deadlocked` plainly, inside a savepoint, and the savepoint's recovery: two blocks take two
 /// rows in opposite order; the victim's error is `Deadlock`, and when it handles the error at
 /// its savepoint both blocks commit.
+#[allow(
+    clippy::tuple_array_conversions,
+    reason = "the joined results are gathered into an array to iterate them"
+)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn deadlock_in_a_transaction_a_nested_savepoint_and_recovery() {
     let Some(db) = pg().await else { return };

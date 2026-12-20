@@ -59,6 +59,10 @@ fn limit(dialect: Dialect) -> usize {
     }
 }
 
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the test values are small and in range"
+)]
 #[tokio::test]
 async fn long_in_list_is_written_as_literals() {
     for db in dbs("d262_in_list").await {
@@ -109,6 +113,10 @@ async fn long_in_list_is_written_as_literals() {
     }
 }
 
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the test values are small and in range"
+)]
 #[tokio::test]
 async fn the_whole_statement_is_counted() {
     for db in dbs("d262_in_list_mixed").await {

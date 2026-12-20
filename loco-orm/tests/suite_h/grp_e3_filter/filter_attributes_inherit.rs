@@ -13,6 +13,10 @@ use super::common;
     table_name = "fi_devices",
     filter_attributes = [AttrFilter::column(Car::secret_attribute), AttrFilter::column(Car::car_key)]
 )]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 pub struct Car {
     pub id: Id<Car>,
     pub secret_attribute: Option<String>,
@@ -23,6 +27,10 @@ pub struct Car {
 #[model(
     table_name = "fi_devices",
     filter_attributes = [AttrFilter::column(Computer::secret_attribute), AttrFilter::column(Computer::computer_key)]
+)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
 )]
 pub struct Computer {
     pub id: Id<Computer>,

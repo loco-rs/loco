@@ -143,6 +143,10 @@ impl Callbacks for Probe {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_commit_in(&self, _op: Op, _db: &Db) -> Result<()> {
         probe_push(format!("after:{}", self.title));
         Ok(())

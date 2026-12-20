@@ -434,7 +434,7 @@ async fn cancelled_insert_many_is_all_or_nothing() {
             Bulk::insert_all(bulk_rows()).run().on(&db),
         )
         .await;
-        let done = out.map_or(false, |r| {
+        let done = out.is_ok_and(|r| {
             assert_eq!(r.unwrap(), ROWS as u64);
             true
         });

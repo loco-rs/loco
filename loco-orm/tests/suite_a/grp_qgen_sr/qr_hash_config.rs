@@ -15,6 +15,10 @@ fn s(pairs: Pairs<'_>) -> PoolSettings {
     PoolSettings::from_pairs(pairs).unwrap()
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 const fn secs(n: u64) -> Option<Duration> {
     Some(Duration::from_secs(n))
 }

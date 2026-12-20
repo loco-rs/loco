@@ -189,6 +189,10 @@ pub struct SjHooked {
 }
 
 impl Callbacks for SjHooked {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> loco_orm::Result<()> {
         Err(Error::aborted::<Self>(op))
     }

@@ -24,6 +24,10 @@ fn keys(ids: &[i64]) -> Vec<Id<Note>> {
     ids.iter().map(|i| Id::new(*i)).collect()
 }
 
+#[allow(
+    clippy::unused_async,
+    reason = "callers await it, like the other async test helpers"
+)]
 async fn titles(rows: Result<Vec<Note>>) -> Result<Vec<String>> {
     Ok(rows?.into_iter().map(|n| n.title).collect())
 }

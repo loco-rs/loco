@@ -36,26 +36,50 @@ const fn kind<T>(member: &Member<'_, T>) -> &'static str {
     }
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn before_add(_: Owner<'_, Shop>, m: Member<'_, Item>) -> Result<()> {
     note(&format!("before_add:{}", kind(&m)));
     Ok(())
 }
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn after_add(_: Owner<'_, Shop>, m: Member<'_, Item>) -> Result<()> {
     note(&format!("after_add:{}", kind(&m)));
     Ok(())
 }
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn before_remove(_: Owner<'_, Shop>, m: Member<'_, Item>) -> Result<()> {
     note(&format!("before_remove:{}", kind(&m)));
     Ok(())
 }
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn after_remove(_: Owner<'_, Shop>, m: Member<'_, Item>) -> Result<()> {
     note(&format!("after_remove:{}", kind(&m)));
     Ok(())
 }
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn good_hook(_: Owner<'_, Shop>, m: Member<'_, Good>) -> Result<()> {
     note(&format!("good:{}", kind(&m)));
     Ok(())
 }
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn join_added(_: Owner<'_, Shop>, m: Member<'_, Stocking>) -> Result<()> {
     note(&format!("join_after_add:{}", kind(&m)));
     Ok(())

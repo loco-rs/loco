@@ -51,7 +51,7 @@ impl Rng {
         self.0 ^= self.0 << 17;
         self.0
     }
-    fn below(&mut self, n: u64) -> u64 {
+    const fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
 }
@@ -103,6 +103,10 @@ fn fresh_coded(rng: &mut Rng, c: String) -> loco_orm::Build<Item> {
         .set(Item::hits, rng.below(9) as i64)
 }
 
+#[allow(
+    clippy::format_push_string,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 async fn digest(db: &Db) -> String {
     let rows = Item::query()
         .order(Item::code.asc())

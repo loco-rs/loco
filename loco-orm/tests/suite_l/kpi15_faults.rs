@@ -63,6 +63,10 @@ async fn value(db: &impl Executor, name: &str, id: i64) -> Option<i64> {
 }
 
 /// Run `f` and the tasks it spawned with `spawn_local` to completion.
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
 async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
     tokio::task::LocalSet::new().run_until(f).await
 }
@@ -171,6 +175,10 @@ async fn deadlock_has_one_typed_victim_and_the_retry_lands() {
 
 /// Two REPEATABLE READ transactions read a row, then both write it. The second to write
 /// gets `SerializationFailure` (retryable) and its work is not applied.
+#[allow(
+    clippy::tuple_array_conversions,
+    reason = "the joined results are gathered into an array to iterate them"
+)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn serialization_failure_is_typed_retryable_and_applies_nothing() {
     let Some(db) = connect(|o| o.max_connections(4)).await else {

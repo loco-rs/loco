@@ -114,7 +114,6 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .create()
         .on(db)
         .await?;
-    let mut ids = Vec::new();
     for (title, archived, pinned) in [
         ("a", false, true),
         ("b", true, true),
@@ -122,7 +121,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ("d", false, true),
         ("e", false, false),
     ] {
-        let note = Note::new()
+        Note::new()
             .set(Note::shelf_id, shelf.id)
             .set(Note::title, title)
             .set(Note::archived, archived)
@@ -130,7 +129,6 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .create()
             .on(db)
             .await?;
-        ids.push(note.id);
     }
     let page = Note::query()
         .order(Note::id)

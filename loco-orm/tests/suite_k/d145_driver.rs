@@ -361,6 +361,10 @@ const ALL_DDL: &str = "(id bigint PRIMARY KEY, b boolean, s2 smallint, i4 intege
     a_i8 bigint[], a_f8 double precision[], a_tx text[], a_u uuid[], nul text)";
 
 /// `rows` rows holding every logical type, in one plain multi-row INSERT.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "the test values are small and in range"
+)]
 fn all_types_insert(table: &str, rows: usize) -> loco_orm::raw::RawExecute {
     let width = ALL_COLUMNS.len();
     let cols = ALL_COLUMNS.join(", ");

@@ -18,6 +18,10 @@ pub struct Member {
     pub email: Option<String>,
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn s(v: &str) -> Option<String> {
     Some(v.to_owned())
 }

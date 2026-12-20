@@ -148,6 +148,10 @@ async fn guide_morph_optional(db: &Db) -> Result<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn anon(n: Option<String>) -> Option<String> {
     let t = n.unwrap_or_default().trim().to_owned();
     Some(if t.is_empty() { "anon".to_owned() } else { t })

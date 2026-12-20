@@ -90,6 +90,10 @@ impl Callbacks for Note {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         if self.title == "boom" {
             return Err(Error::RolledBack);

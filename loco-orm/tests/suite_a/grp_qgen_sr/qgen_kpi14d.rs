@@ -38,10 +38,10 @@ impl Rng {
         self.0 ^= self.0 << 17;
         self.0
     }
-    fn below(&mut self, n: u64) -> u64 {
+    const fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
-    fn chance(&mut self, one_in: u64) -> bool {
+    const fn chance(&mut self, one_in: u64) -> bool {
         self.below(one_in) == 0
     }
 }
@@ -373,7 +373,7 @@ fn new_col(rng: &mut Rng, m: &mut Model, rows: bool) -> Col {
     }
 }
 
-fn pick<'a, T>(rng: &mut Rng, v: &'a [T]) -> Option<&'a T> {
+const fn pick<'a, T>(rng: &mut Rng, v: &'a [T]) -> Option<&'a T> {
     if v.is_empty() {
         None
     } else {
@@ -765,6 +765,10 @@ fn mig(steps: &[Step]) -> Migrations {
     m
 }
 
+#[allow(
+    clippy::format_push_string,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 fn diff(a: &[String], b: &[String]) -> String {
     let only_a: Vec<&String> = a.iter().filter(|l| !b.contains(l)).collect();
     let only_b: Vec<&String> = b.iter().filter(|l| !a.contains(l)).collect();

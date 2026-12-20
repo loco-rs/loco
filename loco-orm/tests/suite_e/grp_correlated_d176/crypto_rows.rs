@@ -283,6 +283,10 @@ fn read_only_null_encryptor__decrypt_returns_the_message_and_encrypt_raises() {
 }
 
 // ---- scheme_test.rb: config is validated when the encryptor is built; compress is honoured
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn cfg(extra: serde_json::Value) -> serde_json::Result<EncryptionConfig> {
     let mut v =
         serde_json::json!({"primary_key":"p","deterministic_key":"d","key_derivation_salt":"s"});

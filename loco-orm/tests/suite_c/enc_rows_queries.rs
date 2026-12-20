@@ -952,6 +952,10 @@ static DECLARED: std::sync::Mutex<Vec<(&'static str, &'static str)>> =
 
 /// A listener hears each encrypted column of a model once, when the model is registered
 /// (coordinator ruling, D980).
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard is held for the whole body on purpose"
+)]
 #[test]
 fn encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes(
 ) {

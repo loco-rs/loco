@@ -63,6 +63,10 @@ where
 const HEAD: &str = r#"SELECT "r1_notes"."id", "r1_notes"."writer_id", "r1_notes"."title", "r1_notes"."score" FROM "r1_notes""#;
 
 /// Snapshot on both dialects; `?` is SQLite's placeholder, `$n` Postgres'.
+#[allow(
+    clippy::format_push_string,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 #[track_caller]
 fn snap_q<F>(name: &str, build: F, tail: &str)
 where

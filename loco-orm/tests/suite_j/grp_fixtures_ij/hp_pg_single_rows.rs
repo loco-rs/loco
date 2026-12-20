@@ -12,6 +12,10 @@ use loco_orm::raw;
 
 use super::common;
 
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 #[model(table_name = "defaults")]
 pub struct Default {
     pub id: Id<Default>,

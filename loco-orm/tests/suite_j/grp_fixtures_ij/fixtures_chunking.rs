@@ -19,6 +19,10 @@ pub struct Tag {
     pub label: Option<String>,
 }
 
+#[allow(
+    clippy::format_collect,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 fn users_yaml(n: usize) -> String {
     (0..n)
         .map(|i| format!("u{i}:\n  name: User {i}\n"))

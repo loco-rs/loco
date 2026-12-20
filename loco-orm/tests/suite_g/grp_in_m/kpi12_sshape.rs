@@ -2806,6 +2806,10 @@ fn soft_ddl(sqlite: bool) -> Vec<String> {
     ]
 }
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the test values are small and in range"
+)]
 #[tokio::test]
 async fn s_soft_deleted_mix() {
     for (d, db) in each_db("softmix", soft_ddl).await {
@@ -3269,6 +3273,10 @@ const fn wv_some(seed: i64) -> bool {
     seed % 3 != 0
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "the arms stay separate so each case reads on its own"
+)]
 fn wide_ddl(sqlite: bool) -> Vec<String> {
     let mut cols = vec![format!("id {}", pk(sqlite))];
     let mut push = |n: &str, kind: usize, null: bool| {

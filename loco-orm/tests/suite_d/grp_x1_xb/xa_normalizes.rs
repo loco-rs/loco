@@ -8,10 +8,18 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn nick(value: Option<String>) -> Option<String> {
     Some(value.map_or_else(|| "anon".to_owned(), |n| n.trim().to_owned()))
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn phone(value: String) -> Option<String> {
     let digits: String = value.chars().filter(char::is_ascii_digit).collect();
     (!digits.is_empty()).then_some(digits)

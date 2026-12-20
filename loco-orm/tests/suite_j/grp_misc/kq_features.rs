@@ -18,6 +18,10 @@ use std::sync::{Arc, Mutex};
 
 /// Rails `ClothingItem` (`query_constraints :clothing_type, :color`): keyed by `id`, addressed by
 /// the two columns.
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 #[model(table_name = "kq_clothing", query_constraints = (clothing_type, color))]
 pub struct Clothing {
     pub id: i64,

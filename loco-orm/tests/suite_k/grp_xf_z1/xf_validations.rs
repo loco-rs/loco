@@ -82,6 +82,10 @@ fn kinds(e: &ValidationErrors) -> Vec<(String, String)> {
         .collect()
 }
 
+#[allow(
+    clippy::unused_async,
+    reason = "callers await it, like the other async test helpers"
+)]
 async fn errors_of(r: Result<Thing>) -> Option<ValidationErrors> {
     match r {
         Err(Error::Validation(e)) => Some(e),

@@ -181,6 +181,10 @@ async fn guide_batches(db: &Db) -> Result<()> {
 
 /// `Relation#explain`: `EXPLAIN for: <sql> [binds]`, then the database's plan, as each adapter
 /// writes it (SQLite rows `id|parent|notused|detail`; PostgreSQL's pretty-printed `QUERY PLAN`).
+#[allow(
+    clippy::branches_sharing_code,
+    reason = "each branch ends with the same check so each case reads on its own"
+)]
 async fn guide_explain(db: &Db) -> Result<()> {
     let text = Author::filter(Author::name.eq("David"))
         .explain()

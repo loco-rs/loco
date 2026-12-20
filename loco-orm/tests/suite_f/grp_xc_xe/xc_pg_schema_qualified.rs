@@ -58,6 +58,10 @@ impl Change for Step {
     }
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the test values are small and in range"
+)]
 async fn up(db: &Db, f: fn(&mut Schema)) -> Result<()> {
     static NEXT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
     let base = std::time::SystemTime::now()

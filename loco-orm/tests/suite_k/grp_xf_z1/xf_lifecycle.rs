@@ -210,6 +210,10 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
 /// transaction. Loco's answer is the types (D1885): the value cannot leave the closure unless it is returned
 /// or captured, and when it does it is only a value: the row is gone. Returning an `Item` from a closure that
 /// then errors loses it with the `Err`; one captured by the caller names no row after the rollback.
+#[allow(
+    clippy::no_effect_underscore_binding,
+    reason = "the binding keeps the value alive until the closure ends"
+)]
 #[tokio::test]
 async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
     let _gate = GATE.lock().await;

@@ -20,6 +20,10 @@ trait Inherited {
 struct Base;
 impl Inherited for Base {}
 
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 #[model(table_name = "at_logins", filter_attributes = [..Base::defaults("car")])]
 pub struct Car {
     pub id: Id<Car>,
@@ -28,6 +32,10 @@ pub struct Car {
     pub car_key: Option<String>,
 }
 
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 #[model(table_name = "at_logins", filter_attributes = [..Base::defaults("computer")])]
 pub struct Computer {
     pub id: Id<Computer>,
@@ -37,6 +45,10 @@ pub struct Computer {
 }
 
 /// Parent defaults plus an entry of its own.
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 #[model(table_name = "at_logins", filter_attributes = [..Base::defaults("bike"), AttrFilter::name_contains("serial")])]
 pub struct Bike {
     pub id: Id<Bike>,

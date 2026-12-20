@@ -141,6 +141,10 @@ fn all() -> Migrations {
 const N: usize = 14;
 
 /// The runner verbs and every operation over populated tables.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the test values are small and in range"
+)]
 async fn battery(db: &Db) -> loco_orm::Result<()> {
     let m = Migrator::new(db, all());
     all().check_reversible()?; // runner.auto_invert: every operation inverts
@@ -279,6 +283,10 @@ async fn migrate_current_thread() {
 }
 
 /// Two runners start together: between them every migration is applied exactly once.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the test values are small and in range"
+)]
 #[tokio::test]
 async fn migrate_two_runners() {
     for (d, db) in each_db("two", |o| o.max_connections(4)).await {

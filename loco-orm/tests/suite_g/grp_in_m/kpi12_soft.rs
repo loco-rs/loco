@@ -54,6 +54,10 @@ fn events_of(prefix: &str) -> Vec<(&'static str, Op, String)> {
 }
 
 impl Callbacks for Doc {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn before_save_in<E: loco_orm::Primary>(
         draft: &mut Draft<'_, Self>,
         op: Op,
@@ -68,6 +72,10 @@ impl Callbacks for Doc {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         note("after_write", op, &self.title);
         Ok(())

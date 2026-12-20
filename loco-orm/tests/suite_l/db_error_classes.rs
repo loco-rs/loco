@@ -20,6 +20,10 @@ pub struct Sample {
     pub value: i32,
 }
 
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
 async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
     tokio::task::LocalSet::new().run_until(f).await
 }
@@ -86,6 +90,10 @@ async fn write_skew(db: Db, before: Arc<Barrier>, after: Arc<Barrier>, nested: b
     .await
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the test values are small and in range"
+)]
 async fn skew_body(tx: &impl Primary, before: &Barrier, after: &Barrier) -> Result<()> {
     before.wait().await;
     let total = sum(tx).await;
@@ -98,6 +106,14 @@ async fn skew_body(tx: &impl Primary, before: &Barrier, after: &Barrier) -> Resu
     Ok(())
 }
 
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
+#[allow(
+    clippy::tuple_array_conversions,
+    reason = "the joined results are gathered into an array to iterate them"
+)]
 async fn serialization(db: &Db, nested: bool) {
     setup(db).await;
     let before = Arc::new(Barrier::new(2));
@@ -124,6 +140,14 @@ async fn serialization(db: &Db, nested: bool) {
     assert_eq!(values(db, "dec_samples").await.len(), 1);
 }
 
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
+#[allow(
+    clippy::tuple_array_conversions,
+    reason = "the joined results are gathered into an array to iterate them"
+)]
 async fn deadlock(db: &Db, nested: bool) {
     setup(db).await;
     raw::execute("INSERT INTO dec_samples (id, value) VALUES (1, 1), (2, 2)")
@@ -189,6 +213,10 @@ async fn cross(
 }
 
 /// A second session holds the row; this one waits for it under `setup` and fails with `want`.
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
 async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
     setup_table(db).await;
     let held = Arc::new(Barrier::new(2));

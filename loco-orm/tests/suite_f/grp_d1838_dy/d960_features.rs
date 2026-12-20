@@ -317,7 +317,7 @@ async fn shapes() -> Option<(Db, scratch::SerialGuard)> {
     Some((db, guard))
 }
 
-fn at(y: i32, m: u32, day: u32, h: u32) -> NaiveDateTime {
+const fn at(y: i32, m: u32, day: u32, h: u32) -> NaiveDateTime {
     d(y, m, day).and_hms_opt(h, 30, 15).unwrap()
 }
 

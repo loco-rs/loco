@@ -46,7 +46,7 @@ impl Rng {
         self.0 ^= self.0 << 17;
         self.0
     }
-    fn below(&mut self, n: u64) -> u64 {
+    const fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
 }
@@ -247,6 +247,10 @@ async fn parent_ids(c: Cond<Parent>, db: &Db) -> Vec<i64> {
     )
 }
 
+#[allow(
+    clippy::format_push_string,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(String, String)> {
     let (parents, kids) = seed(db, dialect).await;
     let mut rng = Rng(base ^ 0x5EED_0B0B);

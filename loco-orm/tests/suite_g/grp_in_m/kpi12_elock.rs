@@ -214,6 +214,10 @@ async fn pg_env(name: &str, opts: impl Fn(ConnectOptions) -> ConnectOptions) -> 
 }
 
 /// SQLite first, PostgreSQL when `ORM_PG_URL` is set.
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
 async fn each_db(name: &str, opts: impl Fn(ConnectOptions) -> ConnectOptions) -> Vec<Env> {
     let mut out = vec![sqlite_env(name, &opts).await];
     out.extend(pg_env(name, &opts).await);
@@ -252,6 +256,10 @@ async fn n_of(db: &impl Executor, id: Id<Item>) -> i64 {
 }
 
 /// The pool serves a fresh query and takes a write after a fault.
+#[allow(
+    clippy::future_not_send,
+    reason = "awaited in place on the test's own task, never spawned"
+)]
 async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
     tokio::task::LocalSet::new().run_until(f).await
 }
@@ -534,6 +542,10 @@ async fn e_lock_timeout() {
 
 /// A statement that waits on a held lock past `statement_timeout` 100 ms ends as
 /// `StatementTimeout { Server }`, not retryable, and takes its transaction with it.
+#[allow(
+    for_loops_over_fallibles,
+    reason = "pg_env yields at most one environment and `continue` skips the test for SQLite"
+)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_stmt_timeout() {
     Box::pin(local(async {
@@ -1367,6 +1379,10 @@ async fn e_violation_exclusion() {
 
 /// 2 and 8 tasks insert the same unique key behind a barrier, as a single write and in a
 /// transaction: one wins, every other is `UniqueViolation`, the table holds the one row.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the test values are small and in range"
+)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_race_unique() {
     Box::pin(local(async {

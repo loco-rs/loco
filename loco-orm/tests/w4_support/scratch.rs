@@ -112,6 +112,10 @@ impl<I: Iterator> Iterator for HeldIter<I> {
 impl<T: IntoIterator> IntoIterator for Held<T> {
     type Item = T::Item;
     type IntoIter = HeldIter<T::IntoIter>;
+    #[allow(
+        clippy::used_underscore_binding,
+        reason = "the underscore field only exists to keep the guards alive until it drops"
+    )]
     fn into_iter(self) -> Self::IntoIter {
         HeldIter {
             inner: self.value.into_iter(),
@@ -139,6 +143,14 @@ impl Serial {
     ///
     /// # Panics
     /// When the lock file cannot be opened or locked.
+    #[allow(
+        clippy::unused_async,
+        reason = "callers await it, like the other async test helpers"
+    )]
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     pub async fn lock(&self) -> SerialGuard {
         self.blocking_lock()
     }

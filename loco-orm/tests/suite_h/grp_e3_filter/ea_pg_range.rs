@@ -34,7 +34,7 @@ const fn date(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).unwrap()
 }
 
-fn naive(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> NaiveDateTime {
+const fn naive(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> NaiveDateTime {
     date(y, mo, d)
         .and_hms_micro_opt(h, mi, s, us)
         .expect("a valid time")
@@ -64,6 +64,10 @@ const fn to<T>(b: T) -> PgRange<T> {
     PgRange::new(Unbounded, Excluded(b))
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 const fn none<T>() -> Option<PgRange<T>> {
     Some(PgRange::empty())
 }

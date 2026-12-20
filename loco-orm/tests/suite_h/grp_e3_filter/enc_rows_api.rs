@@ -323,7 +323,7 @@ async fn stored_post(db: &Db, id: i64) -> RawPost {
     RawPost::find(Id::new(id)).on(db).await.unwrap()
 }
 fn encrypted(s: Option<&String>) -> bool {
-    Encrypted::<Rand>::encrypted(s.as_deref().unwrap())
+    Encrypted::<Rand>::encrypted(s.unwrap())
 }
 
 /// A post written as plaintext, the way `without_encryption { create! }` leaves it.

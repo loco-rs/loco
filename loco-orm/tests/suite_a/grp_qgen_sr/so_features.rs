@@ -148,6 +148,10 @@ impl Callbacks for Doc {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         log(format!("after_write:{op:?}"));
         Ok(())

@@ -51,6 +51,10 @@ fn nested() -> Message {
     m
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn cfg_of(extra: serde_json::Value) -> EncryptionConfig {
     let mut v =
         serde_json::json!({"primary_key":"p","deterministic_key":"d","key_derivation_salt":"s"});

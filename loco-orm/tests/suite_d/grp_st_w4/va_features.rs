@@ -482,6 +482,10 @@ async fn postgres() -> Result<()> {
 }
 
 /// `%{attribute}` / `%{count}` in `message = ".."`, human names and the typed message catalog.
+#[allow(
+    clippy::literal_string_with_formatting_args,
+    reason = "the `%{..}` and `{port}` placeholders are literal templates, not format arguments"
+)]
 #[test]
 fn messages_and_human_names() {
     use loco_orm::messages::{HumanColumn, HumanName, Messages};

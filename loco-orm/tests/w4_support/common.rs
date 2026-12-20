@@ -87,6 +87,10 @@ pub fn pg_url() -> Result<String, std::env::VarError> {
     Ok(URL.get_or_init(|| make_iso_schema(url)).clone())
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn make_iso_schema(url: String) -> String {
     let pid = std::process::id();
     let name = format!("orm_iso_{pid}");
@@ -151,6 +155,10 @@ fn make_iso_schema(url: String) -> String {
 /// (`--test-threads=1`) gets the process schema, as with [`pg_url`]. A test that creates an extension
 /// keeps [`pg_url`]: `CREATE EXTENSION` puts the extension's types in the first schema on the path,
 /// and an extension exists once per database, so in a test's own schema the next test could not see it.
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard is held for the whole body on purpose"
+)]
 pub fn pg_test_url() -> Result<String, std::env::VarError> {
     use std::collections::HashMap;
     use std::sync::Mutex;
