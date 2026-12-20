@@ -587,7 +587,7 @@ async fn through_scopes(db: &Db) -> Result<()> {
     for c in &all {
         let a = c.author_id.get().to_owned();
         match expected.iter_mut().find(|e| e.0 == a) {
-            Some(e) => e.1 = c.id.get().to_owned(),
+            Some(e) => c.id.get().clone_into(&mut e.1),
             None => expected.push((a, c.id.get().to_owned())),
         }
     }

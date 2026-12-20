@@ -30,7 +30,6 @@ async fn transient_rules_run_on_a_changeset() {
         .await
         .unwrap();
     let errors = pet
-        .clone()
         .change()
         .set(TvPet::nickname, "")
         .validate()
@@ -40,7 +39,6 @@ async fn transient_rules_run_on_a_changeset() {
         ["Nickname is too short (minimum is 1 character)"]
     );
     assert!(pet
-        .clone()
         .change()
         .set(TvPet::nickname, "Fancy")
         .validate()

@@ -29,8 +29,8 @@ pub struct Note {
 
 impl Callbacks for Note {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
-        if let Some(title) = new.get(Note::title) {
-            new.set(Note::title, title.to_uppercase());
+        if let Some(title) = new.get(Self::title) {
+            new.set(Self::title, title.to_uppercase());
         }
         Ok(())
     }
@@ -56,8 +56,8 @@ pub struct Slugged {
 
 impl Callbacks for Slugged {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
-        if let (Some(title), None) = (new.get(Slugged::title), new.get(Slugged::slug)) {
-            new.set(Slugged::slug, title.to_lowercase().replace(' ', "-"));
+        if let (Some(title), None) = (new.get(Self::title), new.get(Self::slug)) {
+            new.set(Self::slug, title.to_lowercase().replace(' ', "-"));
         }
         Ok(())
     }

@@ -1,4 +1,4 @@
-//! Key providers, encryption contexts and MessagePack binary columns (D1300–D1302).
+//! Key providers, encryption contexts and `MessagePack` binary columns (D1300–D1302).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::crypto::{
@@ -345,13 +345,13 @@ async fn protected_mode_still_queries_deterministic_columns() {
         .on(&db)
         .await
         .unwrap();
-    let found = protecting_encrypted_data(async {
+    let found = Box::pin(protecting_encrypted_data(async {
         Det::filter(Det::name.eq(Encrypted::<DetScheme>::new("ann")))
             .all()
             .on(&db)
             .await
             .unwrap()
-    })
+    }))
     .await;
     assert_eq!(found.len(), 1);
 }

@@ -1,5 +1,5 @@
 //! Callback order Rails gets from declaration order (unit XE, D1836); the corpus app `workflow` runs the same shapes
-//! against ActiveRecord.
+//! against `ActiveRecord`.
 //!
 //! * `chain.autosave(relation)` also places the `accepts_nested_attributes_for` entries (they were saved after
 //!   `after_save` whatever the marker said).
@@ -38,7 +38,7 @@ pub struct First {
 impl Callbacks for First {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
-            .autosave(First::kids)
+            .autosave(Self::kids)
             .dependents()
             .before_destroy(|_| {
                 ev("first.before_destroy");
@@ -80,7 +80,7 @@ impl Callbacks for Last {
                 Ok(())
             })
             .after_commit(|_, _| ev("last.commit"))
-            .autosave(Last::kids)
+            .autosave(Self::kids)
             .dependents();
     }
 }

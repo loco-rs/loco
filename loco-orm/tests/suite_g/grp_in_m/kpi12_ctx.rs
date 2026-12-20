@@ -385,7 +385,7 @@ macro_rules! nest {
 #[tokio::test]
 async fn pool() {
     for (d, db) in each_db("pool", |o| o).await {
-        battery(&db, d).await.unwrap();
+        Box::pin(battery(&db, d)).await.unwrap();
     }
 }
 
@@ -425,7 +425,7 @@ async fn at_isolation(name: &str, level: Isolation) {
         }
         db.transaction_with(
             TxOptions::new().isolation(level),
-            async |tx| -> Result<()> { battery(tx, d).await },
+            async |tx| -> Result<()> { Box::pin(battery(tx, d)).await },
         )
         .await
         .unwrap();
@@ -433,18 +433,18 @@ async fn at_isolation(name: &str, level: Isolation) {
 }
 #[tokio::test]
 async fn tx_repeatable_read() {
-    at_isolation("rr", Isolation::RepeatableRead).await;
+    Box::pin(at_isolation("rr", Isolation::RepeatableRead)).await;
 }
 #[tokio::test]
 async fn tx_serializable() {
-    at_isolation("ser", Isolation::Serializable).await;
+    Box::pin(at_isolation("ser", Isolation::Serializable)).await;
 }
 
 // ---- C.pool_size_1: one connection; every operation takes it and gives it back
 #[tokio::test]
 async fn pool_size_1() {
     for (d, db) in each_db("p1", |o| o.max_connections(1)).await {
-        battery(&db, d).await.unwrap();
+        Box::pin(battery(&db, d)).await.unwrap();
         nest!(&db, d; t s1).unwrap();
     }
 }
@@ -453,7 +453,7 @@ async fn pool_size_1() {
 #[tokio::test(flavor = "current_thread")]
 async fn rt_current_thread() {
     for (d, db) in each_db("rtc", |o| o).await {
-        battery(&db, d).await.unwrap();
+        Box::pin(battery(&db, d)).await.unwrap();
         nest!(&db, d; t s1).unwrap();
     }
 }
@@ -467,7 +467,7 @@ async fn stmt_timeout() {
         if d != "postgres" {
             continue;
         }
-        battery(&db, d).await.unwrap();
+        Box::pin(battery(&db, d)).await.unwrap();
         nest!(&db, d; t s1).unwrap();
     }
     let short =
@@ -508,7 +508,7 @@ async fn sqlite_wal() {
             .unwrap()
             .unwrap();
         assert_eq!(mode, "wal");
-        battery(&db, d).await.unwrap();
+        Box::pin(battery(&db, d)).await.unwrap();
         nest!(&db, d; t s1).unwrap();
     }
 }
@@ -516,7 +516,7 @@ async fn sqlite_wal() {
 async fn sqlite_memory() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute(SQLITE_DDL).run().on(&db).await.unwrap();
-    battery(&db, "sqlite").await.unwrap();
+    Box::pin(battery(&db, "sqlite")).await.unwrap();
     nest!(&db, "sqlite"; t s1).unwrap();
 }
 #[tokio::test]
@@ -526,7 +526,7 @@ async fn pg_schema() {
     };
     // Same-named table in public; the unqualified name must resolve to the schema's.
     raw::execute(PG_DDL).run().on(&db).await.unwrap();
-    battery(&db, "postgres").await.unwrap();
+    Box::pin(battery(&db, "postgres")).await.unwrap();
     let (schema,) = raw::query::<(String,)>("SELECT current_schema()")
         .first()
         .on(&db)
@@ -544,9 +544,9 @@ async fn concurrent(n: usize, name: &str) {
             let db = db.clone();
             let owner = format!("{d}-{i}");
             tasks.push(tokio::spawn(async move {
-                battery(&db, &owner).await?;
+                Box::pin(battery(&db, &owner)).await?;
                 // and again inside a transaction, so the pool also carries transactions
-                db.transaction(async |tx| battery(tx, &format!("{owner}-tx")).await)
+                db.transaction(async |tx| Box::pin(battery(tx, &format!("{owner}-tx"))).await)
                     .await
             }));
         }
@@ -640,7 +640,7 @@ async fn tx_failed() {
                 })
                 .await;
             assert!(inner.is_err());
-            battery(tx, &format!("{owner}-after")).await
+            Box::pin(battery(tx, &format!("{owner}-after"))).await
         })
         .await
         .unwrap();
@@ -710,7 +710,7 @@ async fn cancel() {
                 "{d} k={k}"
             );
         }
-        battery(&db, &owner).await.unwrap();
+        Box::pin(battery(&db, &owner)).await.unwrap();
     }
 }
 
@@ -740,7 +740,7 @@ async fn stmt_cache_evict() {
             .unwrap();
             assert_eq!(n, 1);
         }
-        battery(&db, &format!("{owner}-b")).await.unwrap();
+        Box::pin(battery(&db, &format!("{owner}-b"))).await.unwrap();
         Note::filter(Note::owner.eq(&owner))
             .delete_all()
             .on(&db)
@@ -772,7 +772,7 @@ async fn tz_non_utc() {
             .unwrap()
             .unwrap();
         assert_eq!(zone, "Asia/Kolkata");
-        battery(&db, d).await.unwrap();
+        Box::pin(battery(&db, d)).await.unwrap();
         nest!(&db, d; t s1).unwrap();
     }
 }

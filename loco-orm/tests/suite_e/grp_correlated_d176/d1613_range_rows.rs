@@ -46,7 +46,7 @@ impl Change for Create {
     }
 }
 
-fn d(y: i32, m: u32, day: u32) -> Date {
+const fn d(y: i32, m: u32, day: u32) -> Date {
     Date::from_ymd_opt(y, m, day).unwrap()
 }
 fn dec(s: &str) -> Decimal {

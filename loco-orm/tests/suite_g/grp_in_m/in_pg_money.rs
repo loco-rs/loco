@@ -75,7 +75,7 @@ async fn postgres_money_values_and_string_update() {
     for v in [
         Money::cast("$123,456.78"),
         m("123456.78"),
-        Money(Decimal::new(12345678, 2)),
+        Money(Decimal::new(12_345_678, 2)),
     ] {
         Wealth::query()
             .filter(Wealth::wealth.is_not_null())

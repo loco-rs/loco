@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::types::{Attr, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr};
 
-fn five_hundred() -> Attr<IntegerAttr<f64>> {
+const fn five_hundred() -> Attr<IntegerAttr<f64>> {
     Attr(500)
 }
 

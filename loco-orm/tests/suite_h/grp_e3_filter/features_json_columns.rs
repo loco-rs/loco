@@ -64,7 +64,7 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
 
     // Update replaces the whole document; a `None` inside it survives the round trip.
     let mut light = dark();
-    light.theme = "light".to_owned();
+    "light".clone_into(&mut light.theme);
     light.limit = None;
     light.tags.clear();
     let updated = found

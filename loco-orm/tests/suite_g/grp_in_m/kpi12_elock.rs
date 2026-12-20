@@ -18,7 +18,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, JournalMode, SessionValue};
 use tokio::sync::Barrier;
 
-fn ms(n: u64) -> Duration {
+const fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
 }
 
@@ -279,7 +279,7 @@ async fn rendezvous(b: &Barrier) {
 /// (retryable); the other commits; the victim's half is not applied.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_deadlock() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("deadlock", |o| o.max_connections(4)).await {
             if env.sqlite() {
                 continue; // one writer at a time: nothing to deadlock on
@@ -319,8 +319,8 @@ async fn e_deadlock() {
             .unwrap();
             assert_eq!((n_of(db, a).await, n_of(db, b).await), (2, 2));
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// PostgreSQL 40001, at a statement (REPEATABLE READ: the second writer of a row the other
@@ -328,7 +328,7 @@ async fn e_deadlock() {
 /// retryable and applies nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_serialization_failure() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("serfail", |o| o.max_connections(4)).await {
             if env.sqlite() {
                 continue;
@@ -405,8 +405,8 @@ async fn e_serialization_failure() {
             assert_eq!(if results[0].is_ok() { nb } else { na }, 1);
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// A row is held by a second session. With `lock_timeout` 200 ms (pool level and per
@@ -414,7 +414,7 @@ async fn e_serialization_failure() {
 /// each end as `LockTimeout` (retryable) and change nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_lock_timeout() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("locktimeout", |o| {
             o.max_connections(4).lock_timeout(Some(ms(200)))
         })
@@ -493,13 +493,7 @@ async fn e_lock_timeout() {
                 // delete
                 timed(
                     "delete",
-                    Item::find(held.id)
-                        .on(db)
-                        .await?
-                        .destroy()
-                        .on(db)
-                        .await
-                        .map(|_| ()),
+                    Item::find(held.id).on(db).await?.destroy().on(db).await,
                     200,
                 );
                 // transaction, with its own shorter limit
@@ -534,22 +528,21 @@ async fn e_lock_timeout() {
             assert_eq!(n_of(db, held.id).await, 1);
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// A statement that waits on a held lock past `statement_timeout` 100 ms ends as
 /// `StatementTimeout { Server }`, not retryable, and takes its transaction with it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_stmt_timeout() {
-    local(async {
+    Box::pin(local(async {
         for env in pg_env("stmttimeout", |o| {
             o.max_connections(4)
                 .lock_timeout(None)
                 .statement_timeout(Some(ms(100)))
         })
         .await
-        .into_iter()
         {
             if env.sqlite() {
                 continue; // SQLite has no server side; the option answers Unsupported
@@ -637,16 +630,16 @@ async fn e_stmt_timeout() {
             assert_eq!(n_of(db, held.id).await, 0);
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
-/// SQLITE_BUSY: a second connection holds `BEGIN IMMEDIATE` past `busy_timeout` 200 ms. Writes
+/// `SQLITE_BUSY`: a second connection holds `BEGIN IMMEDIATE` past `busy_timeout` 200 ms. Writes
 /// (single, bulk, in a transaction) are `LockTimeout`, readers are not blocked, and the writes
 /// land once the holder ends. Rollback journal and WAL.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_sqlite_busy() {
-    local(async {
+    Box::pin(local(async {
         for (mode, name) in [
             (JournalMode::Delete, "busy_delete"),
             (JournalMode::Wal, "busy_wal"),
@@ -753,16 +746,16 @@ async fn e_sqlite_busy() {
             assert_eq!(n_of(db, seed.id).await, 0, "the holder's rolled-back write");
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
-/// SQLITE_BUSY_SNAPSHOT (WAL): a deferred transaction reads, a peer commits, the transaction
+/// `SQLITE_BUSY_SNAPSHOT` (WAL): a deferred transaction reads, a peer commits, the transaction
 /// writes. It fails at once (the busy timeout cannot help), typed `LockTimeout`, and the peer's
 /// row stands.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_sqlite_busy_snapshot() {
-    local(async {
+    Box::pin(local(async {
         let env = sqlite_env("busysnap", |o| {
             o.max_connections(3)
                 .journal_mode(JournalMode::Wal)
@@ -822,8 +815,8 @@ async fn e_sqlite_busy_snapshot() {
         .unwrap();
         assert_eq!(Item::query().count().on(db).await.unwrap(), 3);
         recovered(db).await;
-    })
-    .await
+    }))
+    .await;
 }
 
 // ---------------------------------------------------------------- violations
@@ -845,7 +838,7 @@ fn names(v: &loco_orm::error::Violation, d: &str, pg: &str, sqlite_column: &str)
 /// constraint or column; the table keeps exactly the first row.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_violation_unique() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("vunique", |o| o).await {
             let (d, db) = (env.d, &env.db);
             item!(db, "dup", 1);
@@ -985,15 +978,15 @@ async fn e_violation_unique() {
             );
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// 23503 / 787: a child with no parent, a parent that still has a child, and (deferred
 /// constraint) a child that is orphaned only at COMMIT.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_violation_fk() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("vfk", |o| o).await {
             let (d, db) = (env.d, &env.db);
             let parent = Parent::new()
@@ -1121,15 +1114,15 @@ async fn e_violation_fk() {
             assert_eq!(DChild::query().count().on(db).await.unwrap(), 1);
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// 23502 / 1299: a NULL the Rust type allows and the table does not, through `create`,
 /// `update_all` and a bulk insert.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_violation_not_null() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("vnotnull", |o| o).await {
             let (d, db) = (env.d, &env.db);
             let err = Slot::new()
@@ -1197,15 +1190,15 @@ async fn e_violation_not_null() {
             assert_eq!(Slot::query().count().on(db).await.unwrap(), 1);
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// 23514 / 275: `CHECK (n >= 0)` through create, update, `update_all`, bulk insert and a
 /// transaction; the old values stay.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_violation_check() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("vcheck", |o| o).await {
             let (d, db) = (env.d, &env.db);
             let err = Item::new()
@@ -1283,14 +1276,14 @@ async fn e_violation_check() {
             assert_eq!(Item::query().count().on(db).await.unwrap(), 1);
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// 23P01 (PostgreSQL): two bookings whose ranges overlap, at insert, bulk insert and update.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_violation_exclusion() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("vexcl", |o| o).await {
             if env.sqlite() {
                 continue; // no exclusion constraints on SQLite
@@ -1366,8 +1359,8 @@ async fn e_violation_exclusion() {
             assert_eq!(Booking::query().count().on(db).await.unwrap(), 2);
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 // ---------------------------------------------------------------- races
@@ -1376,7 +1369,7 @@ async fn e_violation_exclusion() {
 /// transaction: one wins, every other is `UniqueViolation`, the table holds the one row.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_race_unique() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("raceunique", |o| {
             o.max_connections(10)
                 .acquire_timeout(Duration::from_secs(30))
@@ -1441,8 +1434,8 @@ async fn e_race_unique() {
             }
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// A child is inserted while its parent is deleted, both having read first. Whatever the order,
@@ -1450,7 +1443,7 @@ async fn e_race_unique() {
 /// deferred snapshot cannot upgrade, a retryable `LockTimeout`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_race_fk() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("racefk", |o| o.max_connections(4)).await {
             let (d, db) = (env.d, &env.db);
             for round in 0..6 {
@@ -1523,15 +1516,15 @@ async fn e_race_fk() {
             }
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// Two tasks load the same optimistically locked row and both update it: one lands, the other is
 /// `Stale`, whether the update is a single write or in a transaction.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_race_stale() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("racestale", |o| o.max_connections(4)).await {
             let (d, db) = (env.d, &env.db);
             for in_tx in [false, true] {
@@ -1590,15 +1583,15 @@ async fn e_race_stale() {
             }
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// 8 tasks x 100 increments of one row: the atomic form (`n = n + 1`) and the read-modify-write
 /// form under `FOR UPDATE` (SQLite: `BEGIN IMMEDIATE`) both end at 800, with no error on the way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_race_lost_update() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("racelost", |o| {
             o.max_connections(10)
                 .acquire_timeout(Duration::from_secs(60))
@@ -1643,15 +1636,15 @@ async fn e_race_lost_update() {
             }
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// 8 workers claim from a queue of 1000 rows with `FOR UPDATE SKIP LOCKED` (SQLite: one writer
 /// at a time): every row is claimed exactly once, by the worker whose name it carries.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_race_double_claim() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("raceclaim", |o| {
             o.max_connections(10)
                 .acquire_timeout(Duration::from_secs(60))
@@ -1738,8 +1731,8 @@ async fn e_race_double_claim() {
             }
             recovered(db).await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 // ---------------------------------------------------------------- pool
@@ -1749,7 +1742,7 @@ async fn e_race_double_claim() {
 /// go the pool serves again and none of the refused writes happened.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_pool_exhausted() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("poolexh", |o| {
             o.max_connections(2)
                 .min_connections(0)
@@ -1841,8 +1834,8 @@ async fn e_pool_exhausted() {
                 0
             );
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 /// `close()` from a second task while a borrower waits: the waiter gets `PoolClosed`, so does
@@ -1850,7 +1843,7 @@ async fn e_pool_exhausted() {
 /// opened again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_pool_closed() {
-    local(async {
+    Box::pin(local(async {
         for env in each_db("poolclosed", |o| {
             o.max_connections(1)
                 .min_connections(0)
@@ -1928,8 +1921,8 @@ async fn e_pool_closed() {
             assert_eq!(codes, ["seed"], "{d}");
             again.close().await;
         }
-    })
-    .await
+    }))
+    .await;
 }
 
 // ---------------------------------------------------------------- read only
@@ -1939,7 +1932,7 @@ async fn e_pool_closed() {
 /// `READ ONLY` transaction, a `preventing_writes()` guard, and the replica context.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_read_only_write() {
-    local(async {
+    Box::pin(local(async {
     for env in each_db("readonly", |o| o.max_connections(3)).await {
         let (d, db) = (env.d, &env.db);
         let row = item!(db, "ro", 0);
@@ -1988,7 +1981,7 @@ async fn e_read_only_write() {
             "update",
             row.clone().change().set(Item::n, 9).update().on(&ro).await.map(|_| ()),
         );
-        denied("delete", row.clone().destroy().on(&ro).await.map(|_| ()));
+        denied("delete", row.clone().destroy().on(&ro).await);
         denied(
             "bulk",
             Item::insert_all([Item::new().set(Item::code, "b").set(Item::n, 0).set(Item::state, "new").set(Item::owner, "")])
@@ -2069,8 +2062,8 @@ async fn e_read_only_write() {
         with_replica.close().await;
         recovered(db).await;
     }
-    })
-    .await
+    }))
+    .await;
 }
 
 // ---------------------------------------------------------------- schema change under cache
@@ -2108,7 +2101,7 @@ pub struct G3Slim {
 /// panic or a wrong row, and the pool serves a statement without it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn e_schema_changed_under_cache() {
-    local(async {
+    Box::pin(local(async {
     for env in each_db("schemacache", |o| o.max_connections(1)).await {
         let (d, db) = (env.d, &env.db);
         let sqlite = env.sqlite();
@@ -2209,6 +2202,6 @@ async fn e_schema_changed_under_cache() {
         );
         recovered(db).await;
     }
-    })
-    .await
+    }))
+    .await;
 }

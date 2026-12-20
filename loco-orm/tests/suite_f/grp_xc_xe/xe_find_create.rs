@@ -3,7 +3,7 @@
 //! { find_by!(attributes) }` (activerecord relation.rb `create_or_find_by`): a failed validation is not an
 //! exception, `create` returns the invalid record, so no row is read back. Loco returns the validation error;
 //! only the database's unique violation reads the row back. Also `Select::exactly_one` (Rails `select(..).one?`
-//! is `limit(2).count == 1`). Corpus `findcreate.06` diffs both against ActiveRecord.
+//! is `limit(2).count == 1`). Corpus `findcreate.06` diffs both against `ActiveRecord`.
 //! SQLite always, Postgres when `ORM_PG_URL` is set.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -71,7 +71,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .find_or_create_by(Tag::name.eq("rust"), Tag::new())
         .on(db)
         .await?;
-    assert!((found.name.as_str(), created) == ("rust", false));
+    assert_eq!((found.name.as_str(), created), ("rust", false));
     assert_eq!(Tag::query().count().on(db).await?, 1);
 
     // The database's unique violation reads the row back (no validation to answer first).
@@ -126,13 +126,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 #[tokio::test]
 async fn create_or_find_by_validation() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    run(&db, &SQLITE_DDL).await?;
+    Box::pin(run(&db, &SQLITE_DDL)).await?;
     let Ok(url) = crate::common::pg_url() else {
         eprintln!("xe_find_create: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    run(&db, &POSTGRES_DDL).await?;
+    Box::pin(run(&db, &POSTGRES_DDL)).await?;
     raw::execute("DROP TABLE xe_fc_tags").run().on(&db).await?;
     raw::execute("DROP TABLE xe_fc_users").run().on(&db).await?;
     Ok(())

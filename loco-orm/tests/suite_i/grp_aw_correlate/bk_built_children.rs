@@ -25,14 +25,14 @@ pub struct BkNote {
 impl Callbacks for BkParent {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save_with_children(|draft, pending| {
-            let name = draft.get(BkParent::name).unwrap_or_default();
+            let name = draft.get(Self::name).unwrap_or_default();
             // The child of "bad" violates the table's CHECK, so its insert fails.
             let body = if name == "bad" {
                 String::new()
             } else {
                 format!("note for {name}")
             };
-            pending.build(BkParent::notes, BkNote::new().set(BkNote::body, body));
+            pending.build(Self::notes, BkNote::new().set(BkNote::body, body));
             Ok(())
         });
     }

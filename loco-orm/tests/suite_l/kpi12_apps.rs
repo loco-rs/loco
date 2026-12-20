@@ -1,5 +1,5 @@
 //! KPI 12 app axis (A): every corpus app that has a `SPEC.md`, its whole step set run through
-//! `corpus_diff.py` (the Loco binary against the recorded ActiveRecord side), on SQLite and, when
+//! `corpus_diff.py` (the Loco binary against the recorded `ActiveRecord` side), on SQLite and, when
 //! the PostgreSQL server is reachable, on PostgreSQL. A run passes when the diff exits 0 and reports
 //! no differences. A run in `KNOWN_FAILING` must still differ; when it starts to pass the test fails
 //! (XPASS) so the entry is removed in the same change as the fix.
@@ -39,13 +39,13 @@ fn build() {
 
 /// Why a run did not pass.
 enum Failure {
-    /// The ActiveRecord side ran nothing: the Ruby environment, never an ORM difference.
+    /// The `ActiveRecord` side ran nothing: the Ruby environment, never an ORM difference.
     Environment(String),
     /// The diff reported differences (or crashed).
     Differs(String),
 }
 
-/// Every DIFF line has `ar:   None`: the ActiveRecord side ran nothing, which is a Ruby environment
+/// Every DIFF line has `ar:   None`: the `ActiveRecord` side ran nothing, which is a Ruby environment
 /// problem (gems missing), not an ORM difference.
 fn ar_side_missing(text: &str) -> bool {
     let lines: Vec<&str> = text.lines().collect();
@@ -83,7 +83,7 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
     }
 }
 
-/// Runs that differ from ActiveRecord today, each with the reason (verify 163). `dialect` is
+/// Runs that differ from `ActiveRecord` today, each with the reason (verify 163). `dialect` is
 /// `sqlite` or `pg`. The test fails when one of these passes, so the entry goes with the fix.
 const KNOWN_FAILING: &[(&str, &str, &str)] = &[];
 
@@ -107,7 +107,7 @@ fn corpus_apps() -> Vec<String> {
     apps
 }
 
-/// The diffs are independent (corpus_diff.py uses a temp workdir and pid-named PostgreSQL databases
+/// The diffs are independent (`corpus_diff.py` uses a temp workdir and pid-named PostgreSQL databases
 /// per run), so up to `KPI12_APPS_JOBS` (default 2) run at once; `KPI12_APPS_JOBS=1` is serial.
 fn jobs() -> usize {
     std::env::var("KPI12_APPS_JOBS")

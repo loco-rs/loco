@@ -211,7 +211,7 @@ async fn adapters__postgresql__enum__test_drop_enum() {
         .await
         .unwrap();
     up(&db, 3, |s| {
-        s.drop_enum_if_exists("unused", Vec::<String>::new())
+        s.drop_enum_if_exists("unused", Vec::<String>::new());
     })
     .await
     .unwrap();
@@ -380,7 +380,7 @@ fn base_pg(s: &mut Schema) {
         t.text("text_posix").collation(named("POSIX")).null();
     });
 }
-fn nothing(_: &mut Schema) {}
+const fn nothing(_: &mut Schema) {}
 fn add_sqlite(s: &mut Schema) {
     s.add_column("collations", "title", |c| {
         c.string().collation(named("RTRIM")).null();

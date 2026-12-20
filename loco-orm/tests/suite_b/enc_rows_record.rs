@@ -383,7 +383,7 @@ pub struct LightFirst {
     pub state: Option<EncryptedSerialized<Vec<String>, Det>>,
     pub long_state: Option<EncryptedSerialized<Vec<String>, Det>>,
 }
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Colors {
     pub color: String,
 }

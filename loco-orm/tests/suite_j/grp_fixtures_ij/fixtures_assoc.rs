@@ -1,6 +1,6 @@
 //! Fixture associations (D651): composite-key label references, inline habtm with a given
 //! owner id and timestamped join rows, STI `type` columns. (A relation named like its own column is refused by `#[model]` at compile
-//! time, so Rails' "ignores belongs_to symbols if association and foreign key are named the
+//! time, so Rails' "ignores `belongs_to` symbols if association and foreign key are named the
 //! same" has no Loco case.)
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

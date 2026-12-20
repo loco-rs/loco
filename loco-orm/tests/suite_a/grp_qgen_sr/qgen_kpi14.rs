@@ -1,9 +1,9 @@
 //! KPI 14 (D762): a seeded round of random read queries over one table, checked two ways that
-//! need no ActiveRecord: the metamorphic identities of PLAN §5A.6 (`count` = length of the
+//! need no `ActiveRecord`: the metamorphic identities of PLAN §5A.6 (`count` = length of the
 //! result, `exists` = `count > 0`, `p` / `not p` / `p is null` partition the table, pages
 //! concatenate to the whole, a reversed total order reverses the result) and cross-dialect
 //! agreement (SQLite and, when `ORM_PG_URL` is set, Postgres return the same ids).
-//! The ActiveRecord oracle is not used: no new traces exist for generated queries.
+//! The `ActiveRecord` oracle is not used: no new traces exist for generated queries.
 //!
 //! `QGEN_TREES` (default 600) sets the number of trees per dialect, `QGEN_SEED` the base seed.
 
@@ -33,7 +33,7 @@ pub struct Item {
 
 struct Rng(u64);
 impl Rng {
-    fn next(&mut self) -> u64 {
+    const fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -58,9 +58,9 @@ enum P {
     SEq(&'static str),
     SLike(String),
     Flag(bool),
-    And(Vec<P>),
-    Or(Vec<P>),
-    Not(Box<P>),
+    And(Vec<Self>),
+    Or(Vec<Self>),
+    Not(Box<Self>),
 }
 
 fn make(rng: &mut Rng, depth: u32) -> P {
@@ -501,21 +501,21 @@ impl P {
                 .collect::<Vec<_>>()
                 .join(",")
         };
-        let kids = |ps: &[P]| ps.iter().map(P::json).collect::<Vec<_>>().join(",");
+        let kids = |ps: &[Self]| ps.iter().map(Self::json).collect::<Vec<_>>().join(",");
         match self {
-            P::ACmp(o, v) => format!(r#"{{"t":"acmp","op":{o},"v":{v}}}"#),
-            P::BCmp(o, v) => format!(r#"{{"t":"bcmp","op":{o},"v":{v}}}"#),
-            P::AIn(v) => format!(r#"{{"t":"ain","v":[{}]}}"#, list(v)),
-            P::BIn(v) => format!(r#"{{"t":"bin","v":[{}]}}"#, list(v)),
-            P::ABetween(lo, hi) => format!(r#"{{"t":"abetween","lo":{lo},"hi":{hi}}}"#),
-            P::BNull(v) => format!(r#"{{"t":"bnull","v":{v}}}"#),
-            P::SNull(v) => format!(r#"{{"t":"snull","v":{v}}}"#),
-            P::SEq(w) => format!(r#"{{"t":"seq","v":"{w}"}}"#),
-            P::SLike(p) => format!(r#"{{"t":"slike","v":"{p}"}}"#),
-            P::Flag(v) => format!(r#"{{"t":"flag","v":{v}}}"#),
-            P::And(ps) => format!(r#"{{"t":"and","v":[{}]}}"#, kids(ps)),
-            P::Or(ps) => format!(r#"{{"t":"or","v":[{}]}}"#, kids(ps)),
-            P::Not(p) => format!(r#"{{"t":"not","v":{}}}"#, p.json()),
+            Self::ACmp(o, v) => format!(r#"{{"t":"acmp","op":{o},"v":{v}}}"#),
+            Self::BCmp(o, v) => format!(r#"{{"t":"bcmp","op":{o},"v":{v}}}"#),
+            Self::AIn(v) => format!(r#"{{"t":"ain","v":[{}]}}"#, list(v)),
+            Self::BIn(v) => format!(r#"{{"t":"bin","v":[{}]}}"#, list(v)),
+            Self::ABetween(lo, hi) => format!(r#"{{"t":"abetween","lo":{lo},"hi":{hi}}}"#),
+            Self::BNull(v) => format!(r#"{{"t":"bnull","v":{v}}}"#),
+            Self::SNull(v) => format!(r#"{{"t":"snull","v":{v}}}"#),
+            Self::SEq(w) => format!(r#"{{"t":"seq","v":"{w}"}}"#),
+            Self::SLike(p) => format!(r#"{{"t":"slike","v":"{p}"}}"#),
+            Self::Flag(v) => format!(r#"{{"t":"flag","v":{v}}}"#),
+            Self::And(ps) => format!(r#"{{"t":"and","v":[{}]}}"#, kids(ps)),
+            Self::Or(ps) => format!(r#"{{"t":"or","v":[{}]}}"#, kids(ps)),
+            Self::Not(p) => format!(r#"{{"t":"not","v":{}}}"#, p.json()),
         }
     }
 }
@@ -546,7 +546,7 @@ async fn answers(db: &Db, p: &P) -> String {
         .into_iter()
         .map(
             |(a, c, s, lo, hi): (i64, i64, Option<i64>, Option<i64>, Option<i64>)| {
-                let o = |v: Option<i64>| v.map_or("null".to_owned(), |v| v.to_string());
+                let o = |v: Option<i64>| v.map_or_else(|| "null".to_owned(), |v| v.to_string());
                 format!("[{a},{c},{},{},{}]", o(s), o(lo), o(hi))
             },
         )
@@ -608,10 +608,10 @@ async fn dump_trees_for_activerecord() {
         .unwrap()
         .iter()
         .map(|r| {
-            let b = r.b.map_or("null".to_owned(), |v| v.to_string());
+            let b = r.b.map_or_else(|| "null".to_owned(), |v| v.to_string());
             let s =
                 r.s.as_ref()
-                    .map_or("null".to_owned(), |v| format!("\"{v}\""));
+                    .map_or_else(|| "null".to_owned(), |v| format!("\"{v}\""));
             format!("[{},{},{b},{s},{}]", r.id.get(), r.a, r.f)
         })
         .collect();

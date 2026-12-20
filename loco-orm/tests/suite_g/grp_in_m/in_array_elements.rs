@@ -20,7 +20,7 @@ fn dec(s: &str) -> Decimal {
     s.parse().unwrap()
 }
 
-fn naive(h: u32) -> NaiveDateTime {
+const fn naive(h: u32) -> NaiveDateTime {
     NaiveDate::from_ymd_opt(2024, 5, 6)
         .unwrap()
         .and_hms_micro_opt(h, 30, 15, 123_456)

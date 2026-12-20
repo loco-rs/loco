@@ -138,7 +138,7 @@ async fn tables_indexes_and_keys_across_schemas() {
         .await
         .unwrap());
     up(&db, |s| {
-        s.rename_index("ah_x1.parents", "ah_Upper_idx", "ah_lower_idx")
+        s.rename_index("ah_x1.parents", "ah_Upper_idx", "ah_lower_idx");
     })
     .await
     .unwrap();

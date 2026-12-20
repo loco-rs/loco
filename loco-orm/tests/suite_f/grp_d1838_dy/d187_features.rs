@@ -126,7 +126,7 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
         )]
     );
 
-    let (_, delete) = sent(&log, moved.destroy().on(db)).await?;
+    let ((), delete) = sent(&log, moved.destroy().on(db)).await?;
     assert_eq!(
         delete,
         [format!(r#"DELETE FROM "d187_books" WHERE {}"#, both(1))]
@@ -417,7 +417,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     }
     guide_sql(db, dialect).await?;
     guide_filter_keys(db).await?;
-    guide_composite_keys(db).await?;
+    Box::pin(guide_composite_keys(db)).await?;
     guide_three_components(db).await?;
     Ok(())
 }
@@ -425,7 +425,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL, Dialect::Sqlite).await
+    Box::pin(every_check(&db, &SQLITE_DDL, Dialect::Sqlite)).await
 }
 
 #[tokio::test]
@@ -435,7 +435,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL, Dialect::Postgres)).await?;
     raw::execute("DROP TABLE d187_books").run().on(&db).await?;
     raw::execute("DROP TABLE d187_slots").run().on(&db).await?;
     Ok(())

@@ -33,9 +33,11 @@ impl Change for Rename {
 }
 
 fn migrations() -> Migrations {
-    Migrations::new()
-        .add(20260301000101, "make", Make)
-        .add(20260301000102, "rename", Rename)
+    Migrations::new().add(20_260_301_000_101, "make", Make).add(
+        20_260_301_000_102,
+        "rename",
+        Rename,
+    )
 }
 
 #[tokio::test]

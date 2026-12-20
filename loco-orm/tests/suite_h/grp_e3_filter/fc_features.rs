@@ -24,7 +24,7 @@ impl Callbacks for Note {
         if op == Op::Create {
             self.clone()
                 .change()
-                .set(Note::tag, "hooked")
+                .set(Self::tag, "hooked")
                 .update_in_hook()
                 .on(db)
                 .await?;

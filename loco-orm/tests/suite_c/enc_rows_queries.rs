@@ -378,7 +378,7 @@ async fn can_decrypt_with_a_different_scheme(db: &Db) {
     let id = *author.id.get();
     // The old scheme was deterministic: that is how `previous.first.serialize("dhh")` stores it.
     let old = strict().encrypt("dhh", true).unwrap();
-    without_encryption(async {
+    Box::pin(without_encryption(async {
         author
             .change()
             .set(PlainAuthor::name, Some(Encrypted::new(old.clone())))
@@ -386,7 +386,7 @@ async fn can_decrypt_with_a_different_scheme(db: &Db) {
             .on(db)
             .await
             .unwrap();
-    })
+    }))
     .await;
     assert_eq!(stored(db, id).await, old);
     let reloaded = PlainAuthor::find(Id::new(id)).on(db).await.unwrap();

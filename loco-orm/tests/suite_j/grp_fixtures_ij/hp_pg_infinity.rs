@@ -48,7 +48,7 @@ async fn setup(name: &str) -> Option<Db> {
     Some(db)
 }
 
-fn d(y: i32, m: u32, day: u32) -> Date {
+const fn d(y: i32, m: u32, day: u32) -> Date {
     Date::from_ymd_opt(y, m, day).unwrap()
 }
 

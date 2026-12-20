@@ -258,7 +258,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    Box::pin(every_check(&db, &SQLITE_DDL)).await
 }
 
 #[tokio::test]
@@ -268,7 +268,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
     raw::execute("DROP TABLE l1_posts").run().on(&db).await?;
     Ok(())
 }

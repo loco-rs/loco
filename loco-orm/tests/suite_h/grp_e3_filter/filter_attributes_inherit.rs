@@ -31,7 +31,7 @@ pub struct Computer {
     pub computer_key: Option<String>,
 }
 
-fn ddl(dialect: Dialect) -> &'static str {
+const fn ddl(dialect: Dialect) -> &'static str {
     match dialect {
         Dialect::Postgres => {
             "CREATE TABLE fi_devices (id bigserial PRIMARY KEY, secret_attribute text, car_key text, computer_key text)"

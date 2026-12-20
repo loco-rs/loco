@@ -1,6 +1,6 @@
 //! Validations the way Rails runs them (XF, D1850; corpus app `validations`): `numericality(..)` options with
 //! Rails' error types, errors listed in declaration order (a `unique` failure where its rule stands), and a
-//! `required` belongs_to whose foreign key is implicit. SQLite always; Postgres when `ORM_PG_URL` is set.
+//! `required` `belongs_to` whose foreign key is implicit. SQLite always; Postgres when `ORM_PG_URL` is set.
 
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

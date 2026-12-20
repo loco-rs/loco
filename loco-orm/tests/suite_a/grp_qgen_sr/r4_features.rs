@@ -113,7 +113,7 @@ async fn guide_inline_and_grouped(
 
     // `group(:id).having("MAX(score) >= 3").update_all(name: "kept")`: the groups that survive.
     let ids: Vec<Id<Item>> = Item::query().select(Item::id).all().on(db).await?;
-    let (n, statements) = sent(log, async {
+    let (n, statements) = Box::pin(sent(log, async {
         Item::filter(Item::id.in_list(ids.clone()))
             .group(Item::id)
             .having(max(Item::score).ge(3))
@@ -122,7 +122,7 @@ async fn guide_inline_and_grouped(
             .update_all()
             .on(db)
             .await
-    })
+    }))
     .await?;
     assert_eq!(n, 2);
     let placeholder = if dialect == Dialect::Sqlite { "?" } else { "$" };
@@ -143,7 +143,7 @@ async fn guide_inline_and_grouped(
     assert_eq!(Item::filter(Item::name.eq("kept")).count().on(db).await?, 2);
 
     // `Tag.joins(:item).update_all("label = items.name")`: a SET value reads the joined table.
-    let (n, statements) = sent(log, async {
+    let (n, statements) = Box::pin(sent(log, async {
         Tag::query()
             .joins(Tag::item)
             .all_rows()
@@ -152,7 +152,7 @@ async fn guide_inline_and_grouped(
             .update_all()
             .on(db)
             .await
-    })
+    }))
     .await?;
     assert_eq!(n, 3);
     let alias = if dialect == Dialect::Sqlite {
@@ -202,13 +202,13 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
             .await?;
     }
     snapshots();
-    guide_inline_and_grouped(db, &log, dialect).await
+    Box::pin(guide_inline_and_grouped(db, &log, dialect)).await
 }
 
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL, Dialect::Sqlite).await
+    Box::pin(every_check(&db, &SQLITE_DDL, Dialect::Sqlite)).await
 }
 
 #[tokio::test]
@@ -218,7 +218,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL, Dialect::Postgres)).await?;
     raw::execute("DROP TABLE r4_tags").run().on(&db).await?;
     raw::execute("DROP TABLE r4_items").run().on(&db).await?;
     Ok(())

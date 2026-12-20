@@ -51,7 +51,7 @@ async fn sqlite_pair(tag: &str) -> (Db, Db, [scratch::Scratch; 2]) {
 async fn callbacks_run_in_the_callers_scope(a: Db, b: Db) {
     setup(&a).await;
     setup(&b).await;
-    a.scope(async {
+    Box::pin(a.scope(async {
         let n = SjItem::query()
             .find_each(async |_item| log().await)
             .on(&b)
@@ -75,7 +75,7 @@ async fn callbacks_run_in_the_callers_scope(a: Db, b: Db) {
             .on(&b)
             .await
             .unwrap();
-    })
+    }))
     .await;
     assert_eq!(logged(&a).await, 6);
     assert_eq!(logged(&b).await, 0);
@@ -84,7 +84,7 @@ async fn callbacks_run_in_the_callers_scope(a: Db, b: Db) {
 #[tokio::test]
 async fn callbacks_run_in_the_callers_scope_sqlite() {
     let (a, b, _paths) = sqlite_pair("cb").await;
-    callbacks_run_in_the_callers_scope(a, b).await;
+    Box::pin(callbacks_run_in_the_callers_scope(a, b)).await;
 }
 
 #[tokio::test]
@@ -92,7 +92,7 @@ async fn callbacks_run_in_the_callers_scope_pg() {
     let (Some(a), Some(b)) = (common::pg("sj_cb_a").await, common::pg("sj_cb_b").await) else {
         return;
     };
-    callbacks_run_in_the_callers_scope(a, b).await;
+    Box::pin(callbacks_run_in_the_callers_scope(a, b)).await;
 }
 
 /// `db.scope(..)` / `scope_with(..)` inside a transaction block on `db` joins the block: its

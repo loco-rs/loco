@@ -5,7 +5,7 @@
 
 use loco_orm::prelude::*;
 
-fn refunding(d: &Draft<Item>) -> bool {
+fn refunding(d: &Draft<'_, Item>) -> bool {
     d.get(Item::status).as_deref() == Some("refund")
 }
 

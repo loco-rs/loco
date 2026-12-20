@@ -41,9 +41,9 @@ impl Change for Create {
 async fn run(db: &Db) -> Result<()> {
     let pg = db.dialect() == loco_orm::Dialect::Postgres;
     // the materialized view exists on PostgreSQL only; SQLite keeps a plain view of the same name
-    let mut all = Migrations::new().add(20260101000001, "create", Create);
+    let mut all = Migrations::new().add(20_260_101_000_001, "create", Create);
     if !pg {
-        all = Migrations::new().add(20260101000001, "create", CreatePlain);
+        all = Migrations::new().add(20_260_101_000_001, "create", CreatePlain);
     }
     Migrator::new(db, all).up().await?;
 

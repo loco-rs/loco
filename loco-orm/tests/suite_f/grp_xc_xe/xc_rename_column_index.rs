@@ -43,16 +43,18 @@ async fn indexes(db: &Db, sqlite: bool) -> Vec<String> {
 }
 
 async fn run(db: &Db, sqlite: bool) {
-    Migrator::new(db, Migrations::new().add(20260301000001, "make", Make))
+    Migrator::new(db, Migrations::new().add(20_260_301_000_001, "make", Make))
         .up()
         .await
         .unwrap();
     // a later run with every migration in the list, as an app has them: the first is already applied
     Migrator::new(
         db,
-        Migrations::new()
-            .add(20260301000001, "make", Make)
-            .add(20260301000002, "rename", Rename),
+        Migrations::new().add(20_260_301_000_001, "make", Make).add(
+            20_260_301_000_002,
+            "rename",
+            Rename,
+        ),
     )
     .up()
     .await

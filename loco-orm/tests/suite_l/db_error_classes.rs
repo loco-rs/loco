@@ -193,7 +193,7 @@ async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
     setup_table(db).await;
     let held = Arc::new(Barrier::new(2));
     let done = Arc::new(Barrier::new(2));
-    let (holder, waiter) = local(async {
+    let (holder, waiter) = Box::pin(local(async {
         let (h1, h2) = (held.clone(), done.clone());
         let dbh = db.clone();
         let holder = tokio::task::spawn_local(async move {
@@ -215,7 +215,7 @@ async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
             .await;
         done.wait().await;
         (holder.await.unwrap(), out)
-    })
+    }))
     .await;
     holder.unwrap();
     let err = waiter.unwrap_err();
@@ -244,15 +244,15 @@ async fn postgres() {
     // transaction_test.rb: serialization failure, deadlock, lock wait timeout.
     serialization(&db, false).await;
     deadlock(&db, false).await;
-    blocked(&db, "SET LOCAL lock_timeout = 1", |e| {
+    Box::pin(blocked(&db, "SET LOCAL lock_timeout = 1", |e| {
         matches!(e, Error::LockTimeout) && e.is_retryable()
-    })
+    }))
     .await;
     // A statement timeout that fires while waiting on the lock is a cancelled query: not the
     // lock timeout, and not retried blindly.
-    blocked(&db, "SET LOCAL statement_timeout = 1", |e| {
+    Box::pin(blocked(&db, "SET LOCAL statement_timeout = 1", |e| {
         matches!(e, Error::StatementTimeout { .. }) && !e.is_retryable()
-    })
+    }))
     .await;
 
     // User cancel: `pg_cancel_backend` of a session waiting on the lock.
@@ -260,7 +260,7 @@ async fn postgres() {
     let admin = db.clone();
     let held = Arc::new(Barrier::new(2));
     let done = Arc::new(Barrier::new(2));
-    let (holder, waiter) = local(async {
+    let (holder, waiter) = Box::pin(local(async {
         let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
         let holder = tokio::task::spawn_local(async move {
             dbh.transaction(async |tx| {
@@ -292,7 +292,7 @@ async fn postgres() {
         canceller.await.unwrap();
         done.wait().await;
         (holder.await.unwrap(), out)
-    })
+    }))
     .await;
     holder.unwrap();
     assert!(
@@ -315,7 +315,7 @@ async fn postgres() {
     let start_right = Arc::new(Barrier::new(2));
     let commit_left = Arc::new(Barrier::new(2));
     let finish_right = Arc::new(Barrier::new(2));
-    local(async {
+    Box::pin(local(async {
         let (s, c, f, dbl) = (
             start_right.clone(),
             commit_left.clone(),
@@ -380,7 +380,7 @@ async fn postgres() {
             matches!(inner, Err(Error::SerializationFailure)),
             "{inner:?}"
         );
-    })
+    }))
     .await;
     assert_eq!(values(&db, "dec_samples").await, vec![2]);
     assert_eq!(values(&db, "dec_bits").await, vec![1]);

@@ -130,7 +130,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_build_page(db).await?;
     raw::execute("DELETE FROM rt_birds").run().on(db).await?;
     guide_records_page(db).await?;
-    guide_find_or_create_page(db).await?;
+    Box::pin(guide_find_or_create_page(db)).await?;
     raw::execute("DELETE FROM rt_birds").run().on(db).await?;
 
     // `first_or_initialize` finds nothing: an unsaved row over the scope, validated by
@@ -178,7 +178,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    Box::pin(every_check(&db, &SQLITE_DDL)).await
 }
 
 #[tokio::test]
@@ -188,7 +188,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
     raw::execute("DROP TABLE rt_birds").run().on(&db).await?;
     Ok(())
 }

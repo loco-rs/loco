@@ -1,6 +1,6 @@
 //! What `migrationsx2` found (D2206). A boolean default in migration DDL is `TRUE`/`FALSE` on SQLite as in
 //! Rails (`quoted_true`; a bind is `1`/`0`), and `change_column_comment` / `change_table_comment` raise on SQLite
-//! (Rails: "SQLite3Adapter does not support changing column comments") while a `create_table` comment is
+//! (Rails: "`SQLite3Adapter` does not support changing column comments") while a `create_table` comment is
 //! ignored there.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -51,10 +51,11 @@ impl Change for TableComment {
 #[tokio::test]
 async fn sqlite_boolean_defaults_are_true_and_false() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
-    let migrations =
-        Migrations::new()
-            .add(20260301000301, "make", Make)
-            .add(20260301000302, "retype", Retype);
+    let migrations = Migrations::new().add(20_260_301_000_301, "make", Make).add(
+        20_260_301_000_302,
+        "retype",
+        Retype,
+    );
     Migrator::new(&db, migrations).up().await.unwrap();
     let rows: Vec<(String, String)> = raw::query(
         "SELECT name, COALESCE(dflt_value, '~') FROM pragma_table_info('xc_x2_items') ORDER BY cid",
@@ -73,14 +74,14 @@ async fn sqlite_boolean_defaults_are_true_and_false() {
 #[tokio::test]
 async fn sqlite_change_comments_raise() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
-    let base = Migrations::new().add(20260301000301, "make", Make);
+    let base = Migrations::new().add(20_260_301_000_301, "make", Make);
     Migrator::new(&db, base).up().await.unwrap();
     for (name, change) in [
         ("column", Box::new(Comment) as Box<dyn Change>),
         ("table", Box::new(TableComment)),
     ] {
-        let migrations = Migrations::new().add(20260301000301, "make", Make).add(
-            20260301000399,
+        let migrations = Migrations::new().add(20_260_301_000_301, "make", Make).add(
+            20_260_301_000_399,
             name,
             BoxChange(change),
         );

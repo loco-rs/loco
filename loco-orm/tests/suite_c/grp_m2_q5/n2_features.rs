@@ -176,7 +176,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let statements = plain(seen.take());
     assert_eq!(statements.len(), 3, "{statements:?}");
     assert!(
-        statements[0].starts_with(r#"SELECT"#)
+        statements[0].starts_with(r"SELECT")
             && statements[0].contains(r#""n2f_birds"."id" IN (?, ?)"#)
     );
     assert_eq!(

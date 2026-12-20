@@ -31,40 +31,40 @@ async fn reads_are_retryable_unless_they_carry_raw_sql() {
         .run().on(&db)
         .await
         .unwrap();
-    let typed = flags(&db, async {
+    let typed = Box::pin(flags(&db, async {
         Post::filter(Post::views.eq(1))
             .first()
             .on(&db)
             .await
             .unwrap();
-    })
+    }))
     .await;
     assert_eq!(typed, [true]);
-    let fragment = flags(&db, async {
+    let fragment = Box::pin(flags(&db, async {
         Post::filter(raw::condition("1 = 1"))
             .first()
             .on(&db)
             .await
             .unwrap();
-    })
+    }))
     .await;
     assert_eq!(fragment, [false]);
-    let marked = flags(&db, async {
+    let marked = Box::pin(flags(&db, async {
         Post::filter(raw::condition("id IN (1,2)").retryable())
             .first()
             .on(&db)
             .await
             .unwrap();
-    })
+    }))
     .await;
     assert_eq!(marked, [true]);
-    let function = flags(&db, async {
+    let function = Box::pin(flags(&db, async {
         Post::filter(loco_orm::sql::abs(Post::views).eq(2))
             .first()
             .on(&db)
             .await
             .unwrap();
-    })
+    }))
     .await;
     assert_eq!(function, [false]);
     // A raw select list is written as given, and is not retryable either; a bare column name is.
