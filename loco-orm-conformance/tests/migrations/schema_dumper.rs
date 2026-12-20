@@ -354,7 +354,7 @@ async fn schema_dumper__test_schema_dumps_exclusion_constraints() {
             key,
             &out,
             &format!(
-                r#"EXCLUDE USING gist \(daterange\({a}, {b}\) WITH &&\) WHERE \(\({a} IS NOT NULL\) AND \({b} IS NOT NULL\)\)"#
+                r"EXCLUDE USING gist \(daterange\({a}, {b}\) WITH &&\) WHERE \(\({a} IS NOT NULL\) AND \({b} IS NOT NULL\)\)"
             ),
         );
     }

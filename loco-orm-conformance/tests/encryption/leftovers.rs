@@ -12,7 +12,7 @@ use super::common::*;
 
 const ENCRYPTION: &str = "ActiveRecord::Encryption::Errors::Encryption";
 
-/// `key_provider_that_raises_an_encryption_error` (encryptor_test.rb:36): `encryption_key` raises `Errors::Encryption`.
+/// `key_provider_that_raises_an_encryption_error` (`encryptor_test.rb:36)`: `encryption_key` raises `Errors::Encryption`.
 struct Raising;
 impl KeyProvider for Raising {
     fn encryption_key(&self) -> Res<Key> {

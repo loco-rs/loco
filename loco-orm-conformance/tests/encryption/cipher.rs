@@ -131,7 +131,7 @@ async fn encryption__cipher__test_can_encode_unicode_strings_with_emojis() {
     );
 }
 
-fn enc() -> ContentEncryptor<Zlib> {
+const fn enc() -> ContentEncryptor<Zlib> {
     ContentEncryptor::new(true)
 }
 

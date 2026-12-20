@@ -18,7 +18,7 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["posts", "subscribers", "developers"];
 
 /// Statements the walk sent inside the capture window.
-fn sent(sql: &Sql) -> usize {
+const fn sent(sql: &Sql) -> usize {
     sql.statements.len()
 }
 

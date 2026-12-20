@@ -446,12 +446,12 @@ async fn migrator__test_migrator_verbosity_off() {
 async fn migrator__test_migrator_output_when_running_multiple_migrations() {
     let m = Mig::new().await;
     let migrator = Migrator::new(m.db(), sensors(3));
-    check("L429", &migrator.up().await.map(|a| a.len()).unwrap_or(0));
+    check("L429", &migrator.up().await.map_or(0, |a| a.len()));
     // Nothing migrated from a duplicate run.
-    check("L433", &migrator.up().await.map(|a| a.len()).unwrap_or(0));
+    check("L433", &migrator.up().await.map_or(0, |a| a.len()));
     check(
         "L436",
-        &migrator.down(1).await.map(|a| a.len()).unwrap_or(0),
+        &migrator.down(1).await.map_or(0, |a| a.len()),
     );
 }
 
@@ -477,9 +477,7 @@ async fn migrator__test_finds_migrations() {
     let dirs = [one.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    if list.len() != 3 {
-        panic!("expected 3 migrations, found {}", list.len());
-    }
+    assert!(list.len() == 3, "expected 3 migrations, found {}", list.len());
     for i in 0..3 {
         check(&format!("L96#{i}"), &list.get(i).map(|m| m.0));
         check(&format!("L97#{i}"), &list.get(i).map(|m| class_name(&m.1)));
@@ -495,9 +493,7 @@ async fn migrator__test_finds_migrations_in_subdirectories() {
     let dirs = [one.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    if list.len() != 3 {
-        panic!("expected 3 migrations, found {}", list.len());
-    }
+    assert!(list.len() == 3, "expected 3 migrations, found {}", list.len());
     for i in 0..3 {
         check(&format!("L105#{i}"), &list.get(i).map(|m| m.0));
         check(&format!("L106#{i}"), &list.get(i).map(|m| class_name(&m.1)));
@@ -516,9 +512,7 @@ async fn migrator__test_finds_migrations_from_two_directories() {
     let dirs = [one.as_path(), two.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    if list.len() != 5 {
-        panic!("expected 5 migrations, found {}", list.len());
-    }
+    assert!(list.len() == 5, "expected 5 migrations, found {}", list.len());
     for i in 0..5 {
         check(&format!("L119#{i}"), &list.get(i).map(|m| m.0));
         check(&format!("L120#{i}"), &list.get(i).map(|m| class_name(&m.1)));
@@ -590,7 +584,7 @@ async fn migrator__test_migrations_status_from_two_directories() {
         tree.path("valid_with_timestamps"),
         tree.path("to_copy_with_timestamps"),
     ];
-    let dirs: Vec<&std::path::Path> = dirs.iter().map(|p| p.as_path()).collect();
+    let dirs: Vec<&std::path::Path> = dirs.iter().map(std::path::PathBuf::as_path).collect();
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     create_version(&m, 20_100_101_010_101).await;
     create_version(&m, 20_160_528_010_101).await;

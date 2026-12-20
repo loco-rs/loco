@@ -12,7 +12,7 @@ use loco_orm_conformance::prelude::*;
 /// `EnsureRoundTripTypeCasting`: `cast` turns "value from user" into "cast value", `serialize`
 /// writes "type cast for database", `deserialize` reads it back as "type cast from database"; any
 /// other value raises (a panic here).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoundTripValue(pub String);
 
 impl RoundTripValue {

@@ -202,7 +202,7 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
     check(
         "L100",
         &!model
-            .clone()
+            
             .change()
             .set(
                 PostgresqlNetworkAddress::cidr_address,
@@ -213,7 +213,7 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
     check(
         "L103",
         &model
-            .clone()
+            
             .change()
             .set(
                 PostgresqlNetworkAddress::cidr_address,

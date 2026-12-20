@@ -584,7 +584,7 @@ async fn adapters__postgresql__hstore__test_duplication_with_store_accessors() {
     let x = HstoreRow::new().set(HstoreRow::settings, Some(lang_tz("fr", "GMT")));
     check("L138", &key(&x.attribute(HstoreRow::settings), "language"));
     check("L139", &key(&x.attribute(HstoreRow::settings), "timezone"));
-    let y = x.clone();
+    let y = x;
     check("L142", &key(&y.attribute(HstoreRow::settings), "language"));
     check("L143", &key(&y.attribute(HstoreRow::settings), "timezone"));
 }
@@ -623,7 +623,7 @@ async fn adapters__postgresql__hstore__test_changes_with_store_accessors() {
     let after = key(&nil_out.attribute(HstoreRow::settings), "language");
     check_held("L168", &["assert_predicate"], was != after);
     check("L169", &was);
-    check("L170", &(was.clone(), after));
+    check("L170", &(was, after));
 }
 
 #[tokio::test]

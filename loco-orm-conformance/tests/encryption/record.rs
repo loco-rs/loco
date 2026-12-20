@@ -42,11 +42,11 @@ fn rails_encryptor(support_unencrypted: bool) -> Encryptor {
     Encryptor::new(&config).unwrap()
 }
 static LENIENT: OnceLock<Encryptor> = OnceLock::new();
-pub(super) fn lenient() -> &'static Encryptor {
+pub fn lenient() -> &'static Encryptor {
     LENIENT.get_or_init(|| rails_encryptor(true))
 }
 static STRICT: OnceLock<Encryptor> = OnceLock::new();
-pub(super) fn strict() -> &'static Encryptor {
+pub fn strict() -> &'static Encryptor {
     STRICT.get_or_init(|| rails_encryptor(false))
 }
 
@@ -360,7 +360,7 @@ pub struct LightFirst {
     pub state: Option<EncryptedSerialized<Vec<String>, Det>>,
     pub long_state: Encrypted<Rand>,
 }
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Colors {
     pub color: String,
 }

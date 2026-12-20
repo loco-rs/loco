@@ -35,7 +35,7 @@ fn pairs(r: &ExplainRegistry) -> Vec<(String, Vec<i64>)> {
         .collect()
 }
 
-fn sql_payload<'a>(sql: &'a str, binds: &'a [Value]) -> ExplainPayload<'a> {
+const fn sql_payload<'a>(sql: &'a str, binds: &'a [Value]) -> ExplainPayload<'a> {
     ExplainPayload {
         name: Some("SQL"),
         sql,

@@ -219,7 +219,7 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
         .on(m.db())
         .await
         .unwrap();
-    check("L83", &json!({"__duration": value[0].map(|i| i.iso8601())}));
+    check("L83", &json!({"__duration": value[0].map(loco_orm::pg::PgInterval::iso8601)}));
     // `assert_instance_of ActiveSupport::Duration`: an interval, not a number
     check(
         "L84",

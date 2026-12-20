@@ -348,7 +348,7 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
                         Ok(())
                     })
                     .await;
-                *seen2.lock().unwrap_or_else(|e| e.into_inner()) = Some(inner);
+                *seen2.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(inner);
                 run(tx, "INSERT INTO bits (value) VALUES (1)").await;
                 Ok::<_, Error>(())
             },
@@ -360,7 +360,7 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
     .await;
     let inner = seen
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
         .unwrap_or(Ok(()));
     check_err("L106", &inner);

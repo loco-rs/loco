@@ -21,7 +21,7 @@ fn registry(cx: &Cx) -> Registry {
 }
 
 /// `called = true` inside `resolver.read { .. }`: the block ran, because the scope routed.
-fn ran(_routed: &Routed) -> bool {
+const fn ran(_routed: &Routed) -> bool {
     true
 }
 

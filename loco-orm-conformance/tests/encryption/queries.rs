@@ -119,7 +119,7 @@ async fn encryption__extended_deterministic_queries__test_does_not_mutate_argume
         .on(&tx)
         .await
         .unwrap();
-    check("L45", &built.get(EncBook::name).map(|n| n.0.clone()));
+    check("L45", &built.get(EncBook::name).map(|n| n.0));
     check("L46", &cands[0].0);
 }
 

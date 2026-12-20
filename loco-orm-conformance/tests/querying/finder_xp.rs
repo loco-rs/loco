@@ -150,7 +150,7 @@ async fn finder__test_named_bind_variables() {
     );
 }
 
-fn eager_other() -> i64 {
+const fn eager_other() -> i64 {
     fixtures::posts::EAGER_OTHER
 }
 

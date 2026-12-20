@@ -696,7 +696,7 @@ async fn finder__test_count_by_sql() {
 
 // ---- find_by / sole ----
 
-fn firm(id: i64) -> Id<Company> {
+const fn firm(id: i64) -> Id<Company> {
     Id::new(id)
 }
 
@@ -891,7 +891,7 @@ async fn finder__test_last_with_at_least_primary_key() {
 
 // ---- first / last with limit and offset ----
 
-fn sti_comments() -> Id<t3::Post> {
+const fn sti_comments() -> Id<t3::Post> {
     Id::new(fixtures::posts::STI_COMMENTS)
 }
 

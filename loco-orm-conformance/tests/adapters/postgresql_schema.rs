@@ -790,7 +790,7 @@ async fn adapters__postgresql__schema__test_rename_index() {
             "test_schema.things",
             "a_index_things_on_name",
             "a_index_things_on_name_new",
-        )
+        );
     })
     .await
     .unwrap_or_else(|e| panic!("rename_index: {e}"));
@@ -1446,7 +1446,7 @@ async fn trains() -> Mig {
             t.string("name");
             t.string("position");
             t.text("description");
-        })
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("trains: {e}"));
@@ -1900,7 +1900,7 @@ async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_string
         &output,
         r#"create_enum\("test_enum_in_test_schema""#,
     );
-    check_match("L1067", &output, r#"test_enum_in_public"#);
+    check_match("L1067", &output, r"test_enum_in_public");
     check_match("L1068", &output, r#"create_table\("test_table""#);
     check_match("L1069", &output, r#"create_table\("authors""#);
     check_match(
@@ -2055,6 +2055,6 @@ async fn adapters__postgresql__schema__test_raise_on_unquoted_schema_name() {
     check_raised(
         "L369",
         "ActiveRecord::StatementInvalid",
-        got.as_ref().map(|e| e.label()),
+        got.as_ref().map(loco_orm::Error::label),
     );
 }

@@ -347,7 +347,7 @@ fn found_without_order(found: &loco_orm::Result<Option<Post>>, sql: &Sql) -> Opt
 
 const POSTS: &[&str] = &["posts", "authors", "author_addresses"];
 
-fn eager_other() -> Id<Post> {
+const fn eager_other() -> Id<Post> {
     Id::new(fixtures::posts::EAGER_OTHER)
 }
 

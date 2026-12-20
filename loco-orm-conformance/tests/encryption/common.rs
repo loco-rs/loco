@@ -7,7 +7,7 @@ pub const SALT: &str = "testing key derivation salt";
 
 /// Rails' class for the error kind (`ActiveRecord::Encryption::Errors::*`).
 #[allow(dead_code)]
-pub fn class_of(kind: ErrorKind) -> &'static str {
+pub const fn class_of(kind: ErrorKind) -> &'static str {
     match kind {
         ErrorKind::EncryptedContentIntegrity => {
             "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity"
@@ -20,7 +20,7 @@ pub fn class_of(kind: ErrorKind) -> &'static str {
 }
 
 /// The label `oracle/mappings.toml` gives the Rust side of an `Errors::*` class.
-pub fn label_of(kind: ErrorKind) -> &'static str {
+pub const fn label_of(kind: ErrorKind) -> &'static str {
     match kind {
         ErrorKind::EncryptedContentIntegrity => "encrypted_content_integrity",
         ErrorKind::Decryption => "decryption",

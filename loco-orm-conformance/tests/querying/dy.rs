@@ -37,13 +37,13 @@ async fn relation__test_relation_with_optimizer_hints_filters_sql_comment_delimi
         .optimizer_hints("**//BADHINT//**")
         .to_sql(dialect)
         .unwrap();
-    check_match("L404", &hinted, r#"/\*\+ \*\* //BADHINT// \*\* \*/"#);
+    check_match("L404", &hinted, r"/\*\+ \*\* //BADHINT// \*\* \*/");
     let stripped = Post::query()
         .filter(Post::id.eq(Id::new(1)))
         .optimizer_hints("/*+ BADHINT */")
         .to_sql(dialect)
         .unwrap();
-    check_match("L406", &stripped, r#"/\*\+ BADHINT \*/"#);
+    check_match("L406", &stripped, r"/\*\+ BADHINT \*/");
 }
 
 #[tokio::test]

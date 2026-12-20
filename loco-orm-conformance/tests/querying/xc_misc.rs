@@ -31,7 +31,7 @@ async fn relation__where__test_where_with_table_name_and_empty_hash() {
     check("L385", &n);
 }
 
-/// `Edge.where(sink: {})`: the same refusal through a belongs_to name.
+/// `Edge.where(sink: {})`: the same refusal through a `belongs_to` name.
 #[tokio::test]
 async fn relation__where__test_where_with_empty_hash_and_no_foreign_key() {
     let cx = Cx::new(&["edges"]).await;

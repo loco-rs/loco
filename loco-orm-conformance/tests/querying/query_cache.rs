@@ -29,7 +29,7 @@ macro_rules! new_post {
     };
 }
 
-fn queries(sql: &Sql) -> usize {
+const fn queries(sql: &Sql) -> usize {
     sql.statements.len()
 }
 
@@ -907,7 +907,7 @@ fn assert_cache<E: Executor>(cache: &Cached<'_, E>, state: State) {
 /// Whether two identical reads through `e` sent one statement: `query_cache_enabled`, as the
 /// statements show it.
 async fn reads_cached<E: Executor>(e: &E) -> bool {
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         Task::query().find(1).on(e).await.unwrap();
         Task::query().find(1).on(e).await.unwrap();
     })

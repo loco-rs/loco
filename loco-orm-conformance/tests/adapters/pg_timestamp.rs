@@ -23,7 +23,7 @@ async fn ts_devs(cx: &Cx) {
     .unwrap();
 }
 
-fn at(y: i32, m: u32, d: u32) -> Timestamp {
+const fn at(y: i32, m: u32, d: u32) -> Timestamp {
     chrono::NaiveDate::from_ymd_opt(y, m, d)
         .unwrap()
         .and_hms_opt(0, 0, 0)
@@ -31,7 +31,7 @@ fn at(y: i32, m: u32, d: u32) -> Timestamp {
         .and_utc()
 }
 
-fn float_of(v: &Option<Infinitable<Timestamp>>) -> f64 {
+const fn float_of(v: &Option<Infinitable<Timestamp>>) -> f64 {
     match v {
         Some(Infinitable::Infinity) => f64::INFINITY,
         Some(Infinitable::NegInfinity) => f64::NEG_INFINITY,
@@ -39,7 +39,7 @@ fn float_of(v: &Option<Infinitable<Timestamp>>) -> f64 {
     }
 }
 
-fn text_of(v: &Option<Infinitable<Timestamp>>) -> Option<Timestamp> {
+const fn text_of(v: &Option<Infinitable<Timestamp>>) -> Option<Timestamp> {
     match v {
         Some(Infinitable::Finite(t)) => Some(*t),
         _ => None,

@@ -174,7 +174,7 @@ async fn migration__check_constraint__test_remove_constraint_from_change_table_w
         .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     m.apply(|s| {
         s.change_table("trades", |t| {
-            t.remove_check_constraint("price_check", "price > 0")
+            t.remove_check_constraint("price_check", "price > 0");
         });
     })
     .await

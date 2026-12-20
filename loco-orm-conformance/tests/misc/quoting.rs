@@ -421,7 +421,7 @@ async fn reserved_word__test_change_columns() {
                 "order",
                 loco_orm::migrate::DefaultValue::none(),
                 "whatever",
-            )
+            );
         })
         .await;
     check_holds("L71", default.is_ok());
@@ -650,7 +650,7 @@ async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
     let carried = failed.err().and_then(|e| e.statement().map(str::to_owned));
     let error_sql = loco_orm_conformance::sql::Sql {
         statements: carried.into_iter().collect(),
-        binds: sent.binds.clone(),
+        binds: sent.binds,
     };
     check_relation_sql("L42", &error_sql);
 }

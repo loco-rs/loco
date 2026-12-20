@@ -35,7 +35,7 @@ async fn with_row() -> Mig {
 }
 
 fn duration(i: &Option<PgInterval>) -> Value {
-    json!({"__duration": i.map(|i| i.iso8601())})
+    json!({"__duration": i.map(loco_orm::pg::PgInterval::iso8601)})
 }
 
 #[tokio::test]
@@ -48,7 +48,7 @@ async fn adapters__postgresql__datatype__test_time_values() {
         .on(m.db())
         .await
         .unwrap();
-    check("L43", &first.time_interval.map(|i| i.iso8601()));
+    check("L43", &first.time_interval.map(loco_orm::pg::PgInterval::iso8601));
     check("L44", &duration(&first.scaled_time_interval));
 }
 

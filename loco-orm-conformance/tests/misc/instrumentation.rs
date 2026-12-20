@@ -151,7 +151,7 @@ fn debugs(lines: &Lines) -> Vec<String> {
 }
 
 /// A row-level statement (not a transaction control or schema statement).
-fn is_statement(op: &Operation) -> bool {
+const fn is_statement(op: &Operation) -> bool {
     match op {
         Operation::Insert => true,
         Operation::Update => true,

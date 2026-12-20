@@ -14,7 +14,7 @@ const FIXTURES: &[&str] = &["posts", "subscribers", "developers"];
 /// The two `@total = Post.count` / `Post.count("id")` statements of `setup` are inside the
 /// window Rails recorded; they are not part of any `assert_queries_count`, so a port counts
 /// the statements it sent itself.
-fn sent(sql: &Sql) -> usize {
+const fn sent(sql: &Sql) -> usize {
     sql.statements.len()
 }
 

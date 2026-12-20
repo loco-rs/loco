@@ -16,7 +16,7 @@ async fn adapters__postgresql__integer__test_schema_properly_respects_bigint_ran
         s.create_table("pg_integers", |t| {
             t.id();
             t.bigint("quota").default(2_147_483_648_i64);
-        })
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("pg_integers: {e}"));
@@ -47,7 +47,7 @@ async fn adapters__postgresql__numbers__test_data_type() {
         .await
         .unwrap();
     let columns = m.db().schema().columns("postgresql_numbers").await.unwrap();
-    let sym = |name: &str| json!({ "__sym": columns.iter().find(|c| c.name == name).map(|c| c.rails_type()) });
+    let sym = |name: &str| json!({ "__sym": columns.iter().find(|c| c.name == name).map(loco_orm::reflect::DbColumn::rails_type) });
     check("L21", &sym("single"));
     check("L22", &sym("double"));
     m.execute("DROP TABLE postgresql_numbers").await.unwrap();
@@ -66,7 +66,7 @@ async fn adapters__postgresql__partitions__test_partitions_table_exists() {
         s.create_table("partitioned_events", |t| {
             t.options("partition by range (issued_at)");
             t.timestamp("issued_at");
-        })
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("partitioned_events: {e}"));

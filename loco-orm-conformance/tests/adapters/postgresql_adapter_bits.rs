@@ -112,7 +112,7 @@ async fn adapters__postgresql__postgresql_adapter__test_only_check_for_insensiti
     // whether the domain's base type is text, then remembers. A comparison here is typed
     // (`lower(..)` is written where wanted, an integer column compares as it is), so building
     // and rendering one never asks the database anything.
-    let (_, sql) = loco_orm_conformance::sql::capture(async {
+    let ((), sql) = loco_orm_conformance::sql::capture(async {
         for _ in 0..2 {
             let _ = ExDomain::filter(ExDomain::number.eq(1))
                 .to_sql_inline(Dialect::Postgres)

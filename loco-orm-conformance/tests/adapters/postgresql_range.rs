@@ -115,7 +115,7 @@ fn rt<T: Ser + PartialEq>(
     }
 }
 
-fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+const fn date(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).unwrap()
 }
 fn naive(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> NaiveDateTime {
@@ -127,7 +127,7 @@ fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> Ts {
 fn dec(s: &str) -> Decimal {
     s.parse().unwrap()
 }
-fn half<T>(a: T, b: T) -> PgRange<T> {
+const fn half<T>(a: T, b: T) -> PgRange<T> {
     PgRange::new(Included(a), Excluded(b))
 }
 

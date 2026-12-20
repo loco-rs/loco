@@ -38,7 +38,7 @@ async fn adapters__postgresql__postgresql_adapter__test_partial_index() {
     let index = indexed(
         cx.db(),
         DEFAULT_DEFINITION,
-        r#"CREATE INDEX partial ON ex (id, number) WHERE number > 100"#,
+        r"CREATE INDEX partial ON ex (id, number) WHERE number > 100",
         "partial",
     )
     .await;
@@ -71,7 +71,7 @@ async fn adapters__postgresql__postgresql_adapter__test_include_index() {
     let index = indexed(
         cx.db(),
         DEFAULT_DEFINITION,
-        r#"CREATE INDEX include ON ex (id) INCLUDE (number)"#,
+        r"CREATE INDEX include ON ex (id) INCLUDE (number)",
         "include",
     )
     .await;
@@ -87,7 +87,7 @@ async fn adapters__postgresql__postgresql_adapter__test_include_multiple_columns
     let index = indexed(
         cx.db(),
         DEFAULT_DEFINITION,
-        r#"CREATE INDEX include ON ex (id) INCLUDE (number, data)"#,
+        r"CREATE INDEX include ON ex (id) INCLUDE (number, data)",
         "include",
     )
     .await;
@@ -102,7 +102,7 @@ async fn adapters__postgresql__postgresql_adapter__test_include_keyword_column_n
     let cx = Cx::isolated(&[]).await;
     let index = indexed(
         cx.db(),
-        r#"id integer, timestamp integer"#,
+        r"id integer, timestamp integer",
         r#"CREATE INDEX include ON ex (id) INCLUDE ("timestamp")"#,
         "include",
     )
@@ -135,7 +135,7 @@ async fn adapters__postgresql__postgresql_adapter__test_index_with_opclass() {
     let index = indexed(
         cx.db(),
         DEFAULT_DEFINITION,
-        r#"CREATE INDEX index_ex_on_data ON ex (data varchar_pattern_ops)"#,
+        r"CREATE INDEX index_ex_on_data ON ex (data varchar_pattern_ops)",
         "index_ex_on_data",
     )
     .await;
@@ -150,7 +150,7 @@ async fn adapters__postgresql__postgresql_adapter__test_index_keyword_column_nam
     let cx = Cx::isolated(&[]).await;
     let index = indexed(
         cx.db(),
-        r#"timestamp integer"#,
+        r"timestamp integer",
         r#"CREATE INDEX keyword ON ex ("timestamp")"#,
         "keyword",
     )

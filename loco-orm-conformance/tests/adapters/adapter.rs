@@ -468,7 +468,7 @@ use loco_orm::Retry;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-fn lost() -> loco_orm::Error {
+const fn lost() -> loco_orm::Error {
     loco_orm::Error::ConnectionLost {
         phase: loco_orm::error::Phase::BeforeSend,
     }

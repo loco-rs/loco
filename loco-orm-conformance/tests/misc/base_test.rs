@@ -861,7 +861,7 @@ async fn base__test_non_valid_identifier_column_name() {
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L897", &weird.a_b);
-    check("L898", &weird.clone().change().attribute(BmWeird::a_b));
+    check("L898", &weird.change().attribute(BmWeird::a_b));
 }
 
 #[tokio::test]
@@ -1174,7 +1174,7 @@ async fn base__test_assert_queries_count() {
     check("L1461", &twice.statements.len());
     let (_, once) = capture(BmDeveloper::query().count().on(&tx)).await;
     check("L1462", &once.statements.len());
-    let (_, none) = capture(async {}).await;
+    let ((), none) = capture(async {}).await;
     check("L1463", &none.statements.len());
 }
 
@@ -1292,7 +1292,7 @@ async fn base__test_equality() {
 
 /// `DeveloperName < ActiveRecord::Type::String`: only `deserialize` is overridden, so a value is
 /// written as it is and read back with the prefix.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeveloperNameValue(pub String);
 
 pub struct DeveloperName;
@@ -1358,7 +1358,7 @@ async fn base__test_clone_of_new_object_with_defaults() {
         "L1050",
         &!developer.will_save_change_to(BmDeveloper::salary),
     );
-    let cloned = developer.clone();
+    let cloned = developer;
     check("L1053", &!cloned.will_save_change_to(BmDeveloper::name));
     check("L1054", &!cloned.will_save_change_to(BmDeveloper::salary));
 }
@@ -1371,7 +1371,7 @@ async fn base__test_clone_of_new_object_marks_attributes_as_dirty() {
         .set(BmDeveloper::salary, 100_000);
     check("L1059", &developer.will_save_change_to(BmDeveloper::name));
     check("L1060", &developer.will_save_change_to(BmDeveloper::salary));
-    let cloned = developer.clone();
+    let cloned = developer;
     check("L1063", &cloned.will_save_change_to(BmDeveloper::name));
     check("L1064", &cloned.will_save_change_to(BmDeveloper::salary));
 }
@@ -1382,7 +1382,7 @@ async fn base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes()
     let developer = BmDeveloper::new().set(BmDeveloper::name, "Bjorn");
     check("L1069", &developer.will_save_change_to(BmDeveloper::name));
     check("L1070", &developer.will_save_change_to(BmDeveloper::salary));
-    let cloned = developer.clone();
+    let cloned = developer;
     check("L1073", &cloned.will_save_change_to(BmDeveloper::name));
     check("L1074", &cloned.will_save_change_to(BmDeveloper::salary));
 }
@@ -1402,14 +1402,14 @@ async fn base__test_dup_of_saved_object_marks_attributes_as_dirty() {
     check(
         "L1079",
         &!developer
-            .clone()
+            
             .change()
             .will_save_change_to(BmDeveloper::name),
     );
     check(
         "L1080",
         &!developer
-            .clone()
+            
             .change()
             .will_save_change_to(BmDeveloper::salary),
     );
@@ -1431,14 +1431,14 @@ async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes()
     check(
         "L1089",
         &developer
-            .clone()
+            
             .change()
             .will_save_change_to(BmDeveloper::name),
     );
     check(
         "L1090",
         &!developer
-            .clone()
+            
             .change()
             .will_save_change_to(BmDeveloper::salary),
     );
@@ -1699,7 +1699,7 @@ async fn base__test_dup_for_a_composite_primary_key_model() {
     );
 }
 
-/// `Company.has_attribute?` / `company.has_attribute?` (base_test.rb:1604): a column, the
+/// `Company.has_attribute?` / `company.has_attribute?` (`base_test.rb:1604)`: a column, the
 /// `alias_attribute :new_name, :name` alias and the virtual `metadata`; `lastname` and `age`
 /// are none of them. The typed form reads the model's attribute list, so the instance form is
 /// the same check.
@@ -1725,7 +1725,7 @@ async fn base__test_has_attribute() {
     check("L1620", &has("age"));
 }
 
-/// `has_attribute?` with a symbol (base_test.rb:1623): a typed name is one spelling, so the
+/// `has_attribute?` with a symbol (`base_test.rb:1623)`: a typed name is one spelling, so the
 /// answers are the string form's.
 #[tokio::test]
 async fn base__test_has_attribute_with_symbol() {

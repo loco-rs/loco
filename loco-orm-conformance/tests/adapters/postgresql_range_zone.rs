@@ -107,7 +107,7 @@ impl Ser for ZoneIs {
     }
 }
 
-fn zone_of(r: &Option<ZonedRange>, end: bool) -> Option<TimeZone> {
+const fn zone_of(r: &Option<ZonedRange>, end: bool) -> Option<TimeZone> {
     match r {
         Some(PgRange::Bounded { lower, upper }) => match if end { upper } else { lower } {
             Bound::Included(t) | Bound::Excluded(t) => Some(t.time_zone()),

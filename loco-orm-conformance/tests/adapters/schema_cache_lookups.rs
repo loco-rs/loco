@@ -177,7 +177,7 @@ async fn assert_answers_without_queries(db: &Db, cache: &mut SchemaCache, key: &
 }
 
 /// The number of statements an `assert_*_queries(n)` block sent: `n` when the assertion held.
-fn queries_sent(n: usize, verdict: &Result<(), String>) -> usize {
+const fn queries_sent(n: usize, verdict: &Result<(), String>) -> usize {
     if verdict.is_ok() {
         n
     } else {

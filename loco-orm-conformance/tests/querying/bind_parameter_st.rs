@@ -31,7 +31,7 @@ fn line(seen: &Arc<Mutex<Vec<(String, String)>>>, needle: &str) -> String {
         .unwrap_or_default()
 }
 
-fn marker(cx: &Cx) -> &'static str {
+const fn marker(cx: &Cx) -> &'static str {
     match cx.dialect() {
         Dialect::Sqlite => "?",
         Dialect::Postgres => "$1",
