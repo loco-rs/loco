@@ -26,7 +26,7 @@ fn check_holds(key: &str, held: bool) {
     );
 }
 
-fn pg() -> loco_orm::Dialect {
+const fn pg() -> loco_orm::Dialect {
     loco_orm::Dialect::Postgres
 }
 

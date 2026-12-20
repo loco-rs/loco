@@ -29,7 +29,7 @@ fn pacific() -> TimeZone {
 }
 
 /// `Time.utc(2008, 1, 1)`.
-fn utc_time() -> chrono::NaiveDateTime {
+const fn utc_time() -> chrono::NaiveDateTime {
     NaiveDate::from_ymd_opt(2008, 1, 1)
         .unwrap()
         .and_hms_opt(0, 0, 0)

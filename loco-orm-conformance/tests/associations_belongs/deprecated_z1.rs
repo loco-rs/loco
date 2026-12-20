@@ -70,7 +70,7 @@ fn method(name: &'static str) -> UseContext {
     })
 }
 
-fn through(association: &'static str, model: &'static str) -> UseContext {
+const fn through(association: &'static str, model: &'static str) -> UseContext {
     UseContext::Through { association, model }
 }
 
@@ -85,7 +85,7 @@ async fn first_car(tx: &impl Executor) -> Car {
         .unwrap()
 }
 
-/// `@car.create_bulb!(name: ..)` of the has_one and belongs_to setups.
+/// `@car.create_bulb!(name: ..)` of the `has_one` and `belongs_to` setups.
 async fn create_bulb(tx: &Transaction<'_>, car: &Car, name: &str) -> Bulb {
     car.assoc(Car::bulb)
         .create(Bulb::new().set(Bulb::name, name.to_owned()))
@@ -1133,11 +1133,11 @@ mod nested {
 // read is a query; `reload_x` reads again. What Rails' tests observe (the use reported with its
 // context, and the edited name read back) is the same.
 
-fn reload_ctx() -> UseContext {
+const fn reload_ctx() -> UseContext {
     UseContext::Method(loco_orm::MethodKind::Reload)
 }
 
-fn reset_ctx() -> UseContext {
+const fn reset_ctx() -> UseContext {
     UseContext::Method(loco_orm::MethodKind::Reset)
 }
 
@@ -1292,13 +1292,11 @@ async fn associations__belongs_to_associations__test_association_changed() {
     let cx = Cx::new(CARS).await;
     let (tx, _car, bulb) = bulb_setup(&cx).await;
     let uses = watch(&cx);
-    bulb.clone()
-        .change()
+    bulb.change()
         .association_changed_on(Bulb::car, &tx)
         .unwrap();
     check("L2067", &reported(&drain(&uses), "Bulb", "car"));
     let changed = bulb
-        .clone()
         .change()
         .association_changed_on(Bulb::deprecated_car, &tx)
         .unwrap();
@@ -1353,7 +1351,7 @@ async fn associations__belongs_to_associations__test_association_previously_chan
 }
 
 /// `@category.posts` reports nothing; `@category.deprecated_posts` reports "the method
-/// deprecated_posts was invoked" (D3614; the habtm read, as `has_many`'s `<association>` above).
+/// `deprecated_posts` was invoked" (D3614; the habtm read, as `has_many`'s `<association>` above).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_association() {
     let cx = Cx::new(CATEGORIES).await;

@@ -49,7 +49,7 @@ async fn ship_with_pirate(tx: &Transaction<'_>) -> (Ship, Pirate) {
     (ship, pirate)
 }
 
-/// The two birds of the has_many setup.
+/// The two birds of the `has_many` setup.
 async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Bird, Bird) {
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
@@ -106,7 +106,7 @@ async fn bird_count(pirate: &Pirate, tx: &Transaction<'_>) -> i64 {
     pirate.related(Pirate::birds).count().on(tx).await.unwrap()
 }
 
-fn autosave<R: loco_orm::__private::Relation>(_: R) -> Option<bool> {
+const fn autosave<R: loco_orm::__private::Relation>(_: R) -> Option<bool> {
     R::AUTOSAVE
 }
 
@@ -1360,7 +1360,7 @@ async fn nested_attributes__test_should_not_load_association_when_updating_exist
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, one, _) = pirate_with_birds(&tx).await;
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         Graph::of(&pirate)
             .nested(
                 Pirate::birds,

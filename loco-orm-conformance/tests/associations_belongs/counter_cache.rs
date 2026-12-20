@@ -33,7 +33,7 @@ const FIXTURES: &[&str] = &[
 
 /// `assert_difference [a, b], n`: both differences are `n`. A pair that differs is not a
 /// difference at all (`i64::MIN`), so `check` fails.
-fn both(a: i64, b: i64) -> i64 {
+const fn both(a: i64, b: i64) -> i64 {
     if a == b {
         a
     } else {
@@ -41,7 +41,7 @@ fn both(a: i64, b: i64) -> i64 {
     }
 }
 
-fn topic_id(id: i64) -> Id<Topic> {
+const fn topic_id(id: i64) -> Id<Topic> {
     Id::new(id)
 }
 

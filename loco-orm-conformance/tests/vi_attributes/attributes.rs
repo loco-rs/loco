@@ -20,14 +20,14 @@ trait Same<U> {}
 impl<T> Same<T> for T {}
 
 /// The two columns hold one Rust type.
-fn same_column_type<A: Column, B: Column>(_: A, _: B)
+const fn same_column_type<A: Column, B: Column>(_: A, _: B)
 where
     A::Type: Same<B::Type>,
 {
 }
 
 /// The column holds the Rust type `T`.
-fn column_is<T, C: Column>(_: C)
+const fn column_is<T, C: Column>(_: C)
 where
     C::Type: Same<T>,
 {
@@ -59,13 +59,13 @@ trait AttrMeta {
 
 impl<T: AttributeType> AttrMeta for Attr<T> {
     fn limit() -> Option<usize> {
-        Attr::<T>::limit()
+        Self::limit()
     }
     fn precision() -> Option<u32> {
-        Attr::<T>::precision()
+        Self::precision()
     }
     fn scale() -> Option<u32> {
-        Attr::<T>::scale()
+        Self::scale()
     }
 }
 
@@ -457,6 +457,6 @@ async fn attributes__test_type_for_attribute_supports_attribute_aliases() {
 }
 
 /// The column a field names.
-fn column_name<C: Column>(_: C) -> &'static str {
+const fn column_name<C: Column>(_: C) -> &'static str {
     C::NAME
 }

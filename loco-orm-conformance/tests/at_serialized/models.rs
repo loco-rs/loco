@@ -21,7 +21,7 @@ pub type Array = Vec<Value>;
 
 /// `MyObject = Struct.new :attribute1, :attribute2`: a struct is not a Hash, so its document is
 /// the array of its members.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MyObject(pub String, pub String);
 
 pub fn hash_of<const N: usize>(pairs: [(&str, Value); N]) -> Hash {
@@ -34,12 +34,12 @@ pub fn key_value() -> Json<Hash> {
 }
 
 /// A `type: Hash` attribute starts as `{}`.
-pub fn empty_hash() -> Json<Hash> {
+pub const fn empty_hash() -> Json<Hash> {
     Json(Hash::new())
 }
 
 /// A `type: Array` attribute starts as `[]`.
-pub fn empty_array() -> Json<Vec<String>> {
+pub const fn empty_array() -> Json<Vec<String>> {
     Json(Vec::new())
 }
 
@@ -337,7 +337,7 @@ pub fn relation(records: Vec<Value>) -> Value {
 /// `Class.new { def self.dump(obj) = obj.value; def self.load(text) = new(text) }` used as
 /// `serialize :content, coder: MyCoder` (`serialized_attribute_test.rb:299`): an app-defined
 /// text codec over the column.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MyCoderValue(pub String);
 
 pub struct MyCoder;

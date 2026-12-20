@@ -72,9 +72,11 @@ async fn associations__eager_load_nested_include__test_include_query() {
     check("L95", &res.len());
     // The recorded run: the expressions, the three shape tables, the two paint tables, then the
     // two `non_poly` tables (`eager_load_nested_include_test_trace`, L95's statements).
-    if sql.statements.len() != 8 {
-        panic!("statements: {}", sql.statements.len());
-    }
+    assert!(
+        sql.statements.len() == 8,
+        "statements: {}",
+        sql.statements.len()
+    );
     // `assert_no_queries { each se.paint.non_poly / se.shape not nil }`
     let (seen, sql) = capture(async {
         res.iter().all(|se| {
@@ -91,12 +93,8 @@ async fn associations__eager_load_nested_include__test_include_query() {
         })
     })
     .await;
-    if !seen {
-        panic!("a loaded row lacks its nested record");
-    }
-    if !sql.statements.is_empty() {
-        panic!("reading the loaded rows queried");
-    }
+    assert!(seen, "a loaded row lacks its nested record");
+    assert!(sql.statements.is_empty(), "reading the loaded rows queried")
 }
 
 #[tokio::test]

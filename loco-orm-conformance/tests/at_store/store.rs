@@ -671,7 +671,7 @@ async fn store__test_serialize_stored_nested_attributes() {
         .on(&tx)
         .await
         .unwrap();
-    let doc = jamis.settings.clone().map(|j| j.0).unwrap_or_default();
+    let doc = jamis.settings.map(|j| j.0).unwrap_or_default();
     let jenny = |d: &NestedSettings| d.color.as_ref().and_then(|c| c.get("jenny").cloned());
     // L240: the document is a typed value, so the "indifferent hash" class check is that it
     // reads back as the document that was written.
@@ -708,7 +708,7 @@ async fn store__test_store_takes_precedence_when_updating_store_and_accessor() {
         .on(&tx)
         .await
         .unwrap();
-    let doc = jamis.settings.clone().map(|j| j.0).unwrap_or_default();
+    let doc = jamis.settings.map(|j| j.0).unwrap_or_default();
     check("L249", &doc.homepage);
     check("L250", &doc.homepage);
 }

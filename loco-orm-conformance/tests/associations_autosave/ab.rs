@@ -434,8 +434,7 @@ async fn autosave_association__test_errors_should_be_indexed_when_passed_as_arra
     // `tuning_peg_invalid.valid?` is false for `not_a_number`; the valid one passes.
     check(
         "L604",
-        &(peg_kinds(Graph::create(TuningPeg::new()).validate())
-            == Some(vec![not_a_number.clone()])),
+        &(peg_kinds(Graph::create(TuningPeg::new()).validate()) == Some(vec![not_a_number])),
     );
     check(
         "L605",
@@ -490,8 +489,7 @@ async fn autosave_association__test_errors_details_should_be_indexed_when_passed
     let not_a_number = loco_orm::error::ErrorKind::NotANumber { value: None };
     check(
         "L651",
-        &(peg_kinds(Graph::create(TuningPeg::new()).validate())
-            == Some(vec![not_a_number.clone()])),
+        &(peg_kinds(Graph::create(TuningPeg::new()).validate()) == Some(vec![not_a_number])),
     );
     check(
         "L652",

@@ -3,6 +3,13 @@
 //! builder's range check. `create_table` + `add_column` is migration steps on a scratch
 //! database (`Mig`); the model reads and writes that table through `m.db()`.
 #![allow(
+    clippy::items_after_statements,
+    clippy::similar_names,
+    clippy::too_many_lines,
+    clippy::float_cmp,
+    reason = "test code"
+)]
+#![allow(
     non_snake_case,
     dead_code,
     unused_must_use,

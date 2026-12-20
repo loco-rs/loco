@@ -29,7 +29,7 @@ fn at_2006_08_01() -> NaiveDateTime {
 }
 
 /// `Contact.new` (every attribute nil).
-fn blank_contact() -> BmcContact {
+const fn blank_contact() -> BmcContact {
     BmcContact {
         id: Id::new(0),
         name: None,
@@ -678,7 +678,7 @@ use loco_orm_conformance::mig::Mig;
 
 type Doc = Option<Json<serde_json::Value>>;
 
-fn doc(v: serde_json::Value) -> Doc {
+const fn doc(v: serde_json::Value) -> Doc {
     Some(Json(v))
 }
 
@@ -1563,7 +1563,7 @@ async fn json_shared_test_cases__test_yaml_round_trip_with_store_accessors() {
         .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let settings = x.settings.clone().map_or(serde_json::Value::Null, |j| j.0);
+    let settings = x.settings.map_or(serde_json::Value::Null, |j| j.0);
     check("L148", &resolution(&settings));
     let payload = serde_yaml::to_string(&settings).expect("dump");
     let y: serde_json::Value = serde_yaml::from_str(&payload).expect("load");
@@ -1578,7 +1578,7 @@ async fn json_shared_test_cases__test_changes_in_place_with_ruby_object() {
     let time = serde_json::json!("2026-12-11T09:00:00.123Z");
     let json = create(&m, doc(time.clone())).await;
     let json = reload(&m, &json).await;
-    check("L200", &!json.clone().change().has_changes_to_save());
+    check("L200", &!json.change().has_changes_to_save());
     check(
         "L203",
         &!json

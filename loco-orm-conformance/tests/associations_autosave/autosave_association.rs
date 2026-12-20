@@ -551,7 +551,7 @@ async fn autosave_association__test_should_automatically_validate_the_associated
     let (pirate, ship) = pirate_with_ship(&tx).await;
     let graph = Graph::of(&pirate).has_one(
         Pirate::ship,
-        Graph::update(ship.clone().change().set(Ship::name, "")),
+        Graph::update(ship.change().set(Ship::name, "")),
     );
     check("L1715", &graph.validate().is_err());
     let errors = graph.validate().unwrap_err();
@@ -567,15 +567,9 @@ async fn autosave_association__test_should_merge_errors_on_the_associated_models
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, ship) = pirate_with_ship(&tx).await;
-    let graph = Graph::update(
-        pirate
-            .clone()
-            .change()
-            .set(Pirate::catchphrase, None::<String>),
-    )
-    .has_one(
+    let graph = Graph::update(pirate.change().set(Pirate::catchphrase, None::<String>)).has_one(
         Pirate::ship,
-        Graph::update(ship.clone().change().set(Ship::name, None::<String>)),
+        Graph::update(ship.change().set(Ship::name, None::<String>)),
     );
     let errors = graph.validate().unwrap_err();
     check("L1722", &(!errors.is_empty()));
@@ -711,7 +705,7 @@ async fn autosave_association__test_should_automatically_validate_the_associated
     let (ship, pirate) = ship_with_pirate(&tx).await;
     let graph = Graph::of(&ship).belongs_to(
         Ship::pirate,
-        Graph::update(pirate.clone().change().set(Pirate::catchphrase, "")),
+        Graph::update(pirate.change().set(Pirate::catchphrase, "")),
     );
     check("L1942", &graph.validate().is_err());
     let errors = graph.validate().unwrap_err();
@@ -727,14 +721,9 @@ async fn autosave_association__test_should_merge_errors_on_the_associated_model_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (ship, pirate) = ship_with_pirate(&tx).await;
-    let graph = Graph::update(ship.clone().change().set(Ship::name, None::<String>)).belongs_to(
+    let graph = Graph::update(ship.change().set(Ship::name, None::<String>)).belongs_to(
         Ship::pirate,
-        Graph::update(
-            pirate
-                .clone()
-                .change()
-                .set(Pirate::catchphrase, None::<String>),
-        ),
+        Graph::update(pirate.change().set(Pirate::catchphrase, None::<String>)),
     );
     let errors = graph.validate().unwrap_err();
     check("L1949", &(!errors.is_empty()));
@@ -922,13 +911,8 @@ async fn autosave_association__test_should_not_use_default_invalid_error_on_asso
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, _) = pirate_with_birds(&tx).await;
-    let graph = Graph::update(
-        pirate
-            .clone()
-            .change()
-            .set(Pirate::catchphrase, None::<String>),
-    )
-    .has_many(Pirate::birds, Bird::new().set(Bird::name, ""));
+    let graph = Graph::update(pirate.change().set(Pirate::catchphrase, None::<String>))
+        .has_many(Pirate::birds, Bird::new().set(Bird::name, ""));
     let errors = graph.validate().unwrap_err();
     check("L2062", &(errors.on(Pirate::catchphrase).count() > 0));
     check(

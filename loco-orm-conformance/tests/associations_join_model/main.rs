@@ -1,6 +1,13 @@
-//! Conformance tests, area `associations` (PLAN §4.5), the join-model rows and the deferred has_many / :through rows of unit H3; split out of
+//! Conformance tests, area `associations` (PLAN §4.5), the join-model rows and the deferred `has_many` / :through rows of unit H3; split out of
 //! `tests/associations` so each test binary builds in bounded memory: one module per Rails test file,
 //! one test per manifest row, named exactly after its id. See PORTING.md.
+#![allow(
+    clippy::items_after_statements,
+    clippy::similar_names,
+    clippy::too_many_lines,
+    clippy::float_cmp,
+    reason = "test code"
+)]
 #![allow(
     non_snake_case,
     dead_code,

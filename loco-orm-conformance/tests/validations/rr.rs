@@ -204,8 +204,7 @@ async fn validations__length_validation__test_validates_length_of_virtual_attrib
         .unwrap();
     check(
         "L73",
-        &pet.clone()
-            .change()
+        &pet.change()
             .set(RrVirtualPet::nickname, "Fancy")
             .validate()
             .is_ok(),
@@ -234,7 +233,6 @@ async fn validations__presence_validation__test_validates_presence_of_virtual_at
     check(
         "L77",
         &interest
-            .clone()
             .change()
             .set(RrPresentInterest::abbreviation, "tl")
             .validate()
@@ -260,7 +258,7 @@ async fn validations__absence_validation__test_validates_absence_of_virtual_attr
         .on(&tx)
         .await
         .unwrap();
-    check("L68", &interest.clone().change().validate().is_ok());
+    check("L68", &interest.change().validate().is_ok());
     // `interest.token = "tl"`
     check(
         "L72",

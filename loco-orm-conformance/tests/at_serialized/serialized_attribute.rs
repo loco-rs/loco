@@ -19,7 +19,7 @@ use crate::models::*;
 const FIXTURES: &[&str] = &["topics", "posts"];
 
 /// The same key in another topic model.
-fn rekey<A, B>(id: &Id<A>) -> Id<B> {
+const fn rekey<A, B>(id: &Id<A>) -> Id<B> {
     Id::new(*id.get())
 }
 
@@ -186,7 +186,6 @@ async fn serialized_attribute__test_serialized_attribute_declared_in_subclass() 
     check(
         "L176",
         &important_topic
-            .clone()
             .change()
             .attribute(ImportantTopic::important),
     );
@@ -631,7 +630,6 @@ async fn serialized_attribute__test_is_not_changed_when_stored_blob() {
         .unwrap();
     let model = model.reload().on(&tx).await.unwrap();
     let change = model
-        .clone()
         .change()
         .set(ArrayTopic::binary_content, SerializedBlob(value.clone()));
     check(
@@ -873,16 +871,10 @@ async fn serialized_attribute__test_changed_in_place_compare_deserialized_repres
         .on(&tx)
         .await
         .unwrap();
-    let change = topic
-        .clone()
-        .change()
-        .set(HashTopic::content, Serialized(ab));
+    let change = topic.change().set(HashTopic::content, Serialized(ab));
     check("L734", &!change.will_save_change_to(HashTopic::content));
     let ba = hash_of([("b", json!(2)), ("a", json!(1))]);
-    let change = topic
-        .clone()
-        .change()
-        .set(HashTopic::content, Serialized(ba));
+    let change = topic.change().set(HashTopic::content, Serialized(ba));
     check("L737", &!change.will_save_change_to(HashTopic::content));
     let change = topic
         .change()
@@ -949,7 +941,7 @@ async fn serialized_attribute__test_changed_in_place_compare_serialized_represen
         .on(&tx)
         .await
         .unwrap();
-    let change = topic.clone().change().set(OrderedTopic::content, ab());
+    let change = topic.change().set(OrderedTopic::content, ab());
     check("L723", &!change.will_save_change_to(OrderedTopic::content));
     let ba = Json(vec![("b".to_owned(), 2_i64), ("a".to_owned(), 1)]);
     let change = topic.change().set(OrderedTopic::content, ba);
@@ -1123,7 +1115,7 @@ async fn serialized_attribute__test_serialized_attribute_calling_dup_method() {
     let _cx = Cx::new(FIXTURES).await;
     // `Topic.serialize :content, coder: JSON`; `orig = Topic.new(content: { foo: :bar })`; `clone = orig.dup`.
     let orig = AnyTopic::new().set(AnyTopic::content, Json(json!({"foo": "bar"})));
-    let clone = orig.clone();
+    let clone = orig;
     check("L115", &clone.attribute(AnyTopic::content).map(|j| j.0));
 }
 
@@ -1132,7 +1124,7 @@ async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
     let _cx = Cx::new(FIXTURES).await;
     // `Topic.serialize(:content)` is a declaration of the model's field type: loading the schema
     // is not part of it, and building the typed write sends nothing.
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         let _ = MyTopic::new().set(MyTopic::content, Json(mine()));
     })
     .await;

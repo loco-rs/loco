@@ -380,7 +380,7 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
         .await
         .unwrap()
         .change()
-        .set(PlSponsorRaw::sponsorable_type, "".to_string())
+        .set(PlSponsorRaw::sponsorable_type, String::new())
         .set(PlSponsorRaw::sponsorable_id, None)
         .update()
         .on(&tx)

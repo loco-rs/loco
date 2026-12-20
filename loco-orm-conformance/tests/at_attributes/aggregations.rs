@@ -177,7 +177,7 @@ async fn aggregations__test_find_multiple_value_object() {
     let different = Address {
         street: "Different Street".into(),
         city: david.address_city.clone().expect("city"),
-        country: david.address_country.clone().expect("country"),
+        country: david.address_country.expect("country"),
     };
     check("L17", &close_to(&address, &different));
 }

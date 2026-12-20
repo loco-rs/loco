@@ -156,7 +156,7 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
         let loaded = author
             .posts_with_extension_and_instance()
             .iter()
-            .all(|post| post.author_id.as_ref().map(|id| id.get()) == Some(author.id.get()));
+            .all(|post| post.author_id.as_ref().map(loco_orm::Id::get) == Some(author.id.get()));
         check("L1559/0:assert", &loaded);
         check("L1559/1:assert", &loaded);
     }
@@ -339,9 +339,10 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     check("L507", &w_tagging);
     check("L509", &tags_size(&tx).await);
     check("L510", &tags_size(&tx).await);
-    if tags_size(&tx).await != count + 1 {
-        panic!("`post.tags << push` did not add one tag to {count}");
-    }
+    assert!(
+        tags_size(&tx).await == count + 1,
+        "`post.tags << push` did not add one tag to {count}"
+    );
 
     let foo = post
         .assoc(Post::tags)
@@ -355,9 +356,10 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
         "L512",
         &serde_json::json!({ "__class": record["__record"] }),
     );
-    if foo.name.as_deref() != Some("foo") {
-        panic!("`tags.create!` answered {foo:?}");
-    }
+    assert!(
+        foo.name.as_deref() == Some("foo"),
+        "`tags.create!` answered {foo:?}"
+    );
     let (w_tag, w_tagging) = wrong(&tx).await;
     check("L513", &w_tag);
     check("L515", &w_tagging);
@@ -432,9 +434,7 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
         .unwrap()
         .unwrap();
     let removed = post.assoc(Post::tags).delete(&tag).on(&tx).await.unwrap();
-    if removed != 1 {
-        panic!("`tags.delete(1)` removed {removed} rows");
-    }
+    assert!(removed == 1, "`tags.delete(1)` removed {removed} rows");
     let after = post.related(Post::tags).count().on(&tx).await.unwrap();
     // `assert_difference "post.tags.count", -1`.
     check("L612", &(after as i64 - before as i64));

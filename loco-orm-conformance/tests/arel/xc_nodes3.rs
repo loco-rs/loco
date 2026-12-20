@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::{check_node_sql, check_subject_sql};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Renders;
 
-fn pg() -> loco_orm::Dialect {
+const fn pg() -> loco_orm::Dialect {
     loco_orm::Dialect::Postgres
 }
 

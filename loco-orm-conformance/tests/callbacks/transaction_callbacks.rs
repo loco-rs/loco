@@ -542,7 +542,7 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_destroy_after_t
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    rolled_back(&cx, async |tx| first.destroy().on(tx).await.map(|_| ())).await;
+    rolled_back(&cx, async |tx| first.destroy().on(tx).await.map(|()| ())).await;
     let rollbacks: Vec<String> = take_events()
         .into_iter()
         .filter(|e| e.starts_with("rollback"))
@@ -1230,9 +1230,10 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
         .await
         .unwrap();
     let control = tx::take_log();
-    if control != [*record_2.id.get(), *record_3.id.get()] {
-        panic!("the control run recorded {control:?}");
-    }
+    assert!(
+        control == [*record_2.id.get(), *record_3.id.get()],
+        "the control run recorded {control:?}"
+    )
 }
 
 // ---- `..._and_doesnt_leaky` (unit AG, D392) ---------------------------------------------------

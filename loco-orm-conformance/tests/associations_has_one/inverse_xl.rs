@@ -158,7 +158,7 @@ async fn associations__inverse_associations__test_polymorphic_associations_dont_
 
 /// What each `any?` of the callback rows reads: rows came back, the callback ran once for each, and every
 /// time it saw the row's own owner.
-fn saw_owner(rows: usize, (calls, all_own): (usize, bool)) -> bool {
+const fn saw_owner(rows: usize, (calls, all_own): (usize, bool)) -> bool {
     rows > 0 && calls == rows && all_own
 }
 

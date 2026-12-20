@@ -84,7 +84,7 @@ async fn transactions__test_update_should_rollback_on_failure_2() {
 
 /// `Author.create!(name: "foo")`, then `name = nil; save`: the save fails validation and the
 /// record is still a persisted one. A persisted row is a value of the model type, so
-/// "not new_record?" is that the row is still there (D575).
+/// "not `new_record`?" is that the row is still there (D575).
 #[tokio::test]
 async fn transactions__test_transaction_state_is_cleared_when_record_is_persisted() {
     let cx = Cx::new(FIXTURES).await;

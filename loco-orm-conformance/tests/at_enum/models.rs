@@ -18,7 +18,7 @@ macro_rules! named {
     ($t:ident { $($v:ident => $n:literal),+ $(,)? }) => {
         impl $t {
             /// The Rails name of the value.
-            pub fn name(self) -> &'static str {
+            pub const fn name(self) -> &'static str {
                 match self { $($t::$v => $n),+ }
             }
             /// The value a Rails name casts to.
@@ -344,7 +344,7 @@ pub struct RatedBook {
 
 /// `attribute :status, default: 2; enum :status, [:proposed, :written, :published]`
 /// and `enum :status, [..], default: :published` (`enum_test.rb:832`, `:842`).
-fn published() -> BStatus {
+const fn published() -> BStatus {
     BStatus::Published
 }
 

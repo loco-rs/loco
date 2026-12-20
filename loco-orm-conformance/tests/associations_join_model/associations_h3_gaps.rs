@@ -49,12 +49,11 @@ async fn associations__has_many_through_associations__test_assign_array_to_new_r
         .on(&tx)
         .await
         .expect("joins");
-    if joins.len() != 1 || joins[0].author_id != Some(author.id) {
-        panic!(
-            "expected one join row for the author, found {} rows",
-            joins.len()
-        );
-    }
+    assert!(
+        !(joins.len() != 1 || joins[0].author_id != Some(author.id)),
+        "expected one join row for the author, found {} rows",
+        joins.len()
+    )
 }
 
 #[tokio::test]
@@ -990,9 +989,7 @@ async fn associations__test_some_already_loaded_associations() {
                 .is_some()
     })
     .await;
-    if !none {
-        panic!("a discount was not loaded");
-    }
+    assert!(none, "a discount was not loaded");
     check("L1061", &reads.statements.len());
 
     // `invoice.reload` and the lazy reads of `line_items` and their discount applications.
@@ -1030,9 +1027,7 @@ async fn associations__test_some_already_loaded_associations() {
                 .is_some()
     })
     .await;
-    if !none {
-        panic!("a discount was not loaded");
-    }
+    assert!(none, "a discount was not loaded");
     check("L1080", &reads.statements.len());
 }
 

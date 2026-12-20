@@ -169,7 +169,7 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
         &categories().distinct().count().on(&tx).await.unwrap(),
     );
     let mut ids: Vec<i64> = loaded.iter().map(|c| c.id.into_inner()).collect();
-    ids.sort();
+    ids.sort_unstable();
     ids.dedup();
     check("L54", &ids.len());
 }

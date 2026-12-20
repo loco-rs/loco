@@ -31,11 +31,11 @@ impl Ser for Opaque {
     }
 }
 
-fn transaction() -> Opaque {
+const fn transaction() -> Opaque {
     Opaque("ActiveRecord::Transaction")
 }
 
-fn adapter(cx: &Cx) -> Opaque {
+const fn adapter(cx: &Cx) -> Opaque {
     Opaque(match cx.dialect() {
         Dialect::Sqlite => "ActiveRecord::ConnectionAdapters::SQLite3Adapter",
         Dialect::Postgres => "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter",

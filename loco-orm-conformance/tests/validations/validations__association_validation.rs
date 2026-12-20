@@ -247,6 +247,6 @@ async fn validations__association_validation__test_validates_presence_of_belongs
         loco_orm_conformance::ar::dt::DtInterest::new()
             .set(loco_orm_conformance::ar::dt::DtInterest::topic, "Airplanes"),
     );
-    let valid = graph.validate().map(|()| true).unwrap_or(false);
+    let valid = graph.validate().is_ok_and(|()| true);
     check("L87", &valid);
 }

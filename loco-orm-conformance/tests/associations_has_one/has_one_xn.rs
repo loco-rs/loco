@@ -64,7 +64,7 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_n
         .await
         .unwrap();
     // `car.build_special_bulb` twice: a built record is not stored, so nothing touches the car.
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         car.assoc(SpecialCar::special_bulb)
             .build(SpecialBulb::new());
         car.assoc(SpecialCar::special_bulb)

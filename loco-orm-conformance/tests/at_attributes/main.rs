@@ -1,6 +1,13 @@
 //! Conformance tests, unit AT (D254): `aggregations_test.rb`. `attributes_test.rb` is VI's (D266),
 //! `multiparameter_attributes_test.rb` is XC (D2214). See PORTING.md.
 #![allow(
+    clippy::items_after_statements,
+    clippy::similar_names,
+    clippy::too_many_lines,
+    clippy::float_cmp,
+    reason = "test code"
+)]
+#![allow(
     non_snake_case,
     dead_code,
     unused_must_use,

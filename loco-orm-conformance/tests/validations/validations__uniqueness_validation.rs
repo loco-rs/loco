@@ -43,14 +43,14 @@ fn errors_of<T>(result: &Result<T>) -> serde_json::Value {
                 .or_insert_with(|| serde_json::json!([]))
                 .as_array_mut()
             {
-                list.push(serde_json::json!(message))
+                list.push(serde_json::json!(message));
             }
         }
     }
     serde_json::json!({ "__errors": map })
 }
 
-fn topic_id(topic: &Topic) -> i32 {
+const fn topic_id(topic: &Topic) -> i32 {
     *topic.id.get() as i32
 }
 
@@ -483,7 +483,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_colum
         .validate_with()
         .on(&tx)
         .await;
-    check("L443", &!g.is_ok());
+    check("L443", &g.is_err());
 }
 
 #[tokio::test]
@@ -879,7 +879,7 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
     );
     // Rails runs the next check only when the database lowers non-ASCII text: SQLite does
     // not, Postgres does.
-    if let Dialect::Postgres = Dialect::current() {
+    if Dialect::current() == Dialect::Postgres {
         let shout = Some("я тоже УНИКАЛЬНЫЙ!");
         check(
             "L332",

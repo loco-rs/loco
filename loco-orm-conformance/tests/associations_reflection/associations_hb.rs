@@ -64,7 +64,7 @@ async fn reflection__test_has_many_through_reflection() {
     check("L359", &Class(through_class(&info(Subscriber::books))));
 }
 
-fn through_class(r: &RelationInfo) -> &'static str {
+const fn through_class(r: &RelationInfo) -> &'static str {
     if r.through {
         "ActiveRecord::Reflection::ThroughReflection"
     } else {
@@ -585,9 +585,7 @@ const JOIN_MODEL_FIXTURES: &[&str] = &["tags", "taggings", "posts"];
 /// A fact the Rails assertion only implies (an unlink that left a join row would fail the next
 /// read): the port stops when it does not hold.
 fn must(what: &str, holds: bool) {
-    if !holds {
-        panic!("{what}");
-    }
+    assert!(holds, "{what}");
 }
 
 /// `posts(:thinking)`.

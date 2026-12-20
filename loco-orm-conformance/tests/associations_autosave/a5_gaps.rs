@@ -143,9 +143,7 @@ async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
     // L987 `assert_empty order.order_agreements` records the relation's SQL text.
     let (rows, sql) = capture(order.related(CrOrder::order_agreements).all().on(&tx)).await;
     check_relation_sql("L987", &sql);
-    if !rows.unwrap().is_empty() {
-        panic!("the order already has agreements");
-    }
+    assert!(rows.unwrap().is_empty(), "the order already has agreements");
     // `order.order_agreement_ids = order_agreements; order.save; order.reload`
     order
         .assoc(CrOrder::order_agreements)

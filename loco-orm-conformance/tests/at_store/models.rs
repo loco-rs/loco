@@ -11,7 +11,7 @@ type Extra = BTreeMap<String, String>;
 
 /// `store :settings, accessors: [:color, :homepage]` and `store_accessor :settings, :favorite_food`,
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
@@ -24,7 +24,7 @@ pub struct Settings {
 }
 
 /// `store :parent, accessors: [:birthday, :name], prefix: true`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Parent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub birthday: Option<String>,
@@ -33,7 +33,7 @@ pub struct Parent {
 }
 
 /// `store :spouse, accessors: [:birthday], prefix: :partner` and `store_accessor :spouse, :name`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spouse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub birthday: Option<String>,
@@ -43,7 +43,7 @@ pub struct Spouse {
 
 /// `store :configs` with `secret_question`, `two_factor_auth` (suffix: true) and `login_retry`
 /// (suffix: :config).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Configs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secret_question: Option<String>,
@@ -54,14 +54,14 @@ pub struct Configs {
 }
 
 /// `serialize :preferences` with `store_accessor :preferences, :remember_login`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Preferences {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remember_login: Option<bool>,
 }
 
 /// `store :json_data, accessors: [:height, :weight]`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JsonData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<String>,
@@ -72,21 +72,21 @@ pub struct JsonData {
 }
 
 /// `store :json_data_empty, accessors: [:is_a_good_guy]`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JsonDataEmpty {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_a_good_guy: Option<bool>,
 }
 
 /// `store :params, accessors: [:token]`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Params {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
 }
 
 /// `store_accessor :json_options, :enable_friend_requests`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JsonOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enable_friend_requests: Option<bool>,
@@ -265,7 +265,7 @@ pub async fn john(tx: &impl Primary) -> StoreUser {
 
 /// `store :settings` whose `color` holds a nested hash (`"color" => { "jenny" => "blue" }`,
 /// `store_test.rb:236`).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NestedSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<BTreeMap<String, String>>,

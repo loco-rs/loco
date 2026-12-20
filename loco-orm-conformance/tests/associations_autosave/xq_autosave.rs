@@ -113,7 +113,7 @@ impl Callbacks for XqBird {
 }
 
 /// `reflect_on_association(name).options[:autosave]`.
-fn autosave<R: Relation>(_relation: R) -> Option<bool> {
+const fn autosave<R: Relation>(_relation: R) -> Option<bool> {
     R::AUTOSAVE
 }
 

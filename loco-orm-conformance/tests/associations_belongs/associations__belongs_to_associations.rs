@@ -2161,7 +2161,9 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
             .on(&tx)
     };
     let sponsor = load().await.unwrap().unwrap();
-    let held = sponsor.sponsorable().map(|r| r.ser());
+    let held = sponsor
+        .sponsorable()
+        .map(loco_orm_conformance::ser::Ser::ser);
     check("L1351", &held.is_some());
     check("L1352", &sponsor.sponsorable());
     AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
@@ -2177,7 +2179,10 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     let sponsor_after = load().await.unwrap().unwrap();
     check(
         "L1356",
-        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+        &(sponsor_after
+            .sponsorable()
+            .map(loco_orm_conformance::ser::Ser::ser)
+            != held),
     );
     check("L1357", &sponsor_after.sponsorable());
 }
@@ -2198,7 +2203,9 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
             .on(&tx)
     };
     let sponsor = load().await.unwrap().unwrap();
-    let held = sponsor.sponsorable().map(|r| r.ser());
+    let held = sponsor
+        .sponsorable()
+        .map(loco_orm_conformance::ser::Ser::ser);
     check("L1366", &held.is_some());
     check("L1367", &sponsor.sponsorable());
     AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
@@ -2214,7 +2221,10 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     let sponsor_after = load().await.unwrap().unwrap();
     check(
         "L1371",
-        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+        &(sponsor_after
+            .sponsorable()
+            .map(loco_orm_conformance::ser::Ser::ser)
+            != held),
     );
     check("L1372", &sponsor_after.sponsorable());
 }

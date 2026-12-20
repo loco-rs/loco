@@ -12,7 +12,7 @@ const UTC: Zone = Zone::Default(DefaultTimezone::Utc);
 const LOCAL: Zone = Zone::Default(DefaultTimezone::Local);
 
 /// `with_timezone_config zone: -28800`: `Time.zone = -28800` is the first zone at that offset, "Pacific Time (US & Canada)".
-fn pacific() -> Tz {
+const fn pacific() -> Tz {
     Tz::America__Los_Angeles
 }
 

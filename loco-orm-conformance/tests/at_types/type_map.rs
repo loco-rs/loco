@@ -2,7 +2,7 @@
 //! against both classes, so each shared row checks its assertions twice (the trace holds both runs);
 //! the types registered are strings (`"string"`, `"int"`, ..) standing for Ruby's type objects, and the
 //! default (`Type::Value`) is the empty string. A Ruby object recorded as opaque is compared by value.
-//! `register_type(key)` without a value or a block (ArgumentError) is a compile-fail probe.
+//! `register_type(key)` without a value or a block (`ArgumentError`) is a compile-fail probe.
 use loco_orm::types::type_map::{HashLookupTypeMap, Key, Matcher, TypeMap};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
@@ -139,7 +139,7 @@ async fn type__type_map__test_changing_type_changes_aliases() {
 async fn type__type_map__test_aliases_keep_metadata() {
     let _cx = Cx::new(&[]).await;
     let mut m = tm();
-    m.register_with(contains("decimal"), |sql_type| sql_type.to_owned());
+    m.register_with(contains("decimal"), std::borrow::ToOwned::to_owned);
     m.alias(contains("number"), "decimal");
     check("L106", &m.lookup("number(20)"));
     check("L107", &m.lookup("number"));
