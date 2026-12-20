@@ -410,6 +410,10 @@ impl Messages {
     /// given, else the attribute, model, record-wide and global overrides in that order, else the
     /// built-in text; `%{attribute}`, `%{count}` and `%{value}` interpolated.
     #[must_use]
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "the braces are literal template text shown in the message, not a format string"
+    )]
     pub fn generate_message<C: Column>(
         &self,
         column: C,
@@ -507,6 +511,10 @@ impl Messages {
             .collect()
     }
 
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "the braces are literal template text shown in the message, not a format string"
+    )]
     fn full_message(&self, model: &str, name: &str, message: &str) -> String {
         if name == "base" {
             return message.to_owned();
@@ -544,6 +552,10 @@ impl Messages {
     }
 
     /// One entry's text under the overrides of `model`'s scope.
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "the braces are literal template text shown in the message, not a format string"
+    )]
     fn rendered(
         &self,
         model: &str,
@@ -617,6 +629,10 @@ impl Messages {
     /// relation (`relation_name`, `nested_attribute_name`, `relation_format`). An entry nothing is
     /// registered for reads as `ValidationErrors::full_messages` has it.
     #[must_use]
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "the braces are literal template text shown in the message, not a format string"
+    )]
     pub fn full_messages_in<R: crate::load::Relation>(
         &self,
         _relation: R,
@@ -666,6 +682,10 @@ impl Messages {
     /// [`record_invalid_message`](Self::record_invalid_message) with the catalog's attribute names
     /// and `%{errors}` filled in with the full messages (`errors.messages.record_invalid`).
     #[must_use]
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "the braces are literal template text shown in the message, not a format string"
+    )]
     pub fn record_invalid_message_of<M: Model>(&self, errors: &ValidationErrors) -> String {
         let full = self.full_messages::<M>(errors).join(", ");
         match self.chain().find_map(|m| m.record_invalid.clone()) {
@@ -677,6 +697,10 @@ impl Messages {
     /// Rails `RecordInvalid#message`: `Validation failed: ` and the full messages, or the
     /// `record_invalid` override (`errors.messages.record_invalid`).
     #[must_use]
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "the braces are literal template text shown in the message, not a format string"
+    )]
     pub fn record_invalid_message(&self, errors: &ValidationErrors) -> String {
         self.chain()
             .find_map(|m| m.record_invalid.clone())

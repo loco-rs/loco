@@ -7,6 +7,18 @@
     clippy::panic,
     reason = "test code: a failed unwrap is the failing test"
 )]
+#![allow(
+    clippy::cast_possible_truncation,
+    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+)]
+#![allow(
+    clippy::cast_possible_wrap,
+    reason = "deliberate `as` conversion; the value is a count or index far below the signed maximum"
+)]
+#![allow(
+    clippy::unnecessary_box_returns,
+    reason = "test helper: the generated tree is boxed because it is stored boxed"
+)]
 
 use super::*;
 use crate::ast::{

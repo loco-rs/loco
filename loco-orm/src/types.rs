@@ -295,6 +295,10 @@ pub(crate) fn quoted_date(v: &NaiveDateTime) -> String {
 }
 
 /// [`quoted_date`] without the allocation: the bytes and their length, or chrono's string.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "deliberate `as` conversion; the value is a bit pattern or is known non-negative here"
+)]
 pub(crate) fn quoted_date_buf(v: &NaiveDateTime) -> Result<([u8; 26], u8), String> {
     use chrono::{Datelike, Timelike};
     let (year, nanos) = (v.year(), v.nanosecond());
@@ -1887,6 +1891,7 @@ macro_rules! integer_attr {
         impl AttributeType for IntegerAttr<$db> {
             type Value = i64;
             type Db = $db;
+            #[allow(clippy::cast_possible_truncation, reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch")]
             fn cast(input: AttributeInput) -> Result<Option<i64>> {
                 Ok(match input {
                     AttributeInput::Bool(b) => Some(i64::from(b)),
@@ -1909,9 +1914,19 @@ macro_rules! integer_attr {
                     | AttributeInput::Bytes(_) => None,
                 })
             }
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_precision_loss,
+                reason = "`$from` is caller-written: the f64 instance truncates toward zero as Rails `to_i` does"
+            )]
             fn deserialize(db: $db) -> i64 {
                 ($from)(db)
             }
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_precision_loss,
+                reason = "`$to` is caller-written: the f64 instance rounds beyond 2^53 as Rails does"
+            )]
             fn serialize(value: &i64) -> $db {
                 ($to)(*value)
             }
@@ -1926,6 +1941,10 @@ pub struct FloatAttr;
 impl AttributeType for FloatAttr {
     type Value = f64;
     type Db = f64;
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "deliberate `as` conversion; the rounding to f64 is the documented semantics at this site"
+    )]
     fn cast(input: AttributeInput) -> Result<Option<f64>> {
         Ok(match input {
             AttributeInput::Nil

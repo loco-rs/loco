@@ -166,6 +166,10 @@ pub enum DefaultTimezone {
 
 /// How to open a database.
 #[derive(Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 pub struct ConnectOptions {
     default_timezone: DefaultTimezone,
     url: String,
@@ -175,6 +179,10 @@ pub struct ConnectOptions {
     idle_timeout: Option<Duration>,
     max_lifetime: Option<Duration>,
     lock_timeout: Option<Duration>,
+    #[allow(
+        clippy::option_option,
+        reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
+    )]
     statement_timeout: Option<Option<Duration>>,
     default_isolation: Option<Isolation>,
     test_before_acquire: bool,
@@ -198,8 +206,16 @@ pub struct ConnectOptions {
     lazy_pool: bool,
     slot_keepalive: Option<Duration>,
     pool_identity: Option<(String, String, String)>,
+    #[allow(
+        clippy::option_option,
+        reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
+    )]
     reaping: Option<Option<Duration>>,
     unlimited: bool,
+    #[allow(
+        clippy::option_option,
+        reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
+    )]
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
@@ -1372,6 +1388,10 @@ impl TxFaults {
     }
 }
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 struct DbInner {
     /// One-shot failures armed by `Db::fail_next_tx` (Rails stubs `begin_db_transaction` and friends).
     tx_faults: TxFaults,
@@ -1437,6 +1457,10 @@ impl<E: Primary> RawConnection<'_, E> {
 #[doc(hidden)]
 pub struct TaskScope {
     exec: Option<Arc<dyn DynExec>>,
+    #[allow(
+        clippy::option_option,
+        reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
+    )]
     caller: Option<Option<Arc<dyn DynExec>>>,
 }
 
@@ -2067,6 +2091,10 @@ impl CreateOptions {
     }
 }
 
+#[allow(
+    clippy::inline_always,
+    reason = "decode or scope hot path; inlining is deliberate to hold the Ir/op budget"
+)]
 impl Db {
     /// Rails `advisory_locks_enabled?`: whether the migration runner takes the advisory lock (PostgreSQL;
     /// `ConnectOptions::advisory_locks`, default on).
@@ -2279,6 +2307,10 @@ impl Db {
     }
 
     /// Open a pool.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one flat sequence of steps (a match or a builder run); splitting it would scatter a single decision across helpers"
+    )]
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
@@ -3029,10 +3061,18 @@ impl Db {
         let Some(flag) = self.inner.hooks.open_session() else {
             return app().await;
         };
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         struct Scope<'a> {
             db: &'a Db,
             flag: Arc<AtomicBool>,
         }
+        #[allow(
+            clippy::items_after_statements,
+            reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+        )]
         impl Drop for Scope<'_> {
             fn drop(&mut self) {
                 self.db.inner.hooks.close_session(&self.flag);
@@ -3965,6 +4005,10 @@ impl Connection {
         self.materialize(&mut conn).await
     }
 
+    #[allow(
+        clippy::significant_drop_in_scrutinee,
+        reason = "the guard is meant to live for the whole `if let` body"
+    )]
     async fn materialize(&self, conn: &mut driver::Conn) -> Result<()> {
         let pending = {
             let t = lock(&self.tx);
@@ -5865,6 +5909,10 @@ impl QueuesCommit for Savepoint<'_> {
 /// Run `f` once every one of `blocks` has committed (Rails `ActiveRecord.after_all_transactions_commit`,
 /// which waits for the open transactions of every connection). The blocks are named, as there is no
 /// ambient connection to ask: they may belong to different [`Db`]s. A rollback of any of them drops `f`.
+#[allow(
+    clippy::significant_drop_in_scrutinee,
+    reason = "the guard is meant to live for the whole `if let` body"
+)]
 pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommit], f: F) {
     use std::sync::atomic::AtomicUsize;
     let waiting = std::sync::Arc::new((

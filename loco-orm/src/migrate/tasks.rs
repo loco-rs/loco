@@ -1311,6 +1311,10 @@ impl Cached<'_, Db> {
     }
 
     /// [`DatabaseTasks::truncate_tables`] through the cached handle, then the cache is cleared.
+    #[allow(
+        clippy::future_not_send,
+        reason = "the future borrows a non-`Send` argument type chosen by the caller"
+    )]
     pub async fn truncate_tables(&self, tables: &[impl AsRef<str>]) -> Result<()> {
         let names: Vec<&str> = tables.iter().map(AsRef::as_ref).collect();
         let done = DatabaseTasks::truncate_tables(self.inner(), &names).await;

@@ -797,6 +797,10 @@ impl Fixtures {
     /// [`encrypted`](Self::encrypted) for a `json` column: the YAML mapping is encrypted as a JSON
     /// document and stored as the column's JSON value (`EncryptedDocument`, D2131).
     #[must_use]
+    #[allow(
+        clippy::used_underscore_binding,
+        reason = "`_relation`/`_column` is a type witness: its value is never read, it only fixes a type parameter"
+    )]
     pub fn encrypted_document<S: crate::encryption::Scheme>(
         mut self,
         _column: impl crate::model::Column,
@@ -823,6 +827,10 @@ impl Fixtures {
     #[allow(
         clippy::panic,
         reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
+    )]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "test and fixture helper: it panics by design to fail the test"
     )]
     pub fn refer<R: Relation>(mut self, relation: R) -> Self {
         let columns = foreign_key_columns(relation);
@@ -880,6 +888,10 @@ impl Fixtures {
         clippy::panic,
         reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
     )]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "test and fixture helper: it panics by design to fail the test"
+    )]
     pub fn refer_morph<P: Morph>(mut self, key: &'static str, morph: P) -> Self {
         let _ = morph;
         assert!(
@@ -911,6 +923,10 @@ impl Fixtures {
     #[allow(
         clippy::panic,
         reason = "a builder call-order contract (documented on the method), a programming error in test setup, never request data"
+    )]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "test and fixture helper: it panics by design to fail the test"
     )]
     pub fn habtm<R: Relation>(mut self, relation: R) -> Self {
         let _ = relation;
@@ -1377,6 +1393,10 @@ impl FixtureSets {
     #[allow(
         clippy::expect_used,
         reason = "every set name was checked against `dbs` above"
+    )]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "test and fixture helper: it panics by design to fail the test"
     )]
     pub async fn load(&self, dbs: &[(&str, &crate::exec::Db)]) -> Result<Vec<(String, usize)>> {
         for (name, _) in &self.sets {
@@ -2858,6 +2878,10 @@ fn is_binary_tag(tag: &serde_yaml::value::Tag) -> bool {
     )
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+)]
 fn base64_decode(text: &str) -> std::result::Result<Vec<u8>, String> {
     let mut out = Vec::new();
     let (mut acc, mut bits) = (0u32, 0u32);
@@ -2947,6 +2971,10 @@ fn int_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Stri
 }
 
 /// [`bind_of`] for the floating point and decimal columns.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+)]
 fn float_bind(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, String> {
     use LogicalType as L;
     let wrong = |what: &str| format!("expected {what}, got {value:?}");

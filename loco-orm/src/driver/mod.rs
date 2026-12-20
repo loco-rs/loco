@@ -157,6 +157,10 @@ impl std::fmt::Debug for ConfigureHook {
 #[derive(Clone, Debug)]
 // Each backend reads only its own settings; a single-backend build leaves the others unread.
 #[cfg_attr(not(all(feature = "sqlite", feature = "postgres")), allow(dead_code))]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 pub struct PoolConfig {
     /// Rails `configure_connection`, run on every new connection.
     pub configure_connection: Option<ConfigureHook>,
@@ -201,6 +205,10 @@ pub struct PoolConfig {
     /// Rails `keepalive`.
     pub keepalive: Option<Duration>,
     /// Rails `reaping_frequency`: `None` unset, `Some(None)` no reaper.
+    #[allow(
+        clippy::option_option,
+        reason = "signature kept as is; the outer Option is 'not given' and the inner one the given value, which may be absent"
+    )]
     pub reaping: Option<Option<Duration>>,
     /// `max_connections: nil`.
     pub unlimited: bool,
@@ -802,6 +810,10 @@ impl Pool {
     }
 
     /// `(size, idle)`.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "deliberate `as` conversion; the range is bounded by the surrounding format or length checks, and a checked conversion would add a hot-path branch"
+    )]
     pub(crate) fn status(&self) -> (u32, usize) {
         match self {
             #[cfg(feature = "sqlite")]

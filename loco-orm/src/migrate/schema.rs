@@ -248,6 +248,10 @@ pub(super) fn fk_name(table: &str, columns: &[String]) -> String {
 
 /// A column's type and modifiers. Columns are `NOT NULL` unless `null()` is called.
 #[derive(Clone, Debug)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 pub struct ColumnBuilder {
     pub(crate) def: ColumnDef,
     index: bool,
@@ -806,6 +810,10 @@ impl IndexBuilder {
 /// A foreign key: `on_delete`, `on_update`, `deferrable`, `deferrable_immediate`,
 /// `validate`, `if_not_exists` / `if_exists`, `name`, `column` and `primary_key`.
 #[derive(Clone, Debug)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 pub struct ForeignKeyBuilder {
     def: ForeignKeyDef,
     named: bool,

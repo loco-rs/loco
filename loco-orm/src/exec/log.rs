@@ -334,7 +334,7 @@ impl StatementEvent<'_> {
                     .map_or_else(|| "nil".to_string(), |n| format!("{n:?}"));
                 let shown = match names.get(i).and_then(Option::as_deref) {
                     Some(column) if !matches!(value, Value::Null) && masks_bind(column) => {
-                        format!("{:?}", MASK)
+                        format!("{MASK:?}")
                     }
                     _ => show(value, self.dialect()),
                 };

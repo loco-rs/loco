@@ -333,6 +333,10 @@ trait PgElem: Sized {
 macro_rules! pg_type {
     ($t:ty, $kind:expr, $what:literal, |$text:ident| $fmt:expr, |$cur:ident| $parse:expr) => {
         impl PgElem for $t {
+            #[allow(
+                clippy::redundant_closure_for_method_calls,
+                reason = "`$parse` is caller-written; a method path cannot be named for every `$cur` type"
+            )]
             fn read(bytes: &[u8], index: usize) -> Result<Self> {
                 let mut $cur = Cur::new(bytes, index, $what);
                 let value: Self = $parse?;
@@ -732,6 +736,10 @@ impl From<Decimal> for PgNumeric {
 }
 
 /// The binary form of a `numeric`: `ndigits`, `weight`, `sign`, `dscale`, then base-10000 digits.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "deliberate `as` conversion; the value is a bit pattern or is known non-negative here"
+)]
 fn read_numeric(c: &mut Cur<'_>) -> Result<PgNumeric> {
     let ndigits = c.i16()?;
     let weight = i32::from(c.i16()?);
@@ -1041,6 +1049,10 @@ fn interval_array_text(array: &IntervalArray) -> String {
 
 /// A one-dimensional binary array whose elements may be `NULL`, each read by `elem` (which must
 /// consume the whole element).
+#[allow(
+    clippy::redundant_closure_for_method_calls,
+    reason = "the closure sits inside a macro-generated reader where the method path cannot be named"
+)]
 fn read_nullable_array<T>(
     cur: &mut Cur<'_>,
     elem: impl Fn(&mut Cur<'_>) -> Result<T>,
@@ -1124,6 +1136,10 @@ impl fmt::Display for Cidr {
     }
 }
 impl fmt::Display for MacAddr {
+    #[allow(
+        clippy::many_single_char_names,
+        reason = "short names follow the format or algorithm being implemented"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let [a, b, c, d, e, g] = self.0;
         write!(f, "{a:02x}:{b:02x}:{c:02x}:{d:02x}:{e:02x}:{g:02x}")
@@ -1923,6 +1939,10 @@ fn epoch() -> NaiveDate {
 }
 
 /// `YYYY-MM-DD`, with `BC` for years before 1 (chrono year 0 is 1 BC; PostgreSQL has no year 0).
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "signature kept as is; passing by value would change an item other code calls, outside a lint-only pass"
+)]
 fn date_text(d: &Date) -> String {
     let year = d.year();
     if year >= 1 {
@@ -1944,7 +1964,7 @@ fn naive_text(d: &NaiveDateTime) -> String {
         .split_once(" BC")
         .map_or((date.as_str(), false), |(a, _)| (a, true));
     clock_text(
-        if bc { 0 } else { 1 },
+        i32::from(!bc),
         format!("{day} {}", d.format("%H:%M:%S%.6f")),
     )
 }
@@ -2711,6 +2731,10 @@ pub fn returning_name(name: &'static str, logical: LogicalType) -> &'static str 
     if !matches!(logical, LogicalType::Pg(k) if k.is_multirange()) {
         return name;
     }
+    #[allow(
+        clippy::items_after_statements,
+        reason = "a local helper placed beside its single use; hoisting it would separate it from the code that explains it"
+    )]
     static NAMES: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
     let mut names = NAMES
         .get_or_init(Mutex::default)
@@ -2960,6 +2984,14 @@ impl From<[f64; 2]> for Point {
 
 impl Line {
     /// The line through two points, as PostgreSQL builds it (`[(0,0),(1,1)]` is `{1,-1,0}`).
+    #[allow(
+        clippy::float_cmp,
+        reason = "the vertical and horizontal cases compare the given coordinates exactly"
+    )]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "plain arithmetic keeps the last bit identical to the expected PostgreSQL text; a fused multiply-add would not"
+    )]
     pub fn through(p: Point, q: Point) -> std::result::Result<Self, ParseError> {
         if p == q {
             return Err(refused("line", &format!("[{p},{q}]")));
@@ -2990,6 +3022,10 @@ impl Line {
 impl std::str::FromStr for Line {
     type Err = ParseError;
     /// `{a,b,c}`, or two points (`[(0,0),(1,1)]`, `(0,0),(1,1)`, `0,0,1,1`).
+    #[allow(
+        clippy::many_single_char_names,
+        reason = "short names follow the format or algorithm being implemented"
+    )]
     fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
         let n = numbers("line", s)?;
         match (s.trim_start().starts_with('{'), n.as_slice()) {

@@ -185,11 +185,6 @@ impl PoolSettings {
         let preconnect = matches!(get("preconnect").flatten(), Some("true" | "1"));
         let pool_jitter = pool_jitter_of(&get)?;
         Ok(Self {
-            preconnect,
-            pool_jitter,
-            threads,
-            min_threads,
-            threads_disabled,
             max_connections,
             min_connections,
             max_age,
@@ -197,6 +192,11 @@ impl PoolSettings {
             checkout_timeout,
             reaping_frequency,
             idle_timeout,
+            threads,
+            min_threads,
+            threads_disabled,
+            preconnect,
+            pool_jitter,
         })
     }
 

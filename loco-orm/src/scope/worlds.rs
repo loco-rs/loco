@@ -8,6 +8,10 @@ use crate::prelude::*;
 /// A value of any type, for the variables a fragment starts from. Never called: the doctests that use it
 /// are `no_run`.
 #[must_use]
+#[allow(
+    clippy::unimplemented,
+    reason = "a documentation-only placeholder that is never called"
+)]
 pub fn any<T>() -> T {
     unimplemented!("a guide fragment's starting value")
 }

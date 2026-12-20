@@ -54,6 +54,10 @@ pub fn permanent_connection_checkout() -> PermanentCheckout {
 
 /// One slot of the pool (Rails: one connection of `pool.connections`).
 #[derive(Clone, Debug, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off switches read by name; a bitset or enum would only rename them"
+)]
 pub struct ConnectionInfo {
     /// The slot's number, stable while it lives.
     pub id: u64,
@@ -815,6 +819,10 @@ impl LeasedConnection {
     }
 }
 
+#[allow(
+    clippy::missing_fields_in_debug,
+    reason = "Debug shows the identifying fields only; the rest are handles or closures with no useful Debug"
+)]
 impl std::fmt::Debug for LeasedConnection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("LeasedConnection")

@@ -225,6 +225,10 @@ pub struct Serializable<'a, T, M: Model> {
     methods: Vec<(String, Node)>,
 }
 
+#[allow(
+    clippy::mismatching_type_param_order,
+    reason = "both parameters are the same model here, so the order cannot differ"
+)]
 impl<'a, M: Model + Serialize> Serializable<'a, M, M> {
     /// Wrap a model; every column, no relation.
     #[must_use]
@@ -350,6 +354,10 @@ pub fn to_json_list<T: Serialize, M: Model>(
     Ok(out)
 }
 
+#[allow(
+    clippy::mismatching_type_param_order,
+    reason = "both parameters are the same model here, so the order cannot differ"
+)]
 impl<M: Model + Serialize> Serializable<'_, M, M> {
     /// Add a computed key (Rails `methods: [:name]`): `compute` runs on the model now and its
     /// serialized result is written under `name`, after the columns and before the included

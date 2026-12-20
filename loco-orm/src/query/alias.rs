@@ -171,6 +171,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// As [`join_alias`](Self::join_alias), starting from a table already joined under an
     /// alias: the manager's manager is
     /// `.join_alias::<Manager, _, _>(Employee::manager).join_alias_from::<Manager, Boss, _, _>(Employee::manager)`.
+    #[allow(
+        clippy::type_repetition_in_bounds,
+        reason = "the `'static` bound is kept apart from the trait bound it qualifies, for readability"
+    )]
     pub fn join_alias_from<F, A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<A>, L>
     where
         F: TableAlias<Model = R::Source>,
@@ -234,6 +238,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `LEFT JOIN` along a relation, from an aliased table, under an alias.
+    #[allow(
+        clippy::type_repetition_in_bounds,
+        reason = "the `'static` bound is kept apart from the trait bound it qualifies, for readability"
+    )]
     pub fn left_join_alias_from<F, A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, L>
     where
         F: TableAlias<Model = R::Source>,
