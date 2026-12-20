@@ -397,6 +397,10 @@ async fn touch_saved_reports_the_stamp_and_the_lock_version() {
 
 // ---- like escape character -------------------------------------------------------------
 
+#[allow(
+    clippy::unused_async,
+    reason = "callers await it, like the other async test helpers"
+)]
 async fn sanitize_checks() {
     use loco_orm::sanitize_like;
     assert_eq!(sanitize_like("100%", '\\'), "100\\%");
@@ -443,6 +447,10 @@ async fn like_checks() {
 
 // ---- optimizer hints --------------------------------------------------------------------
 
+#[allow(
+    clippy::unused_async,
+    reason = "callers await it, like the other async test helpers"
+)]
 async fn hints_checks() {
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         let sql = Parent::query()

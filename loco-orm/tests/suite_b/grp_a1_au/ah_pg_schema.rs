@@ -19,6 +19,10 @@ async fn db() -> Option<Db> {
     Some(Db::connect(&url).await.unwrap())
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the test values are small and in range"
+)]
 async fn up(db: &Db, f: fn(&mut Schema)) -> Result<()> {
     // A fresh version per call (and per run) so the recorder never skips a step.
     static NEXT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
@@ -138,7 +142,7 @@ async fn tables_indexes_and_keys_across_schemas() {
         .await
         .unwrap());
     up(&db, |s| {
-        s.rename_index("ah_x1.parents", "ah_Upper_idx", "ah_lower_idx")
+        s.rename_index("ah_x1.parents", "ah_Upper_idx", "ah_lower_idx");
     })
     .await
     .unwrap();

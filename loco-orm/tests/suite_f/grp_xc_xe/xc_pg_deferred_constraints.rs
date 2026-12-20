@@ -12,6 +12,10 @@ use loco_orm::constraints::{set_constraints, ConstraintMode};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 #[model(table_name = "xc_dc_authors")]
 pub struct Author {
     pub id: Id<Author>,

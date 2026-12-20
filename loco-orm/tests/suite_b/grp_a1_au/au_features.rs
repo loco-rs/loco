@@ -1,4 +1,4 @@
-//! Unit AU (D209): `Graph::through`, the position of a has_one/has_many autosave in a model's
+//! Unit AU (D209): `Graph::through`, the position of a `has_one/has_many` autosave in a model's
 //! callback chain, and association callbacks. SQL snapshots for SQLite and Postgres; the
 //! behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §110 is `guide_example`.
@@ -63,11 +63,19 @@ fn note_before_remove(owner: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<(
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn note_after_remove(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
     trace("after_remove");
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn person_added(_: Owner<'_, Post>, member: Member<'_, Person>) -> Result<()> {
     trace(match member {
         Member::New(_) => "person add new",
@@ -76,26 +84,46 @@ fn person_added(_: Owner<'_, Post>, member: Member<'_, Person>) -> Result<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn person_removed(_: Owner<'_, Post>, _: Member<'_, Person>) -> Result<()> {
     trace("person remove");
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn tag_added(_: Owner<'_, Post>, _: Member<'_, Tag>) -> Result<()> {
     trace("tag add");
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn tag_removed(_: Owner<'_, Post>, _: Member<'_, Tag>) -> Result<()> {
     trace("tag remove");
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn audited_before_remove(_: Owner<'_, Post>, _: Member<'_, AuditedReader>) -> Result<()> {
     trace("before_remove");
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn audited_after_remove(_: Owner<'_, Post>, _: Member<'_, AuditedReader>) -> Result<()> {
     trace("after_remove");
     Ok(())
@@ -109,6 +137,10 @@ pub struct AuditedReader {
 }
 
 impl Callbacks for AuditedReader {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _: &E) -> Result<()> {
         if op == Op::Delete {
             trace("row deleted");
@@ -233,7 +265,7 @@ impl Callbacks for Eye {
                 trace("update: before iris");
                 Ok(())
             })
-            .autosave(Eye::iris)
+            .autosave(Self::iris)
             .after_create(|_| {
                 trace("create: after iris");
                 Ok(())

@@ -69,6 +69,10 @@ where
     })
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn same(snapshot: [String; 2], sqlite: &str, postgres: &str) {
     assert!(
         snapshot[0] == sqlite && snapshot[1] == postgres,

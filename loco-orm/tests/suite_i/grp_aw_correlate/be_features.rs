@@ -30,7 +30,7 @@ pub struct Gadget {
     pub name: String,
 }
 
-fn bolts() -> i32 {
+const fn bolts() -> i32 {
     7
 }
 
@@ -95,7 +95,7 @@ impl Callbacks for Stamp {
         if op == Op::Create {
             self.clone()
                 .change()
-                .set(Stamp::title, "before".to_owned())
+                .set(Self::title, "before".to_owned())
                 .update()
                 .on(tx)
                 .await?;
@@ -132,8 +132,8 @@ impl Callbacks for Probe {
         if self.title == "parent" {
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
                 Box::pin(
-                    Probe::new()
-                        .set(Probe::title, "child")
+                    Self::new()
+                        .set(Self::title, "child")
                         .create()
                         .on(tx)
                         .into_future(),
@@ -143,6 +143,10 @@ impl Callbacks for Probe {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_commit_in(&self, _op: Op, _db: &Db) -> Result<()> {
         probe_push(format!("after:{}", self.title));
         Ok(())

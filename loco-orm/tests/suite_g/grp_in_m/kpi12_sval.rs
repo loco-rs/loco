@@ -70,7 +70,7 @@ macro_rules! cell {
     };
 }
 
-fn when(secs: i64, micros: u32) -> Timestamp {
+const fn when(secs: i64, micros: u32) -> Timestamp {
     Timestamp::from_timestamp(secs, micros * 1000).unwrap()
 }
 
@@ -888,6 +888,14 @@ async fn s_str_like_meta() {
 
 // ---- str.quoting ------------------------------------------------------------------------------
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the test values are small and in range"
+)]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the test values are small and in range"
+)]
 async fn str_quoting(d: &str, db: &Db) -> Result<()> {
     let values: Vec<String> = [
         "'",
@@ -1374,6 +1382,14 @@ pub struct Jn {
     pub doc: Option<serde_json::Value>,
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the test values are small and in range"
+)]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the test values are small and in range"
+)]
 async fn json_null(d: &str, db: &Db) -> Result<()> {
     use serde_json::{json, Value};
     let cases: Vec<(&str, Option<Value>)> = vec![
@@ -1576,11 +1592,11 @@ const SQ_TM: &str = "CREATE TABLE kv_tm (id INTEGER PRIMARY KEY AUTOINCREMENT, a
 const PG_TM: &str = "CREATE TABLE kv_tm (id bigserial PRIMARY KEY, at timestamptz NOT NULL, \
                      day date NOT NULL, clock time NOT NULL)";
 
-fn ymd(y: i32, m: u32, dd: u32) -> Date {
+const fn ymd(y: i32, m: u32, dd: u32) -> Date {
     NaiveDate::from_ymd_opt(y, m, dd).unwrap()
 }
 
-fn noon() -> Time {
+const fn noon() -> Time {
     Time::from_hms_opt(12, 0, 0).unwrap()
 }
 
@@ -2488,6 +2504,10 @@ async fn s_null_all() {
     cell!("na", &[SQ_NL], &[PG_NL], null_all);
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "the test values are small and in range"
+)]
 async fn null_heavy(d: &str, db: &Db) -> Result<()> {
     for i in 0..100_i64 {
         Nl::new()
@@ -3221,7 +3241,7 @@ async fn array_edge(d: &str, db: &Db) -> Result<()> {
         "{d}"
     );
     assert_eq!(
-        Ar::filter(Ar::tags.contains(vec!["a,b".to_string(), "".to_string()]))
+        Ar::filter(Ar::tags.contains(vec!["a,b".to_string(), String::new()]))
             .count()
             .on(db)
             .await?,
@@ -3382,6 +3402,6 @@ async fn s_col_db_default() {
 }
 
 #[allow(dead_code)]
-fn _keep(_: Date, _: Time, _: Uuid) {
+const fn _keep(_: Date, _: Time, _: Uuid) {
     let _ = when(0, 0);
 }

@@ -177,14 +177,14 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    run(
+    Box::pin(run(
         &db,
         &[
             "CREATE TABLE xi_fe_owners (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
             "CREATE TABLE xi_fe_docs (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, title TEXT NOT NULL, published BOOLEAN NOT NULL)",
             "CREATE TABLE xi_fe_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, doc_id INTEGER NOT NULL, score INTEGER NOT NULL)",
         ],
-    )
+    ))
     .await
 }
 
@@ -195,7 +195,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    run(
+    Box::pin(run(
         &db,
         &[
             "DROP TABLE IF EXISTS xi_fe_reviews",
@@ -205,7 +205,7 @@ async fn postgres() -> Result<()> {
             "CREATE TABLE xi_fe_docs (id bigserial PRIMARY KEY, owner_id bigint, title text NOT NULL, published boolean NOT NULL)",
             "CREATE TABLE xi_fe_reviews (id bigserial PRIMARY KEY, doc_id bigint NOT NULL, score integer NOT NULL)",
         ],
-    )
+    ))
     .await?;
     for table in ["xi_fe_reviews", "xi_fe_docs", "xi_fe_owners"] {
         raw::execute(&format!("DROP TABLE {table}"))

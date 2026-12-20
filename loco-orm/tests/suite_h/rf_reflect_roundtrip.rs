@@ -168,7 +168,7 @@ async fn round_trip(
             for column in &mut table.columns {
                 if column.ty == loco_orm::reflect::DbColumnType::SmallInt {
                     column.ty = loco_orm::reflect::DbColumnType::Integer;
-                    column.sql_type = "INTEGER".to_owned();
+                    "INTEGER".clone_into(&mut column.sql_type);
                 }
             }
         }

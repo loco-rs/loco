@@ -13,6 +13,10 @@ use super::common;
     table_name = "fi_devices",
     filter_attributes = [AttrFilter::column(Car::secret_attribute), AttrFilter::column(Car::car_key)]
 )]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 pub struct Car {
     pub id: Id<Car>,
     pub secret_attribute: Option<String>,
@@ -24,6 +28,10 @@ pub struct Car {
     table_name = "fi_devices",
     filter_attributes = [AttrFilter::column(Computer::secret_attribute), AttrFilter::column(Computer::computer_key)]
 )]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 pub struct Computer {
     pub id: Id<Computer>,
     pub secret_attribute: Option<String>,
@@ -31,7 +39,7 @@ pub struct Computer {
     pub computer_key: Option<String>,
 }
 
-fn ddl(dialect: Dialect) -> &'static str {
+const fn ddl(dialect: Dialect) -> &'static str {
     match dialect {
         Dialect::Postgres => {
             "CREATE TABLE fi_devices (id bigserial PRIMARY KEY, secret_attribute text, car_key text, computer_key text)"

@@ -37,9 +37,11 @@ impl Change for Change1 {
 }
 
 fn migrations() -> Migrations {
-    Migrations::new()
-        .add(20260301000201, "make", Make)
-        .add(20260301000202, "change", Change1)
+    Migrations::new().add(20_260_301_000_201, "make", Make).add(
+        20_260_301_000_202,
+        "change",
+        Change1,
+    )
 }
 
 async fn columns(db: &Db, sqlite: bool) -> Vec<(String, String, String)> {

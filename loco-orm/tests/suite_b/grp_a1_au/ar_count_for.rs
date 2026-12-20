@@ -143,7 +143,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .all()
         .on(db)
         .await?;
-    let from_with: Vec<i64> = with.iter().map(|a| a.books_count()).collect();
+    let from_with: Vec<i64> = with.iter().map(LoadedAuthor::books_count).collect();
     assert_eq!(
         from_with,
         Author::count_for(Author::books, &authors).on(db).await?

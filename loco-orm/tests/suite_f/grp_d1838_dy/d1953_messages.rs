@@ -15,6 +15,10 @@ pub struct Post {
     pub views: i32,
 }
 
+#[allow(
+    clippy::literal_string_with_formatting_args,
+    reason = "the `%{..}` and `{port}` placeholders are literal templates, not format arguments"
+)]
 #[test]
 fn catalog_names_values_and_record_invalid() {
     let errors = Post::new()

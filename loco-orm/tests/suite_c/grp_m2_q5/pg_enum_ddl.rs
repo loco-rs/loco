@@ -95,7 +95,7 @@ async fn postgres() {
         .await
         .unwrap();
     up(&db, 3, |s| {
-        s.drop_enum_if_exists("unused", Vec::<String>::new())
+        s.drop_enum_if_exists("unused", Vec::<String>::new());
     })
     .await
     .unwrap();

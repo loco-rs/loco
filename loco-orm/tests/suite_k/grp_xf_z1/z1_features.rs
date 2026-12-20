@@ -75,6 +75,10 @@ where
     })
 }
 
+#[allow(
+    clippy::tuple_array_conversions,
+    reason = "the joined results are gathered into an array to iterate them"
+)]
 #[test]
 fn a_deprecated_relation_joins_like_any_other() {
     // `deprecated` changes what a use reports, never the statement.

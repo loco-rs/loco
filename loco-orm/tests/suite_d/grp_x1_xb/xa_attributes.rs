@@ -16,6 +16,10 @@ pub struct Cents;
 impl AttributeType for Cents {
     type Value = i64;
     type Db = i64;
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the test values are small and in range"
+    )]
     fn cast(input: AttributeInput) -> Result<Option<i64>> {
         Ok(match input {
             AttributeInput::Int(n) => Some(n),
@@ -31,6 +35,10 @@ impl AttributeType for Cents {
     }
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn squish(name: String) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ")
 }

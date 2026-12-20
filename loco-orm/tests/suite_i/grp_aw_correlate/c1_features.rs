@@ -349,7 +349,7 @@ async fn guide_example(db: &Db) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    Box::pin(every_check(&db, &SQLITE_DDL)).await
 }
 
 #[tokio::test]
@@ -359,7 +359,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
     for table in ["taggings", "tags", "books", "authors"] {
         raw::execute(&format!("DROP TABLE c1f_{table}"))
             .run()

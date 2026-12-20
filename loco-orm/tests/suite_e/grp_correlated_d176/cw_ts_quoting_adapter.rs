@@ -49,7 +49,7 @@ pub struct Stamp {
     pub tz: Option<Infinitable<Timestamp>>,
 }
 
-fn naive(y: i32, m: u32, d: u32) -> NaiveDateTime {
+const fn naive(y: i32, m: u32, d: u32) -> NaiveDateTime {
     NaiveDate::from_ymd_opt(y, m, d)
         .unwrap()
         .and_hms_opt(10, 20, 30)
@@ -400,7 +400,7 @@ async fn select_methods(db: &Db, assoc: bool) -> Result<()> {
 }
 
 /// Rails `test_select_methods_passing_a_association_relation`:
-/// `author.posts.where(title: "foo").select(:title)` through select_one/all/value/values.
+/// `author.posts.where(title: "foo").select(:title)` through `select_one/all/value/values`.
 #[tokio::test]
 async fn adapter_test_select_methods_passing_a_association_relation() -> Result<()> {
     on_both!("select_methods_association_relation", async |db: Db| {

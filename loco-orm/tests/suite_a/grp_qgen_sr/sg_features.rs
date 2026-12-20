@@ -44,7 +44,7 @@ pub struct SgPair {
 }
 
 token_for!(pub Login for SgUser = "login");
-token_for!(pub PasswordReset for SgUser = "password_reset", expires_in = Duration::from_secs(900),
+token_for!(pub PasswordReset for SgUser = "password_reset", expires_in = Duration::from_mins(15),
     data = |user| -> Option<String> { user.digest.clone() });
 token_for!(pub Slugged for SgSlug = "login");
 token_for!(pub PairLogin for SgPair = "login");

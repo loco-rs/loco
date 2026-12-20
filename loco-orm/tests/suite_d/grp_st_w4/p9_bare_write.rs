@@ -62,8 +62,8 @@ pub struct P9Bare {
 impl Callbacks for P9Bare {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         ran("before_create");
-        if let Some(title) = new.get(P9Bare::title) {
-            new.set(P9Bare::title, title.to_uppercase());
+        if let Some(title) = new.get(Self::title) {
+            new.set(Self::title, title.to_uppercase());
         }
         Ok(())
     }
@@ -115,6 +115,10 @@ pub struct P9OvBwi {
 }
 
 impl Callbacks for P9OvBwi {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn before_save_in<E: loco_orm::Primary>(
         _draft: &mut Draft<'_, Self>,
         _op: Op,
@@ -133,6 +137,10 @@ pub struct P9OvAw {
 }
 
 impl Callbacks for P9OvAw {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         ran("after_write");
         if fail() {
@@ -149,6 +157,10 @@ pub struct P9OvAwi {
 }
 
 impl Callbacks for P9OvAwi {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_write_in<E: loco_orm::Primary + loco_orm::Lockable>(
         &self,
         _op: Op,
@@ -166,6 +178,10 @@ pub struct P9OvBci {
 }
 
 impl Callbacks for P9OvBci {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn before_commit_in(&self, _op: Op, _tx: &loco_orm::Transaction<'_>) -> Result<()> {
         ran("before_commit_in");
         Ok(())
@@ -185,6 +201,10 @@ impl Callbacks for P9OvAci {
         }
         Ok(())
     }
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_commit_in(&self, _op: Op, _db: &Db) -> Result<()> {
         ran("after_commit_in");
         Ok(())
@@ -199,6 +219,10 @@ pub struct P9OvBdi {
 }
 
 impl Callbacks for P9OvBdi {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn before_destroy_in<E: loco_orm::Primary>(&self, _db: &E) -> Result<()> {
         ran("before_destroy_in");
         Ok(())

@@ -464,7 +464,7 @@ async fn error_clone_and_predicates(db: &Db) -> Result<()> {
     assert!(!copy.is_unique_violation() && copy.validation().is_none());
     add_tag(db, "dup", 1).await?;
     let taken = add_tag(db, "dup", 1).await.unwrap_err();
-    assert!(taken.clone().validation().is_some());
+    assert!(taken.validation().is_some());
     Ok(())
 }
 
@@ -659,7 +659,7 @@ fn sqlite() -> Result<()> {
 
 async fn sqlite_run() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await?;
+    Box::pin(every_check(&db, &SQLITE_DDL)).await?;
     // SQLite numbers from MAX(rowid): the reset does nothing and the insert still works.
     db.reset_key_sequence::<Tag>().await?;
     Ok(())
@@ -676,7 +676,7 @@ async fn postgres_run() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
     setup(&db, &POSTGRES_DDL).await?;
     reset_key_sequence_after_explicit_keys(&db).await?;
     // What the reset sends (the sequence is found by name, never guessed).

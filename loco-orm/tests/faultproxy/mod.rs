@@ -66,6 +66,10 @@ fn split(url: &str) -> (String, String) {
 
 impl Proxy {
     /// Start in front of `url`; `url()` is what the `Db` connects to.
+    #[allow(
+        clippy::literal_string_with_formatting_args,
+        reason = "the `%{..}` and `{port}` placeholders are literal templates, not format arguments"
+    )]
     pub async fn start(url: &str) -> (Self, String) {
         let (upstream, template) = split(url);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -126,6 +130,10 @@ impl Proxy {
     }
 
     /// Stop accepting and end every connection: the server is down.
+    #[allow(
+        clippy::significant_drop_in_scrutinee,
+        reason = "the guard is held for the whole match on purpose"
+    )]
     pub fn stop(&self) {
         if let Some(h) = self.listener.lock().unwrap().take() {
             h.abort();
@@ -165,9 +173,13 @@ async fn connection(client: TcpStream, server: TcpStream, ctl: Arc<Ctl>) {
     let up = pump(cr, sw, ctl.clone(), born, true);
     let down = pump(sr, cw, ctl.clone(), born, false);
     // Either direction ending ends the connection.
-    tokio::select! { _ = up => {}, _ = down => {} }
+    tokio::select! { () = up => {}, () = down => {} }
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "the arms stay separate so each case reads on its own"
+)]
 async fn pump(
     mut from: tokio::net::tcp::OwnedReadHalf,
     mut to: tokio::net::tcp::OwnedWriteHalf,

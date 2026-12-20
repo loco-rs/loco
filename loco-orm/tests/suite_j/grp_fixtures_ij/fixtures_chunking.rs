@@ -19,6 +19,10 @@ pub struct Tag {
     pub label: Option<String>,
 }
 
+#[allow(
+    clippy::format_collect,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 fn users_yaml(n: usize) -> String {
     (0..n)
         .map(|i| format!("u{i}:\n  name: User {i}\n"))
@@ -68,13 +72,13 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // Default: Rails' bulk insert, one statement for the table.
     let tx = db.begin().await?;
-    assert_eq!(inserts(db, plain.load().on(&tx)).await?, (10, 1));
+    assert_eq!(Box::pin(inserts(db, plain.load().on(&tx))).await?, (10, 1));
     drop(tx);
 
     // Row limit: 10 rows at 4 per statement -> 3 statements.
     let tx = db.begin().await?;
     assert_eq!(
-        inserts(db, plain.clone().chunk_rows(4).load().on(&tx)).await?,
+        Box::pin(inserts(db, plain.clone().chunk_rows(4).load().on(&tx))).await?,
         (10, 3)
     );
     assert_eq!(User::query().all().on(&tx).await?.len(), 10);
@@ -82,10 +86,14 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // Byte limit: a small cap splits further than a huge one.
     let tx = db.begin().await?;
-    let (_, small) = inserts(db, plain.clone().chunk_bytes(100).load().on(&tx)).await?;
+    let (_, small) = Box::pin(inserts(db, plain.clone().chunk_bytes(100).load().on(&tx))).await?;
     drop(tx);
     let tx = db.begin().await?;
-    let (_, big) = inserts(db, plain.clone().chunk_bytes(1_000_000).load().on(&tx)).await?;
+    let (_, big) = Box::pin(inserts(
+        db,
+        plain.clone().chunk_bytes(1_000_000).load().on(&tx),
+    ))
+    .await?;
     drop(tx);
     assert_eq!(big, 1);
     assert!(small > 1 && small < 10, "{small}");
@@ -97,7 +105,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .chunk_rows(100);
     let tx = db.begin().await?;
     // users: 1 statement; tags: [t1,t2] share, t3 (no label) is its own.
-    assert_eq!(inserts(db, mixed.load().on(&tx)).await?, (5, 3));
+    assert_eq!(Box::pin(inserts(db, mixed.load().on(&tx))).await?, (5, 3));
     assert_eq!(Tag::query().all().on(&tx).await?.len(), 3);
     Ok(())
 }
@@ -105,7 +113,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, Dialect::Sqlite).await
+    Box::pin(every_check(&db, Dialect::Sqlite)).await
 }
 
 #[tokio::test]
@@ -114,5 +122,5 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, Dialect::Postgres).await
+    Box::pin(every_check(&db, Dialect::Postgres)).await
 }

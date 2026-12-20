@@ -135,9 +135,9 @@ async fn interleave(
 async fn stream_interleaved_same_executor() {
     for (d, db) in dbs("same", 4).await {
         seed(&db, d).await;
-        interleave(&db, &db, d, true).await.unwrap();
+        Box::pin(interleave(&db, &db, d, true)).await.unwrap();
         // inside a transaction the inner operation uses the transaction
-        db.transaction(async |tx| -> Result<()> { interleave(tx, tx, d, true).await })
+        db.transaction(async |tx| -> Result<()> { Box::pin(interleave(tx, tx, d, true)).await })
             .await
             .unwrap();
     }
@@ -148,9 +148,11 @@ async fn stream_interleaved_pool() {
     for (d, db) in dbs("pool", 4).await {
         seed(&db, d).await;
         // the outer iteration is on a transaction, the inner operation on the pool
-        db.transaction(async |tx| -> Result<()> { interleave(tx, &db, d, d == "postgres").await })
-            .await
-            .unwrap();
+        db.transaction(async |tx| -> Result<()> {
+            Box::pin(interleave(tx, &db, d, d == "postgres")).await
+        })
+        .await
+        .unwrap();
     }
 }
 
@@ -159,10 +161,10 @@ async fn stream_interleaved_pool_size_1() {
     for (d, db) in dbs("one", 1).await {
         seed(&db, d).await;
         // iteration and inner operation on the pool: nothing is held between batches
-        interleave(&db, &db, d, true).await.unwrap();
+        Box::pin(interleave(&db, &db, d, true)).await.unwrap();
         // a transaction holds the only connection: the pool handle inside it joins the
         // transaction (Rails), so nothing waits on a second connection
-        db.transaction(async |tx| -> Result<()> { interleave(tx, &db, d, false).await })
+        db.transaction(async |tx| -> Result<()> { Box::pin(interleave(tx, &db, d, false)).await })
             .await
             .unwrap();
     }

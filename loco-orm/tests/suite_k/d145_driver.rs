@@ -361,6 +361,10 @@ const ALL_DDL: &str = "(id bigint PRIMARY KEY, b boolean, s2 smallint, i4 intege
     a_i8 bigint[], a_f8 double precision[], a_tx text[], a_u uuid[], nul text)";
 
 /// `rows` rows holding every logical type, in one plain multi-row INSERT.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "the test values are small and in range"
+)]
 fn all_types_insert(table: &str, rows: usize) -> loco_orm::raw::RawExecute {
     let width = ALL_COLUMNS.len();
     let cols = ALL_COLUMNS.join(", ");
@@ -546,7 +550,7 @@ async fn copy_declines_when_a_bind_does_not_match_its_column() {
             q = if kind == "json" {
                 q.bind(serde_json::json!({ "b": 1, "a": r }))
             } else {
-                q.bind(r as f64 + 0.123_456_789_012_345_67)
+                q.bind(f64::from(r) + 0.123_456_789_012_345_67)
             };
         }
         let n = q.run().on(&db).await;

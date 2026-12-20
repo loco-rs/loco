@@ -223,7 +223,7 @@ pub struct Inf {
     pub at: Option<Infinitable<NaiveDateTime>>,
 }
 
-fn naive(y: i32) -> NaiveDateTime {
+const fn naive(y: i32) -> NaiveDateTime {
     NaiveDate::from_ymd_opt(y, 6, 1)
         .unwrap()
         .and_hms_opt(1, 2, 3)

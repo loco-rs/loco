@@ -50,7 +50,7 @@ async fn range_and_uuid_defaults_dump_as_values() -> Result<()> {
     let default = |col: &str| {
         let l = line(col);
         l.split_once(".null()")
-            .map_or(l.clone(), |(_, rest)| rest.to_owned())
+            .map_or_else(|| l.clone(), |(_, rest)| rest.to_owned())
     };
     // test_schema_dump_with_uuid / pk_and_sequence: the database makes the key.
     assert_eq!(

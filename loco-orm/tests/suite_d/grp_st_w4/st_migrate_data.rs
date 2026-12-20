@@ -189,6 +189,10 @@ async fn up_only_and_non_transactional(db: Db) {
     assert_eq!(migrator.current_version().await.unwrap(), Some(1));
 }
 
+#[allow(
+    clippy::unused_async,
+    reason = "callers await it, like the other async test helpers"
+)]
 async fn plan_shows_the_step(db: Db) {
     let m = Migrations::new()
         .add(1, "base", Base)

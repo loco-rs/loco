@@ -46,7 +46,7 @@ pub struct Customer {
 }
 
 /// `composed_of :address, mapping: [..], allow_nil: true`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Address {
     pub street: String,
     pub city: String,
@@ -105,7 +105,7 @@ impl ComposedNil<Customer> for Address {
 }
 
 /// `composed_of :balance, class_name: "Money", mapping: %i(balance amount)`: nil is refused.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Money {
     pub amount: i32,
 }
@@ -132,7 +132,7 @@ impl ComposedWrite<Customer> for Money {
 }
 
 /// `composed_of :gps_location, allow_nil: true, converter: ..` (a blank string is nil).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Gps {
     pub gps_location: String,
 }
@@ -181,7 +181,7 @@ impl ConvertNil<Customer, &str> for Gps {
 }
 
 /// `composed_of :fullname, mapping: %w(name to_s), converter:` over a string or a hash.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fullname {
     pub first: String,
     pub last: String,
@@ -372,10 +372,7 @@ async fn guide_predicates_by_type() {
             (Some(-3), true),
         ];
         for (value, expected) in numbers {
-            let shape = match value {
-                Some(n) => Item::new().set(Item::qty, n),
-                None => Item::new(),
-            };
+            let shape = value.map_or_else(Item::new, |n| Item::new().set(Item::qty, n));
             let row = shape.create().on(&db).await.unwrap();
             let row = Item::find(row.id).on(&db).await.unwrap();
             assert_eq!(row.predicate(Item::qty), expected, "{value:?}");
@@ -592,5 +589,9 @@ async fn compose_in_update_all() {
 #[test]
 fn a_part_names_columns_of_its_own_model() {
     let part = Part::<Customer>::new(Customer::balance, 5);
+    #[allow(
+        clippy::redundant_clone,
+        reason = "the test asserts that a Part is Clone"
+    )]
     let _ = part.clone();
 }

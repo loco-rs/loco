@@ -22,6 +22,10 @@ const VALUES: [&str; 19] = [
     "0.3", "-7.6", "19.99", "-19.99", "2.675", "-2.675", "12.345",
 ];
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the test values are small and in range"
+)]
 async fn check(db: &Db) -> Result<()> {
     for v in VALUES {
         Amt::new()

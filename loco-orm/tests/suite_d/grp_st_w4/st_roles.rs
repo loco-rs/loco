@@ -27,13 +27,13 @@ struct Backend {
 
 impl Backend {
     fn url(&self, name: &str) -> String {
-        match &self.pg {
-            None => format!("sqlite://{}/{name}.sqlite3?mode=rwc", self.dir.display()),
-            Some(url) => {
+        self.pg.as_ref().map_or_else(
+            || format!("sqlite://{}/{name}.sqlite3?mode=rwc", self.dir.display()),
+            |url| {
                 let joiner = if url.contains('?') { '&' } else { '?' };
                 format!("{url}{joiner}options=-c%20search_path%3Dst_rt_{name}")
-            }
-        }
+            },
+        )
     }
 
     /// One database: a writing pool that answers `name` and a reading pool that answers

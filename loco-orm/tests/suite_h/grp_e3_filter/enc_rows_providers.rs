@@ -179,16 +179,19 @@ fn title(p: &Post) -> &str {
 
 async fn lets_override(db: &Db) {
     let (_, cipher) = post(db).await;
-    with_encryption_context(EncryptionContext::new().mode(Mode::Null), async {
-        let post = Post::all().on(db).await.unwrap().remove(0);
-        assert_eq!(title(&post), cipher);
-        post.change()
-            .set(Post::title, Some(Encrypted::new("Some new title")))
-            .update()
-            .on(db)
-            .await
-            .unwrap();
-    })
+    Box::pin(with_encryption_context(
+        EncryptionContext::new().mode(Mode::Null),
+        async {
+            let post = Post::all().on(db).await.unwrap().remove(0);
+            assert_eq!(title(&post), cipher);
+            post.change()
+                .set(Post::title, Some(Encrypted::new("Some new title")))
+                .update()
+                .on(db)
+                .await
+                .unwrap();
+        },
+    ))
     .await;
     // `title_before_type_cast`: the stored text is the new title, unencrypted.
     let disk = PostDisk::all().on(db).await.unwrap().remove(0);
@@ -236,7 +239,7 @@ fn encryption__contexts__test_with_encryption_context_can_be_nested_multiple_tim
 
 async fn without_wont(db: &Db) {
     let (_, cipher) = post(db).await;
-    without_encryption(async {
+    Box::pin(without_encryption(async {
         let post = Post::all().on(db).await.unwrap().remove(0);
         assert_eq!(title(&post), cipher);
         post.change()
@@ -245,7 +248,7 @@ async fn without_wont(db: &Db) {
             .on(db)
             .await
             .unwrap();
-    })
+    }))
     .await;
     // assert_not_encrypted_attribute: stored as is, not an encrypted message.
     let stored = PostDisk::all()
@@ -313,7 +316,7 @@ async fn protecting_queries(db: &Db) {
         .on(db)
         .await
         .unwrap();
-    protecting_encrypted_data(async {
+    Box::pin(protecting_encrypted_data(async {
         let found = Book::filter(Book::name.eq(Encrypted::<DetScheme>::new("Dune")))
             .all()
             .on(db)
@@ -321,7 +324,7 @@ async fn protecting_queries(db: &Db) {
             .unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].id, book.id);
-    })
+    }))
     .await;
 }
 #[tokio::test]
@@ -347,7 +350,7 @@ async fn encryption__contexts__test_can_t_encrypt_or_decrypt_in_protected_mode()
 
 async fn protected_invalid(db: &Db) {
     let (post, cipher) = post(db).await;
-    protecting_encrypted_data(async {
+    Box::pin(protecting_encrypted_data(async {
         let e = post
             .change()
             .set(Post::title, Some(Encrypted::new("Some new title")))
@@ -356,7 +359,7 @@ async fn protected_invalid(db: &Db) {
             .await
             .unwrap_err();
         assert!(matches!(e, Error::Validation(_)), "{e:?}");
-    })
+    }))
     .await;
     // Nothing was written.
     assert_eq!(

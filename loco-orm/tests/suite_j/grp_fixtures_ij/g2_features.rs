@@ -231,13 +231,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_cascade_page(db).await?;
     rollback_check(db).await?;
     twins_check(db).await?;
-    batches_check(db).await
+    Box::pin(batches_check(db)).await
 }
 
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    Box::pin(every_check(&db, &SQLITE_DDL)).await
 }
 
 #[tokio::test]
@@ -247,7 +247,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
     for statement in [
         "DROP TABLE g2_notes",
         "DROP TABLE g2_rooms",

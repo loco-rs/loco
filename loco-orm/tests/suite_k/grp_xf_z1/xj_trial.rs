@@ -148,6 +148,10 @@ async fn guide_morph_optional(db: &Db) -> Result<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the return type matches the signature its caller expects"
+)]
 fn anon(n: Option<String>) -> Option<String> {
     let t = n.unwrap_or_default().trim().to_owned();
     Some(if t.is_empty() { "anon".to_owned() } else { t })
@@ -306,7 +310,7 @@ async fn guide_strict_log(db: &Db) -> Result<()> {
     db.on_strict_loading_violation(move |e| {
         sink.lock()
             .unwrap()
-            .push((e.owner().to_owned(), e.association().to_owned()))
+            .push((e.owner().to_owned(), e.association().to_owned()));
     });
     let owners = Owner::query().strict_loading().all().on(db).await?;
     assert!(matches!(

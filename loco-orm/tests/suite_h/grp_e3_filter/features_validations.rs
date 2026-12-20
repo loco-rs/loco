@@ -14,6 +14,10 @@ use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the validator signature the macro calls is `fn(&T)`"
+)]
 fn accepted(terms: &bool) -> std::result::Result<(), String> {
     if *terms {
         Ok(())
@@ -54,10 +58,10 @@ impl Callbacks for Event {
         // A rule over two columns: add to the same errors the declared rules fill.
         chain.validate(|draft, errors| {
             if let (Some(starts), Some(ends)) =
-                (draft.get(Event::starts_at), draft.get(Event::ends_at))
+                (draft.get(Self::starts_at), draft.get(Self::ends_at))
                 && ends <= starts
             {
-                errors.add(Event::ends_at, "must be after starts_at");
+                errors.add(Self::ends_at, "must be after starts_at");
             }
         });
     }
@@ -101,7 +105,7 @@ struct Spec {
 }
 
 impl Spec {
-    fn ok() -> Self {
+    const fn ok() -> Self {
         Self {
             title: "Rust night",
             slug: "rust-night",

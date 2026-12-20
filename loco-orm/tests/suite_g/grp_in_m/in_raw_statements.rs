@@ -1,6 +1,6 @@
 //! Raw statement layer (D776): `raw::exec_query` (columns of an empty read, affected rows of a
 //! write, `RETURNING` rows) and `raw::insert` (the new id: `RETURNING`, the connection's own
-//! counter, a caller-chosen id). Rails: adapter_test `exec_query*`, database_statements_test,
+//! counter, a caller-chosen id). Rails: `adapter_test` `exec_query*`, `database_statements_test`,
 //! sqlite3/postgresql adapter `exec_insert*`.
 //!
 //! SQLite always runs; PostgreSQL runs when `ORM_PG_URL` is set.

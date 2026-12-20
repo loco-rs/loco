@@ -48,11 +48,11 @@ async fn db() -> Option<(Db, scratch::SerialGuard)> {
     Some((db, guard))
 }
 
-fn p(x: f64, y: f64) -> Point {
+const fn p(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }
 
-fn bx(x1: f64, y1: f64, x2: f64, y2: f64) -> Box2D {
+const fn bx(x1: f64, y1: f64, x2: f64, y2: f64) -> Box2D {
     Box2D {
         upper_right: p(x2, y2),
         lower_left: p(x1, y1),
@@ -194,6 +194,10 @@ async fn null_in_every_type() -> Result<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::format_push_string,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 #[tokio::test]
 async fn reflection_reports_each_type_and_array() -> Result<()> {
     // The process schema, not `pg_test_url`: this test creates an extension (see `pg_test_url`).

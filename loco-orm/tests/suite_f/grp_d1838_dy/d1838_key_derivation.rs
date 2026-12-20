@@ -8,6 +8,10 @@
 
 use loco_orm::crypto::{Digest, Key, KeyGenerator};
 
+#[allow(
+    clippy::format_collect,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

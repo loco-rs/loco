@@ -67,7 +67,7 @@ async fn setup(db: &Db) -> scratch::SerialGuard {
     guard
 }
 
-/// `test_#execute_is_retryable` (adapter_test.rb:901): the server kills the connection; a
+/// `test_#execute_is_retryable` (`adapter_test.rb:901)`: the server kills the connection; a
 /// read that is allowed to retry gets a fresh connection (a different backend).
 #[tokio::test]
 async fn read_after_a_killed_connection_lands_on_a_fresh_one() {
@@ -112,7 +112,7 @@ async fn read_after_a_killed_connection_lands_on_a_fresh_one() {
 }
 
 /// `test_querying_after_a_failed_non-retryable_query_restores_and_succeeds`
-/// (adapter_test.rb:726): after the server drops the connection a write fails typed (it is not
+/// (`adapter_test.rb:726)`: after the server drops the connection a write fails typed (it is not
 /// retried), and the next read reconnects and succeeds.
 #[tokio::test]
 async fn failed_write_is_typed_and_the_next_read_restores() {
@@ -151,7 +151,7 @@ async fn failed_write_is_typed_and_the_next_read_restores() {
     admin.close().await;
 }
 
-/// `test_does_not_reconnect_and_retry_queries_when_retries_are_disabled` (adapter_test.rb:874):
+/// `test_does_not_reconnect_and_retry_queries_when_retries_are_disabled` (`adapter_test.rb:874)`:
 /// without a `Retry` policy a retryable error in a block surfaces once; the block is not run
 /// again.
 #[tokio::test]
@@ -176,7 +176,7 @@ async fn block_without_a_retry_policy_runs_once() {
 }
 
 /// `test_can_reconnect_and_retry_queries_under_limit_when_retry_deadline_is_set`
-/// (adapter_test.rb:862): a retry policy runs the block again on a fresh connection when the
+/// (`adapter_test.rb:862)`: a retry policy runs the block again on a fresh connection when the
 /// first attempt lost its connection, and the second attempt lands.
 #[tokio::test]
 async fn block_with_a_retry_policy_runs_again_and_lands() {
@@ -205,7 +205,7 @@ async fn block_with_a_retry_policy_runs_again_and_lands() {
     admin.close().await;
 }
 
-/// `test_invalidates_transaction_on_rollback_error` (adapter_test.rb:1030): an error inside a
+/// `test_invalidates_transaction_on_rollback_error` (`adapter_test.rb:1030)`: an error inside a
 /// transaction poisons it; the next statement is `TransactionAborted`, and the block's error
 /// rolls the whole transaction back.
 #[tokio::test]
@@ -242,7 +242,7 @@ async fn an_error_in_a_transaction_invalidates_it() {
 }
 
 /// `test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline`
-/// (adapter_test.rb:886): a retryable failure that comes after the time budget has passed
+/// (`adapter_test.rb:886)`: a retryable failure that comes after the time budget has passed
 /// surfaces; the block is not run again. Under the budget (`:862`) it is.
 #[tokio::test]
 async fn retry_past_its_deadline_surfaces_the_error() {

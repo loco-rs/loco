@@ -122,6 +122,10 @@ async fn none_survives_invert_where_unscope_and_bulk_writes() -> Result<()> {
 }
 
 /// Every destructive write and read on a `none` query, through each combinator: nothing is sent.
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard is held for the whole body on purpose"
+)]
 #[tokio::test]
 async fn none_matrix_sends_nothing_through_every_combinator() -> Result<()> {
     let (db, seen) = setup().await?;

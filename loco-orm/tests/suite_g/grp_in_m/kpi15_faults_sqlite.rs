@@ -175,7 +175,7 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str, holders
                     match r {
                         Ok(()) => return,
                         Err(e) if e.is_retryable() => {
-                            tokio::time::sleep(Duration::from_millis(5)).await
+                            tokio::time::sleep(Duration::from_millis(5)).await;
                         }
                         Err(e) => panic!("{e:?}"),
                     }

@@ -45,13 +45,13 @@ pub struct Item {
 
 struct Rng(u64);
 impl Rng {
-    fn next(&mut self) -> u64 {
+    const fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         self.0
     }
-    fn below(&mut self, n: u64) -> u64 {
+    const fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
 }
@@ -103,6 +103,10 @@ fn fresh_coded(rng: &mut Rng, c: String) -> loco_orm::Build<Item> {
         .set(Item::hits, rng.below(9) as i64)
 }
 
+#[allow(
+    clippy::format_push_string,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 async fn digest(db: &Db) -> String {
     let rows = Item::query()
         .order(Item::code.asc())
@@ -182,7 +186,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
         let (tag, res): (String, String) = match kind {
             0 | 1 => {
                 // plain insert, mostly clean batches; may violate `code` uniqueness
-                let rows: Vec<_> = (0..1 + rng.below(4)).map(|_| fresh(&mut rng)).collect();
+                let rows: Vec<_> = (0..=rng.below(4)).map(|_| fresh(&mut rng)).collect();
                 let ignore = kind == 1 || n < 6;
                 let tag = format!("insert_many ignore={ignore} {} rows", rows.len());
                 let r = db
@@ -284,7 +288,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
             10 | 11 => {
                 let mut seen = std::collections::HashSet::new();
                 let mut rows = Vec::new();
-                for _ in 0..1 + rng.below(4) {
+                for _ in 0..=rng.below(4) {
                     let c = code(&mut rng);
                     if seen.insert(c.clone()) {
                         rows.push(fresh_coded(&mut rng, c));
@@ -376,7 +380,7 @@ fn base() -> u64 {
 #[tokio::test]
 async fn random_bulk_writes_agree() {
     let sqlite = Db::connect("sqlite::memory:").await.unwrap();
-    let lite = round(&sqlite, Dialect::Sqlite, ops(), base()).await;
+    let lite = Box::pin(round(&sqlite, Dialect::Sqlite, ops(), base())).await;
     eprintln!("qgen-c: sqlite ok, {} ops", lite.len());
     if std::env::var("QGEN_LOG").is_ok() {
         for l in &lite {
@@ -388,7 +392,7 @@ async fn random_bulk_writes_agree() {
         return;
     };
     let pg = Db::connect(&url).await.unwrap();
-    let pgr = round(&pg, Dialect::Postgres, ops(), base()).await;
+    let pgr = Box::pin(round(&pg, Dialect::Postgres, ops(), base())).await;
     for t in ["qgc_items", "qgc_owners"] {
         raw::execute(&format!("DROP TABLE {t}"))
             .run()

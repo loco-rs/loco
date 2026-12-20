@@ -1,4 +1,4 @@
-//! `eager_load` of a has_many under a limit: the joined rows are grouped by the parent's key cell,
+//! `eager_load` of a `has_many` under a limit: the joined rows are grouped by the parent's key cell,
 //! each parent is built once with exactly its own children, on SQLite and (with `ORM_PG_URL`)
 //! Postgres. Expected values come from the unjoined queries the same database answers.
 

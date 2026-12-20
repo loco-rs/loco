@@ -39,7 +39,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     ] {
         raw::execute(&format!(
             "INSERT INTO srt_groups (code, parent, label) VALUES ('{code}', {}, 'L-{code}')",
-            parent.map_or("NULL".to_owned(), |p| format!("'{p}'"))
+            parent.map_or_else(|| "NULL".to_owned(), |p| format!("'{p}'"))
         ))
         .run()
         .on(db)

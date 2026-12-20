@@ -12,6 +12,10 @@ use loco_orm::error::ErrorKind;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the validator signature the macro calls is `fn(&T)`"
+)]
 fn even(n: &i32) -> std::result::Result<(), String> {
     if n % 2 == 0 {
         Ok(())

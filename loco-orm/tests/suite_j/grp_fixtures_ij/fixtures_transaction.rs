@@ -1,4 +1,4 @@
-//! Fixture loads in one transaction, with after_commit hooks fired once after it commits (D656).
+//! Fixture loads in one transaction, with `after_commit` hooks fired once after it commits (D656).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::atomic::{AtomicUsize, Ordering};

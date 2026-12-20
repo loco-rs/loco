@@ -18,6 +18,10 @@ use std::sync::{Arc, Mutex};
 
 /// Rails `ClothingItem` (`query_constraints :clothing_type, :color`): keyed by `id`, addressed by
 /// the two columns.
+#[allow(
+    clippy::struct_field_names,
+    reason = "the column name is part of the table under test"
+)]
 #[model(table_name = "kq_clothing", query_constraints = (clothing_type, color))]
 pub struct Clothing {
     pub id: i64,
@@ -205,7 +209,7 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
     );
     assert_eq!(Clothing::find(shirt.id).on(db).await?.color, "blue");
 
-    let (_, delete) = sent(&log, blue.destroy().on(db)).await?;
+    let ((), delete) = sent(&log, blue.destroy().on(db)).await?;
     assert_eq!(
         delete,
         [format!(r#"DELETE FROM "kq_clothing" WHERE {}"#, both(1))]
@@ -267,7 +271,7 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
         Comment::find(comment.id).on(db).await?.body.as_deref(),
         Some("Still great")
     );
-    let (_, delete) = sent(&log, renamed.destroy().on(db)).await?;
+    let ((), delete) = sent(&log, renamed.destroy().on(db)).await?;
     assert!(
         delete[0].contains(r#""kq_comments"."blog_id" IS NULL"#),
         "{delete:?}"
@@ -382,7 +386,7 @@ pub struct Mark {
     pub owner: Owner,
 }
 
-/// A belongs_to over a composite key whose foreign key is nullable, for `.set(belongs_to, &record)`.
+/// A `belongs_to` over a composite key whose foreign key is nullable, for `.set(belongs_to, &record)`.
 #[model(table_name = "kq_posts2", primary_key = (blog_id, id))]
 pub struct Post2 {
     pub blog_id: i32,

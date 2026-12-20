@@ -1,5 +1,5 @@
 //! Rails `encryption/` rows for the record-level API: `encrypt` / `decrypt` / `ciphertext_for`,
-//! MessagePack binary columns, fixtures, `support_unencrypted_data` and uniqueness validation.
+//! `MessagePack` binary columns, fixtures, `support_unencrypted_data` and uniqueness validation.
 //! Each test is named by its manifest id; a database row runs on SQLite, then on Postgres when
 //! `ORM_PG_URL` is set. Ruby string encodings have no Rust counterpart (see the `.impossible.txt`).
 #![allow(
@@ -322,8 +322,8 @@ const BODY: &str = "<p>the Starfleet is here, we are safe now!</p>";
 async fn stored_post(db: &Db, id: i64) -> RawPost {
     RawPost::find(Id::new(id)).on(db).await.unwrap()
 }
-fn encrypted(s: &Option<String>) -> bool {
-    Encrypted::<Rand>::encrypted(s.as_deref().unwrap())
+fn encrypted(s: Option<&String>) -> bool {
+    Encrypted::<Rand>::encrypted(s.unwrap())
 }
 
 /// A post written as plaintext, the way `without_encryption { create! }` leaves it.
@@ -347,10 +347,10 @@ async fn encryption__encryptable_record_api__test_encrypt_encrypts_all_the_encry
         let post = plain_post(&db).await;
         let id = *post.id.get();
         let raw = stored_post(&db, id).await;
-        assert!(!encrypted(&raw.title) && !encrypted(&raw.body));
+        assert!(!encrypted((raw.title).as_ref()) && !encrypted((raw.body).as_ref()));
         post.encrypt().on(&db).await.unwrap();
         let raw = stored_post(&db, id).await;
-        assert!(encrypted(&raw.title) && encrypted(&raw.body));
+        assert!(encrypted((raw.title).as_ref()) && encrypted((raw.body).as_ref()));
         assert_eq!(
             Encrypted::<Rand>::decrypt_text(raw.title.as_deref().unwrap()).unwrap(),
             TITLE
@@ -391,7 +391,7 @@ async fn encryption__encryptable_record_api__test_decrypt_decrypts_encrypted_att
             .unwrap();
         let id = *post.id.get();
         let raw = stored_post(&db, id).await;
-        assert!(encrypted(&raw.title) && encrypted(&raw.body));
+        assert!(encrypted((raw.title).as_ref()) && encrypted((raw.body).as_ref()));
         post.decrypt().on(&db).await.unwrap();
         let raw = stored_post(&db, id).await;
         assert_eq!(raw.title.as_deref(), Some(TITLE));
@@ -438,7 +438,7 @@ async fn encryption__encryptable_record_api__test_encrypt_can_be_invoked_multipl
             post = post.encrypt().on(&db).await.unwrap();
         }
         let raw = stored_post(&db, id).await;
-        assert!(encrypted(&raw.title) && encrypted(&raw.body));
+        assert!(encrypted((raw.title).as_ref()) && encrypted((raw.body).as_ref()));
         let back = Post::find(Id::new(id)).on(&db).await.unwrap();
         assert_eq!(back.title.unwrap().0, "the Starfleet is here");
         assert_eq!(back.body.unwrap().0, BODY);
@@ -613,7 +613,7 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_change_the_encod
         .await;
         let id = *post.id.get();
         post.encrypt().on(&db).await.unwrap();
-        assert!(encrypted(&stored_post(&db, id).await.title));
+        assert!(encrypted((stored_post(&db, id).await.title).as_ref()));
         let back = Post::find(Id::new(id)).on(&db).await.unwrap();
         assert_eq!(back.title.unwrap().0, title);
     })
@@ -887,7 +887,7 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
         })
         .await;
         let id = *post.id.get();
-        assert!(!encrypted(&stored_post(&db, id).await.title));
+        assert!(!encrypted((stored_post(&db, id).await.title).as_ref()));
         // It will encrypt on saving.
         let post = Post::find(Id::new(id)).on(&db).await.unwrap();
         assert_eq!(post.title.as_ref().unwrap().0, TITLE);
@@ -897,7 +897,7 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
             .on(&db)
             .await
             .unwrap();
-        assert!(encrypted(&stored_post(&db, id).await.title));
+        assert!(encrypted((stored_post(&db, id).await.title).as_ref()));
         assert_eq!(
             Post::find(Id::new(id))
                 .on(&db)

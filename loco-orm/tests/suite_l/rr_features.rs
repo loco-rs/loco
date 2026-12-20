@@ -22,6 +22,10 @@ async fn connect(url: &str) -> Result<Db> {
 }
 
 /// `normalizes :name, with: -> name { name.presence&.titlecase }`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn titlecase(name: String) -> Option<String> {
     let name = name.trim();
     if name.is_empty() {
@@ -41,6 +45,10 @@ fn titlecase(name: String) -> Option<String> {
 }
 
 /// `normalizes :code, with: -> code { code.strip.upcase }`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn shout(code: String) -> String {
     code.trim().to_uppercase()
 }

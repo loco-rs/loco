@@ -34,6 +34,10 @@ pub struct TxBodyRow {
 }
 
 impl Callbacks for TxBodyRow {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait declares this method async"
+    )]
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         if FAIL.with(Cell::get) {
             return Err(Error::Configuration(BOOM.into()));

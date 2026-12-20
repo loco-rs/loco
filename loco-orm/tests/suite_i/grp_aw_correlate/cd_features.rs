@@ -76,6 +76,10 @@ where
     })
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 #[track_caller]
 fn same(got: [String; 2], expected: &str) {
     assert!(

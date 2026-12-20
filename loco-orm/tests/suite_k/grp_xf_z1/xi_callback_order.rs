@@ -39,8 +39,8 @@ impl Callbacks for Owner {
             })
             .before_save(|d| {
                 // `current`: the value after the write, set or stored.
-                let q = d.current(Owner::qty).unwrap_or(-1);
-                let set = d.get(Owner::qty);
+                let q = d.current(Self::qty).unwrap_or(-1);
+                let set = d.get(Self::qty);
                 log(&format!("owner.bs:current={q}:set={set:?}"));
                 Ok(())
             });

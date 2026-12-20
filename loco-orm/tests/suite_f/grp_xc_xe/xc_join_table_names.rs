@@ -34,7 +34,7 @@ async fn columns(db: &Db, table: &str) -> Vec<String> {
 #[tokio::test]
 async fn join_table_columns_are_singular_as_rails_has_them() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
-    Migrator::new(&db, Migrations::new().add(20260301000001, "join", Join))
+    Migrator::new(&db, Migrations::new().add(20_260_301_000_001, "join", Join))
         .up()
         .await
         .unwrap();

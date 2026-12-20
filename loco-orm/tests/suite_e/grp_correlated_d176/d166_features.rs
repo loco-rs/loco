@@ -199,7 +199,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // An empty list creates nothing.
     assert!(nest
         .related(Nest::birds)
-        .create_all([Bird::new().set(Bird::name, "x")].into_iter().take(0))
+        .create_all(std::iter::once(Bird::new().set(Bird::name, "x")).take(0))
         .on(db)
         .await?
         .is_empty());

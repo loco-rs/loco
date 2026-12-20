@@ -138,6 +138,10 @@ fn length<T>(rows: &[T]) -> i64 {
 
 /// G1-M3, DX-M3: `count()` is the number of rows `all()` returns, for windowed,
 /// distinct and grouped queries; `paginate` totals a distinct query.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the test values are small and in range"
+)]
 async fn count_matches_the_rows(db: &Db) -> Result<()> {
     let limited = Item::query().order(Item::id).limit(2);
     assert_eq!(

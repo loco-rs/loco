@@ -32,16 +32,16 @@ use loco_orm::Reflect as _;
 
 struct Rng(u64);
 impl Rng {
-    fn next(&mut self) -> u64 {
+    const fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         self.0
     }
-    fn below(&mut self, n: u64) -> u64 {
+    const fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
-    fn chance(&mut self, one_in: u64) -> bool {
+    const fn chance(&mut self, one_in: u64) -> bool {
         self.below(one_in) == 0
     }
 }
@@ -332,7 +332,7 @@ fn apply(m: &mut Model, step: &Step) {
                 .get_mut(t)
                 .unwrap()
                 .checks
-                .push((n.clone(), c.clone(), sql.clone()))
+                .push((n.clone(), c.clone(), sql.clone()));
         }
         Step::RemoveCheck(t, n, _) => m.tables.get_mut(t).unwrap().checks.retain(|k| &k.0 != n),
     }
@@ -373,7 +373,7 @@ fn new_col(rng: &mut Rng, m: &mut Model, rows: bool) -> Col {
     }
 }
 
-fn pick<'a, T>(rng: &mut Rng, v: &'a [T]) -> Option<&'a T> {
+const fn pick<'a, T>(rng: &mut Rng, v: &'a [T]) -> Option<&'a T> {
     if v.is_empty() {
         None
     } else {
@@ -561,7 +561,7 @@ fn gen_step(rng: &mut Rng, m: &mut Model) -> Option<Step> {
 
 // ---- seeding ----
 
-fn lit(c: &Col, v: &Option<String>) -> String {
+fn lit(c: &Col, v: Option<&String>) -> String {
     match v {
         None => "NULL".into(),
         Some(s) if c.int => s.clone(),
@@ -607,7 +607,7 @@ fn gen_insert(rng: &mut Rng, m: &Model) -> Option<(String, String, i64, Row)> {
             continue;
         }
         names_.push(c.name.clone());
-        vals.push(lit(c, &v));
+        vals.push(lit(c, v.as_ref()));
         row.insert(c.name.clone(), v);
     }
     let sql = format!(
@@ -765,6 +765,10 @@ fn mig(steps: &[Step]) -> Migrations {
     m
 }
 
+#[allow(
+    clippy::format_push_string,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 fn diff(a: &[String], b: &[String]) -> String {
     let only_a: Vec<&String> = a.iter().filter(|l| !b.contains(l)).collect();
     let only_b: Vec<&String> = b.iter().filter(|l| !a.contains(l)).collect();
@@ -787,10 +791,10 @@ fn base() -> u64 {
     let Ok(v) = std::env::var("QGEN_SEED") else {
         return 0x1234_5678_9ABC_DEF1;
     };
-    match v.strip_prefix("0x") {
-        Some(h) => u64::from_str_radix(h, 16).expect("QGEN_SEED"),
-        None => v.parse().expect("QGEN_SEED"),
-    }
+    v.strip_prefix("0x").map_or_else(
+        || v.parse().expect("QGEN_SEED"),
+        |h| u64::from_str_radix(h, 16).expect("QGEN_SEED"),
+    )
 }
 
 struct Side {

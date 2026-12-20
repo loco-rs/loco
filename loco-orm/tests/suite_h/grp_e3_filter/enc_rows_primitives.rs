@@ -1,6 +1,6 @@
 //! One test per Rails encryption primitive row, named exactly as the manifest id (D979):
-//! aes256_gcm, cipher, configurable, encryptors, key, key_generator, message, message
-//! serializers (JSON and MessagePack), properties and scheme. Rows Rust's types decide are
+//! `aes256_gcm`, cipher, configurable, encryptors, key, `key_generator`, message, message
+//! serializers (JSON and `MessagePack`), properties and scheme. Rows Rust's types decide are
 //! listed in `enc_rows_primitives.impossible.txt`. The primitives are pure Rust: no database.
 #![allow(
     clippy::panic,
@@ -19,7 +19,7 @@ fn k(p: &str) -> Key {
     Key::derive_from(p, "salt")
 }
 
-fn enc() -> ContentEncryptor<Zlib> {
+const fn enc() -> ContentEncryptor<Zlib> {
     ContentEncryptor::new(true)
 }
 
@@ -51,6 +51,10 @@ fn nested() -> Message {
     m
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its callers, which pass owned values"
+)]
 fn cfg_of(extra: serde_json::Value) -> EncryptionConfig {
     let mut v =
         serde_json::json!({"primary_key":"p","deterministic_key":"d","key_derivation_salt":"s"});

@@ -181,6 +181,10 @@ async fn guide_batches(db: &Db) -> Result<()> {
 
 /// `Relation#explain`: `EXPLAIN for: <sql> [binds]`, then the database's plan, as each adapter
 /// writes it (SQLite rows `id|parent|notused|detail`; PostgreSQL's pretty-printed `QUERY PLAN`).
+#[allow(
+    clippy::branches_sharing_code,
+    reason = "each branch ends with the same check so each case reads on its own"
+)]
 async fn guide_explain(db: &Db) -> Result<()> {
     let text = Author::filter(Author::name.eq("David"))
         .explain()
@@ -188,49 +192,46 @@ async fn guide_explain(db: &Db) -> Result<()> {
         .await?;
     let (header, plan) = text.split_once('\n').unwrap();
     let select = r#"SELECT "bx_authors"."id", "bx_authors"."name" FROM "bx_authors" WHERE "bx_authors"."name" = "#;
-    match db.dialect() {
-        Dialect::Sqlite => {
-            assert_eq!(
-                header,
-                format!(r#"EXPLAIN for: {select}? [["$1", "David"]]"#)
+    if db.dialect() == Dialect::Sqlite {
+        assert_eq!(
+            header,
+            format!(r#"EXPLAIN for: {select}? [["$1", "David"]]"#)
+        );
+        let lines: Vec<&str> = plan.lines().collect();
+        assert!(!lines.is_empty(), "{text}");
+        for line in &lines {
+            let parts: Vec<&str> = line.splitn(4, '|').collect();
+            assert_eq!(parts.len(), 4, "{line}");
+            assert!(
+                parts[..3].iter().all(|p| p.parse::<i64>().is_ok()),
+                "{line}"
             );
-            let lines: Vec<&str> = plan.lines().collect();
-            assert!(!lines.is_empty(), "{text}");
-            for line in &lines {
-                let parts: Vec<&str> = line.splitn(4, '|').collect();
-                assert_eq!(parts.len(), 4, "{line}");
-                assert!(
-                    parts[..3].iter().all(|p| p.parse::<i64>().is_ok()),
-                    "{line}"
-                );
-                assert!(parts[3].contains("bx_authors"), "{line}");
-            }
-            assert!(plan.ends_with('\n'));
+            assert!(parts[3].contains("bx_authors"), "{line}");
         }
-        _ => {
-            assert_eq!(header, format!(r#"EXPLAIN {select}$1 [["$1", "David"]]"#));
-            let lines: Vec<&str> = plan.lines().collect();
-            // header, rule, one or more plan lines, footer
-            assert!(lines.len() >= 4, "{text}");
-            let body = &lines[2..lines.len() - 1];
-            let widest = body
-                .iter()
-                .map(|l| l.len() - 1)
-                .max()
-                .unwrap()
-                .max("QUERY PLAN".len());
-            assert_eq!(lines[1], "-".repeat(widest + 2), "{text}");
-            let pad = (widest + 2 - "QUERY PLAN".len()) / 2;
-            assert_eq!(lines[0], format!("{}QUERY PLAN", " ".repeat(pad)), "{text}");
-            assert!(body.iter().all(|l| l.starts_with(' ')), "{text}");
-            let footer = if body.len() == 1 {
-                "(1 row)".to_owned()
-            } else {
-                format!("({} rows)", body.len())
-            };
-            assert_eq!(lines[lines.len() - 1], footer, "{text}");
-            assert!(plan.ends_with('\n'));
-        }
+        assert!(plan.ends_with('\n'));
+    } else {
+        assert_eq!(header, format!(r#"EXPLAIN {select}$1 [["$1", "David"]]"#));
+        let lines: Vec<&str> = plan.lines().collect();
+        // header, rule, one or more plan lines, footer
+        assert!(lines.len() >= 4, "{text}");
+        let body = &lines[2..lines.len() - 1];
+        let widest = body
+            .iter()
+            .map(|l| l.len() - 1)
+            .max()
+            .unwrap()
+            .max("QUERY PLAN".len());
+        assert_eq!(lines[1], "-".repeat(widest + 2), "{text}");
+        let pad = (widest + 2 - "QUERY PLAN".len()) / 2;
+        assert_eq!(lines[0], format!("{}QUERY PLAN", " ".repeat(pad)), "{text}");
+        assert!(body.iter().all(|l| l.starts_with(' ')), "{text}");
+        let footer = if body.len() == 1 {
+            "(1 row)".to_owned()
+        } else {
+            format!("({} rows)", body.len())
+        };
+        assert_eq!(lines[lines.len() - 1], footer, "{text}");
+        assert!(plan.ends_with('\n'));
     }
 
     // The text Rails' `exec_explain` writes for statements and plans it is given.
@@ -503,7 +504,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_batches(db).await?;
     cursor_sql(db).await?;
     guide_explain(db).await?;
-    composite_find_in_batches(db).await?;
+    Box::pin(composite_find_in_batches(db)).await?;
     custom_cursor(db).await?;
     tied_cursor(db).await?;
     from_with_join(db).await
@@ -545,7 +546,7 @@ async fn cursor_sql(db: &Db) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    Box::pin(every_check(&db, &SQLITE_DDL)).await
 }
 
 #[tokio::test]
@@ -555,7 +556,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
+    Box::pin(every_check(&db, &POSTGRES_DDL)).await?;
     for statement in [
         "DROP TABLE bx_books",
         "DROP TABLE bx_authors",

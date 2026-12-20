@@ -40,13 +40,13 @@ pub struct Kid {
 
 struct Rng(u64);
 impl Rng {
-    fn next(&mut self) -> u64 {
+    const fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         self.0
     }
-    fn below(&mut self, n: u64) -> u64 {
+    const fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
 }
@@ -58,9 +58,9 @@ enum K {
     BCmp(u8, i64),
     BNull(bool),
     Flag(bool),
-    And(Vec<K>),
-    Or(Vec<K>),
-    Not(Box<K>),
+    And(Vec<Self>),
+    Or(Vec<Self>),
+    Not(Box<Self>),
 }
 
 fn make(rng: &mut Rng, depth: u32) -> K {
@@ -114,7 +114,7 @@ fn cond(k: &K) -> Cond<Kid> {
     }
 }
 
-fn cmp(op: u8, l: i64, r: i64) -> bool {
+const fn cmp(op: u8, l: i64, r: i64) -> bool {
     match op {
         0 => l == r,
         1 => l != r,
@@ -212,7 +212,7 @@ async fn seed(db: &Db, dialect: Dialect) -> (Vec<(i64, i64)>, Vec<KidRow>) {
         let b = (rng.below(4) != 0).then(|| rng.below(10) as i64);
         let f = rng.below(2) == 0;
         kids.push((i, parent, a, b, f));
-        let bs = b.map_or("NULL".to_owned(), |v| v.to_string());
+        let bs = b.map_or_else(|| "NULL".to_owned(), |v| v.to_string());
         let fs = match dialect {
             Dialect::Sqlite => u8::from(f).to_string(),
             _ => f.to_string(),
@@ -247,6 +247,10 @@ async fn parent_ids(c: Cond<Parent>, db: &Db) -> Vec<i64> {
     )
 }
 
+#[allow(
+    clippy::format_push_string,
+    reason = "test-only string building; fmt::Write would add an import for no gain"
+)]
 async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(String, String)> {
     let (parents, kids) = seed(db, dialect).await;
     let mut rng = Rng(base ^ 0x5EED_0B0B);
