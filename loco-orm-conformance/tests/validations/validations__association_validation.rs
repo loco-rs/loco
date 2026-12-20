@@ -21,7 +21,10 @@ async fn validations__association_validation__test_validates_presence_of_belongs
         .unwrap();
     let interest = HumanInterest::new()
         .set(HumanInterest::topic, "Airplanes")
-        .set(HumanInterest::human_id, *human.id.get() as i32);
+        .set(
+            HumanInterest::human_id,
+            i32::try_from(*human.id.get()).unwrap(),
+        );
     check("L96", &interest.validate().is_ok());
 }
 
@@ -247,6 +250,6 @@ async fn validations__association_validation__test_validates_presence_of_belongs
         loco_orm_conformance::ar::dt::DtInterest::new()
             .set(loco_orm_conformance::ar::dt::DtInterest::topic, "Airplanes"),
     );
-    let valid = graph.validate().map(|()| true).unwrap_or(false);
+    let valid = graph.validate().is_ok_and(|()| true);
     check("L87", &valid);
 }

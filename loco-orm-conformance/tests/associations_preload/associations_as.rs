@@ -135,7 +135,7 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
         .await
         .unwrap();
     // `{ similar_posts: :comments, favorite_authors: { similar_posts: :comments } }`
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Preloader::on(vec![mary.clone()])
             .includes(XdAuthor::similar_posts.includes(XdPost::comments))
             .includes(
@@ -146,7 +146,7 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L1187", &sql.statements.len());
     // `assert_no_queries { mary.similar_posts ... }` reads loaded accessors: no value of ours (D178).
@@ -159,7 +159,7 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
         .await
         .unwrap()
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         Preloader::on(vec![mary])
             .includes(XdAuthorI::similar_posts.includes(XdPostI::comments))
             .includes(
@@ -170,7 +170,7 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L1207", &sql.statements.len());
 }

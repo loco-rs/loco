@@ -250,13 +250,17 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
 // ---- the models the harness lacked -----------------------------------------------------------------
 
 #[tokio::test]
+#[allow(
+    clippy::match_wildcard_for_single_variants,
+    reason = "the wildcard stands for every other dialect; test code"
+)]
 async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id(
 ) {
     // Rails ran this on 2026-12-02 (SQLite) and 2026-12-05 (Postgres) at 17:02:33 UTC;
     // `updated_on` is the day it stamped.
     let at = match Dialect::current() {
-        Dialect::Postgres => 1796490153,
-        _ => 1796230953,
+        Dialect::Postgres => 1_796_490_153,
+        _ => 1_796_230_953,
     };
     let now = loco_orm::Timestamp::from_timestamp(at, 0).unwrap_or_default();
     let cx = Cx::at(&["books", "citations", "posts"], now).await;
@@ -322,6 +326,10 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
 }
 
 #[tokio::test]
+#[allow(
+    clippy::match_wildcard_for_single_variants,
+    reason = "the wildcard stands for every other dialect; test code"
+)]
 async fn associations__eager_singularization__test_eager_no_extra_singularization_has_and_belongs_to_many(
 ) {
     // The tables are the test's own (Rails' `setup` creates them, `teardown` drops them).
@@ -487,7 +495,5 @@ async fn associations__eager__test_eager_with_multiple_associations_with_same_ta
 
 /// A fact the Rails assertion states by comparing two reads: the port stops when it does not hold.
 fn must(what: &str, holds: bool) {
-    if !holds {
-        panic!("{what}");
-    }
+    assert!(holds, "{what}");
 }

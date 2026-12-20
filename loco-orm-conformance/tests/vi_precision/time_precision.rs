@@ -23,7 +23,7 @@ async fn foos(first: Option<u32>, second: Option<u32>) -> Mig {
     m
 }
 
-fn at(nanos: u32) -> NaiveTime {
+const fn at(nanos: u32) -> NaiveTime {
     NaiveTime::from_hms_nano_opt(10, 20, 30, nanos).expect("a valid time")
 }
 

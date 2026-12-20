@@ -67,9 +67,7 @@ fn difference(after: Option<i64>, before: Option<i64>) -> Option<i64> {
 /// A check Rails makes only by what follows from it (the join rows after an unlink): it stops the
 /// port when it does not hold.
 fn must(what: &str, holds: bool) {
-    if !holds {
-        panic!("{what}");
-    }
+    assert!(holds, "{what}");
 }
 
 /// How many taggings point at `tag`.
@@ -1302,9 +1300,10 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
             &Ok::<_, loco_orm::Error>(eager.general_posts().to_vec()),
         ),
     );
-    if created.author_id != Some(david.id) {
-        panic!("the created categorization lost its author");
-    }
+    assert!(
+        created.author_id == Some(david.id),
+        "the created categorization lost its author"
+    );
 }
 
 /// `for_first_author` joins `posts`, which the through chain already reads: the scope's join is read
@@ -1337,18 +1336,15 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     for _ in 0..3 {
         users.push(JsUser::new().create().on(&tx).await.unwrap());
     }
-    let mut trees = Vec::new();
     for (user, token) in [(0, None), (1, None), (2, Some("wat".to_owned()))] {
-        trees.push(
-            JsFamilyTree::new()
-                .set(JsFamilyTree::member_id, Some(users[user].id))
-                .set(JsFamilyTree::family_id, Some(family.id))
-                .set(JsFamilyTree::token, token)
-                .create()
-                .on(&tx)
-                .await
-                .unwrap(),
-        );
+        let _tree = JsFamilyTree::new()
+            .set(JsFamilyTree::member_id, Some(users[user].id))
+            .set(JsFamilyTree::family_id, Some(family.id))
+            .set(JsFamilyTree::token, token)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
     }
     let first = users[0]
         .related(JsUser::family_members)

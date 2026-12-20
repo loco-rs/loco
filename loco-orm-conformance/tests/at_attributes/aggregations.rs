@@ -51,6 +51,10 @@ struct NilAddress {
 }
 
 impl Composed<Customer> for NilAddress {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the match mirrors the two Rails branches it ports"
+    )]
     fn matches(&self) -> Cond<Customer> {
         match self.street.clone() {
             Some(street) => Customer::address_street.eq(street),
@@ -177,7 +181,7 @@ async fn aggregations__test_find_multiple_value_object() {
     let different = Address {
         street: "Different Street".into(),
         city: david.address_city.clone().expect("city"),
-        country: david.address_country.clone().expect("country"),
+        country: david.address_country.expect("country"),
     };
     check("L17", &close_to(&address, &different));
 }
@@ -289,6 +293,10 @@ async fn aggregations__test_composed_of_aggregation_redefinition_reflections_sho
 // ---- assignment through the aggregate (`composed_of` writers; D256, composed-assign) --------
 
 impl ComposedWrite<Customer> for NilAddress {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the match mirrors the two Rails branches it ports"
+    )]
     fn decompose(&self) -> Vec<Part<Customer>> {
         vec![match self.street.clone() {
             Some(street) => Part::new(Customer::address_street, street),

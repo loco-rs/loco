@@ -44,6 +44,10 @@ impl Callbacks for XqPirate {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the Callbacks trait fixes the async signature; test code"
+    )]
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         if matches!(self.catchphrase.as_deref(), Some(OH_NOES)) {
             return Err(oh_noes());
@@ -75,6 +79,10 @@ impl Callbacks for XqShip {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the Callbacks trait fixes the async signature; test code"
+    )]
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         if matches!(self.name.as_deref(), Some(OH_NOES)) {
             return Err(oh_noes());
@@ -101,6 +109,10 @@ pub struct XqBird {
 }
 
 impl Callbacks for XqBird {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the Callbacks trait fixes the async signature; test code"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         if op == Op::Delete && self.name.as_deref() == Some("birds_1") {
             return Err(oh_noes());
@@ -113,7 +125,7 @@ impl Callbacks for XqBird {
 }
 
 /// `reflect_on_association(name).options[:autosave]`.
-fn autosave<R: Relation>(_relation: R) -> Option<bool> {
+const fn autosave<R: Relation>(_relation: R) -> Option<bool> {
     R::AUTOSAVE
 }
 

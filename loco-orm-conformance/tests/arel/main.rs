@@ -4,6 +4,13 @@
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/arel/<module>.rs`) when porting its first test.
 #![allow(
+    clippy::items_after_statements,
+    clippy::similar_names,
+    clippy::too_many_lines,
+    clippy::float_cmp,
+    reason = "test code"
+)]
+#![allow(
     non_snake_case,
     dead_code,
     unused_must_use,

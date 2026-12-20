@@ -2,6 +2,13 @@
 //! (the two rows of `attribute_methods/read_test.rb` are na). One module per Rails file; the
 //! rows triaged to a known gap are in `gaps`.
 #![allow(
+    clippy::items_after_statements,
+    clippy::similar_names,
+    clippy::too_many_lines,
+    clippy::float_cmp,
+    reason = "test code"
+)]
+#![allow(
     non_snake_case,
     dead_code,
     unused_must_use,

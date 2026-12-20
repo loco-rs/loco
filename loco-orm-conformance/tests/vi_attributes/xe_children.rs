@@ -159,9 +159,18 @@ pub struct ViOverloadedWibble {
 async fn attributes__test_caches_are_cleared() {
     let _cx = Cx::new(&[]).await;
     // `klass = Class.new(OverloadedType)`: the attribute caches (types, defaults, names) all count the same attributes.
-    check("L190", &(ViOverloaded::attribute_types().len() as i64));
-    check("L191", &(ViOverloaded::attribute_defaults().len() as i64));
-    check("L192", &(ViOverloaded::attribute_names().len() as i64));
+    check(
+        "L190",
+        &i64::try_from(ViOverloaded::attribute_types().len()).unwrap(),
+    );
+    check(
+        "L191",
+        &i64::try_from(ViOverloaded::attribute_defaults().len()).unwrap(),
+    );
+    check(
+        "L192",
+        &i64::try_from(ViOverloaded::attribute_names().len()).unwrap(),
+    );
     loco_orm_conformance::oracle::check_held(
         "L193",
         &["refute"],
@@ -170,15 +179,15 @@ async fn attributes__test_caches_are_cleared() {
     // `klass.attribute :wibble, Type::Value.new`: one more of each.
     check(
         "L197",
-        &(ViOverloadedWibble::attribute_types().len() as i64),
+        &i64::try_from(ViOverloadedWibble::attribute_types().len()).unwrap(),
     );
     check(
         "L198",
-        &(ViOverloadedWibble::attribute_defaults().len() as i64),
+        &i64::try_from(ViOverloadedWibble::attribute_defaults().len()).unwrap(),
     );
     check(
         "L199",
-        &(ViOverloadedWibble::attribute_names().len() as i64),
+        &i64::try_from(ViOverloadedWibble::attribute_names().len()).unwrap(),
     );
     loco_orm_conformance::oracle::check_held(
         "L200",

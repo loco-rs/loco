@@ -104,19 +104,23 @@ macro_rules! joins_equal_alias {
 }
 
 /// Unrecorded in the oracle (Rails records the statement, not rows): fail the port directly.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "call sites of the port pass the values by value; test code"
+)]
 fn same<T: PartialEq + std::fmt::Debug>(a: T, b: T) {
-    if a != b {
-        panic!("{a:?} != {b:?}");
-    }
+    assert!(a == b, "{a:?} != {b:?}");
 }
 
 fn is_true(v: bool) {
-    if !v {
-        panic!("expected true");
-    }
+    assert!(v, "expected true");
 }
 
 /// A loaded association as the relation the oracle records.
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the signature mirrors the shape the port's call sites expect; test code"
+)]
 fn loaded<T: Clone>(rows: &[T]) -> loco_orm::Result<Vec<T>> {
     Ok(rows.to_vec())
 }
@@ -1119,14 +1123,14 @@ async fn associations__nested_through_associations__test_has_many_through_polymo
         .on(&tx)
         .await
         .unwrap();
-    let (n, sql) = capture(async {
+    let (n, sql) = Box::pin(capture(async {
         SrNPost::query()
             .joins(SrNPost::authors_of_essays_named_bob)
             .count()
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check_sql_tail("L652", &sql);
     check("L652", &n);
@@ -1196,9 +1200,10 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
         let (rows, sql) = capture(scope.all().on(&tx)).await;
         check_relation_sql(key, &sql);
         // `assert_empty` for `Comment`, `assert_not_empty` for the two STI kinds.
-        if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
-            panic!("{key}: the STI join returned the wrong rows");
-        }
+        assert!(
+            rows.unwrap().is_empty() == (kind == StiAhCommentKind::Comment),
+            "{key}: the STI join returned the wrong rows"
+        );
     }
 }
 
@@ -1229,9 +1234,10 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
             .filter(AhSpecialComment::type_.eq(kind));
         let (rows, sql) = capture(scope.all().on(&tx)).await;
         check_relation_sql(key, &sql);
-        if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
-            panic!("{key}: the STI join returned the wrong rows");
-        }
+        assert!(
+            rows.unwrap().is_empty() == (kind == StiAhCommentKind::Comment),
+            "{key}: the STI join returned the wrong rows"
+        );
     }
 }
 

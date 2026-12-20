@@ -64,7 +64,7 @@ async fn reflection__test_has_many_through_reflection() {
     check("L359", &Class(through_class(&info(Subscriber::books))));
 }
 
-fn through_class(r: &RelationInfo) -> &'static str {
+const fn through_class(r: &RelationInfo) -> &'static str {
     if r.through {
         "ActiveRecord::Reflection::ThroughReflection"
     } else {
@@ -585,9 +585,7 @@ const JOIN_MODEL_FIXTURES: &[&str] = &["tags", "taggings", "posts"];
 /// A fact the Rails assertion only implies (an unlink that left a join row would fail the next
 /// read): the port stops when it does not hold.
 fn must(what: &str, holds: bool) {
-    if !holds {
-        panic!("{what}");
-    }
+    assert!(holds, "{what}");
 }
 
 /// `posts(:thinking)`.
@@ -924,7 +922,7 @@ async fn associations__extension__test_extension_with_dirty_target() {
     use loco_orm_conformance::ar::assoc::hb::CommentsCollectionExtension;
     let cx = Cx::new(EXTENSION_FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         let welcome = ExtPost::find(post_fx::WELCOME).on(&tx).await?;
         let mut comments = welcome.assoc(ExtPost::comments).collection();
         comments.build(Comment::new().set(Comment::body, "New comment"));
@@ -933,7 +931,7 @@ async fn associations__extension__test_extension_with_dirty_target() {
             .await?
             .is_some_and(|m| matches!(m, loco_orm::write::TargetMember::Built(_)));
         Ok::<_, loco_orm::Error>(hit)
-    })
+    }))
     .await;
     check("L43/0:assert", &found.unwrap());
     check_sql("L43", &sql);

@@ -1,6 +1,10 @@
 //! Models private to this binary: `ShipPart` as `forbidden_attributes_protection_test.rb` uses it
 //! (`accepts_nested_attributes_for :ship, :trinkets`).
 #![allow(missing_docs)]
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "the #[model] params struct derives PartialEq over all-Eq fields; test code"
+)]
 
 use loco_orm_conformance::prelude::*;
 

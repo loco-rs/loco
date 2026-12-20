@@ -1,6 +1,10 @@
 //! Rows of unit A5 (D164) that need something loco-orm does not build: the port stops on both
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "the #[model] params struct derives PartialEq over all-Eq fields; test code"
+)]
 use loco_orm::error::ErrorKind;
 use loco_orm::messages::Messages;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
@@ -143,9 +147,7 @@ async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
     // L987 `assert_empty order.order_agreements` records the relation's SQL text.
     let (rows, sql) = capture(order.related(CrOrder::order_agreements).all().on(&tx)).await;
     check_relation_sql("L987", &sql);
-    if !rows.unwrap().is_empty() {
-        panic!("the order already has agreements");
-    }
+    assert!(rows.unwrap().is_empty(), "the order already has agreements");
     // `order.order_agreement_ids = order_agreements; order.save; order.reload`
     order
         .assoc(CrOrder::order_agreements)

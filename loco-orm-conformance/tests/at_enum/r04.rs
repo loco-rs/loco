@@ -108,6 +108,10 @@ async fn enum__test_find_via_where_with_values_to_s() {
     check("L112", &first(EBook::cover.eq(Cover::Soft)).await);
 }
 
+#[allow(
+    clippy::unused_async,
+    reason = "the port keeps the async signature its call sites await; test code"
+)]
 async fn assigned(text: &str) -> Option<BStatus> {
     // `@book.status = text`: a blank string is nil, a name is its variant.
     if text.trim().is_empty() {
@@ -120,20 +124,29 @@ async fn assigned(text: &str) -> Option<BStatus> {
 #[tokio::test]
 async fn enum__test_assign_empty_string_value() {
     let _cx = Cx::new(FIXTURES).await;
-    check("L375", &assigned("").await.map(|s| s.name()));
+    check(
+        "L375",
+        &assigned("").await.map(super::models::BStatus::name),
+    );
 }
 
 #[tokio::test]
 async fn enum__test_assign_long_empty_string_value() {
     let _cx = Cx::new(FIXTURES).await;
-    check("L390", &assigned("   ").await.map(|s| s.name()));
+    check(
+        "L390",
+        &assigned("   ").await.map(super::models::BStatus::name),
+    );
 }
 
 #[tokio::test]
 async fn enum__test_assign_false_value_to_a_field_defined_as_not_boolean() {
     let _cx = Cx::new(FIXTURES).await;
     // `status = false`: `false` names no `status` variant (they are proposed, written, published).
-    check("L380", &assigned("false").await.map(|s| s.name()));
+    check(
+        "L380",
+        &assigned("false").await.map(super::models::BStatus::name),
+    );
 }
 
 #[tokio::test]
@@ -152,18 +165,21 @@ async fn enum__test_assign_false_value_to_a_field_defined_as_boolean() {
 async fn enum__test_attribute_before_type_cast() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = EBook::find(books::AWDR as i32).on(&tx).await.unwrap();
+    let book = EBook::find(i32::try_from(books::AWDR).unwrap())
+        .on(&tx)
+        .await
+        .unwrap();
     // A record from the database keeps the stored integer as its text.
     let stored = Casted::from_database(
         book.status.map(|s| s.as_int()).unwrap().to_string(),
         book.status,
     );
     check("L414", &stored.before_type_cast().parse::<i64>().unwrap());
-    check("L415", &book.status.map(|s| s.name()));
+    check("L415", &book.status.map(super::models::BStatus::name));
     // `@book.status = "published"`: the text assigned is what `_before_type_cast` holds.
     let typed = Casted::from_user("published", BStatus::from_name);
     check("L419", &typed.before_type_cast());
-    check("L420", &typed.value().map(|s| s.name()));
+    check("L420", &typed.value().map(super::models::BStatus::name));
 }
 
 #[tokio::test]

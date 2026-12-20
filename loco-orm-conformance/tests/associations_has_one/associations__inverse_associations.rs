@@ -21,6 +21,10 @@ use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::prelude::*;
 
 /// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "call sites of the port pass the value by value; test code"
+)]
 fn cpk_reflection(info: Option<RelationInfo>) -> serde_json::Value {
     let mut value = reflection(info);
     if let Some(name) = value["active_record"]
@@ -687,9 +691,10 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a
     use loco_orm_conformance::ar::assoc::ri::{Company, SpecialContract};
     let _cx = Cx::new(&[]).await;
     // L122 `assert contacts_reflection.scope`; L123 `assert_not company_reflection.scope`.
-    if !RelationInfo::describe(Company::special_contracts).scoped {
-        panic!("scope not recorded on the declaration");
-    }
+    assert!(
+        RelationInfo::describe(Company::special_contracts).scoped,
+        "scope not recorded on the declaration"
+    );
     check(
         "L123",
         &RelationInfo::describe(SpecialContract::company)
@@ -708,9 +713,10 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_
     use loco_orm_conformance::ar::assoc::ri::{Author, Post};
     let _cx = Cx::new(&[]).await;
     // L136 `assert post_reflection.scope`; L137 `assert_not author_reflection.scope`.
-    if !RelationInfo::describe(Author::recent_post).scoped {
-        panic!("scope not recorded on the declaration");
-    }
+    assert!(
+        RelationInfo::describe(Author::recent_post).scoped,
+        "scope not recorded on the declaration"
+    );
     check(
         "L137",
         &RelationInfo::describe(Post::author).scoped.then_some(1),
@@ -755,9 +761,10 @@ async fn associations__inverse_associations__test_has_many_with_scoped_belongs_t
             .scoped
             .then_some(1),
     );
-    if !RelationInfo::describe(Subscription::book).scoped {
-        panic!("scope not recorded on the declaration");
-    }
+    assert!(
+        RelationInfo::describe(Subscription::book).scoped,
+        "scope not recorded on the declaration"
+    );
     check("L159", &read(&sub).await.unwrap().map(|b| b.id));
 }
 
@@ -1057,7 +1064,10 @@ async fn associations__inverse_associations__test_building_has_many_parent_assoc
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let graph = Graph::create(Interest::new()).belongs_to(Interest::human, Human::new());
-    check("L919", &(graph.inverse_size(Interest::human) as i64));
+    check(
+        "L919",
+        &i64::try_from(graph.inverse_size(Interest::human)).unwrap(),
+    );
     let interest = graph.save().on(&tx).await.unwrap();
     let human = interest
         .related(Interest::human)
@@ -1133,7 +1143,8 @@ async fn check_order_of(book: &loco_orm_conformance::ar::assoc::xi::XiBook, tx: 
         .await
         .unwrap()
         .unwrap();
-    if order.status.as_deref() != Some("paid") {
-        panic!("the saved book's order is not the one built");
-    }
+    assert!(
+        order.status.as_deref() == Some("paid"),
+        "the saved book's order is not the one built"
+    );
 }

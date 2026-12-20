@@ -26,7 +26,7 @@ fn check_holds(key: &str, held: bool) {
     );
 }
 
-fn pg() -> loco_orm::Dialect {
+const fn pg() -> loco_orm::Dialect {
     loco_orm::Dialect::Postgres
 }
 
@@ -366,6 +366,10 @@ async fn arel__nodes__select_core__test_set_quantifier() {
 }
 
 /// The text a one-term `ORDER BY` holds, and whether it is written descending.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the match mirrors the two Rails branches it ports"
+)]
 fn order_term(q: &impl Renders) -> (String, bool) {
     let sql = Sql::of(q, pg());
     let text = sql.only();

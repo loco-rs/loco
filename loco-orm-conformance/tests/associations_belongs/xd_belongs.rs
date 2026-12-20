@@ -307,7 +307,7 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
 fn attribute_count<T: loco_orm_conformance::ser::Ser>(row: &T) -> i64 {
     row.ser()["attributes"]
         .as_object()
-        .map_or(0, |attributes| attributes.len() as i64)
+        .map_or(0, |attributes| i64::try_from(attributes.len()).unwrap())
 }
 
 #[tokio::test]

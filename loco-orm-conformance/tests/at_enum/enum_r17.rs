@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
 
 /// Rails `validate: true`: the value must be one of the declared ones, nil is not.
-fn declared(v: &Validator<ValidatedBook>) {
+fn declared(v: &Validator<'_, ValidatedBook>) {
     if v.get(ValidatedBook::status).is_none() {
         v.error(ValidatedBook::status, "is not included in the list");
     }

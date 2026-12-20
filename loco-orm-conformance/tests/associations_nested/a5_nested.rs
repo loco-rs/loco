@@ -5,6 +5,10 @@
 //! .nested(.., params)))`; a record changed in memory is `Graph::update(..)`.
 //! `assert_difference("@part.trinkets.count", n)` is the difference of the stored count.
 #![allow(non_snake_case)]
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "the #[model] params struct derives PartialEq over all-Eq fields; test code"
+)]
 use loco_orm::load::Relation;
 use loco_orm_conformance::ar::assoc::a5::*;
 use loco_orm_conformance::oracle::check_held;

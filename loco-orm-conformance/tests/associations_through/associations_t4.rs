@@ -208,12 +208,11 @@ async fn associations__has_many_through_associations__test_collection_singular_i
         .on(&tx)
         .await
         .unwrap();
-    if !after_clear.is_empty() {
-        panic!(
-            "`subscriber_ids = []` left {} subscribers",
-            after_clear.len()
-        );
-    }
+    assert!(
+        after_clear.is_empty(),
+        "`subscriber_ids = []` left {} subscribers",
+        after_clear.len()
+    );
     check("L1047", &(after_set == vec![second]));
 }
 
@@ -256,9 +255,10 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .on(&tx)
         .await
         .unwrap();
-    if after != before + 1 {
-        panic!("impatient_people went from {before} to {after}");
-    }
+    assert!(
+        after == before + 1,
+        "impatient_people went from {before} to {after}"
+    );
     check("L753", &after);
 }
 
@@ -281,9 +281,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .create(t4::Developer::new().set(t4::Developer::name, "0"))
         .on(&tx)
         .await;
-    if outcome.is_ok() {
-        panic!("a developer named `0` was saved");
-    }
+    assert!(outcome.is_err(), "a developer named `0` was saved");
     let after = firm
         .related(t4::Company::developers)
         .count()
@@ -318,9 +316,10 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .on(&tx)
         .await
         .unwrap();
-    if !matches!(raised, loco_orm::Error::Validation(_)) {
-        panic!("expected a validation error, got {raised:?}");
-    }
+    assert!(
+        matches!(raised, loco_orm::Error::Validation(_)),
+        "expected a validation error, got {raised:?}"
+    );
     check("L784", &(after as i64 - before as i64));
 }
 
@@ -785,9 +784,10 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
     check_relation_sql("L381", &sql);
     // The recorded value is the relation (its SQL, compared above); the stored person it must
     // include is the one the graph saved.
-    if !people.iter().any(|person| person.first_name == "Bob") {
-        panic!("the saved person is not in the relation");
-    }
+    assert!(
+        people.iter().any(|person| person.first_name == "Bob"),
+        "the saved person is not in the relation"
+    );
 }
 
 #[tokio::test]
@@ -810,9 +810,10 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
     let (people, sql) = capture(post.related(f1::Post::single_people).all().on(&tx)).await;
     let people = people.unwrap();
     check_relation_sql("L390", &sql);
-    if !people.iter().any(|person| person.first_name == "Bob") {
-        panic!("the saved person is not in the relation");
-    }
+    assert!(
+        people.iter().any(|person| person.first_name == "Bob"),
+        "the saved person is not in the relation"
+    );
 }
 
 #[tokio::test]

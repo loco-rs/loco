@@ -33,7 +33,7 @@ const FIXTURES: &[&str] = &[
 
 /// `assert_difference [a, b], n`: both differences are `n`. A pair that differs is not a
 /// difference at all (`i64::MIN`), so `check` fails.
-fn both(a: i64, b: i64) -> i64 {
+const fn both(a: i64, b: i64) -> i64 {
     if a == b {
         a
     } else {
@@ -41,7 +41,7 @@ fn both(a: i64, b: i64) -> i64 {
     }
 }
 
-fn topic_id(id: i64) -> Id<Topic> {
+const fn topic_id(id: i64) -> Id<Topic> {
     Id::new(id)
 }
 
@@ -1244,7 +1244,7 @@ async fn counter_cache__test_inactive_counter_cache() {
     );
     let car = car.reload().on(&tx).await.unwrap();
     let bulbs = || car.related(CdCar::bulbs);
-    let (out, sql) = capture(async {
+    let (out, sql) = Box::pin(capture(async {
         (
             bulbs().size().on(&tx).await,
             bulbs().count().on(&tx).await,
@@ -1252,7 +1252,7 @@ async fn counter_cache__test_inactive_counter_cache() {
             bulbs().exists().on(&tx).await,
             bulbs().has_none().on(&tx).await,
         )
-    })
+    }))
     .await;
     check("L485", &sql.statements.len());
     let (size, count, empty, any, none) = out;
@@ -1279,10 +1279,16 @@ async fn counter_cache__test_active_counter_cache() {
         .unwrap();
     let car = Car::find(saved.id).on(&tx).await.unwrap();
     check("L499", &car.custom_tires_count);
-    let (size, sql) = capture(async { car.assoc(Car::tires).size().on(&tx).await }).await;
+    let (size, sql) = Box::pin(capture(async {
+        car.assoc(Car::tires).size().on(&tx).await
+    }))
+    .await;
     check("L502", &sql.statements.len());
     check("L502/0:assert_equal", &size.unwrap());
-    let (count, sql) = capture(async { car.related(Car::tires).count().on(&tx).await }).await;
+    let (count, sql) = Box::pin(capture(async {
+        car.related(Car::tires).count().on(&tx).await
+    }))
+    .await;
     check("L509", &sql.statements.len());
     check("L509/0:assert_equal", &count.unwrap());
 }

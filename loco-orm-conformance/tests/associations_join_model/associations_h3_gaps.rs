@@ -49,12 +49,11 @@ async fn associations__has_many_through_associations__test_assign_array_to_new_r
         .on(&tx)
         .await
         .expect("joins");
-    if joins.len() != 1 || joins[0].author_id != Some(author.id) {
-        panic!(
-            "expected one join row for the author, found {} rows",
-            joins.len()
-        );
-    }
+    assert!(
+        !(joins.len() != 1 || joins[0].author_id != Some(author.id)),
+        "expected one join row for the author, found {} rows",
+        joins.len()
+    );
 }
 
 #[tokio::test]
@@ -990,9 +989,7 @@ async fn associations__test_some_already_loaded_associations() {
                 .is_some()
     })
     .await;
-    if !none {
-        panic!("a discount was not loaded");
-    }
+    assert!(none, "a discount was not loaded");
     check("L1061", &reads.statements.len());
 
     // `invoice.reload` and the lazy reads of `line_items` and their discount applications.
@@ -1030,9 +1027,7 @@ async fn associations__test_some_already_loaded_associations() {
                 .is_some()
     })
     .await;
-    if !none {
-        panic!("a discount was not loaded");
-    }
+    assert!(none, "a discount was not loaded");
     check("L1080", &reads.statements.len());
 }
 
@@ -1044,7 +1039,7 @@ async fn associations__test_preload_groups_queries_with_same_scope_at_second_lev
     let tx = cx.tx().await;
     // `Author.where(name: "David").includes(thinking_posts: :comments, welcome_posts: :comments).first`:
     // authors, the two filtered posts reads, and one comments read for both second levels.
-    let (author, sql) = capture(
+    let (author, sql) = Box::pin(capture(
         IjAuthor::query()
             .filter(IjAuthor::name.eq("David"))
             .includes(IjAuthor::thinking_posts.includes(IjPost::comments))
@@ -1052,7 +1047,7 @@ async fn associations__test_preload_groups_queries_with_same_scope_at_second_lev
             .order(IjAuthor::id)
             .first()
             .on(&tx),
-    )
+    ))
     .await;
     check("L1110", &sql.statements.len());
     let author = author.unwrap().unwrap();
@@ -1077,7 +1072,7 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
     let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
     let tx = cx.tx().await;
     // As above with `comments_with_extending` at the second include: the same statement.
-    let (author, sql) = capture(
+    let (author, sql) = Box::pin(capture(
         IjAuthor::query()
             .filter(IjAuthor::name.eq("David"))
             .includes(IjAuthor::thinking_posts.includes(IjPost::comments))
@@ -1085,7 +1080,7 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
             .order(IjAuthor::id)
             .first()
             .on(&tx),
-    )
+    ))
     .await;
     check("L1131", &sql.statements.len());
     let author = author.unwrap().unwrap();

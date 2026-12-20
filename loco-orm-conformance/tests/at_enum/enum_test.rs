@@ -10,7 +10,10 @@ const FIXTURES: &[&str] = &["books", "authors", "author_addresses"];
 
 /// `@book = books(:awdr)` (`enum_test.rb:12`).
 async fn awdr(tx: &impl Executor) -> EBook {
-    EBook::find(books::AWDR as i32).on(tx).await.unwrap()
+    EBook::find(i32::try_from(books::AWDR).unwrap())
+        .on(tx)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -712,7 +715,10 @@ async fn enum__test_null_values_from_database_should_be_casted_to_nil() {
 async fn enum__test_deserialize_nil_value_to_enum_which_defines_nil_value_to_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ddd = EBook::find(books::DDD as i32).on(&tx).await.unwrap();
+    let ddd = EBook::find(i32::try_from(books::DDD).unwrap())
+        .on(&tx)
+        .await
+        .unwrap();
     check("L360", &last_read_label(ddd.last_read));
 }
 
@@ -1050,7 +1056,10 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
 async fn enum__test_uses_default_status_when_no_status_is_provided_in_fixtures() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = EBook::find(books::TLG as i32).on(&tx).await.unwrap();
+    let book = EBook::find(i32::try_from(books::TLG).unwrap())
+        .on(&tx)
+        .await
+        .unwrap();
     check("L814", &(book.status == Some(BStatus::Proposed)));
     check("L815", &(book.language == Some(Language::English)));
 }

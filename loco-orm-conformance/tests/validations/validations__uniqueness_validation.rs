@@ -43,7 +43,7 @@ fn errors_of<T>(result: &Result<T>) -> serde_json::Value {
                 .or_insert_with(|| serde_json::json!([]))
                 .as_array_mut()
             {
-                list.push(serde_json::json!(message))
+                list.push(serde_json::json!(message));
             }
         }
     }
@@ -51,7 +51,7 @@ fn errors_of<T>(result: &Result<T>) -> serde_json::Value {
 }
 
 fn topic_id(topic: &Topic) -> i32 {
-    *topic.id.get() as i32
+    i32::try_from(*topic.id.get()).unwrap()
 }
 
 #[tokio::test]
@@ -483,7 +483,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_colum
         .validate_with()
         .on(&tx)
         .await;
-    check("L443", &!g.is_ok());
+    check("L443", &g.is_err());
 }
 
 #[tokio::test]
@@ -554,7 +554,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_on_existin
     let tx = cx.tx().await;
     // `validates_uniqueness_of :event` is the `parent_id` key, in the STI `type` scope.
     let event = UniqEvent::new().create().on(&tx).await.unwrap();
-    let key = *event.id.get() as i32;
+    let key = i32::try_from(*event.id.get()).unwrap();
     let sti = "TopicWithUniqEvent";
     let first = UniqEventTopic::new()
         .set(UniqEventTopic::parent_id, key)
@@ -664,13 +664,13 @@ async fn validations__uniqueness_validation__test_new_record() {
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         QlTopic::new()
             .set(QlTopic::title, "abc")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L667", &sql.statements.len());
 }
@@ -684,13 +684,13 @@ async fn validations__uniqueness_validation__test_changing_non_unique_attribute_
     let t = QlTopic::new().create().on(db).await.unwrap();
     check("L699", &t.title);
     // The unchanged `NULL` title is checked again: a unique index lets two `NULL`s through.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopic::author_name, "John")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L701", &sql.statements.len());
 }
@@ -738,23 +738,23 @@ async fn validations__uniqueness_validation__test_index_of_sublist_of_columns() 
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.clone()
             .change()
             .set(QlTopicScoped::content, "hello world")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L805", &sql.statements.len());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopicScoped::author_name, "Amy")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L810", &sql.statements.len());
 }
@@ -879,7 +879,7 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
     );
     // Rails runs the next check only when the database lowers non-ASCII text: SQLite does
     // not, Postgres does.
-    if let Dialect::Postgres = Dialect::current() {
+    if Dialect::current() == Dialect::Postgres {
         let shout = Some("я тоже УНИКАЛЬНЫЙ!");
         check(
             "L332",
@@ -1096,13 +1096,13 @@ async fn validations__uniqueness_validation__test_changing_non_unique_attribute(
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopic::author_name, "John")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L678", &sql.statements.len());
 }
@@ -1118,13 +1118,13 @@ async fn validations__uniqueness_validation__test_changing_unique_attribute() {
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopic::title, "abc v2")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L689", &sql.statements.len());
 }
@@ -1140,13 +1140,13 @@ async fn validations__uniqueness_validation__test_conditions() {
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopicConditions::title, "abc v2")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L712", &sql.statements.len());
 }
@@ -1162,13 +1162,13 @@ async fn validations__uniqueness_validation__test_case_sensitive() {
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopicCaseSensitive::title, "abc v2")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L723", &sql.statements.len());
 }
@@ -1188,13 +1188,13 @@ async fn validations__uniqueness_validation__test_partial_index() {
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopic::author_name, "John")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L736", &sql.statements.len());
 }
@@ -1210,13 +1210,13 @@ async fn validations__uniqueness_validation__test_non_unique_index() {
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopic::author_name, "John")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L747", &sql.statements.len());
 }
@@ -1237,23 +1237,23 @@ async fn validations__uniqueness_validation__test_scope() {
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.clone()
             .change()
             .set(QlTopicScoped::content, "hello world")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L758", &sql.statements.len());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopicScoped::author_name, "Amy")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L763", &sql.statements.len());
 }
@@ -1276,28 +1276,34 @@ async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
         .await
         .unwrap();
     let t = QlTopicWithEvent::new()
-        .set(QlTopicWithEvent::parent_id, *e1.id.get() as i32)
+        .set(
+            QlTopicWithEvent::parent_id,
+            i32::try_from(*e1.id.get()).unwrap(),
+        )
         .create()
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.clone()
             .change()
             .set(QlTopicWithEvent::content, "hello world")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L777", &sql.statements.len());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
-            .set(QlTopicWithEvent::parent_id, *e2.id.get() as i32)
+            .set(
+                QlTopicWithEvent::parent_id,
+                i32::try_from(*e2.id.get()).unwrap(),
+            )
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L782", &sql.statements.len());
 }
@@ -1318,13 +1324,13 @@ async fn validations__uniqueness_validation__test_index_of_columns_list_and_extr
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopic::content, "hello world")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L821", &sql.statements.len());
 }
@@ -1349,13 +1355,13 @@ async fn validations__uniqueness_validation__test_expression_index() {
         .on(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         t.change()
             .set(QlTopic::content, "hello world")
             .validate_with()
             .on(db)
             .await
-    })
+    }))
     .await;
     check("L834", &sql.statements.len());
 }

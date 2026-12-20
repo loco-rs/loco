@@ -170,9 +170,9 @@ async fn enum__test_query_state_by_predicate_with_suffix() {
 /// `Book.published!` is overwritable: a method of the application's own that stores the value through the generated
 /// setter and returns its own text.
 impl EBook {
-    async fn publish_with_work<X>(&self, db: &X) -> Result<(&'static str, EBook)>
+    async fn publish_with_work<X>(&self, db: &X) -> Result<(&'static str, Self)>
     where
-        X: Executor + loco_orm::__private::Suits<<EBook as Model>::Write>,
+        X: Executor + loco_orm::__private::Suits<<Self as Model>::Write>,
     {
         let saved = self.set_published().on(db).await?;
         Ok(("do publish work...", saved))

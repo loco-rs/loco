@@ -16,6 +16,10 @@ async fn batches__test_find_in_batches_should_not_use_records_after_yielding_the
     let walked = Post::query()
         .batch_size(1)
         .find_in_batches(async |batch| {
+            #[allow(
+                clippy::collection_is_never_read,
+                reason = "the port clears the batch it was handed; nothing reads it back"
+            )]
             let mut batch = batch;
             batch.clear();
             Ok(())

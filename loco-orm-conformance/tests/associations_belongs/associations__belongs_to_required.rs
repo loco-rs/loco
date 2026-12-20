@@ -45,7 +45,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         .unwrap();
     let ship_id = ship.id;
     // `assert_queries_count(4) { ship.update!(developer_id: jamis.id) }`
-    let (done, sql, control) = capture_counted(async {
+    let (done, sql, control) = Box::pin(capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let moved = ship
             .change()
@@ -55,12 +55,12 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
             .await?;
         block.commit().await?;
         Ok::<_, Error>(moved)
-    })
+    }))
     .await;
     done.unwrap();
     check(
         "L1819/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check_sql_tail("L1819", &sql);
     // `ship.update_column(:developer_id, nil); ship.reload`
@@ -72,7 +72,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         .await
         .unwrap();
     let ship = RqShip::find(ship_id).on(&tx).await.unwrap();
-    let (done, sql, control) = capture_counted(async {
+    let (done, sql, control) = Box::pin(capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship
             .change()
@@ -82,12 +82,12 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
             .await?;
         block.commit().await?;
         Ok::<_, Error>(ship)
-    })
+    }))
     .await;
     done.unwrap();
     check(
         "L1826/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check_sql_tail("L1826", &sql);
 }
@@ -107,7 +107,7 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
         .unwrap();
     let ship = RqShip::find(ship.id).on(&tx).await.unwrap();
     // `assert_queries_count(3) { ship.update!(name: "Leviathan") }`: UPDATE only.
-    let (done, sql, control) = capture_counted(async {
+    let (done, sql, control) = Box::pin(capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship
             .change()
@@ -117,12 +117,12 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
             .await?;
         block.commit().await?;
         Ok::<_, Error>(ship)
-    })
+    }))
     .await;
     done.unwrap();
     check(
         "L1836/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check_sql_tail("L1836", &sql);
 }
@@ -142,7 +142,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         .unwrap();
     let ship = RqShipAlways::find(ship.id).on(&tx).await.unwrap();
     // `assert_queries_count(4)`: the unchanged parent is looked up too.
-    let (done, sql, control) = capture_counted(async {
+    let (done, sql, control) = Box::pin(capture_counted(async {
         let block = tx.begin_savepoint().await?;
         let ship = ship
             .change()
@@ -152,12 +152,12 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
             .await?;
         block.commit().await?;
         Ok::<_, Error>(ship)
-    })
+    }))
     .await;
     done.unwrap();
     check(
         "L1881/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check_sql_tail("L1881", &sql);
 }

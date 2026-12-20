@@ -114,6 +114,10 @@ async fn associations__inverse_associations__test_with_has_many_inversing_should
 }
 
 /// `reflection(..)` with `SpecialPost` read as `Post`: Rails' `SpecialPost` inherits `Post`'s `author` reflection, here it is declared again.
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "call sites of the port pass the value by value; test code"
+)]
 fn sti_reflection(info: Option<loco_orm::RelationInfo>) -> serde_json::Value {
     let mut v = loco_orm_conformance::ar::assoc::i1::reflection(info);
     if v["active_record"] == "SpecialPost" {
@@ -158,7 +162,7 @@ async fn associations__inverse_associations__test_polymorphic_associations_dont_
 
 /// What each `any?` of the callback rows reads: rows came back, the callback ran once for each, and every
 /// time it saw the row's own owner.
-fn saw_owner(rows: usize, (calls, all_own): (usize, bool)) -> bool {
+const fn saw_owner(rows: usize, (calls, all_own): (usize, bool)) -> bool {
     rows > 0 && calls == rows && all_own
 }
 

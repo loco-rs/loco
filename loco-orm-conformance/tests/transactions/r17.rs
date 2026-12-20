@@ -217,7 +217,7 @@ async fn transactions__test_restore_composite_id_after_rollback() {
 async fn transactions__test_checking_in_connection_reenables_lazy_transactions() {
     let cx = Cx::new(FIXTURES).await;
     // A transaction that does nothing sends no statement of its own.
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         cx.db()
             .transaction(async |_| Ok::<_, Error>(()))
             .await

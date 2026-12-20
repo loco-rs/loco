@@ -55,10 +55,12 @@ const GENERAL_CATEGORY: i64 = 1;
 const DVD: i64 = 1;
 
 /// Unrecorded in the oracle (Rails records the statement, not rows): fail the port directly.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "call sites of the port pass the values by value; test code"
+)]
 fn same<T: PartialEq + std::fmt::Debug>(a: T, b: T) {
-    if a != b {
-        panic!("{a:?} != {b:?}");
-    }
+    assert!(a == b, "{a:?} != {b:?}");
 }
 
 /// `refute_predicate relation, :loaded?`: a relation is a query, building it sends nothing.
@@ -78,7 +80,7 @@ macro_rules! no_queries {
     }};
 }
 
-fn id<T: loco_orm::Model>(n: i64) -> Id<T> {
+const fn id<T: loco_orm::Model>(n: i64) -> Id<T> {
     Id::new(n)
 }
 
@@ -91,7 +93,7 @@ async fn associations__join_model__test_has_many() {
     // .. LIMIT` probe with the key bound: `contains` (Rails `include?`), compared as SQL.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         let david = Author::find(DAVID).on(&tx).await?;
         let general = Category::find(GENERAL_CATEGORY).on(&tx).await?;
         david
@@ -99,7 +101,7 @@ async fn associations__join_model__test_has_many() {
             .contains(general.id)
             .on(&tx)
             .await
-    })
+    }))
     .await;
     same(found.unwrap(), true);
     check_sql("L29", &sql);
@@ -625,7 +627,7 @@ async fn associations__join_model__test_include_has_many_through() {
         let n = post.related(Post::authors).count().on(&tx).await.unwrap();
         let len = no_queries!("L251", loaded.authors().len());
         check("L251", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -647,7 +649,7 @@ async fn associations__join_model__test_include_polymorphic_has_many_through() {
         let n = post.related(Post::tags).count().on(&tx).await.unwrap();
         let len = no_queries!("L276", loaded.tags().len());
         check("L276", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -669,7 +671,7 @@ async fn associations__join_model__test_include_polymorphic_has_many() {
         let n = post.related(Post::taggings).count().on(&tx).await.unwrap();
         let len = no_queries!("L285", loaded.taggings().len());
         check("L285", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -691,7 +693,7 @@ async fn associations__join_model__test_preload_polymorphic_has_many_through() {
         let n = post.related(Post::tags).count().on(&tx).await.unwrap();
         let len = no_queries!("L675", loaded.tags().len());
         check("L675", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -713,7 +715,7 @@ async fn associations__join_model__test_preload_polymorphic_has_many() {
         let n = post.related(Post::taggings).count().on(&tx).await.unwrap();
         let len = no_queries!("L702", loaded.taggings().len());
         check("L702", &len);
-        same(n as usize, len);
+        same(usize::try_from(n).unwrap(), len);
     }
 }
 
@@ -1307,7 +1309,7 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
     // Rails inserts into a keyless table with no RETURNING and reads nothing back: `insert`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         let v1 = Vertex::find(1).on(&tx).await.unwrap();
         let v5 = Vertex::find(5).on(&tx).await.unwrap();
         Edge::new()
@@ -1317,7 +1319,7 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
             .on(&tx)
             .await
             .unwrap();
-    })
+    }))
     .await;
     check_sql("L533", &sql);
 }
@@ -1455,9 +1457,12 @@ async fn associations__join_model__test_polymorphic_belongs_to() {
         .unwrap();
     no_queries!(
         "L667",
-        post.taggings()
-            .first()
-            .map(|t| t.taggable::<loco_orm::__private::Here, _>())
+        post.taggings().first().map(
+            loco_orm_conformance::ar::assoc::j1::LoadedPostTagging::taggable::<
+                loco_orm::__private::Here,
+                _,
+            >
+        )
     );
 }
 
@@ -1640,9 +1645,10 @@ mod sti {
         let (found, sql) = capture(mary.related(Author::categories).all().on(&tx)).await;
         check_relation_sql("L33", &sql);
         let found = found.unwrap();
-        if !found.iter().any(|c| c.id == Id::new(categories::STI_TEST)) {
-            panic!("`mary.categories` lacks the sti_test category: {found:?}");
-        }
+        assert!(
+            found.iter().any(|c| c.id == Id::new(categories::STI_TEST)),
+            "`mary.categories` lacks the sti_test category: {found:?}"
+        );
     }
 
     #[tokio::test]
@@ -1656,9 +1662,10 @@ mod sti {
         let (authors_of, sql) = capture(sti_test.related(Category::authors).all().on(&tx)).await;
         check_relation_sql("L37", &sql);
         let authors_of = authors_of.unwrap();
-        if !authors_of.iter().any(|a| a.id == Id::new(authors::MARY)) {
-            panic!("`sti_test.authors` lacks mary: {authors_of:?}");
-        }
+        assert!(
+            authors_of.iter().any(|a| a.id == Id::new(authors::MARY)),
+            "`sti_test.authors` lacks mary: {authors_of:?}"
+        );
     }
 
     /// `abstract_class` (`SubAbstractStiPost`) has no counterpart.

@@ -28,7 +28,7 @@ impl loco_orm_conformance::ser::Ser for ClassOf {
     }
 }
 
-fn class_of<M: loco_orm::Model>(_record: &M) -> ClassOf {
+const fn class_of<M: loco_orm::Model>(_record: &M) -> ClassOf {
     ClassOf(M::NAME)
 }
 

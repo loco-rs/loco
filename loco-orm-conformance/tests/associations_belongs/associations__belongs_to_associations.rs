@@ -86,10 +86,10 @@ async fn associations__belongs_to_associations__test_belongs_to_does_not_use_ord
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Client.find(3).firm`; the STI `type` predicate Rails adds is not compared.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let c = Client::query().find(3).on(&tx).await?;
         c.related(Client::firm).limit(1).all().on(&tx).await
-    })
+    }))
     .await;
     let no_order = sql
         .statements
@@ -1097,13 +1097,13 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_sa
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         topic
             .assoc(Topic::replies)
             .create(Reply::new().set(Reply::title, "re: monday night"))
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L762", &(sql.statements.len() + WRAP));
     check("L766", &replies_count(topic.id, &tx).await);
@@ -1143,14 +1143,14 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
     cx.travel(chrono::Duration::seconds(1));
 
     // `reply.parent_title = "debate"; reply.save!`: the row, then each parent once.
-    let (reply, sql) = capture(async {
+    let (reply, sql) = Box::pin(capture(async {
         reply
             .change()
             .set(BReply::parent_title, "debate")
             .update()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     let reply = reply.unwrap();
     check("L799", &(sql.statements.len() + WRAP));
@@ -1180,13 +1180,13 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
     cx.travel(chrono::Duration::seconds(1));
 
     // `reply.topic_with_primary_key = debate2; reply.save!`: the same through the relation.
-    let (moved, sql) = capture(async {
+    let (moved, sql) = Box::pin(capture(async {
         reply
             .assoc(BReply::topic_with_primary_key)
             .set(&debate2)
             .on(&tx)
             .await
-    })
+    }))
     .await;
     moved.unwrap();
     check("L810", &(sql.statements.len() + WRAP));
@@ -1587,7 +1587,7 @@ mod tracking {
         let change = (*untouched)
             .clone()
             .change()
-            .set(Node::parent_id, GRANDPARENT as i32);
+            .set(Node::parent_id, i32::try_from(GRANDPARENT).unwrap());
         check("L1698", &change.will_save_change_to(Node::parent_id));
         check(
             "L1699",
@@ -1659,7 +1659,9 @@ mod tracking {
             .on(&tx)
             .await
             .unwrap();
-        let change = node.change().set(Node::parent_id, *parent.id.get() as i32);
+        let change = node
+            .change()
+            .set(Node::parent_id, i32::try_from(*parent.id.get()).unwrap());
         check("L1743", &change.will_save_change_to(Node::parent_id));
         check(
             "L1744",
@@ -2161,7 +2163,9 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
             .on(&tx)
     };
     let sponsor = load().await.unwrap().unwrap();
-    let held = sponsor.sponsorable().map(|r| r.ser());
+    let held = sponsor
+        .sponsorable()
+        .map(loco_orm_conformance::ser::Ser::ser);
     check("L1351", &held.is_some());
     check("L1352", &sponsor.sponsorable());
     AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
@@ -2177,7 +2181,10 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     let sponsor_after = load().await.unwrap().unwrap();
     check(
         "L1356",
-        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+        &(sponsor_after
+            .sponsorable()
+            .map(loco_orm_conformance::ser::Ser::ser)
+            != held),
     );
     check("L1357", &sponsor_after.sponsorable());
 }
@@ -2198,7 +2205,9 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
             .on(&tx)
     };
     let sponsor = load().await.unwrap().unwrap();
-    let held = sponsor.sponsorable().map(|r| r.ser());
+    let held = sponsor
+        .sponsorable()
+        .map(loco_orm_conformance::ser::Ser::ser);
     check("L1366", &held.is_some());
     check("L1367", &sponsor.sponsorable());
     AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
@@ -2214,7 +2223,10 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     let sponsor_after = load().await.unwrap().unwrap();
     check(
         "L1371",
-        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+        &(sponsor_after
+            .sponsorable()
+            .map(loco_orm_conformance::ser::Ser::ser)
+            != held),
     );
     check("L1372", &sponsor_after.sponsorable());
 }

@@ -27,13 +27,13 @@ async fn validations__presence_validation__test_validates_presence_with_on_conte
     let tx = cx.tx().await;
     // `Interest.validates_presence_of(:topic, on: :required_name)`: `save!` passes, and
     // `valid?(:required_name)` does not.
-    let (valid, _sql) = capture(async {
+    let (valid, _sql) = Box::pin(capture(async {
         ContextInterest::new().insert().on(&tx).await.unwrap();
         ContextInterest::new()
             .context(ContextInterestContext::RequiredName)
             .validate()
             .is_ok()
-    })
+    }))
     .await;
     check("L102", &valid);
 }

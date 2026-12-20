@@ -7,10 +7,18 @@ use loco_orm_conformance::ar::dt::DtShComment;
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "call sites of the port pass the value by value; test code"
+)]
 fn not_deprecated(line: &str, info: RelationInfo) {
     check(line, &!info.deprecated);
 }
 
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "call sites of the port pass the value by value; test code"
+)]
 fn deprecated(line: &str, info: RelationInfo) {
     check(line, &info.deprecated);
 }
@@ -400,7 +408,7 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
 use loco_orm_conformance::ar::assoc::hy::refl::{Firm, Pirate};
 
 /// `reflection.validate?` of a described relation.
-fn validates(info: &RelationInfo) -> bool {
+const fn validates(info: &RelationInfo) -> bool {
     info.validates
 }
 
@@ -491,7 +499,7 @@ async fn reflection__test_reflect_on_all_autosave_associations() {
     let received: Vec<RelationInfo> = all
         .iter()
         .filter(|r| r.autosave == Some(true))
-        .cloned()
+        .copied()
         .collect();
     // `assert_not_empty received`, `assert_not_equal reflect_on_all_associations.length,
     // received.length` (the recorded value is the autosave count), `assert_equal expected, received`.

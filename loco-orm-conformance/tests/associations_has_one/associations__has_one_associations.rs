@@ -43,10 +43,10 @@ async fn associations__has_one_associations__test_has_one() {
 async fn associations__has_one_associations__test_has_one_does_not_use_order_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let firm = Company::find(1).on(&tx).await?;
         firm.related(Company::account).limit(1).all().on(&tx).await
-    })
+    }))
     .await;
     let no_order = sql
         .statements
@@ -1114,7 +1114,7 @@ async fn associations__has_one_associations__test_replacement_failure_due_to_exi
     check("L637", &after);
 }
 
-/// A new ship without a name replaces black_pearl: `RecordNotSaved`, and black_pearl is still the pirate's (`:644`-`:653`).
+/// A new ship without a name replaces `black_pearl`: `RecordNotSaved`, and `black_pearl` is still the pirate's (`:644`-`:653`).
 #[tokio::test]
 async fn associations__has_one_associations__test_replacement_failure_due_to_new_record_should_raise_error(
 ) {
@@ -1151,6 +1151,10 @@ async fn associations__has_one_associations__test_replacement_failure_due_to_new
 
 /// `firm.account` of a firm with none: one statement the first time, none once the nil is loaded, and none for `includes(:account)` (`:62`-`:66`).
 #[tokio::test]
+#[allow(
+    clippy::needless_for_each,
+    reason = "the closure mirrors the Rails each block; test code"
+)]
 async fn associations__has_one_associations__test_has_one_cache_nils() {
     use loco_orm_conformance::fixtures::companies::ANOTHER_FIRM;
     let cx = Cx::new(FIXTURES).await;
@@ -1179,10 +1183,10 @@ async fn associations__has_one_associations__test_has_one_cache_nils() {
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let ((), sql) = capture(async {
         firms.iter().for_each(|f| {
             let _ = f.account();
-        })
+        });
     })
     .await;
     check_held("L66", &["assert_no_queries"], sql.statements.is_empty());

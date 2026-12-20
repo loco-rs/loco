@@ -21,7 +21,7 @@ pub type Array = Vec<Value>;
 
 /// `MyObject = Struct.new :attribute1, :attribute2`: a struct is not a Hash, so its document is
 /// the array of its members.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MyObject(pub String, pub String);
 
 pub fn hash_of<const N: usize>(pairs: [(&str, Value); N]) -> Hash {
@@ -34,12 +34,12 @@ pub fn key_value() -> Json<Hash> {
 }
 
 /// A `type: Hash` attribute starts as `{}`.
-pub fn empty_hash() -> Json<Hash> {
+pub const fn empty_hash() -> Json<Hash> {
     Json(Hash::new())
 }
 
 /// A `type: Array` attribute starts as `[]`.
-pub fn empty_array() -> Json<Vec<String>> {
+pub const fn empty_array() -> Json<Vec<String>> {
     Json(Vec::new())
 }
 
@@ -304,6 +304,10 @@ pub fn ruby_class(value: &Value) -> Value {
 
 /// A hash written with symbol keys (`{ key: "value" }`), the way Ruby shows it; a symbol value
 /// (`{ foo: :bar }`) is `sym_values`.
+#[allow(
+    clippy::ref_option,
+    reason = "call sites hand over a reference to the stored Option; test code"
+)]
 pub fn sym_hash(content: &Option<Json<Hash>>, sym_values: bool) -> Value {
     match content {
         None => Value::Null,
@@ -330,6 +334,10 @@ pub fn view(mut record: Value, patches: &[(&str, Value)]) -> Value {
 }
 
 /// A relation holding `records`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "call sites of the port pass the values by value; test code"
+)]
 pub fn relation(records: Vec<Value>) -> Value {
     json!({ "__relation": "SerializedAttributeTest::Topic", "records": records })
 }
@@ -337,7 +345,7 @@ pub fn relation(records: Vec<Value>) -> Value {
 /// `Class.new { def self.dump(obj) = obj.value; def self.load(text) = new(text) }` used as
 /// `serialize :content, coder: MyCoder` (`serialized_attribute_test.rb:299`): an app-defined
 /// text codec over the column.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MyCoderValue(pub String);
 
 pub struct MyCoder;
@@ -390,7 +398,10 @@ pub struct Encrypted<T>(std::marker::PhantomData<T>);
 impl<T> Encrypted<T> {
     fn shift(text: &str, by: i16) -> String {
         text.chars()
-            .map(|c| char::from_u32((i32::from(c as u16) + i32::from(by)) as u32).unwrap_or(c))
+            .map(|c| {
+                char::from_u32(u32::try_from(i32::from(c as u16) + i32::from(by)).unwrap())
+                    .unwrap_or(c)
+            })
             .collect()
     }
 }

@@ -49,7 +49,7 @@ async fn ship_with_pirate(tx: &Transaction<'_>) -> (Ship, Pirate) {
     (ship, pirate)
 }
 
-/// The two birds of the has_many setup.
+/// The two birds of the `has_many` setup.
 async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Bird, Bird) {
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
@@ -106,7 +106,7 @@ async fn bird_count(pirate: &Pirate, tx: &Transaction<'_>) -> i64 {
     pirate.related(Pirate::birds).count().on(tx).await.unwrap()
 }
 
-fn autosave<R: loco_orm::__private::Relation>(_: R) -> Option<bool> {
+const fn autosave<R: loco_orm::__private::Relation>(_: R) -> Option<bool> {
     R::AUTOSAVE
 }
 
@@ -197,7 +197,7 @@ async fn nested_attributes__test_should_build_a_new_record_if_reject_all_blank_d
         .on(&tx)
         .await
         .unwrap();
-    check("L62", &(birds.len() as i64));
+    check("L62", &i64::try_from(birds.len()).unwrap());
     check("L63", &birds[0].name);
 }
 
@@ -1360,7 +1360,7 @@ async fn nested_attributes__test_should_not_load_association_when_updating_exist
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, one, _) = pirate_with_birds(&tx).await;
-    let (_, sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         Graph::of(&pirate)
             .nested(
                 Pirate::birds,
@@ -1370,7 +1370,7 @@ async fn nested_attributes__test_should_not_load_association_when_updating_exist
             .on(&tx)
             .await
             .unwrap();
-    })
+    }))
     .await;
     // Only the named record is read (`WHERE id IN (..)`), then written; the collection is not loaded.
     check("L693", &Bird::find(one.id).on(&tx).await.unwrap().name);
@@ -1387,7 +1387,7 @@ async fn nested_attributes__test_should_raise_recordnotfound_if_an_id_is_given_b
     let saved = Graph::of(&pirate)
         .nested(
             Pirate::birds,
-            vec![BirdParams::new().id(Id::<Bird>::new(1234567890))],
+            vec![BirdParams::new().id(Id::<Bird>::new(1_234_567_890))],
         )
         .save()
         .on(&tx)
@@ -1717,7 +1717,7 @@ async fn nested_attributes__test_updating_models_with_cpk_provided_as_strings() 
         serde_json::from_str(r#"{"id": ["1", "3"], "title": "New title"}"#).unwrap();
     // Rails' recorded window holds the two creates as well: 2 inserts, the read of the named
     // chapter by its composite key, and its one update.
-    let (book, sql) = capture(async {
+    let (book, sql) = Box::pin(capture(async {
         let book = CrBook::new()
             .set(CrBook::author_id, Id::new(1))
             .set(CrBook::id, 2)
@@ -1743,11 +1743,11 @@ async fn nested_attributes__test_updating_models_with_cpk_provided_as_strings() 
             .await
             .unwrap();
         book
-    })
+    }))
     .await;
-    check("L244", &(sql.statements.len() as i64));
+    check("L244", &i64::try_from(sql.statements.len()).unwrap());
     let chapters = book.related(CrBook::chapters).all().on(&tx).await.unwrap();
-    check("L247", &(chapters.len() as i64));
+    check("L247", &i64::try_from(chapters.len()).unwrap());
     check("L248", &chapters[0].title);
 }
 

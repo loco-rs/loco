@@ -1,9 +1,16 @@
-//! Conformance tests, area `associations` (PLAN §4.5), the belongs_to, habtm, autosave, nested attributes and counter-cache rows; split out of
+//! Conformance tests, area `associations` (PLAN §4.5), the `belongs_to`, habtm, autosave, nested attributes and counter-cache rows; split out of
 //! `tests/associations` so each test binary builds in bounded memory: one module per Rails test file,
 //! one test per manifest row, named exactly after its id. See PORTING.md.
 //!
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/associations_belongs/<module>.rs`) when porting its first test.
+#![allow(
+    clippy::items_after_statements,
+    clippy::similar_names,
+    clippy::too_many_lines,
+    clippy::float_cmp,
+    reason = "test code"
+)]
 #![allow(
     non_snake_case,
     dead_code,

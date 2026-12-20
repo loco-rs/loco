@@ -383,6 +383,10 @@ fn record_statements(db: &Db) -> std::sync::Arc<std::sync::Mutex<Vec<String>>> {
 }
 
 /// `assert_queries_match(pattern)`: Rails records `nil` when a statement matches.
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard is held for the whole helper on purpose; test code"
+)]
 fn matched(seen: &std::sync::Mutex<Vec<String>>, patterns: &[&str]) -> Option<String> {
     let seen = seen
         .lock()
@@ -1228,6 +1232,10 @@ async fn transactions__test_transactions_can_be_manually_materialized() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::match_same_arms,
+    reason = "the arms stay apart to mirror the Rails case table; test code"
+)]
 async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

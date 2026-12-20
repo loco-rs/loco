@@ -125,7 +125,7 @@ async fn nested_attributes__test_should_preserve_order_when_not_overwriting_unsa
     let first = graph
         .targets(Pirate::birds)
         .first()
-        .and_then(|t| t.key_text());
+        .and_then(loco_orm::Attached::key_text);
     check_held(
         "L705",
         &["assert_equal"],
@@ -373,7 +373,7 @@ async fn nested_attributes__test_should_build_a_new_record_based_on_the_delegate
     check_held(
         "L1244",
         &["refute_predicate"],
-        built.as_ref().is_some_and(|m| m.new_record()),
+        built.as_ref().is_some_and(loco_orm::Attached::new_record),
     );
     check("L1245", &built.and_then(|m| m.get(Xf3Message::subject)));
 }

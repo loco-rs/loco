@@ -17,8 +17,8 @@ impl Ser for Kind {
 }
 
 /// The Ruby class of a numeric column value: a decimal with no fractional digits is an
-/// Integer (`attribute :world_population, :big_integer`), any other is a BigDecimal.
-fn kind_of(d: Decimal) -> Kind {
+/// Integer (`attribute :world_population, :big_integer`), any other is a `BigDecimal`.
+const fn kind_of(d: Decimal) -> Kind {
     Kind(if d.scale() == 0 {
         "Integer"
     } else {
