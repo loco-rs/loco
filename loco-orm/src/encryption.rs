@@ -157,7 +157,7 @@ impl Encryptor {
     #[must_use]
     #[allow(
         clippy::panic,
-        reason = "an invariant documented where it is relied on"
+        reason = "the panicking form of `try_with_compressor`: a refused combination is a configuration bug"
     )]
     pub fn with_compressor<C: crate::crypto::Compressor + Send + Sync + 'static>(
         self,

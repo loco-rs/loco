@@ -3225,7 +3225,7 @@ pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
 #[must_use]
 #[allow(
     clippy::expect_used,
-    reason = "an invariant documented where it is relied on"
+    reason = "a group is created with its first key, so it is never empty"
 )]
 pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<P::Model> {
     let mut groups: Vec<(Option<&'static str>, Vec<Bind>)> = Vec::new();
@@ -3338,10 +3338,7 @@ pub trait RowCompare: Sized {
 
 /// The columns of a row compared with exactly one tuple, as `a = ? AND b = ?`; any other
 /// list gives the columns back.
-#[allow(
-    clippy::expect_used,
-    reason = "an invariant documented where it is relied on"
-)]
+#[allow(clippy::expect_used, reason = "a row value has at least one column")]
 fn one_tuple(columns: Node, list: &mut Vec<Node>) -> std::result::Result<Node, Node> {
     if list.len() != 1 {
         return Err(columns);
