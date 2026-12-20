@@ -1,4 +1,5 @@
 //! Unit VI (D249): models of the validation and error-message remainders.
+#![allow(clippy::derive_partial_eq_without_eq, reason = "derived by the #[model(params)] macro expansion, which this crate cannot change")]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -425,6 +426,7 @@ pub fn original_default() -> String {
     "the original default".to_owned()
 }
 #[must_use]
+#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
 pub fn one_two_three() -> Attr<IntegerAttr<f64>> {
     Attr::cast("123").expect("cast").expect("not nil")
 }
@@ -489,6 +491,7 @@ pub struct ViChildDefault {
 }
 
 /// Like `Class.new(OverloadedType) { attribute :non_existent_string_with_default, :string, default:
+///
 /// "nonexistent" }`: a virtual attribute with a default beside the real columns, which must not
 /// reach the INSERT. The virtual attribute is a decimal here (`#[transient]` has no string form);
 /// the Rails test's point, a defaulted attribute with no column, is the same.
@@ -528,6 +531,7 @@ impl AttributeType for FromUserAttr {
 }
 
 #[must_use]
+#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
 pub fn wibble_default() -> Attr<FromUserAttr> {
     Attr::cast("default").expect("cast").expect("not nil")
 }

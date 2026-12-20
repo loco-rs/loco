@@ -1,5 +1,6 @@
 //! Unit XF: nested-attributes models (`nested_attributes_test.rb`) for an owner-method `reject_if`,
 //! a transient child attribute handed to the destroy callback, and a numeric nested column.
+#![allow(clippy::derive_partial_eq_without_eq, reason = "derived by the #[model(params)] macro expansion, which this crate cannot change")]
 #![allow(missing_docs)]
 use loco_orm::prelude::*;
 use std::sync::{Mutex, PoisonError};

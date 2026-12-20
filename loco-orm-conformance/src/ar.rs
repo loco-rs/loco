@@ -110,6 +110,7 @@ impl Callbacks for HaltedDeveloper {
         Ok(())
     }
 
+    #[allow(clippy::unused_async_trait_impl, reason = "the trait method is async; the impl must keep the signature")]
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         HALTED_AFTER_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
         Ok(())
@@ -567,6 +568,7 @@ pub mod assoc {
     /// virtual `attribute :metadata, :json` of `Company` (`models/company.rb`), neither of
     /// which is a column loco-orm reads. Use it where a whole `Company`/`Firm`/`Client`
     /// record is compared.
+    #[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
     pub struct AsRails<'a, M>(pub &'a M);
 
     impl<M: Model> crate::ser::Ser for AsRails<'_, M> {
@@ -694,6 +696,7 @@ pub mod assoc {
     /// (`models/{member,club,sponsor,member_detail,minivan,speedometer,...}.rb`), restricted to
     /// what a port reads. A relation's own scope lambda is not declared (GAPS-PP
     /// `association-scope`); STI subclasses are the base table (R05).
+    #[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
     pub mod t1 {
         use loco_orm::prelude::*;
 
@@ -758,6 +761,7 @@ pub mod assoc {
         /// `Sponsor` (`sponsor.rb`): `belongs_to :sponsor_club, foreign_key: "club_id"`,
         /// `belongs_to :sponsorable, polymorphic: true`. The columns are nullable in the table;
         /// an optional `#[polymorphic]` is not built, and the fixtures set them.
+        #[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
         #[model(table_name = "sponsors")]
         #[belongs_to(sponsor_club: Club, foreign_key = club_id)]
         pub struct Sponsor {
@@ -1146,6 +1150,7 @@ impl Callbacks for HookedTopic {
 }
 
 /// `UpdateAllTest::TopicWithCallbacks` (`relation/update_all_test.rb:30`), over `topics`:
+///
 /// `before_update` fills a blank `author_name` with "David"; `after_update` stores the table's
 /// row count in [`UPDATE_CALLBACK_TOPIC_COUNT`] (Rails' `topic_count`).
 #[model(table_name = "topics", callbacks)]
@@ -1297,6 +1302,7 @@ crate::ser_model!(PresentNameHuman);
 /// `MyClass` of `numericality_validation_test` (`test_on_abstract_class`): `numeric_data` with
 /// `validates :bank_balance, numericality: { equal_to: 10_000_000.12 }`. The value is already a
 /// typed decimal, so the rule is the bound (`range` with both ends equal).
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "numeric_data")]
 pub struct BalancedNumeric {
     pub id: Id<BalancedNumeric>,
@@ -1334,7 +1340,7 @@ pub struct DupTopic {
 impl Callbacks for DupTopic {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.after_initialize(|_| {
-            DUP_TOPIC_INITIALIZED.store(true, std::sync::atomic::Ordering::SeqCst)
+            DUP_TOPIC_INITIALIZED.store(true, std::sync::atomic::Ordering::SeqCst);
         });
     }
 }

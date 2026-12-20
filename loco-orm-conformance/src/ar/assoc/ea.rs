@@ -106,6 +106,7 @@ pub static FC_HISTORY: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::n
 
 /// A row of `ea_fc_children` whose `before_commit` raises, as Rails' stubbed `tx.commit` does
 /// (`def tx.commit = raise`): the `COMMIT` is not issued and the transaction rolls back.
+///
 /// `after_commit` and `after_rollback` record what they hear.
 #[model(table_name = "ea_fc_children", callbacks)]
 pub struct EaFcChild {

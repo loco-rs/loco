@@ -85,6 +85,7 @@ pub struct Pirate {
 crate::ser_model!(Pirate);
 
 /// `Treasure`: `belongs_to :looter, polymorphic: true`, `has_and_belongs_to_many :parrots`.
+///
 /// A treasure with no looter is not read through this model (an optional `#[polymorphic]` is not
 /// built), only inserted by the fixtures.
 #[model(table_name = "treasures")]

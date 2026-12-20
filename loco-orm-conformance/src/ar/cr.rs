@@ -3,6 +3,8 @@
 //! from `primary_key = [..]` / `query_constraints` written out: `foreign_key = (shop_id,
 //! order_id)` maps onto the target's (or the owner's) key in key order. `query_constraints`
 //! is declared as the model's `key = (..)`, the way `CkOrder` does (D187).
+#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#![allow(clippy::derive_partial_eq_without_eq, reason = "derived by the #[model(params)] macro expansion, which this crate cannot change")]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -166,6 +168,7 @@ use crate::ar::assoc::t4::Author as T4Author;
 /// foreign_key: :post_id`, `has_many :taggings_using_author_id, primary_key: :author_id, as:
 /// :taggable`, and the authors / tags through them; `standard_categorizations` and the author
 /// whose `author_address_extra_id` is the categorization's `author_id`.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "posts")]
 #[has_many(categorizations_using_author_id: crate::ar::assoc::t4::Categorization, foreign_key = post_id, primary_key = author_id)]
 #[has_many(authors_using_author_id: T4Author, through = categorizations_using_author_id, source = author)]
@@ -223,6 +226,7 @@ crate::ser_model!(CrTag);
 /// `Categorization`: `belongs_to :author_using_custom_pk, class_name: "Author", foreign_key:
 /// :author_id, primary_key: :author_address_extra_id` and `has_many :authors_using_custom_pk, class_name:
 /// "Author", foreign_key: :id, primary_key: :category_id`.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "categorizations")]
 #[belongs_to(author_using_custom_pk: T4Author, foreign_key = author_id, primary_key = author_address_extra_id)]
 #[has_many(authors_using_custom_pk: T4Author, foreign_key = id, primary_key = category_id)]
@@ -302,6 +306,7 @@ crate::ser_model!(CrCpkComment);
 /// `Cpk::Comment` read through `belongs_to :commentable, polymorphic: true`: the target is the
 /// composite-keyed `Cpk::Post`, so the reference spreads over `(commentable_title,
 /// commentable_author)` next to `commentable_type` (D410 `id = (a, b)`).
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "cpk_comments")]
 pub struct CrCpkMorphComment {
     pub id: Id<CrCpkMorphComment>,

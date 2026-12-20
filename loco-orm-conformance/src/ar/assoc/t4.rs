@@ -75,6 +75,7 @@ crate::ser_model!(Categorization);
 /// `Author`: `has_many :categorizations`, `has_many :named_categories, through: :categorizations`,
 /// `has_many :essays, primary_key: :name, as: :writer` (the `writer_type` / `writer_id` pair is
 /// read by the relation filter) and the categories and owners through them.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "authors")]
 #[has_many(categorizations: Categorization, foreign_key = author_id)]
 #[has_many(named_categories: Category, through = categorizations, source = named_category)]

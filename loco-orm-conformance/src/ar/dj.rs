@@ -1,6 +1,7 @@
 //! Unit DJ (D231): the models of `has_many_through_disable_joins_associations_test` and
 //! `has_one_through_disable_joins_associations_test`. `disable_joins` reads a `through` relation
 //! one statement per link; the joined twin of each relation is declared beside it.
+#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;

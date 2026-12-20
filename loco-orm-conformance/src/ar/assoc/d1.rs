@@ -7,6 +7,7 @@ use loco_orm::prelude::*;
 
 macro_rules! developer {
     ($(#[$m:meta])* $name:ident) => {
+        #[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
         $(#[$m])*
         pub struct $name {
             pub id: Id<$name>,

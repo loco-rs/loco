@@ -142,6 +142,7 @@ pub enum AnyPost {
 /// `Topic` with its `serialize :content` (YAML) and `alias_attribute :heading, :title`
 /// (`topic.rb`), for the `attribute_for_inspect` rows: the inspected `content` is the decoded
 /// value (`["some_value"]`), not the YAML text.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "topics", alias_attribute(heading = "title"))]
 pub struct YamlTopic {
     pub id: Id<YamlTopic>,

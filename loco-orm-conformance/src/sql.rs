@@ -1636,6 +1636,7 @@ fn drop_exists_lists(toks: &[Tok]) -> (Vec<Tok>, Vec<Vec<Tok>>) {
 /// alias. For `COUNT(*)` the list is dropped; for `COUNT(col)` the list is kept but
 /// its trailing `AS col` and the outer `col` are both renamed to one fixed name.
 /// `None` when the text is not that shape.
+#[allow(clippy::too_many_lines, reason = "one Rails test row ported as a single function; splitting it would diverge from the Rails test it mirrors")]
 fn normal_derived_count(toks: &[Tok]) -> Option<Vec<Tok>> {
     // `SELECT /*+ hint */ COUNT(..) FROM (..)`: Rails and loco-orm both put the optimizer hints
     // on the counting select (D3771). The comment is carried over as it stands, so it still

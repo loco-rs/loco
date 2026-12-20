@@ -1,5 +1,6 @@
 //! Rails' integer-backed `enum :col, { name: n }` declarations (`#[db_enum(int)]`, D191) of the
 //! test schema. `tools/gen_schema.py` (`INT_ENUMS`) points the generated skeletons here.
+//!
 //! Each enum serialises as Rails does in the oracle: by name.
 
 use crate::ser::Ser;

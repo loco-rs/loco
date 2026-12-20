@@ -37,6 +37,7 @@ pub struct Widget {
 crate::ser_model!(Widget);
 
 /// `Author` for the `through` rows that visit one table twice (`nested_through_associations_test.rb`):
+///
 /// `similar_posts` (`-> { distinct }, through: :tags, source: :tagged_posts`) and `ordered_posts`
 /// (the same over `ordered_tags`; a join ignores the order a scope puts on the link).
 #[model(table_name = "authors")]
@@ -56,6 +57,7 @@ pub struct PkAuthor {
 crate::ser_model!(PkAuthor);
 
 /// `Member` for `club_category` (`has_one :club_category, through: :club, source: :category`):
+///
 /// `current_membership` is the `CurrentMembership` subtype of `memberships`, whose integer `type`
 /// is `1` (a `Membership` enum); the link carries it as its scope.
 #[model(table_name = "members")]

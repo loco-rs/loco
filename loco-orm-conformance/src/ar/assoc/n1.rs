@@ -13,6 +13,7 @@
 //! - `Sponsor` is two structs over `sponsors`: `MemberSponsor` closes the polymorphic
 //!   `sponsorable` over `Member` (the fixtures also hold an `Author` row), `Sponsor` has the
 //!   plain columns.
+#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #![allow(missing_docs)]
 
 use super::f1::{Author as F1Author, Comment, Post as F1Post, Reader, Tag};
@@ -212,6 +213,7 @@ crate::ser_model!(MemberType);
 
 /// `MemberDetail` (`member_detail.rb`): `belongs_to :member`, `:organization`, `has_one
 /// :member_type, through: :member`, `has_many :organization_member_details, through:
+///
 /// :organization, source: :member_details`.
 #[model(table_name = "member_details")]
 #[belongs_to(member: Member)]

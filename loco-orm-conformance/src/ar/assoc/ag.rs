@@ -71,6 +71,7 @@ impl crate::ser::Ser for AgEssayWriterRecord {
 /// polymorphic: true` and `belongs_to :thing, polymorphic: true, foreign_type: :sponsorable_type,
 /// foreign_key: :sponsorable_id` (D447). `thing` is an alias of `sponsorable`: a write through
 /// either sets the pair both read.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "sponsors")]
 pub struct AgSponsor {
     pub id: Id<AgSponsor>,
@@ -145,6 +146,7 @@ impl crate::ser::Ser for AgThingRecord {
 /// `(blog_id, id)` and the parent's key spreads over `(blog_id, parent_id)`, `blog_id` being an
 /// ordinary field of this model, so the reference stores `parent_type` and `parent_id` and reads
 /// `blog_id` from the field.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "sharded_blog_posts", primary_key = (blog_id, id))]
 pub struct AgShPost {
     pub blog_id: i32,

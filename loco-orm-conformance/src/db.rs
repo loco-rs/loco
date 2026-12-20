@@ -118,7 +118,7 @@ fn watchdog(id: &str) -> std::sync::mpsc::Sender<()> {
         let spawned = std::thread::Builder::new()
             .name("orm-watchdog".into())
             .spawn(move || {
-                if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(limit) {
+                if rx.recv_timeout(limit) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
                     let msg = format!(
                         "\nORM_TEST_TIMEOUT: test `{id}` ran longer than {}s \
                          (ORM_TEST_TIMEOUT_SECS); aborting the process\n",
@@ -683,6 +683,7 @@ fn read(p: &Path) -> String {
 
 /// The PostgreSQL server a database lives on: the suite's own (`ORM_PG_URL`), or the
 /// PostgreSQL 18 server of the rows that need a feature older servers lack (`ORM_PG18_URL`:
+///
 /// `VIRTUAL` generated columns, the `pg_hint_plan` extension). Only [`Cx::pg18`] and
 /// `Mig::pg18` use the second one; every other test stays on `ORM_PG_URL`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

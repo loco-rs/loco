@@ -26,6 +26,7 @@ pub struct RtBrokenCar {
 crate::ser_model!(RtBrokenCar);
 
 impl Callbacks for RtBrokenCar {
+    #[allow(clippy::unused_async_trait_impl, reason = "the trait method is async; the impl must keep the signature")]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         if op == Op::Delete {
             Ok(())
@@ -38,6 +39,7 @@ impl Callbacks for RtBrokenCar {
 /// `Contract` (`contract.rb`): `attribute :metadata, :json` and `before_save :update_metadata`,
 /// which stores `{ code: "%08x" % company_id, company_id:, developer_id: }`. The text is the
 /// JSON the attribute serialises (keys in the order Rails writes them).
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "contracts", callbacks)]
 pub struct RtContract {
     pub id: Id<RtContract>,

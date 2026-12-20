@@ -59,6 +59,7 @@ pub struct BmcSerializedPost {
 /// `Contact` (`models/contact.rb`): a table-less Rails model built from `column` calls. loco-orm has
 /// no table-less model, so this is a model over a table the tests never touch; only its serde
 /// shape is used.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[derive(serde::Serialize)]
 #[model(table_name = "contacts")]
 pub struct BmcContact {
@@ -76,6 +77,7 @@ pub struct BmcContact {
 }
 
 /// `Json<T>` has no `Serialize` of its own; the document is written as the value it holds.
+#[allow(clippy::ref_option, reason = "pub signature is frozen; the tests pass &Option")]
 fn ser_json<S: serde::Serializer>(
     v: &Option<Json<serde_json::Value>>,
     s: S,
@@ -86,6 +88,7 @@ fn ser_json<S: serde::Serializer>(
 /// `JSONSharedTestCases::JsonDataType` (`json_data_type`): the table the adapters' `json_test.rb`
 /// setup creates (`payload`, `with_defaults`, `settings`); a test creates it on its scratch
 /// database. `store_accessor :settings, :resolution` is a key of the `settings` document.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "json_data_type")]
 pub struct BmcJsonDataType {
     pub id: Id<BmcJsonDataType>,

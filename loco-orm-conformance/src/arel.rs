@@ -43,6 +43,7 @@ crate::ser_model!(UserNick);
 /// `users` read through `created_at` as an instant. Rails' `Time.now` / `DateTime.now`
 /// literals (`insert_manager_test.rb`, `to_sql_test.rb`) carry a time of day, which the
 /// `Date` of [`User`] cannot bind; the table is the same, so the SQL is too.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "users")]
 pub struct UserStamp {
     pub id: Id<User>,

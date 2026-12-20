@@ -204,6 +204,7 @@ crate::ser_model!(EpProject);
 /// `Contract` (`contracts`): `belongs_to :developer`, `attribute :metadata, :json` and
 /// `before_save :update_metadata` (`{ code:, company_id:, developer_id: }`). The column holds
 /// the JSON text; `Ser` reads it back as the object Rails' attribute is.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "contracts", callbacks)]
 #[belongs_to(developer: EpDeveloper, foreign_key = developer_id)]
 pub struct EpContract {

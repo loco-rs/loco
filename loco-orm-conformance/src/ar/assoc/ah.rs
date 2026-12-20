@@ -30,6 +30,7 @@ crate::ser_model!(AhSponsor);
 /// `Tagging` (`tagging.rb`) with `belongs_to :taggable, polymorphic: true, counter_cache:
 /// :tags_count` left optional: `tags(:misc).taggings.create` stores a row with no taggable yet,
 /// and a later `<<` / `tagging=` fills the pair. A `SpecialPost` is stored as `Post`.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "taggings")]
 pub struct AhOptTagging {
     pub id: Id<AhOptTagging>,
@@ -363,6 +364,7 @@ crate::ser_model!(AhOneTagging);
 /// `Post`: `has_and_belongs_to_many :categories`, `has_many :essays, through: :categories`,
 /// `has_many :authors_of_essays_named_bob, -> { where(name: "Bob") }, through: :essays,
 /// source: :writer, source_type: "Author"`.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "posts")]
 #[has_and_belongs_to_many(categories: SrNCategory, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
 #[has_many(essays: SrNEssay, through = categories, source = essays)]

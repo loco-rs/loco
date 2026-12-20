@@ -3,6 +3,7 @@
 //! (D96 ruling 7). Rails' `Topic.validates_uniqueness_of(:title)` is `UniqTopic`; the models
 //! that Rails makes STI subclasses of `Topic` carry the `type` column as a `scope` of their
 //! rule (the STI condition Rails adds to the query), and the caller sets it.
+#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 
 use loco_orm::prelude::*;
 
@@ -203,6 +204,7 @@ pub struct UuidValidatingItem {
 /// `WrongReply` with its `on:` contexts (`reply.rb`): `title_is_wrong_create` runs on create,
 /// `check_wrong_update` on update, `check_author_name_is_secret` in `:special_case`;
 /// `check_empty_title` and `errors_on_empty_content` always.
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "topics")]
 pub struct ContextReply {
     pub id: Id<ContextReply>,

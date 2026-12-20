@@ -124,6 +124,7 @@ thread_local! {
 /// `Interest` with `after_find { raise unless association(:human).loaded? && human.present? }` and the same
 /// `after_initialize`: each callback counts its calls and whether the owner it was given is the row's own
 /// (`human_id`).
+#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #[model(table_name = "interests", callbacks)]
 #[belongs_to(human: CbHuman, inverse_of = interests)]
 pub struct CbInterest {

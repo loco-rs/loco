@@ -2,6 +2,7 @@
 //! `Author` / `Post` / `Person` family with the associations the rows read (`thinking_posts`,
 //! `readers_with_person`, `references`) and `Reference`. Each is a whole row so a record can be
 //! compared with Rails' (`AsRails`).
+#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;

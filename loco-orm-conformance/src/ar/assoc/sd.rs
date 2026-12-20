@@ -2,6 +2,7 @@
 //! oracle schema by `oracle/bin/dump.rb`): `College` (`college.rb`) with the
 //! `has_many :students, -> { where(active: true) }, dependent: :destroy` of its
 //! `with_options dependent: :destroy`. The `students` table is the main database's.
+#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;

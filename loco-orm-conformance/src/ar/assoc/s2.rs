@@ -41,6 +41,7 @@ pub struct Want {
 }
 
 /// `connection.column_exists?(table, name, **want)`.
+#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
 pub async fn column_exists(db: &impl Executor, table: &str, name: &str, want: &Want) -> bool {
     let col = db
         .schema()
@@ -58,6 +59,7 @@ pub async fn column_exists(db: &impl Executor, table: &str, name: &str, want: &W
 
 /// `connection.index_exists?(table, columns, name:, unique:)`; an empty `columns` with a
 /// name matches the index by name alone.
+#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
 pub async fn index_exists(
     db: &impl Executor,
     table: &str,
@@ -91,6 +93,7 @@ pub struct FkWant<'a> {
 }
 
 /// `connection.foreign_key_exists?(table, ..)`.
+#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
 pub async fn foreign_key_exists(db: &impl Executor, table: &str, want: &FkWant<'_>) -> bool {
     let keys: Vec<DbForeignKey> = db
         .schema()
@@ -114,6 +117,7 @@ pub async fn foreign_key_exists(db: &impl Executor, table: &str, want: &FkWant<'
 
 /// Rails' `Model.content_columns`: the columns that are not keys, the inheritance column or
 /// counters.
+#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
 pub async fn content_columns(db: &impl Executor, table: &str) -> Vec<String> {
     let schema = db.schema();
     let key = schema
