@@ -29,7 +29,7 @@ crate::ser_model!(BkNewContract);
 impl Callbacks for BkCompany {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save_with_children(|_, pending| {
-            pending.build(BkCompany::new_contracts, BkNewContract::new());
+            pending.build(Self::new_contracts, BkNewContract::new());
             Ok(())
         });
     }
@@ -59,7 +59,7 @@ impl Callbacks for BkDeveloper {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_create_with_children(|_, pending| {
             pending.build(
-                BkDeveloper::audit_logs,
+                Self::audit_logs,
                 BkAuditLog::new().set(BkAuditLog::message, "Computer created"),
             );
             Ok(())
@@ -90,7 +90,7 @@ impl Callbacks for BkFailing {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save_with_children(|_, pending| {
             pending.build(
-                BkFailing::audit_logs,
+                Self::audit_logs,
                 BkStrictLog::new().set(BkStrictLog::message, "short"),
             );
             Ok(())

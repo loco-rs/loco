@@ -130,7 +130,7 @@ impl Callbacks for AuEye {
                 log("eye:save");
                 Ok(())
             })
-            .autosave(AuEye::iris)
+            .autosave(Self::iris)
             .after_create(|_| {
                 log("eye:create");
                 Ok(())
@@ -172,6 +172,7 @@ impl Callbacks for AuIris {
 
 /// For each time `trace` ran, whether the iris write (`written`) had not happened yet: Rails'
 /// `!iris.persisted?` / `iris.has_changes_to_save?` read at that point.
+#[must_use]
 pub fn before_iris(log: &[&'static str], trace: &'static str, written: &'static str) -> Vec<bool> {
     let mut pending = true;
     let mut stack = Vec::new();
@@ -393,6 +394,7 @@ impl Callbacks for AuContract {
 }
 
 /// How many times `event` was logged (Rails' `hi_count` / `bye_count`).
+#[must_use]
 pub fn count_of(log: &[&'static str], event: &'static str) -> usize {
     log.iter().filter(|e| **e == event).count()
 }
@@ -421,13 +423,13 @@ crate::ser_model!(AuComment);
 
 impl Callbacks for PostWithAfterCreate {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.autosave(PostWithAfterCreate::comments);
+        chain.autosave(Self::comments);
     }
 
     async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
         if op == Op::Create {
             let first = self
-                .related(PostWithAfterCreate::comments)
+                .related(Self::comments)
                 .order(AuComment::id)
                 .first()
                 .on(db)
@@ -475,7 +477,7 @@ crate::ser_model!(AuReference);
 
 impl Callbacks for AuCbPerson {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.autosave(AuCbPerson::references);
+        chain.autosave(Self::references);
     }
 
     async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
@@ -634,12 +636,12 @@ fn proc_after_adding_proc<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> 
 }
 
 /// `throw(:abort)`.
-fn throw_abort<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
+const fn throw_abort<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
     Err(Error::aborted::<CbAuthor>(Op::Create))
 }
 
 /// `raise_exception`: `raise Exception.new("You can't add a post")`.
-fn raise_exception<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
+const fn raise_exception<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
     Err(Error::aborted::<CbAuthor>(Op::Create))
 }
 
@@ -1056,7 +1058,7 @@ crate::ser_model!(AuRaiseClient);
 impl Callbacks for AuRaiseClient {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save(|draft| {
-            if draft.get(AuRaiseClient::name).as_deref() == Some("Bad") {
+            if draft.get(Self::name).as_deref() == Some("Bad") {
                 Err(Error::aborted::<Self>(Op::Create))
             } else {
                 Ok(())

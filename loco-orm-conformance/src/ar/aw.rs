@@ -16,8 +16,8 @@ crate::ser_model!(AwLesson);
 
 impl Callbacks for AwLesson {
     async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
-        if self.related(AwLesson::students).exists().on(db).await? {
-            return Err(Error::aborted::<AwLesson>(Op::Delete));
+        if self.related(Self::students).exists().on(db).await? {
+            return Err(Error::aborted::<Self>(Op::Delete));
         }
         Ok(())
     }
@@ -48,12 +48,12 @@ crate::ser_model!(AwGuardedStudent);
 impl Callbacks for AwGuardedStudent {
     async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
         if self
-            .related(AwGuardedStudent::lessons)
+            .related(Self::lessons)
             .exists()
             .on(db)
             .await?
         {
-            return Err(Error::aborted::<AwGuardedStudent>(Op::Delete));
+            return Err(Error::aborted::<Self>(Op::Delete));
         }
         Ok(())
     }
@@ -96,7 +96,7 @@ crate::ser_model!(AwAccount);
 
 impl Callbacks for AwAccount {
     async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
-        self.related(AwAccount::firm).take().on(db).await?;
+        self.related(Self::firm).take().on(db).await?;
         Ok(())
     }
 }

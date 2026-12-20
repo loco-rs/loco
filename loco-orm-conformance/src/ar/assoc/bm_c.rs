@@ -114,7 +114,7 @@ pub struct BmcJsonArrayData {
 }
 
 /// `JSONSharedTestCases::MySettings`: the coder class of `serialize :settings`, typed.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BmcMySettings(pub std::collections::BTreeMap<String, String>);
 
 /// The same table with `settings` typed as `MySettings`.

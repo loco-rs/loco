@@ -33,7 +33,7 @@ use loco_orm::prelude::*;
 #[has_many(categorizations: Categorization, foreign_key = author_id)]
 #[has_many(categories_like_general: Category, through = categorizations, source = category,
     scope = |q| q.filter(Category::name.eq("General")))]
-#[has_many(unique_categorized_posts: Post, through = categorizations, source = post, scope = |q| q.distinct())]
+#[has_many(unique_categorized_posts: Post, through = categorizations, source = post, scope = loco_orm::Query::distinct)]
 #[has_many(general_categorizations: Categorization, foreign_key = author_id,
     scope = |q| q.joins(Categorization::category).filter(Category::name.eq("General")))]
 #[has_many(general_posts: Post, through = general_categorizations, source = post)]

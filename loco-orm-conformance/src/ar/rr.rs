@@ -44,7 +44,7 @@ fn titlecase(name: String) -> Option<String> {
 }
 
 /// `normalizes :manufactured_at, with: -> time { time.noon }`.
-fn noon(time: NaiveDateTime) -> Option<NaiveDateTime> {
+const fn noon(time: NaiveDateTime) -> Option<NaiveDateTime> {
     time.date().and_hms_opt(12, 0, 0)
 }
 

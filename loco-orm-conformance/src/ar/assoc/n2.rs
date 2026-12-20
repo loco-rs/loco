@@ -7,11 +7,13 @@
 use loco_orm::prelude::*;
 
 /// `reject_if: proc { |attributes| true }`.
-pub fn always<P>(_: &P) -> bool {
+#[must_use]
+pub const fn always<P>(_: &P) -> bool {
     true
 }
 
 /// `reject_if: ->(a) { a[:name] == "The Golden Hind" }`.
+#[must_use]
 pub fn golden_hind(ship: &ShipParams) -> bool {
     ship.name.as_ref().and_then(|n| n.as_deref()) == Some("The Golden Hind")
 }
@@ -25,7 +27,8 @@ pub fn nameless_ship(ship: &ShipParams) -> bool {
 }
 
 /// `reject_if: proc { |attributes| attributes[:id].blank? }`.
-pub fn idless_ship(ship: &ShipParams) -> bool {
+#[must_use]
+pub const fn idless_ship(ship: &ShipParams) -> bool {
     ship.id.is_none()
 }
 

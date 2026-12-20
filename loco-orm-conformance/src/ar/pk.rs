@@ -42,8 +42,8 @@ crate::ser_model!(Widget);
 #[model(table_name = "authors")]
 #[has_many(posts: NestedPost, foreign_key = author_id)]
 #[has_many(tags: Tag, through = posts, source = tags)]
-#[has_many(similar_posts: Post, through = tags, source = tagged_posts, scope = |q| q.distinct())]
-#[has_many(ordered_posts: Post, through = tags, source = tagged_posts, scope = |q| q.distinct())]
+#[has_many(similar_posts: Post, through = tags, source = tagged_posts, scope = loco_orm::Query::distinct)]
+#[has_many(ordered_posts: Post, through = tags, source = tagged_posts, scope = loco_orm::Query::distinct)]
 pub struct PkAuthor {
     pub id: Id<PkAuthor>,
     pub name: String,

@@ -522,7 +522,7 @@ pub fn altered(dialect: Dialect, table: &str) -> Value {
 /// What an `assert_nothing_raised { add_index(..) }` returns on SQLite: `[]`. (PostgreSQL's
 /// is a `PG::Result`, which the trace marks opaque.)
 #[must_use]
-pub fn created(dialect: Dialect) -> Value {
+pub const fn created(dialect: Dialect) -> Value {
     match dialect {
         Dialect::Sqlite => json!([]),
         Dialect::Postgres => Value::Null,

@@ -234,8 +234,8 @@ impl Callbacks for CountBulb {
         if op == Op::Create
             && let Some(car) = self.car_id
         {
-            let count = CountBulb::unscoped()
-                .filter(CountBulb::car_id.eq(car))
+            let count = Self::unscoped()
+                .filter(Self::car_id.eq(car))
                 .count()
                 .on(db)
                 .await?;
@@ -303,7 +303,7 @@ impl Callbacks for RollbackClient {
 /// serialised through the harness's enum table, which names each by its Rails name.
 #[model(table_name = "books")]
 #[has_many(citations: BookCitation, foreign_key = book1_id)]
-#[has_many(references: EnumBook, through = citations, source = reference_of, scope = |q| q.distinct())]
+#[has_many(references: EnumBook, through = citations, source = reference_of, scope = loco_orm::Query::distinct)]
 pub struct EnumBook {
     pub id: Id<EnumBook>,
     pub author_id: Option<i64>,

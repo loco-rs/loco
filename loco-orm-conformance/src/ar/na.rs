@@ -141,6 +141,7 @@ pub struct Interest {
 crate::ser_model!(Interest);
 
 /// `reject_if: lambda { |attrs| attrs[:pitch]&.odd? }`.
+#[must_use]
 pub fn odd_pitch(peg: &TuningPegParams) -> bool {
     peg.pitch
         .as_ref()

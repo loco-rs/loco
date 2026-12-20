@@ -5,11 +5,13 @@ use loco_orm::prelude::*;
 use std::sync::{Mutex, PoisonError};
 
 /// `reject_if: :new_record?`.
-pub fn new_record(owner: Option<&XfPirate>, _: &XfShipParams) -> bool {
+#[must_use]
+pub const fn new_record(owner: Option<&XfPirate>, _: &XfShipParams) -> bool {
     owner.is_none()
 }
 
 /// `Pirate#reject_empty_ships_on_create`: `attributes.delete("_reject_me_if_new").present? && !persisted?`.
+#[must_use]
 pub fn reject_empty_ships_on_create(owner: Option<&XfPirate>, ship: &XfShipParams) -> bool {
     ship.reject_me_if_new.flatten() == Some(true) && owner.is_none()
 }

@@ -114,7 +114,7 @@ developer! {
     #[model(table_name = "developers", default_scope_all_queries = nilable_firm)]
     NilableFirm
 }
-fn nilable_firm(q: Query<NilableFirm>) -> Query<NilableFirm> {
+const fn nilable_firm(q: Query<NilableFirm>) -> Query<NilableFirm> {
     q
 }
 

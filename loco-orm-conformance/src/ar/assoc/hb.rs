@@ -917,7 +917,7 @@ pub trait CommentsAssociation<'a, R: Relation> {
 }
 
 impl<'a, R: Relation> CommentsAssociation<'a, R> for HasManyOf<'a, R> {
-    fn the_association(&self) -> HasManyOf<'a, R> {
+    fn the_association(&self) -> Self {
         self.proxy_association()
     }
 }

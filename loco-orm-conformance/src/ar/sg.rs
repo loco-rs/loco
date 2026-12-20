@@ -122,7 +122,7 @@ pub struct SgUserByToken {
 }
 crate::ser_model!(SgUserByToken);
 
-/// `password_digest.to_s[-(31 + 22), 10]`: the first 10 characters of the BCrypt salt.
+/// `password_digest.to_s[-(31 + 22), 10]`: the first 10 characters of the `BCrypt` salt.
 fn salt(digest: Option<&str>) -> String {
     let digest = digest.unwrap_or("");
     let from = digest.len().saturating_sub(31 + 22);

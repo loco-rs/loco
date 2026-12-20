@@ -289,7 +289,7 @@ impl Callbacks for TopicOnActionAndCondition {
 
 /// The lock version a new `LockedCar` starts at.
 #[must_use]
-pub fn locked_car_lock_version() -> i32 {
+pub const fn locked_car_lock_version() -> i32 {
     0
 }
 
@@ -1310,7 +1310,7 @@ fn balance() -> Decimal {
 }
 
 /// `Interest` with `validates_presence_of :human` (`association_validation_test`): the
-/// belongs_to is present when its key is.
+/// `belongs_to` is present when its key is.
 #[model(table_name = "interests")]
 pub struct HumanInterest {
     pub id: Id<HumanInterest>,

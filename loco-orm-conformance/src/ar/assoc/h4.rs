@@ -1,4 +1,4 @@
-//! Unit H4 (D176): the has_many remainder models (`has_many_associations_test.rb`): the
+//! Unit H4 (D176): the `has_many` remainder models (`has_many_associations_test.rb`): the
 //! `Author` / `Post` / `Person` family with the associations the rows read (`thinking_posts`,
 //! `readers_with_person`, `references`) and `Reference`. Each is a whole row so a record can be
 //! compared with Rails' (`AsRails`).

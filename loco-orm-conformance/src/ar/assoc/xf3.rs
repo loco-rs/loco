@@ -54,7 +54,7 @@ pub struct Xf3Message {
     pub subject: Option<String>,
 }
 
-/// `Author` (`authors`), for the reversed has_one through row.
+/// `Author` (`authors`), for the reversed `has_one` through row.
 #[model(table_name = "authors")]
 pub struct Xf3Author {
     pub id: Id<Xf3Author>,

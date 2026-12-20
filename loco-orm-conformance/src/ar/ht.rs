@@ -356,7 +356,7 @@ crate::ser_model!(HtMember);
 
 /// A `clubs` row.
 #[model(table_name = "clubs")]
-#[has_many(distinct_memberships: HtMembership, foreign_key = club_id, scope = |q| q.distinct())]
+#[has_many(distinct_memberships: HtMembership, foreign_key = club_id, scope = loco_orm::Query::distinct)]
 #[has_many(special_favorites: HtMember, through = distinct_memberships, source = member)]
 pub struct HtClub {
     pub id: Id<HtClub>,

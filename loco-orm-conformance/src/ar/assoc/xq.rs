@@ -91,7 +91,7 @@ pub mod shouting {
 
     impl Inspect for Topic {
         fn inspect_attribute(&self, column: ColumnRef<Self>, shown: String) -> String {
-            if column.is(Topic::title) {
+            if column.is(Self::title) {
                 loco_orm::inspect::string(&self.title.clone().unwrap_or_default().to_uppercase())
             } else {
                 shown

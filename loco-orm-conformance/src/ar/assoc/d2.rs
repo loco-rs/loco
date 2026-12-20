@@ -33,6 +33,7 @@ pub fn take_rows() -> Vec<(i64, String)> {
 }
 
 /// How many `kind` events (`"commit"` / `"rollback"`) the row `id` heard, of the log `rows`.
+#[must_use]
 pub fn count_of(rows: &[(i64, String)], id: i64, kind: &str) -> usize {
     rows.iter()
         .filter(|(row, event)| *row == id && event.split(':').next() == Some(kind))
@@ -70,6 +71,7 @@ fn say(event: &str) {
 }
 
 /// The names `say` recorded, in order (Rails' `topic.history` of symbols).
+#[must_use]
 pub fn take_names() -> Vec<String> {
     take_rows().into_iter().map(|(_, name)| name).collect()
 }

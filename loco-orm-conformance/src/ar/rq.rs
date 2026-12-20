@@ -165,20 +165,22 @@ pub enum RqStatus {
 
 impl RqStatus {
     /// The Rails name of the value.
-    pub fn name(self) -> &'static str {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
-            RqStatus::Proposed => "proposed",
-            RqStatus::Written => "written",
-            RqStatus::Published => "published",
+            Self::Proposed => "proposed",
+            Self::Written => "written",
+            Self::Published => "published",
         }
     }
 
     /// `Book.statuses[name]`: the stored integer.
-    pub fn value(self) -> i32 {
+    #[must_use]
+    pub const fn value(self) -> i32 {
         match self {
-            RqStatus::Proposed => 0,
-            RqStatus::Written => 1,
-            RqStatus::Published => 2,
+            Self::Proposed => 0,
+            Self::Written => 1,
+            Self::Published => 2,
         }
     }
 }
@@ -315,10 +317,10 @@ impl RqPost {
     /// `scope :with_tags_cte, -> { with(posts_with_tags: where("tags_count > 0")).from("posts_with_tags AS posts") }`.
     #[must_use]
     pub fn with_tags_cte() -> Query<RqPostsWithTags, RqPostsWithTags, ()> {
-        Query::<RqPostsWithTags>::cte(RqPost::filter(RqPost::tags_count.gt(0)).select((
-            RqPost::id,
-            RqPost::tags_count,
-            RqPost::legacy_comments_count,
+        Query::<RqPostsWithTags>::cte(Self::filter(Self::tags_count.gt(0)).select((
+            Self::id,
+            Self::tags_count,
+            Self::legacy_comments_count,
         )))
     }
 }

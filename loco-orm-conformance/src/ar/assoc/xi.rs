@@ -906,7 +906,7 @@ crate::ser_model!(XiFoo);
 
 // ---- associations_test 751-788: `OverridingAssociationsTest` (D2814) -----------------------------
 
-fn enlist(_: Owner<'_, XiPeopleList>, _: Member<'_, XiPerson>) -> Result<()> {
+const fn enlist(_: Owner<'_, XiPeopleList>, _: Member<'_, XiPerson>) -> Result<()> {
     Ok(())
 }
 

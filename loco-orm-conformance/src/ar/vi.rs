@@ -222,6 +222,7 @@ pub struct ViJobPerson {
 // ---- nested errors from nested attributes (`nested_error_test`) ---------------------------------
 
 /// `reject_if: lambda { |attrs| attrs[:pitch]&.odd? }`.
+#[must_use]
 pub fn odd_pitch(peg: &ViPegParams) -> bool {
     peg.pitch
         .flatten()
@@ -412,7 +413,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 /// The column default 500.0, read through the integer type.
 #[must_use]
-pub fn five_hundred() -> Attr<IntegerAttr<f64>> {
+pub const fn five_hundred() -> Attr<IntegerAttr<f64>> {
     Attr(500)
 }
 #[must_use]
@@ -577,7 +578,7 @@ pub struct TimeClass;
 
 impl TimeClass {
     #[must_use]
-    pub fn of(_value: NaiveDateTime) -> Self {
+    pub const fn of(_value: NaiveDateTime) -> Self {
         Self
     }
 }

@@ -12,6 +12,7 @@ thread_local! {
 }
 
 /// `topic.after_touch_called` of the topic with this id.
+#[must_use]
 pub fn after_touch_called(id: i64) -> i64 {
     TOUCHED.with(|t| t.borrow().get(&id).copied().unwrap_or(0))
 }

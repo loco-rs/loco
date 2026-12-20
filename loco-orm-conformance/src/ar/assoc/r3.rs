@@ -127,7 +127,7 @@ impl RPost {
 
     /// `scope :limit_by, lambda { |l| limit(l) }`.
     #[must_use]
-    pub fn limit_by(q: Query<Self>, l: u64) -> Query<Self> {
+    pub const fn limit_by(q: Query<Self>, l: u64) -> Query<Self> {
         q.limit(l)
     }
 }
