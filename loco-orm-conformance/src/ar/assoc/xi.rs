@@ -2,6 +2,10 @@
 //!
 //! `developers` and `audit_logs` again, each declared the way a row needs it: a model that is strict by
 //! default, a `has_many` that is `strict_loading`, and the two together.
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -291,6 +295,10 @@ crate::ser_model!(XCat);
 
 /// `Categorization` with `validate { |r| r.errors.add(:base, "Invalid Categorization") }`: here `special` must be present and
 /// the join row a through writes does not set it, so the join record never passes.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "categorizations")]
 #[belongs_to(author: XCznAuthor)]
 pub struct XCzn {
@@ -358,6 +366,10 @@ impl crate::ser::Ser for XSubscriber {
 /// How many times `Human#add_called` ran in this process (`after_add: :add_called`).
 pub static ADD_CALLED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn add_called(_: Owner<'_, CbHuman>, _: Member<'_, CbInterest>) -> Result<()> {
     ADD_CALLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     Ok(())
@@ -415,6 +427,10 @@ pub struct PInterest {
 }
 crate::ser_model!(PInterest);
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn p_add_called(_: Owner<'_, CbPHuman>, _: Member<'_, CbPInterest>) -> Result<()> {
     ADD_CALLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     Ok(())
@@ -906,7 +922,11 @@ crate::ser_model!(XiFoo);
 
 // ---- associations_test 751-788: `OverridingAssociationsTest` (D2814) -----------------------------
 
-fn enlist(_: Owner<'_, XiPeopleList>, _: Member<'_, XiPerson>) -> Result<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
+const fn enlist(_: Owner<'_, XiPeopleList>, _: Member<'_, XiPerson>) -> Result<()> {
     Ok(())
 }
 

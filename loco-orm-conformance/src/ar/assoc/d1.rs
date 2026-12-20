@@ -7,6 +7,7 @@ use loco_orm::prelude::*;
 
 macro_rules! developer {
     ($(#[$m:meta])* $name:ident) => {
+        #[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
         $(#[$m])*
         pub struct $name {
             pub id: Id<$name>,
@@ -114,7 +115,7 @@ developer! {
     #[model(table_name = "developers", default_scope_all_queries = nilable_firm)]
     NilableFirm
 }
-fn nilable_firm(q: Query<NilableFirm>) -> Query<NilableFirm> {
+const fn nilable_firm(q: Query<NilableFirm>) -> Query<NilableFirm> {
     q
 }
 

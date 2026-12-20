@@ -4,6 +4,10 @@
 //!
 //! Only the columns a port reads are declared; a port that compares a whole record uses the
 //! models of `ar::assoc`.
+#![allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;

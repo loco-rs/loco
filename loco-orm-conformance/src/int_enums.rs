@@ -1,5 +1,6 @@
 //! Rails' integer-backed `enum :col, { name: n }` declarations (`#[db_enum(int)]`, D191) of the
 //! test schema. `tools/gen_schema.py` (`INT_ENUMS`) points the generated skeletons here.
+//!
 //! Each enum serialises as Rails does in the oracle: by name.
 
 use crate::ser::Ser;
@@ -17,11 +18,12 @@ pub enum LastRead {
 
 impl LastRead {
     /// The Rails name of the value.
-    pub fn name(self) -> &'static str {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
-            LastRead::Unread => "unread",
-            LastRead::Reading => "reading",
-            LastRead::Read => "read",
+            Self::Unread => "unread",
+            Self::Reading => "reading",
+            Self::Read => "read",
         }
     }
 }
@@ -42,11 +44,12 @@ pub enum BookStatus {
 
 impl BookStatus {
     /// The Rails name of the value.
-    pub fn name(self) -> &'static str {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
-            BookStatus::Proposed => "proposed",
-            BookStatus::Written => "written",
-            BookStatus::Published => "published",
+            Self::Proposed => "proposed",
+            Self::Written => "written",
+            Self::Published => "published",
         }
     }
 }
@@ -66,10 +69,11 @@ pub enum CompanyStatus {
 
 impl CompanyStatus {
     /// The Rails name of the value.
-    pub fn name(self) -> &'static str {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
-            CompanyStatus::Active => "active",
-            CompanyStatus::Suspended => "suspended",
+            Self::Active => "active",
+            Self::Suspended => "suspended",
         }
     }
 }

@@ -61,6 +61,10 @@ crate::ser_model!(SgCallbackAccount);
 pub static FROM_CALLBACK: Mutex<Option<String>> = Mutex::new(None);
 
 impl Callbacks for SgCallbackAccount {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         if op == Op::Create {
             let token = self.signed_id()?;
@@ -122,7 +126,7 @@ pub struct SgUserByToken {
 }
 crate::ser_model!(SgUserByToken);
 
-/// `password_digest.to_s[-(31 + 22), 10]`: the first 10 characters of the BCrypt salt.
+/// `password_digest.to_s[-(31 + 22), 10]`: the first 10 characters of the `BCrypt` salt.
 fn salt(digest: Option<&str>) -> String {
     let digest = digest.unwrap_or("");
     let from = digest.len().saturating_sub(31 + 22);
@@ -132,12 +136,12 @@ fn salt(digest: Option<&str>) -> String {
 // `generates_token_for :lookup`
 token_for!(pub Lookup for SgUser = "lookup");
 // `generates_token_for :password_reset, expires_in: 15.minutes { .. }`
-token_for!(pub PasswordReset for SgUser = "password_reset", expires_in = Duration::from_secs(15 * 60),
+token_for!(pub PasswordReset for SgUser = "password_reset", expires_in = Duration::from_mins(15),
     data = |user| -> String { salt(user.password_digest.as_deref()) });
 // `generates_token_for :snapshot { { updated_at: updated_at } }`
 token_for!(pub Snapshot for SgUser = "snapshot", data = |user| -> Option<NaiveDateTime> { user.updated_at });
 // `User.generates_token_for :lookup, expires_in: 1.year` (the same name, another lifetime)
-token_for!(pub LookupForAYear for SgUser = "lookup", expires_in = Duration::from_secs(365 * 24 * 3600));
+token_for!(pub LookupForAYear for SgUser = "lookup", expires_in = Duration::from_hours(8760));
 // `Class.new(User) { generates_token_for :lookup }`
 token_for!(pub SubLookup for SgUserSub = "lookup");
 // the custom-primary-key subclass inherits `:lookup`

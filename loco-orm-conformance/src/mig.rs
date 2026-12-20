@@ -500,6 +500,10 @@ async fn pg_scratch(cluster: Cluster, suffix: &str) -> Result<String, sqlx::Erro
 /// when it does, a marker no recording equals when it does not. Rails' return value is
 /// the adapter's (`nil`, a `PG::Result`, a list of table names), so a port reads the
 /// effect from the database and states the value Rails returns for it.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[must_use]
 pub fn returned(effect_held: bool, value: Value) -> Value {
     if effect_held {
@@ -522,7 +526,7 @@ pub fn altered(dialect: Dialect, table: &str) -> Value {
 /// What an `assert_nothing_raised { add_index(..) }` returns on SQLite: `[]`. (PostgreSQL's
 /// is a `PG::Result`, which the trace marks opaque.)
 #[must_use]
-pub fn created(dialect: Dialect) -> Value {
+pub const fn created(dialect: Dialect) -> Value {
     match dialect {
         Dialect::Sqlite => json!([]),
         Dialect::Postgres => Value::Null,
@@ -544,6 +548,10 @@ pub struct FixtureTree {
 impl FixtureTree {
     /// Copy the fixture directories `names` (`"valid"`, `"to_copy"`, ...) into a new directory.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract"
+    )]
     pub fn new(names: &[&str]) -> Self {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static N: AtomicUsize = AtomicUsize::new(0);

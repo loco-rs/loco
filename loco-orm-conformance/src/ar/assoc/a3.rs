@@ -462,8 +462,9 @@ pub static IRIS: [AtomicU32; 6] = [
     AtomicU32::new(0),
 ];
 
-/// Take and reset the six counters: before_validation, before_create, before_save,
-/// after_validation, after_create, after_save.
+/// Take and reset the six counters: `before_validation`, `before_create`, `before_save`,
+/// `after_validation`, `after_create`, `after_save`.
+#[must_use]
 pub fn take_iris() -> [u32; 6] {
     std::array::from_fn(|i| IRIS[i].swap(0, Ordering::SeqCst))
 }
@@ -544,7 +545,7 @@ crate::ser_model!(CountedComment);
 impl Callbacks for CountedComment {
     async fn after_write<E: Executor>(&self, _op: Op, db: &E) -> Result<()> {
         // `after_save { self.post_comments_count = post.comments.count }`
-        let count = CountedComment::filter(CountedComment::post_id.eq(self.post_id))
+        let count = Self::filter(Self::post_id.eq(self.post_id))
             .count()
             .on(db)
             .await?;
@@ -594,10 +595,10 @@ crate::ser_model!(AroundPerson);
 impl Callbacks for AroundPerson {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.around_create(|_| {
-            Ok(Box::new(|stored: Option<&AroundPerson>| {
+            Ok(Box::new(|stored: Option<&Self>| {
                 // `raise "id_in_database should not be nil"`: the stored row is the written one.
                 if stored.is_none_or(|stored| stored.first_name.is_empty()) {
-                    return Err(Error::aborted::<AroundPerson>(Op::Create));
+                    return Err(Error::aborted::<Self>(Op::Create));
                 }
                 Ok(())
             }))

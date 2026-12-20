@@ -5,6 +5,10 @@
 //! relation is a scope on the integer `type` column (`enum :type, %i(Membership
 //! CurrentMembership SuperMembership SelectedMembership TenantMembership)`, so
 //! `CurrentMembership` is 1), and `Member#club` goes through it.
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use crate::ar::assoc::t4::{Category, Essay, Owner};
@@ -115,6 +119,10 @@ crate::ser_model!(Author);
 /// `Human`: `has_many :interests, inverse_of: :human`, `accepts_nested_attributes_for :interests`
 /// (and the `reject_if: proc { true }, allow_destroy: true` variant of
 /// `test_destroy_works_independent_of_reject_if`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "humans", params)]
 #[has_many(interests: Interest, foreign_key = human_id, inverse_of = human, nested)]
 #[has_many(interests_rejected_destroy: Interest, foreign_key = human_id,
@@ -141,6 +149,7 @@ pub struct Interest {
 crate::ser_model!(Interest);
 
 /// `reject_if: lambda { |attrs| attrs[:pitch]&.odd? }`.
+#[must_use]
 pub fn odd_pitch(peg: &TuningPegParams) -> bool {
     peg.pitch
         .as_ref()

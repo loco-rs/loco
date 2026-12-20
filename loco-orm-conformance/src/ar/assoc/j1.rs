@@ -8,7 +8,7 @@
 //!   `ItemTagging` over `Item`. The five `PostWith*` structs of `find_post_with_dependency`
 //!   are each over `posts` with their own morph struct, so the stored `taggable_type` is the
 //!   Rails class name the test writes by hand.
-//! - A has_many `-> { where(..) }` scope is a `scope = |q| ..` filter (D100).
+//! - A `has_many` `-> { where(..) }` scope is a `scope = |q| ..` filter (D100).
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -36,7 +36,7 @@ crate::ser_model!(AuthorAddress);
     scope = |q| q.filter(Category::name.eq("General"))
 )]
 #[has_many(categorized_posts: Post, through = categorizations, source = post)]
-#[has_many(unique_categorized_posts: Post, through = categorizations, source = post, scope = |q| q.distinct())]
+#[has_many(unique_categorized_posts: Post, through = categorizations, source = post, scope = loco_orm::Query::distinct)]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_many(
     ordered_uniq_comments: Comment,
@@ -186,7 +186,7 @@ crate::ser_model!(Categorization);
 #[model(table_name = "tags")]
 #[has_many(taggings: Tagging, foreign_key = tag_id)]
 #[has_many(post_taggings: PostTagging, foreign_key = tag_id)]
-#[has_many(null_taggings: PostTagging, foreign_key = tag_id, scope = |q| q.none())]
+#[has_many(null_taggings: PostTagging, foreign_key = tag_id, scope = loco_orm::Query::none)]
 #[has_many(tagged_posts: Post, through = post_taggings, source = taggable, source_type = Post)]
 #[has_many(null_tagged_posts: Post, through = null_taggings, source = taggable, source_type = Post)]
 #[has_one(tagging: Tagging, foreign_key = tag_id)]

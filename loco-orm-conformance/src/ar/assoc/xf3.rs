@@ -1,5 +1,9 @@
 //! Unit XF: autosave over a `has_one :through` (`autosave_association_test.rb`
 //! `TestAutosaveAssociationOnAHasOneThroughAssociation`).
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 use loco_orm::prelude::*;
 
@@ -13,6 +17,10 @@ pub struct Xf3Organization {
 }
 
 impl Callbacks for Xf3Organization {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         if op == Op::Update {
             return Err(Error::Configuration(OH_NOES.to_owned()));
@@ -54,7 +62,7 @@ pub struct Xf3Message {
     pub subject: Option<String>,
 }
 
-/// `Author` (`authors`), for the reversed has_one through row.
+/// `Author` (`authors`), for the reversed `has_one` through row.
 #[model(table_name = "authors")]
 pub struct Xf3Author {
     pub id: Id<Xf3Author>,

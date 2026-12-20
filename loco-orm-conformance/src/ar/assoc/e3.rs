@@ -10,6 +10,7 @@ thread_local! {
 }
 
 /// `AuthorAddress.destroyed_author_address_ids`.
+#[must_use]
 pub fn destroyed_address_ids() -> Vec<i64> {
     DESTROYED.with(|d| d.borrow().clone())
 }
@@ -52,6 +53,7 @@ thread_local! {
 }
 
 /// `Account.destroyed_account_ids[firm_id]`.
+#[must_use]
 pub fn destroyed_account_ids(firm: i64) -> Vec<i64> {
     DESTROYED_ACCOUNTS.with(|d| {
         d.borrow()

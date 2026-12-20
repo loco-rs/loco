@@ -2,6 +2,10 @@
 //! and for relation scopes that join. `includes(..).where(..)` of a Rails scope is approximated
 //! by a typed `left_joins` plus a condition on the joined table (D121 ruling 5); `has_many
 //! :posts_with_no_comments` reads `left_joins(comments).filter(comments.id is null)`.
+#![allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -44,6 +48,10 @@ crate::ser_model!(JsPost);
 /// `Author` (`author.rb`): `posts_with_no_comments_2` joins the comments in its scope
 /// (`-> { left_joins(:comments).where("comments.id": nil) }`; `posts_with_no_comments` reads the same
 /// rows through `includes` and `where("comments.id" => nil)`), and the readers through it.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "authors")]
 #[has_many(posts: JsPost, foreign_key = author_id)]
 #[has_many(posts_with_no_comments: JsPost, foreign_key = author_id,
@@ -71,6 +79,10 @@ crate::ser_model!(JsAuthor);
 /// `User` (`user.rb`): `has_one :family_tree, -> { where(token: nil) }`, `has_one :family, through:
 /// :family_tree` and `has_many :family_members, through: :family, source: :members` (the
 /// `family_trees` table is read twice and both reads carry the scope).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "users")]
 #[has_one(family_tree: JsFamilyTree, foreign_key = member_id,
     scope = |q| q.filter(JsFamilyTree::token.is_null()))]

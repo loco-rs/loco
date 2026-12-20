@@ -36,6 +36,10 @@ pub mod js;
 pub mod pk;
 
 /// Unit RR (D219): record-level persistence models (`src/ar/rr.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/rr.rs"]
 pub mod rr;
 
@@ -43,5 +47,9 @@ pub mod rr;
 pub mod assoc;
 
 /// Unit KQ (D251): composite keys and query_constraints (`src/ar/kq.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/kq.rs"]
 pub mod kq;

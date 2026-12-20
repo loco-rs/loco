@@ -42,7 +42,7 @@ pub struct ThreadsafeDeveloper {
 }
 crate::ser_model!(ThreadsafeDeveloper);
 
-fn limit_one(q: Query<ThreadsafeDeveloper>) -> Query<ThreadsafeDeveloper> {
+const fn limit_one(q: Query<ThreadsafeDeveloper>) -> Query<ThreadsafeDeveloper> {
     q.limit(1)
 }
 

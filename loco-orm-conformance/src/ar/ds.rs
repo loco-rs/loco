@@ -179,6 +179,10 @@ fn ids_one_five_six(q: Query<SpecialPostDs>) -> Query<SpecialPostDs> {
 /// `Author` (`author.rb`) reduced to the associations whose targets carry a default scope:
 /// `has_one :first_post`, `has_many :first_posts`, `has_many :special_posts_with_default_scope`
 /// and `has_many :posts`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "authors")]
 #[has_one(first_post: FirstPost, foreign_key = author_id)]
 #[has_many(special_posts_with_default_scope: SpecialPostDs, foreign_key = author_id)]
@@ -260,6 +264,10 @@ crate::ser_model!(DsLazyPost);
 /// `ProjectUnscopingDavidDefaultScope` (`project.rb`): `has_and_belongs_to_many :developers,
 /// -> { unscope(where: :name) }, class_name: "LazyBlockDeveloperCalledDavid"`: the target's
 /// default scope (`where(name: "David")`) is taken off the link.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "projects")]
 #[has_and_belongs_to_many(developers: crate::ar::assoc::d1::CalledDavid, join_table = "developers_projects",
     foreign_key = "project_id", association_foreign_key = "developer_id",
@@ -274,6 +282,10 @@ crate::ser_model!(DsProject);
 /// one relation with `extending(..)`. Here it is a trait implemented for the query of any model
 /// and brought into scope where the extension is wanted; `extended()` is the relation carrying
 /// it, and `author()` the method the module defines.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub trait NamedExtension: Sized {
     /// `relation.extending(NamedExtension)`: the relation, now answering the module's methods.
     #[must_use]

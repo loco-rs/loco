@@ -96,6 +96,10 @@ static SERIAL: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 const ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Per-test time limit in seconds (env `ORM_TEST_TIMEOUT_SECS`, default 300, 0 = none).
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the explicit match mirrors the Rails branch being ported"
+)]
 fn test_timeout() -> Option<std::time::Duration> {
     let secs = match std::env::var("ORM_TEST_TIMEOUT_SECS") {
         Ok(v) => v.trim().parse::<u64>().unwrap_or_else(|_| {
@@ -118,7 +122,7 @@ fn watchdog(id: &str) -> std::sync::mpsc::Sender<()> {
         let spawned = std::thread::Builder::new()
             .name("orm-watchdog".into())
             .spawn(move || {
-                if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(limit) {
+                if rx.recv_timeout(limit) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
                     let msg = format!(
                         "\nORM_TEST_TIMEOUT: test `{id}` ran longer than {}s \
                          (ORM_TEST_TIMEOUT_SECS); aborting the process\n",
@@ -150,7 +154,7 @@ pub(crate) fn test_id() -> String {
 
 /// Sets the sequence of every single-column integer primary key of the current schema (whatever
 /// the column is called: `id`, `"ID"`) to `MAX(key) + 1` of its table.
-const RESET_SEQUENCES: &str = r#"DO $$
+const RESET_SEQUENCES: &str = r"DO $$
 DECLARE r record;
 BEGIN
   FOR r IN
@@ -165,7 +169,7 @@ BEGIN
       'SELECT setval(pg_get_serial_sequence(%L, %L), (SELECT COALESCE(MAX(%I), 0) + 1 FROM %I), false)',
       quote_ident(r.relname), r.attname, r.attname, r.relname);
   END LOOP;
-END $$"#;
+END $$";
 
 impl Cx {
     /// An ActiveRecord-area test with the Rails fixture sets it declares
@@ -618,6 +622,10 @@ fn with_clock(options: ConnectOptions, clock: &ClockChoice) -> ConnectOptions {
     }
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the explicit match mirrors the Rails branch being ported"
+)]
 async fn sqlite(arel: bool, fixtures: &[Fixture], clock: &ClockChoice, file: Option<&str>) -> Db {
     // `file`: a database file with two connections (Rails' own SQLite run of a test that
     // overlaps two transactions); the default is one in-memory connection.
@@ -685,6 +693,10 @@ fn read(p: &Path) -> String {
 /// PostgreSQL 18 server of the rows that need a feature older servers lack (`ORM_PG18_URL`:
 /// `VIRTUAL` generated columns, the `pg_hint_plan` extension). Only [`Cx::pg18`] and
 /// `Mig::pg18` use the second one; every other test stays on `ORM_PG_URL`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cluster {
     /// `ORM_PG_URL`.

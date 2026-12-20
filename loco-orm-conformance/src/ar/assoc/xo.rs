@@ -16,10 +16,11 @@ pub enum Breed {
 }
 
 impl Breed {
-    pub fn name(self) -> &'static str {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
-            Breed::African => "african",
-            Breed::Australian => "australian",
+            Self::African => "african",
+            Self::Australian => "australian",
         }
     }
 }
@@ -84,6 +85,7 @@ pub struct Pirate {
 crate::ser_model!(Pirate);
 
 /// `Treasure`: `belongs_to :looter, polymorphic: true`, `has_and_belongs_to_many :parrots`.
+///
 /// A treasure with no looter is not read through this model (an optional `#[polymorphic]` is not
 /// built), only inserted by the fixtures.
 #[model(table_name = "treasures")]
@@ -242,9 +244,9 @@ pub enum Language {
 impl Ser for Language {
     fn ser(&self) -> Value {
         json!(match self {
-            Language::English => "english",
-            Language::Spanish => "spanish",
-            Language::French => "french",
+            Self::English => "english",
+            Self::Spanish => "spanish",
+            Self::French => "french",
         })
     }
 }

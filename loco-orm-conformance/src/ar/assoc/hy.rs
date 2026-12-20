@@ -381,6 +381,10 @@ pub mod refl {
     /// `Firm`: one relation of each kind per option set `ActiveRecord::Reflection.create(kind,
     /// name, nil, options, Firm)` is given: none, `validate: true`, `autosave: true`, and
     /// `autosave: true, validate: false`.
+    #[allow(
+        clippy::too_long_first_doc_paragraph,
+        reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+    )]
     #[model(table_name = "companies")]
     #[has_many(clients: Client, foreign_key = firm_id)]
     #[has_many(clients_validate: Client, foreign_key = firm_id, validate)]

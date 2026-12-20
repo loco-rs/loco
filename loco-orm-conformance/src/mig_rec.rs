@@ -240,6 +240,10 @@ impl Rec {
     /// On an operation these projections do not cover.
     #[must_use]
     #[allow(clippy::too_many_lines)]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the explicit match mirrors the Rails branch being ported"
+    )]
     pub fn cmd(&self, op: &RecordedOp) -> Value {
         let three =
             |verb: &str, args: Vec<Value>, block: Value| json!([opt_sym(verb), args, block]);

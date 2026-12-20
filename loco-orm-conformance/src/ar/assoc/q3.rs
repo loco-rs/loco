@@ -91,7 +91,7 @@ pub struct Customer {
 crate::ser_model!(Customer);
 
 /// `Address` (`customer.rb`): `composed_of :address, mapping: [%w(address_street street), ..]`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Address {
     pub street: String,
     pub city: String,
@@ -150,7 +150,7 @@ impl ComposedNil<Customer> for Address {
 }
 
 /// `Money` (`customer.rb`): `composed_of :balance, class_name: "Money", mapping: %i(balance amount)`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Money {
     pub amount: i32,
 }
@@ -177,7 +177,7 @@ impl ComposedWrite<Customer> for Money {
 }
 
 /// `GpsLocation` (`customer.rb`): `composed_of :gps_location, allow_nil: true`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GpsLocation {
     pub gps_location: String,
 }
@@ -286,8 +286,9 @@ crate::ser_model!(CoolCar);
 
 impl CoolCar {
     /// `scope :order_using_new_style, -> { order("name asc") }`.
-    pub fn order_using_new_style() -> Query<CoolCar> {
-        order_new_style(CoolCar::query())
+    #[must_use]
+    pub fn order_using_new_style() -> Query<Self> {
+        order_new_style(Self::query())
     }
 }
 

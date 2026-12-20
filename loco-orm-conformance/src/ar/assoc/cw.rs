@@ -1,4 +1,8 @@
 //! Unit CW (D459): models of the create-with / built-record rows.
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;

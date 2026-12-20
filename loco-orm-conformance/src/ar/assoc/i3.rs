@@ -123,8 +123,8 @@ pub mod chef {
 
     use loco_orm::prelude::*;
 
-    /// The six `*_callbacks_counter` readers of a chef: before_validation, before_create,
-    /// before_save, after_validation, after_create, after_save.
+    /// The six `*_callbacks_counter` readers of a chef: `before_validation`, `before_create`,
+    /// `before_save`, `after_validation`, `after_create`, `after_save`.
     pub static CHEF: [AtomicU32; 6] = [
         AtomicU32::new(0),
         AtomicU32::new(0),
@@ -135,6 +135,7 @@ pub mod chef {
     ];
 
     /// Take and reset the six counters.
+    #[must_use]
     pub fn take_chef() -> [u32; 6] {
         std::array::from_fn(|i| CHEF[i].swap(0, Ordering::SeqCst))
     }

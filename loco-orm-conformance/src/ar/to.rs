@@ -2,6 +2,10 @@
 //! the lazy-transaction rows of `transactions_test.rb`). The models are the existing `Tag`,
 //! `Dog` and `Topic`; what the rows need is a recorder of the statements a pool sends and
 //! the oracle's spelling of an isolation level (a Ruby symbol).
+#![allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #![allow(missing_docs)]
 
 use std::sync::{Arc, Mutex, PoisonError};

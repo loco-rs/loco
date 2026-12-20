@@ -34,6 +34,10 @@ crate::ser_model!(PyComment);
 /// `Class.new(Type::Value) { def serialize(_) = raise }` (`types_test.rb:8`): a user type that
 /// accepts any value and refuses to serialise it, so the value can be held, reassigned and read
 /// back, and only the write fails (D531).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub struct InvalidForDatabase;
 
 impl loco_orm::types::AttributeType for InvalidForDatabase {

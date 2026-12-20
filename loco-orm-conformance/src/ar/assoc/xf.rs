@@ -1,15 +1,21 @@
 //! Unit XF: nested-attributes models (`nested_attributes_test.rb`) for an owner-method `reject_if`,
 //! a transient child attribute handed to the destroy callback, and a numeric nested column.
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 use loco_orm::prelude::*;
 use std::sync::{Mutex, PoisonError};
 
 /// `reject_if: :new_record?`.
-pub fn new_record(owner: Option<&XfPirate>, _: &XfShipParams) -> bool {
+#[must_use]
+pub const fn new_record(owner: Option<&XfPirate>, _: &XfShipParams) -> bool {
     owner.is_none()
 }
 
 /// `Pirate#reject_empty_ships_on_create`: `attributes.delete("_reject_me_if_new").present? && !persisted?`.
+#[must_use]
 pub fn reject_empty_ships_on_create(owner: Option<&XfPirate>, ship: &XfShipParams) -> bool {
     ship.reject_me_if_new.flatten() == Some(true) && owner.is_none()
 }
@@ -118,9 +124,10 @@ crate::ser_model!(XfPet);
 impl Callbacks for XfPet {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.after_destroy(|pet| {
-            *AFTER_DESTROY_OUTPUT
+            AFTER_DESTROY_OUTPUT
                 .lock()
-                .unwrap_or_else(PoisonError::into_inner) = pet.current_user.clone();
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone_from(&pet.current_user);
             Ok(())
         });
     }

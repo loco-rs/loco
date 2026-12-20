@@ -152,6 +152,10 @@ crate::ser_model!(AdminAccount);
 /// `Admin::User` (`admin/user.rb`): `belongs_to :account`; `settings`, `parent`, `spouse`,
 /// `configs`, `preferences`, `json_data`, `json_data_empty` and `params` are stores (a NULL or
 /// blank text reads as `{}`), `json_options` a JSON column.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "admin_users")]
 #[belongs_to(account: AdminAccount, foreign_key = account_id)]
 pub struct AdminUser {

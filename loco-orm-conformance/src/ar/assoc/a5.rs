@@ -2,6 +2,14 @@
 //! Rails fixture tables with the relation options the tests declare (`autosave`, `validate`,
 //! `autosave = false`), plus the `has_and_belongs_to_many` collections a `Graph` saves through
 //! `Graph::habtm`. STI is the base table (R05): a created `Client` / `Firm` sets `type` itself.
+#![allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use crate::models::Post;
@@ -12,6 +20,10 @@ use loco_orm::prelude::*;
 /// `Firm`: `has_many :clients_of_firm` (validated by default), `:unvalidated_clients_of_firm`
 /// (`validate: false`), `:clients`, `:accounts`, `:unautosaved_accounts` (`autosave: false`),
 /// `has_one :account`, `:unautosaved_account` (`autosave: false`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "companies")]
 #[has_many(clients_of_firm: Client, foreign_key = client_of, scope = |q| q.filter(Client::type_.eq("Client")).order(Client::id))]
 #[has_many(unvalidated_clients_of_firm: Client, foreign_key = client_of, validate = false, scope = |q| q.filter(Client::type_.eq("Client")).order(Client::id))]
@@ -382,6 +394,10 @@ crate::ser_model!(Iris);
 /// What `validates_numericality_of :price` rejects, as a stored sentinel: a column of numbers cannot
 /// hold `"not a number"` (the typed rule is a gap, `numericality-rule`), so a negative price
 /// stands for it and carries Rails' message.
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "pub signature is frozen; the tests pass a reference"
+)]
 fn is_a_number(price: &i32) -> std::result::Result<(), String> {
     if *price < 0 {
         Err("is not a number".to_owned())

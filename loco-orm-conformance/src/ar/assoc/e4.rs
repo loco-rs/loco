@@ -99,6 +99,10 @@ crate::ser_model!(Reference);
 /// `Author` with `has_one :post_about_thinking_with_last_comment, -> { where("posts.title like
 /// '%thinking%'").includes(:last_comment) }`: the `includes` is the explicit `.includes(..)` of a
 /// port, so the relation is the filtered `has_one`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "authors")]
 #[has_one(post_about_thinking: LastPost, foreign_key = author_id, scope = |q| q.filter(LastPost::title.like("%thinking%")))]
 pub struct ThinkingAuthor {

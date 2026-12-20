@@ -38,13 +38,16 @@ pub struct FieldPirate {
 pub mod round_trip {
     use loco_orm::prelude::*;
 
+    #[must_use]
     pub fn default_email() -> String {
         "test@test.com".to_owned()
     }
-    pub fn default_approved() -> bool {
+    #[must_use]
+    pub const fn default_approved() -> bool {
         true
     }
-    pub fn default_replies_count() -> i32 {
+    #[must_use]
+    pub const fn default_replies_count() -> i32 {
         0
     }
 

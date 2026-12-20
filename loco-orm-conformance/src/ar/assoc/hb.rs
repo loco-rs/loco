@@ -8,6 +8,10 @@
 //!   link's columns.
 //! - A model's name is its struct's name, so a struct here carries the Rails class name the trace
 //!   records (`Firm`, `Client`, `Author`): each is its own type in this module.
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -123,6 +127,10 @@ crate::ser_model!(Company);
 /// `Author`: `has_many :posts`, `has_one :essay, primary_key: :name`, `has_many :subscribers,
 /// through: :subscriptions`, `has_many :essay_categories, through: :essays`, `has_many :comments,
 /// through: :posts`, `has_many :tags, through: :posts` (nested) and `tags_with_primary_key`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_one(essay: Essay, foreign_key = writer_id, primary_key = name)]
@@ -522,6 +530,10 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> CommentsExtension
 /// extension is called on (`comments.offset(1).find_most_recent`, `comments.not_again`): a trait
 /// for the query, so it follows the relation through `offset`/`where`/scopes.
 #[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
+#[allow(
     async_fn_in_trait,
     reason = "a test-only extension trait implemented and awaited inside this crate; no `Send` bound is needed"
 )]
@@ -551,6 +563,10 @@ impl CommentsQueryExtension for loco_orm::Query<F1Comment, F1Comment, ()> {
 /// `Project.all_as_method` / `scope :all_as_scope` (`project.rb:36-39`): class methods that answer
 /// `all`, reached through an association (`developer.projects.all_as_method`). A trait for the
 /// model's query, so a relation carries them like any scope.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub trait ProjectAllAs: Sized {
     /// `def self.all_as_method; all; end`.
     #[must_use]
@@ -609,6 +625,7 @@ pub struct SuperTreasure {
 crate::ser_model!(SuperTreasure);
 
 /// `Pirate::PostTreasuresExtension#build`: `super({ name: "from extension" }.merge(attributes))`.
+///
 /// The nested-attributes path builds each child through the association, so the extension is
 /// applied to the attributes before they become the nested params.
 pub trait PostTreasuresExtension: Sized {
@@ -632,6 +649,10 @@ impl PostTreasuresExtension for SuperTreasureParams {
 /// `default_scope { extending OopsExtension }` and `scope :oops_comments`. A trait method cannot
 /// override an inherent one, so `extending` hands back a relation of its own type, whose
 /// `destroy_all` is the override; the others stay one `.0` away.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub struct OopsRelation<Q>(pub Q);
 
 impl<Q> OopsRelation<Q> {
@@ -639,6 +660,14 @@ impl<Q> OopsRelation<Q> {
     ///
     /// # Errors
     /// Always.
+    #[allow(
+        clippy::unused_async,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
     pub async fn destroy_all<E: loco_orm::Executor>(self, _db: &E) -> loco_orm::Result<u64> {
         Err(loco_orm::Error::Configuration("OopsError".into()))
     }
@@ -917,7 +946,7 @@ pub trait CommentsAssociation<'a, R: Relation> {
 }
 
 impl<'a, R: Relation> CommentsAssociation<'a, R> for HasManyOf<'a, R> {
-    fn the_association(&self) -> HasManyOf<'a, R> {
+    fn the_association(&self) -> Self {
         self.proxy_association()
     }
 }

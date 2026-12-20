@@ -1,5 +1,9 @@
 //! Unit HC models (D223): what HB (D218) left. Rails models over fixture tables, one section
 //! per feature the unit built.
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -9,6 +13,10 @@ use loco_orm::prelude::*;
 /// `Pirate`: `has_and_belongs_to_many :parrots` with `accepts_nested_attributes_for :parrots,
 /// allow_destroy: true, reject_if: proc(&:empty?)`; `parrots_limited` is the `limit: 2` the
 /// limit tests re-declare.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "pirates")]
 #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", nested(allow_destroy, reject_empty))]
 #[has_and_belongs_to_many(parrots_limited: Parrot, join_table = "parrots_pirates", nested(limit = 2, allow_destroy, reject_empty))]
@@ -66,6 +74,10 @@ crate::ser_model!(Post);
 /// foreign_key: :sponsorable_id` (`sponsor.rb`): the same two columns as `sponsorable`, named
 /// by the options. A Rust model field is one pair of columns, so the second reference over
 /// them is a second model over the table.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "sponsors")]
 pub struct SponsorThing {
     pub id: Id<SponsorThing>,
@@ -186,6 +198,10 @@ use std::sync::atomic::{AtomicI64, Ordering};
 /// `Bulb#count_after_create`: the number of the car's bulbs a hook counted inside `after_create`
 /// (`-1`: the hook did not run). A record here is a stored row, so what Rails keeps on the
 /// instance is kept in a static; the harness runs one test at a time.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub static COUNT_AFTER_CREATE: AtomicI64 = AtomicI64::new(-1);
 
 fn defaulty(query: Query<CountBulb>) -> Query<CountBulb> {
@@ -215,6 +231,10 @@ crate::ser_model!(CountCar);
 /// `Bulb`: `default_scope { where(name: "defaulty") }` and `after_create :record_count_after_create`,
 /// which counts the car's bulbs (`Bulb.unscoped { car&.bulbs&.count }`) as the database holds them
 /// inside the create.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "bulbs", callbacks, default_scope = defaulty)]
 #[belongs_to(car: CountCar)]
 pub struct CountBulb {
@@ -234,8 +254,8 @@ impl Callbacks for CountBulb {
         if op == Op::Create
             && let Some(car) = self.car_id
         {
-            let count = CountBulb::unscoped()
-                .filter(CountBulb::car_id.eq(car))
+            let count = Self::unscoped()
+                .filter(Self::car_id.eq(car))
                 .count()
                 .on(db)
                 .await?;
@@ -281,6 +301,10 @@ pub struct RollbackClient {
 crate::ser_model!(RollbackClient);
 
 impl Callbacks for RollbackClient {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
     async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
         if ROLLBACK_ON_SAVE.load(Ordering::SeqCst) {
             return Err(Error::RolledBack);
@@ -301,9 +325,13 @@ impl Callbacks for RollbackClient {
 /// `has_many :references, -> { distinct }, through: :citations, source: :reference_of`. The ten
 /// `enum` attributes are stored as the integers and strings the table holds; a record is
 /// serialised through the harness's enum table, which names each by its Rails name.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "books")]
 #[has_many(citations: BookCitation, foreign_key = book1_id)]
-#[has_many(references: EnumBook, through = citations, source = reference_of, scope = |q| q.distinct())]
+#[has_many(references: EnumBook, through = citations, source = reference_of, scope = loco_orm::Query::distinct)]
 pub struct EnumBook {
     pub id: Id<EnumBook>,
     pub author_id: Option<i64>,

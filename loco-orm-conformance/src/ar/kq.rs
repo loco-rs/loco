@@ -26,6 +26,10 @@ crate::ser_model!(KqBlogPost);
 /// `Sharded::Comment`: primary key `id`, `query_constraints :blog_id, :id` (the row's address);
 /// `belongs_to :blog_post` over `[:blog_id, :blog_post_id]`. `blog_id` is nullable: a comment taken
 /// off its post has none, and is still the row `blog_id IS NULL AND id = ?`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "sharded_comments", query_constraints = (blog_id, id))]
 #[belongs_to(blog_post: KqBlogPost, foreign_key = (blog_id, blog_post_id))]
 pub struct KqComment {
@@ -39,6 +43,10 @@ crate::ser_model!(KqComment);
 /// `Sharded::BlogPostWithRevision`: `query_constraints :blog_id, :revision, :id` (the row's
 /// address, three columns) while its `has_many :comments, primary_key: [:blog_id, :id]` links over
 /// the two columns of the key.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(
     table_name = "sharded_blog_posts",
     primary_key = (blog_id, id),
@@ -155,7 +163,11 @@ crate::ser_model!(KqNonCpkBook);
 
 /// `Cpk::BookWithOrderAgreements`: `belongs_to :order` over `[:shop_id, :order_id]`, and the order's
 /// agreements through it (`has_many :order_agreements, through: :order`). Its `has_one :order_agreement,
-/// through: :order, source: :order_agreements` reads the first row of a has_many source.
+/// through: :order, source: :order_agreements` reads the first row of a `has_many` source.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "cpk_books", primary_key = (author_id, id))]
 #[belongs_to(order: crate::ar::cr::CrOrder, foreign_key = (shop_id, order_id))]
 #[has_many(order_agreements: crate::ar::cr::CrOrderAgreement, through = order, source = order_agreements)]

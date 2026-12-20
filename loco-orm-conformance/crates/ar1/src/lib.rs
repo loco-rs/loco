@@ -7,6 +7,10 @@
 pub use loco_orm_conformance_core::*;
 
 /// Arel visitor/node models (13), moved out of the core crate to keep it small.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/arel.rs"]
 pub mod arel;
 

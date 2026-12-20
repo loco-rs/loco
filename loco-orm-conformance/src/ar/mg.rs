@@ -46,7 +46,7 @@ pub struct Reminder {
 crate::ser_model!(Reminder);
 
 /// `new_isolated_reminder_class` with no prefix or suffix: the model names `reminders`
-/// (`proper_table_name(reminder_class)`, migration_test L848 and L850).
+/// (`proper_table_name(reminder_class)`, `migration_test` L848 and L850).
 pub mod pm_reminder_plain {
     use loco_orm::prelude::*;
 

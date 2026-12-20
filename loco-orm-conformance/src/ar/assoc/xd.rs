@@ -13,7 +13,7 @@ use loco_orm::prelude::*;
 #[has_many(posts: XdPost, foreign_key = author_id)]
 #[has_many(posts_by_id: XdPost, foreign_key = author_id, scope = |q| q.order(XdPost::id))]
 #[has_many(tags: XdTag, through = posts, source = tags)]
-#[has_many(similar_posts: XdPost, through = tags, source = tagged_posts, scope = |q| q.distinct())]
+#[has_many(similar_posts: XdPost, through = tags, source = tagged_posts, scope = loco_orm::Query::distinct)]
 #[has_many(author_favorites: XdAuthorFavorite, foreign_key = author_id)]
 #[has_many(
     favorite_authors: XdAuthor,
@@ -130,7 +130,7 @@ crate::ser_model!(XdPostesque);
 #[model(table_name = "authors")]
 #[has_many(posts: XdPostI, foreign_key = author_id)]
 #[has_many(tags: XdTagI, through = posts, source = tags)]
-#[has_many(similar_posts: XdPostI, through = tags, source = tagged_posts, scope = |q| q.distinct())]
+#[has_many(similar_posts: XdPostI, through = tags, source = tagged_posts, scope = loco_orm::Query::distinct)]
 #[has_many(author_favorites: XdAuthorFavoriteI, foreign_key = author_id)]
 #[has_many(
     favorite_authors: XdAuthorI,
@@ -330,7 +330,7 @@ pub struct XdPostCount {
 }
 crate::ser_model!(XdPostCount);
 
-/// `CommentOverlappingCounterCache`: two belongs_to over one counter column name, one of them polymorphic.
+/// `CommentOverlappingCounterCache`: two `belongs_to` over one counter column name, one of them polymorphic.
 #[model(table_name = "comment_overlapping_counter_caches")]
 #[belongs_to(user_comments_count: XdUserCount, foreign_key = user_comments_count_id, counter_cache = comments_count)]
 #[belongs_to(post_comments_count: XdPostCount, foreign_key = post_comments_count_id)]

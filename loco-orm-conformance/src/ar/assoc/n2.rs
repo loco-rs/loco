@@ -1,17 +1,24 @@
 //! Unit N2: the nested-attributes fixture models (D124): `Pirate`, `Ship`, `ShipPart`, `Bird`,
 //! `Human`, `Interest` with the `accepts_nested_attributes_for` options Rails' tests declare.
+//!
 //! Each variant a test re-declares (`allow_destroy: false`, `reject_if: proc { true }`,
 //! `update_only`) is its own relation, since Rails re-declares it on the class mid-test.
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
 
 /// `reject_if: proc { |attributes| true }`.
-pub fn always<P>(_: &P) -> bool {
+#[must_use]
+pub const fn always<P>(_: &P) -> bool {
     true
 }
 
 /// `reject_if: ->(a) { a[:name] == "The Golden Hind" }`.
+#[must_use]
 pub fn golden_hind(ship: &ShipParams) -> bool {
     ship.name.as_ref().and_then(|n| n.as_deref()) == Some("The Golden Hind")
 }
@@ -25,7 +32,8 @@ pub fn nameless_ship(ship: &ShipParams) -> bool {
 }
 
 /// `reject_if: proc { |attributes| attributes[:id].blank? }`.
-pub fn idless_ship(ship: &ShipParams) -> bool {
+#[must_use]
+pub const fn idless_ship(ship: &ShipParams) -> bool {
     ship.id.is_none()
 }
 

@@ -33,6 +33,7 @@ pub fn take_rows() -> Vec<(i64, String)> {
 }
 
 /// How many `kind` events (`"commit"` / `"rollback"`) the row `id` heard, of the log `rows`.
+#[must_use]
 pub fn count_of(rows: &[(i64, String)], id: i64, kind: &str) -> usize {
     rows.iter()
         .filter(|(row, event)| *row == id && event.split(':').next() == Some(kind))
@@ -70,6 +71,7 @@ fn say(event: &str) {
 }
 
 /// The names `say` recorded, in order (Rails' `topic.history` of symbols).
+#[must_use]
 pub fn take_names() -> Vec<String> {
     take_rows().into_iter().map(|(_, name)| name).collect()
 }
@@ -77,6 +79,10 @@ pub fn take_names() -> Vec<String> {
 /// `CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions` with its
 /// `before_commit` (`transaction_callbacks_test.rb:605`). Commit callbacks run in reverse
 /// registration order, so a create is `create_and_update` then `create_and_destroy`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "topics", callbacks)]
 pub struct D2Multi {
     pub id: Id<D2Multi>,
@@ -172,6 +178,10 @@ impl Callbacks for D2Named {
         });
     }
 
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         // `after_create :track_create` and `after_update :call_once` (a changed author name).
         if matches!(op, Op::Create | Op::Update) {

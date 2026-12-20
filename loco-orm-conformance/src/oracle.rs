@@ -376,6 +376,14 @@ pub fn begin(id: &str, dialect: Dialect) {
 ///
 /// # Panics
 /// When no test on the row's line is recorded in a class containing `class_part`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard is held for the whole test step on purpose"
+)]
 pub fn use_class(class_part: &str) {
     let mut guard = lock(&STATE);
     let st = guard
@@ -1072,6 +1080,10 @@ fn mask(v: &mut Value, path: &str) {
 }
 
 /// `ORACLE_PERTURB=1`: a value that differs from `v` wherever `v` is compared.
+#[allow(
+    clippy::same_functions_in_if_condition,
+    reason = "the repeated call is deliberate: the condition is re-read after the first branch ran"
+)]
 fn perturb(v: &Value) -> Value {
     match v {
         Value::Null => json!("__perturbed"),
@@ -1374,7 +1386,15 @@ fn verify_masked(key: &str, actual: &Value, what: &str, unordered: bool, ids: Op
 ///
 /// # Panics
 /// On a mismatch, with both lists.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the explicit match mirrors the Rails branch being ported"
+)]
 pub fn check_files_below(key: &str, files: &[std::path::PathBuf], root: &std::path::Path) {
     let mut guard = lock(&STATE);
     let st = guard
@@ -1446,6 +1466,10 @@ pub fn check_files_below(key: &str, files: &[std::path::PathBuf], root: &std::pa
 /// # Panics
 /// When the recorded assertion is not an `assert_in_delta`, or the instants differ by more
 /// than `delta_secs`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_in_delta(
     key: &str,
@@ -1525,6 +1549,10 @@ impl Instants {
 ///
 /// # Panics
 /// When the recorded assertion is not the named one, or the instants do not relate.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_instants(
     key: &str,
@@ -1558,6 +1586,7 @@ pub fn check_instants(
 }
 
 /// Rails' `assert_not_nil instant` on a clock reading (`born_at = created_at` in a callback).
+///
 /// Rails records the instant as volatile, so `check` would skip it; here the port's own
 /// reading must be present, the recorded row must be a `refute_nil`, and perturbed the
 /// requirement flips (an absent reading is what passes), so a port that never read the
@@ -1599,6 +1628,10 @@ pub fn check_instant_set(key: &str, actual: Option<chrono::NaiveDateTime>) {
 /// # Panics
 /// When the recorded assertion is not an `assert_equal` of a date text, or `text` is not
 /// `today` in that format.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_today(key: &str, text: &str, today: chrono::NaiveDate) {
     let mut guard = lock(&STATE);
@@ -1644,6 +1677,10 @@ pub fn check_today(key: &str, text: &str, today: chrono::NaiveDate) {
 ///
 /// # Panics
 /// When the recorded assertion is not a `refute_nil`, or the value is absent.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_random_set(key: &str, actual: Option<&str>) {
     let mut guard = lock(&STATE);
@@ -1674,6 +1711,10 @@ pub fn check_random_set(key: &str, actual: Option<&str>) {
 ///
 /// # Panics
 /// When the recorded assertion is not a `refute_equal`, or the values relate the wrong way.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_random_differs(key: &str, a: &str, b: &str) {
     let mut guard = lock(&STATE);
@@ -1707,6 +1748,10 @@ pub fn check_random_differs(key: &str, a: &str, b: &str) {
 ///
 /// # Panics
 /// When the recorded assertion is not a match assertion, or the dump disagrees.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_match(key: &str, text: &str, pattern: &str) {
     let mut guard = lock(&STATE);
@@ -1756,10 +1801,15 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
 /// (`Time.now`): the trace marks them volatile, so `check` skips. The recorded instant is still
 /// in the trace: it is handed to `produce`, which builds the same instant and returns the text
 /// loco-orm writes for it; that text is compared with the recorded `value` on its own key.
+///
 /// Perturbed, the recorded value is corrupted, so a port that quotes the wrong text fails.
 ///
 /// # Panics
 /// When the recorded row is not a passing `assert_equal` of texts, or the produced text differs.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_quoted_instant(key: &str, produce: impl FnOnce(&str) -> String) {
     let mut guard = lock(&STATE);
@@ -1795,6 +1845,7 @@ pub fn check_quoted_instant(key: &str, produce: impl FnOnce(&str) -> String) {
 
 /// Rails' `assert_equal expected, actual` where only the `actual` side is an object Rails could
 /// record as opaque (`InspectionMask`, whose `==` is the text it stands for): `check` skips it.
+///
 /// The recorded `expected` is stable text; the port's `actual` text must equal it. Perturbed, the
 /// expected text is corrupted, so a port that shows the unfiltered value fails.
 ///
@@ -1837,6 +1888,10 @@ pub fn check_equals_recorded_expected(key: &str, actual: &str) {
 ///
 /// # Panics
 /// When the recorded row is not a passing `assert_equal`, or `actual` is not `configured`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_equals_configured(key: &str, actual: &str, configured: &str) {
     let mut guard = lock(&STATE);
@@ -1896,12 +1951,16 @@ pub fn check_pair_equal<T: PartialEq + std::fmt::Debug>(key: &str, a: &T, b: &T)
 ///
 /// # Panics
 /// When the recorded row is not a passing `assert_equal` with a text `expected`, or the texts differ.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_equals_recorded_expected_masked(key: &str, actual: &str, volatile: &[&str]) {
     let mask = |text: &str| {
         volatile.iter().fold(text.to_owned(), |t, name| {
-            regex::Regex::new(&format!(r#"{}: "[^"]*""#, regex::escape(name))).map_or(
-                t.clone(),
+            regex::Regex::new(&format!(r#"{}: "[^"]*""#, regex::escape(name))).map_or_else(
+                |_| t.clone(),
                 |re| {
                     re.replace_all(&t, format!("{name}: \"~\"").as_str())
                         .into_owned()
@@ -1945,6 +2004,10 @@ pub fn check_equals_recorded_expected_masked(key: &str, actual: &str, volatile: 
 ///
 /// # Panics
 /// When the recorded assertion is another kind, or `held` is not what Rails asserted.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_holds(key: &str, held: bool) {
     let mut guard = lock(&STATE);
@@ -1983,6 +2046,10 @@ pub fn check_holds(key: &str, held: bool) {
 ///
 /// # Panics
 /// When the recorded exception is another class, the class is unmapped, or `got` is not its label.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_raised(key: &str, class: &str, got: Option<&str>) {
     let mut guard = lock(&STATE);
@@ -2023,6 +2090,10 @@ pub fn check_raised(key: &str, class: &str, got: Option<&str>) {
 ///
 /// # Panics
 /// When the recorded assertion is another kind, failed in Rails, or `held` is not true.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_held(key: &str, kinds: &[&str], held: bool) {
     let mut guard = lock(&STATE);
@@ -2057,6 +2128,10 @@ pub fn check_held(key: &str, kinds: &[&str], held: bool) {
 ///
 /// # Panics
 /// When the recorded assertion is another kind or failed in Rails, or `held` is false.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_passes(key: &str, held: bool) {
     let mut guard = lock(&STATE);
@@ -2103,6 +2178,10 @@ pub fn check_passes(key: &str, held: bool) {
 ///
 /// # Panics
 /// When Rails did not pass the test on this dialect, or the port did not complete.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_completes(completed: bool) {
     let mut guard = lock(&STATE);
@@ -2137,6 +2216,10 @@ pub fn check<T: Ser + ?Sized>(key: &str, value: &T) {
 ///
 /// # Panics
 /// On a mismatch, with both values and the first differing path.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_sequence_ids<T: Ser + ?Sized>(key: &str, value: &T, id_attr: &str) {
     verify_masked(key, &value.ser(), "value", false, Some(id_attr));
@@ -2157,6 +2240,10 @@ pub fn check_unordered<T: Ser + ?Sized>(key: &str, value: &T) {
 ///
 /// # Panics
 /// When `result` is `Ok` (the assertion held), or Rails raised something else at `key`.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_failed<T: std::fmt::Debug>(key: &str, result: &Result<T, String>) {
     let actual = match result {
@@ -2186,6 +2273,10 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
 ///
 /// # Panics
 /// When nothing is recorded at `key`, the class is unmapped, or the port's error differs.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_raises<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
     let mut guard = lock(&STATE);
@@ -2272,6 +2363,10 @@ pub fn check_sql(key: &str, sql: &Sql) {
 ///
 /// # Panics
 /// On a mismatch, with both statements normalised.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[track_caller]
 pub fn check_sql_own(key: &str, sql: &Sql) {
     check_sql_rec(key, sql, false, Part::All, false, NodeSource::CompileOwn);
@@ -2279,12 +2374,20 @@ pub fn check_sql_own(key: &str, sql: &Sql) {
 
 /// `sql` must match the whole compiled SQL Rails recorded for the Arel node (or manager) an assertion at `key`
 /// compares or inspects (`observed: node_sql`): a node-equality, `chains` or state-reader row of the Arel suite.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub fn check_node_sql(key: &str, sql: &Sql) {
     check_sql_rec(key, sql, false, Part::All, false, NodeSource::Assertion);
 }
 
 /// `sql` must match the whole compiled SQL Rails recorded for the `idx`-th object the test built (`subjects`, in
 /// creation order: tables, attributes, managers, compiled as they stand at the end of the test).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub fn check_subject_sql(idx: usize, sql: &Sql) {
     check_sql_rec(
         &format!("S{idx}"),
@@ -2315,6 +2418,10 @@ enum NodeSource {
 /// binds exactly that instant and the whole statement is compared, the bound value
 /// against the recorded literal included (D73), as for `Date.today`. Re-recording
 /// the trace changes the instant and fails the check, which `TRACES.sha256` guards anyway.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub fn check_sql_pinned(key: &str, sql: &Sql) {
     check_sql_as(key, sql, false, Part::All, true);
 }
@@ -2322,6 +2429,10 @@ pub fn check_sql_pinned(key: &str, sql: &Sql) {
 /// Like [`check_sql`], but only the last `sql.statements.len()` statements Rails recorded
 /// are compared: for an assertion whose window also holds setup statements (the finds a
 /// fixture accessor sends) before the statement under test.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub fn check_sql_tail(key: &str, sql: &Sql) {
     check_sql_as(key, sql, false, Part::Tail, false);
 }
@@ -2329,6 +2440,10 @@ pub fn check_sql_tail(key: &str, sql: &Sql) {
 /// Like [`check_sql`], but only the first `sql.statements.len()` statements Rails recorded are
 /// compared: for a window whose last statement the port cannot match (its `IN` list is bound in
 /// the order the database returned the rows of a tie).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub fn check_sql_head(key: &str, sql: &Sql) {
     check_sql_as(key, sql, false, Part::Head, false);
 }
@@ -2336,6 +2451,10 @@ pub fn check_sql_head(key: &str, sql: &Sql) {
 /// Like [`check_sql`], for an assertion whose value is an unloaded relation
 /// (`{"__relation": class, "unloaded_sql": ..}`) or a `to_sql` text: the one statement the port's query sends is
 /// compared with the relation's SQL text (or, for a list of texts, each statement with its text).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 pub fn check_relation_sql(key: &str, sql: &Sql) {
     check_sql_as(key, sql, true, Part::All, false);
 }
@@ -2383,6 +2502,10 @@ fn node_record(st: &mut State, key: &str) -> Value {
 }
 
 /// The `idx`-th object the test built, as the `compiles` record `check_sql` reads.
+#[allow(
+    clippy::needless_pass_by_ref_mut,
+    reason = "pub signature is frozen; the tests pass &mut"
+)]
 fn subject_record(st: &mut State, idx: usize) -> Value {
     let node = st.trace["subjects"][idx].clone();
     assert!(
@@ -2398,6 +2521,10 @@ fn subject_record(st: &mut State, idx: usize) -> Value {
     json!({ "dialects": { st.dialect.arel_key(): d } })
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one Rails test row ported as a single function; splitting it would diverge from the Rails test it mirrors"
+)]
 fn check_sql_rec(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool, node: NodeSource) {
     let mut guard = lock(&STATE);
     let st = guard

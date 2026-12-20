@@ -70,12 +70,11 @@ macro_rules! topic {
 /// is returned as it is.
 pub(crate) fn yaml_scalar(text: &str) -> String {
     text.strip_prefix("--- ")
-        .map(|rest| {
+        .map_or(text, |rest| {
             rest.strip_suffix("\n...\n")
                 .or_else(|| rest.strip_suffix('\n'))
                 .unwrap_or(rest)
         })
-        .unwrap_or(text)
         .to_owned()
 }
 
@@ -97,7 +96,7 @@ topic! {
 }
 
 topic! {
-    /// `BlankTopic < Topic` (`def blank? = true`; finder_test, D820).
+    /// `BlankTopic < Topic` (`def blank? = true`; `finder_test`, D820).
     #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::BlankTopic], within = [Topic]))]
     BlankTopic, WhichTopic
 }
@@ -111,6 +110,10 @@ pub enum AnyTopic {
 }
 
 impl Ser for AnyTopic {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the explicit match mirrors the Rails branch being ported"
+    )]
     fn ser(&self) -> Value {
         json!({ "__class": match self.kind() {
             None => "Topic",
