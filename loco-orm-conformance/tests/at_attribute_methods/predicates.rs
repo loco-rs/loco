@@ -58,6 +58,10 @@ async fn attribute_methods__test_attribute_present_with_booleans() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the match mirrors the two Rails branches it ports"
+)]
 async fn attribute_methods__test_string_attribute_predicate() {
     let _cx = Cx::new(FIXTURES).await;
     for value in [None, Some(""), Some(" ")] {

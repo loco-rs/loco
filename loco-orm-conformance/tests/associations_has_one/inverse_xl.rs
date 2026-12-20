@@ -114,6 +114,10 @@ async fn associations__inverse_associations__test_with_has_many_inversing_should
 }
 
 /// `reflection(..)` with `SpecialPost` read as `Post`: Rails' `SpecialPost` inherits `Post`'s `author` reflection, here it is declared again.
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "call sites of the port pass the value by value; test code"
+)]
 fn sti_reflection(info: Option<loco_orm::RelationInfo>) -> serde_json::Value {
     let mut v = loco_orm_conformance::ar::assoc::i1::reflection(info);
     if v["active_record"] == "SpecialPost" {

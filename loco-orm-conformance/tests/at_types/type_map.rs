@@ -52,6 +52,10 @@ async fn type__type_map__test_fetch() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard is held for the whole helper on purpose; test code"
+)]
 async fn type__type_map__test_fetch_memoizes() {
     let _cx = Cx::new(&[]).await;
     let looked = Arc::new(Mutex::new(false));

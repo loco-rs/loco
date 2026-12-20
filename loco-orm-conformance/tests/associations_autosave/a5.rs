@@ -933,6 +933,10 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_destro
 }
 
 #[tokio::test]
+#[allow(
+    clippy::match_wildcard_for_single_variants,
+    reason = "the wildcard stands for every other dialect; test code"
+)]
 async fn autosave_association__test_should_not_resave_destroyed_association() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;

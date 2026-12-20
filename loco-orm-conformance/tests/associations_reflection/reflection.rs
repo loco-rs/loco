@@ -7,10 +7,18 @@ use loco_orm_conformance::ar::dt::DtShComment;
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "call sites of the port pass the value by value; test code"
+)]
 fn not_deprecated(line: &str, info: RelationInfo) {
     check(line, &!info.deprecated);
 }
 
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "call sites of the port pass the value by value; test code"
+)]
 fn deprecated(line: &str, info: RelationInfo) {
     check(line, &info.deprecated);
 }

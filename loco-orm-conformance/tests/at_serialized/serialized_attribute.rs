@@ -19,6 +19,10 @@ use crate::models::*;
 const FIXTURES: &[&str] = &["topics", "posts"];
 
 /// The same key in another topic model.
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "call sites pass a reference to the id; test code"
+)]
 const fn rekey<A, B>(id: &Id<A>) -> Id<B> {
     Id::new(*id.get())
 }
@@ -28,6 +32,10 @@ fn mine() -> MyObject {
 }
 
 /// The members of a `MyObject` Struct, as Rails' oracle keeps them (`["value1", "value2"]`).
+#[allow(
+    clippy::ref_option,
+    reason = "call sites hand over a reference to the stored Option; test code"
+)]
 fn members(content: &Option<Json<MyObject>>) -> Option<[String; 2]> {
     content.as_ref().map(|o| [o.0 .0.clone(), o.0 .1.clone()])
 }

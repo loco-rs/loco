@@ -678,10 +678,18 @@ use loco_orm_conformance::mig::Mig;
 
 type Doc = Option<Json<serde_json::Value>>;
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the signature mirrors the shape the port's call sites expect; test code"
+)]
 const fn doc(v: serde_json::Value) -> Doc {
     Some(Json(v))
 }
 
+#[allow(
+    clippy::single_option_map,
+    reason = "helper named after the Rails method it ports; test code"
+)]
 fn value(d: Doc) -> Option<serde_json::Value> {
     d.map(|j| j.0)
 }
@@ -1349,6 +1357,10 @@ async fn coders__json__test_dump_with_encode_options() {
 
 // ---- include_root_in_json (D2622) ------------------------------------------------------------
 
+#[allow(
+    clippy::ref_option,
+    reason = "call sites hand over a reference to the stored Option; test code"
+)]
 fn root_json<S: serde::Serializer>(
     v: &Option<Json<serde_json::Value>>,
     s: S,

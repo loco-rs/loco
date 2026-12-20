@@ -1296,7 +1296,10 @@ async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
     check("L777", &sql.statements.len());
     let (_, sql) = Box::pin(capture(async {
         t.change()
-            .set(QlTopicWithEvent::parent_id, *e2.id.get() as i32)
+            .set(
+                QlTopicWithEvent::parent_id,
+                i32::try_from(*e2.id.get()).unwrap(),
+            )
             .validate_with()
             .on(db)
             .await

@@ -122,6 +122,10 @@ async fn type__adapter_specific_registry__test_a_reasonable_error_is_given_when_
 /// What the recorder writes for the `TYPE` double (D3694): its `@args`, the way Ruby holds them (`:sym` for a bare
 /// argument, `{keyword: :sym}` / `{keyword: true}` for a keyword one); and a `Struct.new(:value)` decoration
 /// (`anonymous#1`) around it.
+#[allow(
+    clippy::match_same_arms,
+    reason = "the arms stay apart to mirror the Rails case table; test code"
+)]
 fn rails_object(observed: &Value) -> Value {
     if let Some(inner) = observed.get("decoration") {
         return json!({ "__struct": "anonymous#1", "members": { "value": rails_object(inner) } });
@@ -175,9 +179,17 @@ async fn type__adapter_specific_registry__test_construct_args_are_passed_to_the_
     );
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "call sites of the port pass the values by value; test code"
+)]
 fn decoration(inner: Value) -> Value {
     json!({ "decoration": inner })
 }
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "call sites of the port pass the values by value; test code"
+)]
 fn other_decoration(inner: Value) -> Value {
     json!({ "other_decoration": inner })
 }

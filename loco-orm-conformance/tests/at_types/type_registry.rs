@@ -13,6 +13,10 @@ enum Kind {
 
 /// The recorded form of `Struct.new(:args).new(..)`. A kind stands for one of the test's anonymous classes;
 /// `order` lists the kinds in the order the test first compares them, which is the class's `anonymous#N`.
+#[allow(
+    clippy::match_same_arms,
+    reason = "the arms stay apart to mirror the Rails case table; test code"
+)]
 fn rails_struct(order: &[&str], kind: &Kind) -> serde_json::Value {
     let (name, args) = match kind {
         Kind::Plain(args) => ("plain", args),

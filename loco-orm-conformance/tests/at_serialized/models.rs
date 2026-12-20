@@ -304,6 +304,10 @@ pub fn ruby_class(value: &Value) -> Value {
 
 /// A hash written with symbol keys (`{ key: "value" }`), the way Ruby shows it; a symbol value
 /// (`{ foo: :bar }`) is `sym_values`.
+#[allow(
+    clippy::ref_option,
+    reason = "call sites hand over a reference to the stored Option; test code"
+)]
 pub fn sym_hash(content: &Option<Json<Hash>>, sym_values: bool) -> Value {
     match content {
         None => Value::Null,
@@ -330,6 +334,10 @@ pub fn view(mut record: Value, patches: &[(&str, Value)]) -> Value {
 }
 
 /// A relation holding `records`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "call sites of the port pass the values by value; test code"
+)]
 pub fn relation(records: Vec<Value>) -> Value {
     json!({ "__relation": "SerializedAttributeTest::Topic", "records": records })
 }

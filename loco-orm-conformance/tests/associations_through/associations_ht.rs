@@ -1336,18 +1336,15 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     for _ in 0..3 {
         users.push(JsUser::new().create().on(&tx).await.unwrap());
     }
-    let mut trees = Vec::new();
     for (user, token) in [(0, None), (1, None), (2, Some("wat".to_owned()))] {
-        trees.push(
-            JsFamilyTree::new()
-                .set(JsFamilyTree::member_id, Some(users[user].id))
-                .set(JsFamilyTree::family_id, Some(family.id))
-                .set(JsFamilyTree::token, token)
-                .create()
-                .on(&tx)
-                .await
-                .unwrap(),
-        );
+        let _tree = JsFamilyTree::new()
+            .set(JsFamilyTree::member_id, Some(users[user].id))
+            .set(JsFamilyTree::family_id, Some(family.id))
+            .set(JsFamilyTree::token, token)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
     }
     let first = users[0]
         .related(JsUser::family_members)

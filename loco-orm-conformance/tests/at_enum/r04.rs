@@ -108,6 +108,10 @@ async fn enum__test_find_via_where_with_values_to_s() {
     check("L112", &first(EBook::cover.eq(Cover::Soft)).await);
 }
 
+#[allow(
+    clippy::unused_async,
+    reason = "the port keeps the async signature its call sites await; test code"
+)]
 async fn assigned(text: &str) -> Option<BStatus> {
     // `@book.status = text`: a blank string is nil, a name is its variant.
     if text.trim().is_empty() {

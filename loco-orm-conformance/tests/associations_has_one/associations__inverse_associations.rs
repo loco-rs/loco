@@ -21,6 +21,10 @@ use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::prelude::*;
 
 /// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "call sites of the port pass the value by value; test code"
+)]
 fn cpk_reflection(info: Option<RelationInfo>) -> serde_json::Value {
     let mut value = reflection(info);
     if let Some(name) = value["active_record"]

@@ -1387,7 +1387,7 @@ async fn nested_attributes__test_should_raise_recordnotfound_if_an_id_is_given_b
     let saved = Graph::of(&pirate)
         .nested(
             Pirate::birds,
-            vec![BirdParams::new().id(Id::<Bird>::new(1234567890))],
+            vec![BirdParams::new().id(Id::<Bird>::new(1_234_567_890))],
         )
         .save()
         .on(&tx)

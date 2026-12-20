@@ -1151,6 +1151,10 @@ async fn associations__has_one_associations__test_replacement_failure_due_to_new
 
 /// `firm.account` of a firm with none: one statement the first time, none once the nil is loaded, and none for `includes(:account)` (`:62`-`:66`).
 #[tokio::test]
+#[allow(
+    clippy::needless_for_each,
+    reason = "the closure mirrors the Rails each block; test code"
+)]
 async fn associations__has_one_associations__test_has_one_cache_nils() {
     use loco_orm_conformance::fixtures::companies::ANOTHER_FIRM;
     let cx = Cx::new(FIXTURES).await;

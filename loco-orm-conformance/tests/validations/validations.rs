@@ -313,6 +313,10 @@ loco_orm_conformance::ser_model!(XbPriceEstimate);
 
 impl XbPriceEstimate {
     /// `def price; number_to_currency super; end`: a method of its own, never what the validation reads.
+    #[allow(
+        clippy::single_option_map,
+        reason = "helper named after the Rails method it ports; test code"
+    )]
     fn price_formatted(price: Option<i32>) -> Option<String> {
         price.map(|p| format!("${p}.00"))
     }

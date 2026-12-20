@@ -7,6 +7,10 @@ use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: every table of the test, then the block, then `teardown`.
+#[allow(
+    clippy::match_wildcard_for_single_variants,
+    reason = "the wildcard stands for every other dialect; test code"
+)]
 async fn with_tables(cx: &Cx) {
     let key = match Dialect::current() {
         Dialect::Postgres => "bigserial PRIMARY KEY",

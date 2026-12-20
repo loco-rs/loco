@@ -54,6 +54,10 @@ const JOIN_COLUMNS: [&str; 4] = ["developer_id", "project_id", "joined_on", "acc
 
 /// `select_all("SELECT * FROM developers_projects WHERE developer_id = ..")`, as the oracle
 /// records it (an empty result is the only one the tests assert).
+#[allow(
+    clippy::format_push_string,
+    reason = "a one-off test string; test code"
+)]
 async fn join_rows(db: &impl Executor, developer: i64, project: Option<i64>) -> serde_json::Value {
     let mut sql = format!(
         "SELECT developer_id, project_id FROM developers_projects WHERE developer_id = {developer}"

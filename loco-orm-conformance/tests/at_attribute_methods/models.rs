@@ -97,6 +97,10 @@ pub struct YamlList;
 
 impl loco_orm::coded::Codec for YamlList {
     type Value = Vec<String>;
+    #[allow(
+        clippy::format_push_string,
+        reason = "a one-off test string; test code"
+    )]
     fn dump(value: &Self::Value) -> Option<String> {
         let mut out = String::from("---\n");
         for item in value {

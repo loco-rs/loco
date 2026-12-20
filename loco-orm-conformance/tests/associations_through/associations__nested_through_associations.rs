@@ -104,6 +104,10 @@ macro_rules! joins_equal_alias {
 }
 
 /// Unrecorded in the oracle (Rails records the statement, not rows): fail the port directly.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "call sites of the port pass the values by value; test code"
+)]
 fn same<T: PartialEq + std::fmt::Debug>(a: T, b: T) {
     assert!(a == b, "{a:?} != {b:?}");
 }
@@ -113,6 +117,10 @@ fn is_true(v: bool) {
 }
 
 /// A loaded association as the relation the oracle records.
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the signature mirrors the shape the port's call sites expect; test code"
+)]
 fn loaded<T: Clone>(rows: &[T]) -> loco_orm::Result<Vec<T>> {
     Ok(rows.to_vec())
 }
