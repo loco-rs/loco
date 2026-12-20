@@ -562,14 +562,14 @@ async fn included(david: bool, key: &str) {
     let tx = cx.tx().await;
     let record = Id::<Customer>::new(if david { 1 } else { 4 });
     // The window holds the fixture read (`customers(:david)`) and then the probe.
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         Customer::find(record).on(&tx).await?;
         Customer::query()
             .filter(Customer::name.eq("David"))
             .contains(record)
             .on(&tx)
             .await
-    })
+    }))
     .await;
     found.unwrap();
     check_sql(key, &sql);
@@ -577,22 +577,22 @@ async fn included(david: bool, key: &str) {
 
 #[tokio::test]
 async fn finder__test_include_on_unloaded_relation_with_match() {
-    included(true, "L483").await;
+    Box::pin(included(true, "L483")).await;
 }
 
 #[tokio::test]
 async fn finder__test_include_on_unloaded_relation_without_match() {
-    included(false, "L489").await;
+    Box::pin(included(false, "L489")).await;
 }
 
 #[tokio::test]
 async fn finder__test_member_on_unloaded_relation_with_match() {
-    included(true, "L563").await;
+    Box::pin(included(true, "L563")).await;
 }
 
 #[tokio::test]
 async fn finder__test_member_on_unloaded_relation_without_match() {
-    included(false, "L569").await;
+    Box::pin(included(false, "L569")).await;
 }
 
 #[tokio::test]

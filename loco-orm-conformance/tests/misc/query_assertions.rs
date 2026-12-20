@@ -149,7 +149,7 @@ async fn assertions__query_assertions__test_assert_queries_count_include_schema(
     let ((), none) = check_queries_count(None, true, columns(db)).on(db).await;
     check_failed("L93", &none);
     db.reset_column_information("posts");
-    assert_queries_count_with_schema(db, columns(db)).await;
+    Box::pin(assert_queries_count_with_schema(db, columns(db))).await;
 }
 
 #[tokio::test]

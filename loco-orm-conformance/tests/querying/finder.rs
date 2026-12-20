@@ -323,7 +323,7 @@ async fn finder__test_find_on_association_proxy_conditions() {
     let cx = Cx::new(POST_FIXTURES).await;
     let tx = cx.tx().await;
     // `Comment.where(post_id: authors(:david).posts)`: the association is a subquery.
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let david = assoc::Author::query().find(1).on(&tx).await?;
         assoc::Comment::filter(
             assoc::Comment::post_id
@@ -332,7 +332,7 @@ async fn finder__test_find_on_association_proxy_conditions() {
         .all()
         .on(&tx)
         .await
-    })
+    }))
     .await;
     let ids = rows.map(|rows| {
         let mut ids: Vec<_> = rows.iter().map(|c| c.id).collect();
@@ -348,16 +348,16 @@ async fn finder__test_skip_query_cache_for_exists() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Topic::query().exists().on(&cache).await;
         Topic::query().exists().on(&cache).await
-    })
+    }))
     .await;
     check("L2020", &sql.statements.len());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Topic::query().skip_query_cache().exists().on(&cache).await;
         Topic::query().skip_query_cache().exists().on(&cache).await
-    })
+    }))
     .await;
     check("L2025", &sql.statements.len());
 }
@@ -374,16 +374,16 @@ async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
             .left_joins(assoc::q2::Post::comments)
             .limit(1)
     };
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = eager().exists().on(&cache).await;
         eager().exists().on(&cache).await
-    })
+    }))
     .await;
     check("L2034", &sql.statements.len());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = eager().skip_query_cache().exists().on(&cache).await;
         eager().skip_query_cache().exists().on(&cache).await
-    })
+    }))
     .await;
     check("L2039", &sql.statements.len());
 }

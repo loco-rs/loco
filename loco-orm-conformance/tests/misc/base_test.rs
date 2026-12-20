@@ -1166,10 +1166,10 @@ async fn base__test_assert_queries_count() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `execute "select count(*) from developers"`.
-    let (_, twice) = capture(async {
+    let (_, twice) = Box::pin(capture(async {
         let _a = BmDeveloper::query().count().on(&tx).await;
         BmDeveloper::query().count().on(&tx).await
-    })
+    }))
     .await;
     check("L1461", &twice.statements.len());
     let (_, once) = capture(BmDeveloper::query().count().on(&tx)).await;
@@ -1401,17 +1401,11 @@ async fn base__test_dup_of_saved_object_marks_attributes_as_dirty() {
     // A stored record is not dirty; a copy of it is, in each column that differs from the defaults.
     check(
         "L1079",
-        &!developer
-            
-            .change()
-            .will_save_change_to(BmDeveloper::name),
+        &!developer.change().will_save_change_to(BmDeveloper::name),
     );
     check(
         "L1080",
-        &!developer
-            
-            .change()
-            .will_save_change_to(BmDeveloper::salary),
+        &!developer.change().will_save_change_to(BmDeveloper::salary),
     );
     let cloned = BmDeveloper::new_from(&developer);
     check("L1083", &cloned.will_save_change_to(BmDeveloper::name));
@@ -1430,17 +1424,11 @@ async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes()
         .unwrap_or_else(|e| panic!("create: {e}"));
     check(
         "L1089",
-        &developer
-            
-            .change()
-            .will_save_change_to(BmDeveloper::name),
+        &developer.change().will_save_change_to(BmDeveloper::name),
     );
     check(
         "L1090",
-        &!developer
-            
-            .change()
-            .will_save_change_to(BmDeveloper::salary),
+        &!developer.change().will_save_change_to(BmDeveloper::salary),
     );
     let cloned = BmDeveloper::new_from(&developer);
     check("L1093", &cloned.will_save_change_to(BmDeveloper::name));

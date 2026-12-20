@@ -65,16 +65,19 @@ async fn encryption__contexts__test_with_encryption_context_lets_you_override_pr
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (post, cipher) = setup(&tx).await;
-    with_encryption_context(EncryptionContext::new().mode(Mode::Null), async {
-        let read = EncPost::find(post.id).on(&tx).await.unwrap();
-        check_held("L20", &["assert_equal"], read.title.0 == cipher);
-        read.change()
-            .set(EncPost::title, Encrypted::new("Some new title"))
-            .update()
-            .on(&tx)
-            .await
-            .unwrap();
-    })
+    Box::pin(with_encryption_context(
+        EncryptionContext::new().mode(Mode::Null),
+        async {
+            let read = EncPost::find(post.id).on(&tx).await.unwrap();
+            check_held("L20", &["assert_equal"], read.title.0 == cipher);
+            read.change()
+                .set(EncPost::title, Encrypted::new("Some new title"))
+                .update()
+                .on(&tx)
+                .await
+                .unwrap();
+        },
+    ))
     .await;
     check("L25", &stored_title(&tx, &post).await);
 }
@@ -119,7 +122,7 @@ async fn encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (post, cipher) = setup(&tx).await;
-    let updated = without_encryption(async {
+    let updated = Box::pin(without_encryption(async {
         let read = EncPost::find(post.id).on(&tx).await.unwrap();
         check_held("L56", &["assert_equal"], read.title.0 == cipher);
         read.change()
@@ -128,7 +131,7 @@ async fn encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L61#0", &updated.title.0);
     check("L61#1", &stored_title(&tx, &post).await);
@@ -173,7 +176,7 @@ async fn encryption__contexts__test_protecting_encrypted_data_allows_db_queries_
         .on(&tx)
         .await
         .unwrap();
-    protecting_encrypted_data(async {
+    Box::pin(protecting_encrypted_data(async {
         let found = EncBook::filter(EncBook::name.eq(Encrypted::<Det>::new("Dune")))
             .first()
             .on(&tx)
@@ -184,7 +187,7 @@ async fn encryption__contexts__test_protecting_encrypted_data_allows_db_queries_
             &["assert_equal"],
             found.map(|b| b.id) == Some(book.id),
         );
-    })
+    }))
     .await;
 }
 
@@ -206,7 +209,7 @@ async fn encryption__contexts__test_protecting_encrypted_data_will_raise_a_valid
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (post, _) = setup(&tx).await;
-    protecting_encrypted_data(async {
+    Box::pin(protecting_encrypted_data(async {
         let r = post
             .change()
             .set(EncPost::title, Encrypted::new("Some new title"))
@@ -214,6 +217,6 @@ async fn encryption__contexts__test_protecting_encrypted_data_will_raise_a_valid
             .on(&tx)
             .await;
         check_err("L100", &r);
-    })
+    }))
     .await;
 }

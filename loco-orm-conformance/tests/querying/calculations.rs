@@ -1233,14 +1233,14 @@ async fn rails_core(tx: &impl Executor) -> assoc::Company {
 async fn calculations__test_should_sum_scoped_field() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (total, sql) = capture(async {
+    let (total, sql) = Box::pin(capture(async {
         let core = rails_core(&tx).await;
         core.related(assoc::Company::companies)
             .select(sum(assoc::Company::id.raw()))
             .one()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L614", &total);
     check_sql("L614", &sql);
@@ -1403,7 +1403,7 @@ async fn calculations__test_should_not_perform_joined_include_by_default() {
     let tx = cx.tx().await;
     // `includes(:firm)` without a reference to the firm's table preloads: `includes` never
     // joins, and a count runs no preload at all.
-    let (n, sql) = capture(async {
+    let (n, sql) = Box::pin(capture(async {
         let all = assoc::Account::query().count().on(&tx).await;
         let included = assoc::Account::query()
             .includes(assoc::Account::firm)
@@ -1411,7 +1411,7 @@ async fn calculations__test_should_not_perform_joined_include_by_default() {
             .on(&tx)
             .await;
         all.and(included)
-    })
+    }))
     .await;
     check("L645", &n);
     check_sql("L645", &sql);
@@ -1496,16 +1496,16 @@ async fn calculations__test_skip_query_cache_for_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Account::query().ids().on(&cache).await;
         Account::query().ids().on(&cache).await
-    })
+    }))
     .await;
     check("L1739", &sql.statements.len());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Account::query().skip_query_cache().ids().on(&cache).await;
         Account::query().skip_query_cache().ids().on(&cache).await
-    })
+    }))
     .await;
     check("L1744", &sql.statements.len());
 }

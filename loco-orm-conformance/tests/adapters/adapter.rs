@@ -452,13 +452,13 @@ async fn retry_flags(db: &loco_orm::Db, f: impl std::future::Future<Output = ()>
 async fn adapter__test_queries_containing_sql_functions_do_not_allow_retries() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    let flags = retry_flags(db, async {
+    let flags = Box::pin(retry_flags(db, async {
         Post::filter(loco_orm::sql::abs(Post::tags_count).eq(2))
             .first()
             .on(db)
             .await
             .unwrap();
-    })
+    }))
     .await;
     check("L805", &n(flags.len()));
     check("L808", &flags.iter().any(|f| *f));

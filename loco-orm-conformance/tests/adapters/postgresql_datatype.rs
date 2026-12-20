@@ -48,7 +48,10 @@ async fn adapters__postgresql__datatype__test_time_values() {
         .on(m.db())
         .await
         .unwrap();
-    check("L43", &first.time_interval.map(loco_orm::pg::PgInterval::iso8601));
+    check(
+        "L43",
+        &first.time_interval.map(loco_orm::pg::PgInterval::iso8601),
+    );
     check("L44", &duration(&first.scaled_time_interval));
 }
 

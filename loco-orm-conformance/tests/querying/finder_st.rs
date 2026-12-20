@@ -155,5 +155,10 @@ async fn scoping__named_scoping__test_method_missing_priority_when_delegating() 
     // once, so check it once and compare the two orders directly.
     check("L64", &a);
     let ids = |rows: &[Topic]| rows.iter().map(|t| t.id).collect::<Vec<_>>();
-    assert!(ids(&a) == ids(&second), "the scopes commute: {:?} vs {:?}", ids(&a), ids(&second))
+    assert!(
+        ids(&a) == ids(&second),
+        "the scopes commute: {:?} vs {:?}",
+        ids(&a),
+        ids(&second)
+    )
 }

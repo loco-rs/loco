@@ -38,7 +38,10 @@ async fn base__test_find_by_slug() {
     let id = cast::integer("1-meowmeow").unwrap();
     check(
         "L585",
-        &Topic::find(Id::new((id as i32).into())).on(&tx).await.unwrap(),
+        &Topic::find(Id::new((id as i32).into()))
+            .on(&tx)
+            .await
+            .unwrap(),
     );
 }
 

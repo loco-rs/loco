@@ -180,10 +180,7 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
             }
         })
         .collect();
-    let first = model
-        
-        .change()
-        .set(UuidType::guid, guid(swapped.as_str()));
+    let first = model.change().set(UuidType::guid, guid(swapped.as_str()));
     check("L127", &!first.has_changes_to_save());
     let second = model
         .change()

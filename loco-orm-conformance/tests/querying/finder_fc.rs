@@ -126,7 +126,7 @@ async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
         .await
         .unwrap();
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let find = || async {
             CrReview::query()
                 .filter(CrReview::book.is(&book)?)
@@ -136,7 +136,7 @@ async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
         };
         find().await?;
         find().await
-    })
+    }))
     .await;
     check("L2119", &sql.statements.len());
 }
