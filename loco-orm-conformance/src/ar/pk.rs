@@ -37,9 +37,12 @@ pub struct Widget {
 crate::ser_model!(Widget);
 
 /// `Author` for the `through` rows that visit one table twice (`nested_through_associations_test.rb`):
-///
 /// `similar_posts` (`-> { distinct }, through: :tags, source: :tagged_posts`) and `ordered_posts`
 /// (the same over `ordered_tags`; a join ignores the order a scope puts on the link).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "authors")]
 #[has_many(posts: NestedPost, foreign_key = author_id)]
 #[has_many(tags: Tag, through = posts, source = tags)]
@@ -57,9 +60,12 @@ pub struct PkAuthor {
 crate::ser_model!(PkAuthor);
 
 /// `Member` for `club_category` (`has_one :club_category, through: :club, source: :category`):
-///
 /// `current_membership` is the `CurrentMembership` subtype of `memberships`, whose integer `type`
 /// is `1` (a `Membership` enum); the link carries it as its scope.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "members")]
 #[has_one(current_membership: PkMembership, foreign_key = member_id, scope = |q| q.filter(PkMembership::type_.eq(1)))]
 #[has_one(club: PkClub, through = current_membership, source = club)]

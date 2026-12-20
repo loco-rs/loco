@@ -1,7 +1,10 @@
 //! Unit CK (D187): composite primary keys. `Cpk::Order` (`cpk/order.rb`) declares
 //! `self.primary_key = [:shop_id, :id]` over a table whose schema has `id` as the only key;
 //! the generated `CpkOrder` keeps the schema's view, this is the model's.
-#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#![allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -25,7 +28,10 @@ crate::ser_model!(CkOrder);
 /// key `id` (D243). `blog_id` is a constraint column a `nullify` sets NULL, so the row read back
 /// is keyed by `id` alone; `CkOrder`-style `key = (blog_id, id)` is the model for the non-NULL case
 /// (`ShComment`).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "sharded_comments")]
 #[belongs_to(blog_post: CkBlogPost, foreign_key = (blog_id, blog_post_id))]
 pub struct CkComment {

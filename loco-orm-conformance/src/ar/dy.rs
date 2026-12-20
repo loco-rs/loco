@@ -72,7 +72,10 @@ pub struct DyComment {
 /// `ReplyWithTitleObject` (`uniqueness_validation_test.rb`): `validates_uniqueness_of :content,
 /// scope: :title`, over the `topics` columns it names. `def title; ReplyTitle.new; end` is a
 /// reader over the `title` column; the scope is the column's own value.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "topics")]
 pub struct DyReply {
     pub id: Id<DyReply>,

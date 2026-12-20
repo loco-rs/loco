@@ -81,7 +81,10 @@ pub struct XfFace {
 }
 
 impl Callbacks for XfFace {
-    #[allow(clippy::unused_async_trait_impl, reason = "the trait method is async; the impl must keep the signature")]
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         if op != Op::Delete {
             XF_FACE_SAVES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);

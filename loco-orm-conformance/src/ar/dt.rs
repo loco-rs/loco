@@ -24,7 +24,10 @@ crate::ser_model!(DtAccount);
 
 /// `Entry`: `delegated_type :entryable, types: %w[Message Comment]`, `belongs_to :account, touch: true`
 /// and `delegated_type :thing, types: %w[Post], foreign_key: :entryable_id, foreign_type: :entryable_type`.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "entries")]
 #[belongs_to(account: DtAccount, touch)]
 #[delegated_type(entryable(Message, Comment))]

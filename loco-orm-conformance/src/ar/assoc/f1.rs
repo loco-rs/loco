@@ -46,22 +46,34 @@ fn pwc(what: &'static str, when: &'static str, person: loco_orm::Member<'_, Pers
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .push((what, when, name.unwrap_or_default()));
 }
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn pwc_before_add(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person>) -> Result<()> {
     pwc("added", "before", p);
     Ok(())
 }
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn pwc_after_add(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person>) -> Result<()> {
     pwc("added", "after", p);
     Ok(())
 }
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn pwc_before_remove(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person>) -> Result<()> {
     pwc("removed", "before", p);
     Ok(())
 }
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn pwc_after_remove(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person>) -> Result<()> {
     pwc("removed", "after", p);
     Ok(())

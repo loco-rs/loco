@@ -1350,6 +1350,10 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
 /// Rails' statement has `FROM` straight after `SELECT` and loco-orm's list is plain columns of the
 /// table Rails reads from; the loco list is then dropped and the rest must be identical.
 /// See `unbounded-limit` in `reason_holds`.
+#[allow(
+    clippy::many_single_char_names,
+    reason = "single-letter names mirror the SQL being built"
+)]
 fn fold_unbounded_limit(
     rails: &[Tok],
     loco: &[Tok],
@@ -1636,7 +1640,10 @@ fn drop_exists_lists(toks: &[Tok]) -> (Vec<Tok>, Vec<Vec<Tok>>) {
 /// alias. For `COUNT(*)` the list is dropped; for `COUNT(col)` the list is kept but
 /// its trailing `AS col` and the outer `col` are both renamed to one fixed name.
 /// `None` when the text is not that shape.
-#[allow(clippy::too_many_lines, reason = "one Rails test row ported as a single function; splitting it would diverge from the Rails test it mirrors")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one Rails test row ported as a single function; splitting it would diverge from the Rails test it mirrors"
+)]
 fn normal_derived_count(toks: &[Tok]) -> Option<Vec<Tok>> {
     // `SELECT /*+ hint */ COUNT(..) FROM (..)`: Rails and loco-orm both put the optimizer hints
     // on the counting select (D3771). The comment is carried over as it stands, so it still

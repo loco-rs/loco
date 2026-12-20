@@ -16,6 +16,10 @@ pub mod e3;
 pub mod e4;
 
 /// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/hb.rs"]
 pub mod hb;
 
@@ -41,6 +45,10 @@ pub mod hy;
 pub mod ag;
 
 /// Unit SR (D393 addendum): models of the grouped second-level preload rows (`src/ar/assoc/sr.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/sr.rs"]
 pub mod sr;
 
@@ -48,9 +56,17 @@ pub mod sr;
 #[path = "../../../src/ar/assoc/bk.rs"]
 pub mod bk;
 /// Unit QR (D449): nested preloads under a polymorphic reference (`src/ar/assoc/mp.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/mp.rs"]
 pub mod mp;
 /// Unit QR (D449c): rows that already carry loaded levels (`src/ar/assoc/pl.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/pl.rs"]
 pub mod pl;
 
@@ -63,10 +79,18 @@ pub mod cb;
 pub mod mg;
 
 /// Unit PY (D530): polymorphic change tracking and a column type hook (`src/ar/assoc/py.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/py.rs"]
 pub mod py;
 
 /// Unit XD: models for the preload-grouping rows (`src/ar/assoc/xd.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/xd.rs"]
 pub mod xd;
 
@@ -75,6 +99,10 @@ pub mod xd;
 pub mod ea;
 
 /// Unit CB (D128): `Sink` habtm `Source` with a `belongs_to :kitchen` (`src/ar/assoc/hs.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/hs.rs"]
 pub mod hs;
 
@@ -87,6 +115,10 @@ pub mod xq;
 pub mod xi;
 
 /// Unit XG: virtual-attribute models of `dirty_test.rb` (`src/ar/assoc/xg.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/xg.rs"]
 pub mod xg;
 
@@ -95,9 +127,17 @@ pub mod xg;
 pub mod xc;
 
 /// Unit XF: a graph that refers to a sibling attachment (`src/ar/assoc/xf2.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/xf2.rs"]
 pub mod xf2;
 
 /// Unit XC (D2227): module-nested reflection targets (`src/ar/assoc/xc_reflection.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/xc_reflection.rs"]
 pub mod xc_reflection;

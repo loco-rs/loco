@@ -1,6 +1,9 @@
 //! Unit XF: nested-attributes models (`nested_attributes_test.rb`) for an owner-method `reject_if`,
 //! a transient child attribute handed to the destroy callback, and a numeric nested column.
-#![allow(clippy::derive_partial_eq_without_eq, reason = "derived by the #[model(params)] macro expansion, which this crate cannot change")]
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 use loco_orm::prelude::*;
 use std::sync::{Mutex, PoisonError};
@@ -121,9 +124,10 @@ crate::ser_model!(XfPet);
 impl Callbacks for XfPet {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.after_destroy(|pet| {
-            *AFTER_DESTROY_OUTPUT
+            AFTER_DESTROY_OUTPUT
                 .lock()
-                .unwrap_or_else(PoisonError::into_inner) = pet.current_user.clone();
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone_from(&pet.current_user);
             Ok(())
         });
     }

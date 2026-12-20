@@ -153,7 +153,10 @@ fn rejected(q: Query<HmRejectedTopic>) -> Query<HmRejectedTopic> {
 /// `DefaultRejectedTopic < Topic` (`default_scope { where(approved: false) }`), with
 /// `Topic#approved_replies` (`has_many :approved_replies, -> { approved }, class_name: "Reply",
 /// foreign_key: "parent_id", counter_cache: "replies_count"`).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "topics", default_scope = rejected)]
 #[has_many(approved_replies: HmApprovedReply, foreign_key = parent_id, counter_cache = replies_count, scope = |q| q.filter(HmApprovedReply::approved.eq(true)))]
 pub struct HmRejectedTopic {
@@ -242,7 +245,10 @@ crate::ser_model!(HmTagging);
 /// essays whose writer is a `Human`), then `source: :writer, source_type: "Human"` (the writer's
 /// name is `essays.writer_id`). The polymorphic `writer` is read as a plain `belongs_to` over
 /// `humans.name`, the `writer_type` test being the `essays` link's filter.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "categories")]
 #[has_many(essays_of_humans: HmEssay, foreign_key = category_id, primary_key = name, scope = |q| q.filter(HmEssay::type_.eq("TypedEssay")).filter(HmEssay::writer_type.eq("Human")))]
 #[has_many(human_writers_of_typed_essays: HmHuman, through = essays_of_humans, source = human_writer)]

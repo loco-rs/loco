@@ -3,7 +3,10 @@
 //!
 //! Each variant a test re-declares (`allow_destroy: false`, `reject_if: proc { true }`,
 //! `update_only`) is its own relation, since Rails re-declares it on the class mid-test.
-#![allow(clippy::derive_partial_eq_without_eq, reason = "derived by the #[model(params)] macro expansion, which this crate cannot change")]
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;

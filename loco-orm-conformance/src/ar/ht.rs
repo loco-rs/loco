@@ -7,7 +7,10 @@ use loco_orm::prelude::*;
 /// `Author`: `has_many :posts`, `has_many :comments, through: :posts` (the STI `Post` and
 /// `Comment` of `t3`), `has_many :essays_2, primary_key: :name, class_name: "Essay",
 /// foreign_key: :author_id` and the categories through it.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "authors")]
 #[has_many(posts: t3::Post, foreign_key = author_id)]
 #[has_many(comments: t3::Comment, through = posts, source = comments)]

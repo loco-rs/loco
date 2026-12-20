@@ -19,6 +19,10 @@ use loco_orm::RelationInfo;
 /// A reflection as the oracle records it (`{__reflection, name, active_record}`); nothing is
 /// null, an association without an inverse is.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the explicit match mirrors the Rails branch being ported"
+)]
 pub fn reflection(info: Option<RelationInfo>) -> serde_json::Value {
     match info {
         Some(r) => serde_json::json!({
@@ -124,7 +128,10 @@ thread_local! {
 /// `Interest` with `after_find { raise unless association(:human).loaded? && human.present? }` and the same
 /// `after_initialize`: each callback counts its calls and whether the owner it was given is the row's own
 /// (`human_id`).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "interests", callbacks)]
 #[belongs_to(human: CbHuman, inverse_of = interests)]
 pub struct CbInterest {

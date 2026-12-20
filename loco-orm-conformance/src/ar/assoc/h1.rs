@@ -116,7 +116,10 @@ crate::ser_model!(Treaty);
 /// The result of `connection.select_all("SELECT * FROM <join table> ...")` as the oracle
 /// records it: the column names and the rows. Only an empty result is asserted by the ports;
 /// a row is written as its cells in text so a non-empty result never matches.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[must_use]
 pub fn select_all(columns: &[&str], rows: &[Vec<String>]) -> serde_json::Value {
     serde_json::json!({ "__result": { "columns": columns, "rows": rows } })

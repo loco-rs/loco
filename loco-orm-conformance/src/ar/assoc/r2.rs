@@ -6,7 +6,10 @@ use loco_orm::prelude::*;
 /// `developers` with the aliased stamp columns of `Developer` (`created_at`/`updated_at` are
 /// `legacy_created_at`/`legacy_updated_at`, `created_on`/`updated_on` the other pair), the
 /// updated ones managed so `touch_all` writes them.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "developers")]
 pub struct TouchDeveloper {
     pub id: Id<TouchDeveloper>,

@@ -237,7 +237,10 @@ crate::ser_model!(Project);
 /// `Developer` with the associations `strict_loading_test.rb` loads: `mentor`, `ship`,
 /// `audit_logs` and `projects`. Rails' `strict_loading: true` association option has no
 /// counterpart: an association that was not asked for with `includes` has no accessor.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "developers")]
 #[belongs_to(mentor: Mentor)]
 #[has_one(ship: Ship, foreign_key = developer_id)]

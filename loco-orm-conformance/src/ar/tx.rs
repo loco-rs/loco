@@ -4,7 +4,10 @@
 //! per-instance behaviour is a [`Plan`] the test arms for the current thread: a
 //! `#[tokio::test]` runs on its own thread and the commit callbacks run on the thread
 //! that commits, so tests cannot see each other's plans.
-#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#![allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #![allow(missing_docs)]
 
 use std::cell::RefCell;
@@ -112,6 +115,10 @@ pub struct TxTopic {
 crate::ser_model!(TxTopic);
 
 impl Callbacks for TxTopic {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the explicit match mirrors the Rails branch being ported"
+    )]
     fn callbacks(chain: &mut loco_orm::write::callbacks::Chain<Self>) {
         chain.before_save(|_draft| {
             if PLAN.with(|p| p.borrow().rollback_before_save) {
@@ -141,7 +148,10 @@ impl Callbacks for TxTopic {
         });
     }
 
-    #[allow(clippy::unused_async_trait_impl, reason = "the trait method is async; the impl must keep the signature")]
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
         if op == Op::Create {
             match PLAN.with(|p| p.borrow().raise_after_create) {
@@ -270,7 +280,7 @@ impl Callbacks for TopicWithTitleHistory {
         let title = self
             .title
             .as_deref()
-            .map_or("nil".to_owned(), |t| format!("{t:?}"));
+            .map_or_else(|| "nil".to_owned(), |t| format!("{t:?}"));
         HISTORY.with(|h| h.borrow_mut().push(format!("{name} (title = {title})")));
     }
 }

@@ -33,22 +33,34 @@ fn logged(tag: &str, member: Member<'_, CbDeveloper>) -> String {
     format!("{tag}{id}")
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn before_add(_: Owner<'_, CbProject>, d: Member<'_, CbDeveloper>) -> Result<()> {
     push(logged("before_adding", d));
     Ok(())
 }
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn after_add(_: Owner<'_, CbProject>, d: Member<'_, CbDeveloper>) -> Result<()> {
     push(logged("after_adding", d));
     Ok(())
 }
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn before_remove(_: Owner<'_, CbProject>, d: Member<'_, CbDeveloper>) -> Result<()> {
     push(logged("before_removing", d));
     Ok(())
 }
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn after_remove(_: Owner<'_, CbProject>, d: Member<'_, CbDeveloper>) -> Result<()> {
     push(logged("after_removing", d));
     Ok(())

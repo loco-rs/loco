@@ -1,14 +1,16 @@
 //! Unit K1: association scopes (D121). The Rails models whose associations carry a scope
 //! lambda (`has_many :hello_posts, -> { where(body: "hello") }, class_name: "Post"`), as
 //! structs over the fixture tables. Rulings:
-//!
 //! - A scope lambda is `scope = |q| ..` (`filter`, `order`, `distinct`, and for a read of one
 //!   owner `limit`, `offset`, `joins`, `left_joins`); one that takes the owner is
 //!   `scope_with = |q, owner| ..`. Both are typed: a column is a constant, never a string.
 //! - `includes` / `preload` in a lambda is not declared: loading is explicit (`includes`).
 //! - Rails' `where("comments.id" => nil).includes(:comments)` is `left_joins` + `is_null` in the
 //!   scope, since that is what makes `includes` read the table.
-#![allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#![allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #![allow(missing_docs)]
 
 use super::w1::WAccount;
@@ -150,7 +152,10 @@ crate::ser_model!(SpecialComment);
 /// `Category` (`category.rb`): `has_and_belongs_to_many :posts_with_authors_sorted_by_author_id,
 /// -> { includes(:author).order("authors.id") }, class_name: "Post"` (`includes` plus an order
 /// on its table is a `LEFT OUTER JOIN`).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "categories")]
 #[has_and_belongs_to_many(
     posts_with_authors_sorted_by_author_id: Post,
@@ -185,7 +190,10 @@ crate::ser_model!(Categorization);
 /// `Person` (`person.rb`): `has_many :posts_with_no_comments, -> { where("comments.id" => nil)
 /// .includes(:comments) }, through: :readers, source: :post`; `posts_with_comments_sorted_by_comment_id` is
 /// `-> { includes(:comments).order("comments.id") }`, through the same readers.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "people")]
 #[has_many(readers: Reader, foreign_key = person_id)]
 #[has_many(posts_desc: Post, through = readers, source = post, scope = |q| q.order(Post::id.desc()))]
@@ -308,7 +316,10 @@ crate::ser_model!(PostTagging);
 /// `ExclusivelyDependentFirm` (`company.rb`): `has_one :account, dependent: :delete` and the three
 /// `dependent_*_conditional_clients_of_firm`, each `-> { order("id").where(name: "BigShot Inc.") }`
 /// with `dependent: :delete_all` (a string, a sanitized and a hash condition are one typed filter).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "companies")]
 #[has_one(account: WAccount, foreign_key = firm_id, dependent = delete)]
 #[has_many(limited_clients: Client, foreign_key = client_of, scope = |q| q.order(Client::id).limit(1))]
@@ -341,7 +352,10 @@ crate::ser_model!(Client);
 /// `Member` (`member.rb`): `has_one :favorite_club, -> { where "memberships.favorite = ?", true },
 /// through: :membership, source: :club`. The condition is on the `memberships` table, so it is
 /// the scope of the link it belongs to: `favorite_membership`.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "members")]
 #[has_one(favorite_membership: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::favorite.eq(true)))]
 #[has_one(favorite_club: Club, through = favorite_membership, source = club)]

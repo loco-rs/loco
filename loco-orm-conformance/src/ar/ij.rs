@@ -21,7 +21,10 @@ use crate::ser::Ser;
 /// `Author`: the filtered `has_many :posts` of `author.rb`, `has_many :essays, primary_key: :name,
 /// as: :writer` (the `writer_type` test is the relation's filter, as in T4), the `has_one`s of
 /// the cascaded rows and the categorizations.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "authors")]
 #[belongs_to(author_address: AuthorAddress, foreign_key = author_address_id)]
 #[has_many(posts: Post, foreign_key = author_id)]

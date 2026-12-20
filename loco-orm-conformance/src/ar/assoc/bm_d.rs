@@ -250,7 +250,10 @@ pub struct CpkBookSemi {
 /// `User` (`user.rb`): `has_secure_password`, `has_secure_password :recovery_password`,
 /// `has_secure_token`, `has_secure_token :auth_token, length: 36`. The cost is Rails'
 /// `ActiveModel::SecurePassword.min_cost`.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "users")]
 pub struct User {
     pub id: Id<User>,

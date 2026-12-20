@@ -146,7 +146,10 @@ pub struct ContactSti {
 }
 
 /// `Json<T>` has no `Serialize` of its own; the document is written as the value it holds.
-#[allow(clippy::ref_option, reason = "pub signature is frozen; the tests pass &Option")]
+#[allow(
+    clippy::ref_option,
+    reason = "pub signature is frozen; the tests pass &Option"
+)]
 fn ser_json<S: serde::Serializer>(
     v: &Option<Json<serde_json::Value>>,
     s: S,

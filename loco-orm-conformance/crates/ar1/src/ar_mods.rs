@@ -10,6 +10,10 @@ pub mod as_;
 pub mod aw;
 
 /// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/cd.rs"]
 pub mod cd;
 
@@ -24,6 +28,10 @@ pub mod ep;
 pub mod fc;
 
 /// Unit FC (D198): the `persistence_test` remainder models (`src/ar/fcp.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/fcp.rs"]
 pub mod fcp;
 
@@ -32,10 +40,18 @@ pub mod fcp;
 pub mod hm;
 
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/lt.rs"]
 pub mod lt;
 
 /// Unit MG (D229): the migration DDL remainders (`src/ar/mg.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/mg.rs"]
 pub mod mg;
 
@@ -44,6 +60,10 @@ pub mod mg;
 pub mod pl;
 
 /// Unit QL (D230): query logs, statement cache, index-aware uniqueness (`src/ar/ql.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/ql.rs"]
 pub mod ql;
 

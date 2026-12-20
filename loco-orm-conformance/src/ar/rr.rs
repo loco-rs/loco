@@ -25,7 +25,10 @@ pub struct RrInitUser {
 crate::ser_model!(RrInitUser);
 
 /// `normalizes :name, with: -> name { name.presence&.titlecase }`.
-#[allow(clippy::needless_pass_by_value, reason = "pub signature is frozen; the tests call it with an owned value")]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "pub signature is frozen; the tests call it with an owned value"
+)]
 fn titlecase(name: String) -> Option<String> {
     let name = name.trim();
     if name.is_empty() {
@@ -300,7 +303,10 @@ pub struct RrNotification {
 /// no-op, so the hook takes `Error::Suppressed` as done. Rails runs this in `after_create`; the hook
 /// here runs before the insert (`before_save_in` is the hook that gets a write executor), which the
 /// row's counts cannot tell apart.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "users", callbacks)]
 pub struct RrUserWithNotification {
     pub id: Id<RrUserWithNotification>,

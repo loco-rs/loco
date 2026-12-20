@@ -1,5 +1,8 @@
 //! Unit VI (D249): models of the validation and error-message remainders.
-#![allow(clippy::derive_partial_eq_without_eq, reason = "derived by the #[model(params)] macro expansion, which this crate cannot change")]
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -141,7 +144,7 @@ pub struct ViFamousPirate {
     pub catchphrase: Option<String>,
 }
 
-fn good_credit(v: &Validator<ViAccount>) {
+fn good_credit(v: &Validator<'_, ViAccount>) {
     if v.get(ViAccount::credit_limit)
         .is_none_or(|limit| limit <= 10_000)
     {
@@ -166,7 +169,7 @@ pub struct ViFirm {
     pub name: Option<String>,
 }
 
-fn should_be_favorite(v: &Validator<ViReference>) {
+fn should_be_favorite(v: &Validator<'_, ViReference>) {
     if v.get(ViReference::favorite) != Some(true) {
         v.base("should be favorite");
     }
@@ -190,7 +193,7 @@ pub struct ViPerson {
 }
 
 /// `validate :should_be_favorite` then `validates_presence_of :job_id`, in the order Rails runs them.
-fn should_be_favorite_job(v: &Validator<ViJobReference>) {
+fn should_be_favorite_job(v: &Validator<'_, ViJobReference>) {
     if v.get(ViJobReference::favorite) != Some(true) {
         v.base("should be favorite");
     }
@@ -224,6 +227,10 @@ pub struct ViJobPerson {
 
 /// `reject_if: lambda { |attrs| attrs[:pitch]&.odd? }`.
 #[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the pitch is a whole float (fract() == 0) of small magnitude, so the i64 cast is exact"
+)]
 pub fn odd_pitch(peg: &ViPegParams) -> bool {
     peg.pitch
         .flatten()
@@ -426,7 +433,10 @@ pub fn original_default() -> String {
     "the original default".to_owned()
 }
 #[must_use]
-#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract"
+)]
 pub fn one_two_three() -> Attr<IntegerAttr<f64>> {
     Attr::cast("123").expect("cast").expect("not nil")
 }
@@ -491,10 +501,13 @@ pub struct ViChildDefault {
 }
 
 /// Like `Class.new(OverloadedType) { attribute :non_existent_string_with_default, :string, default:
-///
 /// "nonexistent" }`: a virtual attribute with a default beside the real columns, which must not
 /// reach the INSERT. The virtual attribute is a decimal here (`#[transient]` has no string form);
 /// the Rails test's point, a defaulted attribute with no column, is the same.
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "overloaded_types")]
 pub struct ViExtraTransient {
     pub id: Id<ViExtraTransient>,
@@ -531,7 +544,10 @@ impl AttributeType for FromUserAttr {
 }
 
 #[must_use]
-#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract"
+)]
 pub fn wibble_default() -> Attr<FromUserAttr> {
     Attr::cast("default").expect("cast").expect("not nil")
 }

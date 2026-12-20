@@ -47,12 +47,7 @@ crate::ser_model!(AwGuardedStudent);
 
 impl Callbacks for AwGuardedStudent {
     async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
-        if self
-            .related(Self::lessons)
-            .exists()
-            .on(db)
-            .await?
-        {
+        if self.related(Self::lessons).exists().on(db).await? {
             return Err(Error::aborted::<Self>(Op::Delete));
         }
         Ok(())

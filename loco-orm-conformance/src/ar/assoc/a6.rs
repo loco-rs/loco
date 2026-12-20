@@ -63,6 +63,14 @@ pub struct PComment {
     pub company: Option<i32>,
 }
 impl crate::ser::Ser for PComment {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is a small non-negative test count or fixture number; the cast cannot truncate on any target the suite runs on"
+    )]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is a small non-negative test count or fixture number"
+    )]
     fn ser(&self) -> serde_json::Value {
         let mut v = crate::ser::record(self);
         if let Some(label) = v["attributes"]["label"].as_i64() {

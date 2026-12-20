@@ -131,7 +131,10 @@ crate::ser_model!(BPost);
 /// `CommentWithAfterCreateUpdate`: `belongs_to :post, counter_cache: true`, `belongs_to :parent,
 /// counter_cache: :children_count`. The `after_create { update(body: "bar") }` is the explicit
 /// `update` after the `create` (a hook cannot write: GAPS `callback-writes`).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "comments")]
 #[belongs_to(post: BPost, counter_cache = legacy_comments_count)]
 #[belongs_to(parent: BComment, foreign_key = parent_id, counter_cache = children_count)]

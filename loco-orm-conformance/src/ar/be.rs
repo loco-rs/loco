@@ -65,7 +65,10 @@ pub fn take_commits() -> Vec<String> {
 /// `TopicWithCallbacks` with `add_transaction_execution_blocks` and
 /// `after_commit_block(:create) { |r| r.save! }` (`transaction_callbacks_test.rb:215`): the
 /// hook writes on the pool once the transaction committed (`after_commit_in`).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "topics", callbacks)]
 pub struct BeCommitTopic {
     pub id: Id<BeCommitTopic>,

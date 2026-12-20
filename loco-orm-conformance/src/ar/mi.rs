@@ -60,7 +60,10 @@ crate::ser_model!(MiBookUniqueRevision);
 /// `Firm < Company` with the virtual `attribute :metadata, :json` of `inheritance_test.rb:402`: a
 /// `#[transient]` field, which the record serialization does not list, so `ser` adds it as Rails
 /// reads it (`nil` until assigned).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(
     table_name = "companies",
     sti(column = type_, kinds = [crate::ar::assoc::t2::WhichCompany::Firm])
@@ -129,10 +132,13 @@ pub struct MiSillyReply {
 crate::ser_model!(MiSillyReply);
 
 /// `Book` (`book.rb`) with every stamp Rails manages under `record_timestamps`:
-///
 /// `created_at`, `updated_at` (datetimes) and `updated_on` (a date). `Model::CREATED_AT` and
 /// `UPDATED_AT` are slices, so a write stamps `updated_at` and `updated_on` together
 /// (`timestamp-second-pair`; `statement_cache_test`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "books")]
 pub struct MiBook {
     pub id: Id<MiBook, i32>,
@@ -180,7 +186,10 @@ crate::ser_model!(MiBook);
 /// `Owner` (`owner.rb`): `has_many :pets, -> { order "pets.name desc" }` with
 /// `accepts_nested_attributes_for :pets` (which implies `autosave`; the port reaches the pet
 /// through `Graph::update`), `updated_at` managed (`touch_later_test`).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "owners")]
 #[has_many(pets: MiPet, foreign_key = owner_id, scope = |q| q.order(MiPet::name.desc()), autosave)]
 pub struct MiOwner {

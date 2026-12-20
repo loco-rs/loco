@@ -100,7 +100,10 @@ impl Callbacks for FcpAfterCreateTopic {
 /// `after_update :update_author, if: :saved_change_to_title?` with `update_author` running
 /// `update_attribute("author_name", "David")`. A hook sees the stored row, not the changes, so
 /// the condition is spelled as the row not yet carrying the name the hook writes.
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "topics", callbacks)]
 pub struct FcpAfterUpdateTopic {
     pub id: Id<FcpAfterUpdateTopic>,

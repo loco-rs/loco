@@ -229,6 +229,10 @@ pub enum AnyCompany {
 
 /// The class of a record, as Rails' `assert_kind_of` records it.
 impl Ser for AnyCompany {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the explicit match mirrors the Rails branch being ported"
+    )]
     fn ser(&self) -> Value {
         json!({ "__class": match self.kind() {
             None => "Company",
@@ -327,6 +331,10 @@ pub enum AnyVegetable {
 }
 
 impl Ser for AnyVegetable {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the explicit match mirrors the Rails branch being ported"
+    )]
     fn ser(&self) -> Value {
         json!({ "__class": match self.kind() {
             None => "Vegetable",

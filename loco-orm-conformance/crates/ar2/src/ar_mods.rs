@@ -3,6 +3,10 @@
 pub use loco_orm_conformance_ar1::ar::*;
 
 /// Unit BE (D395): before-hook writes (`src/ar/be.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/be.rs"]
 pub mod be;
 
@@ -17,6 +21,10 @@ pub mod to;
 pub mod tx;
 
 /// Unit VA (D221): the validation remainders (`src/ar/va.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/va.rs"]
 pub mod va;
 

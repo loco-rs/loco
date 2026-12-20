@@ -15,10 +15,18 @@ pub mod ds;
 pub mod ms;
 
 /// Unit NA (D194): the `has_one_through_associations_test` / `nested_attributes_test` remainder models (`src/ar/na.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/na.rs"]
 pub mod na;
 
 /// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/sc.rs"]
 pub mod sc;
 

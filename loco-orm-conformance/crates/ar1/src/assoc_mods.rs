@@ -3,10 +3,18 @@
 pub use loco_orm_conformance_core::ar::assoc::*;
 
 /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/d1.rs"]
 pub mod d1;
 
 /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/f1.rs"]
 pub mod f1;
 
@@ -17,6 +25,10 @@ pub mod j1;
 pub mod n2;
 
 /// Unit XF: nested-attributes models (`src/ar/assoc/xf.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/xf.rs"]
 pub mod xf;
 
@@ -33,9 +45,17 @@ pub mod t2;
 pub mod t4;
 
 /// Unit XO: the foxy-fixtures models (`src/ar/assoc/xo.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/xo.rs"]
 pub mod xo;
 
 /// Unit XP: the last fixtures_test.rb models (`src/ar/assoc/xp.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/xp.rs"]
 pub mod xp;

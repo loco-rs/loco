@@ -7,6 +7,10 @@ pub use loco_orm_conformance_ar2::ar::assoc::*;
 pub mod ah;
 
 /// Unit C2: the collection-write models (`src/ar/assoc/c2.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/c2.rs"]
 pub mod c2;
 
@@ -14,6 +18,10 @@ pub mod c2;
 pub mod c3;
 
 /// Unit I2: the counter-cache models (`src/ar/assoc/i2.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/i2.rs"]
 pub mod i2;
 
@@ -34,6 +42,10 @@ pub mod r2;
 pub mod r5;
 
 /// Unit S2: schema-reflection helpers (`src/ar/assoc/s2.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/s2.rs"]
 pub mod s2;
 
@@ -45,6 +57,10 @@ pub mod t3;
 pub mod v1;
 
 /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[path = "../../../src/ar/assoc/z1.rs"]
 pub mod z1;
 

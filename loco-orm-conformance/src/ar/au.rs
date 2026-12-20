@@ -1,6 +1,9 @@
 //! Unit AU (D209): the models of the autosave-through, autosave-callback-interleave and
 //! association-callback rows.
-#![allow(clippy::derive_partial_eq_without_eq, reason = "derived by the #[model(params)] macro expansion, which this crate cannot change")]
+#![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "derived by the #[model(params)] macro expansion, which this crate cannot change"
+)]
 #![allow(missing_docs)]
 
 use loco_orm::__private::SqlType;
@@ -216,56 +219,83 @@ fn logged<T: Keyed>(callback: &str, class: &str, member: Member<'_, T>) -> Strin
     format!("{callback}_{class}_{id}")
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn bird_before_add(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("before_adding_method", "bird", bird));
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn bird_after_add(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("after_adding_method", "bird", bird));
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn bird_before_remove(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("before_removing_method", "bird", bird));
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn bird_after_remove(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("after_removing_method", "bird", bird));
     Ok(())
 }
 
 /// `birds_with_add` (`before_add: proc { |p, b| @@add_callback_called << b }`).
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn bird_added_log(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("before_add_proc", "bird", bird));
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn parrot_before_add(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("before_adding_method", "parrot", parrot));
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn parrot_after_add(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("after_adding_method", "parrot", parrot));
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn parrot_before_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("before_removing_method", "parrot", parrot));
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn parrot_after_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("after_removing_method", "parrot", parrot));
     Ok(())
@@ -337,7 +367,10 @@ crate::ser_model!(AuParrot);
 
 /// The next id a table hands out: the Rails recorder's sequences are not reset between tests
 /// (`use_transactional_tests = false`), so a recorded id depends on the run before it.
-#[allow(clippy::missing_panics_doc, reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract")]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract"
+)]
 pub async fn seed_next_id(tx: &Transaction<'_>, table: &str, next: i64) {
     if crate::oracle::Dialect::current() == crate::oracle::Dialect::Postgres {
         loco_orm::raw::execute(&format!(
@@ -510,7 +543,10 @@ fn defaulty(q: Query<AuCallbackBulb>) -> Query<AuCallbackBulb> {
 /// `Bulb` with `after_save { |record| record.car.bulbs.load }` /
 /// `before_save { |record| record.car.save && count += 1 }`: the hook reads the car's bulbs
 /// and saves the car, in the write's transaction (`after_write`).
-#[allow(clippy::too_long_first_doc_paragraph, reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation")]
+#[allow(
+    clippy::too_long_first_doc_paragraph,
+    reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
+)]
 #[model(table_name = "bulbs", callbacks, default_scope = defaulty)]
 #[belongs_to(car: AuCar, foreign_key = car_id)]
 pub struct AuCallbackBulb {
@@ -589,7 +625,10 @@ fn id_text<T: Keyed>(member: Member<'_, T>) -> Option<String> {
 }
 
 /// `log_before_adding`: `"before_adding#{object.id || '<new>'}"`.
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn log_before_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "before_adding{}",
@@ -599,13 +638,19 @@ fn log_before_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Resul
 }
 
 /// `log_after_adding`: `"after_adding#{object.id}"` (nothing for a record with no id).
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn log_after_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
     cb_push(format!("after_adding{}", id_text(post).unwrap_or_default()));
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn log_before_removing<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "before_removing{}",
@@ -614,7 +659,10 @@ fn log_before_removing<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Res
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn log_after_removing<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "after_removing{}",
@@ -624,7 +672,10 @@ fn log_after_removing<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Resu
 }
 
 /// The proc callbacks: `"after_adding#{r.id || '<new>'}"`.
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn proc_after_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "after_adding{}",
@@ -633,7 +684,10 @@ fn proc_after_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Resul
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn proc_before_adding_proc<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "before_adding_proc{}",
@@ -642,7 +696,10 @@ fn proc_before_adding_proc<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) ->
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn proc_after_adding_proc<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "after_adding_proc{}",
@@ -662,7 +719,10 @@ const fn raise_exception<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> 
 }
 
 /// `ensure_not_called`: the `after_*` of a cancelled operation must not run.
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn ensure_not_called<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
     cb_push("after callback ran".to_owned());
     Ok(())
@@ -743,7 +803,10 @@ pub struct CbPost {
 }
 crate::ser_model!(CbPost);
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn firm_before_remove<T: Keyed>(_: Owner<'_, CbFirm>, client: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "before_remove{}",
@@ -752,7 +815,10 @@ fn firm_before_remove<T: Keyed>(_: Owner<'_, CbFirm>, client: Member<'_, T>) -> 
     Ok(())
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn firm_after_remove<T: Keyed>(_: Owner<'_, CbFirm>, client: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "after_remove{}",
@@ -812,7 +878,10 @@ pub struct CbProject {
 }
 crate::ser_model!(CbProject);
 
-#[allow(clippy::unnecessary_wraps, reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests")]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Result/Option return is the callback shape this fn is registered as, and pub signatures are frozen for the tests"
+)]
 fn proc_dev_before<S, T: Keyed>(_: Owner<'_, S>, dev: Member<'_, T>) -> Result<()> {
     cb_push(format!(
         "before_adding{}",
