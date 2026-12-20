@@ -90,8 +90,10 @@ mod named {
     async fn scoping__named_scoping__test_any_should_call_proxy_found_if_using_a_block() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (_, sql) =
-            capture(async { base().all().on(&tx).await.unwrap().iter().any(|_| true) }).await;
+        let (_, sql) = Box::pin(capture(async {
+            base().all().on(&tx).await.unwrap().iter().any(|_| true)
+        }))
+        .await;
         check("L248", &sql.statements.len());
     }
 
@@ -100,7 +102,7 @@ mod named {
     async fn scoping__named_scoping__test_many_should_call_proxy_found_if_using_a_block() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (_, sql) = capture(async {
+        let (_, sql) = Box::pin(capture(async {
             base()
                 .all()
                 .on(&tx)
@@ -110,7 +112,7 @@ mod named {
                 .filter(|_| true)
                 .count()
                 > 1
-        })
+        }))
         .await;
         check("L278", &sql.statements.len());
     }

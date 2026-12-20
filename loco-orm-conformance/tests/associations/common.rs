@@ -55,11 +55,13 @@ pub async fn new_record<M: loco_orm::Model, E: loco_orm::Executor>(
                 .find(|c| c.name == col.name)
                 .and_then(|c| c.default.clone())
             {
-                Some(DbDefault::Literal(text)) => match text.parse::<i64>() {
-                    Ok(n) => loco_orm_conformance::int_enums::enum_name(M::TABLE, col.name, n)
-                        .map_or_else(|| serde_json::json!(n), |name| serde_json::json!(name)),
-                    Err(_) => serde_json::json!(text),
-                },
+                Some(DbDefault::Literal(text)) => text.parse::<i64>().map_or_else(
+                    |_| serde_json::json!(text),
+                    |n| {
+                        loco_orm_conformance::int_enums::enum_name(M::TABLE, col.name, n)
+                            .map_or_else(|| serde_json::json!(n), |name| serde_json::json!(name))
+                    },
+                ),
                 _ => serde_json::Value::Null,
             },
         };

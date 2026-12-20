@@ -925,7 +925,7 @@ async fn duel(cx: &Cx, first: bool) {
     };
     let a = db.transaction::<_, _, loco_orm::Error>(async |tx| {
         a_wakeup.notified().await;
-        create(tx).await?;
+        Box::pin(create(tx)).await?;
         b_wakeup.notify_one();
         Ok(())
     });
@@ -934,7 +934,7 @@ async fn duel(cx: &Cx, first: bool) {
         bob().take().on(tx).await?;
         a_wakeup.notify_one();
         b_wakeup.notified().await;
-        create(tx).await
+        Box::pin(create(tx)).await
     });
     let (a, b) = tokio::join!(a, b);
     let count = bob().count().on(db).await.unwrap();
@@ -949,7 +949,7 @@ async fn relations__test_multiple_find_or_create_by_within_transactions() {
         return;
     }
     let cx = Cx::isolated(&[]).await;
-    duel(&cx, true).await;
+    Box::pin(duel(&cx, true)).await;
 }
 
 #[tokio::test]
@@ -958,7 +958,7 @@ async fn relations__test_multiple_find_or_create_by_bang_within_transactions() {
         return;
     }
     let cx = Cx::isolated(&[]).await;
-    duel(&cx, false).await;
+    Box::pin(duel(&cx, false)).await;
 }
 
 #[tokio::test]

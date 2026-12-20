@@ -67,7 +67,7 @@ async fn insert_all__test_insert_all() {
 }
 
 /// The name of a column, as the result's `columns` lists it.
-fn column_name<C: Column>(_column: C) -> &'static str {
+const fn column_name<C: Column>(_column: C) -> &'static str {
     C::NAME
 }
 
@@ -83,7 +83,7 @@ async fn insert_all__test_insert_all_returns_primary_key_if_returning_is_support
     let columns = keys.map(|keys| {
         vec![column_name(Book::id); keys.len().min(1)]
             .into_iter()
-            .map(|name| name.to_string())
+            .map(std::string::ToString::to_string)
             .collect::<Vec<_>>()
     });
     check("L105", &columns);
@@ -581,7 +581,7 @@ async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
 const SILENT_PLANET: &str = "Out of the Silent Planet";
 
 /// `Date.new(1938, 4, y)` as the `datetime` column `published_on`.
-fn published(day: u32) -> NaiveDateTime {
+const fn published(day: u32) -> NaiveDateTime {
     chrono::NaiveDate::from_ymd_opt(1938, 4, day)
         .unwrap()
         .and_hms_opt(0, 0, 0)
@@ -805,6 +805,10 @@ mod sti {
     use loco_orm_conformance::ar::assoc::t3::{Category, SpecialCategory, WhichCategory};
     use loco_orm_conformance::prelude::*;
 
+    #[allow(
+        clippy::single_option_map,
+        reason = "mirrors Rails' nil-able discriminator argument"
+    )]
     fn stored(kind: Option<WhichCategory>) -> Option<&'static str> {
         kind.map(|k| loco_orm::__private::DbEnum::as_db(&k))
     }

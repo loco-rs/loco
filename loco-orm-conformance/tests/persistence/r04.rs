@@ -25,7 +25,7 @@ async fn dirty__test_integer_zero_to_string_zero_not_marked_as_changed() {
         .await;
     check("L233", &pirate.is_ok());
     let pirate = pirate.unwrap();
-    check("L235", &!pirate.clone().change().has_changes_to_save());
+    check("L235", &!pirate.change().has_changes_to_save());
     // `pirate.parrot_id = "0"`
     let same = pirate
         .change()
@@ -43,7 +43,7 @@ async fn dirty__test_float_zero_to_string_zero_not_marked_as_changed() {
         .on(&tx)
         .await
         .unwrap();
-    check("L257", &!data.clone().change().has_changes_to_save());
+    check("L257", &!data.change().has_changes_to_save());
     for (key, text) in [("L260", "0"), ("L263", "0.0"), ("L266", "0.00")] {
         let same = data
             .clone()
@@ -108,7 +108,7 @@ async fn dirty__test_attribute_should_be_compared_with_type_cast() {
     check("L342", &(topic.approved == Some(true)));
     check(
         "L343",
-        &!topic.clone().change().will_save_change_to(Topic::approved),
+        &!topic.change().will_save_change_to(Topic::approved),
     );
     // `topic.attributes = { approved: 1 }`: a web form's `1` is true, which is what it already is.
     let same = topic.change().set(Topic::approved, cast::boolean("1"));

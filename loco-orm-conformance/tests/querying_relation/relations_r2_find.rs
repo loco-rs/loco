@@ -8,7 +8,7 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "comments"];
 
 /// Zero when the value holds (`assert_no_queries`), else an impossible count.
-fn silent(values_hold: bool) -> usize {
+const fn silent(values_hold: bool) -> usize {
     if values_hold {
         0
     } else {
@@ -16,7 +16,7 @@ fn silent(values_hold: bool) -> usize {
     }
 }
 
-fn queries(sql: &Sql) -> usize {
+const fn queries(sql: &Sql) -> usize {
     sql.statements.len()
 }
 

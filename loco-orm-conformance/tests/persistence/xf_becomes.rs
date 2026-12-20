@@ -16,7 +16,11 @@ async fn persistence__test_becomes_includes_changed_attributes() {
         .unwrap();
     let client = company.becomes::<Client>();
     check("L516", &client.get(Client::name));
-    let changed: Vec<&str> = client.changed().iter().map(|c| c.name()).collect();
+    let changed: Vec<&str> = client
+        .changed()
+        .iter()
+        .map(loco_orm::ColumnRef::name)
+        .collect();
     check("L517", &changed);
 }
 

@@ -106,10 +106,10 @@ async fn persistence__test_delete_all() {
     check("L286", &count.map(|n| n > 0));
     check_sql("L286", &sql);
     // `Topic.delete_all` is every row: loco-orm asks to be told so (`all_rows`).
-    let (deleted, sql) = capture(async {
+    let (deleted, sql) = Box::pin(capture(async {
         let _count = Topic::query().count().on(&tx).await;
         Topic::query().all_rows().delete_all().on(&tx).await
-    })
+    }))
     .await;
     check("L288", &deleted);
     check_sql("L288", &sql);
@@ -1165,7 +1165,7 @@ async fn persistence__test_destroy_with_single_composite_primary_key() {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     // `book = cpk_books(..)`, then `assert_difference("Cpk::Book.count", -1) { Cpk::Book.destroy(book.id) }`.
-    let (done, sql) = capture(async {
+    let (done, sql) = Box::pin(capture(async {
         let book = CpkBook::find(FIRST_BOOK).on(&tx).await?;
         let before = books(&tx).await?;
         // `Cpk::Book.destroy(id)` reads the row again (the recorded second `SELECT`) before deleting.
@@ -1173,7 +1173,7 @@ async fn persistence__test_destroy_with_single_composite_primary_key() {
         destroyed.clone().destroy().on(&tx).await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((destroyed, after - before))
-    })
+    }))
     .await;
     let (destroyed, difference) = done.unwrap();
     check("L408/0:assert_equal", &destroyed);
@@ -1186,7 +1186,7 @@ async fn persistence__test_destroy_with_multiple_composite_primary_keys() {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     // `Cpk::Book.destroy(books.map(&:id))`: one read of the keys, then one `DELETE` per record.
-    let (done, sql) = capture(async {
+    let (done, sql) = Box::pin(capture(async {
         let first = CpkBook::find(FIRST_BOOK).on(&tx).await?;
         let second = CpkBook::find(SECOND_BOOK).on(&tx).await?;
         let before = books(&tx).await?;
@@ -1198,7 +1198,7 @@ async fn persistence__test_destroy_with_multiple_composite_primary_keys() {
         }
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((destroyed, after - before))
-    })
+    }))
     .await;
     let (mut destroyed, difference) = done.unwrap();
     destroyed.sort_by_key(CpkBook::key);
@@ -1212,7 +1212,7 @@ async fn persistence__test_delete_with_single_composite_primary_key() {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     // `assert_difference("Cpk::Book.count", -1) { assert_equal 1, Cpk::Book.delete(book.id) }`.
-    let (done, sql) = capture(async {
+    let (done, sql) = Box::pin(capture(async {
         let book = CpkBook::find(FIRST_BOOK).on(&tx).await?;
         let before = books(&tx).await?;
         let deleted = CpkBook::query()
@@ -1222,7 +1222,7 @@ async fn persistence__test_delete_with_single_composite_primary_key() {
             .await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((deleted, after - before))
-    })
+    }))
     .await;
     let (deleted, difference) = done.unwrap();
     check("L442/0:assert_equal", &deleted);
@@ -1235,7 +1235,7 @@ async fn persistence__test_delete_with_multiple_composite_primary_keys() {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     // `assert_difference("Cpk::Book.count", -2) { assert_equal 2, Cpk::Book.delete(books.map(&:id)) }`.
-    let (done, sql) = capture(async {
+    let (done, sql) = Box::pin(capture(async {
         let first = CpkBook::find(FIRST_BOOK).on(&tx).await?;
         let second = CpkBook::find(SECOND_BOOK).on(&tx).await?;
         let before = books(&tx).await?;
@@ -1246,7 +1246,7 @@ async fn persistence__test_delete_with_multiple_composite_primary_keys() {
             .await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((deleted, after - before))
-    })
+    }))
     .await;
     let (deleted, difference) = done.unwrap();
     check("L453/0:assert_equal", &deleted);
@@ -1432,6 +1432,10 @@ mod sti {
         }
     }
 
+    #[allow(
+        clippy::single_option_map,
+        reason = "mirrors Rails' nil-able discriminator argument"
+    )]
     fn stored(k: Option<WhichTopic>) -> Option<&'static str> {
         k.map(|k| loco_orm::__private::DbEnum::as_db(&k))
     }
@@ -1935,7 +1939,7 @@ async fn clean_after_update_column(lines: [&str; 2]) {
         .await
         .unwrap();
     let topic = topic.reload().on(&tx).await.unwrap();
-    let changed: Vec<&str> = if topic.clone().change().has_changes_to_save() {
+    let changed: Vec<&str> = if topic.change().has_changes_to_save() {
         vec!["content"]
     } else {
         vec![]

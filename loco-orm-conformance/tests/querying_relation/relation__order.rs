@@ -23,7 +23,7 @@ fn relation<T: loco_orm_conformance::ser::Ser>(
 async fn cx() -> Cx {
     let at = match Dialect::current() {
         Dialect::Postgres => 1_796_490_153,
-        _ => 1_796_230_953,
+        Dialect::Sqlite => 1_796_230_953,
     };
     let now = loco_orm::Timestamp::from_timestamp(at, 0).unwrap_or_default();
     Cx::at(FIXTURES, now).await

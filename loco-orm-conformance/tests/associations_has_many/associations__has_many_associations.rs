@@ -480,10 +480,10 @@ async fn associations__has_many_associations__test_subsequent_calls_to_many_shou
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         clients(&firm).limit(2).count().on(&tx).await?;
         clients(&firm).limit(2).count().on(&tx).await
-    })
+    }))
     .await;
     check("L2394", &sql.statements.len());
 }
@@ -495,11 +495,11 @@ async fn associations__has_many_associations__test_calling_many_should_return_fa
     let tx = cx.tx().await;
     let another = Company::find(15).on(&tx).await.unwrap();
     let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
-    check("L2412", &!(ms().count().on(&tx).await.unwrap() > 1));
+    check("L2412", &(ms().count().on(&tx).await.unwrap() <= 1));
     check("L2413", &ms().count().on(&tx).await.unwrap());
     let firm = Company::find(1).on(&tx).await.unwrap();
     let limited = || clients(&firm).order(Client::id).limit(1);
-    check("L2416", &!(limited().count().on(&tx).await.unwrap() > 1));
+    check("L2416", &(limited().count().on(&tx).await.unwrap() <= 1));
     check("L2417", &limited().count().on(&tx).await.unwrap());
 }
 
@@ -559,10 +559,10 @@ async fn associations__has_many_associations__test_subsequent_calls_to_one_shoul
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         clients(&firm).limit(2).count().on(&tx).await?;
         clients(&firm).limit(2).count().on(&tx).await
-    })
+    }))
     .await;
     check("L2478", &sql.statements.len());
 }
@@ -573,7 +573,7 @@ async fn associations__has_many_associations__test_calling_one_should_return_fal
     let tx = cx.tx().await;
     let another = Company::find(15).on(&tx).await.unwrap();
     let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
-    check("L2496", &!(ms().count().on(&tx).await.unwrap() == 1));
+    check("L2496", &(ms().count().on(&tx).await.unwrap() != 1));
     check("L2497", &ms().count().on(&tx).await.unwrap());
 }
 
@@ -594,7 +594,7 @@ async fn associations__has_many_associations__test_calling_one_should_return_fal
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
     let n = clients(&firm).count().on(&tx).await.unwrap();
-    check("L2508", &!(n == 1));
+    check("L2508", &(n != 1));
     check("L2509", &n);
 }
 
@@ -638,7 +638,7 @@ async fn associations__has_many_associations__test_do_not_call_callbacks_for_del
     check("L317", &bulbs().count().on(&tx).await.unwrap());
     check(
         "L318",
-        &(bulbs().delete_all().on(&tx).await.unwrap() as i64),
+        &i64::try_from(bulbs().delete_all().on(&tx).await.unwrap()).unwrap(),
     );
     check("L319", &bulbs().count().on(&tx).await.unwrap());
 }
@@ -1247,13 +1247,7 @@ async fn associations__has_many_associations__test_clearing_an_association_colle
     );
     // Not dependent: the client is still there, with no firm.
     let kept = WClient::find(client_id).on(&tx).await;
-    check(
-        "L1613",
-        &kept
-            .as_ref()
-            .map(|c| c.client_of.is_none())
-            .unwrap_or(false),
-    );
+    check("L1613", &kept.as_ref().is_ok_and(|c| c.client_of.is_none()));
 }
 
 #[tokio::test]
@@ -1424,12 +1418,12 @@ async fn associations__has_many_associations__test_find_each() {
     let firm = CFirm::find(1).on(&tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     check("L837", &!clients.collection().loaded());
-    let (n, sql) = capture(
+    let (n, sql) = Box::pin(capture(
         firm.related(CFirm::clients)
             .batch_size(1)
             .find_each(async |_| Ok(()))
             .on(&tx),
-    )
+    ))
     .await;
     n.unwrap();
     check("L839", &sql.statements.len());
@@ -1445,7 +1439,10 @@ async fn associations__has_many_associations__test_find_each_with_conditions() {
     let query = firm
         .related(CFirm::clients)
         .filter(CClient::name.eq("Microsoft"));
-    let (n, sql) = capture(query.batch_size(1).find_each(async |_| Ok(())).on(&tx)).await;
+    let (n, sql) = Box::pin(capture(
+        query.batch_size(1).find_each(async |_| Ok(())).on(&tx),
+    ))
+    .await;
     n.unwrap();
     check("L849", &sql.statements.len());
     check("L856", &!clients.collection().loaded());
@@ -1458,12 +1455,12 @@ async fn associations__has_many_associations__test_find_in_batches() {
     let firm = CFirm::find(1).on(&tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     check("L862", &!clients.collection().loaded());
-    let (n, sql) = capture(
+    let (n, sql) = Box::pin(capture(
         firm.related(CFirm::clients)
             .batch_size(2)
             .find_in_batches(async |_| Ok(()))
             .on(&tx),
-    )
+    ))
     .await;
     n.unwrap();
     check("L864", &sql.statements.len());
@@ -1487,10 +1484,13 @@ async fn associations__has_many_associations__test_adding() {
         .unwrap();
     let natural = clients.push(&natural).on(&tx).await.unwrap();
     loaded.append(natural);
-    check("L1030", &(loaded.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1030",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     check(
         "L1031",
-        &(loaded.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
     check("L1032", &loaded.last().map(AsRails));
 }
@@ -1513,10 +1513,13 @@ async fn associations__has_many_associations__test_adding_a_collection() {
             .unwrap();
         loaded.append(clients.push(&new).on(&tx).await.unwrap());
     }
-    check("L1092", &(loaded.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1092",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     check(
         "L1093",
-        &(loaded.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
     let rows: Vec<AsRails<'_, CClient>> = loaded.iter().map(AsRails).collect();
     check("L1094", &relation("Client", &Ok(rows)));
@@ -1530,7 +1533,7 @@ async fn associations__has_many_associations__test_create_without_loading_associ
     let clients = firm.assoc(CFirm::clients_of_firm);
     check(
         "L1246",
-        &(clients.collection().size().on(&tx).await.unwrap() as i64),
+        &i64::try_from(clients.collection().size().on(&tx).await.unwrap()).unwrap(),
     );
     // Rails' `assert_queries_count(3)` (L1249) counts the savepoint around the create and its
     // own lookups; the typed create is one statement, so that key is not compared.
@@ -1545,7 +1548,7 @@ async fn associations__has_many_associations__test_create_without_loading_associ
         .unwrap();
     check(
         "L1253",
-        &(clients.collection().size().on(&tx).await.unwrap() as i64),
+        &i64::try_from(clients.collection().size().on(&tx).await.unwrap()).unwrap(),
     );
 }
 
@@ -1594,13 +1597,19 @@ async fn associations__has_many_associations__test_delete_all_with_not_yet_loade
         .await
         .unwrap();
     loaded.append(made);
-    check("L1571", &(loaded.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1571",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     loaded.reset();
     clients.clear().on(&tx).await.unwrap();
-    check("L1574", &(loaded.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1574",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     check(
         "L1575",
-        &(loaded.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
 }
 
@@ -1687,11 +1696,11 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
         .await
         .unwrap();
     check("L2344", &!clients.collection().loaded());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         firm.related(CFirm::clients).first().on(&tx).await?;
         firm.related(CFirm::clients).nth(1).on(&tx).await?;
         firm.related(CFirm::clients).last().on(&tx).await
-    })
+    }))
     .await;
     check("L2346", &sql.statements.len());
     check("L2352", &!clients.collection().loaded());
@@ -1714,10 +1723,10 @@ async fn associations__has_many_associations__test_calling_first_or_last_with_in
         .await
         .unwrap();
     check("L2368", &!clients.collection().loaded());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         firm.related(CFirm::clients).first_n(2).on(&tx).await?;
         firm.related(CFirm::clients).last_n(2).on(&tx).await
-    })
+    }))
     .await;
     check("L2370", &sql.statements.len());
     check("L2375", &!clients.collection().loaded());
@@ -1795,7 +1804,7 @@ async fn associations__has_many_associations__test_replace_with_less() {
     let mut loaded = clients.collection();
     check(
         "L2076",
-        &(loaded.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
 }
 
@@ -1828,7 +1837,7 @@ async fn associations__has_many_associations__test_replace_with_new() {
     let mut loaded = clients.collection();
     check(
         "L2090",
-        &(loaded.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
     // Rails asks `include?(:first_client)`, a symbol that is never a record: the client that
     // the replace took out of the collection stands for it.
@@ -1860,7 +1869,7 @@ async fn associations__has_many_associations__test_assign_ids_ignoring_blanks() 
     let mut loaded = clients.collection();
     check(
         "L2220",
-        &(loaded.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
     let second_client = CClient::find(3).on(&tx).await.unwrap();
     check(
@@ -1898,7 +1907,7 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
         .on(&tx)
         .await
         .unwrap();
-    check("L767", &(updated as i64));
+    check("L767", &i64::try_from(updated).unwrap());
 }
 
 #[tokio::test]
@@ -2249,7 +2258,7 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
         .on(&tx)
         .await
         .unwrap();
-    check("L774", &(updated as i64));
+    check("L774", &i64::try_from(updated).unwrap());
 }
 
 #[tokio::test]
@@ -2798,7 +2807,7 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
     check("L68/0:assert_equal", &size.unwrap());
     check(
         "L68/3:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     let all = Subscription::filter(Subscription::subscriber_id.eq("webster132".to_owned()))
         .order(Subscription::id)
@@ -2846,7 +2855,7 @@ async fn associations__has_many_associations__test_association_primary_key_on_ne
     check("L79/0:assert_equal", &size.unwrap());
     check(
         "L79/3:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     let essays: Vec<AgEssay> = author
         .clone()
@@ -2891,7 +2900,7 @@ async fn associations__has_many_associations__test_blank_custom_primary_key_on_n
     check("L114/0:assert_equal", &size.unwrap());
     check(
         "L114/3:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -2902,8 +2911,10 @@ async fn associations__has_many_associations__test_belongs_to_with_new_object() 
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let client = Client::new();
-    let (firm, sql, control) =
-        capture_counted(async { client.related(Client::firm).first().on(&tx).await }).await;
+    let (firm, sql, control) = Box::pin(capture_counted(async {
+        client.related(Client::firm).first().on(&tx).await
+    }))
+    .await;
     check("L779", &firm.unwrap().as_ref().map(AsRails));
     check("L779/0:assert", &(sql.statements.len() + control == 0));
 }
@@ -2924,7 +2935,7 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_n
     .await;
     check(
         "L1111/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check(
         "L1111/2:assert",
@@ -2953,7 +2964,7 @@ async fn associations__has_many_associations__test_transaction_when_deleting_new
     .await;
     check(
         "L1594/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check(
         "L1594/2:assert",
@@ -2976,7 +2987,7 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     .await;
     check(
         "L2138/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check(
         "L2138/2:assert",
@@ -3018,7 +3029,7 @@ async fn associations__has_many_associations__test_get_ids_for_association_on_ne
         capture_counted(async { Graph::create(Company::new()).ids(Company::contracts) }).await;
     check(
         "L2193/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check(
         "L2197",
@@ -3102,7 +3113,7 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let firm = Company::new();
-    let (_, sql, control) = capture_counted(async {
+    let ((), sql, control) = Box::pin(capture_counted(async {
         let _ = firm.clone().related(Company::clients).first().on(&tx).await;
         let _ = firm
             .clone()
@@ -3118,11 +3129,11 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
             .first()
             .on(&tx)
             .await;
-    })
+    }))
     .await;
     check(
         "L2358/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -3164,7 +3175,8 @@ async fn associations__has_many_associations__test_has_many_associations_on_new_
             .await
             .unwrap();
         let bodies: Vec<String> = all.iter().map(|c| c.body.clone()).collect();
-        let sum: Option<i64> = None.or(all.iter().map(|c| *c.id.get()).reduce(|a, b| a + b));
+        let sum: Option<i64> =
+            None.or_else(|| all.iter().map(|c| *c.id.get()).reduce(|a, b| a + b));
         let count = post
             .clone()
             .related(Post::comments)
@@ -3181,7 +3193,7 @@ async fn associations__has_many_associations__test_has_many_associations_on_new_
     check("L2787/8:assert_equal", &out.3);
     check(
         "L2787/11:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -3286,9 +3298,15 @@ async fn associations__has_many_associations__test_collection_size_after_buildin
             .set(CClient::type_, "Client")
             .set(CClient::name, "Yet Another Client"),
     );
-    check("L1149", &(clients.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1149",
+        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
+    );
     // `uniq.size`: the shapes are distinct records.
-    check("L1150", &(clients.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1150",
+        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -3307,7 +3325,7 @@ async fn associations__has_many_associations__test_build_many() {
             .set(CClient::type_, "Client")
             .set(CClient::name, "Another Client II"),
     );
-    check("L1196", &(clients.built().len() as i64));
+    check("L1196", &i64::try_from(clients.built().len()).unwrap());
 }
 
 #[tokio::test]
@@ -3323,7 +3341,7 @@ async fn associations__has_many_associations__test_build_many_via_block() {
                 .set(CClient::name, "changed"),
         );
     }
-    check("L1238", &(clients.built().len() as i64));
+    check("L1238", &i64::try_from(clients.built().len()).unwrap());
     check(
         "L1239",
         &clients.built().first().and_then(|b| b.get(CClient::name)),
@@ -3381,10 +3399,13 @@ async fn associations__has_many_associations__test_ids_reader_cache_not_used_for
     let mut clients = firm.assoc(CFirm::clients).collection();
     check(
         "L2170",
-        &(clients.ids_with_built().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(clients.ids_with_built().on(&tx).await.unwrap().len()).unwrap(),
     );
     clients.build(CClient::new().set(CClient::type_, "Client"));
-    check("L2172", &(clients.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L2172",
+        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -3393,9 +3414,15 @@ async fn associations__has_many_associations__test_select_with_block_and_dirty_t
     let tx = cx.tx().await;
     let post = Post::find(1).on(&tx).await.unwrap();
     let mut comments = post.assoc(Post::comments).collection();
-    check("L1014", &(comments.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1014",
+        &i64::try_from(comments.size().on(&tx).await.unwrap()).unwrap(),
+    );
     comments.build(Comment::new());
-    check("L1016", &(comments.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1016",
+        &i64::try_from(comments.size().on(&tx).await.unwrap()).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -3455,14 +3482,20 @@ async fn associations__has_many_associations__test_collection_size_with_dirty_ta
         "L1162",
         &reader_ids(readers.ids_with_built().on(&tx).await.unwrap()),
     );
-    check("L1163", &(readers.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1163",
+        &i64::try_from(readers.size().on(&tx).await.unwrap()).unwrap(),
+    );
     readers.reset();
     readers.build(CReader::new());
     check(
         "L1166",
         &reader_ids(readers.ids_with_built().on(&tx).await.unwrap()),
     );
-    check("L1167", &(readers.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1167",
+        &i64::try_from(readers.size().on(&tx).await.unwrap()).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -3496,10 +3529,13 @@ async fn associations__has_many_associations__test_collection_size_twice_for_reg
     let tx = cx.tx().await;
     let post = CPost::find(2).on(&tx).await.unwrap();
     let mut readers = post.assoc(CPost::readers).collection();
-    check("L1182", &(readers.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1182",
+        &i64::try_from(readers.size().on(&tx).await.unwrap()).unwrap(),
+    );
     readers.build(CReader::new());
-    let size1 = readers.size().on(&tx).await.unwrap() as i64;
-    let size2 = readers.size().on(&tx).await.unwrap() as i64;
+    let size1 = i64::try_from(readers.size().on(&tx).await.unwrap()).unwrap();
+    let size2 = i64::try_from(readers.size().on(&tx).await.unwrap()).unwrap();
     // Rails `assert_equal size1, size2`: the recorded value is the size both calls return.
     check("L1189", &if size1 == size2 { size1 } else { -1 });
 }
@@ -3512,18 +3548,18 @@ async fn associations__has_many_associations__test_build_without_loading_associa
     let mut replies = topic.assoc(CTopic::replies).collection();
     check(
         "L1208",
-        &(replies.load().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(replies.load().on(&tx).await.unwrap().len()).unwrap(),
     );
-    let (size, sql) = capture(async {
+    let (size, sql) = Box::pin(capture(async {
         replies.build(CReply::new().set(CReply::title, "Not saved"));
-        replies.size().on(&tx).await.unwrap() as i64
-    })
+        i64::try_from(replies.size().on(&tx).await.unwrap()).unwrap()
+    }))
     .await;
-    check("L1210", &(sql.statements.len() as i64));
+    check("L1210", &i64::try_from(sql.statements.len()).unwrap());
     check("L1210/0:assert_equal", &size);
     check(
         "L1215",
-        &(replies.ids_with_built().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(replies.ids_with_built().on(&tx).await.unwrap().len()).unwrap(),
     );
 }
 
@@ -3582,7 +3618,7 @@ async fn associations__has_many_associations__test_in_memory_replacement_execute
     let mut bulbs = car.assoc(AuCar::bulbs).collection();
     bulbs.load().on(&tx).await.unwrap();
     let ((), sql) = capture(async { bulbs.replace_in_memory(vec![new_bulb]) }).await;
-    check("L2968", &(sql.statements.len() as i64));
+    check("L2968", &i64::try_from(sql.statements.len()).unwrap());
 }
 
 #[tokio::test]
@@ -3811,8 +3847,10 @@ async fn associations__has_many_associations__test_find_first_after_reload() {
     let firm = xi_first_firm(&tx).await;
     let mut collection = firm.assoc(XiClientsFirm::clients).collection();
     xi_first_twice("L922", &mut collection, &tx).await;
-    let (reloaded, sql) =
-        capture(async { collection.reload().on(&tx).await.map(<[_]>::len) }).await;
+    let (reloaded, sql) = Box::pin(capture(async {
+        collection.reload().on(&tx).await.map(<[_]>::len)
+    }))
+    .await;
     reloaded.unwrap();
     let fresh = collection.first().cloned();
     // `refute_same`: a new record, from one read.

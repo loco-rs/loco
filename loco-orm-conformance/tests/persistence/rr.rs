@@ -16,6 +16,10 @@ use loco_orm_conformance::models::Aircraft;
 use loco_orm_conformance::models::{Developer, Task};
 use loco_orm_conformance::prelude::*;
 
+#[allow(
+    clippy::ref_option,
+    reason = "callers borrow the stored Option field whole"
+)]
 fn size(text: &Option<String>) -> usize {
     text.as_ref().map_or(0, String::len)
 }
@@ -322,11 +326,10 @@ async fn timestamp__test_touching_an_attribute_updates_timestamp() {
     check(
         "L103",
         &touched
-            .clone()
             .change()
             .will_save_change_to(TouchDeveloper::legacy_created_at),
     );
-    check("L104", &touched.clone().change().has_changes_to_save());
+    check("L104", &touched.change().has_changes_to_save());
 }
 
 #[tokio::test]
@@ -351,11 +354,10 @@ async fn timestamp__test_touching_update_at_attribute_as_symbol_updates_timestam
     check(
         "L114",
         &touched
-            .clone()
             .change()
             .will_save_change_to(TouchDeveloper::legacy_updated_at),
     );
-    check("L115", &touched.clone().change().has_changes_to_save());
+    check("L115", &touched.change().has_changes_to_save());
 }
 
 #[tokio::test]
@@ -815,7 +817,7 @@ async fn touch_later__test_touching_through_nested_attributes_with_before_commit
     // (the `without_` row, where Rails touches a second copy, is `before-committed-all-records`).
     let run = match loco_orm_conformance::oracle::Dialect::current() {
         loco_orm_conformance::oracle::Dialect::Postgres => 1_796_486_455,
-        _ => 1_796_231_118,
+        loco_orm_conformance::oracle::Dialect::Sqlite => 1_796_231_118,
     };
     let cx = Cx::at(
         &["owners", "pets"],
@@ -1013,7 +1015,7 @@ async fn touch_later__test_touch_later_respects_no_touching_policy() {
 
 // `posts(:welcome).people.find(1) / .first / .last` return plain model rows: a read-only row
 // would be a `Readonly<T>`, which is not a `Model`, so the bound is the `assert_not readonly?`.
-fn plain_row<T: loco_orm::Model>(_row: &T) -> bool {
+const fn plain_row<T: loco_orm::Model>(_row: &T) -> bool {
     true
 }
 

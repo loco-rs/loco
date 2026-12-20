@@ -152,7 +152,7 @@ async fn relation__test_empty_scope() {
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query();
     check_held("L132", &["assert_predicate"], q.is_empty_scope());
-    let merged = q.clone().merge(q.clone());
+    let merged = q.clone().merge(q);
     check_held("L135", &["assert_predicate"], merged.is_empty_scope());
     let none = FakeKlass::query().none();
     check_held("L137", &["refute_predicate"], !none.is_empty_scope());
@@ -192,6 +192,10 @@ mod named {
     const FIXTURES: &[&str] = &["posts", "authors", "topics", "comments", "author_addresses"];
 
     /// `scope :written_before, ->(time) { where("written_on < ?", time) if time }`: a body answering nothing is `all`.
+    #[allow(
+        clippy::single_option_map,
+        reason = "mirrors Rails' nil-able scope argument"
+    )]
     fn written_before(q: Query<Topic>, time: Option<i64>) -> Option<Query<Topic>> {
         time.map(|_| q.filter(Topic::id.lt(Id::new(0))))
     }

@@ -110,11 +110,11 @@ async fn null_relation__test_none_chainable_to_existing_scope_extension_method()
     let tx = cx.tx().await;
     // `Topic.anonymous_extension.none.one`: the extension method still answers on the empty
     // relation, and nothing is sent.
-    let (answer, sql) = capture(async {
+    let (answer, sql) = Box::pin(capture(async {
         let none = DsTopic::query().none();
         let answer = none.anonymous_one();
         none.all().on(&tx).await.map(|rows| (answer, rows.len()))
-    })
+    }))
     .await;
     let (answer, rows) = answer.unwrap();
     check("L29", &sql.statements.len());

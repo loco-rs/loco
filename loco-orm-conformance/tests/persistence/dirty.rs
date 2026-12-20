@@ -48,7 +48,7 @@ async fn dirty__test_attribute_changes() {
     check("L33", &change.attribute_change(Pirate::catchphrase));
     // Saved: no changes.
     let saved = change.update().on(&tx).await.unwrap();
-    let change = saved.clone().change();
+    let change = saved.change();
     check("L37", &!change.will_save_change_to(Pirate::catchphrase));
     check("L38", &change.attribute_change(Pirate::catchphrase));
     // Same value: no changes.
@@ -89,7 +89,7 @@ async fn dirty__test_dup_objects_should_not_copy_dirty_flag_from_creator() {
         .on(&tx)
         .await
         .unwrap();
-    let pirate_dup = pirate.clone().change().restore(Pirate::catchphrase);
+    let pirate_dup = pirate.change().restore(Pirate::catchphrase);
     let edited = pirate.change().set(Pirate::catchphrase, "I love Rum");
     check("L422", &edited.will_save_change_to(Pirate::catchphrase));
     check(
@@ -110,7 +110,7 @@ async fn dirty__test_integer_zero_to_integer_zero_not_marked_as_changed() {
         .await;
     check("L245", &pirate.is_ok());
     let pirate = pirate.unwrap();
-    check("L247", &!pirate.clone().change().has_changes_to_save());
+    check("L247", &!pirate.change().has_changes_to_save());
     check(
         "L250",
         &!pirate
@@ -132,7 +132,7 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
         &change
             .changed()
             .iter()
-            .map(|c| c.name())
+            .map(loco_orm::ColumnRef::name)
             .collect::<Vec<_>>(),
     );
     check("L300", &catchphrase_changes(&change.changes()));
@@ -144,7 +144,7 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
         &change
             .changed()
             .iter()
-            .map(|c| c.name())
+            .map(loco_orm::ColumnRef::name)
             .collect::<Vec<_>>(),
     );
     check("L306", &catchphrase_changes(&change.changes()));
@@ -152,7 +152,11 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
     check("L309", &!saved.has_changes_to_save());
     check(
         "L310",
-        &saved.changed().iter().map(|c| c.name()).collect::<Vec<_>>(),
+        &saved
+            .changed()
+            .iter()
+            .map(loco_orm::ColumnRef::name)
+            .collect::<Vec<_>>(),
     );
     check("L311", &catchphrase_changes(&saved.changes()));
 }
@@ -188,6 +192,10 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
 // ---- saved changes (Person: lock_version, created_at, updated_at) -----------------------
 
 /// `from:` / `to:` of `saved_change_to_first_name?`: `None` leaves that side free.
+#[allow(
+    clippy::option_option,
+    reason = "`None` leaves a side free while `Some(None)` is the checked NULL: the three states are the point"
+)]
 fn saved_to(
     saved: &loco_orm::Saved<Person>,
     from: Option<Option<&str>>,
@@ -363,7 +371,7 @@ async fn created_on_changes(keys: [&str; 6], restored: Option<&str>, delta: chro
         .await
         .unwrap();
     // A row nobody touched: nothing changes.
-    let change = pirate.clone().change();
+    let change = pirate.change();
     check(
         keys[0],
         &!change.will_save_change_to(StampedPirate::created_on),
@@ -464,7 +472,7 @@ async fn dirty__test_aliased_attribute_changes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let parrot = Parrot::new().create().on(&tx).await.unwrap();
-    let change = parrot.clone().change();
+    let change = parrot.change();
     check("L144", &!change.will_save_change_to(Parrot::name));
     check("L145", &change.attribute_change(Parrot::name));
     let change = parrot.change().set(Parrot::name, "Sam");
@@ -505,10 +513,7 @@ async fn dirty__test_attribute_will_change() {
         .unwrap();
     check(
         "L317",
-        &!pirate
-            .clone()
-            .change()
-            .will_save_change_to(Pirate::catchphrase),
+        &!pirate.change().will_save_change_to(Pirate::catchphrase),
     );
     let change = pirate.change().will_change(Pirate::catchphrase);
     // L318 `assert pirate.catchphrase_will_change!` records the returned String, which the
@@ -541,14 +546,14 @@ async fn dirty__test_association_assignment_changes_foreign_key() {
     // `pirate.parrot = parrot` assigns the foreign key.
     let change = pirate
         .change()
-        .set(Pirate::parrot_id, *parrot.id.get() as i32);
+        .set(Pirate::parrot_id, i32::try_from(*parrot.id.get()).unwrap());
     check("L336", &change.has_changes_to_save());
     check(
         "L337",
         &change
             .changed()
             .iter()
-            .map(|c| c.name())
+            .map(loco_orm::ColumnRef::name)
             .collect::<Vec<_>>(),
     );
 }
@@ -914,10 +919,10 @@ async fn dirty__test_partial_update() {
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let once = pirate.clone().change().update().on(&tx).await?;
         once.change().update().on(&tx).await
-    })
+    }))
     .await;
     check("L370", &sql.statements.len());
     // `pirate.catchphrase = "bar"; pirate.save!` under `assert_queries_count(3)`: one `UPDATE`
@@ -948,10 +953,10 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let once = person.clone().change().update().on(&tx).await?;
         once.change().update().on(&tx).await
-    })
+    }))
     .await;
     // L390 reads a lock version that the partial-writes-off saves before it moved.
     check("L389", &sql.statements.len());

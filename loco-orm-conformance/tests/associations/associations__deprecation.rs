@@ -117,7 +117,7 @@ impl Ser for Reflection {
     }
 }
 
-fn reflection(used: &AssociationUse, info: RelationInfo) -> Reflection {
+fn reflection(used: &AssociationUse, info: &RelationInfo) -> Reflection {
     Reflection(
         info.kind.to_owned(),
         used.association.to_owned(),
@@ -125,7 +125,7 @@ fn reflection(used: &AssociationUse, info: RelationInfo) -> Reflection {
     )
 }
 
-async fn notified(cx: &Cx) -> Arc<Mutex<Vec<AssociationUse>>> {
+fn notified(cx: &Cx) -> Arc<Mutex<Vec<AssociationUse>>> {
     cx.db()
         .set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
     let uses: Arc<Mutex<Vec<AssociationUse>>> = Arc::default();
@@ -140,13 +140,13 @@ async fn associations__deprecation__test_report_publishes_an_active_support_noti
 ) {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let uses = notified(&cx).await;
+    let uses = notified(&cx);
     read_deprecated_tires(&tx).await.unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L236", &seen.len());
     check(
         "L239",
-        &reflection(&seen[0], RelationInfo::describe(Car::deprecated_tires)),
+        &reflection(&seen[0], &RelationInfo::describe(Car::deprecated_tires)),
     );
     // `payload[:location]` and `payload[:backtrace]` are Ruby caller frames (L243-L247).
 }
@@ -156,7 +156,7 @@ async fn associations__deprecation__test_has_many_receives_the_user_facing_refle
 ) {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let uses = notified(&cx).await;
+    let uses = notified(&cx);
     let author = Author::query()
         .order(Author::id)
         .first()
@@ -174,7 +174,7 @@ async fn associations__deprecation__test_has_many_receives_the_user_facing_refle
     check("L223", &seen.len());
     check(
         "L224",
-        &reflection(&seen[0], RelationInfo::describe(Author::deprecated_posts)),
+        &reflection(&seen[0], &RelationInfo::describe(Author::deprecated_posts)),
     );
 }
 
@@ -183,7 +183,7 @@ async fn associations__deprecation__test_has_one_receives_the_user_facing_reflec
 ) {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let uses = notified(&cx).await;
+    let uses = notified(&cx);
     let author = Author::query()
         .order(Author::id)
         .first()
@@ -201,7 +201,7 @@ async fn associations__deprecation__test_has_one_receives_the_user_facing_reflec
     check("L223", &seen.len());
     check(
         "L224",
-        &reflection(&seen[0], RelationInfo::describe(Author::deprecated_post)),
+        &reflection(&seen[0], &RelationInfo::describe(Author::deprecated_post)),
     );
 }
 
@@ -223,7 +223,7 @@ async fn associations__deprecation__test_belongs_to_receives_the_user_facing_ref
         .on(&tx)
         .await
         .unwrap();
-    let uses = notified(&cx).await;
+    let uses = notified(&cx);
     bulb.related(Bulb::deprecated_car)
         .first()
         .on(&tx)
@@ -233,7 +233,7 @@ async fn associations__deprecation__test_belongs_to_receives_the_user_facing_ref
     check("L223", &seen.len());
     check(
         "L224",
-        &reflection(&seen[0], RelationInfo::describe(Bulb::deprecated_car)),
+        &reflection(&seen[0], &RelationInfo::describe(Bulb::deprecated_car)),
     );
 }
 
@@ -244,7 +244,7 @@ async fn associations__deprecation__test_has_many_through_receives_the_user_faci
 ) {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let uses = notified(&cx).await;
+    let uses = notified(&cx);
     let author = Author::query()
         .order(Author::id)
         .first()
@@ -271,7 +271,7 @@ async fn associations__deprecation__test_has_one_through_receives_the_user_facin
 ) {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let uses = notified(&cx).await;
+    let uses = notified(&cx);
     let author = Author::query()
         .order(Author::id)
         .first()
@@ -306,7 +306,7 @@ async fn associations__deprecation__test_habtm_receives_the_user_facing_reflecti
 {
     let cx = Cx::new(&["categories"]).await;
     let tx = cx.tx().await;
-    let uses = notified(&cx).await;
+    let uses = notified(&cx);
     let category = Category::query()
         .order(Category::id)
         .first()
@@ -330,7 +330,10 @@ async fn associations__deprecation__test_habtm_receives_the_user_facing_reflecti
         check("L223", &seen.len());
         check(
             "L224",
-            &reflection(&seen[0], RelationInfo::describe(Category::deprecated_posts)),
+            &reflection(
+                &seen[0],
+                &RelationInfo::describe(Category::deprecated_posts),
+            ),
         );
         return;
     };
@@ -344,7 +347,10 @@ async fn associations__deprecation__test_habtm_receives_the_user_facing_reflecti
     check("L223", &seen.len());
     check(
         "L224",
-        &reflection(&seen[0], RelationInfo::describe(Category::deprecated_posts)),
+        &reflection(
+            &seen[0],
+            &RelationInfo::describe(Category::deprecated_posts),
+        ),
     );
 }
 

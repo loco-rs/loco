@@ -10,7 +10,7 @@ const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "c
 
 /// What `assert_no_queries { .. }` records (zero), or an impossible count when the values
 /// are not the ones Rails asserted. A `Loaded` read is a plain method, not `async`.
-fn silent(values_hold: bool) -> usize {
+const fn silent(values_hold: bool) -> usize {
     if values_hold {
         0
     } else {

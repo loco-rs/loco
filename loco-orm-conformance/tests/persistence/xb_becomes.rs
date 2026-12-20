@@ -21,7 +21,7 @@ pub struct BecomesCompany {
 }
 loco_orm_conformance::ser_model!(BecomesCompany);
 
-fn fifty() -> i64 {
+const fn fifty() -> i64 {
     50
 }
 

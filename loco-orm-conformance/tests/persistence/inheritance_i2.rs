@@ -106,7 +106,7 @@ async fn inheritance__test_inheritance_without_mapping() {
         .await;
     check(
         "L491",
-        &serde_json::json!({ "__class": found.as_ref().map(|_| "SpecialSubscriber").unwrap_or("error") }),
+        &serde_json::json!({ "__class": found.as_ref().map_or("error", |_| "SpecialSubscriber") }),
     );
     let made = SpecialSubscriber::new()
         .set(SpecialSubscriber::nick, "roger".to_owned())
@@ -522,10 +522,10 @@ pub enum DefaultedAny {
 /// `[firm.type, firm.class]` of a `DefaultedCompany` the create wrote.
 fn defaulted(row: DefaultedCompany) -> (Value, Value) {
     let kind = row.type_.map(|k| loco_orm::__private::DbEnum::as_db(&k));
-    let class = match DefaultedAny::from_base(row).unwrap().kind() {
-        None => "Company",
-        Some(k) => loco_orm::__private::DbEnum::as_db(&k),
-    };
+    let class = DefaultedAny::from_base(row)
+        .unwrap()
+        .kind()
+        .map_or("Company", |k| loco_orm::__private::DbEnum::as_db(&k));
     (json!(kind), json!({ "__class": class }))
 }
 

@@ -42,7 +42,7 @@ async fn relations__test_finding_with_group() {
         .await
         .unwrap();
     check("L536", &salaries.len());
-    let mut distinct = salaries.clone();
+    let mut distinct = salaries;
     distinct.sort();
     distinct.dedup();
     check("L537", &distinct.len());

@@ -35,7 +35,7 @@ loco_orm::alias!(
 async fn relations__test_using_a_custom_table_affects_the_wheres() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (post, sql) = capture(async {
+    let (post, sql) = Box::pin(capture(async {
         let welcome = Post::find(Id::new(1)).on(&tx).await?;
         Post::query()
             .from_alias::<OmgPosts>()
@@ -43,7 +43,7 @@ async fn relations__test_using_a_custom_table_affects_the_wheres() {
             .take()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L2232", &post.unwrap().unwrap());
     check_sql("L2232", &sql);
@@ -53,7 +53,7 @@ async fn relations__test_using_a_custom_table_affects_the_wheres() {
 async fn relations__test_using_a_custom_table_with_joins_affects_the_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (post, sql) = capture(async {
+    let (post, sql) = Box::pin(capture(async {
         let welcome = Post::find(Id::new(1)).on(&tx).await?;
         Post::query()
             .from_alias::<OmgPosts>()
@@ -62,7 +62,7 @@ async fn relations__test_using_a_custom_table_with_joins_affects_the_joins() {
             .take()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L2238", &post.unwrap().unwrap());
     check_sql("L2238", &sql);
@@ -112,7 +112,7 @@ async fn relations__test_reverse_order_with_reorder_nil_removes_the_order() {
 async fn relations__test_alias_tracker_respects_a_custom_table() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (post, sql) = capture(async {
+    let (post, sql) = Box::pin(capture(async {
         RPost::find(Id::new(1)).on(&tx).await?;
         RPost::query()
             .from_alias::<CategoriesPosts>()
@@ -120,7 +120,7 @@ async fn relations__test_alias_tracker_respects_a_custom_table() {
             .first()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L2246", &post.unwrap());
     check_sql("L2246", &sql);
@@ -131,7 +131,7 @@ async fn relations__test_alias_tracker_respects_a_custom_table() {
 async fn relations__test_arel_table_respects_a_custom_table() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (posts, sql) = capture(async {
+    let (posts, sql) = Box::pin(capture(async {
         RPost::find(Id::new(4)).on(&tx).await?;
         RPost::limit_by(
             RPost::ranked_by_comments(RPost::query().from_alias::<OmgRPosts>()),
@@ -140,7 +140,7 @@ async fn relations__test_arel_table_respects_a_custom_table() {
         .all()
         .on(&tx)
         .await
-    })
+    }))
     .await;
     check("L2242", &posts);
     check_sql("L2242", &sql);

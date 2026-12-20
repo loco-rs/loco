@@ -45,7 +45,7 @@ async fn relations__test_respond_to_dynamic_finders() {
 }
 
 /// `Bird.all.to_xml` and `Bird.all.to_a.to_xml` raise nothing: loading every row is what the ORM does; the XML text is
-/// ActiveSupport's `Array#to_xml`, which loco-orm does not carry (a typed row serialises to JSON with `serde`).
+/// `ActiveSupport`'s `Array#to_xml`, which loco-orm does not carry (a typed row serialises to JSON with `serde`).
 #[tokio::test]
 async fn relations__test_to_xml() {
     use loco_orm_conformance::models::Bird;

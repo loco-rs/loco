@@ -40,9 +40,10 @@ async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
     check_err("L13", &res);
     // `assert_no_difference("Lesson.count")`, asserted without an oracle key (D180).
     let after = AwLesson::query().count().on(&tx).await.unwrap();
-    if before != after {
-        panic!("the lesson count moved: {before} -> {after}");
-    }
+    assert!(
+        before == after,
+        "the lesson count moved: {before} -> {after}"
+    );
     // `assert_not_predicate sicp, :destroyed?`: the row is still there.
     let there = AwLesson::query()
         .filter(AwLesson::id.eq(sicp.id))
@@ -83,9 +84,10 @@ async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_
     let lessons = ben.related(AwGuardedStudent::lessons);
     check_relation_sql("L44", &Sql::of(&lessons, cx.db().dialect()));
     // `assert_not_empty ben.reload.lessons`, asserted without an oracle key (D180).
-    if !lessons.exists().on(&tx).await.unwrap() {
-        panic!("the student lost its lessons");
-    }
+    assert!(
+        lessons.exists().on(&tx).await.unwrap(),
+        "the student lost its lessons"
+    );
 }
 
 #[tokio::test]
@@ -100,7 +102,8 @@ async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_
     let students = sicp.related(AwLesson::students);
     check_relation_sql("L59", &Sql::of(&students, cx.db().dialect()));
     // `assert_not_empty sicp.reload.students`, asserted without an oracle key (D180).
-    if !students.exists().on(&tx).await.unwrap() {
-        panic!("the lesson lost its students");
-    }
+    assert!(
+        students.exists().on(&tx).await.unwrap(),
+        "the lesson lost its students"
+    );
 }

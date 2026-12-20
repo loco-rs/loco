@@ -121,12 +121,12 @@ async fn relation__delete_all__test_delete_all_with_index_hint() {
     let hinted = || davids().from_raw("\"authors\" /*! USE INDEX (PRIMARY) */");
     // `assert_difference("Author.count", -1) { davids.delete_all }`: a `DELETE` has no `FROM`
     // to hint, so the verbatim source is left out of it.
-    let (done, sql) = capture(async {
+    let (done, sql) = Box::pin(capture(async {
         let before = RqAuthor::query().count().on(&tx).await?;
         let deleted = hinted().delete_all().on(&tx).await?;
         let after = RqAuthor::query().count().on(&tx).await?;
         Ok::<_, loco_orm::Error>((before, deleted, after))
-    })
+    }))
     .await;
     let (before, deleted, after) = done.unwrap();
     expect_eq("deleted", &n(deleted), &1);
@@ -234,11 +234,11 @@ async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_hash
         .iter()
         .map(|p| *p.pet_id.get())
         .collect();
-    let (done, sql) = capture(async {
+    let (done, sql) = Box::pin(capture(async {
         let count = pets().count().on(&tx).await?;
         let deleted = pets().delete_all().on(&tx).await?;
         Ok::<_, loco_orm::Error>((count, deleted))
-    })
+    }))
     .await;
     let (count, deleted) = done.unwrap();
     check("L109#0", &count);

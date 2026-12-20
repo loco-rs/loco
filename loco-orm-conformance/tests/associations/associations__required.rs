@@ -10,7 +10,7 @@ use loco_orm_conformance::prelude::*;
 async fn tables(cx: &Cx) {
     let key = match Dialect::current() {
         Dialect::Postgres => "bigserial PRIMARY KEY",
-        _ => "integer PRIMARY KEY AUTOINCREMENT NOT NULL",
+        Dialect::Sqlite => "integer PRIMARY KEY AUTOINCREMENT NOT NULL",
     };
     for sql in [
         format!("CREATE TABLE parents (id {key})"),

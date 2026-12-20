@@ -39,7 +39,7 @@ async fn relations__test_find_all_using_where_with_relation_with_joins() {
     // `Author.where(id: Author.joins(:posts).where(id: david.id))` is one statement: the
     // relation is a subquery. `authors(:david)` is read before the counted block, but its
     // statement is in the recorded window, so both are captured.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let david = assoc::Author::query().find(1).on(&tx).await?;
         let inner = assoc::Author::query()
             .joins(assoc::Author::posts)
@@ -49,7 +49,7 @@ async fn relations__test_find_all_using_where_with_relation_with_joins() {
             .all()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L996", &sql.statements.len().saturating_sub(1));
     check_sql("L996", &sql);
@@ -60,7 +60,7 @@ async fn relations__test_find_all_using_where_with_relation_with_select_to_build
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Author.where(name: Author.where(id: david.id).select(:name))`.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let david = assoc::Author::query().find(1).on(&tx).await?;
         let inner =
             assoc::Author::filter(assoc::Author::id.eq(david.id)).select(assoc::Author::name);
@@ -68,7 +68,7 @@ async fn relations__test_find_all_using_where_with_relation_with_select_to_build
             .all()
             .on(&tx)
             .await
-    })
+    }))
     .await;
     check("L1004", &sql.statements.len().saturating_sub(1));
     check_sql("L1004", &sql);
@@ -154,17 +154,17 @@ async fn relations__test_skip_query_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let all = || assoc::q2::Post::query().all().on(&cache);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = all().await;
         all().await
-    })
+    }))
     .await;
     check("L2457", &sql.statements.len());
     let skip = || assoc::q2::Post::query().skip_query_cache().all().on(&cache);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = skip().await;
         skip().await
-    })
+    }))
     .await;
     check("L2462", &sql.statements.len());
 }
@@ -200,16 +200,16 @@ async fn relations__test_skip_query_cache_with_a_preload() {
     let cache = Cached::new(&tx);
     // The preload is one more statement, and it skips the cache with its parent.
     let preload = || assoc::q2::Post::query().includes(assoc::q2::Post::comments);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = preload().all().on(&cache).await;
         preload().all().on(&cache).await
-    })
+    }))
     .await;
     check("L2485", &sql.statements.len());
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = preload().skip_query_cache().all().on(&cache).await;
         preload().skip_query_cache().all().on(&cache).await
-    })
+    }))
     .await;
     check("L2490", &sql.statements.len());
 }

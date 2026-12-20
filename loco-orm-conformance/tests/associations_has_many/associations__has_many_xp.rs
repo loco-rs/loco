@@ -29,9 +29,9 @@ async fn associations__has_many_associations__test_find_all() {
     let firm = Firm::find(1).on(&tx).await.unwrap();
     let clients = |text: &str| firm.related(Firm::clients).filter(condition(text));
     let typed = clients("\"type\" = 'Client'").all().on(&tx).await.unwrap();
-    check("L830", &(typed.len() as i64));
+    check("L830", &i64::try_from(typed.len()).unwrap());
     let summit = clients("name = 'Summit'").all().on(&tx).await.unwrap();
-    check("L831", &(summit.len() as i64));
+    check("L831", &i64::try_from(summit.len()).unwrap());
 }
 
 #[tokio::test]

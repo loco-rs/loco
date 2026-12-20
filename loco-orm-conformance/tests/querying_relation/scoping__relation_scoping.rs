@@ -449,12 +449,13 @@ async fn scoping__relation_scoping__test_find_with_annotation_unscoped() {
     )
     .await;
     check("L173", &!sql.statements.is_empty());
-    let annotated: Vec<&String> = sql
-        .statements
-        .iter()
-        .filter(|statement| statement.contains("/* scoped */"))
-        .collect();
-    check("L174", &annotated.is_empty());
+    check(
+        "L174",
+        &!sql
+            .statements
+            .iter()
+            .any(|statement| statement.contains("/* scoped */")),
+    );
     check("L176", &developer.unwrap().unwrap().name);
 }
 
@@ -473,12 +474,13 @@ async fn scoping__relation_scoping__test_find_with_annotation_unscope() {
     )
     .await;
     check("L188", &!sql.statements.is_empty());
-    let annotated: Vec<&String> = sql
-        .statements
-        .iter()
-        .filter(|statement| statement.contains("/* unscope */"))
-        .collect();
-    check("L189", &annotated.is_empty());
+    check(
+        "L189",
+        &!sql
+            .statements
+            .iter()
+            .any(|statement| statement.contains("/* unscope */")),
+    );
     check("L191", &developer.unwrap().unwrap().name);
 }
 

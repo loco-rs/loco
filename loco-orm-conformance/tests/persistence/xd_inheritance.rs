@@ -7,6 +7,10 @@ use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 /// The class name Rails shows for a kind (`InheritanceAttributeMappingTest::Startup`).
+#[allow(
+    clippy::single_option_map,
+    reason = "mirrors Rails' nil-able kind argument"
+)]
 fn class_name(kind: Option<XdOmgKind>) -> Option<&'static str> {
     kind.map(|kind| match kind {
         XdOmgKind::Startup => "InheritanceAttributeMappingTest::Startup",

@@ -26,7 +26,7 @@ async fn associations__has_and_belongs_to_many_associations__test_join_middle_ta
         .on(&tx)
         .await
         .unwrap();
-    check("L693", &(projects.len() as i64));
+    check("L693", &i64::try_from(projects.len()).unwrap());
 }
 
 #[tokio::test]
@@ -104,7 +104,7 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
         .await
         .unwrap()
         .flatten()
-        .map_or(0, |id| id.into_inner());
+        .map_or(0, loco_orm::Id::into_inner);
     let gaga = F1Person::new()
         .set(F1Person::id, Id::new(past + 100))
         .set(F1Person::first_name, "Gaga")
@@ -172,7 +172,7 @@ async fn associations__has_and_belongs_to_many_associations__test_join_table_ali
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
     let developers = developers_with_joined_on!().all().on(&tx).await.unwrap();
-    check("L700", &(developers.len() as i64));
+    check("L700", &i64::try_from(developers.len()).unwrap());
 }
 
 type AtRoot = loco_orm::expr::ByExpr<loco_orm::scope::Pos<5, 0>>;
@@ -233,7 +233,7 @@ async fn associations__has_and_belongs_to_many_associations__test_join_with_grou
         .on(&tx)
         .await
         .unwrap();
-    check("L713", &(developers.len() as i64));
+    check("L713", &i64::try_from(developers.len()).unwrap());
 }
 
 #[tokio::test]

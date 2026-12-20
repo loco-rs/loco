@@ -276,10 +276,10 @@ mod r3 {
         let tx = cx.tx().await;
         // `all_posts.collect { true }` twice: the relation loads once.
         let cache = Cached::new(&tx);
-        let (_, sql) = capture(async {
+        let ((), sql) = Box::pin(capture(async {
             base().all().on(&cache).await.unwrap();
             base().all().on(&cache).await.unwrap();
-        })
+        }))
         .await;
         check("L27", &sql.statements.len());
     }
@@ -604,11 +604,11 @@ mod r3 {
         let tx = cx.tx().await;
         // `empty?` asks the database, `load` reads the rows, and `empty?` of the loaded rows is
         // answered without a query.
-        let (_, sql) = capture(async {
+        let (_, sql) = Box::pin(capture(async {
             let empty = base().is_empty().on(&tx).await.unwrap();
             let loaded = base().load().on(&tx).await.unwrap();
             !empty && !loaded.is_empty()
-        })
+        }))
         .await;
         check("L230", &sql.statements.len());
     }
@@ -617,11 +617,11 @@ mod r3 {
     async fn scoping__named_scoping__test_any_should_not_load_results() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (_, sql) = capture(async {
+        let (_, sql) = Box::pin(capture(async {
             let any = base().exists().on(&tx).await.unwrap();
             let loaded = base().load().on(&tx).await.unwrap();
             any && loaded.any()
-        })
+        }))
         .await;
         check("L239", &sql.statements.len());
     }
@@ -630,11 +630,11 @@ mod r3 {
     async fn scoping__named_scoping__test_many_should_not_load_results() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (_, sql) = capture(async {
+        let (_, sql) = Box::pin(capture(async {
             let many = base().many().on(&tx).await.unwrap();
             let loaded = base().load().on(&tx).await.unwrap();
             many && loaded.many()
-        })
+        }))
         .await;
         check("L269", &sql.statements.len());
     }
@@ -646,18 +646,19 @@ mod r3 {
         // the reads of the loaded relation send none.
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let ((first, last), sql) = capture(async {
+        let ((first, last), sql) = Box::pin(capture(async {
             let loaded = base().load().on(&tx).await.unwrap();
             (
                 loaded.records().first().cloned(),
                 loaded.records().last().cloned(),
             )
-        })
+        }))
         .await;
         // asserted without an oracle key (D180): the loaded relation holds rows to read.
-        if first.is_none() || last.is_none() {
-            panic!("the base scope loaded no topics");
-        }
+        assert!(
+            !(first.is_none() || last.is_none()),
+            "the base scope loaded no topics"
+        );
         check_sql("L222", &sql);
     }
 
@@ -667,15 +668,13 @@ mod r3 {
         // the reads of the loaded relation send none.
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (any, sql) = capture(async {
+        let (any, sql) = Box::pin(capture(async {
             let loaded = base().load().on(&tx).await.unwrap();
             loaded.any()
-        })
+        }))
         .await;
         // asserted without an oracle key (D180): `assert_predicate topics, :any?`.
-        if !any {
-            panic!("the base scope loaded no topics");
-        }
+        assert!(any, "the base scope loaded no topics");
         check_sql("L258", &sql);
     }
 
@@ -685,15 +684,13 @@ mod r3 {
         // the reads of the loaded relation send none.
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (many, sql) = capture(async {
+        let (many, sql) = Box::pin(capture(async {
             let loaded = base().load().on(&tx).await.unwrap();
             loaded.many()
-        })
+        }))
         .await;
         // asserted without an oracle key (D180): `assert_predicate topics, :many?`.
-        if !many {
-            panic!("the base scope loaded one topic or none");
-        }
+        assert!(many, "the base scope loaded one topic or none");
         check_sql("L288", &sql);
     }
 
@@ -703,15 +700,13 @@ mod r3 {
         // the reads of the loaded relation send none.
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (size, sql) = capture(async {
+        let (size, sql) = Box::pin(capture(async {
             let loaded = base().load().on(&tx).await.unwrap();
             loaded.size()
-        })
+        }))
         .await;
         // asserted without an oracle key (D180): `topics.size` of a loaded relation.
-        if size == 0 {
-            panic!("the base scope loaded no topics");
-        }
+        assert!(size != 0, "the base scope loaded no topics");
         check_sql("L438", &sql);
     }
 
@@ -918,24 +913,24 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         check("L495", &approved(base()).count().on(&tx).await.unwrap());
-        let (_, sql) = capture(async {
+        let ((), sql) = Box::pin(capture(async {
             approved(base())
                 .batch_size(1)
                 .find_each(|_t| async { Ok(()) })
                 .on(&tx)
                 .await
                 .unwrap();
-        })
+        }))
         .await;
         check("L497", &sql.statements.len());
-        let (_, sql) = capture(async {
+        let ((), sql) = Box::pin(capture(async {
             approved(base())
                 .batch_size(2)
                 .find_in_batches(|_g| async { Ok(()) })
                 .on(&tx)
                 .await
                 .unwrap();
-        })
+        }))
         .await;
         check("L501", &sql.statements.len());
     }

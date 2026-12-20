@@ -316,11 +316,11 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
 async fn associations__test_preload_with_unpersisted_records_no_ops() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         let with_author = Post::new().related(Post::author).first().on(&tx).await;
         let without_author = Post::new().related(Post::author).first().on(&tx).await;
         (with_author, without_author)
-    })
+    }))
     .await;
     check("L1444", &sql.statements.len());
     // The first read (a post with an author set in Rails) is covered by loco-orm/tests/sx_unsaved_reads.rs.

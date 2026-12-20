@@ -175,7 +175,7 @@ async fn associations__test_preload_makes_correct_number_of_queries_on_relation(
     let tx = cx.tx().await;
     let post = PPost::find(1).on(&tx).await.unwrap();
     // A relation is read first (one statement), then its comments are preloaded.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         PPost::query()
             .filter(PPost::id.eq(post.id))
             .includes(PPost::comments)
@@ -183,7 +183,7 @@ async fn associations__test_preload_makes_correct_number_of_queries_on_relation(
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check("L855", &sql.statements.len());
 }
@@ -206,7 +206,7 @@ async fn associations__test_preload_does_not_concatenate_duplicate_records() {
         .on(&tx)
         .await
         .unwrap();
-    check("L868", &(loaded[1].comments().len() as i64));
+    check("L868", &i64::try_from(loaded[1].comments().len()).unwrap());
     let comments: loco_orm::Result<Vec<PComment>> = Ok(loaded[1].comments().to_vec());
     check("L869", &relation("Comment", &comments));
 }
@@ -418,7 +418,10 @@ async fn associations__test_preload_for_hmt_with_conditions() {
         .on(&tx)
         .await
         .unwrap();
-    check("L880", &(loaded[0].hmt_special_categories().len() as i64));
+    check(
+        "L880",
+        &i64::try_from(loaded[0].hmt_special_categories().len()).unwrap(),
+    );
     let cats: loco_orm::Result<Vec<SpecialCategory>> =
         Ok(loaded[0].hmt_special_categories().to_vec());
     check("L881", &relation("SpecialCategory", &cats));

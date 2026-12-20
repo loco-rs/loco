@@ -554,7 +554,7 @@ async fn associations__has_many_associations__test_attributes_are_set_when_initi
         .on(&tx)
         .await
         .unwrap();
-    check("L2687", &bulb.name.clone().unwrap());
+    check("L2687", &bulb.name.unwrap());
 }
 
 #[tokio::test]
@@ -578,7 +578,7 @@ async fn associations__has_many_associations__test_attributes_are_set_when_initi
         .unwrap();
     let (tagging, _) = post
         .related(HmTaggedPost::taggings)
-        .filter(HmTagging::tag_id.eq(*tag.id.get() as i32))
+        .filter(HmTagging::tag_id.eq(i32::try_from(*tag.id.get()).unwrap()))
         .first_or_create(HmTagging::new())
         .on(&tx)
         .await
@@ -1353,12 +1353,12 @@ async fn associations__has_many_associations__test_delete_all_when_not_loaded_do
         .await
         .unwrap();
     check("L2775", &(n > 0));
-    let (out, sql) = capture(async {
+    let (out, sql) = Box::pin(capture(async {
         post.assoc(CountedTaggedPost::taggings_with_delete_all)
             .delete_all(Dependent::DeleteAll)
             .on(&tx)
             .await
-    })
+    }))
     .await;
     out.unwrap();
     check_sql("L2779", &sql);
@@ -1520,13 +1520,13 @@ async fn associations__has_many_associations__test_updates_counter_cache_when_de
         .await
         .unwrap()
         .replies_count;
-    let (out, _sql) = capture(async {
+    let (out, _sql) = Box::pin(capture(async {
         topic
             .assoc(HmRejectedTopic::approved_replies)
             .create(HmApprovedReply::new())
             .on(&tx)
             .await
-    })
+    }))
     .await;
     out.unwrap();
     let after = HmRejectedTopic::unscoped()
@@ -1618,12 +1618,15 @@ async fn associations__has_many_associations__test_association_size_calculation_
     let same_firm = MgFirm::find(firm.id).on(&tx).await.unwrap();
     check(
         "L3033",
-        &(same_firm
-            .related(MgFirm::developers_with_select)
-            .size()
-            .on(&tx)
-            .await
-            .unwrap() as i64),
+        &i64::try_from(
+            same_firm
+                .related(MgFirm::developers_with_select)
+                .size()
+                .on(&tx)
+                .await
+                .unwrap(),
+        )
+        .unwrap(),
     );
 }
 

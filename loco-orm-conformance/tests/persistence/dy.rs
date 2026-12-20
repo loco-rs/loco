@@ -118,7 +118,7 @@ async fn primary_keys__test_id_was_composite() {
     let tx = cx.tx().await;
     let book = CpkBook::find(FIRST_BOOK).on(&tx).await.unwrap();
     check("L447", &vec![book.author_id, book.id]);
-    let change = book.clone().change().rekey((42, 42));
+    let change = book.change().rekey((42, 42));
     let was = vec![
         change.attribute_was(CpkBook::author_id),
         change.attribute_was(CpkBook::id),
@@ -159,7 +159,11 @@ async fn timestamp__test_touching_a_record_updates_its_timestamp() {
     check("L44", &pending.attribute(DyDeveloper::salary));
     check("L45", &pending.will_save_change_to(DyDeveloper::salary));
     check("L46", &pending.has_changes_to_save());
-    let changed: Vec<&str> = pending.changed().iter().map(|c| c.name()).collect();
+    let changed: Vec<&str> = pending
+        .changed()
+        .iter()
+        .map(loco_orm::ColumnRef::name)
+        .collect();
     check("L47", &changed);
     check("L48", &touched.has_saved_changes());
     let mut keys: Vec<&str> = touched

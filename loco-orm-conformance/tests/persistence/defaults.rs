@@ -164,7 +164,7 @@ async fn binaries() -> Mig {
              varbinary_col bytea DEFAULT '\\x76617262696e6172795f64656661756c74' NOT NULL, \
              varbinary_col_hex_looking bytea DEFAULT '\\x30784445414442454546' NOT NULL)"
         }
-        _ => {
+        Dialect::Sqlite => {
             "CREATE TABLE default_binaries (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, \
              varbinary_col blob(64) DEFAULT x'76617262696e6172795f64656661756c74' NOT NULL, \
              varbinary_col_hex_looking blob(64) DEFAULT x'30784445414442454546' NOT NULL)"

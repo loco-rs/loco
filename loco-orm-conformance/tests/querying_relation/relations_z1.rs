@@ -51,7 +51,7 @@ fn reported(seen: &[AssociationUse], model: &str, association: &str) -> bool {
 
 const PRELOAD: UseContext = UseContext::Preload;
 const JOIN: UseContext = UseContext::Join;
-fn through(association: &'static str) -> UseContext {
+const fn through(association: &'static str) -> UseContext {
     UseContext::Through {
         association,
         model: "Post",

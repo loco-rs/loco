@@ -2,6 +2,17 @@
 //! `tests/querying` so each test binary builds in bounded memory: one module per Rails test file,
 //! one test per manifest row, named exactly after its id. See PORTING.md.
 #![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    clippy::similar_names,
+    clippy::many_single_char_names,
+    clippy::items_after_statements,
+    clippy::float_cmp,
+    reason = "test code"
+)]
+#![allow(
     non_snake_case,
     dead_code,
     unused_must_use,

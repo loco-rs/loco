@@ -33,7 +33,7 @@ async fn associations__test_has_many_association_from_a_model_with_query_constra
         .await
         .unwrap()
         .unwrap();
-    let (comments, sql) = capture(async {
+    let (comments, sql) = Box::pin(capture(async {
         blog_post
             .related(KqBlogPostWithRevision::comments)
             .order(KqComment::id)
@@ -41,7 +41,7 @@ async fn associations__test_has_many_association_from_a_model_with_query_constra
             .on(&tx)
             .await
             .unwrap()
-    })
+    }))
     .await;
     check_match(
         "L263",
