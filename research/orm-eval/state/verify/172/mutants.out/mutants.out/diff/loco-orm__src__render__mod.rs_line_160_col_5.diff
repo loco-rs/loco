@@ -1,0 +1,26 @@
+--- loco-orm/src/render/mod.rs
++++ replace dollar_number -> usize with 1
+@@ -152,22 +152,17 @@
+ 
+ /// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on
+ /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.
+ ///
+ /// # Errors
+ /// A value with no literal form; the caller then sends the statement as it was.
+ /// The digits after a `$` placeholder as a number; the iterator stops after them.
+ fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {
+-    let mut n = 0usize;
+-    while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {
+-        n = n * 10 + d as usize;
+-        chars.next();
+-    }
+-    n
++    1 /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ pub fn inline_binds(
+     sql: &str,
+     binds: &[crate::types::Bind],
+     dialect: crate::error::Dialect,
+ ) -> Result<String> {
+     let mut out = String::with_capacity(sql.len() + 16);

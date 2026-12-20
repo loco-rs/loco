@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace match guard c == q with false in inline_binds
+@@ -171,17 +171,17 @@
+     dialect: crate::error::Dialect,
+ ) -> Result<String> {
+     let mut out = String::with_capacity(sql.len() + 16);
+     let mut quote: Option<char> = None;
+     let mut chars = sql.chars().peekable();
+     let mut next = 0;
+     while let Some(c) = chars.next() {
+         match (quote, c) {
+-            (Some(q), c) if c == q => {
++            (Some(q), c) if false /* ~ changed by cargo-mutants ~ */ => {
+                 quote = None;
+                 out.push(c);
+             }
+             (None, '\'' | '"') => {
+                 quote = Some(c);
+                 out.push(c);
+             }
+             (None, '?') if dialect == crate::error::Dialect::Sqlite => {

@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace insert_owned -> Result<Statement> with Ok(Default::default())
+@@ -106,17 +106,17 @@
+ 
+ /// Render an `INSERT … RETURNING`.
+ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
+     dml::insert(ast, dialect)
+ }
+ 
+ /// Render an `INSERT` the caller no longer needs: row values move into the statement.
+ pub fn insert_owned(ast: InsertAst, dialect: Dialect) -> Result<Statement> {
+-    dml::insert_owned(ast, dialect)
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Render an `UPDATE`.
+ pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
+     dml::update(ast, dialect)
+ }
+ 
+ /// Render an `UPDATE .. FROM` over joins.

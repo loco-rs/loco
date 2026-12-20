@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace == with != in inline_binds
+@@ -179,17 +179,17 @@
+             (Some(q), c) if c == q => {
+                 quote = None;
+                 out.push(c);
+             }
+             (None, '\'' | '"') => {
+                 quote = Some(c);
+                 out.push(c);
+             }
+-            (None, '?') if dialect == crate::error::Dialect::Sqlite => {
++            (None, '?') if dialect != /* ~ changed by cargo-mutants ~ */ crate::error::Dialect::Sqlite => {
+                 let bind = binds
+                     .get(next)
+                     .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
+                 next += 1;
+                 out.push_str(&ddl::literal(bind, dialect)?);
+             }
+             (None, '$')
+                 if dialect != crate::error::Dialect::Sqlite

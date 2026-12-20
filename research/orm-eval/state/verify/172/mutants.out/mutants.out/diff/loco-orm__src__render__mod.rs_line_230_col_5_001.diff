@@ -1,0 +1,36 @@
+--- loco-orm/src/render/mod.rs
++++ replace strip_direction -> String with "xyzzy".into()
+@@ -222,32 +222,17 @@
+             retryable: *retryable,
+         },
+         other => other.clone(),
+     }
+ }
+ 
+ /// `text` without a trailing `NULLS FIRST|LAST` and `ASC|DESC` (case-insensitive, whitespace before each).
+ fn strip_direction(text: &str) -> String {
+-    let mut out = text.trim_end().to_owned();
+-    for _ in 0..2 {
+-        let lower = out.to_ascii_lowercase();
+-        let cut = ["nulls first", "nulls last", "asc", "desc"]
+-            .iter()
+-            .find_map(|tail| {
+-                let at = lower.len().checked_sub(tail.len())?;
+-                let head = &lower[..at];
+-                (lower.ends_with(tail) && head.ends_with(char::is_whitespace)).then_some(at)
+-            });
+-        match cut {
+-            Some(at) => out.truncate(out[..at].trim_end().len()),
+-            None => break,
+-        }
+-    }
+-    out
++    "xyzzy".into() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ #[cfg(test)]
+ #[allow(clippy::cast_precision_loss, reason = "f64 rounding is the semantics")]
+ mod label_bench {
+     use super::read_label;
+     use crate::ast::{Label, StatementKind};
+ 

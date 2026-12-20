@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace match guard order.bare with true in distinct_column
+@@ -211,17 +211,17 @@
+ /// `NULLS FIRST|LAST` removed (the select list of a `DISTINCT` cannot carry them).
+ fn distinct_column(order: &crate::ast::OrderAst) -> crate::ast::Node {
+     use crate::ast::Node;
+     match &order.expr {
+         Node::Fragment {
+             text,
+             binds,
+             retryable,
+-        } if order.bare => Node::Fragment {
++        } if true /* ~ changed by cargo-mutants ~ */ => Node::Fragment {
+             text: strip_direction(text),
+             binds: binds.clone(),
+             retryable: *retryable,
+         },
+         other => other.clone(),
+     }
+ }
+ 
