@@ -391,7 +391,7 @@ impl<T> Encrypted<T> {
     fn shift(text: &str, by: i16) -> String {
         text.chars()
             .map(|c| {
-                char::from_u32(u32::try_from((i32::from(c as u16) + i32::from(by))).unwrap())
+                char::from_u32(u32::try_from(i32::from(c as u16) + i32::from(by)).unwrap())
                     .unwrap_or(c)
             })
             .collect()

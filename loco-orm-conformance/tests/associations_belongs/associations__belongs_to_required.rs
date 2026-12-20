@@ -60,7 +60,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     done.unwrap();
     check(
         "L1819/1:assert_equal",
-        &i64::try_from((sql.statements.len() + control)).unwrap(),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check_sql_tail("L1819", &sql);
     // `ship.update_column(:developer_id, nil); ship.reload`
@@ -87,7 +87,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     done.unwrap();
     check(
         "L1826/1:assert_equal",
-        &i64::try_from((sql.statements.len() + control)).unwrap(),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check_sql_tail("L1826", &sql);
 }
@@ -122,7 +122,7 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
     done.unwrap();
     check(
         "L1836/1:assert_equal",
-        &i64::try_from((sql.statements.len() + control)).unwrap(),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check_sql_tail("L1836", &sql);
 }
@@ -157,7 +157,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     done.unwrap();
     check(
         "L1881/1:assert_equal",
-        &i64::try_from((sql.statements.len() + control)).unwrap(),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check_sql_tail("L1881", &sql);
 }
