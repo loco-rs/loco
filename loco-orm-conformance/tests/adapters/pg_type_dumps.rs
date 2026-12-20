@@ -298,7 +298,7 @@ async fn adapters__postgresql__create_unlogged_tables__test_not_included_in_sche
         s.create_table("things", |t| {
             t.id();
             t.unlogged();
-        })
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("things: {e}"));

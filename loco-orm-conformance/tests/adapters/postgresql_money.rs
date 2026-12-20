@@ -39,6 +39,10 @@ async fn with_table() -> Mig {
 }
 
 /// A `BigDecimal` as the oracle writes it.
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn dec(m: &Option<Money>) -> Value {
     m.as_ref()
         .map_or(Value::Null, |m| json!({"__decimal": m.0.to_string()}))

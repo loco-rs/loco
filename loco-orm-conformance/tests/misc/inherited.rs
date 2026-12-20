@@ -21,6 +21,10 @@ struct Base;
 impl Inherited for Base {}
 
 #[model(table_name = "cars", filter_attributes = [..Base::defaults("car")])]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the field name is the Rails column name"
+)]
 pub struct Car {
     pub id: Id<Car>,
     pub secret_attribute: Option<String>,
@@ -28,6 +32,10 @@ pub struct Car {
 }
 
 #[model(table_name = "computers", filter_attributes = [..Base::defaults("computer")])]
+#[allow(
+    clippy::struct_field_names,
+    reason = "the field name is the Rails column name"
+)]
 pub struct Computer {
     pub id: Id<Computer>,
     pub secret_attribute: Option<String>,

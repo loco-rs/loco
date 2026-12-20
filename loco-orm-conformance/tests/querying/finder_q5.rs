@@ -140,7 +140,7 @@ mod nth {
         (!hit).then(|| format!("no statement matched {tail}"))
     }
 
-    fn id(n: i64) -> Id<Topic> {
+    const fn id(n: i64) -> Id<Topic> {
         Id::new(n)
     }
 

@@ -43,7 +43,7 @@ pub async fn captured_warnings<T>(f: impl std::future::Future<Output = T>) -> (T
     impl Visit for Text<'_> {
         fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
             if field.name() == "message" {
-                self.0.push_str(&format!("{value:?}\n"));
+                let _ = std::fmt::Write::write_fmt(&mut *self.0, format_args!("{value:?}\n"));
             }
         }
     }

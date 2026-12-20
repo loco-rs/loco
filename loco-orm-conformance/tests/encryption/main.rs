@@ -9,6 +9,14 @@
     clippy::expect_used,
     clippy::panic
 )]
+#![allow(
+    clippy::too_many_lines,
+    clippy::similar_names,
+    clippy::many_single_char_names,
+    clippy::items_after_statements,
+    clippy::float_cmp,
+    reason = "test code"
+)]
 
 mod api;
 mod cipher;

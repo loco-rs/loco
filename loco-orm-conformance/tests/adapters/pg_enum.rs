@@ -36,6 +36,11 @@ async fn setup(cx: &Cx) {
 }
 
 /// The Rails name of a variant (`okay`), as `enum` keys read back.
+#[allow(
+    clippy::ref_option,
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each; called with `&row.column` at every call site"
+)]
 fn key(m: &Option<Mood>) -> Option<String> {
     m.as_ref().map(|v| format!("{v:?}").to_lowercase())
 }

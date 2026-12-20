@@ -140,7 +140,7 @@ async fn fixtures__test_accessor_methods_with_multiple_args() {
         .on(&tx)
         .await
         .unwrap();
-    check("L782", &(both.len() as i64));
+    check("L782", &i64::try_from(both.len()).unwrap());
     // `topics([:first, :second])`: a label that is no label.
     check_err(
         "L783",
@@ -525,7 +525,7 @@ async fn fixtures__test_loads_the_associations_to_fixtures_with_set_model_class(
     // `post.comments`, `comment.post`: the rows as the whole `posts` / `comments` models read them.
     let id = post.id.get();
     let comments = Comment::query()
-        .filter(Comment::post_id.eq(*id as i32))
+        .filter(Comment::post_id.eq(i32::try_from(*id).unwrap()))
         .all()
         .on(&tx)
         .await

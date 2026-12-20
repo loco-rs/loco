@@ -322,14 +322,20 @@ async fn statement_cache__test_statement_cache_with_complex_statement() {
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let molecule = QlMolecule::new()
-        .set(QlMolecule::liquid_id, *salty.id.get() as i32)
+        .set(
+            QlMolecule::liquid_id,
+            i32::try_from(*salty.id.get()).unwrap(),
+        )
         .set(QlMolecule::name, "dioxane")
         .create()
         .on(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     QlElectron::new()
-        .set(QlElectron::molecule_id, *molecule.id.get() as i32)
+        .set(
+            QlElectron::molecule_id,
+            i32::try_from(*molecule.id.get()).unwrap(),
+        )
         .set(QlElectron::name, "lepton")
         .create()
         .on(db)
@@ -365,7 +371,7 @@ async fn statement_cache__test_statement_cache_with_strictly_cast_attribute() {
 fn run_day() -> loco_orm::Timestamp {
     let secs = match OracleDialect::current() {
         OracleDialect::Postgres => 1_796_486_432,
-        _ => 1_796_231_107,
+        OracleDialect::Sqlite => 1_796_231_107,
     };
     loco_orm::Timestamp::from_timestamp(secs, 0).unwrap_or_default()
 }

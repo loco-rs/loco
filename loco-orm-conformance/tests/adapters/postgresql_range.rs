@@ -65,6 +65,10 @@ fn inf(open: Open, negative: bool) -> Value {
 }
 
 /// The Ruby `Range` of a column value (`nil` for none and for the empty range).
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn rj<T: Ser>(r: &Option<PgRange<T>>, open: Open) -> Value {
     let Some(PgRange::Bounded { lower, upper }) = r else {
         return Value::Null;
@@ -102,6 +106,10 @@ impl CloneAs for Value {
 
 /// `assert_equal value, range.attribute` after the round trip: Ruby compares the range it assigned with the one it read, so
 /// the value is the assigned range when the read-back is the same range, and the read-back otherwise.
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn rt<T: Ser + PartialEq>(
     assigned: &PgRange<T>,
     ruby: Value,
@@ -115,10 +123,10 @@ fn rt<T: Ser + PartialEq>(
     }
 }
 
-fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+const fn date(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).unwrap()
 }
-fn naive(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> NaiveDateTime {
+const fn naive(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> NaiveDateTime {
     date(y, mo, d).and_hms_micro_opt(h, mi, s, us).unwrap()
 }
 fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> Ts {
@@ -127,7 +135,7 @@ fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> Ts {
 fn dec(s: &str) -> Decimal {
     s.parse().unwrap()
 }
-fn half<T>(a: T, b: T) -> PgRange<T> {
+const fn half<T>(a: T, b: T) -> PgRange<T> {
     PgRange::new(Included(a), Excluded(b))
 }
 
@@ -377,6 +385,10 @@ fn map_custom(r: &PgRange<CustomRange<FloatRange>>) -> PgRange<f64> {
 // ---- writes --------------------------------------------------------------------------------
 
 /// The Ruby range a test assigned: `[begin, end, exclude_end]`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every caller passes a temporary it no longer needs"
+)]
 fn rv(begin: Value, end: Value, exclude_end: bool) -> Value {
     json!({"__range": [begin, end, exclude_end]})
 }

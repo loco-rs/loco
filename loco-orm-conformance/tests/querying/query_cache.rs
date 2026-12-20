@@ -29,7 +29,7 @@ macro_rules! new_post {
     };
 }
 
-fn queries(sql: &Sql) -> usize {
+const fn queries(sql: &Sql) -> usize {
     sql.statements.len()
 }
 
@@ -86,10 +86,10 @@ async fn query_cache__test_find_queries() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // No cache: two finds, two statements.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Task::query().find(1).on(&tx).await;
         Task::query().find(1).on(&tx).await
-    })
+    }))
     .await;
     check("L385", &queries(&sql));
 }
@@ -99,10 +99,10 @@ async fn query_cache__test_find_queries_with_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Task::query().find(1).on(&cache).await;
         Task::query().find(1).on(&cache).await
-    })
+    }))
     .await;
     check("L390", &queries(&sql));
 }
@@ -112,11 +112,11 @@ async fn query_cache__test_find_queries_with_cache_multi_record() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Task::query().find(1).on(&cache).await;
         let _ = Task::query().find(1).on(&cache).await;
         Task::query().find(2).on(&cache).await
-    })
+    }))
     .await;
     check("L396", &queries(&sql));
 }
@@ -127,17 +127,17 @@ async fn query_cache__test_find_queries_with_multi_cache_blocks() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     // The inner `Task.cache` is the same cache: nothing is dropped when it ends.
-    let (_, sql) = capture(cache.cached(async |c| {
+    let (_, sql) = Box::pin(capture(cache.cached(async |c| {
         let _ = Task::query().find(1).on(c).await;
         Task::query().find(2).on(c).await
-    }))
+    })))
     .await;
     check("L403", &queries(&sql));
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Task::query().find(1).on(&cache).await;
         let _ = Task::query().find(1).on(&cache).await;
         Task::query().find(2).on(&cache).await
-    })
+    }))
     .await;
     check("L405", &queries(&sql));
 }
@@ -147,10 +147,10 @@ async fn query_cache__test_count_queries_with_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Task::query().count().on(&cache).await;
         Task::query().count().on(&cache).await
-    })
+    }))
     .await;
     check("L411", &queries(&sql));
 }
@@ -160,10 +160,10 @@ async fn query_cache__test_exists_queries_with_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Post::query().exists().on(&cache).await;
         Post::query().exists().on(&cache).await
-    })
+    }))
     .await;
     check("L417", &queries(&sql));
 }
@@ -174,10 +174,10 @@ async fn query_cache__test_select_all_with_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     // `select_all(Post.all)`: the typed read of the whole relation.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Post::query().all().on(&cache).await;
         Post::query().all().on(&cache).await
-    })
+    }))
     .await;
     check("L423", &queries(&sql));
 }
@@ -188,10 +188,10 @@ async fn query_cache__test_select_one_with_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     // `select_one`: the first row of the relation, twice.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Post::query().limit(1).all().on(&cache).await;
         Post::query().limit(1).all().on(&cache).await
-    })
+    }))
     .await;
     check("L431", &queries(&sql));
 }
@@ -272,11 +272,11 @@ async fn query_cache__test_cache_does_not_raise_exceptions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         let first = Task::query().find(1).on(&cache).await;
         let second = Task::query().find(1).on(&cache).await;
         first.and(second)
-    })
+    }))
     .await;
     check("L497", &queries(&sql));
     // `assert_not_predicate logger, :exception?`: no read raised.
@@ -288,17 +288,17 @@ async fn query_cache__test_cache_is_flat() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Topic::query().find(1).on(&cache).await;
         Topic::query().find(1).on(&cache).await
-    })
+    }))
     .await;
     check("L523", &queries(&sql));
     // `ActiveRecord::Base.cache` and `Task.cache` are one cache: another model, the same block.
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Task::query().find(1).on(&cache).await;
         Task::query().find(1).on(&cache).await
-    })
+    }))
     .await;
     check("L527", &queries(&sql));
 }
@@ -319,7 +319,7 @@ async fn query_cache__test_cache_is_ignored_for_locked_relations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let lock = || {
             Task::query()
                 .filter(Task::id.eq(Id::new(1)))
@@ -329,7 +329,7 @@ async fn query_cache__test_cache_is_ignored_for_locked_relations() {
         };
         let first = lock().await.map(|rows| rows.len());
         first.and(lock().await.map(|rows| rows.len()))
-    })
+    }))
     .await;
     check("L541", &queries(&sql));
 }
@@ -339,10 +339,10 @@ async fn query_cache__test_cache_is_available_when_connection_is_connected() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
+    let (_, sql) = Box::pin(capture(async {
         let _ = Task::query().find(1).on(&cache).await;
         Task::query().find(1).on(&cache).await
-    })
+    }))
     .await;
     check("L550", &queries(&sql));
 }
@@ -358,7 +358,10 @@ async fn query_cache__test_query_cache_executes_new_queries_within_block() {
     let _ = n;
     let (_, sql) = capture(titled().all().on(&cache)).await;
     check("L581", &queries(&sql));
-    let (_, sql) = capture(cache.uncached(async |c| titled().all().on(c).await)).await;
+    let (_, sql) = Box::pin(capture(
+        cache.uncached(async |c| titled().all().on(c).await),
+    ))
+    .await;
     check("L587", &queries(&sql));
 }
 
@@ -509,14 +512,14 @@ async fn query_cache__test_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let n = clears_during(&cache, async {
+    let n = Box::pin(clears_during(&cache, async {
         let task = Task::query().find(1).on(&cache).await?;
         task.change()
             .set(Task::starting, tx.now().naive_utc())
             .update()
             .on(&cache)
             .await
-    })
+    }))
     .await;
     check("L1020", &n);
 }
@@ -526,10 +529,10 @@ async fn query_cache__test_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let n = clears_during(&cache, async {
+    let n = Box::pin(clears_during(&cache, async {
         let task = Task::query().find(1).on(&cache).await?;
         task.destroy().on(&cache).await
-    })
+    }))
     .await;
     check("L1030", &n);
 }
@@ -662,7 +665,7 @@ async fn query_cache__test_cache_is_expired_by_habtm_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let n = clears_during(&cache, async {
+    let n = Box::pin(clears_during(&cache, async {
         let c = q2::Category::query()
             .first()
             .on(&cache)
@@ -670,7 +673,7 @@ async fn query_cache__test_cache_is_expired_by_habtm_update() {
             .expect("a category");
         let p = q2::Post::query().first().on(&cache).await?.expect("a post");
         p.assoc(q2::Post::categories).push(&c).on(&cache).await
-    })
+    }))
     .await;
     check("L1086", &n);
 }
@@ -907,10 +910,10 @@ fn assert_cache<E: Executor>(cache: &Cached<'_, E>, state: State) {
 /// Whether two identical reads through `e` sent one statement: `query_cache_enabled`, as the
 /// statements show it.
 async fn reads_cached<E: Executor>(e: &E) -> bool {
-    let (_, sql) = capture(async {
+    let ((), sql) = Box::pin(capture(async {
         Task::query().find(1).on(e).await.unwrap();
         Task::query().find(1).on(e).await.unwrap();
-    })
+    }))
     .await;
     queries(&sql) < 2
 }
@@ -1011,7 +1014,7 @@ async fn query_cache__test_query_cache_is_enabled_on_all_connection_pools() {
 async fn query_cache__test_cache_enabled_during_call() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    assert_state(reads_cached(&tx).await, 0, State::Off);
+    assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let cache = Cached::new(&tx);
     cache.cached(async |c| assert_cache(c, State::Clean)).await;
 }
@@ -1022,11 +1025,11 @@ async fn query_cache__test_query_cache_is_enabled_on_connections_established_aft
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Before the middleware nothing is cached; inside it two reads are one statement; after it, two again.
-    check("L657", &reads_cached(&tx).await);
+    check("L657", &Box::pin(reads_cached(&tx)).await);
     let cache = Cached::new(&tx);
-    check("L660", &reads_cached(&cache).await);
+    check("L660", &Box::pin(reads_cached(&cache)).await);
     cache.clear();
-    check("L662", &!reads_cached(&tx).await);
+    check("L662", &!Box::pin(reads_cached(&tx)).await);
 }
 
 #[tokio::test]
@@ -1034,18 +1037,18 @@ async fn query_cache__test_query_caching_is_local_to_the_current_thread() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    check("L669", &reads_cached(&cache).await);
-    check("L670", &reads_cached(&cache).await);
+    check("L669", &Box::pin(reads_cached(&cache)).await);
+    check("L670", &Box::pin(reads_cached(&cache)).await);
     // The other thread reads through the plain connection: its cache is not on.
-    check("L673", &reads_cached(&tx).await);
-    check("L674", &reads_cached(&tx).await);
+    check("L673", &Box::pin(reads_cached(&tx)).await);
+    check("L674", &Box::pin(reads_cached(&tx)).await);
 }
 
 #[tokio::test]
 async fn query_cache__test_exceptional_middleware_clears_and_disables_cache_on_error() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    assert_state(reads_cached(&tx).await, 0, State::Off);
+    assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let cache = Cached::new(&tx);
     let run: loco_orm::Result<()> = async {
         Task::query().find(1).on(&cache).await?;
@@ -1062,7 +1065,7 @@ async fn query_cache__test_exceptional_middleware_clears_and_disables_cache_on_e
     check_err("L121", &run);
     // The middleware's ensure: the cache is emptied and the pool's cache turned off.
     let stats = cache.finish();
-    assert_state(reads_cached(&tx).await, stats.size, State::Off);
+    assert_state(Box::pin(reads_cached(&tx)).await, stats.size, State::Off);
 }
 
 // ---- bind values the cache keys on (QueryCacheMutableParamTest, D2929) ----------------------------
@@ -1133,7 +1136,7 @@ async fn query_cache__test_query_cache_does_not_establish_connection_if_unconnec
 async fn query_cache__test_query_cache_is_cleared_for_all_thread_when_a_connection_is_shared() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    assert_state(reads_cached(&tx).await, 0, State::Off);
+    assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let main = Cached::new(&tx);
     assert_cache(&main, State::Clean);
     let _ = Post::query().first().on(&main).await;
@@ -1158,7 +1161,7 @@ async fn query_cache__test_query_cache_is_cleared_for_all_thread_when_a_connecti
 async fn query_cache__test_query_cache_is_enabled_in_threads_with_shared_connection() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    assert_state(reads_cached(&tx).await, 0, State::Off);
+    assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let main = Cached::new(&tx);
     assert_cache(&main, State::Clean);
     let same = |a: bool| a.then_some(Store);

@@ -19,6 +19,10 @@ pub struct PostgresqlInfinity {
 loco_orm_conformance::ser_model!(PostgresqlInfinity);
 
 /// `Float::INFINITY` read from a date or datetime column.
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn inf<T>(v: &Option<Infinitable<T>>) -> Value {
     match v {
         Some(Infinitable::Infinity) => json!({"__float": "Infinity"}),

@@ -288,7 +288,10 @@ async fn adapters__sqlite3__sqlite3_adapter__test_setting_invalid_pragma() {
     let _cx = Cx::new(&[]).await;
     // Rails warns on stderr and connects without the pragma.
     let o = ConnectOptions::new("sqlite::memory:").pragma("invalid", "1");
-    let stderr: String = o.warnings().iter().map(|w| format!("{w}\n")).collect();
+    let stderr = o
+        .warnings()
+        .iter()
+        .fold(String::new(), |all, w| all + &format!("{w}\n"));
     let db = Db::connect_with(o).await.unwrap();
     raw::query::<(i64,)>("PRAGMA foreign_keys")
         .one()

@@ -37,19 +37,16 @@ async fn fixtures__test_only_existing_connections_are_restored() {
 async fn with_own_replica(cx: &Cx) -> loco_orm::Db {
     let url = std::env::var("ORM_PG_URL").ok();
     let _ = cx;
-    match url {
-        Some(url) => {
-            loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(&url).replica_url(&url))
-                .await
-                .unwrap()
-        }
-        None => {
-            let path = std::env::temp_dir().join(format!("loco_orm_ro_{}.db", std::process::id()));
-            let url = format!("sqlite://{}?mode=rwc", path.display());
-            loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(&url).replica_url(&url))
-                .await
-                .unwrap()
-        }
+    if let Some(url) = url {
+        loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(&url).replica_url(&url))
+            .await
+            .unwrap()
+    } else {
+        let path = std::env::temp_dir().join(format!("loco_orm_ro_{}.db", std::process::id()));
+        let url = format!("sqlite://{}?mode=rwc", path.display());
+        loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(&url).replica_url(&url))
+            .await
+            .unwrap()
     }
 }
 

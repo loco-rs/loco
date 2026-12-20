@@ -42,13 +42,14 @@ async fn insert(db: &Db) {
 
 async fn count(db: &Db, sql: &str) -> i64 {
     let g = db.preventing_writes();
-    raw::select_all(sql)
+    let rows = raw::select_all(sql)
         .run()
         .on(&g)
         .await
         .unwrap()
         .to_a()
-        .len() as i64
+        .len();
+    i64::try_from(rows).unwrap()
 }
 
 #[tokio::test]

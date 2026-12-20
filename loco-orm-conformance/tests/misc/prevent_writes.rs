@@ -40,12 +40,13 @@ async fn refused(key: &str, db: &Db, sql: &str) {
 
 async fn rows_through_guard(db: &Db, sql: &str) -> i64 {
     let g = db.preventing_writes();
-    raw::query::<(String,)>(sql)
+    let rows = raw::query::<(String,)>(sql)
         .all()
         .on(&g)
         .await
         .unwrap()
-        .len() as i64
+        .len();
+    i64::try_from(rows).unwrap()
 }
 
 #[tokio::test]
@@ -576,7 +577,7 @@ async fn base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing
     .on(cx.db())
     .await;
     out.unwrap();
-    check("L54", &(queries.queries.len() as i64));
+    check("L54", &i64::try_from(queries.queries.len()).unwrap());
 }
 
 #[tokio::test]
@@ -598,5 +599,5 @@ async fn base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preven
     .on(cx.db())
     .await;
     out.unwrap();
-    check("L60", &(queries.all.len() as i64));
+    check("L60", &i64::try_from(queries.all.len()).unwrap());
 }

@@ -400,14 +400,14 @@ async fn finder__test_member_on_unloaded_relation_with_offset() {
 /// block's recording holds. The `include?` / `member?` itself runs on the loaded rows, which is a
 /// synchronous call that cannot send a statement (D178).
 async fn david_load(tx: &Transaction<'_>, other: i64) -> Sql {
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let loaded = Customer::filter(Customer::name.eq("David"))
             .all()
             .on(tx)
             .await?;
         let fixture = Customer::find(Id::<Customer>::new(other)).on(tx).await?;
         Ok::<_, loco_orm::Error>((loaded, fixture))
-    })
+    }))
     .await;
     rows.unwrap();
     sql
@@ -417,28 +417,40 @@ async fn david_load(tx: &Transaction<'_>, other: i64) -> Sql {
 async fn finder__test_include_on_loaded_relation_with_match() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    check_sql("L532", &david_load(&tx, fixtures::customers::DAVID).await);
+    check_sql(
+        "L532",
+        &Box::pin(david_load(&tx, fixtures::customers::DAVID)).await,
+    );
 }
 
 #[tokio::test]
 async fn finder__test_include_on_loaded_relation_without_match() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    check_sql("L541", &david_load(&tx, fixtures::customers::MARY).await);
+    check_sql(
+        "L541",
+        &Box::pin(david_load(&tx, fixtures::customers::MARY)).await,
+    );
 }
 
 #[tokio::test]
 async fn finder__test_member_on_loaded_relation_with_match() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    check_sql("L603", &david_load(&tx, fixtures::customers::DAVID).await);
+    check_sql(
+        "L603",
+        &Box::pin(david_load(&tx, fixtures::customers::DAVID)).await,
+    );
 }
 
 #[tokio::test]
 async fn finder__test_member_on_loaded_relation_without_match() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    check_sql("L612", &david_load(&tx, fixtures::customers::MARY).await);
+    check_sql(
+        "L612",
+        &Box::pin(david_load(&tx, fixtures::customers::MARY)).await,
+    );
 }
 
 /// `cpk_books(:cpk_great_author_first_book)`: the `(author_id, id)` of the fixture row.
@@ -450,13 +462,13 @@ const CPK_BOOKS: &[&str] = &["cpk_books"];
 async fn composite_probe(key: &str) {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(async {
+    let (found, sql) = Box::pin(capture(async {
         let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK).on(&tx).await?;
         CpkBook::filter(CpkBook::title.eq("The first book"))
             .contains(book.key())
             .on(&tx)
             .await
-    })
+    }))
     .await;
     // `assert Cpk::Book.where(..).include?(book)` is the block's first assertion; the window's
     // statements (fixture read, then the `SELECT 1 AS one .. LIMIT` probe) are compared as SQL.
@@ -469,14 +481,14 @@ async fn composite_probe(key: &str) {
 async fn composite_loaded(key: &str) {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let books = CpkBook::filter(CpkBook::title.eq("The first book"))
             .all()
             .on(&tx)
             .await?;
         let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK).on(&tx).await?;
         Ok::<_, loco_orm::Error>((books, book))
-    })
+    }))
     .await;
     let (books, book) = rows.unwrap();
     check(&format!("{key}/0:assert"), &books.contains(&book));
@@ -485,23 +497,23 @@ async fn composite_loaded(key: &str) {
 
 #[tokio::test]
 async fn finder__test_include_on_unloaded_relation_with_composite_primary_key() {
-    composite_probe("L547").await;
+    Box::pin(composite_probe("L547")).await;
 }
 
 #[tokio::test]
 async fn finder__test_include_on_loaded_relation_with_composite_primary_key() {
-    composite_loaded("L557").await;
+    Box::pin(composite_loaded("L557")).await;
 }
 
 #[tokio::test]
 async fn finder__test_member_on_unloaded_relation_with_composite_primary_key() {
     // `member?` is `include?` (an alias); the one verb is `contains`.
-    composite_probe("L618").await;
+    Box::pin(composite_probe("L618")).await;
 }
 
 #[tokio::test]
 async fn finder__test_member_on_loaded_relation_with_composite_primary_key() {
-    composite_loaded("L628").await;
+    Box::pin(composite_loaded("L628")).await;
 }
 
 // ---- find with limit / offset, large numbers ----
@@ -696,7 +708,7 @@ async fn finder__test_count_by_sql() {
 
 // ---- find_by / sole ----
 
-fn firm(id: i64) -> Id<Company> {
+const fn firm(id: i64) -> Id<Company> {
     Id::new(id)
 }
 
@@ -792,7 +804,7 @@ async fn finder__test_sole_on_loaded_relation() {
     // statements; `relation.sole` runs on the loaded rows and cannot send one (D178).
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(async {
+    let (rows, sql) = Box::pin(capture(async {
         let loaded = Topic::filter(Topic::title.eq("The First Topic"))
             .all()
             .on(&tx)
@@ -801,7 +813,7 @@ async fn finder__test_sole_on_loaded_relation() {
             .on(&tx)
             .await?;
         Ok::<_, loco_orm::Error>((loaded, first))
-    })
+    }))
     .await;
     rows.unwrap();
     check_sql("L847", &sql);
@@ -891,7 +903,7 @@ async fn finder__test_last_with_at_least_primary_key() {
 
 // ---- first / last with limit and offset ----
 
-fn sti_comments() -> Id<t3::Post> {
+const fn sti_comments() -> Id<t3::Post> {
     Id::new(fixtures::posts::STI_COMMENTS)
 }
 

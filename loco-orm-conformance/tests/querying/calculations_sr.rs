@@ -90,7 +90,7 @@ async fn calculations__test_sum_expression_returns_zero_when_no_records_to_sum()
         .one()
         .on(&tx)
         .await
-        .map(|s| s.unwrap_or_default());
+        .map(std::option::Option::unwrap_or_default);
     check("L800", &total);
 }
 

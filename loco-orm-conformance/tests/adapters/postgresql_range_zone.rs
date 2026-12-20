@@ -91,6 +91,10 @@ fn rng(r: &ZonedRange, exclude_end: bool) -> Value {
 }
 
 /// `assert_equal expected, actual` of two ranges: the Ruby literal when they are the same range, the actual one otherwise.
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn same(expected: &ZonedRange, actual: &Option<ZonedRange>, exclude_end: bool) -> Value {
     match actual {
         Some(a) if a == expected => rng(expected, exclude_end),
@@ -107,7 +111,11 @@ impl Ser for ZoneIs {
     }
 }
 
-fn zone_of(r: &Option<ZonedRange>, end: bool) -> Option<TimeZone> {
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
+const fn zone_of(r: &Option<ZonedRange>, end: bool) -> Option<TimeZone> {
     match r {
         Some(PgRange::Bounded { lower, upper }) => match if end { upper } else { lower } {
             Bound::Included(t) | Bound::Excluded(t) => Some(t.time_zone()),
@@ -176,6 +184,10 @@ async fn round_all(m: &Mig, col: Col, v: Vec<ZonedRange>) -> Vec<ZonedRange> {
 
 /// One `time_zone_aware` range test: the range is assigned as strings, compared, saved, reloaded and compared again; the
 /// bound that is checked for its zone is the end (`end_zone`) or the begin.
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "mirrors the Rails test helper signature"
+)]
 async fn single(
     col: Col,
     at: (u32, u32, u32),

@@ -23,10 +23,18 @@ impl Ser for Pool {
     }
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn pool(found: &Option<EnvConfig>) -> Option<Pool> {
     found.as_ref().map(|_| Pool)
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn database(found: &Option<EnvConfig>) -> Option<String> {
     found.as_ref().and_then(|c| c.database().map(str::to_owned))
 }
@@ -115,13 +123,7 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
 }
 
 /// `establish_connection(name, owner_name:)`, then `retrieve_connection_pool(owner)` and the pool's `db_config`.
-async fn establish(
-    cx: &Cx,
-    configs: &DatabaseConfigs,
-    name: &str,
-    owner: &'static str,
-    keys: [&str; 3],
-) {
+fn establish(cx: &Cx, configs: &DatabaseConfigs, name: &str, owner: &'static str, keys: [&str; 3]) {
     let found = configs.find_db_config(name, "arunit");
     check(keys[0], &pool(&found));
     let reg = Registry::new().connect(Base(owner), ShardKey::DEFAULT, cx.db().clone());
@@ -145,8 +147,7 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
         "development",
         "development",
         ["L189", "L190", "L191"],
-    )
-    .await;
+    );
 }
 
 #[tokio::test]
@@ -169,8 +170,7 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
         "development_readonly",
         "development_readonly",
         ["L205", "L206", "L207"],
-    )
-    .await;
+    );
 }
 
 #[tokio::test]
@@ -193,8 +193,7 @@ async fn connection_adapters__connection_handler__test_establish_connection_with
         "development_readonly",
         "custom_connection",
         ["L221", "L222", "L223"],
-    )
-    .await;
+    );
 }
 
 #[tokio::test]

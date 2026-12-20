@@ -202,6 +202,10 @@ async fn raw_title(tx: &Transaction<'_>, post: &EncPost) -> String {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::tuple_array_conversions,
+    reason = "`a` and `b` are the two thread results, named separately above"
+)]
 async fn encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_different_threads_concurrently(
 ) {
     let cx = Cx::new(&[]).await;

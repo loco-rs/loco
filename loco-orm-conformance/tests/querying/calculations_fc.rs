@@ -206,14 +206,14 @@ async fn calculations__test_should_sum_scoped_field_with_from() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Organization.clubs` is `from("clubs")`: the same table read through a raw `FROM`.
-    let (counts, sql) = capture(async {
+    let (counts, sql) = Box::pin(capture(async {
         let all = Club::query().count().on(&tx).await?;
         let (via_from,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM clubs")
             .one()
             .on(&tx)
             .await?;
         Ok::<_, loco_orm::Error>((all, via_from))
-    })
+    }))
     .await;
     let (all, via_from) = counts.unwrap();
     check("L618#0", &all);

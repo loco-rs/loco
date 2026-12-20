@@ -22,7 +22,7 @@ impl CompositeType for AsText {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FullAddress {
     pub city: String,
     pub street: String,

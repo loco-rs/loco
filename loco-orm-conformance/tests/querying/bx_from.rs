@@ -116,7 +116,7 @@ async fn explain__test_exec_explain_with_binds() {
 }
 
 /// The dialect of this run as loco-orm names it.
-fn loco_dialect(oracle: loco_orm_conformance::oracle::Dialect) -> loco_orm::Dialect {
+const fn loco_dialect(oracle: loco_orm_conformance::oracle::Dialect) -> loco_orm::Dialect {
     match oracle {
         loco_orm_conformance::oracle::Dialect::Sqlite => loco_orm::Dialect::Sqlite,
         loco_orm_conformance::oracle::Dialect::Postgres => loco_orm::Dialect::Postgres,

@@ -65,7 +65,11 @@ async fn primary_class__test_primary_abstract_class_cannot_be_reset() {
     let _cx = Cx::new(&[]).await;
     let r = Registry::new().primary_abstract_class(PRIMARY_APP).unwrap();
     let refused = r.primary_abstract_class(ANOTHER).err();
-    check_raised("L55", "ArgumentError", refused.as_ref().map(|e| e.label()));
+    check_raised(
+        "L55",
+        "ArgumentError",
+        refused.as_ref().map(loco_orm::Error::label),
+    );
 }
 
 #[tokio::test]

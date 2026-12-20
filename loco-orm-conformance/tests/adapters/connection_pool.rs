@@ -63,7 +63,12 @@ fn len(db: &Db) -> usize {
     db.connection_pool().connections().len()
 }
 
-fn secs(n: u64) -> Option<f64> {
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::unnecessary_wraps,
+    reason = "test durations are far below 2^53; the Option return matches the call site"
+)]
+const fn secs(n: u64) -> Option<f64> {
     Some(n as f64)
 }
 
@@ -623,7 +628,7 @@ async fn connection_pool__test_keepalive_notices_problems() {
         .await
         .unwrap();
     raw::query::<(bool,)>("SELECT pg_terminate_backend($1)")
-        .bind(pid as i32)
+        .bind(i32::try_from(pid).unwrap())
         .one()
         .on(&admin)
         .await
@@ -882,7 +887,7 @@ async fn connection_pool__test_new_connection_no_query() {
     pool.flush(Some(0.0)).await;
     check("L112", &len(&db));
     let ((), verdict) = loco_orm::query_assertions::check_queries_count(Some(0), false, async {
-        pool.with_connection(async |_| {}).await.unwrap()
+        pool.with_connection(async |_| {}).await.unwrap();
     })
     .on(&db)
     .await;
@@ -923,7 +928,7 @@ async fn connection_pool__test_full_pool_exception() {
     check_raised(
         "L134",
         "ActiveRecord::ConnectionTimeoutError",
-        err.as_ref().map(|e| e.label()),
+        err.as_ref().map(loco_orm::Error::label),
     );
     held("L137", true);
 }
@@ -1285,7 +1290,7 @@ async fn connection_pool__test_non_bang_disconnect_and_clear_reloadable_connecti
             check_raised(
                 "L1279",
                 "ActiveRecord::ExclusiveConnectionTimeoutError",
-                err.as_ref().map(|e| e.label()),
+                err.as_ref().map(loco_orm::Error::label),
             );
             held("L1282", true);
         })
@@ -1472,7 +1477,7 @@ async fn connection_pool__test_zero_connections_means_zero_limit() {
     check_raised(
         "L1670",
         "ActiveRecord::ConnectionTimeoutError",
-        err.as_ref().map(|e| e.label()),
+        err.as_ref().map(loco_orm::Error::label),
     );
     check_held(
         "L1673",
@@ -1764,7 +1769,7 @@ async fn connection_pool__test_pin_connection_synchronize_the_connection() {
     );
 }
 
-fn kind_name(kind: TransactionKind) -> &'static str {
+const fn kind_name(kind: TransactionKind) -> &'static str {
     match kind {
         TransactionKind::Null => "NullTransaction",
         TransactionKind::Real => "RealTransaction",
@@ -2116,7 +2121,7 @@ async fn connection_pool__test_checkout_queued_behind_maintenance_respects_check
     check_raised(
         "L2124",
         "ActiveRecord::ConnectionTimeoutError",
-        err.as_ref().map(|e| e.label()),
+        err.as_ref().map(loco_orm::Error::label),
     );
     continuing.store(true, Ordering::SeqCst);
     tokio::time::timeout(Duration::from_secs(2), maintenance)

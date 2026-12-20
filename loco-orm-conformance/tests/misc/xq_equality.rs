@@ -179,7 +179,7 @@ async fn base__test_hashing() {
         .on(&tx)
         .await
         .unwrap();
-    let theirs: HashSet<ByKey<StiTopic>> = [ByKey(parent)].into_iter().collect();
+    let theirs: HashSet<ByKey<StiTopic>> = std::iter::once(ByKey(parent)).collect();
     let ours = [StiTopic::find(Id::new(1)).on(&tx).await.unwrap()];
     let both: Vec<StiTopic> = ours
         .into_iter()

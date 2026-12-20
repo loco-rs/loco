@@ -12,7 +12,7 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["accounts", "companies"];
 
 /// The statement count of a block, or an impossible count when its values are not Rails'.
-fn counted(sql: &Sql, values_hold: bool) -> usize {
+const fn counted(sql: &Sql, values_hold: bool) -> usize {
     if values_hold {
         sql.statements.len()
     } else {

@@ -13,6 +13,10 @@ use serde_json::json;
 const FIXTURES: &[&str] = &["companies", "topics", "developers", "posts", "authors"];
 
 /// `assert_kind_of Firm, company`: the STI class the `type` column names.
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn class_of(company: &Option<Company>) -> serde_json::Value {
     json!({ "__class": company.as_ref().and_then(|c| c.type_.clone()).unwrap_or_default() })
 }
@@ -30,11 +34,11 @@ async fn finder__test_find_with_group_and_sanitized_having_method() {
         .on(&tx)
         .await
         .unwrap();
-    check("L748", &(salaries.len() as i64));
+    check("L748", &i64::try_from(salaries.len()).unwrap());
     let mut distinct = salaries.clone();
     distinct.sort_unstable();
     distinct.dedup();
-    check("L749", &(distinct.len() as i64));
+    check("L749", &i64::try_from(distinct.len()).unwrap());
     check_held(
         "L750",
         &["assert"],
@@ -150,7 +154,7 @@ async fn finder__test_named_bind_variables() {
     );
 }
 
-fn eager_other() -> i64 {
+const fn eager_other() -> i64 {
     fixtures::posts::EAGER_OTHER
 }
 

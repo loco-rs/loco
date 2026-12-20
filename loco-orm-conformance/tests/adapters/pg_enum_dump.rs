@@ -47,7 +47,7 @@ async fn adapters__postgresql__enum__test_schema_dump() {
     check_match(
         "L106",
         &out,
-        r#"// Note that some types may not work with other database engines\. Be careful if changing database\."#,
+        r"// Note that some types may not work with other database engines\. Be careful if changing database\.",
     );
     check_match(
         "L108",

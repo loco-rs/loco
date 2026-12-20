@@ -53,10 +53,9 @@ async fn somedate(m: &Mig) -> DbColumn {
 fn rails_type(c: &DbColumn, timestamptz_mode: bool) -> Sym {
     let zoned = matches!(c.ty, DbColumnType::MomentTz);
     Sym::new(match (zoned, timestamptz_mode) {
-        (false, false) => "datetime",
+        (false, false) | (true, true) => "datetime",
         (true, false) => "timestamptz",
         (false, true) => "timestamp",
-        (true, true) => "datetime",
     })
 }
 

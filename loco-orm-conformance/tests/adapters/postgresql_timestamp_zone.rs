@@ -28,12 +28,12 @@ pub struct AwareStamp {
 }
 
 /// `assert_instance_of ActiveSupport::TimeWithZone`: the value is one by its type.
-fn time_with_zone_class(_: &TimeWithZone) -> Class {
+const fn time_with_zone_class(_: &TimeWithZone) -> Class {
     Class("ActiveSupport::TimeWithZone")
 }
 
 /// `assert_instance_of Time`: a `Timestamp` is an instant.
-fn time_class(_: &Timestamp) -> Class {
+const fn time_class(_: &Timestamp) -> Class {
     Class("Time")
 }
 

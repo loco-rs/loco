@@ -226,7 +226,6 @@ async fn result__test_dup_preserve_all_attributes() {
     check("L139", &b.rows());
     check("L140", &as_object(b.column_indexes()));
     check("L141", &b.affected_rows());
-    let b = b.clone();
     check("L146", &as_object(b.column_types()));
     check("L147", &b.columns());
     check("L148", &b.rows());

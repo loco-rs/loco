@@ -76,12 +76,12 @@ async fn take(m: &Mig, column: &str) -> String {
 }
 
 /// `column.virtual?`.
-fn is_virtual(c: &DbColumn) -> bool {
+const fn is_virtual(c: &DbColumn) -> bool {
     c.generated.is_some()
 }
 
 /// `column.virtual_stored?`: generated, and not computed on read.
-fn is_stored(c: &DbColumn) -> bool {
+const fn is_stored(c: &DbColumn) -> bool {
     c.generated.is_some() && !c.generated_virtual
 }
 
@@ -199,6 +199,10 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_explicit_virt
 }
 
 #[tokio::test]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the parsed float is a small whole number"
+)]
 async fn adapters__sqlite3__virtual_column__test_change_table_with_implicit_virtual_generated_column(
 ) {
     if rails_skipped() {
@@ -223,8 +227,7 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_implicit_virt
         &take(&m, "sqr_column1")
             .await
             .parse::<f64>()
-            .map(|v| v as i32)
-            .unwrap_or(-1),
+            .map_or(-1, |v| v as i32),
     );
 }
 
@@ -276,7 +279,10 @@ async fn adapters__sqlite3__virtual_column__test_build_fixture_sql() {
         )
         .unwrap();
     fixtures.load().on(m.db()).await.unwrap();
-    check("L110", &(fixtures.labels::<VirtualColumn>().len() as i64));
+    check(
+        "L110",
+        &i64::try_from(fixtures.labels::<VirtualColumn>().len()).unwrap(),
+    );
 }
 
 #[tokio::test]

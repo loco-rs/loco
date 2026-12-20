@@ -62,7 +62,7 @@ async fn trains_with_name() -> Mig {
         s.create_table("trains", |t| {
             t.id();
             t.string("name");
-        })
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("trains: {e}"));
@@ -124,7 +124,7 @@ async fn adapters__postgresql__schema__test_list_partition_options_is_dumped() {
             t.options("PARTITION BY LIST (kind)");
             t.string("name");
             t.string("kind");
-        })
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("trains: {e}"));
@@ -148,7 +148,7 @@ async fn adapters__postgresql__schema__test_range_partition_options_is_dumped() 
             t.options("PARTITION BY RANGE (created_at)");
             t.string("name");
             t.datetime("created_at");
-        })
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("trains: {e}"));

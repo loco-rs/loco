@@ -35,7 +35,7 @@ async fn fixtures__test_no_args_returns_all() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let all = Topic::query().order(Topic::id).all().on(&tx).await.unwrap();
-    check("L391", &(all.len() as i64));
+    check("L391", &i64::try_from(all.len()).unwrap());
     check("L392", &all.first().map(|t| t.title.clone()));
     check("L393", &all.last().map(|t| t.id));
 }
@@ -45,7 +45,7 @@ async fn fixtures__test_no_args_record_returns_all_without_array() {
     let cx = Cx::new(&["binaries"]).await;
     let tx = cx.tx().await;
     let all = Binary::query().all().on(&tx).await.unwrap();
-    check("L399", &(all.len() as i64));
+    check("L399", &i64::try_from(all.len()).unwrap());
 }
 
 #[tokio::test]
@@ -162,7 +162,7 @@ async fn fixtures__test_broken_yaml_exception() {
 // `FixturesResetPkSequenceTest` (`fixtures_test.rb:706`): PostgreSQL only (Rails guards the class
 // with `respond_to?(:reset_pk_sequence!)`); the manifest rows say `dialects = ["postgres"]`.
 
-async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i64 {
+async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
     use loco_orm_conformance::models::{Account, Company};
     match which {
         0 => {

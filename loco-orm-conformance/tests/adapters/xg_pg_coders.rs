@@ -9,7 +9,7 @@ use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
 /// `MyTags` (`array_test.rb:55`): `load(tags)` wraps the array, `dump(object)` is `to_a`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MyTags(pub Vec<String>);
 
 pub struct MyTagsCoder;

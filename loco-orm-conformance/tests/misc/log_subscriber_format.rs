@@ -192,7 +192,7 @@ async fn log_subscriber__test_verbose_query_logs() {
     set_verbose_query_logs(true);
     let lines = sql_log_lines_here(&hi_mom(), false);
     set_verbose_query_logs(false);
-    check("L197", &(lines.len() as i64));
+    check("L197", &i64::try_from(lines.len()).unwrap());
     check_match("L198", lines.last().map_or("", String::as_str), "\u{21b3}");
 }
 
@@ -204,7 +204,7 @@ async fn log_subscriber__test_verbose_query_with_ignored_callstack() {
     // `def logger.query_source_location; nil; end`
     let lines = sql_log_lines(&hi_mom(), false, None);
     set_verbose_query_logs(false);
-    check("L210", &(lines.len() as i64));
+    check("L210", &i64::try_from(lines.len()).unwrap());
     check_match("L211", lines.last().map_or("", String::as_str), "\u{21b3}");
 }
 

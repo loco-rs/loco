@@ -35,7 +35,7 @@ async fn encryption__key_generator__test_generate_random_key_generates_random_ke
         KeyGenerator::random_key(Cipher::KEY_LEN),
     );
     check_random_differs("L11", &hex(&a), &hex(&b));
-    check("L12", &(a.len() as i64));
+    check("L12", &i64::try_from(a.len()).unwrap());
 }
 
 #[tokio::test]
@@ -44,7 +44,7 @@ async fn encryption__key_generator__test_generate_random_key_generates_random_ke
     let _cx = Cx::new(&[]).await;
     let (a, b) = (KeyGenerator::random_key(10), KeyGenerator::random_key(10));
     check_random_differs("L16", &hex(&a), &hex(&b));
-    check("L17", &(a.len() as i64));
+    check("L17", &i64::try_from(a.len()).unwrap());
 }
 
 #[tokio::test]
@@ -56,7 +56,7 @@ async fn encryption__key_generator__test_generate_random_hex_key_generates_rando
         KeyGenerator::random_hex_key(Cipher::KEY_LEN),
     );
     check_random_differs("L21", &a, &b);
-    check("L22", &((a.len() / 2) as i64));
+    check("L22", &i64::try_from(a.len() / 2).unwrap());
 }
 
 #[tokio::test]
@@ -68,7 +68,7 @@ async fn encryption__key_generator__test_generate_random_hex_key_generates_rando
         KeyGenerator::random_hex_key(10),
     );
     check_random_differs("L26", &a, &b);
-    check("L27", &((a.len() / 2) as i64));
+    check("L27", &i64::try_from(a.len() / 2).unwrap());
 }
 
 #[tokio::test]
@@ -76,7 +76,7 @@ async fn encryption__key_generator__test_derive_keys_using_the_configured_digest
     let _cx = Cx::new(&[]).await;
     for (n, digest) in [Digest::Sha1, Digest::Sha256].into_iter().enumerate() {
         let derived = KeyGenerator::new(SALT, digest).derive_key_from("some secret", 20);
-        check(&format!("L51#{n}"), &(derived.len() as i64));
+        check(&format!("L51#{n}"), &i64::try_from(derived.len()).unwrap());
         check(&format!("L53#{n}"), &derived);
     }
 }
@@ -93,7 +93,7 @@ async fn encryption__key_generator__test_derive_key_derives_a_key_with_from_the_
     );
     check(
         "L38",
-        &(g.derive_key_from("some password", Cipher::KEY_LEN).len() as i64),
+        &i64::try_from(g.derive_key_from("some password", Cipher::KEY_LEN).len()).unwrap(),
     );
 }
 
@@ -105,7 +105,7 @@ async fn encryption__key_generator__test_derive_key_derives_a_key_with_a_custom_
     check("L43", &g.derive_key_from("some other password", 12));
     check(
         "L44",
-        &(g.derive_key_from("some password", 12).len() as i64),
+        &i64::try_from(g.derive_key_from("some password", 12).len()).unwrap(),
     );
 }
 
@@ -186,5 +186,6 @@ async fn encryption__properties__test_add_will_add_all_the_properties_passed() {
 }
 
 fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    b.iter()
+        .fold(String::new(), |all, x| all + &format!("{x:02x}"))
 }

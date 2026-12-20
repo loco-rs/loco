@@ -151,14 +151,10 @@ fn debugs(lines: &Lines) -> Vec<String> {
 }
 
 /// A row-level statement (not a transaction control or schema statement).
-fn is_statement(op: &Operation) -> bool {
+const fn is_statement(op: Operation) -> bool {
     match op {
-        Operation::Insert => true,
-        Operation::Update => true,
-        Operation::Delete => true,
-        Operation::Select => true,
-        Operation::Transaction => false,
-        Operation::Other => false,
+        Operation::Insert | Operation::Update | Operation::Delete | Operation::Select => true,
+        Operation::Transaction | Operation::Other => false,
     }
 }
 
@@ -558,7 +554,7 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen: Vec<Seen> = drain(&log)
         .into_iter()
-        .filter(|s| is_statement(&s.operation))
+        .filter(|s| is_statement(s.operation))
         .collect();
     let counts: Vec<Option<u64>> = seen.iter().map(|s| s.affected.or(s.returned)).collect();
     check("L203", &counts.len());
@@ -1083,8 +1079,7 @@ fn log_text(lines: &Lines) -> String {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .iter()
-        .map(|(_, line)| format!("{line}\n"))
-        .collect()
+        .fold(String::new(), |all, (_, line)| all + &format!("{line}\n"))
 }
 
 #[tokio::test]

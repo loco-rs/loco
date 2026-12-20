@@ -67,7 +67,7 @@ async fn adapters__sqlite3__quoting__test_quoting_binary_strings() {
     check("L56", &quoted);
 }
 
-fn half_past_noon() -> Bind {
+const fn half_past_noon() -> Bind {
     Bind::Time(chrono::NaiveTime::from_hms_micro_opt(12, 30, 0, 999_999).unwrap())
 }
 

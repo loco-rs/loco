@@ -928,7 +928,7 @@ async fn migration__change_schema__test_add_column_with_datetime_in_timestamptz_
 /// if_exists: true) }` records on SQLite (the names it was given); PostgreSQL records an
 /// opaque `PG::Result`.
 /// `assert_nothing_raised { .. }`: SQLite's recorded value is the block's own result, PostgreSQL's is `true`.
-fn check_if_pg(key: &str, m: &mut Mig, value: Vec<serde_json::Value>) {
+fn check_if_pg(key: &str, m: &Mig, value: &[serde_json::Value]) {
     if m.dialect() == loco_orm_conformance::oracle::Dialect::Postgres {
         check(key, &!value.is_empty());
     } else {
@@ -993,7 +993,7 @@ async fn migration__change_schema__test_drop_table_if_exists_nothing_raised() {
         .unwrap_or_else(|e| panic!("drop_table: {e}"));
     // SQLite records the block's value (the dropped name); PostgreSQL's is `true`.
     let gone = absent(&mut m, &["nonexistent"]).await;
-    check_if_pg("L481", &mut m, gone);
+    check_if_pg("L481", &m, &gone);
 }
 
 #[tokio::test]
@@ -1003,5 +1003,5 @@ async fn migration__change_schema__test_drop_tables_if_exists_nothing_raised() {
         .await
         .unwrap_or_else(|e| panic!("drop_table: {e}"));
     let gone = absent(&mut m, &["nonexistent", "nonexistent_sobrinho"]).await;
-    check_if_pg("L485", &mut m, gone);
+    check_if_pg("L485", &m, &gone);
 }

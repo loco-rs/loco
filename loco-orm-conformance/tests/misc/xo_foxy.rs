@@ -12,7 +12,7 @@ use loco_orm_conformance::ar::assoc::xo::{
 use loco_orm_conformance::oracle::{self, check_held, check_holds, Instants};
 use loco_orm_conformance::prelude::*;
 
-pub(crate) fn file(name: &str) -> PathBuf {
+pub fn file(name: &str) -> PathBuf {
     oracle::root().join("tests/fixture_files").join(name)
 }
 
@@ -31,7 +31,7 @@ fn erb(expr: &str) -> loco_orm::Result<String> {
 }
 
 /// `fixtures :parrots, :parrots_pirates, :pirates, :treasures, :ships, :mateys`.
-pub(crate) fn foxy() -> Fixtures {
+pub fn foxy() -> Fixtures {
     Fixtures::new()
         .with_template(erb)
         .table_file::<LiveParrot>(file("parrots.yml"))

@@ -194,6 +194,10 @@ async fn stored(tx: &Transaction<'_>, id: i64) -> String {
 }
 
 /// A read that fails to decrypt: `Errors::Decryption` (a column that does not decode).
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every caller passes a temporary it no longer needs"
+)]
 fn decryption<T>(key: &str, r: Result<T, loco_orm::error::Error>) {
     let got = matches!(r, Err(loco_orm::error::Error::Decode { .. })).then_some("decryption");
     check_raised(key, "ActiveRecord::Encryption::Errors::Decryption", got);
@@ -348,7 +352,7 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_dec
     let tx = cx.tx().await;
     check(
         "L49",
-        &(Encrypted::<GlobalStrict>::previous_scheme_count() as i64),
+        &i64::try_from(Encrypted::<GlobalStrict>::previous_scheme_count()).unwrap(),
     );
     let made = store_plain_strict(&tx, &M01.encrypt("1").unwrap()).await;
     check(
@@ -369,7 +373,7 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_dec
     let tx = cx.tx().await;
     check(
         "L67",
-        &(Encrypted::<GlobalLenient>::previous_scheme_count() as i64),
+        &i64::try_from(Encrypted::<GlobalLenient>::previous_scheme_count()).unwrap(),
     );
     for (line, text) in [
         ("L73", M01.encrypt("1").unwrap()),

@@ -28,6 +28,10 @@ async fn setup(cx: &Cx) {
     .unwrap();
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Option return matches the column type at the call site"
+)]
 fn some(items: &[&str]) -> Option<Vec<Option<String>>> {
     Some(items.iter().map(|s| Some((*s).to_owned())).collect())
 }
@@ -291,6 +295,10 @@ pub struct PgArray3 {
     pub ratings: Option<Vec<Vec<Vec<i32>>>>,
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the Option return matches the column type at the call site"
+)]
 fn grid(items: &[&[&[&str]]]) -> Option<Vec<Vec<Vec<String>>>> {
     Some(
         items

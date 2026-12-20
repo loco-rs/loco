@@ -187,6 +187,10 @@ mod aggregate {
     use loco_orm_conformance::prelude::*;
 
     /// `assert_kind_of Klass, value`: the class when the value is one, else nothing.
+    #[allow(
+        clippy::ref_option,
+        reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+    )]
     fn kind<T>(value: &Option<T>, class: &str) -> serde_json::Value {
         match value {
             Some(_) => serde_json::json!({ "__class": class }),

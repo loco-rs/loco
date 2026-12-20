@@ -41,6 +41,10 @@ async fn with_table() -> Mig {
     m
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn iso(v: &Option<PgInterval>) -> Value {
     v.map_or(Value::Null, |i| json!(i.iso8601()))
 }
@@ -219,7 +223,10 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
         .on(m.db())
         .await
         .unwrap();
-    check("L83", &json!({"__duration": value[0].map(|i| i.iso8601())}));
+    check(
+        "L83",
+        &json!({"__duration": value[0].map(loco_orm::pg::PgInterval::iso8601)}),
+    );
     // `assert_instance_of ActiveSupport::Duration`: an interval, not a number
     check(
         "L84",

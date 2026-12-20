@@ -76,7 +76,7 @@ async fn base__test_default_in_utc_with_time_zone() {
     let tx = cx.tx().await;
     let central = TimeZone::named("Central Time (US & Canada)").unwrap();
     with_zone(central, async {
-        all_three(&tx, false, ["L1156", "L1157", "L1160"]).await
+        all_three(&tx, false, ["L1156", "L1157", "L1160"]).await;
     })
     .await;
 }

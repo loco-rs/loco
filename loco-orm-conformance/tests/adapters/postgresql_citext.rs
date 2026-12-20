@@ -88,6 +88,10 @@ fn sym(c: &loco_orm::reflect::DbColumn) -> Value {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 async fn adapters__postgresql__citext__test_citext_enabled() {
     if rails_skipped() {
         return;
@@ -101,6 +105,10 @@ async fn adapters__postgresql__citext__test_citext_enabled() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 async fn adapters__postgresql__citext__test_column() {
     if rails_skipped() {
         return;
@@ -125,6 +133,10 @@ async fn adapters__postgresql__citext__test_column() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 async fn adapters__postgresql__citext__test_change_table_supports_json() {
     if rails_skipped() {
         return;
@@ -149,6 +161,10 @@ async fn adapters__postgresql__citext__test_change_table_supports_json() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 async fn adapters__postgresql__citext__test_write() {
     if rails_skipped() {
         return;
@@ -180,6 +196,10 @@ async fn adapters__postgresql__citext__test_write() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 async fn adapters__postgresql__citext__test_select_case_insensitive() {
     if rails_skipped() {
         return;
@@ -201,6 +221,10 @@ async fn adapters__postgresql__citext__test_select_case_insensitive() {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 async fn adapters__postgresql__citext__test_case_insensitiveness() {
     if rails_skipped() {
         return;

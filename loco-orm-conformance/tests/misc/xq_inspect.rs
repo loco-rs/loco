@@ -1,4 +1,4 @@
-//! `core_test.rb` inspect / pretty_print rows (D3601): `Model::inspect_class`,
+//! `core_test.rb` inspect / `pretty_print` rows (D3601): `Model::inspect_class`,
 //! `attributes_for_inspect`, `Partial::inspect`, `pretty_print` and the `Inspect` overrides.
 //!
 //! `attributes_for_inspect` is a process-wide class setting (Rails stubs it per test); every test

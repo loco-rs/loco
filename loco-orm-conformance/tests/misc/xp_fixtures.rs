@@ -213,7 +213,7 @@ async fn fixtures__test_bulk_insert() {
         .iter()
         .filter(|s| s.contains("INSERT"))
         .count();
-    check("L93", &(inserts as i64));
+    check("L93", &i64::try_from(inserts).unwrap());
 }
 
 #[tokio::test]
@@ -282,6 +282,10 @@ async fn fixtures__test_serialized_fixtures() {
 // ---- HasManyThroughFixture ----------------------------------------------------------------
 
 /// `FixtureSet.new(nil, "parrots", parrot, parrots).table_rows` for the parrot model `M`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "every caller passes a temporary it no longer needs"
+)]
 fn parrot_table_rows<M: Model>(fx: Fixtures) -> Vec<(&'static str, Vec<FixtureRow>)> {
     fx.table_rows::<M>(chrono::Utc::now()).unwrap()
 }
@@ -467,7 +471,7 @@ async fn fixtures__test_namespaced_models() {
         &["assert_includes"],
         users.iter().any(|u| u.id == david.id),
     );
-    check("L1495", &(users.len() as i64));
+    check("L1495", &i64::try_from(users.len()).unwrap());
 }
 
 // ---- SameNameDifferentDatabaseFixturesTest ------------------------------------------------

@@ -111,7 +111,7 @@ async fn connection_adapters__standalone_connection__test_async_fallback() {
         .await
         .unwrap();
     check_held("L29", &["assert_instance_of"], !loading.is_background());
-    let rows = loading.get().await.map(Vec::len).unwrap_or(usize::MAX);
+    let rows = loading.get().await.map_or(usize::MAX, Vec::len);
     check_held("L30", &["assert_equal"], rows == 0);
 }
 

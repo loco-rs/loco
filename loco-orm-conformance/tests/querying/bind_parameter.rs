@@ -39,6 +39,10 @@ fn listen(cx: &Cx) -> Seen {
 }
 
 #[tokio::test]
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the guard or handle owns the test resource for the whole test body"
+)]
 async fn bind_parameter__test_binds_are_logged() {
     // `exec_query("select * from topics where id = ?", "SQL", [QueryAttribute("id", 1)])`, then
     // `assert_equal binds, message[:binds]`: the oracle keeps each bind as `[name, value]`; the
@@ -107,10 +111,7 @@ async fn bind_parameter__test_bind_params_to_sql_with_unprepared_statements() {
     let tx = cx.tx().await;
     let ids = [1_i64, 2, 3].map(Id::<Author>::new);
     let authors = Author::filter(Author::id.in_list(ids));
-    let (rows, sql) = cx
-        .db()
-        .unprepared_statement(capture(authors.all().on(&tx)))
-        .await;
+    let (rows, sql) = Box::pin(cx.db().unprepared_statement(capture(authors.all().on(&tx)))).await;
     check_sql("L231", &sql);
     rows.unwrap();
 }

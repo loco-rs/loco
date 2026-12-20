@@ -73,6 +73,10 @@ async fn tasks__database_tasks__test_db_dir_ignored_if_included_in_schema_dump()
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[allow(
+    clippy::literal_string_with_formatting_args,
+    reason = "`{dir}` is a literal placeholder replaced by hand, not a format string"
+)]
 async fn dump_all_count(first: &str, second: &str, dir_name: &str) -> (Cx, usize) {
     let cx = Cx::new(&[]).await;
     let dir = tmp(dir_name);
@@ -464,11 +468,15 @@ async fn tasks__database_tasks__test_check_target_version_does_not_raise_error_o
 
 /// Rails names its schema file `schema.rb`; loco-orm's is migration source, `schema.rs`.
 /// The path is written with Rails' extension so the oracle compares the same text.
-fn rails_name(path: String) -> String {
+fn rails_name(path: &str) -> String {
     path.strip_suffix(".rs")
-        .map_or(path.clone(), |p| format!("{p}.rb"))
+        .map_or_else(|| path.to_owned(), |p| format!("{p}.rb"))
 }
 
+#[allow(
+    clippy::single_option_map,
+    reason = "kept as a named helper so the call sites read like the Rails ones"
+)]
 fn path_text(p: Option<std::path::PathBuf>) -> Option<String> {
     p.map(|p| p.display().to_string())
 }
@@ -482,7 +490,7 @@ async fn tasks__database_tasks__test_check_dump_filename_defaults() {
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("primary"), SchemaFormat::Source, None));
-    check("L1704", &rails_name(path.unwrap_or_default()));
+    check("L1704", &rails_name(&path.unwrap_or_default()));
 }
 
 #[tokio::test]
@@ -502,7 +510,7 @@ async fn tasks__database_tasks__test_check_dump_filename_for_fmt_format() {
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("primary"), SchemaFormat::Source, None));
-    check("L1725", &rails_name(path.unwrap_or_default()));
+    check("L1725", &rails_name(&path.unwrap_or_default()));
 }
 
 #[tokio::test]
@@ -510,7 +518,7 @@ async fn tasks__database_tasks__test_check_dump_filename_defaults_for_non_primar
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("secondary"), SchemaFormat::Source, None));
-    check("L1740", &rails_name(path.unwrap_or_default()));
+    check("L1740", &rails_name(&path.unwrap_or_default()));
 }
 
 #[tokio::test]
@@ -543,7 +551,7 @@ async fn tasks__database_tasks__test_check_dump_filename_for_fmt_format_with_non
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("secondary"), SchemaFormat::Source, None));
-    check("L1784", &rails_name(path.unwrap_or_default()));
+    check("L1784", &rails_name(&path.unwrap_or_default()));
 }
 
 // ---- protected environments (D229) -----------------------------------------------------
@@ -737,7 +745,7 @@ fn local_count(host: &str) -> usize {
     } else {
         format!("postgres://{host}/my-db")
     };
-    [dev_url(&url)].iter().filter(|c| c.is_local()).count()
+    usize::from(dev_url(&url).is_local())
 }
 
 #[tokio::test]

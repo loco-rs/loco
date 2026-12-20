@@ -65,7 +65,7 @@ async fn adapters__postgresql__enum__test_enum_type_scoped_to_schemas() {
                 t.enum_native("current_mood", "test_schema.mood_in_other_schema")
                     .default("happy")
                     .not_null();
-            })
+            });
         })
         .await;
     check(

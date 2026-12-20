@@ -22,6 +22,10 @@ pub struct Sample {
     pub value: i32,
 }
 
+#[allow(
+    clippy::future_not_send,
+    reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`"
+)]
 async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
     tokio::task::LocalSet::new().run_until(f).await
 }
@@ -127,6 +131,11 @@ async fn write_skew(db: Db, before: Arc<Barrier>, after: Arc<Barrier>, nested: b
     .await
 }
 
+#[allow(
+    clippy::future_not_send,
+    clippy::tuple_array_conversions,
+    reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`; `a` and `b` are the two thread results, named separately above"
+)]
 async fn serialization(db: &Db, nested: bool) -> Result<()> {
     let before = Arc::new(Barrier::new(2));
     let after = Arc::new(Barrier::new(2));
@@ -191,6 +200,11 @@ async fn two_rows(db: &Db) {
     run(db, "INSERT INTO samples (id, value) VALUES (1, 1), (2, 2)").await;
 }
 
+#[allow(
+    clippy::future_not_send,
+    clippy::tuple_array_conversions,
+    reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`; `a` and `b` are the two thread results, named separately above"
+)]
 async fn deadlock(db: &Db, nested: bool) -> Result<()> {
     two_rows(db).await;
     let barrier = Arc::new(Barrier::new(2));
@@ -306,7 +320,7 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
     let commit_left = Arc::new(Barrier::new(2));
     let finish_right = Arc::new(Barrier::new(2));
     let seen: Arc<Mutex<Option<Result<()>>>> = Arc::new(Mutex::new(None));
-    local(async {
+    Box::pin(local(async {
         let (s, c, f, dbl) = (
             start_right.clone(),
             commit_left.clone(),
@@ -348,7 +362,9 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
                         Ok(())
                     })
                     .await;
-                *seen2.lock().unwrap_or_else(|e| e.into_inner()) = Some(inner);
+                *seen2
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(inner);
                 run(tx, "INSERT INTO bits (value) VALUES (1)").await;
                 Ok::<_, Error>(())
             },
@@ -356,11 +372,11 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
         .await
         .unwrap_or_else(|e| panic!("right: {e}"));
         left.await.unwrap_or_default();
-    })
+    }))
     .await;
     let inner = seen
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
         .unwrap_or(Ok(()));
     check_err("L106", &inner);
@@ -372,11 +388,15 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
 
 /// A second session holds the row (`Sample.lock.find`); this one runs `setup_sql` and waits
 /// for it. `cancel` also has a third session `pg_cancel_backend` the waiting one.
+#[allow(
+    clippy::future_not_send,
+    reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`"
+)]
 async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Result<()> {
     run(db, "INSERT INTO samples (id, value) VALUES (1, 1)").await;
     let held = Arc::new(Barrier::new(2));
     let done = Arc::new(Barrier::new(2));
-    let (holder, waiter) = local(async {
+    let (holder, waiter) = Box::pin(local(async {
         let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
         let holder = tokio::task::spawn_local(async move {
             dbh.transaction(async |tx| {
@@ -415,7 +435,7 @@ async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Resu
         }
         done.wait().await;
         (holder.await.unwrap_or(Ok(())), out)
-    })
+    }))
     .await;
     holder?;
     waiter
@@ -430,7 +450,7 @@ async fn adapters__postgresql__transaction__test_raises_lockwaittimeout_when_loc
     let (_m, db) = setup().await;
     check_err(
         "L101",
-        &blocked(&db, Some("SET LOCAL lock_timeout = 1"), false).await,
+        &Box::pin(blocked(&db, Some("SET LOCAL lock_timeout = 1"), false)).await,
     );
 }
 
@@ -443,7 +463,7 @@ async fn adapters__postgresql__transaction__test_raises_querycanceled_when_state
     let (_m, db) = setup().await;
     check_err(
         "L129",
-        &blocked(&db, Some("SET LOCAL statement_timeout = 1"), false).await,
+        &Box::pin(blocked(&db, Some("SET LOCAL statement_timeout = 1"), false)).await,
     );
 }
 
@@ -454,5 +474,5 @@ async fn adapters__postgresql__transaction__test_raises_querycanceled_when_cance
         return;
     }
     let (_m, db) = setup().await;
-    check_err("L157", &blocked(&db, None, true).await);
+    check_err("L157", &Box::pin(blocked(&db, None, true)).await);
 }

@@ -208,7 +208,7 @@ async fn adapters__postgresql__geometric__test_mutation() {
     check_held(
         "L82",
         &["refute_predicate"],
-        !p.clone().change().has_changes_to_save(),
+        !p.change().has_changes_to_save(),
     );
 }
 
@@ -405,7 +405,7 @@ async fn adapters__postgresql__geometric__test_legacy_mutation() {
     check_held(
         "L167",
         &["refute_predicate"],
-        !p.clone().change().has_changes_to_save(),
+        !p.change().has_changes_to_save(),
     );
 }
 
@@ -458,6 +458,10 @@ async fn geometric_row(
     PgGeometric::find(g.id).on(db).await.unwrap()
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn shown<T: std::fmt::Display>(value: &Option<T>) -> Option<String> {
     value.as_ref().map(ToString::to_string)
 }

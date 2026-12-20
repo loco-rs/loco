@@ -100,7 +100,7 @@ async fn migration__command_recorder__test_invert_rename_enum_value() {
     }
     let _cx = Cx::new(&[]).await;
     let enum_value = inverse(SYM, |s| {
-        s.rename_enum_value("dog_breed", "retriever", "beagle")
+        s.rename_enum_value("dog_breed", "retriever", "beagle");
     });
     check("L610", &enum_value);
 }
@@ -321,7 +321,7 @@ async fn migration__command_recorder__test_invert_change_column_default_with_fro
 ) {
     let _cx = Cx::new(&[]).await;
     let change = inverse(SYM, |s| {
-        s.change_column_default("table", "column", true, false)
+        s.change_column_default("table", "column", true, false);
     });
     check("L250", &change);
 }
@@ -570,7 +570,7 @@ async fn migration__command_recorder__test_invert_transaction_with_irreversible_
 async fn migration__command_recorder__test_invert_add_check_constraint() {
     let _cx = Cx::new(&[]).await;
     let remove = inverse(SYM, |s| {
-        s.add_check_constraint("dogs", "speed_check", "speed > 0")
+        s.add_check_constraint("dogs", "speed_check", "speed > 0");
     });
     check("L526", &remove);
 }
@@ -579,7 +579,7 @@ async fn migration__command_recorder__test_invert_add_check_constraint() {
 async fn migration__command_recorder__test_invert_remove_check_constraint() {
     let _cx = Cx::new(&[]).await;
     let add = inverse(SYM, |s| {
-        s.remove_check_constraint("dogs", "speed_check", "speed > 0")
+        s.remove_check_constraint("dogs", "speed_check", "speed > 0");
     });
     check("L536", &add);
 }

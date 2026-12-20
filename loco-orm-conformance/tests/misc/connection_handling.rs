@@ -21,7 +21,7 @@ impl Ser for Same {
     }
 }
 
-fn same(a: &LeasedConnection, b: &LeasedConnection) -> Same {
+const fn same(a: &LeasedConnection, b: &LeasedConnection) -> Same {
     Same(a.id() == b.id())
 }
 

@@ -16,6 +16,10 @@ fn guid(input: impl Into<AttributeInput>) -> Option<Guid> {
     Guid::cast(input).unwrap()
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
+)]
 fn text_of(g: &Option<Guid>) -> Option<String> {
     g.as_ref().map(|g| g.0.to_string())
 }
@@ -180,10 +184,7 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
             }
         })
         .collect();
-    let first = model
-        .clone()
-        .change()
-        .set(UuidType::guid, guid(swapped.as_str()));
+    let first = model.change().set(UuidType::guid, guid(swapped.as_str()));
     check("L127", &!first.has_changes_to_save());
     let second = model
         .change()

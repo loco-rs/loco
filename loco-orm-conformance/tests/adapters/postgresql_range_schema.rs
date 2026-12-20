@@ -13,11 +13,11 @@ use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-fn span<T>(a: T, b: T) -> PgRange<T> {
+const fn span<T>(a: T, b: T) -> PgRange<T> {
     PgRange::new(Bound::Included(a), Bound::Excluded(b))
 }
 
-fn between(lo: i32, hi: i32) -> PgRange<i32> {
+const fn between(lo: i32, hi: i32) -> PgRange<i32> {
     PgRange::new(Bound::Included(lo), Bound::Included(hi))
 }
 
@@ -244,11 +244,11 @@ async fn adapters__postgresql__range__test_type_cast_for_schema_with_infinity_da
 
 // ---- nil bounds and valid literals (D2735) ----------------------------------------------------------------
 
-fn open_low<T>(hi: Bound<T>) -> PgRange<T> {
+const fn open_low<T>(hi: Bound<T>) -> PgRange<T> {
     PgRange::new(Bound::Unbounded, hi)
 }
 
-fn open_high<T>(lo: Bound<T>) -> PgRange<T> {
+const fn open_high<T>(lo: Bound<T>) -> PgRange<T> {
     PgRange::new(lo, Bound::Unbounded)
 }
 
