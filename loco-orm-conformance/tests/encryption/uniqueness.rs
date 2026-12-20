@@ -193,7 +193,7 @@ async fn encryption__uniqueness_validations__test_uniqueness_validation_does_not
         .on(&tx)
         .await;
     let errors = match again {
-        Err(Error::Validation(e)) => e.details().count() as i64,
+        Err(Error::Validation(e)) => i64::try_from(e.details().count()).unwrap(),
         _ => 0,
     };
     check("L63", &errors);

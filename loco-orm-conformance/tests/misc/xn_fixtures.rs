@@ -169,7 +169,7 @@ async fn fixtures__test_reloading_fixtures_through_accessor_methods() {
         .iter()
         .filter(|s| s.contains("SELECT"))
         .count();
-    check("L789", &(selects as i64));
+    check("L789", &i64::try_from(selects).unwrap());
     check("L790", &again.unwrap().title);
 }
 

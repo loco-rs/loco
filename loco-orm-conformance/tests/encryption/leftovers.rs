@@ -102,7 +102,7 @@ async fn encryption__configurable__test_configure_configures_initial_config_prop
     let config = cfg();
     let text = |m: &OneOrMany| match m {
         OneOrMany::One(s) => s.clone(),
-        other => panic!("{other:?}"),
+        other @ OneOrMany::Many(_) => panic!("{other:?}"),
     };
     check("L23", &text(&config.primary_key));
     check("L24", &text(&config.deterministic_key));

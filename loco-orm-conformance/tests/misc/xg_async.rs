@@ -97,7 +97,7 @@ async fn asynchronous_queries__test_async_select_all() {
 // ---- the async query executor configuration ----------------------------------------------------
 
 /// Two pools registered on one handler (`handler.establish_connection(db_config)` twice), their executors.
-async fn establish(
+fn establish(
     cx: &Cx,
     executors: &AsyncExecutors,
     first: &[(&str, Option<&str>)],
@@ -130,7 +130,7 @@ fn shape(pool: &ThreadPool) -> (i64, i64, i64, Sym) {
 async fn asynchronous_queries__test_null_configuration_uses_a_single_null_executor_by_default() {
     let cx = Cx::isolated_file(&["posts"]).await;
     let ex = AsyncExecutors::new(AsyncQueryExecutor::Null);
-    let (count, a, b) = establish(&cx, &ex, &[], &[]).await;
+    let (count, a, b) = establish(&cx, &ex, &[], &[]);
     check("L146", &a.map(|p| p.id));
     check("L147", &b.map(|p| p.id));
     check("L149", &count);
@@ -141,7 +141,7 @@ async fn asynchronous_queries__test_one_global_thread_pool_is_used_when_set_with
 ) {
     let cx = Cx::isolated_file(&["posts"]).await;
     let ex = AsyncExecutors::new(AsyncQueryExecutor::GlobalThreadPool);
-    let (count, a, b) = establish(&cx, &ex, &[], &[]).await;
+    let (count, a, b) = establish(&cx, &ex, &[], &[]);
     let (a, b) = (a.unwrap(), b.unwrap());
     check("L170", &shape(&a).0);
     check("L171", &shape(&a).1);
@@ -160,7 +160,7 @@ async fn asynchronous_queries__test_concurrency_can_be_set_on_global_thread_pool
     let cx = Cx::isolated_file(&["posts"]).await;
     let mut ex = AsyncExecutors::new(AsyncQueryExecutor::GlobalThreadPool);
     ex.set_global_concurrency(8).unwrap();
-    let (count, a, b) = establish(&cx, &ex, &[], &[]).await;
+    let (count, a, b) = establish(&cx, &ex, &[], &[]);
     let (a, b) = (a.unwrap(), b.unwrap());
     check("L206", &shape(&a).0);
     check("L207", &shape(&a).1);
@@ -199,8 +199,7 @@ async fn asynchronous_queries__test_multi_thread_pool_executor_configuration() {
         &ex,
         &[("min_threads", Some("0")), ("max_threads", Some("10"))],
         &[],
-    )
-    .await;
+    );
     let (a, b) = (a.unwrap(), b.unwrap());
     check("L259", &shape(&a).0);
     check("L260", &shape(&a).1);
@@ -224,8 +223,7 @@ async fn asynchronous_queries__test_multi_thread_pool_is_used_only_by_configurat
         &ex,
         &[("min_threads", Some("0")), ("max_threads", Some("10"))],
         &[("min_threads", Some("0")), ("max_threads", Some("0"))],
-    )
-    .await;
+    );
     check("L296", &b.map(|p| p.id));
     let a = a.unwrap();
     check("L298", &shape(&a).0);

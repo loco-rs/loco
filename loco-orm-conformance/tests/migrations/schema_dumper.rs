@@ -12,6 +12,7 @@ use loco_orm::migrate::{Compat, DatetimeType, DumpOptions};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
+use std::fmt::Write as _;
 
 async fn dump_all(cx: &Cx, options: DumpOptions) -> String {
     cx.db()
@@ -218,10 +219,10 @@ fn rails_index(i: &loco_orm::migrate::reflect::DbIndex) -> String {
         out.push_str(", order: :desc");
     } else if !i.desc.is_empty() {
         let each: Vec<String> = i.desc.iter().map(|c| format!("{c}: :desc")).collect();
-        out.push_str(&format!(", order: {{ {} }}", each.join(", ")));
+        let _ = write!(out, ", order: {{ {} }}", each.join(", "));
     }
     if let Some(w) = &i.where_clause {
-        out.push_str(&format!(", where: {w:?}"));
+        let _ = write!(out, ", where: {w:?}");
     }
     if i.nulls_not_distinct {
         out.push_str(", nulls_not_distinct: true");
@@ -402,11 +403,11 @@ async fn schema_dumper__test_schema_does_not_dump_unique_constraints_as_indexes(
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["test_unique_constraints"]).await;
-    let indexes: Vec<&str> = out
+    let indexes = out
         .lines()
         .filter(|l| l.contains("t.index") && l.contains(".unique()"))
-        .collect();
-    check("L267", &indexes.len());
+        .count();
+    check("L267", &indexes);
 }
 
 #[tokio::test]

@@ -265,7 +265,10 @@ async fn adapters__postgresql__virtual_column__test_build_fixture_sql() {
         )
         .unwrap();
     fixtures.load().on(m.db()).await.unwrap();
-    check("L122", &(fixtures.labels::<VirtualColumn>().len() as i64));
+    check(
+        "L122",
+        &i64::try_from(fixtures.labels::<VirtualColumn>().len()).unwrap(),
+    );
 }
 
 #[tokio::test]

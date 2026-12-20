@@ -30,11 +30,11 @@ async fn finder__test_find_with_group_and_sanitized_having_method() {
         .on(&tx)
         .await
         .unwrap();
-    check("L748", &(salaries.len() as i64));
+    check("L748", &i64::try_from(salaries.len()).unwrap());
     let mut distinct = salaries.clone();
     distinct.sort_unstable();
     distinct.dedup();
-    check("L749", &(distinct.len() as i64));
+    check("L749", &i64::try_from(distinct.len()).unwrap());
     check_held(
         "L750",
         &["assert"],

@@ -348,7 +348,7 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_dec
     let tx = cx.tx().await;
     check(
         "L49",
-        &(Encrypted::<GlobalStrict>::previous_scheme_count() as i64),
+        &i64::try_from(Encrypted::<GlobalStrict>::previous_scheme_count()).unwrap(),
     );
     let made = store_plain_strict(&tx, &M01.encrypt("1").unwrap()).await;
     check(
@@ -369,7 +369,7 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_dec
     let tx = cx.tx().await;
     check(
         "L67",
-        &(Encrypted::<GlobalLenient>::previous_scheme_count() as i64),
+        &i64::try_from(Encrypted::<GlobalLenient>::previous_scheme_count()).unwrap(),
     );
     for (line, text) in [
         ("L73", M01.encrypt("1").unwrap()),

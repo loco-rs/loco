@@ -800,7 +800,7 @@ async fn base__test_readonly_attributes_on_a_new_record() {
 #[tokio::test]
 async fn base__test_readonly_attributes_in_abstract_class_descendant() {
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
     let readonly: Vec<&str> = <ReadonlyTitlePostWithAbstractParent as Model>::COLUMNS
         .iter()
         .filter(|column| column.readonly)
@@ -812,7 +812,7 @@ async fn base__test_readonly_attributes_in_abstract_class_descendant() {
             ReadonlyTitlePostWithAbstractParent::title,
             "can change this until you save",
         )
-        .unsaved(&_tx)
+        .unsaved(&tx)
         .await;
     check("L793", &built);
 }

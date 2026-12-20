@@ -186,10 +186,10 @@ const fn queries_sent(n: usize, verdict: &Result<(), String>) -> usize {
 }
 
 async fn dump_and_load(db: &Db, test: &str, name: &str) -> SchemaCache {
-    let (_guard, path) = Temp::new(test, name);
+    let (guard, path) = Temp::new(test, name);
     SchemaCache::new().dump_to(db, &path).await.unwrap();
     let loaded = SchemaCache::load(&path).unwrap();
-    std::mem::forget(_guard);
+    std::mem::forget(guard);
     loaded
 }
 

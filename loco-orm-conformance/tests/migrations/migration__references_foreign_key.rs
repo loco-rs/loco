@@ -583,5 +583,8 @@ async fn migration__references_foreign_key__test_foreign_key_methods_respect_plu
     .await
     .unwrap_or_else(|e| panic!("remove_reference: {e}"));
     let after = triples(&mut m, "testing_parents").await.len();
-    check("L206", &(after as i64 - before as i64));
+    check(
+        "L206",
+        &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()),
+    );
 }

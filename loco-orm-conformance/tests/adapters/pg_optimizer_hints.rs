@@ -150,7 +150,7 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_or() {
     )
     .await;
     rows.unwrap_or_else(|e| panic!("load: {e}"));
-    check("L60", &(sql.statements.len() as i64));
+    check("L60", &i64::try_from(sql.statements.len()).unwrap());
     let first = sql.statements.first().cloned().unwrap_or_default();
     check_match("L61", &first, r"/\*\+ SeqScan\(posts\) \*/");
     check_match("L62", &first, r"/\*\+ IndexScan\(posts\) \*/");
@@ -163,7 +163,7 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_or() {
     )
     .await;
     rows.unwrap_or_else(|e| panic!("load: {e}"));
-    check("L67", &(sql.statements.len() as i64));
+    check("L67", &i64::try_from(sql.statements.len()).unwrap());
     let first = sql.statements.first().cloned().unwrap_or_default();
     check_match("L68", &first, r"/\*\+ IndexScan\(posts\) \*/");
 }

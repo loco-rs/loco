@@ -137,7 +137,7 @@ async fn encryption__derived_secret_key_provider__test_will_derive_a_key_with_th
         &["assert_equal"],
         p.decryption_keys(&msg()).unwrap() == vec![key.clone()],
     );
-    check("L17", &(key.secret.len() as i64));
+    check("L17", &i64::try_from(key.secret.len()).unwrap());
 }
 
 #[tokio::test]
@@ -179,7 +179,7 @@ async fn encryption__envelope_encryption_key_provider__test_encryption_key_retur
     let mut secrets: Vec<Vec<u8>> = (0..5).map(|_| p.encryption_key().unwrap().secret).collect();
     secrets.sort();
     secrets.dedup();
-    check("L12", &(secrets.len() as i64));
+    check("L12", &i64::try_from(secrets.len()).unwrap());
 }
 
 #[tokio::test]
@@ -187,7 +187,10 @@ async fn encryption__envelope_encryption_key_provider__test_generate_random_encr
 ) {
     let _cx = Cx::new(&[]).await;
     let p = EnvelopeEncryptionKeyProvider::new(&["primary"], SALT);
-    check("L16", &(p.encryption_key().unwrap().secret.len() as i64));
+    check(
+        "L16",
+        &i64::try_from(p.encryption_key().unwrap().secret.len()).unwrap(),
+    );
 }
 
 #[tokio::test]

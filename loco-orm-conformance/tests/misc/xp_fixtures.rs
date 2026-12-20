@@ -213,7 +213,7 @@ async fn fixtures__test_bulk_insert() {
         .iter()
         .filter(|s| s.contains("INSERT"))
         .count();
-    check("L93", &(inserts as i64));
+    check("L93", &i64::try_from(inserts).unwrap());
 }
 
 #[tokio::test]
@@ -467,7 +467,7 @@ async fn fixtures__test_namespaced_models() {
         &["assert_includes"],
         users.iter().any(|u| u.id == david.id),
     );
-    check("L1495", &(users.len() as i64));
+    check("L1495", &i64::try_from(users.len()).unwrap());
 }
 
 // ---- SameNameDifferentDatabaseFixturesTest ------------------------------------------------

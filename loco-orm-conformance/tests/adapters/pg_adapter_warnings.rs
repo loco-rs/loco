@@ -322,8 +322,7 @@ async fn adapters__postgresql__postgresql_adapter__test_only_warn_on_first_encou
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .iter()
-        .map(|line| format!("{line}\n"))
-        .collect();
+        .fold(String::new(), |all, line| all + &format!("{line}\n"));
     check_match(
         "L650",
         &captured,

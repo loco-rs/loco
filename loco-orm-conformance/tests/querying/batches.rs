@@ -736,11 +736,7 @@ async fn batches__test_in_batches_should_not_use_records_after_yielding_them_in_
         .in_batches()
         .each(async |b| {
             let first = b.relation().first().on(&tx).await?;
-            let mut junk = vec![
-                String::from("not a post");
-                usize::try_from(b.relation().count().on(&tx).await?).unwrap_or(0)
-            ];
-            junk.clear();
+            b.relation().count().on(&tx).await?;
             first.map(|_| ()).ok_or(Error::not_found("Post"))
         })
         .on(&tx)

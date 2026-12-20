@@ -48,10 +48,16 @@ async fn hot_compatibility__test_insert_after_remove_column() {
     // warm the cache
     HotCompatibility::new().create().on(cx.db()).await.unwrap();
     // we have 3 columns
-    check("L30", &(HotCompatibility::COLUMNS.len() as i64));
+    check(
+        "L30",
+        &i64::try_from(HotCompatibility::COLUMNS.len()).unwrap(),
+    );
     remove_bar(&cx).await;
     // we still have 3 columns in the cache
-    check("L36", &(HotCompatibility::COLUMNS.len() as i64));
+    check(
+        "L36",
+        &i64::try_from(HotCompatibility::COLUMNS.len()).unwrap(),
+    );
     // but we can create a record so long as we do not reference the removed column
     let record = HotCompatibility::new()
         .set(HotCompatibility::foo, "foo")
@@ -73,9 +79,15 @@ async fn hot_compatibility__test_update_after_remove_column() {
         .on(cx.db())
         .await
         .unwrap();
-    check("L47", &(HotCompatibility::COLUMNS.len() as i64));
+    check(
+        "L47",
+        &i64::try_from(HotCompatibility::COLUMNS.len()).unwrap(),
+    );
     remove_bar(&cx).await;
-    check("L49", &(HotCompatibility::COLUMNS.len() as i64));
+    check(
+        "L49",
+        &i64::try_from(HotCompatibility::COLUMNS.len()).unwrap(),
+    );
     let record = HotCompatibility::find(record.id).on(cx.db()).await.unwrap();
     check("L52", &record.foo);
     record

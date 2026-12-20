@@ -57,7 +57,7 @@ async fn encryption__cipher__test_raises_an_argumenterror_when_provided_a_key_wi
 #[tokio::test]
 async fn encryption__cipher__test_iv_length_returns_the_iv_length_of_the_cipher() {
     let _cx = Cx::new(&[]).await;
-    check("L31", &(Cipher::iv_length() as i64));
+    check("L31", &i64::try_from(Cipher::iv_length()).unwrap());
 }
 
 #[tokio::test]

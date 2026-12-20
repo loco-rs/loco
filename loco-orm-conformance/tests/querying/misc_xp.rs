@@ -62,14 +62,14 @@ async fn base__test_quoting_arrays() {
         .on(&tx)
         .await
         .unwrap();
-    check("L1256", &(found.len() as i64));
+    check("L1256", &i64::try_from(found.len()).unwrap());
     let none = reply()
         .filter(condition("id IN (?)").bind_list(Vec::<i64>::new()))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L1259", &(none.len() as i64));
+    check("L1259", &i64::try_from(none.len()).unwrap());
 }
 
 /// `Book` (`book.rb`): `belongs_to :author`.

@@ -279,7 +279,7 @@ async fn disconnected__test_reconnects_to_execute_statements_when_disconnected()
     assert!(
         !(second.is_some() && second == first),
         "the statement after disconnect ran on the old backend {first:?}"
-    )
+    );
 }
 
 #[tokio::test]
@@ -287,8 +287,8 @@ async fn connection_adapters__standalone_connection__test_can_query() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::isolated(&[]).await;
-    let db = pool_of(_cx.db(), 1, Duration::from_secs(5)).await;
+    let cx = Cx::isolated(&[]).await;
+    let db = pool_of(cx.db(), 1, Duration::from_secs(5)).await;
     let rows = raw::query::<(i32,)>("SELECT 1")
         .all()
         .on(&db)
@@ -305,8 +305,8 @@ async fn connection_adapters__standalone_connection__test_can_throw_away() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::isolated(&[]).await;
-    let db = pool_of(_cx.db(), 1, Duration::from_secs(5)).await;
+    let cx = Cx::isolated(&[]).await;
+    let db = pool_of(cx.db(), 1, Duration::from_secs(5)).await;
     let conn = db.acquire().await.unwrap();
     conn.disconnect().await;
     check("L35", &active_refuted(&conn).await);
@@ -317,8 +317,8 @@ async fn connection_adapters__standalone_connection__test_can_close() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::isolated(&[]).await;
-    let db = pool_of(_cx.db(), 1, Duration::from_secs(5)).await;
+    let cx = Cx::isolated(&[]).await;
+    let db = pool_of(cx.db(), 1, Duration::from_secs(5)).await;
     let conn = db.acquire().await.unwrap();
     conn.disconnect().await;
     check("L40", &active_refuted(&conn).await);
@@ -330,8 +330,8 @@ async fn pooled_connections__test_pooled_connection_checkin_one() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::isolated(&[]).await;
-    let db = pool_of(_cx.db(), 1, Duration::from_millis(500)).await;
+    let cx = Cx::isolated(&[]).await;
+    let db = pool_of(cx.db(), 1, Duration::from_millis(500)).await;
     let (mut count, mut timed_out) = (0, 0);
     for _ in 0..2 {
         match db.acquire().await {
@@ -354,8 +354,8 @@ async fn pooled_connections__test_pooled_connection_checkin_two() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::isolated(&[]).await;
-    let db = pool_of(_cx.db(), 2, Duration::from_millis(500)).await;
+    let cx = Cx::isolated(&[]).await;
+    let db = pool_of(cx.db(), 2, Duration::from_millis(500)).await;
     let (mut count, mut timed_out) = (0, 0);
     // `lease_connection` keeps the connection for the thread: the first one a loop checks in is the one it takes.
     let mut lease = None;
@@ -722,10 +722,8 @@ async fn configured(
                     if let Some(sleep) = hook() {
                         tokio::time::sleep(sleep).await;
                     }
-                    match fail.lock().unwrap().pop() {
-                        Some(error) => Err(error),
-                        None => Ok(()),
-                    }
+                    let next = fail.lock().unwrap().pop();
+                    next.map_or(Ok(()), Err)
                 }
             }),
     )
@@ -814,7 +812,7 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
             .lock()
             .unwrap()
             .iter()
-            .map(|d| d.as_millis() as u64)
+            .map(|d| u64::try_from(d.as_millis()).unwrap())
             .collect::<Vec<_>>(),
     );
 }

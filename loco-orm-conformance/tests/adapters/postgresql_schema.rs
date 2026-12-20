@@ -350,10 +350,10 @@ async fn columns(db: &Db, table: &str) -> Result<Vec<String>> {
             let default = c.default.as_ref().map(|d| match d {
                 DbDefault::Literal(s) | DbDefault::Expression(s) => s.clone(),
             });
-            match default {
-                Some(d) => format!("{} {} default {d}", c.name, c.sql_type),
-                None => format!("{} {}", c.name, c.sql_type),
-            }
+            default.map_or_else(
+                || format!("{} {}", c.name, c.sql_type),
+                |d| format!("{} {} default {d}", c.name, c.sql_type),
+            )
         })
         .collect())
 }

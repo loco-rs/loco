@@ -160,5 +160,5 @@ async fn scoping__named_scoping__test_method_missing_priority_when_delegating() 
         "the scopes commute: {:?} vs {:?}",
         ids(&a),
         ids(&second)
-    )
+    );
 }

@@ -365,7 +365,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over
     })
     .await;
     check("L559", &sent(&sql));
-    let walked: Vec<AsCpk> = batches.iter().flatten().map(AsCpk).collect();
+    let walked: Vec<AsCpk<'_>> = batches.iter().flatten().map(AsCpk).collect();
     check("L565", &walked);
 }
 

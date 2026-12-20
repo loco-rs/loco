@@ -10,6 +10,10 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["topics"];
 
 #[tokio::test]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the oracle parses non-numeric limit text to 0; a negative one is never passed"
+)]
 async fn base__test_limit_without_comma() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -38,7 +42,7 @@ async fn base__test_find_by_slug() {
     let id = cast::integer("1-meowmeow").unwrap();
     check(
         "L585",
-        &Topic::find(Id::new((id as i32).into()))
+        &Topic::find(Id::new(i32::try_from(id).unwrap().into()))
             .on(&tx)
             .await
             .unwrap(),
@@ -51,11 +55,10 @@ async fn base__test_out_of_range_slugs() {
     let tx = cx.tx().await;
     // `"9223372036854775808-hello"` is past the largest bigint: no row can have that key, so
     // it is left out and only `"1-meowmeow"` (1) is looked for.
-    let ids: Vec<i64> = ["1-meowmeow", "9223372036854775808-hello"]
+    let ids = ["1-meowmeow", "9223372036854775808-hello"]
         .iter()
-        .filter_map(|s| cast::integer_for_write(s, 8).ok().flatten())
-        .collect();
-    let found = Topic::filter(Topic::id.in_list(ids.into_iter().map(|n| Id::new(n as _))))
+        .filter_map(|s| cast::integer_for_write(s, 8).ok().flatten());
+    let found = Topic::filter(Topic::id.in_list(ids.map(|n| Id::new(n as _))))
         .all()
         .on(&tx)
         .await

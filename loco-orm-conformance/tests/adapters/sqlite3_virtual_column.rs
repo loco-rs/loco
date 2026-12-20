@@ -199,6 +199,10 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_explicit_virt
 }
 
 #[tokio::test]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the parsed float is a small whole number"
+)]
 async fn adapters__sqlite3__virtual_column__test_change_table_with_implicit_virtual_generated_column(
 ) {
     if rails_skipped() {
@@ -275,7 +279,10 @@ async fn adapters__sqlite3__virtual_column__test_build_fixture_sql() {
         )
         .unwrap();
     fixtures.load().on(m.db()).await.unwrap();
-    check("L110", &(fixtures.labels::<VirtualColumn>().len() as i64));
+    check(
+        "L110",
+        &i64::try_from(fixtures.labels::<VirtualColumn>().len()).unwrap(),
+    );
 }
 
 #[tokio::test]

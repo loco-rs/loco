@@ -63,6 +63,10 @@ fn len(db: &Db) -> usize {
     db.connection_pool().connections().len()
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "test durations are far below 2^53"
+)]
 const fn secs(n: u64) -> Option<f64> {
     Some(n as f64)
 }
@@ -623,7 +627,7 @@ async fn connection_pool__test_keepalive_notices_problems() {
         .await
         .unwrap();
     raw::query::<(bool,)>("SELECT pg_terminate_backend($1)")
-        .bind(pid as i32)
+        .bind(i32::try_from(pid).unwrap())
         .one()
         .on(&admin)
         .await
