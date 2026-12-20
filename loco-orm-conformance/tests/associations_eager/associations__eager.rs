@@ -453,7 +453,7 @@ async fn associations__eager__test_preloading_too_many_ids() {
         .on(&tx)
         .await
         .unwrap();
-    check("L43", &(loaded.len() as i64));
+    check("L43", &i64::try_from(loaded.len()).unwrap());
 }
 
 #[tokio::test]
@@ -2695,12 +2695,8 @@ async fn associations__eager__test_preloading_has_many_through_with_distinct() {
         .unwrap()
         .unwrap();
     check("L1325", &mary.unique_categorized_posts().len());
-    let ids: Vec<_> = mary
-        .unique_categorized_posts()
-        .iter()
-        .map(|p| p.id)
-        .collect();
-    check("L1326", &ids.len());
+    let ids = mary.unique_categorized_posts().iter().map(|p| p.id);
+    check("L1326", &ids.count());
 }
 
 #[tokio::test]
@@ -2887,11 +2883,10 @@ async fn associations__eager__test_preloading_a_through_association_twice_does_n
         .on(&tx)
         .await
         .unwrap();
-    let clubs: Vec<_> = members
+    let clubs = members
         .iter()
-        .map(|m| m.current_membership().unwrap().club().unwrap())
-        .collect();
-    check("L1442/0:assert_equal", &clubs.len());
+        .map(|m| m.current_membership().unwrap().club().unwrap());
+    check("L1442/0:assert_equal", &clubs.count());
 }
 
 #[tokio::test]
@@ -3112,8 +3107,8 @@ async fn associations__eager__test_eager_loading_a_polymorphic_association_with_
 async fn associations__eager__test_preloading_through_a_polymorphic_association_doesn_t_require_the_association_to_exist(
 ) {
     use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpMember, MpSponsor, MpSponsorableRecord};
-    let _cx = Cx::new(FIXTURES_EG).await;
-    let tx = _cx.tx().await;
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
     // `Sponsor.where(sponsorable_id: 1).preload(sponsorable: [:post, :membership])`: the sponsors,
     // each target class once (author, member), then each nested association once, in the
     // declared order (posts of the authors, memberships of the members).
@@ -3165,8 +3160,8 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
     use loco_orm_conformance::ar::assoc::mp::{
         MpAuthor, MpMember, MpPost, MpSponsor, MpSponsorableRecord,
     };
-    let _cx = Cx::new(FIXTURES_EG).await;
-    let tx = _cx.tx().await;
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
     // `preload(sponsorable: [{ post: :first_comment }, :membership])`: the L1636 five, then the
     // comments of the posts (a regular association, only on the types that have it).
     let (sponsors, sql) = Box::pin(capture(async {
@@ -3308,7 +3303,6 @@ async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_t
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let mut posts = Vec::new();
     for title in ["post1", "post2"] {
         let post = CrCpkPost::new()
             .set(CrCpkPost::title, title)
@@ -3325,7 +3319,6 @@ async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_t
             .on(&tx)
             .await
             .unwrap();
-        posts.push(post);
     }
     let comments = CrCpkComment::query()
         .eager_load(CrCpkComment::post)

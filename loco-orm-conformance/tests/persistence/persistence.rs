@@ -1432,6 +1432,10 @@ mod sti {
         }
     }
 
+    #[allow(
+        clippy::single_option_map,
+        reason = "mirrors Rails' nil-able discriminator argument"
+    )]
     fn stored(k: Option<WhichTopic>) -> Option<&'static str> {
         k.map(|k| loco_orm::__private::DbEnum::as_db(&k))
     }

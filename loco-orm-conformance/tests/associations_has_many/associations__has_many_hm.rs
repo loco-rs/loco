@@ -1618,12 +1618,15 @@ async fn associations__has_many_associations__test_association_size_calculation_
     let same_firm = MgFirm::find(firm.id).on(&tx).await.unwrap();
     check(
         "L3033",
-        &(same_firm
-            .related(MgFirm::developers_with_select)
-            .size()
-            .on(&tx)
-            .await
-            .unwrap() as i64),
+        &i64::try_from(
+            same_firm
+                .related(MgFirm::developers_with_select)
+                .size()
+                .on(&tx)
+                .await
+                .unwrap(),
+        )
+        .unwrap(),
     );
 }
 

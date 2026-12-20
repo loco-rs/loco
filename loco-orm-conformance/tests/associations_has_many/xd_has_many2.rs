@@ -15,12 +15,18 @@ async fn associations__has_many_associations__test_deleting_before_save() {
         Company::clients_of_firm,
         Client::new().set(Client::name, "Another Client"),
     );
-    check("L1291", &(graph.attached(Company::clients_of_firm) as i64));
+    check(
+        "L1291",
+        &i64::try_from(graph.attached(Company::clients_of_firm)).unwrap(),
+    );
     let graph = graph.detach(
         Company::clients_of_firm,
         Client::new().set(Client::name, "Another Client"),
     );
-    check("L1293", &(graph.attached(Company::clients_of_firm) as i64));
+    check(
+        "L1293",
+        &i64::try_from(graph.attached(Company::clients_of_firm)).unwrap(),
+    );
 }
 
 async fn minivans_of_new_speedometer(l_size: &str, l_saved: &str, l_names: &str, l_colors: &str) {
@@ -42,7 +48,7 @@ async fn minivans_of_new_speedometer(l_size: &str, l_saved: &str, l_names: &str,
         HMinivan::new().set(HMinivan::name, "first"),
         HMinivan::new().set(HMinivan::name, "second"),
     ]);
-    check(l_size, &(shapes.len() as i64));
+    check(l_size, &i64::try_from(shapes.len()).unwrap());
     // `speedometer.save`
     let saved = scoped
         .create_all([

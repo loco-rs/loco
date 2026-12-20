@@ -92,7 +92,7 @@ async fn relations__test_loading_with_one_association() {
         .await
         .unwrap();
     let post = posts.iter().find(|p| p.id == Id::new(1)).unwrap();
-    check("L759", &(post.comments().len() as i64));
+    check("L759", &i64::try_from(post.comments().len()).unwrap());
     check_held(
         "L760",
         &["assert_includes"],
@@ -106,7 +106,7 @@ async fn relations__test_loading_with_one_association() {
         .await
         .unwrap()
         .unwrap();
-    check("L763", &(post.comments().len() as i64));
+    check("L763", &i64::try_from(post.comments().len()).unwrap());
     check_held(
         "L764",
         &["assert_includes"],

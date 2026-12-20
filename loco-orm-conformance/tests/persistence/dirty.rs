@@ -192,6 +192,10 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
 // ---- saved changes (Person: lock_version, created_at, updated_at) -----------------------
 
 /// `from:` / `to:` of `saved_change_to_first_name?`: `None` leaves that side free.
+#[allow(
+    clippy::option_option,
+    reason = "`None` leaves a side free while `Some(None)` is the checked NULL: the three states are the point"
+)]
 fn saved_to(
     saved: &loco_orm::Saved<Person>,
     from: Option<Option<&str>>,

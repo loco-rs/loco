@@ -28,7 +28,7 @@ async fn scoping__relation_scoping__test_scoped_find_include() {
     let ids: Vec<i64> = scoped.iter().map(|d| d.id.into_inner()).collect();
     check_held("L199", &["assert_includes"], ids.contains(&1));
     check_held("L200", &["refute_includes"], !ids.contains(&2));
-    check("L201", &(scoped.len() as i64));
+    check("L201", &i64::try_from(scoped.len()).unwrap());
 }
 
 #[tokio::test]

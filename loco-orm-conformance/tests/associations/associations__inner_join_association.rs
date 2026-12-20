@@ -80,7 +80,9 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
     let text = star(sql.only(), "people", cx.db().dialect());
     check(
         "L29/1:assert",
-        &text.find("agents_people_4").map(|i| i as i64),
+        &text
+            .find("agents_people_4")
+            .map(|i| i64::try_from(i).unwrap()),
     );
 }
 
@@ -103,10 +105,15 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
     check_relation_sql("L37", &sql);
     check(
         "L37/1:assert",
-        &text.find("agents_people_2").map(|i| i as i64),
+        &text
+            .find("agents_people_2")
+            .map(|i| i64::try_from(i).unwrap()),
     );
     check_relation_sql("L38", &sql);
-    check("L38/1:assert", &text.find("INNER JOIN").map(|i| i as i64));
+    check(
+        "L38/1:assert",
+        &text.find("INNER JOIN").map(|i| i64::try_from(i).unwrap()),
+    );
     check_relation_sql("L39", &sql);
     check("L39/1:assert", &!text.contains("agents_people_4"));
     check_relation_sql("L40", &sql);

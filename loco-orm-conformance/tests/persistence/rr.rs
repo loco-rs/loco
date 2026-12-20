@@ -16,6 +16,10 @@ use loco_orm_conformance::models::Aircraft;
 use loco_orm_conformance::models::{Developer, Task};
 use loco_orm_conformance::prelude::*;
 
+#[allow(
+    clippy::ref_option,
+    reason = "callers borrow the stored Option field whole"
+)]
 fn size(text: &Option<String>) -> usize {
     text.as_ref().map_or(0, String::len)
 }

@@ -50,6 +50,10 @@ macro_rules! titles {
     }};
 }
 
+#[allow(
+    clippy::ref_option,
+    reason = "callers hold the recorded Option and borrow it whole"
+)]
 fn deprecated(found: &Option<Deprecation>, wanted: BulkMethod) -> bool {
     matches!(
         found,

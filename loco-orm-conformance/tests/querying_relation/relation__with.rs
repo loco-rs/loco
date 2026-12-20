@@ -9,7 +9,7 @@ use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["comments", "posts", "companies"];
 
-fn raw(ids: Vec<Id<RqPost>>) -> Vec<i64> {
+fn raw(ids: &[Id<RqPost>]) -> Vec<i64> {
     ids.iter().map(|id| *id.get()).collect()
 }
 
@@ -38,7 +38,7 @@ async fn relation__with__test_with_when_hash_is_passed_as_an_argument() {
         .on(&tx)
         .await
         .unwrap();
-    check("L26", &raw(ids));
+    check("L26", &raw(&ids));
 }
 
 #[tokio::test]
@@ -79,7 +79,7 @@ async fn relation__with__test_with_when_hash_with_multiple_elements_of_different
         .on(&tx)
         .await
         .unwrap();
-    check("L38", &raw(ids));
+    check("L38", &raw(&ids));
 }
 
 #[tokio::test]
@@ -104,7 +104,7 @@ async fn relation__with__test_multiple_with_calls() {
         .on(&tx)
         .await
         .unwrap();
-    check("L53", &raw(ids));
+    check("L53", &raw(&ids));
 }
 
 #[tokio::test]
@@ -129,7 +129,7 @@ async fn relation__with__test_multiple_duplicate_with_calls() {
         .on(&tx)
         .await
         .unwrap();
-    check("L63", &raw(ids));
+    check("L63", &raw(&ids));
 }
 
 #[tokio::test]
@@ -160,7 +160,7 @@ async fn relation__with__test_with_when_called_from_active_record_scope() {
         .on(&tx)
         .await
         .unwrap();
-    check("L75", &raw(ids));
+    check("L75", &raw(&ids));
 }
 
 #[tokio::test]
@@ -187,7 +187,7 @@ async fn relation__with__test_with_when_passing_arrays() {
         .on(&tx)
         .await
         .unwrap();
-    check("L92", &raw(ids));
+    check("L92", &raw(&ids));
 }
 
 #[tokio::test]
@@ -208,7 +208,7 @@ async fn relation__with__test_with_when_passing_single_item_array() {
         .on(&tx)
         .await
         .unwrap();
-    check("L100", &raw(ids));
+    check("L100", &raw(&ids));
 }
 
 #[tokio::test]
@@ -253,7 +253,7 @@ async fn relation__with__test_with_joins() {
         .on(&tx)
         .await
         .unwrap();
-    check("L124", &raw(ids));
+    check("L124", &raw(&ids));
 }
 
 #[tokio::test]

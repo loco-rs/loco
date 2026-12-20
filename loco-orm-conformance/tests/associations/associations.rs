@@ -54,7 +54,10 @@ async fn associations__test_force_reload() {
     let clients = firm.assoc(CFirm::clients);
     let mut loaded = clients.load().on(&tx).await.unwrap();
     check("L121", &loaded.is_empty());
-    check("L122", &(loaded.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L122",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     CClient::new()
         .set(CClient::type_, "Client")
         .set(CClient::name, "TheClient.com")
@@ -65,10 +68,16 @@ async fn associations__test_force_reload() {
         .unwrap();
     // The loaded value is a snapshot: the new client is not in it until `reload`.
     check("L127", &loaded.is_empty());
-    check("L128", &(loaded.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L128",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     loaded.reload().on(&tx).await.unwrap();
     check("L132", &loaded.is_empty());
-    check("L133", &(loaded.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L133",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -237,7 +246,10 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
         .await
         .unwrap();
     let molecule = QlMolecule::new()
-        .set(QlMolecule::liquid_id, i32::try_from(*liquid.id.get()).unwrap())
+        .set(
+            QlMolecule::liquid_id,
+            i32::try_from(*liquid.id.get()).unwrap(),
+        )
         .set(QlMolecule::name, "molecule_1")
         .create()
         .on(&tx)
@@ -245,7 +257,10 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
         .unwrap();
     for name in ["electron_1", "electron_2"] {
         QlElectron::new()
-            .set(QlElectron::molecule_id, i32::try_from(*molecule.id.get()).unwrap())
+            .set(
+                QlElectron::molecule_id,
+                i32::try_from(*molecule.id.get()).unwrap(),
+            )
             .set(QlElectron::name, name)
             .create()
             .on(&tx)
@@ -278,7 +293,10 @@ async fn associations__test_push_does_not_lose_additions_to_new_record() {
             .set(Post::title, "New on Edge")
             .set(Post::body, "More cool stuff!"),
     );
-    check("L545", &(graph.attached(Author::posts) as i64));
+    check(
+        "L545",
+        &i64::try_from(graph.attached(Author::posts)).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -290,7 +308,10 @@ async fn associations__test_append_behaves_like_push() {
             .set(Post::title, "New on Edge")
             .set(Post::body, "More cool stuff!"),
     );
-    check("L552", &(graph.attached(Author::posts) as i64));
+    check(
+        "L552",
+        &i64::try_from(graph.attached(Author::posts)).unwrap(),
+    );
 }
 
 /// Preloading `:author` over posts that are not stored sends nothing: the post that was given an
@@ -317,7 +338,7 @@ async fn associations__test_preload_with_unpersisted_records_no_ops() {
     );
     check(
         "L1444/5:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -402,7 +423,7 @@ async fn associations__test_habtm_association_redefinition_callbacks_should_diff
     let _cx = Cx::new(&[]).await;
     check(
         "L754",
-        &(before_add_count(XiPeopleList::has_and_belongs_to_many) as i64),
+        &i64::try_from(before_add_count(XiPeopleList::has_and_belongs_to_many)).unwrap(),
     );
     check(
         "L756",
@@ -417,7 +438,10 @@ async fn associations__test_has_many_association_redefinition_callbacks_should_d
     use loco_orm::before_add_count;
     use loco_orm_conformance::ar::assoc::xi::{XiDifferentPeopleList, XiPeopleList};
     let _cx = Cx::new(&[]).await;
-    check("L762", &(before_add_count(XiPeopleList::has_many) as i64));
+    check(
+        "L762",
+        &i64::try_from(before_add_count(XiPeopleList::has_many)).unwrap(),
+    );
     check(
         "L764",
         &vec![0i64; before_add_count(XiDifferentPeopleList::has_many)],
@@ -425,7 +449,7 @@ async fn associations__test_has_many_association_redefinition_callbacks_should_d
 }
 
 /// Two reflections of the same name and kind on two models are not equal: they differ in owner and target.
-fn reflections_differ(a: loco_orm::RelationInfo, b: loco_orm::RelationInfo) -> bool {
+fn reflections_differ(a: &loco_orm::RelationInfo, b: &loco_orm::RelationInfo) -> bool {
     a.name == b.name && a.kind == b.kind && a != b && a.model != b.model && a.target != b.target
 }
 
@@ -440,8 +464,8 @@ async fn associations__test_habtm_association_redefinition_reflections_should_di
         "L768",
         &["refute_equal"],
         reflections_differ(
-            RelationInfo::describe(XiPeopleList::has_and_belongs_to_many),
-            RelationInfo::describe(XiDifferentPeopleList::has_and_belongs_to_many),
+            &RelationInfo::describe(XiPeopleList::has_and_belongs_to_many),
+            &RelationInfo::describe(XiDifferentPeopleList::has_and_belongs_to_many),
         ),
     );
 }
@@ -457,8 +481,8 @@ async fn associations__test_has_many_association_redefinition_reflections_should
         "L775",
         &["refute_equal"],
         reflections_differ(
-            RelationInfo::describe(XiPeopleList::has_many),
-            RelationInfo::describe(XiDifferentPeopleList::has_many),
+            &RelationInfo::describe(XiPeopleList::has_many),
+            &RelationInfo::describe(XiDifferentPeopleList::has_many),
         ),
     );
 }
@@ -474,8 +498,8 @@ async fn associations__test_belongs_to_association_redefinition_reflections_shou
         "L782",
         &["refute_equal"],
         reflections_differ(
-            RelationInfo::describe(XiPeopleList::belongs_to),
-            RelationInfo::describe(XiDifferentPeopleList::belongs_to),
+            &RelationInfo::describe(XiPeopleList::belongs_to),
+            &RelationInfo::describe(XiDifferentPeopleList::belongs_to),
         ),
     );
 }
@@ -491,8 +515,8 @@ async fn associations__test_has_one_association_redefinition_reflections_should_
         "L789",
         &["refute_equal"],
         reflections_differ(
-            RelationInfo::describe(XiPeopleList::has_one),
-            RelationInfo::describe(XiDifferentPeopleList::has_one),
+            &RelationInfo::describe(XiPeopleList::has_one),
+            &RelationInfo::describe(XiDifferentPeopleList::has_one),
         ),
     );
 }

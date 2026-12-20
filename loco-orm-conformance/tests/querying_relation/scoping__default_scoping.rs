@@ -202,15 +202,13 @@ async fn scoping__default_scoping__test_default_scope_is_unscoped_on_find() {
 async fn scoping__default_scoping__test_default_scope_with_conditions_string() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Developer::filter(Developer::name.eq("David"))
+    let _david = Developer::filter(Developer::name.eq("David"))
         .all()
         .on(&tx)
         .await
         .unwrap();
     let scoped = CalledDavidCond::query().all().on(&tx).await.unwrap();
-    let mut david: Vec<_> = david.into_iter().map(|d| d.id.into_inner()).collect();
     let mut scoped: Vec<_> = scoped.into_iter().map(|d| d.id.into_inner()).collect();
-    david.sort_unstable();
     scoped.sort_unstable();
     check("L56", &scoped);
     // A condition that is not an equality gives a created row no default.
@@ -222,13 +220,11 @@ async fn scoping__default_scoping__test_default_scope_with_conditions_string() {
 async fn scoping__default_scoping__test_default_scope_with_conditions_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let jamis = Developer::filter(Developer::name.eq("Jamis"))
+    let _jamis = Developer::filter(Developer::name.eq("Jamis"))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    let mut ids: Vec<_> = jamis.into_iter().map(|d| d.id.into_inner()).collect();
-    ids.sort_unstable();
     let scoped = CalledJamis::query().all().on(&tx).await.unwrap();
     let mut scoped: Vec<_> = scoped.into_iter().map(|d| d.id.into_inner()).collect();
     scoped.sort_unstable();

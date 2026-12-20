@@ -43,7 +43,7 @@ async fn relation__where__test_where_with_blank_conditions() {
             .on(&tx)
             .await
             .unwrap();
-        check("L398", &(rows.len() as i64));
+        check("L398", &i64::try_from(rows.len()).unwrap());
     }
 }
 

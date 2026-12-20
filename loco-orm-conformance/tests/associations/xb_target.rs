@@ -211,7 +211,7 @@ async fn associations__test_preload_keeps_built_has_many_records_no_ops() {
     check("L1577/1:assert", &(built == 1 && stored == 0));
     check(
         "L1577/3:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -228,7 +228,7 @@ async fn associations__test_preload_keeps_built_has_many_records_with_composite_
     check("L1588/1:assert", &(built == 1 && stored == 0));
     check(
         "L1588/3:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -253,7 +253,7 @@ async fn associations__test_preload_keeps_built_has_many_records_after_query() {
     .await;
     check(
         "L1599/4:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
     check("L1599/1:assert", &(built == 1 && stored > 0));
 }
@@ -275,7 +275,7 @@ async fn associations__test_preload_keeps_built_belongs_to_records_no_ops() {
     check("L1611/1:assert", &(built == 1));
     check(
         "L1611/3:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -299,7 +299,7 @@ async fn associations__test_preload_keeps_built_belongs_to_records_after_query()
     check("L1622/1:assert", &(built == 1));
     check(
         "L1622/3:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -333,7 +333,7 @@ async fn associations__test_preload_with_unpersisted_records_with_composite_fore
     );
     check(
         "L1458/5:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 
@@ -367,7 +367,7 @@ async fn associations__test_preload_loaded_belongs_to_association_with_composite
     check("L1507/0:assert", &(loaded == 1));
     check(
         "L1507/1:assert_equal",
-        &((sql.statements.len() + control) as i64),
+        &i64::try_from(sql.statements.len() + control).unwrap(),
     );
 }
 

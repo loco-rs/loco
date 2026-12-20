@@ -36,6 +36,10 @@ fn class_or_nil<M: Model>(found: &Result<Option<M>>) -> Value {
 }
 
 /// The stored class name of a discriminator, `nil` for a base row.
+#[allow(
+    clippy::single_option_map,
+    reason = "mirrors Rails' nil-able discriminator argument"
+)]
 fn stored(kind: Option<VegetableKind>) -> Option<&'static str> {
     kind.map(|k| loco_orm::__private::DbEnum::as_db(&k))
 }

@@ -192,6 +192,10 @@ mod named {
     const FIXTURES: &[&str] = &["posts", "authors", "topics", "comments", "author_addresses"];
 
     /// `scope :written_before, ->(time) { where("written_on < ?", time) if time }`: a body answering nothing is `all`.
+    #[allow(
+        clippy::single_option_map,
+        reason = "mirrors Rails' nil-able scope argument"
+    )]
     fn written_before(q: Query<Topic>, time: Option<i64>) -> Option<Query<Topic>> {
         time.map(|_| q.filter(Topic::id.lt(Id::new(0))))
     }

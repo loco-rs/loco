@@ -83,10 +83,13 @@ async fn associations__has_many_associations__test_destroying() {
         .unwrap();
     check("L1809", &(client_count(&tx).await - before));
     let mut again = firm.assoc(CFirm::dependent_clients_of_firm).collection();
-    check("L1813", &(again.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1813",
+        &i64::try_from(again.size().on(&tx).await.unwrap()).unwrap(),
+    );
     check(
         "L1814",
-        &(again.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(again.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
 }
 
@@ -109,10 +112,13 @@ async fn associations__has_many_associations__test_destroying_by_integer_id() {
     clients.destroy(&found).on(&tx).await.unwrap();
     check("L1822", &(client_count(&tx).await - before));
     let mut again = clients.collection();
-    check("L1826", &(again.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1826",
+        &i64::try_from(again.size().on(&tx).await.unwrap()).unwrap(),
+    );
     check(
         "L1827",
-        &(again.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(again.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
 }
 
@@ -134,16 +140,22 @@ async fn associations__has_many_associations__test_destroying_a_collection() {
         .await
         .unwrap();
     loaded.reload().on(&tx).await.unwrap();
-    check("L1849", &(loaded.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1849",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     let before = client_count(&tx).await;
     let two = [loaded.as_slice()[0].clone(), loaded.as_slice()[1].clone()];
     clients.destroy_many(&two).on(&tx).await.unwrap();
     check("L1851", &(client_count(&tx).await - before));
     let mut again = clients.collection();
-    check("L1855", &(again.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1855",
+        &i64::try_from(again.size().on(&tx).await.unwrap()).unwrap(),
+    );
     check(
         "L1856",
-        &(again.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(again.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
 }
 
@@ -1447,10 +1459,13 @@ async fn associations__has_many_associations__test_destroying_by_string_id() {
     clients.destroy(&found).on(&tx).await.unwrap();
     check("L1835", &(client_count(&tx).await - before));
     let mut again = clients.collection();
-    check("L1839", &(again.size().on(&tx).await.unwrap() as i64));
+    check(
+        "L1839",
+        &i64::try_from(again.size().on(&tx).await.unwrap()).unwrap(),
+    );
     check(
         "L1840",
-        &(again.reload().on(&tx).await.unwrap().len() as i64),
+        &i64::try_from(again.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
 }
 

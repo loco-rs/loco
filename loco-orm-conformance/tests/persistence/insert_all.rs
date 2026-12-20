@@ -805,6 +805,10 @@ mod sti {
     use loco_orm_conformance::ar::assoc::t3::{Category, SpecialCategory, WhichCategory};
     use loco_orm_conformance::prelude::*;
 
+    #[allow(
+        clippy::single_option_map,
+        reason = "mirrors Rails' nil-able discriminator argument"
+    )]
     fn stored(kind: Option<WhichCategory>) -> Option<&'static str> {
         kind.map(|k| loco_orm::__private::DbEnum::as_db(&k))
     }

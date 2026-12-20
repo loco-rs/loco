@@ -6,6 +6,10 @@
 use loco_orm_conformance::prelude::*;
 
 /// `name.succ` for the digit strings the test uses.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a normalizer has the fixed signature fn(String) -> Option<String>"
+)]
 fn succ(name: String) -> Option<String> {
     let n: u64 = name.parse().ok()?;
     Some((n + 1).to_string())
@@ -63,6 +67,14 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
 }
 
 /// `normalizes :json_options, with: -> options { options.transform_keys(&:downcase) }`.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a normalizer has the fixed signature fn(T) -> Option<T>"
+)]
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "a normalizer returns Option<T>: None skips the write"
+)]
 fn downcase_keys(
     options: loco_orm::types::Json<serde_json::Value>,
 ) -> Option<loco_orm::types::Json<serde_json::Value>> {
