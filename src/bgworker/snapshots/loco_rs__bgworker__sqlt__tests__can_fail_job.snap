@@ -1,6 +1,5 @@
 ---
 source: src/bgworker/sqlt.rs
-assertion_line: 1440
 expression: after_fail_job
 ---
 Job {
@@ -23,4 +22,5 @@ Job {
     ),
     tags: None,
     priority: 0,
+    attempts: 0,
 }

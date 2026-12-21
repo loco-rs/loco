@@ -433,7 +433,7 @@ async fn email_goes_through_the_app_mailer() {
         ..Notifications::default()
     }))
     .await;
-    ctx.mailer = Some(crate::mailer::EmailSender::stub());
+    ctx.mailer = crate::mailer::EmailSender::stub();
 
     let report = QueuePaused::to(vec![
         Channel::email(),
@@ -443,7 +443,7 @@ async fn email_goes_through_the_app_mailer() {
     .await;
 
     assert_eq!(report.accepted, 2);
-    let deliveries = ctx.mailer.as_ref().unwrap().deliveries();
+    let deliveries = ctx.mailer.deliveries();
     assert_eq!(deliveries.count, 2);
     let configured = &deliveries.messages[0];
     assert!(configured.contains("To: ops@example.com"), "{configured}");
@@ -464,7 +464,7 @@ async fn email_goes_through_the_app_mailer() {
 async fn email_without_a_mailer_fails_that_channel_only() {
     let (base, log) = mock_server(StatusCode::OK).await;
     let ctx = context(None).await;
-    assert!(ctx.mailer.is_none());
+    assert!(!ctx.mailer.is_configured());
 
     let report = QueuePaused::to(vec![
         Channel::email_to("ops@example.com"),
@@ -808,7 +808,7 @@ async fn recorded_email_has_resolved_recipients_and_needs_no_mailer() {
         ..Notifications::default()
     }))
     .await;
-    ctx.mailer = None;
+    ctx.mailer = crate::mailer::EmailSender::unconfigured();
 
     let report = QueuePaused::to(vec![Channel::email()])
         .deliver_now(&ctx)
