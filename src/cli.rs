@@ -90,8 +90,6 @@ enum Commands {
         /// Only entries at least this severe
         #[arg(long, value_enum)]
         level: Option<logs::Level>,
-        #[command(flatten)]
-        output: output::OutputArgs,
     },
     /// Start an app
     #[command(group(ArgGroup::new("start_mode").args(&["worker", "server_and_worker", "all"])))]
@@ -787,13 +785,8 @@ fn gate(cli: &mut Cli, environment: &Environment) -> Result<Option<Audit>, CliEr
 }
 
 /// `cargo loco logs`, which reads a file and needs no app.
-fn show_logs(command: &Commands, environment: &Environment) {
-    if let Commands::Logs {
-        since,
-        level,
-        output,
-    } = command
-    {
+fn show_logs(command: &Commands, environment: &Environment, output: &output::OutputArgs) {
+    if let Commands::Logs { since, level } = command {
         let code = logs::run(
             &logger::dev_log_path(environment),
             *since,
@@ -1178,7 +1171,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         _ => environment,
     };
 
-    show_logs(&cli.command, &environment);
+    show_logs(&cli.command, &environment, &cli.output);
 
     if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
         return Ok(reply);
@@ -1429,8 +1422,7 @@ async fn dispatch_common<H: Hooks>(
         // delegating here. Map them to an explicit error instead of a
         // wildcard arm so the match stays exhaustive against future
         // `Commands` variants.
-        Commands::Logs { .. } => show_logs(&command, environment),
-        Commands::Start { .. } => {
+        Commands::Logs { .. } | Commands::Start { .. } => {
             return Err(Error::string(
                 "internal error: `Start` command must be handled by the caller, not \
                  `dispatch_common`",
@@ -1523,7 +1515,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         .unwrap_or_else(resolve_from_env)
         .into();
 
-    show_logs(&cli.command, &environment);
+    show_logs(&cli.command, &environment, &cli.output);
 
     if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
         return Ok(reply);
