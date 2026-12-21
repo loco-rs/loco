@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::testing::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`db`, `prelude`, `redaction`, `request`, `select`, `selector`, `sign_in`
+`app`, `db`, `prelude`, `redaction`, `request`, `select`, `selector`, `sign_in`
 
 ## `loco_rs`
 
@@ -1433,11 +1433,13 @@ since they restate the trait's own API.
 - `struct` **MountTarget** — A router or service mounted under the route's path
 - `struct` **PathNames**` { new: &str, edit: &str }` — The segments of the `new` and `edit` paths: Rails'
 - `struct` **Pattern** — A route path, normalized and parsed: a leading `/`, no trailing `/`
+- `struct` **Recognized** — A request line the table knows: the route and the values its path holds
 - `struct` **RedirectTarget** — A redirect: the target path, filled from the request's parameters, and
 - `struct` **Resources** — A resource: Rails' `resources :posts`, with its standard actions, extra
 - `struct` **Route** — One route: Rails' `get "/posts/:id", to: "posts#show", as: "post"` as
 - `struct` **RouteCheck** — What checking the routes found: errors stop the boot, warnings are
 - `struct` **RouteSet** — The app's routes, as Rails' `RouteSet`: every route is a value that can
+- `struct` **RouteTable** — Every route of the app, with the lookups over them. Cloning shares the
 - `enum` **Segment** — One `/`-separated piece of a [`Pattern`]
 - `struct` **Verbs** — The verbs a route answers: `GET`, `POST|PUT`, or every verb
 
@@ -1485,6 +1487,13 @@ since they restate the trait's own API.
 - `fn` **root**`() -> Self` — The root path, `/`
 - `fn` **segments**`(self: &Self) -> &[Segment]` — The segments, in order. The root has none
 - `fn` **under**`(self: &Self, prefix: &Self) -> Self` — This path under `prefix`: `/posts` under `/api` is `/api/posts`
+
+### `Recognized`
+
+- `fn` **param**`(self: &Self, name: &str) -> Option<&str>` — One parameter by name
+- `fn` **params**`(self: &Self) -> &[(String, String)]` — The path's parameters, decoded, then the route's defaults, in order
+- `fn` **route**`(self: &Self) -> &Route` — The route that answers
+- `fn` **to_action**`(self: &Self) -> String` — `controller#action`, as `cargo loco routes` prints it
 
 ### `RedirectTarget`
 
@@ -1581,6 +1590,23 @@ since they restate the trait's own API.
 - `fn` **resources**`(self: &mut Self, resources: impl Trait) -> &mut Self` — Draws `resources` (see [`resources!`](crate::resources)): the
 - `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
 - `fn` **scope**`(self: &mut Self, path: &str, draw: F) -> &mut Self where F: FnOnce` — Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`
+
+### `RouteTable`
+
+- `fn` **find**`(self: &Self, name: &str) -> Option<&Route>` — The route named `name`
+- `fn` **from_routes**`(routes: &RouteSet) -> Self` — The table of `routes`
+- `fn` **is_empty**`(self: &Self) -> bool` — Whether no route is drawn
+- `fn` **len**`(self: &Self) -> usize` — The number of routes
+- `fn` **new**`(routes: Vec<Route>) -> Self` — The table of `routes`, in drawing order
+- `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — The path of the route `handler` answers, its `{params}` filled:
+- `fn` **path_for**`(self: &Self, record: &M) -> Result<String>` — Where `record` lives: the route linked to its type with
+- `fn` **path_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — The path of the route named `name` (`post`, `new_post_comment`)
+- `fn` **recognize**`(self: &Self, method: &Method, path: &str) -> Option<Recognized>` — The route that answers `method` at `path`, with the values the path
+- `fn` **resolve**`(self: Self, _handler: H) -> Self where H: Handler<T, AppContext>` — Links records of type `M` to `handler`, so
+- `fn` **routes**`(self: &Self) -> &[Route]` — Every route, in drawing order
+- `fn` **url**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — [`path`](Self::path) with the configured host in front
+- `fn` **url_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — [`path_named`](Self::path_named) with the configured host in front
+- `fn` **with_host**`(self: Self, host: impl Trait) -> Self` — The same table with `host` (`http://localhost:5150`) in front of the
 
 ### `Segment`
 
@@ -1921,7 +1947,6 @@ since they restate the trait's own API.
 - `trait` **Job** — A unit of work run outside the request, as Rails' `ApplicationJob`
 - `trait` **JobArgs** — A value a job can take as its argument
 - `struct` **Jobs** — The app's jobs, as `Hooks::jobs` lists them. A job that is not listed
-- `struct` **Json** — A plain argument, queued as its JSON: a count, a string, a struct of ids
 
 ### `Job`
 
@@ -2520,6 +2545,29 @@ since they restate the trait's own API.
 - `fn` **cli_arg**`(self: &Self, key: &str) -> Result<&str>` — Retrieves the value associated with the given key from the `cli` list
 - `fn` **from_args**`(args: Vec<String>) -> Self` — Create [`Vars`] from the raw tokens given after the task name
 - `fn` **from_cli_args**`(args: Vec<(String, String)>) -> Self` — Create [`Vars`] instance from cli arguments
+## `testing::app`
+
+- `struct` **BootTest** — [`boot_test`]'s options; `.await` it to boot
+- `struct` **TestApp**` { ctx: AppContext, request: TestServer, app_context: AppContext, router: Option<Router> }` — A booted app for one test: its context and an in-process HTTP client
+- `fn` **boot_test**`() -> BootTest<H>` — Boots the app `H` for a test. Await it for a [`TestApp`] whose database
+
+### `BootTest`
+
+- `fn` **isolated**`(self: Self) -> Self` — Run without the wrapping transaction (Rails
+
+### `BootTest<H>`
+
+- `fn` **config**`(self: Self, config: Config) -> Self` — Boot with this configuration instead of `config/test.yaml`
+- `fn` **fixture_path**`(self: Self, dir: impl Trait) -> Self` — Read the fixtures from `dir` instead of `tests/fixtures` (Rails
+- `fn` **isolated**`(self: Self) -> Self` — Run without the wrapping transaction (Rails
+- `fn` **request_config**`(self: Self, config: RequestConfig) -> Self` — Settings of the test server behind [`TestApp::request`]
+
+### `TestApp`
+
+- `field` **ctx** — The app's context. `ctx.db` runs every statement in this test's
+- `fn` **fixture**`(self: &Self, label: &str) -> Result<M> where M: Keyed<Key = Id<M>>` — The `M` fixture labelled `label`, as this test sees it (Rails'
+- `field` **request** — Requests to the app's routes, served in process
+- `fn` **scope**`(self: &Self, fut: F) -> F::Output` — Run `fut` with this test's database as the one statements use when
 ## `testing::db`
 
 - `struct` **Any**
@@ -2562,7 +2610,6 @@ since they restate the trait's own API.
 - `struct` **RequestConfigBuilder** — Builder pattern for constructing [`RequestConfig`] instances
 - `const` **TEST_BINDING_SERVER** — The hostname to which the test server binds
 - `const` **TEST_PORT_SERVER** — The port on which the test server will run
-- `fn` **boot_test**`() -> Result<BootResult>` — Bootstraps test application with test environment hard coded
 - `fn` **boot_test_unique_port**`(port: Option<i32>) -> Result<BootResult>` — Bootstraps test application with test environment hard coded,
 - `fn` **boot_test_with_create_db**`() -> Result<BootResultWrapper>` — Bootstraps the test application with a test environment and creates a new database
 - `fn` **boot_test_with_create_db_from**`(config: Config) -> Result<BootResultWrapper>` — [`boot_test_with_create_db`] with a config the test built itself

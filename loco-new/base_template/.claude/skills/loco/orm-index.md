@@ -2579,6 +2579,7 @@ since they restate the trait's own API.
 - `trait` **CompositeFixtureKey** — A composite key of integer columns, built from the per-column values of a fixture row
 - `trait` **Fixture** — Rails' fixture accessor `authors(:david)`: `Author::fixture(&fx, "david").on(&db)` is…
 - `struct` **FixtureCache** — Rails' `create_fixtures` cache: a fixture set already loaded into this database, and unchanged…
+- `struct` **FixtureFolder** — Every fixture file of a folder; see the [module docs](self)
 - `type` **FixtureRow** — One row of [`Fixtures::table_rows`]: `(column, value)` in Rails' key order
 - `struct` **FixtureSets** — Fixture sets per named database (Rails' fixtures for a multi-database app: each connection pool…
 - `struct` **Fixtures** — A set of fixture tables, built up by [`table`](Self::table) and written by [`load`](Self::load)
@@ -2603,6 +2604,14 @@ since they restate the trait's own API.
 - `fn` **load**`(self: &Self, fixtures: &Fixtures) -> Run<impl Trait, PrimaryOnly>` — Load `fixtures` unless this cache has already loaded this exact set
 - `fn` **loaded**`(self: &Self, fixtures: &Fixtures) -> bool` — Whether `fixtures` would be skipped
 - `fn` **new**`() -> Self` — An empty cache
+
+### `FixtureFolder`
+
+- `fn` **get**`(self: &Self, label: &str) -> Run<impl Trait, AnyExec>` — The `M` row labelled `label` (Rails' `posts(:hello)`): found by the `id` the row gives, else by…
+- `fn` **labels**`(self: &Self, table: &str) -> Vec<&str>` — The labels of `table`, in file order
+- `fn` **load**`(self: &Self) -> Run<impl Trait, PrimaryOnly>` — Empty every table of the folder, then write its rows, and return how many were written
+- `fn` **read**`(dir: impl Trait) -> Result<Self>` — Read every `*.yml` under `dir`
+- `fn` **table_names**`(self: &Self) -> Vec<&str>` — The tables, by name, in file order
 
 ### `FixtureSets`
 
