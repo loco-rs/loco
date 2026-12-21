@@ -276,7 +276,7 @@ fn run_fixes<R: BufRead, W: Write>(
     prompt: &mut Prompt<R, W>,
 ) -> Result<Reply, CliError> {
     let found = app_update::fix::detect(root).map_err(failed)?;
-    if mode == Mode::CannotAsk && !found.is_empty() {
+    if mode == Mode::CannotAsk && found.iter().any(|f| f.blocked.is_none()) {
         return Err(
             CliError::needs_confirmation(format!("{} code changes to apply", found.len()))
                 .hint("rerun with --fix --pretend to see them, or --fix --yes to apply them"),
@@ -286,30 +286,36 @@ fn run_fixes<R: BufRead, W: Write>(
     let mut fixes = Vec::new();
     let mut text = Vec::new();
     for change in &found {
+        // An app may keep `workers` beside `jobs`: that is reported, not a
+        // failure, however the command was asked.
+        if let Some(why) = &change.blocked {
+            text.push(format!("     blocked  {}: {why}", change.id));
+            fixes.push(json!({
+                "id": change.id,
+                "description": change.description,
+                "status": "blocked",
+                "blocked": why,
+            }));
+            continue;
+        }
         let status = match mode {
-            Mode::Pretend if change.blocked.is_some() => "blocked",
             Mode::Pretend => "would_apply",
             Mode::Yes => {
                 app_update::fix::apply(root, change).map_err(failed)?;
                 "applied"
             }
             Mode::Ask | Mode::CannotAsk => {
-                if let Some(why) = &change.blocked {
-                    text.push(format!("{}: {why}", change.id));
-                    "blocked"
-                } else {
-                    let question = format!("{}?", change.description);
-                    match prompt
-                        .ask(&question, || fix_diff(change), false)
-                        .map_err(failed)?
-                    {
-                        Answer::Yes => {
-                            app_update::fix::apply(root, change).map_err(failed)?;
-                            "applied"
-                        }
-                        Answer::Quit => break,
-                        Answer::No | Answer::Merge => "skipped",
+                let question = format!("{}?", change.description);
+                match prompt
+                    .ask(&question, || fix_diff(change), false)
+                    .map_err(failed)?
+                {
+                    Answer::Yes => {
+                        app_update::fix::apply(root, change).map_err(failed)?;
+                        "applied"
                     }
+                    Answer::Quit => break,
+                    Answer::No | Answer::Merge => "skipped",
                 }
             }
         };
@@ -328,9 +334,6 @@ fn run_fixes<R: BufRead, W: Write>(
             "status": status,
             "files": paths,
         });
-        if let Some(why) = &change.blocked {
-            entry["blocked"] = json!(why);
-        }
         if mode == Mode::Pretend {
             text.push(fix_diff(change).trim_end().to_string());
             entry["diff"] = json!(fix_diff(change));
@@ -443,6 +446,21 @@ mod tests {
             fs::read_to_string(tree.root.join("a")).unwrap(),
             "<<<<<<< yours\nold\n=======\nnew\n>>>>>>> loco\n"
         );
+    }
+
+    #[test]
+    fn a_fix_the_app_cannot_take_is_reported_not_failed() {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("src/workers/a.rs", "")
+            .add("src/jobs/b.rs", "")
+            .create()
+            .unwrap();
+        for mode in [Mode::Yes, Mode::Pretend, Mode::CannotAsk] {
+            let report = run_fixes(&tree.root, mode, &mut prompt("")).unwrap();
+            assert_eq!(statuses(&report, "fixes"), ["blocked"]);
+        }
+        assert!(tree.root.join("src/workers/a.rs").exists());
     }
 
     #[test]
