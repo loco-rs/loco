@@ -15,7 +15,7 @@ A mailer delivers over SMTP in the background, using the same [background worker
 cargo loco generate mailer notifications
 ```
 
-This creates `src/mailers/notifications.rs`, adds `pub mod notifications;` to `src/mailers/mod.rs`, and scaffolds a `welcome/` template directory plus a `shared/` one holding the partials every mailer can extend. (An app with a database already has an `auth` mailer for the sign-up emails; it is laid out the same way.)
+This creates `src/mailers/notifications.rs`, adds `pub mod notifications;` to `src/mailers/mod.rs`, and scaffolds a `welcome/` template directory plus a `shared/` one holding the partials every mailer can extend. (An app with a database already has `PasswordsMailer`, which mails the password reset link from templates in `assets/views/passwords_mailer/`.)
 
 ```
 src/
@@ -73,14 +73,14 @@ A template directory must contain exactly three files — `subject.t`, `html.t`,
 ## 2. Call it from a controller
 
 ```rust
-use crate::mailers::auth::AuthMailer;
+use crate::mailers::notifications::NotificationsMailer;
 
 async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
     // .. register the user ..
-    AuthMailer::send_welcome(&ctx, &user.email, "Welcome!").await?;
+    NotificationsMailer::send_welcome(&ctx, &user.email, "Welcome!").await?;
     format::json(())
 }
 ```
@@ -130,7 +130,7 @@ If `tls` is omitted, the legacy `secure` field still works: `secure: true` → `
 Override `opts()` on your mailer:
 
 ```rust
-impl Mailer for AuthMailer {
+impl Mailer for NotificationsMailer {
     fn opts() -> MailerOpts {
         MailerOpts {
             from: "Acme <noreply@acme.example>".to_string(),

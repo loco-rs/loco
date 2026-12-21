@@ -177,8 +177,9 @@ when it moves anything.
 |---|---|---|---|
 | `model` | `with-db` | `name`, `--without-tz`, `field:type ...` | Fields support `references` (e.g. `director:references`) |
 | `migration` | `with-db` | `name`, `--without-tz`, `field:type ...` | Add/remove columns, join tables, empty migrations, references |
-| `scaffold` | `with-db` | `name`, `--without-tz`, `--no-auth`, `field:type ...` | Adaptive — no kind flag: JSON API by default, plus typed React hooks/pages when the app has a `frontend/`. Handlers require a JWT unless `--no-auth`. `--api`/`--html`/`--htmx` are accepted for compat (see below) |
-| `controller` | — | `name`, `--auth`, `actions...` | JSON API controller — no kind flag. Public unless `--auth`. `--api`/`--html`/`--htmx` accepted for compat (see below) |
+| `scaffold` | `with-db` | `name`, `--without-tz`, `--no-auth`, `field:type ...` | Adaptive — no kind flag: JSON API by default, plus typed React hooks/pages when the app has a `frontend/`. Handlers require a signed-in user (with `generate authentication`) or a JWT unless `--no-auth`. `--api`/`--html`/`--htmx` are accepted for compat (see below) |
+| `authentication` | `with-db` | none | Sign-in by email and password with a password reset; see [Generators](/docs/reference/generators#authentication) |
+| `controller` | — | `name`, `--auth`, `actions...` | JSON API controller — no kind flag. Without `generate authentication`, public unless `--auth`. `--api`/`--html`/`--htmx` accepted for compat (see below) |
 | `task` | — | `name` | |
 | `scheduler` | — | none | Scaffolds a scheduler config template |
 | `worker` | — | `name` | |

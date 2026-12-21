@@ -5,7 +5,7 @@ sidebar:
   order: 15
 ---
 
-**Goal:** turn on one of Loco's 16 built-in middlewares, or write your own when none of them fit, and confirm it's actually running.
+**Goal:** turn on one of Loco's built-in middlewares, or write your own when none of them fit, and confirm it's actually running.
 
 This assumes a working app. For the full config-key/knob table for every built-in middleware, see the [Middleware catalog reference](/docs/reference/middleware).
 
@@ -51,6 +51,18 @@ powered_by             {"ident":"loco.rs"}
 `cargo loco middleware` (without `--config`) prints just the enabled/disabled state.
 
 ## 3. Common examples
+
+Two are set on `server` itself, not under `middlewares`: the allowed hosts (on in production for the host in `server.host`) and the Content Security Policy:
+
+```yaml
+server:
+  hosts: [example.com, .example.org]
+  csp:
+    default_src: [self, https]
+    script_src: [self, https]
+```
+
+See [`host_authorization` and `content_security_policy`](/docs/reference/middleware#host_authorization).
 
 Set a request body size limit:
 

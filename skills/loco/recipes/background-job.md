@@ -26,7 +26,7 @@ cargo loco generate worker onboarding
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::users::User;
+use crate::models::user::User;
 
 pub struct OnboardingWorker {
     pub ctx: AppContext,

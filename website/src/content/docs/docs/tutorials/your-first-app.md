@@ -65,7 +65,7 @@ $ curl localhost:5150/_ping
 `/_ping` is one of three built-in monitoring endpoints (`/_ping`, `/_health`, `/_readiness`) mounted unconditionally by `AppRoutes::with_default_routes()` in `src/app.rs`.
 
 <div class="infobox">
-Because you picked a database (<code>--db sqlite</code>), this app was also generated with a complete, ready-to-use authentication suite mounted at <code>/api/auth/*</code> (register, login, current user, and more) — any Loco app with a database gets one, it isn't specific to a particular starter "template". This lesson doesn't use it; if you want to explore it, see <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
+Because you picked a database (<code>--db sqlite</code>), this app was also generated with ready-made sign-in (<code>/api/session</code>) and password reset (<code>/api/passwords</code>) — any Loco app with a database gets them, it isn't specific to a particular starter "template". This lesson doesn't use it; if you want to explore it, see <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
 </div>
 
 Stop the server with `Ctrl+C` before continuing — you'll restart it after generating code.
@@ -89,7 +89,7 @@ The scaffold is **adaptive** — no kind flag to pick. In a headless app (like t
 ```
 
 <div class="infobox">
-<strong>Why <code>--no-auth</code>?</strong> Scaffolded routes are authenticated by default: every handler takes an <code>auth::JWT</code> extractor, so an anonymous <code>curl</code> gets <code>401 Unauthorized</code>. That's the right default for a real resource, but it would turn this lesson into an auth tutorial. <code>--no-auth</code> generates the same controller with public routes. To see the authenticated flavor — register, log in, send the bearer token — follow <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
+<strong>Why <code>--no-auth</code>?</strong> Scaffolded routes are authenticated by default: <code>src/app.rs</code> has <code>require_authentication()</code>, so an anonymous <code>curl</code> gets <code>401 Unauthorized</code>. That's the right default for a real resource, but it would turn this lesson into an auth tutorial. <code>--no-auth</code> generates the same controller and mounts it in <code>allow_unauthenticated</code>. To see the authenticated flavor — create a user, sign in, send the token — follow <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
 </div>
 
 The generator writes files; it doesn't touch the database. Apply the new migration, as the first line of output says:
@@ -101,7 +101,7 @@ cargo loco db migrate
 It prints one line per migration, with the migration's version, name and how long it took (yours will carry a different version for `posts`, and different timings):
 
 ```
-== 20220101000001 users: migrated (0.0009s)
+== 20260101000000 create_users_and_sessions: migrated (0.0009s)
 == 20261219074813 posts: migrated (0.0007s)
 ```
 
@@ -162,5 +162,5 @@ In a few minutes, without writing a line of Rust yourself, you:
 
 - [The Tour](/docs/tutorials/the-tour) — a faster walkthrough that also covers models with relations, hand-editing a controller, background workers, and tasks.
 - [Add a model](/docs/how-to/add-model) — the how-to version of what you just did, with the field-type mini-language spelled out.
-- [Build a small authenticated app](/docs/tutorials/saas-with-auth) — start from the SaaS starter path instead, with registration, login, and JWT-protected routes baked in.
+- [Build a small authenticated app](/docs/tutorials/saas-with-auth) — sign in to an app like this one and protect a resource.
 - [CLI reference](/docs/reference/cli) and [Generators & field types](/docs/reference/generators) — the exhaustive dictionaries behind everything you just ran.

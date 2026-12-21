@@ -257,6 +257,6 @@ let feed: Feed = ctx
   key. A read-through cache with no invalidation serves stale data for a TTL,
   which is a bug you will find in production and not in tests.
 - **Never cache a whole model that carries secrets.** `User` holds the
-  password hash and API key; cache the id or a view struct instead.
+  password digest; cache the id or a view struct instead.
 - **A cache is not a database.** Anything you cannot recompute from the database
   does not belong in it — every entry can vanish at any time.

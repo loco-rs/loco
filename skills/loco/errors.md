@@ -128,8 +128,8 @@ never the reverse. So the moment a model method calls a *framework* helper that
 returns `loco_rs::Result` — `hash::hash_password` is the usual case — `?` stops
 working. The starter maps it:
 
-```rust no-syntax-check="one line from src/models/users.rs"
-let hash = hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
+```rust no-syntax-check="one line from a model method"
+let hash = hash::hash_password(&params.api_secret).map_err(|e| ModelError::Any(e.into()))?;
 ```
 
 **Do not over-apply that.** A method that only calls the ORM — `find`,

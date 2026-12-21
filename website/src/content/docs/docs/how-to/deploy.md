@@ -100,7 +100,9 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | --- | --- | --- |
 | `DATABASE_URL` | Database connection | yes, with a database |
 | `JWT_SECRET` | Signing and verifying tokens | yes, with auth |
-| `HOST` | The public URL that links in outgoing mail point to | yes |
+| `SESSION_SECRET` | Signing cookies and password reset tokens | yes, with auth |
+| `LOCO_MASTER_KEY` | The key of `#[encrypts]` columns | only if the app has them |
+| `HOST` | The public URL that links in outgoing mail point to, and the host requests are accepted for | yes |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP server and credentials | yes, with a mailer |
 | `REDIS_URL` / `QUEUE_URL` | Queue backend | yes, with a queue |
 | `PORT`, `BINDING`, `LOG_LEVEL`, `DB_MAX_CONNECTIONS`, `DB_AUTO_MIGRATE` | Overrides | no, sensible defaults |
@@ -110,8 +112,11 @@ A missing required variable stops the app at startup with the variable's name, r
 ```sh
 export DATABASE_URL='postgres://user:password@db-host:5432/myapp_production'
 export JWT_SECRET="$(openssl rand -hex 32)"
+export SESSION_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 export HOST='https://myapp.example.com'
 ```
+
+In production a request for a host other than the one in `HOST` gets `403`. If the app answers to more names (an apex and `www`, an internal name), list them all in `server.hosts`; see [`host_authorization`](/docs/reference/middleware#host_authorization). The health checks answer whatever the host is.
 
 If you run more than one instance, or migrate as a separate release step, set `DB_AUTO_MIGRATE=false` so instances don't race to migrate the same database.
 

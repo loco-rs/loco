@@ -7,7 +7,7 @@ sidebar:
 
 Goal: control where the `JWT` and `JWTWithUser<T>` extractors look for the token in an incoming request — the `Authorization` header (default), a query string parameter, a cookie, or a fallback list of several.
 
-This setting is `auth.jwt.location` in your config file. It applies only to the JWT extractors (`auth::JWT`, `auth::JWTWithUser<T>`); it has **no effect** on `auth::ApiToken<T>`, which always reads a `Bearer` header regardless of this config — see [Protect a route with an API key](/docs/how-to/api-key-auth#3-send-the-key-as-a-bearer-token).
+This setting is `auth.jwt.location` in your config file. It applies to the `jwt` entry of `auth.strategies` (`CurrentUser`) and to the JWT extractors (`auth::JWT`, `auth::JWTWithUser<T>`); it has **no effect** on `auth::ApiToken<T>`, which always reads a `Bearer` header regardless of this config — see [Protect a route with an API key](/docs/how-to/api-key-auth#3-send-the-key-as-a-bearer-token).
 
 If you haven't set up JWT auth yet, start with [Protect a route with JWT](/docs/how-to/jwt-auth); this page only covers the `location` key.
 

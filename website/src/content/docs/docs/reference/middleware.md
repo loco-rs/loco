@@ -5,12 +5,13 @@ sidebar:
   order: 5
 ---
 
-Loco ships 16 built-in middlewares, all implementing the `MiddlewareLayer`
-trait (`src/controller/middleware/mod.rs:46-72`). Each is configured under
+Loco's built-in middlewares all implement the `MiddlewareLayer`
+trait (`src/controller/middleware/mod.rs:46-72`). Most are configured under
 `server.middlewares.<key>` in your environment YAML (`src/config/server.rs:44`)
 and is optional (`Option<T>`) — omit the key entirely to get the framework's
 own default; supply the key (even as `{}`) to take over its `serde` defaults
-instead (see the callout below).
+instead (see the callout below). `host_authorization` and `content_security_policy`
+are set on `server` (`server.hosts`, `server.csp`).
 
 ## The `MiddlewareLayer` trait
 
@@ -309,6 +310,44 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 | absent / `None` | `X-Powered-By: loco.rs` (default) |
 | `""` (empty string) | middleware disabled — no header |
 | any other string | `X-Powered-By: <string>` |
+
+## Middlewares not listed above
+
+### `host_authorization`
+
+- **Config key:** `server.hosts` (not under `middlewares`)
+- **Default:** on in production, for the host in `server.host`; off elsewhere.
+- **Purpose:** Rails' `config.hosts`. A request for a host that is not allowed gets `403`; `X-Forwarded-Host`, when sent, is checked too. `/_ping`, `/_health` and `/_readiness` always answer. Outside production the answer names the refused host.
+- **Values:** `example.com`, `example.com:8443`, `.example.com` (and subdomains), an address or a range (`10.0.0.0/8`), `*`. `[]` turns it off. In production, when `server.host` names no public host (`localhost`, say) and there is no list, every host is accepted and a warning is logged.
+
+### `content_security_policy`
+
+- **Config key:** `server.csp` (not under `middlewares`)
+- **Default:** off.
+- **Purpose:** sends `Content-Security-Policy` with a fresh nonce per request. It runs inside `secure_headers`, whose preset policy yields to it; a response that sets the header itself keeps its own.
+- **Knobs:** `default_src`, `script_src`, `style_src`, `img_src`, `font_src`, `connect_src`, `media_src`, `object_src`, `frame_src`, `child_src`, `worker_src`, `manifest_src`, `base_uri`, `form_action`, `frame_ancestors` (lists of sources; `self`, `none`, `https`, `data` and the other keywords are written without quotes or colons), `upgrade_insecure_requests`, `report_uri`, `report_only`, and `nonce_directives` (default `[script_src]`; only directives the policy sets get the nonce).
+- **Nonce:** templates use `<script nonce="{{ csp_nonce() }}">` or `{{ csp_meta_tag() }}`. Handlers take `loco_rs::controller::middleware::content_security_policy::CspNonce`, which is a `500` when no policy is configured.
+
+```yaml
+server:
+  csp:
+    default_src: [self, https]
+    script_src: [self, https]
+    object_src: [none]
+```
+
+### `method_override`
+
+- **Config key:** `method_override` · `{ enable }`
+- **Default:** **enabled**.
+- **Purpose:** Rails' `Rack::MethodOverride`. A `POST` of a URL-encoded form (up to 1 MB) whose `_method` field is `patch`, `put` or `delete` is routed as that method, since an HTML form can only `POST`.
+
+```html
+<form action="/session" method="post">
+  <input type="hidden" name="_method" value="delete">
+  <button>Sign out</button>
+</form>
+```
 
 ## Editing the stack: `MiddlewareStackExt`
 

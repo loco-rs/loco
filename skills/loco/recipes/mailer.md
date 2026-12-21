@@ -4,10 +4,10 @@ Never hand-build an SMTP client, and never add `lettre` — Loco ships the maile
 and wires the transport into `AppContext`.
 
 ```sh
-cargo loco generate mailer auth
+cargo loco generate mailer account
 ```
 
-That creates `src/mailers/auth.rs` plus a template directory per message.
+That creates `src/mailers/account.rs` plus a template directory per message.
 
 ## The mailer
 
@@ -17,14 +17,14 @@ That creates `src/mailers/auth.rs` plus a template directory per message.
 use loco_rs::prelude::*;
 use serde_json::json;
 
-use crate::models::users::User;
+use crate::models::user::User;
 
-static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
+static welcome: Dir<'_> = include_dir!("src/mailers/account/welcome");
 
-pub struct AuthMailer {}
-impl Mailer for AuthMailer {}
+pub struct AccountMailer {}
+impl Mailer for AccountMailer {}
 
-impl AuthMailer {
+impl AccountMailer {
     /// # Errors
     /// When email sending fails.
     pub async fn send_welcome(ctx: &AppContext, user: &User) -> Result<()> {
@@ -34,14 +34,12 @@ impl AuthMailer {
             mailer::Args {
                 to: user.email.clone(),
                 locals: json!({
-                    "name": user.name,
+                    "email": user.email,
                     // Built from the route, not typed out: see "Building URLs"
                     // in `endpoint.md`. A mailer renders outside a request, so
-                    // the URL is made here and passed in.
-                    "verifyUrl": ctx.url_for(
-                        crate::controllers::auth::verify,
-                        user.email_verification_token.as_deref().unwrap_or_default(),
-                    )?,
+                    // the URL is made here and passed in. (`sessions::new` is
+                    // the sign-in form of a server-rendered app.)
+                    "signInUrl": ctx.url_for(crate::controllers::sessions::new, ())?,
                 }),
                 ..Default::default()
             },
@@ -54,7 +52,7 @@ impl AuthMailer {
 
 Points that are easy to get wrong:
 
-- `impl Mailer for AuthMailer {}` — the trait is empty; it exists to give you
+- `impl Mailer for AccountMailer {}` — the trait is empty; it exists to give you
   `Self::mail_template`.
 - Templates are embedded at compile time via `include_dir!`, so the path in
   `include_dir!` is relative to the crate root and the directory must exist at
@@ -71,7 +69,7 @@ Points that are easy to get wrong:
 ## Templates
 
 ```
-src/mailers/auth/welcome/
+src/mailers/account/welcome/
   subject.t
   html.t
   text.t
@@ -80,9 +78,9 @@ src/mailers/auth/welcome/
 Each is a Tera template rendered with `locals`:
 
 ```
-Welcome {{ name }}!
+Welcome {{ email }}!
 
-Verify your address: {{ verifyUrl }}
+Sign in: {{ signInUrl }}
 ```
 
 ## Calling it
@@ -90,13 +88,23 @@ Verify your address: {{ verifyUrl }}
 From a controller — one line, after the model work:
 
 ```rust
-let user = User::create_with_password(&params, &ctx.db).await?;
-AuthMailer::send_welcome(&ctx, &user).await?;
+let user = User::register(&params.email, &params.password).await?;
+AccountMailer::send_welcome(&ctx, &user).await?;
 ```
 
 For anything slow or non-critical to the response, enqueue instead — send the
 mail from inside a `BackgroundWorker` so a flaky SMTP server cannot fail the
 user's request. See `background-job.md`.
+
+## `Mail` with templates on disk
+
+The generated `PasswordsMailer` shows the other shape: a `Mail` built from
+`assets/views/passwords_mailer/reset.{html,text}.tera` and sent in the
+background:
+
+```rust no-syntax-check="fragment of a handler"
+PasswordsMailer::reset(&ctx, &user)?.deliver_later(&ctx).await?;
+```
 
 ## Configuration
 
