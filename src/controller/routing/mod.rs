@@ -175,6 +175,45 @@ mod tests {
         assert!(names[2].ends_with("Outer"));
     }
 
+    #[cfg(feature = "auth")]
+    #[test]
+    fn the_mark_of_an_open_route_stays_outside_every_scope() {
+        use crate::auth::RequireAuthentication;
+
+        let mut routes = RouteSet::new();
+        routes.layer(timeout());
+        routes.scope("/", |s| {
+            s.layer(RequireAuthentication);
+            s.get("/mine", posts::index);
+            s.allow_unauthenticated(|open| {
+                open.scope("/nested", |n| {
+                    n.layer(timeout());
+                    n.post("/session", posts::show)
+                        .rate_limit(10, std::time::Duration::from_secs(180));
+                });
+            });
+        });
+        let routes = routes.into_routes();
+        let names = |at: usize| -> Vec<&str> {
+            let layers = routes[at].layers().iter();
+            layers
+                .map(|l| l.name().split('<').next().unwrap())
+                .map(|name| name.rsplit("::").next().unwrap())
+                .collect()
+        };
+        assert_eq!(names(0), ["TimeoutLayer", "RequireAuthentication"]);
+        assert_eq!(
+            names(1),
+            [
+                "Extension",
+                "TimeoutLayer",
+                "RequireAuthentication",
+                "TimeoutLayer",
+                "RateLimit"
+            ]
+        );
+    }
+
     #[test]
     fn route_options() {
         let mut routes = RouteSet::new();
