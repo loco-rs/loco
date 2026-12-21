@@ -577,14 +577,8 @@ where
     let keys = remove(attachments, None, &savepoint).await?;
     if !keys.is_empty() {
         let service = current().map_err(|e| orm::Error::Configuration(e.to_string()))?;
-        // A test's pinned transaction is never committed, so there is nothing
-        // to wait for.
-        // A test's pinned transaction is not joinable and is never committed,
-        // so there is nothing to wait for.
-        let in_test = orm::Current::get()?
-            .__tx_ref()
-            .is_some_and(|tx| !tx.is_joinable());
-        if in_test {
+        // A test's transaction would never run the callback.
+        if service.in_test {
             service.delete_later(keys);
         } else {
             savepoint.after_commit(move || service.delete_later(keys));

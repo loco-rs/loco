@@ -44,6 +44,9 @@ const UPLOAD: &str = "attachments/upload";
 
 pub(crate) struct Service {
     pub(crate) storage: Arc<Storage>,
+    /// The app runs inside a test's transaction, which is never committed
+    /// and runs no commit callbacks.
+    pub(crate) in_test: bool,
     verifier: Option<MessageVerifier>,
 }
 
@@ -52,11 +55,17 @@ impl Service {
         // Its own key: a token signed here is not a signed id of the ORM's.
         let verifier = crate::db::signing_secret(config, environment)
             .and_then(|secret| MessageVerifier::new(format!("{secret}/attachments")).ok());
-        Self { storage, verifier }
+        Self {
+            storage,
+            verifier,
+            in_test: false,
+        }
     }
 
     pub(crate) fn of(ctx: &AppContext) -> Self {
-        Self::new(ctx.storage.clone(), &ctx.config, &ctx.environment)
+        let mut service = Self::new(ctx.storage.clone(), &ctx.config, &ctx.environment);
+        service.in_test = ctx.db.is_pinned();
+        service
     }
 
     pub(crate) fn into_arc(self) -> Arc<Self> {

@@ -96,7 +96,21 @@ pub(crate) fn rename_workers(source: &str, app: &str, root: bool) -> String {
     for start in starts {
         let mut depth = 1;
         let mut at_item = true;
+        // Where a comment being skipped ends.
+        let mut skip_to = 0;
         for (offset, c) in out[start..].char_indices() {
+            if offset < skip_to {
+                continue;
+            }
+            let comment = &out[start + offset..];
+            if comment.starts_with("//") {
+                skip_to = offset + comment.find('\n').unwrap_or(comment.len());
+                continue;
+            }
+            if let Some(body) = comment.strip_prefix("/*") {
+                skip_to = offset + body.find("*/").map_or(comment.len(), |end| end + 4);
+                continue;
+            }
             if at_item && !c.is_whitespace() {
                 let rest = &out[start + offset..];
                 if let Some(after) = rest.strip_prefix("workers")
@@ -122,6 +136,9 @@ pub(crate) fn rename_workers(source: &str, app: &str, root: bool) -> String {
             }
         }
     }
+    // An unclosed group (in a comment, say) scans past the next one.
+    items.sort_unstable();
+    items.dedup();
     for at in items.into_iter().rev() {
         out.replace_range(at..at + "workers".len(), "jobs");
     }
@@ -268,6 +285,18 @@ mod tests {
         assert_eq!(
             rename_workers(source, "demo", false),
             "use crate::{controllers::workers, models, jobs::downloader::Worker};\nuse demo::jobs::a::Worker;\nfn f(c: &Config) { c.workers.mode; crate::jobs::x(); models::workers::y(); }\npub mod workers;\n"
+        );
+        assert_eq!(
+            rename_workers(
+                "use crate::{models, // note\n /* b */ workers::a::W};\n",
+                "demo",
+                false
+            ),
+            "use crate::{models, // note\n /* b */ jobs::a::W};\n"
+        );
+        assert_eq!(
+            rename_workers("// use crate::{\nuse crate::{workers::a};\n", "demo", false),
+            "// use crate::{\nuse crate::{jobs::a};\n"
         );
         assert_eq!(
             rename_workers("pub mod workers;\n", "demo", true),

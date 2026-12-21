@@ -285,9 +285,11 @@ async fn transactions_and_soft_delete(ctx: AppContext) {
 /// Inside a test's rolled-back transaction, files still go when Rails would
 /// remove them.
 async fn pinned_test_database(ctx: AppContext) {
-    let pinned = ctx.db.pinned().await.unwrap();
+    // As the test harness boots an app.
+    let mut pinned = ctx.clone();
+    pinned.db = ctx.db.pinned().await.unwrap();
     pinned
-        .scope_with(|| async {
+        .db_scope(|| async {
             let owner = user("a").await;
             let first = owner
                 .avatar()
