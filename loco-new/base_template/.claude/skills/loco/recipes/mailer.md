@@ -131,7 +131,7 @@ Then assert on delivered mail in a request test rather than standing up a real
 SMTP server:
 
 ```rust
-let deliveries = ctx.mailer.unwrap().deliveries();
+let deliveries = ctx.mailer.deliveries();
 assert_eq!(deliveries.count, 1);
 assert!(deliveries.messages[0].contains("expected text"));
 ```

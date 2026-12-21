@@ -70,7 +70,7 @@ async fn deactivating_emails_the_user() {
     request::<App, _, _>(|request, ctx| async move {
         // ... do the thing that should send mail ...
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1);
         assert!(deliveries.messages[0].contains("your account is closed"));
     })
