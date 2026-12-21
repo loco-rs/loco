@@ -271,7 +271,7 @@ pub struct AppContext {
     pub config: Config,
     /// An optional email sender component that can be used to send email.
     #[cfg(feature = "mailer")]
-    pub mailer: Option<EmailSender>,
+    pub mailer: EmailSender,
     // An optional storage instance for the application
     pub storage: Arc<Storage>,
     // Cache instance for the application
@@ -381,7 +381,7 @@ impl AppContext {
             config: self.config,
             queue_provider: self.queue_provider,
             #[cfg(feature = "mailer")]
-            mailer: self.mailer,
+            mailer: Some(self.mailer),
             storage: Some(self.storage),
             cache: Some(self.cache),
             shared_store: Some(self.shared_store),
@@ -570,7 +570,7 @@ impl AppContextBuilder {
             queue_provider: self.queue_provider,
             config: self.config,
             #[cfg(feature = "mailer")]
-            mailer: self.mailer,
+            mailer: self.mailer.unwrap_or_else(EmailSender::unconfigured),
             storage: self
                 .storage
                 .unwrap_or_else(|| Storage::single(storage::drivers::null::new()).into()),
@@ -1118,7 +1118,7 @@ mod tests {
         let mut ctx = get_app_context().await;
         #[cfg(feature = "mailer")]
         {
-            ctx.mailer = Some(crate::mailer::EmailSender::stub());
+            ctx.mailer = crate::mailer::EmailSender::stub();
         }
         ctx.shared_store.insert(TestService {
             name: "attached-at-boot".to_string(),
@@ -1147,7 +1147,7 @@ mod tests {
             "shared store was dropped"
         );
         #[cfg(feature = "mailer")]
-        assert!(after.mailer.is_some(), "mailer was dropped");
+        assert!(after.mailer.is_configured(), "mailer was dropped");
         assert_eq!(after.environment, before.environment);
         assert!(
             after

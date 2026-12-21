@@ -400,11 +400,11 @@ pub async fn create_context<H: Hooks>(
     db::install_message_verifiers(&config, environment)?;
 
     #[cfg(feature = "mailer")]
-    let mailer = if let Some(cfg) = config.mailer.as_ref() {
-        create_mailer(cfg)?
-    } else {
-        None
-    };
+    let mailer = match config.mailer.as_ref() {
+        Some(cfg) => create_mailer(cfg)?,
+        None => None,
+    }
+    .unwrap_or_else(EmailSender::unconfigured);
     #[cfg(not(feature = "mailer"))]
     if config
         .mailer

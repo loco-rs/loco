@@ -20,6 +20,8 @@ pub enum EmailTransport {
     Smtp(lettre::AsyncSmtpTransport<lettre::Tokio1Executor>),
     /// Test/stub transport for testing purposes.
     Test(lettre::transport::stub::StubTransport),
+    /// No transport is configured: sending fails.
+    Unconfigured,
 }
 
 /// A structure representing the email sender, encapsulating the chosen
@@ -88,6 +90,21 @@ impl EmailSender {
         Ok(Self {
             transport: EmailTransport::Smtp(email_builder.build()),
         })
+    }
+
+    /// A sender with no transport, what an app without a `mailer:` config
+    /// block has. Every send fails.
+    #[must_use]
+    pub const fn unconfigured() -> Self {
+        Self {
+            transport: EmailTransport::Unconfigured,
+        }
+    }
+
+    /// Whether a transport is set up.
+    #[must_use]
+    pub const fn is_configured(&self) -> bool {
+        !matches!(self.transport, EmailTransport::Unconfigured)
     }
 
     #[must_use]
@@ -245,6 +262,11 @@ impl EmailSender {
             EmailTransport::Test(xp) => {
                 xp.send(&msg)
                     .map_err(|e| Error::Message(format!("sending email error: {e}")))?;
+            }
+            EmailTransport::Unconfigured => {
+                return Err(Error::Message(
+                    "attempting to send email but no email sender configured".to_string(),
+                ));
             }
         }
         Ok(())
