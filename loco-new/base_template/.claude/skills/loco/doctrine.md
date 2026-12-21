@@ -265,8 +265,8 @@ rules that need the database (`recipes/endpoint.md`, "Validating input").
   A check-then-insert without one is a race, not a validation.
 - Never serialize a model straight to the client. `#[model]` does not derive
   `Serialize`, and adding it so `format::json(user)` compiles leaks the
-  password hash and API key. Render a DTO from
-  `src/dtos/` or `src/views/`.
+  password hash and API key. Render a view struct from
+  `src/views/`.
 - Use `loco_rs::prelude::*`. If you are importing `axum::` types directly in a
   controller, you are probably re-deriving something the prelude gives you.
 

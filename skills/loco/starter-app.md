@@ -74,7 +74,7 @@ src/
   tasks/user_create.rs      a working Task
   tasks/user_delete.rs      a second working Task
   jobs/download_job.rs      a working Job
-  dtos/common.rs            Page<T> and ApiError; `scaffold` adds dtos/<plural>.rs (ts-rs DTOs) beside it
+  views/common.rs           Page<T> and ApiError; `scaffold` adds views/<plural>.rs (a ts-rs `<Model>View`) beside it
   fixtures/users.yaml       seed data
   migrations/mod.rs         `orm::migrations!` — the list of migrations, in order
   migrations/m..._create_users_and_sessions.rs  the users and sessions tables

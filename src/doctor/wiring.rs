@@ -182,13 +182,7 @@ fn pascal(stem: &str) -> String {
 
 /// The problem with `stem` (a file of `kind`) given what the hooks
 /// registered, if any.
-fn runtime_problem(
-    kind: Kind,
-    stem: &str,
-    text: &str,
-    recorded: &Recorded,
-    app_rs: &str,
-) -> Option<Check> {
+fn runtime_problem(kind: Kind, stem: &str, text: &str, recorded: &Recorded) -> Option<Check> {
     let is_candidate = kind
         .marker()
         .and_then(|marker| Regex::new(marker).ok())
@@ -262,23 +256,6 @@ fn runtime_problem(
                 format!("add: tasks.register(tasks::{stem}::{ty});"),
             ))
         }
-        Kind::Controllers => {
-            let suffix = format!("controllers/{stem}.rs");
-            let nested = format!("/{suffix}");
-            let routed = recorded
-                .route_files
-                .iter()
-                .map(|file| file.replace('\\', "/"))
-                .any(|file| file == suffix || file.ends_with(&nested))
-                || app_rs.contains(&format!("controllers::{stem}::routes"));
-            if routed {
-                return None;
-            }
-            Some(not_ok(
-                format!("Wiring: controller `controllers::{stem}` is not routed in Hooks::routes"),
-                format!("add: .add_route(controllers::{stem}::routes())"),
-            ))
-        }
         _ => None,
     }
 }
@@ -333,7 +310,6 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
             Some("its wiring is not checked".to_string()),
         )];
     };
-    let app_rs = fs::read_to_string(src.join("app.rs")).unwrap_or_default();
 
     let mut found = Vec::new();
     let crate_root = ["lib.rs", "main.rs"]
@@ -360,7 +336,7 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
         }
         if let Some(recorded) = recorded {
             let text = fs::read_to_string(path).unwrap_or_default();
-            found.extend(runtime_problem(kind, stem, &text, recorded, &app_rs));
+            found.extend(runtime_problem(kind, stem, &text, recorded));
         }
         if kind == Kind::Mailers && !mailer_is_referenced(&src, path, stem) {
             found.push(make_check(
@@ -556,7 +532,7 @@ mod tests {
             workers_unknown: false,
             workers_optional: false,
         };
-        let miss = |kind, stem, text: &str| runtime_problem(kind, stem, text, &recorded, "");
+        let miss = |kind, stem, text: &str| runtime_problem(kind, stem, text, &recorded);
         assert!(miss(Kind::Workers, "digest", WORKER).is_none());
         assert!(miss(Kind::Tasks, "cleanup", "impl Task for Cleanup {}").is_none());
         assert!(miss(Kind::Controllers, "posts", "pub fn routes() {}").is_none());
@@ -577,11 +553,6 @@ mod tests {
             task.description.as_deref(),
             Some("add: tasks.register(tasks::report::Report);")
         );
-        let page = miss(Kind::Controllers, "pages", "pub fn routes() {}").expect("not routed");
-        assert_eq!(
-            page.description.as_deref(),
-            Some("add: .add_route(controllers::pages::routes())")
-        );
         // A helper module that is no worker/task/controller is left alone.
         assert!(miss(Kind::Workers, "helpers", "pub fn retry() {}").is_none());
         assert!(miss(Kind::Controllers, "shared", "pub fn render() {}").is_none());
@@ -590,7 +561,7 @@ mod tests {
     #[test]
     fn markers_need_a_real_impl_not_a_mention() {
         let recorded = Recorded::default();
-        let miss = |kind, text: &str| runtime_problem(kind, "x", text, &recorded, "");
+        let miss = |kind, text: &str| runtime_problem(kind, "x", text, &recorded);
         // Mentioned in a comment or a use, not implemented.
         assert!(miss(Kind::Workers, "// BackgroundWorker<Args> for X").is_none());
         assert!(miss(Kind::Workers, "use loco_rs::bgworker::BackgroundWorker;").is_none());
@@ -598,21 +569,6 @@ mod tests {
         assert!(miss(Kind::Controllers, "pub fn routes_for_tests() {}").is_none());
         // Generic impl blocks still count.
         assert!(miss(Kind::Workers, "impl<T> BackgroundWorker<T> for W<T> {}").is_some());
-    }
-
-    #[test]
-    fn admin_controllers_do_not_route_controllers() {
-        let recorded = Recorded {
-            route_files: vec!["src/admin_controllers/posts.rs".to_string()],
-            ..Recorded::default()
-        };
-        let text = "pub fn routes() {}";
-        assert!(runtime_problem(Kind::Controllers, "posts", text, &recorded, "").is_some());
-        let routed = Recorded {
-            route_files: vec!["controllers/posts.rs".to_string()],
-            ..Recorded::default()
-        };
-        assert!(runtime_problem(Kind::Controllers, "posts", text, &routed, "").is_none());
     }
 
     #[test]
@@ -631,25 +587,24 @@ mod tests {
             workers_optional: true,
             ..Recorded::default()
         };
-        let check = runtime_problem(Kind::Workers, "digest", WORKER, &recorded, "")
-            .expect("not registered");
+        let check =
+            runtime_problem(Kind::Workers, "digest", WORKER, &recorded).expect("not registered");
         assert_eq!(check.status, CheckStatus::NotConfigure);
         assert!(check.valid());
     }
 
     #[test]
-    fn a_controller_wired_by_hand_in_app_rs_counts_as_routed() {
+    fn a_controller_is_never_reported_as_unrouted() {
         let recorded = Recorded::default();
-        let app_rs = ".add_route(controllers::posts::routes())";
         assert!(
-            runtime_problem(Kind::Controllers, "posts", "fn routes", &recorded, app_rs).is_none()
+            runtime_problem(Kind::Controllers, "pages", "pub fn routes() {}", &recorded).is_none()
         );
     }
 
     #[test]
     fn a_job_is_checked_against_hooks_jobs() {
         let job = "impl Job for NotifyJob {\n    type Args = Post;\n}\n";
-        let missing = runtime_problem(Kind::Jobs, "notify_job", job, &Recorded::default(), "")
+        let missing = runtime_problem(Kind::Jobs, "notify_job", job, &Recorded::default())
             .expect("not registered");
         assert_eq!(missing.status, CheckStatus::NotOk);
         assert!(missing
@@ -664,8 +619,8 @@ mod tests {
             jobs: vec!["app::jobs::notify_job::NotifyJob".to_string()],
             ..Recorded::default()
         };
-        assert!(runtime_problem(Kind::Jobs, "notify_job", job, &recorded, "").is_none());
-        assert!(runtime_problem(Kind::Jobs, "helpers", "fn helper() {}", &recorded, "").is_none());
+        assert!(runtime_problem(Kind::Jobs, "notify_job", job, &recorded).is_none());
+        assert!(runtime_problem(Kind::Jobs, "helpers", "fn helper() {}", &recorded).is_none());
     }
 
     #[test]
@@ -674,7 +629,7 @@ mod tests {
             workers_unknown: true,
             ..Recorded::default()
         };
-        assert!(runtime_problem(Kind::Workers, "digest", WORKER, &recorded, "").is_none());
+        assert!(runtime_problem(Kind::Workers, "digest", WORKER, &recorded).is_none());
     }
 
     #[test]

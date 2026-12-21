@@ -1,10 +1,14 @@
 # Recipe: controllers, routes, and responses
 
 ```sh
-cargo loco generate controller posts list show        # JSON controller + request test
-cargo loco generate scaffold posts title:string!       # model + migration + DTO + CRUD controller
+cargo loco generate controller posts index show        # JSON controller + request test
+cargo loco generate scaffold posts title:string!       # model + migration + view + CRUD controller
                                                        # (+ React pages when the app has frontend/)
 ```
+
+Handlers carry the Rails action names — `index`, `show`, `new`, `create`, `edit`,
+`update`, `destroy` — so `path(posts::show, id)` and route names read like
+`posts_path` in Rails. The scaffold's controller is written that way.
 
 The generator writes the file **and** registers it in `src/app.rs`. Rust has no
 autoloading — hand-wiring a route is how "the handler exists but 404s" happens.
@@ -110,7 +114,7 @@ use loco_rs::prelude::*;
 use crate::{models::posts::{CreateParams, Post}, views::post::PostResponse};
 
 #[debug_handler]
-async fn list(State(ctx): State<AppContext>) -> Result<Response> {
+async fn index(State(ctx): State<AppContext>) -> Result<Response> {
     let posts = Post::published(&ctx.db).await?;
     format::json(posts.iter().map(PostResponse::from).collect::<Vec<_>>())
 }
@@ -133,7 +137,7 @@ async fn create(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/posts")
-        .get("/", list)
+        .get("/", index)
         .post("/", create)
         .get("/{id}", show)
 }
@@ -153,14 +157,14 @@ reaching into `axum::` in a controller, check the prelude list in
 `Routes` is a builder. Two styles that serve the same requests:
 
 ```rust
-let by_handler = Routes::new().prefix("/api/posts").get("/", list);
-let erased = Routes::new().prefix("/api/posts").add("/", get(list));
+let by_handler = Routes::new().prefix("/api/posts").get("/", index);
+let erased = Routes::new().prefix("/api/posts").add("/", get(index));
 ```
 
 Write the first one (`.get`, `.post`, `.put`, `.patch`, `.delete`): it is what
 the generators emit, and it is the only one that tells Loco *which handler*
-answers the route. `.add(uri, get(list))` hands Loco an already-built
-`MethodRouter`, so the route is served but `path(list, ..)` cannot find it and
+answers the route. `.add(uri, get(index))` hands Loco an already-built
+`MethodRouter`, so the route is served but `path(index, ..)` cannot find it and
 `cargo loco routes` shows `-` in its handler column. Keep `.add` for what the
 verb methods cannot say, such as one `MethodRouter` with a layer of its own.
 
@@ -231,9 +235,9 @@ let link = ctx.url_for(passwords::edit, &token)?;          // "http://localhost:
 
 `format::json(user)` on a `User` would put the password hash and API key on the
 wire (`#[model]` does not derive `Serialize`, so it does not compile until
-someone adds the derive — do not). Render a response type from `src/dtos/` (where `scaffold` puts them) or
-`src/views/` (the generated `controllers/sessions.rs` keeps its `UserView`
-beside the handlers):
+someone adds the derive — do not). Render a response type from `src/views/`,
+where `scaffold` puts them (the generated `controllers/sessions.rs` keeps its
+`UserView` beside the handlers):
 
 ```rust
 // src/views/post.rs
@@ -264,7 +268,7 @@ it is an extractor:
 
 ```rust
 #[debug_handler]
-async fn list(Query(p): Query<PaginationQuery>) -> Result<Response> {
+async fn index(Query(p): Query<PaginationQuery>) -> Result<Response> {
     let page = Post::query()
         .order(Post::id.desc())
         .paginate(p.page, p.page_size)
@@ -282,8 +286,8 @@ type and `Pager::from` builds the envelope. The body is:
 ```
 
 Note it serializes as `pagination`, not `info`. To filter, paginate a filtered
-query: `Post::filter(cond).paginate(..)`. A scaffold's typed `dtos::common::Page`
-is built the same way, with `Page::<PostDto>::from_orm(page)`.
+query: `Post::filter(cond).paginate(..)`. A scaffold's typed `views::common::Page`
+is built the same way, with `Page::<PostView>::from_orm(page)`.
 
 ### The `format` helpers
 

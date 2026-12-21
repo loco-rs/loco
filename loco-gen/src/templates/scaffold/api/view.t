@@ -1,8 +1,8 @@
-to: src/dtos/{{ snake_plural }}.rs
+to: src/views/{{ snake_plural }}.rs
 skip_exists: true
-message: "DTO `{{ pascal_singular }}Dto` was added successfully."
+message: "View `{{ pascal_singular }}View` was added successfully."
 injections:
-- into: src/dtos/mod.rs
+- into: src/views/mod.rs
   append: true
   content: "pub mod {{ snake_plural }};"
 ---
@@ -35,7 +35,7 @@ impl From<{{ e.enum_type }}> for crate::models::{{ snake_plural }}::{{ e.enum_ty
 {% endfor -%}
 #[derive(serde::Serialize, serde::Deserialize, TS)]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
-{% endif %}pub struct {{ pascal_singular }}Dto {
+{% endif %}pub struct {{ pascal_singular }}View {
     #[ts(type = "number")]
     pub id: i64,
 {% for f in fields %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
@@ -46,7 +46,15 @@ impl From<{{ e.enum_type }}> for crate::models::{{ snake_plural }}::{{ e.enum_ty
     pub updated_at: Timestamp,
 {% endif %}}
 
-impl From<crate::models::{{ snake_plural }}::{{ pascal_singular }}> for {{ pascal_singular }}Dto {
+impl {{ pascal_singular }}View {
+    /// The wire shape of one `{{ pascal_singular }}`.
+    #[must_use]
+    pub fn new(m: &crate::models::{{ snake_plural }}::{{ pascal_singular }}) -> Self {
+        Self::from(m.clone())
+    }
+}
+
+impl From<crate::models::{{ snake_plural }}::{{ pascal_singular }}> for {{ pascal_singular }}View {
     fn from(m: crate::models::{{ snake_plural }}::{{ pascal_singular }}) -> Self {
         Self {
             id: m.id.into_inner(),
@@ -56,20 +64,3 @@ impl From<crate::models::{{ snake_plural }}::{{ pascal_singular }}> for {{ pasca
 {% endif %}        }
     }
 }
-
-// What the model's own rules (`#[validate(..)]` on its fields) cannot say is
-// not here either: presence and uniqueness are checked by the model when the
-// row is written, and a failure comes back as a 422 with the field's messages.
-#[derive(serde::Serialize, serde::Deserialize, TS)]
-{% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
-{% endif %}pub struct Create{{ pascal_singular }} {
-{% for f in fields %}{% if not f.owner %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
-{% endif %}    pub {{ f.field_name }}: {{ f.rust_type }},
-{% endif %}{% endfor %}}
-
-#[derive(serde::Serialize, serde::Deserialize, TS)]
-{% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
-{% endif %}pub struct Update{{ pascal_singular }} {
-{% for f in fields %}{% if not f.owner %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
-{% endif %}    pub {{ f.field_name }}: {{ f.rust_type }},
-{% endif %}{% endfor %}}

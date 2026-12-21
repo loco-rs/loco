@@ -40,7 +40,7 @@ a combination of these, and each maps to exactly one generator:
 | The user says | You need | Generator |
 |---|---|---|
 | "posts have a title and a body" | a model + migration | `generate model` |
-| "…and I want the usual CRUD endpoints for them" | model + migration + DTO + controller (+ React pages if `frontend/`) | `generate scaffold` |
+| "…and I want the usual CRUD endpoints for them" | model + migration + view + controller (+ React pages if `frontend/`) | `generate scaffold` |
 | "add an endpoint that does X" | a controller | `generate controller` |
 | "add a column to posts" | a migration | `generate migration` |
 | "send them an email when X" | a mailer | `generate mailer` |
@@ -83,7 +83,7 @@ cargo loco generate deployment docker|nginx|lambda
 Model names are **plural** (`posts`, `comments`) — the generator derives the
 singular struct name from the plural table name, the way Rails does.
 
-`scaffold` is `model` + migration + a typed DTO (`src/dtos/`) + a CRUD
+`scaffold` is `model` + migration + a typed view (`src/views/`) + a CRUD
 controller in one shot. Use it when the user wants CRUD; use `model` +
 `controller` separately when the endpoints are not CRUD-shaped.
 

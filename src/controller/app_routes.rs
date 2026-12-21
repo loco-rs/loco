@@ -103,10 +103,14 @@ impl AppRoutes {
     /// Create a new instance with the default routes.
     #[must_use]
     pub fn with_default_routes() -> Self {
-        let mut routes = Self::empty().add_routes(vec![super::monitoring::routes()]);
+        let routes = Self::empty().add_routes(vec![super::monitoring::routes()]);
         // A load balancer does not sign in.
         #[cfg(feature = "auth")]
-        routes.open.fill(true);
+        let routes = {
+            let mut routes = routes;
+            routes.open.fill(true);
+            routes
+        };
         routes
     }
 

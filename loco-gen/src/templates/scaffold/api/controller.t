@@ -14,15 +14,6 @@ use axum::http::StatusCode;
 use loco_rs::prelude::*;
 
 use crate::{
-    dtos::{
-{%- if dtos_before_common %}
-        {{ snake_plural }}::{Create{{ pascal_singular }}, {{ pascal_singular }}Dto, Update{{ pascal_singular }}},
-        common::Page,
-{%- else %}
-        common::Page,
-        {{ snake_plural }}::{Create{{ pascal_singular }}, {{ pascal_singular }}Dto, Update{{ pascal_singular }}},
-{%- endif %}
-    },
 {%- if has_owner and model_after_users %}
     models::{{ user_module }}::User,
 {%- endif %}
@@ -30,15 +21,30 @@ use crate::{
 {%- if has_owner and not model_after_users %}
     models::{{ user_module }}::User,
 {%- endif %}
+    views::{
+{%- if views_before_common %}
+        {{ snake_plural }}::{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View},
+        common::Page,
+{%- else %}
+        common::Page,
+        {{ snake_plural }}::{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View},
+{%- endif %}
+    },
 };
 
+/// What a client may send: the owner key is never in it.
+#[derive(serde::Deserialize)]
+struct Params {
+{% for f in fields %}{% if not f.owner %}    {{ f.field_name }}: {{ f.rust_type }},
+{% endif %}{% endfor %}}
+
 #[debug_handler]
-async fn list(
+async fn index(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Query(pagination): Query<PaginationQuery>,
-) -> Result<Json<Page<{{ pascal_singular }}Dto>>> {
+) -> Result<Json<Page<{{ pascal_singular }}View>>> {
     let page = {{ pascal_singular }}::query()
 {%- for f in fields %}{% if f.owner %}
         .filter({{ pascal_singular }}::{{ f.field_name }}.eq({{ owner_id }}))
@@ -52,7 +58,7 @@ async fn list(
 }
 
 #[debug_handler]
-async fn get_one(
+async fn show(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
@@ -63,7 +69,7 @@ async fn get_one(
     if item.{{ f.field_name }} != {{ owner_id }} {
         return not_found();
     }
-{% endif %}{% endfor %}    Ok(Json({{ pascal_singular }}Dto::from(item)).into_response())
+{% endif %}{% endfor %}    Ok(Json({{ pascal_singular }}View::new(&item)).into_response())
 }
 
 #[debug_handler]
@@ -71,7 +77,7 @@ async fn create(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
-    Json(params): Json<Create{{ pascal_singular }}>,
+    Json(params): Json<Params>,
 ) -> Result<Response> {
     let item = {{ pascal_singular }}::create(
         {{ pascal_singular }}::new()
@@ -86,7 +92,7 @@ async fn create(
     .on(&ctx.db)
     .await?;
 
-    Ok((StatusCode::CREATED, Json({{ pascal_singular }}Dto::from(item))).into_response())
+    Ok((StatusCode::CREATED, Json({{ pascal_singular }}View::new(&item))).into_response())
 }
 
 #[debug_handler]
@@ -95,7 +101,7 @@ async fn update(
 {% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<Id<{{ pascal_singular }}>>,
-    Json(params): Json<Update{{ pascal_singular }}>,
+    Json(params): Json<Params>,
 ) -> Result<Response> {
     let item = {{ pascal_singular }}::find(id).on(&ctx.db).await?;
 {% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != {{ owner_id }} {
@@ -115,11 +121,11 @@ async fn update(
         .on(&ctx.db)
         .await?;
 
-    Ok(Json({{ pascal_singular }}Dto::from(item)).into_response())
+    Ok(Json({{ pascal_singular }}View::new(&item)).into_response())
 }
 
 #[debug_handler]
-async fn remove(
+async fn destroy(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
@@ -140,10 +146,10 @@ async fn remove(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/{{ snake_plural }}")
-        .get("/", list)
+        .get("/", index)
         .post("/", create)
-        .get("/{id}", get_one)
+        .get("/{id}", show)
         .put("/{id}", update)
         .patch("/{id}", update)
-        .delete("/{id}", remove)
+        .delete("/{id}", destroy)
 }

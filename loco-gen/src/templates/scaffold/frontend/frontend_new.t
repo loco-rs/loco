@@ -4,8 +4,7 @@ message: "Frontend `New` page for `{{ pascal_singular }}` was added successfully
 ---
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { useCreate{{ pascal_singular }} } from "../../api/{{ snake_plural }}";
-import type { Create{{ pascal_singular }} } from "../../bindings/Create{{ pascal_singular }}";
+import { type Create{{ pascal_singular }}, useCreate{{ pascal_singular }} } from "../../api/{{ snake_plural }}";
 {%- for e in enums %}
 import type { {{ e.enum_type }} } from "../../bindings/{{ e.enum_type }}";
 {%- endfor %}

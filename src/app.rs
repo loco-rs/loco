@@ -803,6 +803,27 @@ pub trait Hooks: Send + 'static {
     #[cfg(loco_db)]
     fn migrations() -> loco_orm::migrate::Migrations;
 
+    /// The schema `cargo loco db schema load` builds the database from (Rails'
+    /// `db/schema.rb`): the `schema` function of the file `cargo loco db schema dump`
+    /// writes, compiled into the app.
+    ///
+    /// ```rust,ignore
+    /// mod schema {
+    ///     include!("../db/schema.rs");
+    /// }
+    ///
+    /// fn schema() -> Option<fn(&mut Schema)> {
+    ///     Some(schema::schema)
+    /// }
+    /// ```
+    ///
+    /// `None` (the default): `db schema load` refuses, and `db prepare` migrates a new
+    /// database instead.
+    #[cfg(loco_db)]
+    fn schema() -> Option<fn(&mut loco_orm::migrate::Schema)> {
+        None
+    }
+
     /// Empties the database. Runs when `database.dangerously_truncate` is set
     /// (typically in `config/test.yaml`) and from the test helpers, so every
     /// test starts from empty tables.

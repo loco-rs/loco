@@ -188,6 +188,7 @@ positional_path_params!(
 
 /// A record fills its route's single `{param}` with its `to_param` (the key
 /// unless the model says otherwise): `path(posts::show, &post)`.
+#[cfg(loco_db)]
 impl<T: crate::orm::ToParam> PathParams for &T {
     fn into_path_args(self) -> PathArgs {
         PathArgs::positional(self.to_param())

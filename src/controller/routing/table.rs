@@ -21,9 +21,10 @@ use super::{
     route::{Constraint, Endpoint, HandlerTarget},
     Pattern, Route, RouteSet,
 };
+#[cfg(loco_db)]
+use crate::orm::ToParam;
 use crate::{
     controller::route_table::{fill, PathArgs, PathParams},
-    orm::ToParam,
     Error, Result,
 };
 
@@ -271,6 +272,7 @@ impl RouteTable {
     ///
     /// When the type is not linked to a route, or the route has more than
     /// one parameter.
+    #[cfg(loco_db)]
     pub fn path_for<M: ToParam + 'static>(&self, record: &M) -> Result<String> {
         let handler = self.0.by_type.get(&TypeId::of::<M>()).ok_or_else(|| {
             Error::Message(format!(

@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::testing::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`app`, `db`, `prelude`, `redaction`, `request`, `select`, `selector`, `sign_in`
+`EnqueuedJob`, `app`, `db`, `prelude`, `redaction`, `request`, `routing`, `select`, `selector`, `sign_in`
 
 ## `loco_rs`
 
@@ -84,6 +84,7 @@ since they restate the trait's own API.
 - `fn` **migrations**`() -> Migrations` — The app's migrations, in order: `crate::migrations::all()` (built with
 - `fn` **on_shutdown**`(_ctx: &AppContext) -> impl Trait` — Called when the application is shutting down
 - `fn` **routes**`(_ctx: &AppContext) -> AppRoutes` — Defines the application's routing configuration
+- `fn` **schema**`() -> Option<_>` — The schema `cargo loco db schema load` builds the database from (Rails'
 - `fn` **seed**`(_ctx: &AppContext, path: &Path) -> impl Trait` — Seeds the database with initial data from the fixtures under `path`
 - `fn` **serve**`(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> impl Trait` — Start serving the Axum web application on the specified address and
 - `fn` **tasks**`(_tasks: &mut Tasks)` — Lists the app's [`Task`](crate::task::Task)s (`tasks.register(PublishPost)`),
@@ -511,7 +512,7 @@ since they restate the trait's own API.
 - `struct` **BootResult**` { app_context: AppContext, router: Option<Router>, worker: Option<Vec<String>>, run_scheduler: bool }`
 - `struct` **MiddlewareInfo**` { id: String, enabled: bool, detail: String }`
 - `enum` **RunDbCommand** — Represents commands for handling database-related operations
-- `const` **SCHEMA_DUMP_FILE** — The file `cargo loco db schema` writes
+- `const` **SCHEMA_DUMP_FILE** — The file `cargo loco db schema` writes (Rails' `db/schema.rb`)
 - `struct` **ServeParams**` { port: i32, binding: String }` — Configuration structure for serving an application
 - `enum` **StartMode** — Represents the application startup mode
 - `fn` **create_app**`(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` — Creates an application based on the specified mode and environment: builds
@@ -529,10 +530,13 @@ since they restate the trait's own API.
 ### `RunDbCommand`
 
 - `variant` **Down** — Run one or more down migrations
+- `variant` **FixturesLoad** — Replace the rows of every table that has a fixture file in the folder (Rails
 - `variant` **Migrate** — Apply pending migrations
+- `variant` **Prepare** — Load the schema (or migrate) and seed a database nothing has run on yet;
 - `variant` **Redo** — Roll back the last `n` migrations and apply them again
 - `variant` **Reset** — Drop all tables, then reapply all migrations
-- `variant` **Schema** — Dump the database schema as loco-orm migration source (`schema_dump.rs`)
+- `variant` **Schema** — Dump the database schema as loco-orm migration source ([`SCHEMA_DUMP_FILE`])
+- `variant` **SchemaLoad** — Empty the database and build it from [`Hooks::schema`], recording every
 - `variant` **Seed** — Seed database
 - `variant` **Status** — Check the status of all migrations
 - `variant` **Truncate** — Truncate tables, by executing the implementation in [`Hooks::truncate`]
@@ -650,6 +654,7 @@ since they restate the trait's own API.
 
 - `enum` **DeploymentKind**
 - `struct` **Reply**` { json: Value, text: String }` — What a command reports on success: the JSON fields printed under
+- `enum` **RoutesFormat** — How `cargo loco routes` prints
 - `fn` **format_templates_as_tree**`(paths: Vec<PathBuf>) -> String`
 - `fn` **main**`() -> Result<()>` — # Main CLI Function
 - `fn` **playground**`() -> Result<AppContext>` — run playgroup code
@@ -663,6 +668,11 @@ since they restate the trait's own API.
 ### `Reply`
 
 - `fn` **silent**`() -> Self` — A command whose output is its own
+
+### `RoutesFormat`
+
+- `variant` **Json** — One JSON document, for tooling
+- `variant` **Table** — Rails' columns
 ## `cli::output`
 
 - `struct` **CliError**` { code: String, message: String, hint: Option<String>, exit: ExitCode }` — The one shape every CLI failure takes
@@ -1438,6 +1448,9 @@ since they restate the trait's own API.
 - `struct` **Resources** — A resource: Rails' `resources :posts`, with its standard actions, extra
 - `struct` **Route** — One route: Rails' `get "/posts/:id", to: "posts#show", as: "post"` as
 - `struct` **RouteCheck** — What checking the routes found: errors stop the boot, warnings are
+- `struct` **RouteFilter**` { controller: Option<String>, grep: Option<String> }` — What to print: Rails' `-c` and `-g`
+- `struct` **RouteReport** — The rows to print
+- `struct` **RouteRow**` { prefix: String, verb: String, uri: String, action: String, source: String, layers: Vec<String>, constraints: Vec<String>, kind: String }` — One printed route
 - `struct` **RouteSet** — The app's routes, as Rails' `RouteSet`: every route is a value that can
 - `struct` **RouteTable** — Every route of the app, with the lookups over them. Cloning shares the
 - `enum` **Segment** — One `/`-separated piece of a [`Pattern`]
@@ -1554,6 +1567,22 @@ since they restate the trait's own API.
 - `fn` **into_result**`(self: Self) -> Result<Vec<String>>` — Errors as one `Err`, every one of them listed
 - `fn` **is_ok**`(self: &Self) -> bool` — Whether there is no error (warnings may remain)
 - `fn` **warnings**`(self: &Self) -> &[String]` — The problems that are only logged
+
+### `RouteReport`
+
+- `fn` **expanded**`(self: &Self) -> String` — Rails' `--expanded`: a block per route, with where it was drawn, its
+- `fn` **filtered**`(self: Self, filter: &RouteFilter) -> Self` — Keeps the rows `filter` lets through
+- `fn` **json**`(self: &Self) -> String` — The routes as JSON, for tooling
+- `fn` **new**`(rows: Vec<RouteRow>) -> Self` — A report of rows in drawing order
+- `fn` **of**`(table: &RouteTable) -> Self` — The report of a route table
+- `fn` **rows**`(self: &Self) -> &[RouteRow]` — The rows
+- `fn` **table**`(self: &Self) -> String` — Rails' table. A prefix that repeats the row above is left blank, as
+- `fn` **with_unlisted**`(self: Self, notes: impl Trait) -> Self` — Notes routes the table cannot see, those an app adds to the raw
+
+### `RouteRow`
+
+- `fn` **of**`(route: &Route) -> Self` — The row of one drawn route
+- `fn` **of_entry**`(entry: &RouteEntry) -> Self` — The row of a route as the route table of the running app records it
 
 ### `RouteSet`
 
@@ -1786,12 +1815,16 @@ since they restate the trait's own API.
 - `fn` **connect**`(config: &Database, clock: &Clock) -> Result<Db>` — Open the pool described by `config`, with the app's clock
 - `fn` **converge**`(ctx: &AppContext, config: &Database) -> Result<()>` — Boot-time convergence, with the config switches Loco has always had:
 - `fn` **create**`(db_uri: &str) -> Result<()>` — `CREATE DATABASE` for the URI's database on PostgreSQL (through the `postgres` admin
+- `fn` **create_if_missing**`(db_uri: &str) -> Result<Option<String>>` — Create the database unless it is there (`db prepare`): Rails' `Created database
 - `fn` **down**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations
+- `fn` **drop**`(db_uri: &str, environment: &Environment) -> Result<String>` — Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
 - `fn` **dump_schema**`(db: &Db) -> Result<String>` — The live schema as loco-orm migration source (Rails' `schema.rb`): one
 - `fn` **extract_db_name**`(conn_str: &str) -> Result<&str>` — The database name of a connection string (`postgres://u:p@host/name?x=y` → `name`)
+- `fn` **load_fixtures**`(db: &Db, dir: &Path) -> Result<usize>` — Load the fixture folder `dir` (`tests/fixtures/<table>.yml`, Rails' fixture files) in
 - `fn` **migrate**`(db: &Db) -> Result<()>` — Apply every pending migration
 - `fn` **migrator**`(db: &Db) -> Migrator` — The app's migrator: `Migrator::new(db, H::migrations())`, logging each migration at INFO
 - `fn` **redo**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations and apply them again
+- `fn` **refuse_in_production**`(environment: &Environment, command: &str) -> Result<()>` — Rails' protected environments: a command that destroys data does not run in production
 - `fn` **reset**`(db: &Db) -> Result<()>` — Drop every table, then apply every migration
 - `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + Keyed + DeserializeOwned + NewRow<M>, M::Key: KeyType, M::Key::Raw: Into<i64>, Db: Writes<M>, Current: Writes<M>` — Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
 - `fn` **status**`(db: &Db) -> Result<Vec<Status>>` — Every migration in the code or the database, in version order
@@ -2564,9 +2597,23 @@ since they restate the trait's own API.
 
 ### `TestApp`
 
+- `fn` **assert_emails**`(self: &Self, count: usize)` — Fails the test unless exactly `count` mails were sent
+- `fn` **assert_enqueued_emails**`(self: &Self, count: usize)` — Fails the test unless exactly `count` mails were queued with
+- `fn` **assert_enqueued_jobs**`(self: &Self, count: usize)` — Fails the test unless exactly `count` jobs were queued
+- `fn` **assert_enqueued_with**`(self: &Self, args: &J::Args)` — Fails the test unless a `J` was queued with `args` (Rails'
+- `fn` **assert_no_emails**`(self: &Self)` — Fails the test if any mail was sent
+- `fn` **assert_no_enqueued_jobs**`(self: &Self)` — Fails the test if any job was queued
+- `fn` **assert_performed_jobs**`(self: &Self, count: usize)` — Fails the test unless exactly `count` jobs ran
+- `fn` **clear_enqueued_jobs**`(self: &Self)` — Forgets the jobs queued and run so far; the waiting ones are dropped
 - `field` **ctx** — The app's context. `ctx.db` runs every statement in this test's
+- `fn` **deliveries**`(self: &Self) -> Deliveries` — The mails sent so far (Rails' `ActionMailer::Base.deliveries`)
+- `fn` **enqueued_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job queued since boot (or the last
+- `fn` **enqueued_jobs_of**`(self: &Self) -> Vec<EnqueuedJob>` — The queued jobs of `J`, oldest first
 - `fn` **fixture**`(self: &Self, label: &str) -> Result<M> where M: Keyed<Key = Id<M>>` — The `M` fixture labelled `label`, as this test sees it (Rails'
+- `fn` **perform_enqueued_jobs**`(self: &Self) -> Result<usize>` — Runs the jobs waiting on the queue, and the jobs they queue in turn,
+- `fn` **performed_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job run so far, oldest first
 - `field` **request** — Requests to the app's routes, served in process
+- `fn` **run_task**`(self: &Self, name: &str, vars: &[(&str, &str)]) -> Result<()>` — Runs the task `name` with `vars` (`[("dry_run", "true")]`) as
 - `fn` **scope**`(self: &Self, fut: F) -> F::Output` — Run `fut` with this test's database as the one statements use when
 ## `testing::db`
 
@@ -2595,6 +2642,9 @@ since they restate the trait's own API.
 - `fn` **cleanup_db**`(self: &Self)` — Cleans up the database
 - `fn` **get_connection_str**`(self: &Self) -> &str` — Returns the connection string
 - `fn` **init_db**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Initializes the database
+## `testing::jobs`
+
+- `struct` **EnqueuedJob**` { id: String, name: String, queue: String, args: Value, run_at: Option<DateTime<Utc>> }` — A job a test queued
 ## `testing::redaction`
 
 - `fn` **cleanup_email**`() -> Vec<(&str, &str)>` — Combines cleanup filters from emails  that can be dynamic
@@ -2631,6 +2681,11 @@ since they restate the trait's own API.
 - `fn` **default_scheme**`(self: Self, scheme: S) -> Self` — Sets the default scheme to use for requests
 - `fn` **new**`() -> Self` — Creates a new [`RequestConfigBuilder`] with default values
 - `fn` **save_cookies**`(self: Self, save: bool) -> Self` — Sets whether cookies should be saved for future requests
+## `testing::routing`
+
+- `fn` **assert_generates**`(table: &RouteTable, path: &str, handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext>` — Asserts that `handler` filled with `params` builds `path`
+- `fn` **assert_recognizes**`(table: &RouteTable, (method, path): (Method, &str), handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext>` — Asserts that `method` at `path` runs `handler` with exactly `params` in
+- `fn` **assert_routing**`(table: &RouteTable, (method, path): (Method, &str), handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext> + Clone` — Both directions: `method path` runs `handler` with `params`, and
 ## `testing::selector`
 
 - `fn` **assert_attribute_eq**`(html: &str, selector: &str, attribute: &str, expected_value: &str)` — Asserts that the specified attribute of an element matching the given CSS

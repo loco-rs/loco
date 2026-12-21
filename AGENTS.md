@@ -47,8 +47,7 @@ src/
   models/
     <name>.rs             the `#[model]` struct (fields = columns) + your domain logic
   migrations/             loco-orm migrations (`impl Change`), listed in mod.rs
-  dtos/                   typed JSON DTOs: `common.rs` (Page<T>, ApiError) + one per scaffolded model (db apps)
-  views/                  your own response types (home.rs in an app without a db)
+  views/                  your own response types: `common.rs` (Page<T>, ApiError) + one per scaffolded model
                           — either way, models never go on the wire directly
   jobs/                   Job impls (`perform_later`), registered in Hooks::jobs
   mailers/                mailer structs + templates/
