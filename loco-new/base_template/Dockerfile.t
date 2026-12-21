@@ -1,0 +1,47 @@
+# syntax=docker/dockerfile:1
+# The production image, a static binary on a small runtime:
+#   docker build -t {{settings.package_name}} .
+
+{% if settings.asset and settings.asset.kind == "client" -%}
+FROM node:22-alpine AS frontend
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm install
+COPY frontend ./
+RUN npm run build
+
+{% endif -%}
+FROM rust:1.98-alpine AS build
+RUN apk add --no-cache gcc musl-dev
+WORKDIR /app
+COPY . .
+{%- if settings.asset and settings.asset.kind == "server" %}
+# Templates and static files are compiled into the binary.
+RUN cargo build --release --bin {{settings.module_name}}-cli --features loco-rs/embedded-assets
+{%- else %}
+RUN cargo build --release --bin {{settings.module_name}}-cli
+{%- endif %}
+
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates tzdata && \
+    adduser -D -u 1000 app
+WORKDIR /app
+ENV LOCO_ENV=production
+{%- if settings.db and settings.db.kind == "sqlite" %}
+# The database is a file: keep /app/storage on a volume.
+ENV DATABASE_URL="sqlite:///app/storage/production.sqlite?mode=rwc"
+{%- endif %}
+COPY --from=build /app/target/release/{{settings.module_name}}-cli bin/{{settings.module_name}}-cli
+COPY --chmod=755 bin/docker-entrypoint bin/docker-entrypoint
+COPY config config
+{%- if settings.asset and settings.asset.kind == "server" %}
+# Translations are read from disk.
+COPY assets/i18n assets/i18n
+COPY assets/shared.ftl assets/shared.ftl
+{%- elif settings.asset and settings.asset.kind == "client" %}
+COPY --from=frontend /app/frontend/dist frontend/dist
+{%- endif %}
+RUN mkdir -p storage && chown app:app storage
+USER app
+EXPOSE 5150
+ENTRYPOINT ["/app/bin/docker-entrypoint"]

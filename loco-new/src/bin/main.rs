@@ -55,6 +55,10 @@ enum Commands {
         #[arg(long)]
         embedded_assets: bool,
 
+        /// Write `config/deploy.yml` to deploy with Kamal
+        #[arg(long)]
+        kamal: bool,
+
         /// Create the starter in target git repository
         #[arg(short, long)]
         allow_in_git_repo: bool,
@@ -69,6 +73,19 @@ enum Commands {
 const DEFAULT_OS: &str = "linux";
 #[cfg(not(unix))]
 const DEFAULT_OS: &str = "windows";
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+}
+
+/// Windows has no executable bit; the Dockerfile sets it in the image.
+#[cfg(not(unix))]
+#[allow(clippy::unnecessary_wraps)]
+fn make_executable(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
 
 #[allow(clippy::cognitive_complexity)]
 fn main() -> Result<()> {
@@ -88,6 +105,7 @@ fn main() -> Result<()> {
             bg,
             assets,
             embedded_assets,
+            kamal,
             name,
             allow_in_git_repo,
             os,
@@ -132,8 +150,9 @@ fn main() -> Result<()> {
                     temp_to.root.as_path(),
                 );
 
-                let settings =
+                let mut settings =
                     Settings::from_wizard_checked(&app_name, &user_selection, os, embedded_assets)?;
+                settings.kamal = kamal;
 
                 if let Ok(path) = env::var("LOCO_DEV_MODE_PATH") {
                     println!("⚠️ NOTICE: working in dev mode, pointing to local Loco on '{path}'");
@@ -144,6 +163,7 @@ fn main() -> Result<()> {
                         std::fs::create_dir_all(&to)?;
                         let copy_options = fs_extra::dir::CopyOptions::new().content_only(true);
                         fs_extra::dir::copy(&temp_to.root, &to, &copy_options)?;
+                        make_executable(&to.join("bin").join("docker-entrypoint"))?;
                         tracing::debug!("loco template app generated successfully",);
                         if let Err(err) = cmd!("cargo", "fmt")
                             .dir(&to)

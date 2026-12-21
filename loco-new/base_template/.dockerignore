@@ -1,0 +1,14 @@
+target
+.git
+.kamal
+.env
+.env.*
+config/local.yaml
+config/*.local.yaml
+*.sqlite
+*.sqlite-*
+storage
+frontend/node_modules
+frontend/dist
+Dockerfile
+.dockerignore
