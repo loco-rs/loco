@@ -1578,10 +1578,8 @@ async fn handle_job_command(
     app_context: &AppContext,
 ) -> Result<Reply, CliError> {
     let Some(queue) = app_context.queue_provider.clone() else {
-        return Err(
-            CliError::new("queue_not_configured", "queue not configured")
-                .hint("set `queue:` in the environment's config file"),
-        );
+        return Err(CliError::new("not_configured", "queue not configured")
+            .hint("set `queue:` in the environment's config file"));
     };
     let failed = |err: Error| CliError::new("queue_error", err.to_string());
 
