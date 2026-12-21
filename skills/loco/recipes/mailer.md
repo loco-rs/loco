@@ -95,7 +95,7 @@ AuthMailer::send_welcome(&ctx, &user).await?;
 ```
 
 For anything slow or non-critical to the response, enqueue instead — send the
-mail from inside a `BackgroundWorker` so a flaky SMTP server cannot fail the
+mail from inside a `Job` so a flaky SMTP server cannot fail the
 user's request. See `background-job.md`.
 
 ## Configuration

@@ -291,6 +291,12 @@ pub(crate) fn record_worker(type_name: &str) {
     wiring::record(|recorded| recorded.workers.push(type_name.to_string()));
 }
 
+/// Records that a job was registered in `Hooks::jobs`. Does nothing outside
+/// `check_wiring`.
+pub(crate) fn record_job(type_name: &str) {
+    wiring::record(|recorded| recorded.jobs.push(type_name.to_string()));
+}
+
 /// Records that a task was registered. Does nothing outside `check_wiring`.
 pub(crate) fn record_task(type_name: &str) {
     wiring::record(|recorded| recorded.tasks.push(type_name.to_string()));

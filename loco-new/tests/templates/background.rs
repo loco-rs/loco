@@ -226,7 +226,7 @@ fn test_src_lib_rs(
     let content =
         std::fs::read_to_string(generator.path("src/lib.rs")).expect("could not open file");
 
-    assertion::string::assert_line_regex(&content, "(?m)^pub mod workers;$");
+    assertion::string::assert_line_regex(&content, "(?m)^pub mod jobs;$");
 }
 
 #[rstest]
@@ -245,7 +245,7 @@ fn test_tests_mod_rs(
     let content =
         std::fs::read_to_string(generator.path("tests/mod.rs")).expect("could not open file");
 
-    assertion::string::assert_line_regex(&content, "(?m)^mod workers;$");
+    assertion::string::assert_line_regex(&content, "(?m)^mod jobs;$");
 }
 
 /// The Postgres queue shares `DATABASE_URL` with the database, so its default
