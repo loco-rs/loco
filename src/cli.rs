@@ -355,6 +355,10 @@ After running the migration, follow these steps to complete the process:
     },
     /// Generate a scheduler jobs configuration template
     Scheduler {},
+    #[cfg(loco_db)]
+    /// Set up file attachments: the migration for their two tables and the
+    /// route that serves them
+    Attachments {},
     /// Generate worker
     Worker {
         /// Name of the thing to generate
@@ -508,6 +512,8 @@ impl ComponentArg {
             }
             Self::Task { name } => Ok(loco_gen::Component::Task { name }),
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
+            #[cfg(loco_db)]
+            Self::Attachments {} => Ok(loco_gen::Component::Attachments {}),
             Self::Worker { name } => Ok(loco_gen::Component::Worker { name }),
             Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),

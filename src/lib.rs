@@ -35,6 +35,8 @@ pub(crate) mod sqlite_pragmas;
 mod tera;
 
 pub mod app;
+#[cfg(loco_db)]
+pub mod attachments;
 pub mod auth;
 pub mod boot;
 pub mod cache;

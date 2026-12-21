@@ -413,6 +413,8 @@ where
             routes: ctx.routes.clone(),
             #[cfg(loco_db)]
             db: ctx.db.clone(),
+            #[cfg(loco_db)]
+            attachments: Arc::new(crate::attachments::Service::of(ctx)),
         },
         scope_request,
     ))
@@ -426,6 +428,8 @@ struct RequestScope {
     routes: RouteTable,
     #[cfg(loco_db)]
     db: loco_orm::Db,
+    #[cfg(loco_db)]
+    attachments: Arc<crate::attachments::Service>,
 }
 
 /// Runs the request with the app's clock as the one [`crate::clock::now`]
@@ -445,7 +449,7 @@ async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Ne
     };
     // The handler's future is built inside the database scope, not moved into it.
     #[cfg(loco_db)]
-    let run = scope.db.scope_with(run);
+    let run = scope.attachments.clone().scope(scope.db.scope_with(run));
     #[cfg(not(loco_db))]
     let run = run();
     let response = scope.clock.scope(run).await;
@@ -454,6 +458,8 @@ async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Ne
         routes: scope.routes,
         #[cfg(loco_db)]
         db: scope.db,
+        #[cfg(loco_db)]
+        attachments: scope.attachments,
     };
     scoped_body::scope_body(response, body_scope)
 }

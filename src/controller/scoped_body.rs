@@ -32,6 +32,8 @@ pub(crate) struct BodyScope {
     pub(crate) routes: RouteTable,
     #[cfg(loco_db)]
     pub(crate) db: loco_orm::Db,
+    #[cfg(loco_db)]
+    pub(crate) attachments: std::sync::Arc<crate::attachments::Service>,
 }
 
 /// Wraps `response`'s body so every poll runs inside `scope`.
@@ -101,9 +103,11 @@ impl HttpBody for ScopedBody {
         {
             // loco-orm enters its scope only around a future: a future that
             // polls the body once and is always ready is a synchronous entry.
-            let scoped = scope
-                .db
-                .scope(std::future::poll_fn(|cx| Poll::Ready(poll(cx))));
+            let scoped = scope.attachments.clone().scope(
+                scope
+                    .db
+                    .scope(std::future::poll_fn(|cx| Poll::Ready(poll(cx)))),
+            );
             match std::future::Future::poll(std::pin::pin!(scoped), cx) {
                 Poll::Ready(frame) => frame,
                 Poll::Pending => Poll::Pending,

@@ -62,6 +62,9 @@ sqlite = [
     "loco-orm/sqlite",
     "sqlx/sqlite",
     "loco-gen?/with-db",
+    "dep:base64",
+    "dep:md-5",
+    "dep:mime_guess",
 ]
 # Postgres.
 postgres = [
@@ -75,6 +78,9 @@ postgres = [
     "loco-orm/postgres",
     "sqlx/postgres",
     "loco-gen?/with-db",
+    "dep:base64",
+    "dep:md-5",
+    "dep:mime_guess",
 ]
 # Logins: HS256/384/512 JWTs on RustCrypto HMAC, argon2 password hashing, API
 # keys, and signed and encrypted (AES-256-GCM) cookies with a cookie-backed
@@ -296,6 +302,10 @@ sqlx = { version = "0.9", default-features = false, features = [
     "tls-rustls-ring-webpki",
 ], optional = true }
 ulid = { version = "1", optional = true }
+# Attachments: blob checksums, and content types from file names. Both are
+# already in the tree (loco-orm and tower-http).
+md-5 = { version = "0.11", optional = true }
+mime_guess = { version = "2", optional = true }
 
 # `redis`: redis backed queue workers, cache and session store
 redis = { version = "1", features = ["aio", "tokio-comp", "script"], optional = true }

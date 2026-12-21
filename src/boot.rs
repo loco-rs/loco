@@ -214,9 +214,13 @@ pub async fn run_task<H: Hooks>(
     if let Some(task) = task {
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
         let _guard = task_span.enter();
-        app_context
+        let ran = app_context
             .db_scope(|| tasks.run(app_context, task, vars))
-            .await?;
+            .await;
+        // The process exits next: let queued attachment deletes finish.
+        #[cfg(loco_db)]
+        crate::attachments::finish_deletes().await;
+        ran?;
     } else {
         let list = tasks.list();
         for item in &list {
@@ -356,6 +360,7 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
                     db::cli_migrator::<H>(&app_context.db).reset().await?;
                 }
                 app_context.db_scope(|| H::seed(app_context, &from)).await?;
+                crate::attachments::finish_deletes().await;
             }
         }
         RunDbCommand::Schema => {
@@ -449,9 +454,19 @@ pub async fn create_context<H: Hooks>(
     // Scoped to this app's database: the process default belongs to the most
     // recent boot, which may be another app's.
     #[cfg(loco_db)]
-    let scope_db = ctx.db.clone();
-    #[cfg(loco_db)]
-    let ctx = scope_db.scope_with(|| H::after_context(ctx)).await?;
+    let ctx = {
+        // Attachment methods take no `ctx`: they find the storage as the ORM
+        // finds the database.
+        let service = Arc::new(crate::attachments::Service::of(&ctx));
+        crate::attachments::set_default(service.clone());
+        let scope_db = ctx.db.clone();
+        let ctx = service
+            .scope(scope_db.scope_with(|| H::after_context(ctx)))
+            .await?;
+        // `after_context` may have replaced the storage.
+        crate::attachments::set_default(Arc::new(crate::attachments::Service::of(&ctx)));
+        ctx
+    };
     #[cfg(not(loco_db))]
     let ctx = H::after_context(ctx).await?;
     // Every process gets the route table, not just the server: a task, a

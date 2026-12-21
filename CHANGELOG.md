@@ -4,6 +4,7 @@
 
 ### Added
 
+- Attachments, like Rails' Active Storage: `#[has_one_attached(avatar)]` and `#[has_many_attached(photos)]` on a `#[model(crate = loco_rs::orm)]` model, `user.avatar().attach(upload).await?` and `user.avatar().url(&ctx)?`. Files go to `ctx.storage`, metadata to `loco_blobs` and `loco_attachments` (`cargo loco generate attachments` writes the migration). `destroy` purges a record's attachments. `loco_rs::attachments::routes()` serves files and `direct_upload_routes()` takes browser uploads in the shape `activestorage.js` speaks. `md-5` and `mime_guess` become direct dependencies of the database features.
 - Compiler diagnostics for the traits an app implements (`Hooks`, `Initializer`, `BackgroundWorker`, `Task`, `Authenticable`, `SessionUser`, `Validatable`, `Mailer`, `Notifier`, `ViewRenderer`, `TenantEntity`, `WebhookSource`, `OAuthHandler`): a missing impl now says what to write, via `#[diagnostic::on_unimplemented]`.
 - Delayed jobs, like Active Job's `set(wait:)`: `BackgroundWorker::perform_in` and `perform_at`, backed by `Queue::enqueue_at` and `QueueProvider::enqueue_at` (Postgres, SQLite and Redis implement it; other providers get a provided default).
 - `cargo loco doctor --wiring` reports workers, tasks and controller files that exist but are not declared in `mod.rs` or registered in `src/app.rs`. Outside `BackgroundQueue` mode an unregistered worker is only a warning.

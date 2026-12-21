@@ -7,6 +7,7 @@
 #![allow(clippy::too_many_lines, clippy::struct_excessive_bools)]
 
 mod args;
+mod attached;
 mod enums;
 mod field_info;
 mod field_parse;
