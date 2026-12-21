@@ -86,6 +86,33 @@ under the `testing` feature, which the generated app already enables for tests.
 sending fails and `deliveries()` is empty, so a zero count here can mean the
 block is missing from `config/test.yaml`, not that mail was not sent.
 
+## Jobs, mail and tasks in a `boot_test` app
+
+`boot_test` swaps the configured queue for an in-memory one and stubs the
+mailer, so these work without Redis, Postgres queues or `mailer:` config:
+
+```rust
+let app = boot_test::<App>().await?;
+app.request.post("/api/posts").json(&params).await.assert_status_ok();
+
+app.assert_enqueued_jobs(1);
+app.assert_enqueued_with::<IndexPost>(&IndexPostArgs { id: 1 });
+app.perform_enqueued_jobs().await?;  // runs them, and any they enqueue
+
+app.assert_emails(1);                // mail actually delivered
+assert!(app.deliveries().messages[0].contains("Welcome"));
+
+app.run_task("prune_drafts", &[("days", "30")]).await?;
+```
+
+With `workers.mode: ForegroundBlocking` (the generated `test.yaml`) jobs are
+recorded *and* run as soon as they are enqueued. With `BackgroundQueue` they
+are only recorded until `perform_enqueued_jobs()`, which is how to test
+"enqueued but not yet sent": `assert_enqueued_emails(1)` then
+`assert_no_emails()`. Counts are since boot or the last
+`clear_enqueued_jobs()`; `enqueued_jobs_of::<J>()` and `performed_jobs()`
+give the records themselves.
+
 ## Model tests
 
 ```rust

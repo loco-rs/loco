@@ -1,3 +1,4 @@
+use crate::cli::output::say;
 use colored::Colorize;
 
 use crate::boot::{BootResult, ServeParams};
@@ -22,10 +23,10 @@ pub const BANNER: &str = r"
 
 pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
     let ctx = &boot_result.app_context;
-    println!("{BANNER}");
+    say!("{BANNER}");
     let config = &ctx.config;
 
-    println!("environment: {}", ctx.environment.to_string().green());
+    say!("environment: {}", ctx.environment.to_string().green());
 
     #[cfg(loco_db)]
     {
@@ -44,7 +45,7 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         }
 
         if !database.is_empty() {
-            println!(
+            say!(
                 "   database: {}",
                 database
                     .iter()
@@ -55,14 +56,14 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         }
     }
     if config.logger.enable {
-        println!("     logger: {}", config.logger.level.to_string().green());
+        say!("     logger: {}", config.logger.level.to_string().green());
     } else {
-        println!("     logger: {}", "disabled".bright_red());
+        say!("     logger: {}", "disabled".bright_red());
     }
     if cfg!(debug_assertions) {
-        println!("compilation: {}", "debug".bright_red());
+        say!("compilation: {}", "debug".bright_red());
     } else {
-        println!("compilation: {}", "release".green());
+        say!("compilation: {}", "release".green());
     }
 
     let mut modes = Vec::new();
@@ -89,7 +90,7 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         servingline.push(format!("scheduler is {}", "running".green()));
     }
     if !modes.is_empty() {
-        println!(
+        say!(
             "      modes: {}",
             modes
                 .iter()
@@ -99,6 +100,6 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         );
     }
 
-    println!();
-    println!("{}", servingline.join("\n"));
+    say!();
+    say!("{}", servingline.join("\n"));
 }

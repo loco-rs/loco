@@ -7,6 +7,27 @@
 //! This was the `rrgen` crate. It lives here so generators render with the
 //! same Tera 2 that `loco-rs` already builds; `rrgen` pulled in Tera 1 and
 //! everything Tera 1 depends on, the largest single cost in an app's build.
+/// Under `--json` the generator's progress lines must not reach stdout.
+static TO_STDERR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn say_line(line: &str) {
+    use std::io::Write as _;
+    if TO_STDERR.load(std::sync::atomic::Ordering::Relaxed) {
+        let _ = writeln!(std::io::stderr().lock(), "{line}");
+    } else {
+        let _ = writeln!(std::io::stdout().lock(), "{line}");
+    }
+}
+
+/// Sends the generator's progress lines to stderr instead of stdout.
+pub fn set_stdout_to_stderr(on: bool) {
+    TO_STDERR.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+macro_rules! say {
+    ($($arg:tt)*) => { $crate::rrgen::say_line(&format!($($arg)*)) };
+}
+
 use std::path::{Path, PathBuf};
 
 use crate::inflect::Inflect;
@@ -310,7 +331,7 @@ impl RRgen {
         };
 
         if frontmatter.skip_exists && path_to.exists() {
-            println!("skipped (exists): {}", path_to.display());
+            say!("skipped (exists): {}", path_to.display());
             return Ok(GenResult::Skipped);
         }
         if let Some(skip_glob) = frontmatter.skip_glob {
@@ -322,7 +343,7 @@ impl RRgen {
                 |dir| dir.join(&skip_glob).to_string_lossy().into_owned(),
             );
             if glob::glob(&skip_glob)?.count() > 0 {
-                println!("skipped (exists): {}", path_to.display());
+                say!("skipped (exists): {}", path_to.display());
                 return Ok(GenResult::Skipped);
             }
         }
@@ -337,15 +358,15 @@ impl RRgen {
         let pending = self.plan_injections(frontmatter.injections.as_deref())?;
 
         if path_to.exists() {
-            println!("overwritten: {}", path_to.display());
+            say!("overwritten: {}", path_to.display());
         } else {
-            println!("added: {}", path_to.display());
+            say!("added: {}", path_to.display());
         }
         write_file(&path_to, &body)?;
 
         for (path, content) in pending {
             write_file(&path, &content)?;
-            println!("injected: {}", path.display());
+            say!("injected: {}", path.display());
         }
 
         Ok(GenResult::Generated {
