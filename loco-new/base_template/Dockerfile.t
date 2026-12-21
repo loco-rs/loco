@@ -31,6 +31,11 @@ ENV LOCO_ENV=production
 # The database is a file: keep /app/storage on a volume.
 ENV DATABASE_URL="sqlite:///app/storage/production.sqlite?mode=rwc"
 {%- endif %}
+{%- if settings.background and settings.background.queue_kind == "Sqlite" %}
+{%- if settings.db and settings.db.kind == "sqlite" %}{% else %}
+ENV QUEUE_URL="sqlite:///app/storage/queue.sqlite?mode=rwc"
+{%- endif %}
+{%- endif %}
 COPY --from=build /app/target/release/{{settings.module_name}}-cli bin/{{settings.module_name}}-cli
 COPY --chmod=755 bin/docker-entrypoint bin/docker-entrypoint
 COPY config config

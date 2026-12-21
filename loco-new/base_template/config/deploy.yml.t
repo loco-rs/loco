@@ -24,29 +24,39 @@ env:
   clear:
     HOST: https://app.example.com
     SUPPORT_EMAIL: support@example.com
+  # The values come from .kamal/secrets. An app that uses `cargo loco
+  # credentials` also lists LOCO_MASTER_KEY here and there.
+{%- if settings.db %}
   secret:
-    - KAMAL_REGISTRY_PASSWORD
 {%- if settings.auth %}
     - JWT_SECRET
 {%- endif %}
-{%- if settings.db and settings.db.kind == "pg" %}
+{%- if settings.db.kind == "pg" %}
     - DATABASE_URL
 {%- endif %}
 {%- if settings.background and settings.background.queue_kind == "Redis" %}
     - REDIS_URL
-{%- elif settings.background and settings.background.queue_kind == "Postgres" %}
-{%- if settings.db and settings.db.kind == "pg" %}{% else %}
+{%- elif settings.background and settings.background.queue_kind == "Postgres" and settings.db.kind != "pg" %}
     - QUEUE_URL
-{%- endif %}
 {%- endif %}
 {%- if settings.mailer %}
     - MAILER_HOST
     - MAILER_USER
     - MAILER_PASSWORD
 {%- endif %}
-{%- if settings.db and settings.db.kind == "sqlite" %}
+{%- elif settings.background and settings.background.queue_kind == "Redis" %}
+  secret:
+    - REDIS_URL
+{%- elif settings.background and settings.background.queue_kind == "Postgres" %}
+  secret:
+    - QUEUE_URL
+{%- endif %}
+{%- set sqlite_file = false %}
+{%- if settings.db and settings.db.kind == "sqlite" %}{% set sqlite_file = true %}{% endif %}
+{%- if settings.background and settings.background.queue_kind == "Sqlite" %}{% set sqlite_file = true %}{% endif %}
+{%- if sqlite_file %}
 
-# The SQLite database outlives the container.
+# SQLite files outlive the container.
 volumes:
   - "{{settings.package_name}}_storage:/app/storage"
 {%- endif %}

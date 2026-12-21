@@ -25,6 +25,16 @@ impl Generator<'_> {
             let relation = &relation.name;
             quote!(__console.relation(#model::#relation);)
         });
+        let opaque = self.fields.iter().filter_map(|field| {
+            let ty = &field.ty;
+            let Type::Path(path) = ty else { return None };
+            let last = path.path.segments.last()?.ident.to_string();
+            // `Encrypted<S>` says how to seal itself; these do not.
+            (last.starts_with("Encrypted") && last != "Encrypted").then(|| {
+                let name = field.ident.unraw().to_string();
+                quote!(__console.opaque(#name);)
+            })
+        });
         let writable = (self.writable && self.has_key())
             .then(|| quote!(__console.writable(#model::column_defaults);));
         Some(quote! {
@@ -36,6 +46,7 @@ impl Generator<'_> {
                             use #krate::console::model::NoHooks as _;
                             let mut __console =
                                 #krate::console::model::Registration::<#model>::new(engine, #name);
+                            #(#opaque)*
                             #writable
                             #(#relations)*
                             <#model>::__console_scopes(&mut __console);
@@ -219,19 +230,20 @@ fn register(krate: &Tokens, model: &Type, function: &ImplItemFn) -> Result<Token
     } else {
         call
     };
-    let value = if returns_result(&signature.output) {
-        quote!((#value).map_err(#krate::console::error)?)
+    let checked = if returns_result(&signature.output) {
+        quote!(let __value = __value.map_err(#krate::console::error)?;)
     } else {
-        value
+        quote!()
     };
     let written = signature
         .receiver()
         .is_some_and(|r| r.reference.is_some() && r.mutability.is_some())
-        .then(|| quote!(__it.written();));
+        .then(|| quote!(__it.written()?;));
     let body = quote! {
         #(#reads)*
         let __value = #value;
         #written
+        #checked
         ::core::result::Result::Ok(#krate::console::model::Returned(__value).script())
     };
     let count = types.len();

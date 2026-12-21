@@ -36,6 +36,27 @@ const BUILT_IN: &[&str] = &[
     "is_empty", "last", "len", "limit", "offset", "order", "query", "save", "to_a", "update",
 ];
 
+/// Columns the console neither reads nor writes: encrypted ones whose sealing only their field
+/// type knows (`EncryptedBytes`, `EncryptedJson`, `EncryptedDocument`).
+static OPAQUE: Mutex<BTreeSet<(&'static str, &'static str)>> = Mutex::new(BTreeSet::new());
+
+fn is_opaque<M: Model>(info: &ColumnInfo) -> bool {
+    OPAQUE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .contains(&(M::TABLE, info.name))
+}
+
+fn refuse_opaque<M: Model>(info: &ColumnInfo) -> ScriptResult<()> {
+    if is_opaque::<M>(info) {
+        return Err(error(format!(
+            "`{}` is encrypted and cannot be read or written from the console",
+            info.field
+        )));
+    }
+    Ok(())
+}
+
 /// The message for a call to something the console does not have: a method of a model that is not
 /// marked `#[console]`, or a built-in given the wrong arguments. `None` when the error is about
 /// anything else.
@@ -99,19 +120,43 @@ impl<M: Model> ConsoleRecord<M> {
         &mut self.record
     }
 
-    /// After a method that took `&mut self`: one that wrote the row moved its lock version or
-    /// `updated_at`, and the record is then what is stored.
-    pub fn written(&mut self) {
-        let moved = M::LOCK_VERSION
-            .into_iter()
-            .chain(M::UPDATED_AT.iter().copied())
-            .any(|column| {
-                index::<M>(column)
-                    .is_some_and(|at| self.record.__bind_at(at) != self.stored.__bind_at(at))
-            });
-        if moved {
-            self.stored = self.record.clone();
+    /// After a method that took `&mut self`: what it wrote to the row is now stored. The row is
+    /// read again, and each column the record agrees with it on moves the baseline; what differs
+    /// is still to be saved. A `lock_version` another writer moved stays, so `save` refuses.
+    ///
+    /// # Errors
+    /// When the row cannot be read.
+    pub fn written(&mut self) -> ScriptResult<()> {
+        let mut query = ConsoleQuery::new(Query::<M>::new());
+        for (at, info) in M::COLUMNS.iter().enumerate() {
+            if info.primary_key {
+                let Some(bind) = self.record.__bind_at(at) else {
+                    return Ok(());
+                };
+                query = match matches::<M>(info.name, vec![bind]) {
+                    Some(node) => query.and(node),
+                    None => return Ok(()),
+                };
+            }
         }
+        if M::COLUMNS.iter().all(|c| !c.primary_key) {
+            return Ok(());
+        }
+        let Some(row) = query.load()?.into_iter().next() else {
+            return Ok(());
+        };
+        let agreed: Vec<(&'static str, Bind)> = M::COLUMNS
+            .iter()
+            .enumerate()
+            .filter(|(_, info)| !info.primary_key)
+            .filter_map(|(at, info)| {
+                let now = row.record.__bind_at(at)?;
+                let here = self.record.__bind_at(at)?;
+                same(info, &now, &here).then_some((info.name, now))
+            })
+            .collect();
+        self.stored = self.stored.__with_binds(&agreed);
+        Ok(())
     }
 
     fn bind(&self, column: &str) -> Option<Bind> {
@@ -128,10 +173,18 @@ impl<M: Model> ConsoleRecord<M> {
                 M::NAME
             )));
         }
-        let bind = written_bind(info, value)?;
+        let bind = written_bind::<M>(info, value)?;
+        let before = self.bind(info.name);
         let record = self.record.__with_binds(&[(info.name, bind.clone())]);
         let kept = index::<M>(info.name).and_then(|at| record.__bind_at(at));
-        if !kept.is_some_and(|kept| same(info, &kept, &bind)) {
+        // A field that cannot hold the value keeps what it had; one that can may give it back in
+        // another form (a numeric, a typed JSON document).
+        let refused = kept.as_ref().is_none_or(|kept| {
+            !same(info, kept, &bind)
+                && before.as_ref() == Some(kept)
+                && to_dynamic(kept).to_string() != to_dynamic(&bind).to_string()
+        });
+        if refused {
             return Err(error(format!(
                 "`{}` of {} cannot hold {value:?}",
                 info.field,
@@ -163,6 +216,9 @@ impl<M: Model> ConsoleRecord<M> {
 
     /// The column as the script reads it: an encrypted one as its plaintext.
     fn read(&self, at: usize, info: &ColumnInfo) -> Dynamic {
+        if is_opaque::<M>(info) {
+            return "[FILTERED]".into();
+        }
         let Some(bind) = self.record.__bind_at(at) else {
             return Dynamic::UNIT;
         };
@@ -179,7 +235,8 @@ impl<M: Model> ConsoleRecord<M> {
             .enumerate()
             .map(|(at, info)| {
                 let value = self.record.__bind_at(at).map_or(Dynamic::UNIT, |bind| {
-                    let hidden = info.encryption.is_some() && !matches!(bind, Bind::Null(_))
+                    let hidden = is_opaque::<M>(info)
+                        || info.encryption.is_some() && !matches!(bind, Bind::Null(_))
                         || crate::inspect::attribute::<M>(info.field, &bind) == "[FILTERED]";
                     if hidden {
                         "[FILTERED]".into()
@@ -232,7 +289,8 @@ fn same(info: &ColumnInfo, a: &Bind, b: &Bind) -> bool {
 }
 
 /// The bind that writes a script value to a column: an encrypted one is sealed.
-fn written_bind(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Bind> {
+fn written_bind<M: Model>(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Bind> {
+    refuse_opaque::<M>(info)?;
     let bind = from_dynamic(info.logical, value)?;
     let (Some(encryption), Bind::Text(text)) = (&info.encryption, &bind) else {
         return Ok(bind);
@@ -245,7 +303,8 @@ fn written_bind(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Bind> {
 }
 
 /// Every bind a stored row may hold for a script value in a condition.
-fn matched_binds(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Vec<Bind>> {
+fn matched_binds<M: Model>(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Vec<Bind>> {
+    refuse_opaque::<M>(info)?;
     let bind = from_dynamic(info.logical, value)?;
     let (Some(encryption), Bind::Text(text)) = (&info.encryption, &bind) else {
         return Ok(vec![bind]);
@@ -465,12 +524,12 @@ fn narrowed<M: Model>(
     for given in given::<M>(parents, map)? {
         let (column_name, binds) = match given {
             Given::Keys(name, bind) => (name, vec![bind]),
-            Given::One(name, value) => (name, matched_binds(column::<M>(name)?, &value)?),
+            Given::One(name, value) => (name, matched_binds::<M>(column::<M>(name)?, &value)?),
             Given::Any(name, items) => {
                 let info = column::<M>(name)?;
                 let mut binds = Vec::new();
                 for item in &items {
-                    binds.extend(matched_binds(info, item)?);
+                    binds.extend(matched_binds::<M>(info, item)?);
                 }
                 (name, binds)
             }
@@ -564,6 +623,16 @@ impl<'e, M: Model> Registration<'e, M> {
             module: Module::new(),
             parents: Parents::default(),
             _model: PhantomData,
+        }
+    }
+
+    /// Keeps the console off the column of the field `name`; see [`OPAQUE`].
+    pub fn opaque(&mut self, name: &'static str) {
+        if let Some(info) = M::COLUMNS.iter().find(|c| c.field == name) {
+            OPAQUE
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert((M::TABLE, info.name));
         }
     }
 
@@ -826,7 +895,7 @@ impl<'e, M: Model> Registration<'e, M> {
                     )));
                 }
                 for (key, value) in keys.iter().zip(&values) {
-                    query = match matches::<M>(key.name, matched_binds(key, value)?) {
+                    query = match matches::<M>(key.name, matched_binds::<M>(key, value)?) {
                         Some(node) => query.and(node),
                         None => query.none(),
                     };
@@ -912,7 +981,7 @@ where
                             if M::LOCK_VERSION == Some(info.name) || info.generated {
                                 return Err(error(format!("`{name}` cannot be assigned")));
                             }
-                            values.push((info.name, written_bind(info, &value)?));
+                            values.push((info.name, written_bind::<M>(info, &value)?));
                         }
                         Given::Keys(name, bind) => values.push((name, bind)),
                         Given::Any(name, _) => {

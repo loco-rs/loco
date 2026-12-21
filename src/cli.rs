@@ -1403,23 +1403,20 @@ async fn handle_job_command(
                 json: serde_json::json!({ "job": job }),
             })
         }
-        other => {
-            run_job_operation(other, &queue).await?;
-            Ok(Reply::silent())
-        }
+        other => Ok(run_job_operation(other, &queue).await?),
     }
 }
 
-/// The queue operations, which print as they go.
-async fn run_job_operation(command: &JobsCommands, queue: &Queue) -> crate::Result<()> {
+/// The operations on the queue.
+async fn run_job_operation(command: &JobsCommands, queue: &Queue) -> crate::Result<Reply> {
     match command {
-        // Answered with a `Reply` by the caller.
-        JobsCommands::List { .. } | JobsCommands::Show { .. } => Ok(()),
-        JobsCommands::Cancel { name } => queue.cancel_jobs(name).await,
+        // Answered by the caller.
+        JobsCommands::List { .. } | JobsCommands::Show { .. } => {}
+        JobsCommands::Cancel { name } => queue.cancel_jobs(name).await?,
         JobsCommands::Tidy {} => {
             queue
                 .clear_by_status(vec![JobStatus::Completed, JobStatus::Cancelled])
-                .await
+                .await?;
         }
         JobsCommands::Purge {
             max_age,
@@ -1427,31 +1424,42 @@ async fn run_job_operation(command: &JobsCommands, queue: &Queue) -> crate::Resu
             dump,
         } => {
             let status = status.clone().unwrap_or_else(default_purge_statuses);
-
-            if let Some(path) = dump {
-                let dump_path = queue
-                    .dump(path.as_path(), Some(&status), Some(*max_age))
-                    .await?;
-
-                println!("Jobs successfully dumped to: {}", dump_path.display());
+            let dumped = match dump {
+                Some(path) => Some(
+                    queue
+                        .dump(path.as_path(), Some(&status), Some(*max_age))
+                        .await?,
+                ),
+                None => None,
+            };
+            queue.clear_jobs_older_than(*max_age, &status).await?;
+            if let Some(path) = dumped {
+                return Ok(dump_reply(&path));
             }
-
-            queue.clear_jobs_older_than(*max_age, &status).await
         }
         JobsCommands::Dump { status, folder } => {
-            let dump_path = queue.dump(folder.as_path(), status.as_ref(), None).await?;
-            println!("Jobs successfully dumped to: {}", dump_path.display());
-            Ok(())
+            let path = queue.dump(folder.as_path(), status.as_ref(), None).await?;
+            return Ok(dump_reply(&path));
         }
-        JobsCommands::Import { file } => queue.import(file.as_path()).await,
+        JobsCommands::Import { file } => queue.import(file.as_path()).await?,
         JobsCommands::Retry { id } => {
             let retried = queue.retry_failed(id.as_deref()).await?;
             // The count is the whole point: `--id` on an already-retried or
             // non-existent job is not an error, it just matches nothing.
-            println!("{retried} job(s) moved back to the queue");
-            Ok(())
+            return Ok(Reply {
+                json: serde_json::json!({ "retried": retried }),
+                text: format!("{retried} job(s) moved back to the queue"),
+            });
         }
-        JobsCommands::Requeue { from_age } => queue.requeue(from_age).await,
+        JobsCommands::Requeue { from_age } => queue.requeue(from_age).await?,
+    }
+    Ok(Reply::silent())
+}
+
+fn dump_reply(path: &std::path::Path) -> Reply {
+    Reply {
+        json: serde_json::json!({ "path": path }),
+        text: format!("Jobs successfully dumped to: {}", path.display()),
     }
 }
 

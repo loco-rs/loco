@@ -5,6 +5,8 @@ target
 .env.*
 config/local.yaml
 config/*.local.yaml
+# Keys are never part of an image; give LOCO_MASTER_KEY at run time.
+config/credentials/*.key
 *.sqlite
 *.sqlite-*
 storage

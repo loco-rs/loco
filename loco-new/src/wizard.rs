@@ -380,20 +380,6 @@ fn select_background(args: &ArgsPlaceholder, db: &DBOption) -> crate::Result<Bac
     Ok(bgopt)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_default_queue_is_in_the_app_database() {
-        let first = |db| background_options(&db)[0].clone();
-        assert_eq!(first(DBOption::Sqlite), BackgroundOption::QueueSqlite);
-        assert_eq!(first(DBOption::Postgres), BackgroundOption::QueuePostgres);
-        assert_eq!(first(DBOption::None), BackgroundOption::Async);
-        assert_eq!(background_options(&DBOption::Sqlite).len(), 5);
-    }
-}
-
 /// Prompts the user to select an asset configuration if none is provided in the
 /// arguments.
 fn select_asset(args: &ArgsPlaceholder) -> crate::Result<AssetsOption> {
@@ -433,4 +419,18 @@ pub fn select_embedded_assets(args: &ArgsPlaceholder, asset: &AssetsOption) -> c
         .default(false)
         .interact()?;
     Ok(answer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_queue_is_in_the_app_database() {
+        let first = |db| background_options(&db)[0].clone();
+        assert_eq!(first(DBOption::Sqlite), BackgroundOption::QueueSqlite);
+        assert_eq!(first(DBOption::Postgres), BackgroundOption::QueuePostgres);
+        assert_eq!(first(DBOption::None), BackgroundOption::Async);
+        assert_eq!(background_options(&DBOption::Sqlite).len(), 5);
+    }
 }

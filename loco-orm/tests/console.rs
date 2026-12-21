@@ -108,6 +108,16 @@ impl Vault {
     }
 
     #[console]
+    pub async fn shut(&mut self) -> loco_orm::Result<()> {
+        *self = self
+            .change()
+            .set(Vault::state, State::Shut)
+            .update()
+            .await?;
+        Ok(())
+    }
+
+    #[console]
     pub fn open_up(&mut self) {
         self.state = State::Open;
     }
@@ -330,6 +340,21 @@ fn script(engine: &console::rhai::Engine) {
         "`shred` is not callable from the console; mark it #[console]",
     );
 
+    // A method that writes leaves unsaved assignments to be saved, and moves the baseline for
+    // what it wrote.
+    check(
+        engine,
+        r#"let p = Post::find_by(#{ title: "uno" });
+           p.title = "tres"; p.publish(); p.save();
+           Post::find(p.id).title == "tres""#,
+    );
+    check(
+        engine,
+        r#"let p = Post::find_by(#{ title: "tres" });
+           p.publish(); p.live = false; p.save();
+           !Post::find(p.id).live"#,
+    );
+
     // What the prompt and `eval --json` print hides filtered attributes.
     let inspected = console::inspect(
         engine,
@@ -376,6 +401,17 @@ fn vault(engine: &console::rhai::Engine) {
     );
     let json = console::json(engine, &engine.eval("Vault::first()").unwrap()).unwrap();
     assert_eq!(json["email"], "[FILTERED]");
+
+    // After a method that wrote, the record is not stale.
+    check(
+        engine,
+        r#"let v = Vault::first(); v.shut(); v.note = "after"; v.save();
+           Vault::find(v.id).note == "after""#,
+    );
+    check(
+        engine,
+        r#"let v = Vault::first(); v.open_up(); v.save(); Vault::open().count() == 1"#,
+    );
 
     // A value the field cannot hold is refused, and nothing is stored.
     refused(
