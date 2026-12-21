@@ -735,14 +735,23 @@ impl Commands {
             #[cfg(loco_db)]
             Self::Db { command, .. } => match command {
                 DbCommands::Create => "db create",
+                DbCommands::Prepare => "db prepare",
+                DbCommands::Drop => "db drop",
                 DbCommands::Migrate => "db migrate",
-                DbCommands::Down { .. } => "db down",
+                DbCommands::Rollback { .. } => "db rollback",
                 DbCommands::Redo { .. } => "db redo",
                 DbCommands::Reset => "db reset",
                 DbCommands::Truncate => "db truncate",
                 // `--dump` writes files, not the database.
                 DbCommands::Seed { dump: false, .. } => "db seed",
-                DbCommands::Seed { .. } | DbCommands::Status | DbCommands::Schema => return None,
+                DbCommands::Schema {
+                    command: Some(SchemaCommands::Load),
+                } => "db schema load",
+                DbCommands::Fixtures { .. } => "db fixtures load",
+                // A schema dump writes a file too.
+                DbCommands::Seed { .. } | DbCommands::Status | DbCommands::Schema { .. } => {
+                    return None
+                }
             },
             Self::Jobs { command } => match command {
                 JobsCommands::Cancel { .. } => "jobs cancel",
@@ -1199,6 +1208,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         match command {
             DbCommands::Drop => {
                 logger::init::<H>(&config.logger)?;
+                audit.iter().for_each(Audit::record);
                 let dropped = db::drop(&config.database.uri, &environment).await?;
                 return Ok(Reply {
                     json: serde_json::json!({ "dropped": true }),
@@ -1822,6 +1832,22 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[cfg(loco_db)]
+    #[rstest]
+    #[case::create("create", true)]
+    #[case::prepare("prepare", true)]
+    #[case::drop("drop", true)]
+    #[case::rollback("rollback", true)]
+    #[case::schema_load("schema load", true)]
+    #[case::fixtures("fixtures load", true)]
+    #[case::schema_dump("schema dump", false)]
+    #[case::status("status", false)]
+    fn database_writes_need_the_flag(#[case] command: &str, #[case] writes: bool) {
+        let args = ["loco", "db"].into_iter().chain(command.split(' '));
+        let cli = Cli::try_parse_from(args).expect("parses");
+        assert_eq!(cli.command.write_name().is_some(), writes);
     }
 
     #[cfg(loco_db)]
