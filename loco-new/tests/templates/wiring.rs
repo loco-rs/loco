@@ -1,6 +1,6 @@
 //! A freshly generated starter must have nothing `loco doctor --wiring` would
-//! flag: every file under `src/workers` is declared, and the worker is
-//! registered exactly when it exists.
+//! flag: every file under `src/jobs` is declared, and the job is registered
+//! exactly when it exists.
 //!
 //! The runtime half of `doctor --wiring` needs the generated app compiled, so
 //! this checks the same facts from the generated source.
@@ -18,7 +18,7 @@ fn read(generator: &TestGenerator, path: &str) -> String {
 }
 
 #[rstest]
-fn a_generated_starter_wires_its_worker_consistently(
+fn a_generated_starter_wires_its_job_consistently(
     #[values(
         None,
         Some(BackgroundOption::Async),
@@ -29,7 +29,7 @@ fn a_generated_starter_wires_its_worker_consistently(
     #[values(DBOption::None, DBOption::Sqlite)] db: DBOption,
 ) {
     let background: Option<Background> = background.and_then(Option::<Background>::from);
-    let has_worker = background.is_some();
+    let has_job = background.is_some();
     let generator = TestGenerator::generate(settings::Settings {
         package_name: "loco-app-test".to_string(),
         module_name: "loco_app_test".to_string(),
@@ -40,34 +40,34 @@ fn a_generated_starter_wires_its_worker_consistently(
 
     let lib_rs = read(&generator, "src/lib.rs");
     let app_rs = read(&generator, "src/app.rs");
-    let mod_rs = read(&generator, "src/workers/mod.rs");
-    let worker_file = generator.path("src/workers/downloader.rs").is_file();
+    let mod_rs = read(&generator, "src/jobs/mod.rs");
+    let job_file = generator.path("src/jobs/download_job.rs").is_file();
 
-    let declares_workers = Regex::new(r"(?m)^\s*pub\s+mod\s+workers\s*;").unwrap();
-    let declares_downloader = Regex::new(r"(?m)^\s*pub\s+mod\s+downloader\s*;").unwrap();
+    let declares_jobs = Regex::new(r"(?m)^\s*pub\s+mod\s+jobs\s*;").unwrap();
+    let declares_download_job = Regex::new(r"(?m)^\s*pub\s+mod\s+download_job\s*;").unwrap();
 
     assert_eq!(
-        worker_file, has_worker,
-        "downloader.rs follows the background option"
+        job_file, has_job,
+        "download_job.rs follows the background option"
     );
     assert_eq!(
-        declares_workers.is_match(&lib_rs),
-        has_worker,
-        "src/lib.rs declares `workers` exactly when the directory exists"
+        declares_jobs.is_match(&lib_rs),
+        has_job,
+        "src/lib.rs declares `jobs` exactly when the directory exists"
     );
     assert_eq!(
-        generator.path("src/workers/mod.rs").is_file(),
-        has_worker,
-        "src/workers/mod.rs exists exactly when there is a worker"
+        generator.path("src/jobs/mod.rs").is_file(),
+        has_job,
+        "src/jobs/mod.rs exists exactly when there is a job"
     );
     assert_eq!(
-        declares_downloader.is_match(&mod_rs),
-        worker_file,
-        "src/workers/mod.rs declares each worker file it has"
+        declares_download_job.is_match(&mod_rs),
+        job_file,
+        "src/jobs/mod.rs declares each job file it has"
     );
     assert_eq!(
-        app_rs.contains("queue.register(DownloadWorker::build(ctx))"),
-        worker_file,
-        "the worker is registered exactly when its file exists"
+        app_rs.contains("jobs.register::<DownloadJob>()"),
+        job_file,
+        "the job is registered exactly when its file exists"
     );
 }

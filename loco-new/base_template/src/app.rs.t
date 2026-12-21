@@ -8,9 +8,6 @@ use loco_rs::{
         Initializer,
         {%- endif %}
     },
-    {%- if settings.background %}
-    bgworker::{BackgroundWorker, Queue},
-    {%- endif %}
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
@@ -18,6 +15,9 @@ use loco_rs::{
     db,
     {%- endif %}
     environment::Environment,
+    {%- if settings.background %}
+    jobs::Jobs,
+    {%- endif %}
     task::Tasks,
     Result,
 };
@@ -31,7 +31,7 @@ use crate::{
     , models::users::User
     {%- endif %}
     {%- if settings.background %}
-    , workers::downloader::DownloadWorker
+    , jobs::download_job::DownloadJob
     {%- endif %}
 };
 use crate::settings::AppSettings;
@@ -89,9 +89,8 @@ impl Hooks for App {
 
     {%- if settings.background %}
 
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(DownloadWorker::build(ctx)).await?;
-        Ok(())
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
     }
     {%- endif %}
 

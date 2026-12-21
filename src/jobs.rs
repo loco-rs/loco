@@ -127,7 +127,8 @@ where
         .map_err(|_| bad())
 }
 
-/// A plain argument, queued as its JSON: a count, a string, a struct of ids.
+/// A plain argument goes in the same `Json` a handler uses, and is queued as
+/// its JSON: a count, a string, a struct of ids.
 ///
 /// ```rust,ignore
 /// impl Job for ResizeJob {
@@ -136,8 +137,7 @@ where
 /// }
 /// ResizeJob::perform_later(&ctx, &Json(args)).await?;
 /// ```
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Json<T>(pub T);
+pub use crate::controller::Json;
 
 impl<T> JobArgs for Json<T>
 where
@@ -342,6 +342,7 @@ impl Jobs {
 
     /// Adds the job `J`. Registering the same job twice is a no-op.
     pub fn register<J: Job>(&mut self) -> &mut Self {
+        crate::doctor::record_job(type_name::<J>());
         let name = J::job_name();
         if !self.names.contains(&name) {
             self.names.push(name);
@@ -446,7 +447,7 @@ mod tests {
         let value = Json(vec![1, 2]).serialize_args().unwrap();
         assert_eq!(value, serde_json::json!([1, 2]));
         let back = Json::<Vec<i32>>::deserialize_args(value).await.unwrap();
-        assert_eq!(back, Json(vec![1, 2]));
+        assert_eq!(back.0, vec![1, 2]);
     }
 }
 

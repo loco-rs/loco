@@ -11,6 +11,7 @@ use axum::Router;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
+use crate::cli::output::say;
 #[cfg(loco_db)]
 use crate::db;
 use crate::{
@@ -190,7 +191,7 @@ async fn shutdown_and_await_queue_worker(
         queue.shutdown()?;
     }
 
-    println!("press ctrl-c again to force quit");
+    say!("press ctrl-c again to force quit");
     select! {
         _ = handle => {}
         () = shutdown_signal() => {}
@@ -220,7 +221,7 @@ pub async fn run_task<H: Hooks>(
     } else {
         let list = tasks.list();
         for item in &list {
-            println!("{:<30}[{}]", item.name, item.detail);
+            say!("{:<30}[{}]", item.name, item.detail);
         }
     }
     Ok(())
@@ -289,7 +290,7 @@ pub async fn run_scheduler<H: Hooks>(
 
     let scheduler = scheduler::<H>(app_context, config, name, tag)?;
     if list {
-        println!("{scheduler}");
+        say!("{scheduler}");
         Ok(())
     } else {
         Ok(scheduler.run().await?)
@@ -318,13 +319,26 @@ pub enum RunDbCommand {
         from: PathBuf,
         dump: bool,
     },
-    /// Dump the database schema as loco-orm migration source (`schema_dump.rs`).
+    /// Dump the database schema as loco-orm migration source ([`SCHEMA_DUMP_FILE`]).
     Schema,
+    /// Empty the database and build it from [`Hooks::schema`], recording every
+    /// migration as applied (Rails `db:schema:load`).
+    SchemaLoad,
+    /// Load the schema (or migrate) and seed a database nothing has run on yet;
+    /// migrate one that has (Rails `db:prepare`, once the database exists).
+    Prepare,
+    /// Replace the rows of every table that has a fixture file in the folder (Rails
+    /// `db:fixtures:load`).
+    FixturesLoad(PathBuf),
 }
 
-/// The file `cargo loco db schema` writes.
+/// The file `cargo loco db schema` writes (Rails' `db/schema.rb`).
 #[cfg(loco_db)]
-pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
+pub const SCHEMA_DUMP_FILE: &str = "db/schema.rs";
+
+/// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
+#[cfg(loco_db)]
+const SEED_DIR: &str = "src/fixtures";
 
 /// Handles database commands.
 #[cfg(loco_db)]
@@ -350,7 +364,7 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
-            println!("{}", db::status_table::<H>(&app_context.db).await?);
+            say!("{}", db::status_table::<H>(&app_context.db).await?);
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
@@ -370,8 +384,41 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Schema => {
             let schema = db::dump_schema(&app_context.db).await?;
+            if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
+                std::fs::create_dir_all(dir)?;
+            }
             std::fs::write(SCHEMA_DUMP_FILE, schema)?;
-            println!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
+            say!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
+        }
+        RunDbCommand::SchemaLoad => {
+            db::refuse_in_production(&app_context.environment, "db schema load")?;
+            let schema = H::schema().ok_or_else(|| {
+                Error::string(&format!(
+                    "no schema to load: dump one with `cargo loco db schema dump` and \
+                     return its `schema` function from `Hooks::schema` ({SCHEMA_DUMP_FILE})"
+                ))
+            })?;
+            db::cli_migrator::<H>(&app_context.db)
+                .load_schema(schema)
+                .await?;
+        }
+        RunDbCommand::Prepare => {
+            let migrator = db::cli_migrator::<H>(&app_context.db);
+            if migrator.current_version().await?.is_none() {
+                if let Some(schema) = H::schema() {
+                    migrator.load_schema(schema).await?;
+                }
+                migrator.up().await?;
+                app_context
+                    .db_scope(|| H::seed(app_context, Path::new(SEED_DIR)))
+                    .await?;
+            } else {
+                migrator.up().await?;
+            }
+        }
+        RunDbCommand::FixturesLoad(from) => {
+            let loaded = db::load_fixtures(&app_context.db, &from).await?;
+            println!("Loaded {loaded} fixture rows from '{}'", from.display());
         }
     }
     Ok(())
@@ -385,6 +432,16 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
 pub async fn create_context<H: Hooks>(
     environment: &Environment,
     config: Config,
+) -> Result<AppContext> {
+    Box::pin(create_context_on::<H>(environment, config, false)).await
+}
+
+/// [`create_context`], with `ctx.db` pinned to one transaction that is never
+/// committed when `pinned` is set (a test's database: [`loco_orm::Db::pinned`]).
+pub(crate) async fn create_context_on<H: Hooks>(
+    environment: &Environment,
+    config: Config,
+    pinned: bool,
 ) -> Result<AppContext> {
     if config.logger.pretty_backtrace {
         // SAFETY: `create_context` runs during boot, before the server or any
@@ -408,6 +465,12 @@ pub async fn create_context<H: Hooks>(
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
+    // Everything built from here on (the cache, the hooks, the router) holds
+    // the pinned handle, so all of it runs inside the test's transaction.
+    #[cfg(loco_db)]
+    let db = if pinned { db.pinned().await? } else { db };
+    #[cfg(not(loco_db))]
+    let _ = pinned;
 
     #[cfg(feature = "mailer")]
     let mailer = match config.mailer.as_ref() {
@@ -629,7 +692,7 @@ async fn setup_routes_scoped<H: Hooks>(
     Ok(crate::controller::scope_requests(router, app_context))
 }
 
-async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
+pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);

@@ -7,6 +7,10 @@ injections:
 - into: "src/workers/mod.rs"
   append: true
   content: "pub mod {{ module_name}};"
+- into: "src/lib.rs"
+  append: true
+  skip_if: "pub mod workers;"
+  content: "pub mod workers;"
 - into: src/app.rs
   after: "fn connect_workers"
   content: "        queue.register(crate::workers::{{module_name}}::Worker::build(ctx)).await?;"---

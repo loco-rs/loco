@@ -95,7 +95,7 @@ AuthMailer::send_welcome(&ctx, &user).await?;
 ```
 
 For anything slow or non-critical to the response, enqueue instead — send the
-mail from inside a `BackgroundWorker` so a flaky SMTP server cannot fail the
+mail from inside a `Job` so a flaky SMTP server cannot fail the
 user's request. See `background-job.md`.
 
 ## Configuration
@@ -131,7 +131,7 @@ Then assert on delivered mail in a request test rather than standing up a real
 SMTP server:
 
 ```rust
-let deliveries = ctx.mailer.unwrap().deliveries();
+let deliveries = ctx.mailer.deliveries();
 assert_eq!(deliveries.count, 1);
 assert!(deliveries.messages[0].contains("expected text"));
 ```
