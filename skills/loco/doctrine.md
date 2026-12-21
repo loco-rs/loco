@@ -80,7 +80,7 @@ made it a consuming method instead of a mutating one.
 ### 3. No autoloading → the generators are not optional
 
 Rails autoloads `app/models/*.rb`. Rust requires explicit `mod` declarations,
-route registration, and worker registration in `src/app.rs`. That wiring is
+route registration, and job registration in `src/app.rs`. That wiring is
 mechanical, easy to get subtly wrong, and there is a generator for every piece
 of it. **This makes `cargo loco generate` more important in Loco than `rails g`
 is in Rails, not less.** Generate first, then edit the generated file.
@@ -110,7 +110,7 @@ Rails raises and a rescue handler turns it into a 500. Loco returns
 `loco_rs::Result<T>` and `?` propagates. Consequences:
 
 - Handlers return `Result<Response>`. Use `?`. Never `.unwrap()` or `.expect()`
-  in a handler or worker — a panic there is a crashed request, not a 500.
+  in a handler or job — a panic there is a crashed request, not a 500.
 - `ModelError` converts into `Error` automatically, so a model call inside a
   handler is just `.await?`.
 - Return the framework's typed errors (`Error::NotFound`,
@@ -144,7 +144,7 @@ Rails uses `include Concern`. Loco uses traits, and the important ones are:
 | `#[validate(..)]` on a field | `validates :email, ...` | declarative validation, run by every `create`/`update` |
 | `Callbacks` (opt in with `#[model(callbacks)]`) | `before_save` callbacks | lifecycle hooks: fill derived fields, halt a write |
 | `Authenticable` | Devise's user contract | lets the auth middleware find your user |
-| `Hooks` | `config/application.rb` | app-level wiring: routes, workers, tasks, seeds |
+| `Hooks` | `config/application.rb` | app-level wiring: routes, jobs, tasks, seeds |
 
 ### 7. Ruby's runtime config → typed, declarative YAML
 
@@ -165,7 +165,7 @@ wrong is the most common structural mistake in generated Loco code.
 | Loco | Rails ancestor | Triggered by | Runs in | Use when |
 |---|---|---|---|---|
 | **`Task`** | `rake task` | a human, at a CLI: `cargo loco task <name>` | its own process, runs once, exits | one-off or operational work: backfills, reports, imports, admin surgery |
-| **`BackgroundWorker`** | Active Job | your code, during a request: `perform_later` | a queue worker process | the request must return before the work finishes: email, thumbnails, webhooks |
+| **`Job`** | Active Job | your code, during a request: `perform_later` | a queue worker process | the request must return before the work finishes: email, thumbnails, webhooks |
 | **Scheduler** | `whenever` / cron | the clock, per the `scheduler:` block in `config/<env>.yaml` | **shells out** to a task or command | something must happen on a wall-clock schedule |
 
 The critical structural fact: **the scheduler does not contain work.** Its `Job`
@@ -186,7 +186,7 @@ Decision procedure:
 
 `tokio::spawn` is never the answer. It is not durable, not retried, not
 observable, and dies with the process. If you find yourself reaching for it, you
-want a `BackgroundWorker`.
+want a `Job`.
 
 ---
 
@@ -204,7 +204,7 @@ mode in agent-written Loco code.
 |---|---|---|
 | send email | a mailer in `src/mailers/`, `AuthMailer::send_welcome(&ctx, &user)` | `lettre`, a hand-built SMTP client |
 | hash a password | `loco_rs::hash::hash_password` / `verify_password` | `argon2`, `bcrypt`, `rand` directly |
-| run work out-of-band | `BackgroundWorker` + `perform_later` | `tokio::spawn` |
+| run work out-of-band | `Job` + `perform_later` | `tokio::spawn` |
 | retry a failing job | the queue's retry configuration | a hand-rolled loop with `tokio::time::sleep` |
 | store a file | `ctx.storage` | `std::fs`, an S3 SDK |
 | cache a value | `ctx.cache` | a `HashMap` in a `OnceLock` |

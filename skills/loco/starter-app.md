@@ -72,8 +72,8 @@ src/
   mailers/auth.rs           welcome / forgot / magic_link, with html+text+subject templates
   tasks/user_create.rs      a working Task
   tasks/user_delete.rs      a second working Task
-  workers/downloader.rs     a working BackgroundWorker
-  views/common.rs            Page<T> and ApiError; `scaffold` adds views/<plural>.rs (a ts-rs `<Model>View`) beside it
+  jobs/download_job.rs      a working Job
+  views/common.rs           Page<T> and ApiError; `scaffold` adds views/<plural>.rs (a ts-rs `<Model>View`) beside it
   fixtures/users.yaml       seed data
   migrations/mod.rs         `orm::migrations!` — the list of migrations, in order
   migrations/m20220101_000001_users.rs  the users table
@@ -113,7 +113,7 @@ compiles, it is idiomatic by construction, and it is shorter than prose.
 | a controller with routes and params | `src/controllers/auth.rs` |
 | a response view | `src/views/auth.rs` |
 | a `Task` | `src/tasks/user_create.rs` |
-| a `BackgroundWorker` | `src/workers/downloader.rs` |
+| a `Job` | `src/jobs/download_job.rs` |
 | a mailer, with templates | `src/mailers/auth.rs` + `src/mailers/auth/welcome/` |
 | a request test | `tests/requests/auth.rs` |
 | a request test that needs a logged-in user | `tests/requests/prepare_data.rs` — `init_user_login` and `auth_header` are already written; do not roll your own |

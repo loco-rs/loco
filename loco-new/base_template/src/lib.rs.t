@@ -13,5 +13,5 @@ pub mod settings;
 pub mod tasks;
 pub mod views;
 {%- if settings.background %}
-pub mod workers;
+pub mod jobs;
 {%- endif %}
