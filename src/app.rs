@@ -734,8 +734,8 @@ pub trait Hooks: Send + 'static {
     /// Lists the app's [`Job`](crate::jobs::Job) types (`jobs.register::<NotifyCommentersJob>()`),
     /// so a worker can run what `perform_later` queued. Defaults to none.
     ///
-    /// Boot does not read this list yet; `connect_workers` still registers
-    /// the `BackgroundWorker` types.
+    /// Boot registers each on the queue after `connect_workers`, which still
+    /// registers the `BackgroundWorker` types.
     fn jobs(_jobs: &mut crate::jobs::Jobs) {}
 
     /// Changes the order of the middleware and adds the app's own layers, by
