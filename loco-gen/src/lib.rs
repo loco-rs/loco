@@ -29,6 +29,7 @@ mod scaffold;
 pub mod template;
 #[cfg(test)]
 mod testutil;
+mod worker;
 
 #[derive(Debug)]
 pub struct GenerateResults {
@@ -237,14 +238,7 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             let vars = json!({"pkg_name": appinfo.app_name});
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
-        Component::Worker { name } => {
-            let vars = json!({
-                "name": name,
-                "pkg_name": appinfo.app_name,
-                "needs_worker_process": needs_worker_process(&appinfo.working_dir),
-            });
-            render_template(rrgen, Path::new("worker"), &vars)?
-        }
+        Component::Worker { name } => worker::generate(rrgen, &name, appinfo)?,
         Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
         Component::Mailer { name } => {
             let vars = json!({ "name": name });

@@ -5,7 +5,10 @@
 //! register the job in `Hooks::jobs` in `src/app.rs`, adding that method when
 //! the app does not have it yet.
 
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use heck::{ToSnakeCase, ToUpperCamelCase};
 use serde_json::json;
@@ -26,23 +29,14 @@ pub fn generate(rrgen: &RRgen, name: &str, appinfo: &AppInfo) -> Result<Generate
     // The templates inject into both `mod.rs` files, so they must exist
     // first. Created here and removed again if rendering fails, so a failed
     // run leaves nothing behind.
-    let mut created = vec![];
-    for (mod_rs, header) in [
+    let created = create_missing(&[
         (
             root.join("src").join("jobs").join("mod.rs"),
             "//! Background jobs: `cargo loco generate job <name>`.\n",
         ),
         (root.join("tests").join("jobs").join("mod.rs"), ""),
         (root.join("tests").join("mod.rs"), ""),
-    ] {
-        if !mod_rs.exists() {
-            if let Some(parent) = mod_rs.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::write(&mod_rs, header)?;
-            created.push(mod_rs);
-        }
-    }
+    ])?;
     let vars = json!({
         "name": module_name,
         "pkg_name": appinfo.app_name,
@@ -82,6 +76,22 @@ pub fn generate(rrgen: &RRgen, name: &str, appinfo: &AppInfo) -> Result<Generate
         });
     }
     Ok(results)
+}
+
+/// Writes each file in `files` that does not exist yet with its initial
+/// content, creating its directory, and returns the ones it wrote.
+pub(crate) fn create_missing(files: &[(PathBuf, &str)]) -> Result<Vec<PathBuf>> {
+    let mut created = vec![];
+    for (path, content) in files {
+        if !path.exists() {
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(path, content)?;
+            created.push(path.clone());
+        }
+    }
+    Ok(created)
 }
 
 /// `notify` and `notify_job` both give `notify_job`.
@@ -139,7 +149,7 @@ fn register(content: &str, registration: &str) -> Option<String> {
     Some(out)
 }
 
-fn indent_of(line: &str) -> &str {
+pub(crate) fn indent_of(line: &str) -> &str {
     &line[..line.len() - line.trim_start().len()]
 }
 
