@@ -329,7 +329,7 @@ where
 }
 
 /// The Tera side of [`path`].
-pub(crate) mod tera_functions {
+pub mod tera_functions {
     use std::collections::BTreeMap;
 
     use tera::{Kwargs, State, TeraResult, Value};

@@ -24,7 +24,7 @@ since they restate the trait's own API.
 
 - `type` **Result** — Application results options list
 - `enum` **VersionCheckError**
-- `macro` **resource** — The singular resource of a controller module: Rails' `resource
+- `macro` **resource** — The singular resource of a controller module: Rails' `resource :profile`
 - `macro` **resources** — The resources of a controller module: Rails' `resources :posts`
 - `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database and clock
 
@@ -1554,7 +1554,7 @@ since they restate the trait's own API.
 - `fn` **mount**`(self: &mut Self, path: &str, router: Router) -> &mut Route` — Serves `router` under `path`, every verb: Rails' `mount`. The router
 - `fn` **mount_service**`(self: &mut Self, path: &str, service: S) -> &mut Route where S: Service<Request, Error = Infallible> + Clone + Send + Sync, S::Response: IntoResponse, S::Future: Send` — Serves any tower service under `path`, every verb
 - `fn` **name_prefix**`(self: &mut Self, name: impl Trait) -> &mut Self` — Prefixes the names of the routes in the current scope with `name_`:
-- `fn` **namespace**`(self: &mut Self, name: &str, draw: F) -> &mut Self where F: FnOnce` — Draws `draw` under `/name`, with route names prefixed `name_`: Rails'
+- `fn` **namespace**`(self: &mut Self, name: &str, draw: F) where F: FnOnce` — Draws `draw` under `/name`, with route names prefixed `name_`: Rails'
 - `fn` **new**`() -> Self` — An empty set
 - `fn` **on**`(self: &mut Self, verbs: impl Trait, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — The given verbs at `path` run `handler`: Rails' `match via: [:get,
 - `fn` **options**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `OPTIONS path` runs `handler`
@@ -1564,10 +1564,10 @@ since they restate the trait's own API.
 - `fn` **redirect**`(self: &mut Self, path: &str, to: &str, status: u16) -> &mut Route` — `GET path` redirects to `to`, with each `{param}` of `to` filled from
 - `fn` **remove**`(self: &mut Self, name: &str) -> Result<Route>` — Removes the route named `name` and returns it
 - `fn` **replace**`(self: &mut Self, name: &str, handler: H) -> Result<&mut Route> where H: Handler<T, AppContext>` — Makes the route named `name` run `handler`, keeping its path, verbs,
-- `fn` **resource**`(self: &mut Self, resource: impl Trait) -> &mut Self` — Draws a singular resource (see [`resource!`](crate::resource))
-- `fn` **resources**`(self: &mut Self, resources: impl Trait) -> &mut Self` — Draws `resources` (see [`resources!`](crate::resources)): the
+- `fn` **resource**`(self: &mut Self, resource: impl Trait)` — Draws a singular resource (see [`resource!`](crate::resource))
+- `fn` **resources**`(self: &mut Self, resources: impl Trait)` — Draws `resources` (see [`resources!`](crate::resources)): the
 - `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
-- `fn` **scope**`(self: &mut Self, path: &str, draw: F) -> &mut Self where F: FnOnce` — Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`
+- `fn` **scope**`(self: &mut Self, path: &str, draw: F) where F: FnOnce` — Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`
 
 ### `RouteTable`
 

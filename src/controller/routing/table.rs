@@ -318,13 +318,15 @@ impl RouteTable {
             }
         }
         match candidates.as_slice() {
-            [] => match self.find(name) {
-                Some(route) => fill_route(route, args),
-                None => Err(Error::Message(format!(
-                    "no route runs a handler named `{name}`, and no route has that name{}",
-                    self.hint()
-                ))),
-            },
+            [] => self.find(name).map_or_else(
+                || {
+                    Err(Error::Message(format!(
+                        "no route runs a handler named `{name}`, and no route has that name{}",
+                        self.hint()
+                    )))
+                },
+                |route| fill_route(route, args),
+            ),
             [(id, full)] => self.path_of(*id, full, args),
             several => Err(Error::Message(format!(
                 "`{name}` names {} handlers ({}); write more of the path",

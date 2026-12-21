@@ -6,7 +6,7 @@
 //! last, a parameter named twice) are kept on the pattern, not raised, so the
 //! route check can report every one of them at once.
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 /// One `/`-separated piece of a [`Pattern`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -200,7 +200,7 @@ fn encode(value: &str, keep_slash: bool, out: &mut String) {
         if keep {
             out.push(char::from(byte));
         } else {
-            out.push_str(&format!("%{byte:02X}"));
+            let _ = write!(out, "%{byte:02X}");
         }
     }
 }
