@@ -106,19 +106,15 @@ pub struct RouteFilter {
 impl RouteFilter {
     fn keeps(&self, row: &RouteRow) -> bool {
         let controller = row.action.split('#').next().unwrap_or_default();
-        if let Some(wanted) = &self.controller {
-            if !controller.contains(wanted.as_str()) {
-                return false;
-            }
-        }
-        if let Some(needle) = &self.grep {
-            let needle = needle.to_lowercase();
+        let controller_ok = self
+            .controller
+            .as_ref()
+            .is_none_or(|wanted| controller.contains(wanted.as_str()));
+        let grep_ok = self.grep.as_ref().is_none_or(|needle| {
             let hay = format!("{} {} {} {}", row.prefix, row.verb, row.uri, row.action);
-            if !hay.to_lowercase().contains(&needle) {
-                return false;
-            }
-        }
-        true
+            hay.to_lowercase().contains(&needle.to_lowercase())
+        });
+        controller_ok && grep_ok
     }
 }
 
