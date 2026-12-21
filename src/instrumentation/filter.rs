@@ -1,6 +1,10 @@
 //! Which parameter and column names are hidden from logs and the debug page
 //! (Rails' `filter_parameters`).
 
+use axum::{
+    extract::{MatchedPath, OriginalUri},
+    http::{Extensions, Uri},
+};
 use serde_json::Value;
 
 pub(crate) const FILTERED: &str = "[FILTERED]";
@@ -48,6 +52,52 @@ pub(crate) fn filtered(value: Value) -> Value {
     }
 }
 
+/// A request's path and query as they may be logged: the values of filtered
+/// path parameters (`/reset/{token}`) and query parameters are replaced.
+pub(crate) fn uri_parts(uri: &Uri, extensions: &Extensions) -> String {
+    let uri = extensions
+        .get::<OriginalUri>()
+        .map_or(uri, |original| &original.0);
+    let masked = match extensions.get::<MatchedPath>() {
+        Some(pattern) => segments(uri.path(), pattern.as_str()),
+        None => uri.path().to_string(),
+    };
+    path(&masked, uri.query())
+}
+
+/// `path` with each segment that fills a filtered parameter of the route's
+/// `pattern` replaced. Segments are matched by position, so an encoded value
+/// is hidden too; from the end, as a mounted route's pattern has no prefix.
+fn segments(path: &str, pattern: &str) -> String {
+    let mut segments: Vec<&str> = path.split('/').collect();
+    let pattern: Vec<&str> = pattern.split('/').collect();
+    let wildcard = pattern.iter().position(|part| part.starts_with("{*"));
+    let offset = match wildcard {
+        Some(_) => 0,
+        None => segments.len().saturating_sub(pattern.len()),
+    };
+    for (at, part) in pattern.iter().enumerate() {
+        let Some(name) = part.strip_prefix('{').and_then(|p| p.split_once('}')) else {
+            continue;
+        };
+        if !is_filtered(name.0) {
+            continue;
+        }
+        let from = offset + at;
+        let to = if wildcard == Some(at) {
+            segments.len()
+        } else {
+            from + 1
+        };
+        for segment in segments.iter_mut().take(to).skip(from) {
+            if !segment.is_empty() {
+                *segment = FILTERED;
+            }
+        }
+    }
+    segments.join("/")
+}
+
 /// A path with the filtered values of its query string replaced.
 pub(crate) fn path(path: &str, query: Option<&str>) -> String {
     let Some(query) = query.filter(|q| !q.is_empty()) else {
@@ -87,5 +137,17 @@ mod tests {
             "/a?token=[FILTERED]&page=2"
         );
         assert_eq!(path("/a", None), "/a");
+        assert_eq!(
+            segments("/u/7/reset/ab%2Bc", "/u/{id}/reset/{reset_token}"),
+            "/u/7/reset/[FILTERED]"
+        );
+        assert_eq!(
+            segments("/admin/verify/abc", "/verify/{token}"),
+            "/admin/verify/[FILTERED]"
+        );
+        assert_eq!(
+            segments("/f/a/b", "/f/{*secret}"),
+            "/f/[FILTERED]/[FILTERED]"
+        );
     }
 }

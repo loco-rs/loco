@@ -687,7 +687,7 @@ impl Commands {
 }
 
 /// Stop a production write that lacks `--write`, before anything connects.
-fn gate(cli: &mut Cli, environment: &Environment) -> Option<Audit> {
+fn gate(cli: &mut Cli, environment: &Environment) -> Result<Option<Audit>, CliError> {
     let mut write = cli.write;
     // A task's arguments are passed through, so `--write` after its name
     // arrives among them.
@@ -698,11 +698,10 @@ fn gate(cli: &mut Cli, environment: &Environment) -> Option<Audit> {
         params.retain(|param| param != "--write");
         write |= params.len() != count;
     }
-    let name = cli.command.write_name()?;
-    require_write(&name, write, environment).unwrap_or_else(|err| {
-        let code = output::emit_error(output::OutputFormat::Text, &err);
-        exit(i32::from(code.code()));
-    })
+    match cli.command.write_name() {
+        Some(name) => require_write(&name, write, environment),
+        None => Ok(None),
+    }
 }
 
 /// `cargo loco logs`, which reads a file and needs no app.
@@ -1057,7 +1056,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     }
 
     let config = H::load_config(&environment).await?;
-    let audit = gate(&mut cli, &environment);
+    let audit = gate(&mut cli, &environment)?;
 
     // `db create` runs before the context exists: the context connects to the database,
     // which is the thing being created (PostgreSQL: the database is missing, so the
@@ -1334,7 +1333,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     }
 
     let config = H::load_config(&environment).await?;
-    let audit = gate(&mut cli, &environment);
+    let audit = gate(&mut cli, &environment)?;
     let app_context = create_context::<H>(&environment, config).await?;
 
     if !H::init_logger(&app_context)? {

@@ -133,6 +133,12 @@ pub(crate) fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Optio
         .next()
         .unwrap_or(type_name)
         .to_ascii_lowercase();
+    // A plain JSON value has no name worth printing.
+    let subject = if subject == "value" {
+        String::new()
+    } else {
+        format!("{subject} ")
+    };
     // Only an id is shown: any other argument may hold what the log must not
     // (a mail job's argument is the whole message).
     Some(match serde_json::to_value(args).ok()? {
@@ -151,8 +157,8 @@ pub(crate) fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Optio
             }
         }
         Value::Object(fields) => match fields.get("id") {
-            Some(Value::Number(id)) => format!("{name} ({subject} {id})"),
-            Some(Value::String(id)) => format!("{name} ({subject} {id})"),
+            Some(Value::Number(id)) => format!("{name} ({subject}{id})"),
+            Some(Value::String(id)) => format!("{name} ({subject}{id})"),
             _ => name.to_string(),
         },
         _ => name.to_string(),
@@ -370,7 +376,7 @@ where
     let wants_json = observe.debug_page && debug_page::wants_json(&req);
     let record = RequestRecord {
         method: req.method().to_string(),
-        path: filter::path(req.uri().path(), req.uri().query()),
+        path: masked_uri(&req),
         format: request_format(&req).to_string(),
         remote_ip: req
             .extensions()
@@ -424,6 +430,11 @@ where
     response
 }
 
+/// The request's path and query, safe to log.
+pub(crate) fn masked_uri<B>(req: &axum::http::Request<B>) -> String {
+    filter::uri_parts(req.uri(), req.extensions())
+}
+
 /// Records which route a request took and what it sent, inside the route's
 /// [`RouteInfo`] extension.
 pub(crate) fn instrument<S>(method: MethodRouter<S>) -> MethodRouter<S>
@@ -435,7 +446,7 @@ where
 
 async fn process_action(mut req: Request, next: Next) -> Response {
     let info = req.extensions().get::<RouteInfo>().cloned();
-    let path = safe_path(&mut req).await;
+    let path = masked_uri(&req);
     let span = tracing::info_span!(
         target: "loco_rs::span",
         "process_action.controller",
@@ -443,17 +454,10 @@ async fn process_action(mut req: Request, next: Next) -> Response {
         controller = info.as_ref().map(RouteInfo::controller),
         action = info.as_ref().map(RouteInfo::action),
         http.request.method = %req.method(),
-        url.path = path.as_str(),
+        url.path = path.split('?').next(),
         http.response.status_code = tracing::field::Empty,
     );
-    let _ = CURRENT.try_with(|state| {
-        let mut record = state.record();
-        let query = record
-            .path
-            .find('?')
-            .map(|at| record.path[at..].to_string());
-        record.path = format!("{path}{}", query.unwrap_or_default());
-    });
+    let _ = CURRENT.try_with(|state| state.record().path = path.clone());
     if is_collecting() {
         match record_request(req, info.as_ref()).await {
             Ok(recorded) => req = recorded,
@@ -476,20 +480,6 @@ async fn process_action(mut req: Request, next: Next) -> Response {
     let response = run.await;
     span.record("http.response.status_code", response.status().as_u16());
     response
-}
-
-/// The request's path with the values of filtered path parameters
-/// (`/reset/{token}`) masked.
-async fn safe_path(req: &mut Request) -> String {
-    let mut path = req.uri().path().to_string();
-    if let Ok(params) = req.extract_parts::<RawPathParams>().await {
-        for (name, value) in &params {
-            if filter::is_filtered(name) && !value.is_empty() {
-                path = path.replace(&format!("/{value}"), &format!("/{}", filter::FILTERED));
-            }
-        }
-    }
-    path
 }
 
 /// Put the route, client and parameters in the request's record.

@@ -226,12 +226,8 @@ pub trait Job: Sized + Send + Sync + 'static {
         let queued = args.serialize_args().map(envelope::<Self>);
         async move {
             let data = queued?;
-            if let Some(arguments) = envelope_arguments(&data) {
-                instrumentation::job_enqueued(instrumentation::describe_job(
-                    Self::job_name(),
-                    arguments,
-                ));
-            }
+            let described = envelope_arguments(&data)
+                .and_then(|args| instrumentation::describe_job(Self::job_name(), args));
             match &ctx.config.workers.mode {
                 WorkerMode::BackgroundQueue => {
                     let queue = ctx
@@ -247,13 +243,16 @@ pub trait Job: Sized + Send + Sync + 'static {
                             None,
                         )
                         .await?;
+                    instrumentation::job_enqueued(described);
                     Ok(())
                 }
                 WorkerMode::ForegroundBlocking => {
+                    instrumentation::job_enqueued(described);
                     let run = run_queued::<Self>(ctx, data);
                     performing(Self::job_name(), "inline", run).await
                 }
                 WorkerMode::BackgroundAsync => {
+                    instrumentation::job_enqueued(described);
                     let ctx = ctx.clone();
                     crate::spawn(async move {
                         let run = run_queued::<Self>(&ctx, data);

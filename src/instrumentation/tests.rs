@@ -333,6 +333,13 @@ async fn secrets_in_the_path_are_masked() {
     let (_, _, log) = serve(&ctx, &Format::Rails, request).await;
     assert!(log.contains("Started GET /reset/[FILTERED]"), "{log}");
     assert!(!log.contains("abc123"), "{log}");
+
+    let request = Request::get("/reset/ab%2Bc%3D")
+        .body(Body::empty())
+        .expect("request");
+    let (_, _, log) = serve(&ctx, &Format::Rails, request).await;
+    assert!(log.contains("Started GET /reset/[FILTERED]"), "{log}");
+    assert!(!log.contains("ab%2Bc"), "{log}");
 }
 
 struct NotifyJob;

@@ -1289,22 +1289,24 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
         if !matches!(ctx.config.workers.mode, WorkerMode::BackgroundQueue) {
             return Self::perform_later(ctx, args).await;
         }
-        instrumentation::job_enqueued(instrumentation::describe_job(&Self::class_name(), &args));
+        let described = instrumentation::describe_job(&Self::class_name(), &args);
         let Some(p) = &ctx.queue_provider else {
             return Err(Error::QueueProviderMissing);
         };
         let tags = Self::tags();
         let tags_option = if tags.is_empty() { None } else { Some(tags) };
-        Ok(p.enqueue_unique(
-            Self::class_name(),
-            Self::queue(),
-            args,
-            tags_option,
-            None,
-            key,
-        )
-        .await?
-        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
+        let id = p
+            .enqueue_unique(
+                Self::class_name(),
+                Self::queue(),
+                args,
+                tags_option,
+                None,
+                key,
+            )
+            .await?;
+        instrumentation::job_enqueued(described);
+        Ok(id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
     }
 
     /// Enqueue the job to run after `delay` and return its ID.
@@ -1351,7 +1353,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
     where
         Self: Sized,
     {
-        instrumentation::job_enqueued(instrumentation::describe_job(&Self::class_name(), &args));
+        let described = instrumentation::describe_job(&Self::class_name(), &args);
         let job_id = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 let Some(p) = &ctx.queue_provider else {
@@ -1396,6 +1398,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 uuid::Uuid::new_v4().to_string()
             }
         };
+        instrumentation::job_enqueued(described);
         Ok(job_id)
     }
 
@@ -1421,7 +1424,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
     where
         Self: Sized,
     {
-        instrumentation::job_enqueued(instrumentation::describe_job(&Self::class_name(), &args));
+        let described = instrumentation::describe_job(&Self::class_name(), &args);
         let job_id = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 if let Some(p) = &ctx.queue_provider {
@@ -1458,6 +1461,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 uuid::Uuid::new_v4().to_string()
             }
         };
+        instrumentation::job_enqueued(described);
         Ok(job_id)
     }
 
@@ -1510,9 +1514,10 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
         if jobs.is_empty() {
             return Ok(Vec::new());
         }
-        for (args, _) in &jobs {
-            instrumentation::job_enqueued(instrumentation::describe_job(&Self::class_name(), args));
-        }
+        let described: Vec<_> = jobs
+            .iter()
+            .map(|(args, _)| instrumentation::describe_job(&Self::class_name(), args))
+            .collect();
         let job_ids = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 if let Some(p) = &ctx.queue_provider {
@@ -1560,6 +1565,9 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     .collect()
             }
         };
+        described
+            .into_iter()
+            .for_each(instrumentation::job_enqueued);
         Ok(job_ids)
     }
 
