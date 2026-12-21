@@ -323,7 +323,7 @@ fn starters_read_typed_settings(#[values(DBOption::None, DBOption::Sqlite)] db: 
 
     let app_rs = std::fs::read_to_string(generator.path("src/app.rs")).expect("src/app.rs");
     assert!(
-        app_rs.contains("ctx.settings::<AppSettings>()?"),
+        app_rs.contains("ctx.settings::<AppSettings>()"),
         "the boot path must parse AppSettings:\n{app_rs}"
     );
 

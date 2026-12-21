@@ -177,7 +177,8 @@ mod tests {
 
     #[test]
     fn adds_the_method_when_missing() {
-        let app = "#[async_trait]\nimpl Hooks for App {\n    fn app_name() -> &'static str {\n        \"x\"\n    }\n}\n";
+        let app =
+            "impl Hooks for App {\n    fn app_name() -> &'static str {\n        \"x\"\n    }\n}\n";
         let out = register(app, "jobs.register::<B>();").unwrap();
         assert!(out.contains(
             "impl Hooks for App {\n    fn jobs(jobs: &mut loco_rs::jobs::Jobs) {\n        jobs.register::<B>();\n    }\n\n    fn app_name()"

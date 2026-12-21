@@ -1,14 +1,17 @@
-{%- if settings.db -%}
+{%- if settings.auth -%}
 use std::path::Path;
 {% endif -%}
-use async_trait::async_trait;
 use loco_rs::{
-    app::{AppContext, Hooks, Initializer},
-    bgworker::Queue,
+    app::{
+        AppContext, Hooks,
+        {%- if settings.initializers.view_engine %}
+        Initializer,
+        {%- endif %}
+    },
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
-    {%- if settings.db %}
+    {%- if settings.auth %}
     db,
     {%- endif %}
     environment::Environment,
@@ -34,7 +37,6 @@ use crate::{
 use crate::settings::AppSettings;
 
 pub struct App;
-#[async_trait]
 impl Hooks for App {
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
@@ -54,19 +56,23 @@ impl Hooks for App {
         create_app::<Self>(mode, environment, config).await
     }
 
-    async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-        Ok(vec![
-        {%- if settings.initializers.view_engine -%}
-        Box::new(initializers::view_engine::ViewEngineInitializer)
-        {%- endif -%}
-        ])
-    }
+    {%- if settings.initializers.view_engine %}
 
-    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    fn initializers(
+        _ctx: &AppContext,
+    ) -> impl std::future::Future<Output = Result<Vec<Box<dyn Initializer>>>> + Send {
+        let initializer: Box<dyn Initializer> =
+            Box::new(initializers::view_engine::ViewEngineInitializer);
+        std::future::ready(Ok(vec![initializer]))
+    }
+    {%- endif %}
+
+    fn after_context(
+        ctx: AppContext,
+    ) -> impl std::future::Future<Output = Result<AppContext>> + Send {
         // Parse the `settings:` block once, so a typo in it fails boot rather
         // than the first request that reads it.
-        ctx.settings::<AppSettings>()?;
-        Ok(ctx)
+        std::future::ready(ctx.settings::<AppSettings>().map(|_| ctx))
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
@@ -81,9 +87,6 @@ impl Hooks for App {
         {%- endif %}
     }
 
-    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-        Ok(())
-    }
     {%- if settings.background %}
 
     fn jobs(jobs: &mut Jobs) {
@@ -92,7 +95,7 @@ impl Hooks for App {
     {%- endif %}
 
     #[allow(unused_variables)]
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         {%- if settings.auth %}
         tasks.register(tasks::user_create::UserCreate);
@@ -109,10 +112,8 @@ impl Hooks for App {
     {%- if settings.auth %}
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
-    {%- else %}
-    async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {
-    {%- endif %}
         Ok(())
     }
+    {%- endif %}
     {%- endif %}
 }
