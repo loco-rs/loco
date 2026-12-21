@@ -39,6 +39,7 @@ pub const DEFAULT_QUEUE: &str = "default";
 const JOB_CLASS: &str = "job_class";
 const QUEUE_NAME: &str = "queue_name";
 const ARGUMENTS: &str = "arguments";
+#[cfg(loco_db)]
 const GLOBAL_ID: &str = "_aj_globalid";
 
 /// A value a job can take as its argument.

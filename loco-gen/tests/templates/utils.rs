@@ -22,7 +22,7 @@ impl Hooks for App {
 pub const APP_TASK: &str = r"
 impl Hooks for App {
     #[allow(unused_variables)]
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
     }
 ";

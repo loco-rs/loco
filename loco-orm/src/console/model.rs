@@ -240,7 +240,7 @@ fn written_bind(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Bind> {
     (encryption.unique_forms)(text)
         .into_iter()
         .next()
-        .map(|sealed| Bind::Text(sealed.into()))
+        .map(Bind::Text)
         .ok_or_else(|| error(format!("`{}` could not be encrypted", info.field)))
 }
 
@@ -258,7 +258,7 @@ fn matched_binds(info: &ColumnInfo, value: &Dynamic) -> ScriptResult<Vec<Bind>> 
     }
     Ok((encryption.stored_forms)(text)
         .into_iter()
-        .map(|stored| Bind::Text(stored.into()))
+        .map(Bind::Text)
         .collect())
 }
 

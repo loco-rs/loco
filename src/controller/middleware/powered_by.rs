@@ -29,6 +29,9 @@ pub struct Middleware {
     ident: Option<HeaderValue>,
 }
 
+/// The `X-Powered-By` layer, as `stack.remove::<PoweredBy>()` names it.
+pub type PoweredBy = Middleware;
+
 /// Creates a new instance of [`Middleware`] by cloning the [`crate::config::Config`]
 /// configuration.
 #[must_use]
