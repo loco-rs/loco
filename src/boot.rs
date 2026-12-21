@@ -671,7 +671,7 @@ async fn setup_routes_scoped<H: Hooks>(
     Ok(crate::controller::scope_requests(router, app_context))
 }
 
-async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
+pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);
