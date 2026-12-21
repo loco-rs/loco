@@ -3,6 +3,7 @@
 
 use std::{collections::BTreeMap, fmt::Write, path::PathBuf};
 
+use crate::cli::output::say;
 use colored::Colorize;
 
 use crate::{
@@ -77,9 +78,9 @@ impl RouteNode {
 
             _ => {
                 if is_root {
-                    println!("/{segment}");
+                    say!("/{segment}");
                 } else if !segment.is_empty() {
-                    println!("{}{}", Self::format_prefix(prefix, is_last, true), segment);
+                    say!("{}{}", Self::format_prefix(prefix, is_last, true), segment);
                 }
 
                 let next_prefix = Self::format_next_prefix(prefix, is_last);
@@ -151,7 +152,7 @@ impl RouteNode {
     }
 
     fn print_with_format(tree: &str, method: &str, full_path: &str) {
-        println!("{:<50} {}", format!("{tree} {method}"), full_path);
+        say!("{:<50} {}", format!("{tree} {method}"), full_path);
     }
 }
 
@@ -222,9 +223,9 @@ fn show_route_handlers<H: Hooks>(ctx: &AppContext) {
     });
 
     let row = |method: &str, path: &str, handler: &str| {
-        println!("{method:<8} {path:<42} {handler}");
+        say!("{method:<8} {path:<42} {handler}");
     };
-    println!();
+    say!();
     row("method", "path", "handler");
     for entry in &entries {
         row(
@@ -236,15 +237,15 @@ fn show_route_handlers<H: Hooks>(ctx: &AppContext) {
 
     let report = route_table::check(&entries);
     if !report.errors.is_empty() {
-        println!();
-        println!("{}", report.error_message().red());
+        say!();
+        say!("{}", report.error_message().red());
     }
     if !report.warnings.is_empty() {
-        println!();
-        println!("{}", report.warning_message().yellow());
+        say!();
+        say!("{}", report.warning_message().yellow());
     }
     for note in &report.notes {
-        println!("note: {note}");
+        say!("note: {note}");
     }
 }
 
