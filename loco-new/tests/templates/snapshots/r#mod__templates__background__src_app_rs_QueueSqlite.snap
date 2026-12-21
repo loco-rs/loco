@@ -5,20 +5,19 @@ expression: "std::fs::read_to_string(generator.path(\"src/app.rs\")).expect(\"co
 use async_trait::async_trait;
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::{
-        BackgroundWorker,
-        Queue},
+    bgworker::Queue,
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
     environment::Environment,
+    jobs::Jobs,
     task::Tasks,
     Result,
 };
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks
-    , workers::downloader::DownloadWorker
+    , jobs::download_job::DownloadJob
 };
 use crate::settings::AppSettings;
 
@@ -58,9 +57,13 @@ impl Hooks for App {
         AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::home::routes())
     }
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(DownloadWorker::build(ctx)).await?;
+
+    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
         Ok(())
+    }
+
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
     }
 
     #[allow(unused_variables)]

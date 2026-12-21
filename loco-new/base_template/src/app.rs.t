@@ -4,11 +4,7 @@ use std::path::Path;
 use async_trait::async_trait;
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::{
-        {%- if settings.background %}
-        BackgroundWorker,
-        {%- endif %}
-        Queue},
+    bgworker::Queue,
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
@@ -16,6 +12,9 @@ use loco_rs::{
     db,
     {%- endif %}
     environment::Environment,
+    {%- if settings.background %}
+    jobs::Jobs,
+    {%- endif %}
     task::Tasks,
     Result,
 };
@@ -29,7 +28,7 @@ use crate::{
     , models::users::User
     {%- endif %}
     {%- if settings.background %}
-    , workers::downloader::DownloadWorker
+    , jobs::download_job::DownloadJob
     {%- endif %}
 };
 use crate::settings::AppSettings;
@@ -82,16 +81,15 @@ impl Hooks for App {
         {%- endif %}
     }
 
-    {%- if settings.background %}
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-    {%- else %}
     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-    {%- endif %} 
-        {%- if settings.background %}
-        queue.register(DownloadWorker::build(ctx)).await?;
-        {%- endif %}
         Ok(())
     }
+    {%- if settings.background %}
+
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
+    }
+    {%- endif %}
 
     #[allow(unused_variables)]
     fn register_tasks(tasks: &mut Tasks) {

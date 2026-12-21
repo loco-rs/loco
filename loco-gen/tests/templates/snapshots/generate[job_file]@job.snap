@@ -1,0 +1,25 @@
+---
+source: loco-gen/tests/templates/job.rs
+expression: "read(\"src/jobs/notify_commenters_job.rs\")"
+---
+use loco_rs::prelude::*;
+use serde::{Deserialize, Serialize};
+
+pub struct NotifyCommentersJob;
+
+/// What `NotifyCommentersJob::perform_later` queues, as JSON. A model can be the
+/// argument instead (`type Args = Post;`): it is queued as its id and loaded
+/// again before `perform` runs.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct NotifyCommentersJobArgs {}
+
+impl Job for NotifyCommentersJob {
+    type Args = Json<NotifyCommentersJobArgs>;
+
+    // Drop the `allow` once `perform` awaits something.
+    #[allow(clippy::unused_async_trait_impl)]
+    async fn perform(_ctx: &AppContext, Json(_args): Json<NotifyCommentersJobArgs>) -> Result<()> {
+        // TODO: the work goes here.
+        Ok(())
+    }
+}
