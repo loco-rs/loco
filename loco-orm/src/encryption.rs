@@ -802,6 +802,7 @@ impl<X, T, S: Scheme> Present<X, T> for Encrypted<S> {}
 /// `.filter(User::email.eq("a@b.c"))`.
 macro_rules! text_operand {
     ($($ty:ty),*) => {$(
+        #[diagnostic::do_not_recommend]
         impl<X, S: Scheme> Operand<X, Encrypted<S>> for $ty
         where
             X: IntoExpr<Type = Encrypted<S>>,
@@ -812,6 +813,7 @@ macro_rules! text_operand {
                 Fragment(crate::ast::Node::Bind(Encrypted::<S>::new(self).to_bind()))
             }
         }
+        #[diagnostic::do_not_recommend]
         impl<X, S: Scheme> Value<X, Encrypted<S>> for $ty {
             fn into_bind(self) -> Bind {
                 Encrypted::<S>::new(self).to_bind()

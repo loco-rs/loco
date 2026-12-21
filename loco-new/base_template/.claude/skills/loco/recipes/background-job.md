@@ -1,12 +1,12 @@
 # Recipe: background jobs
 
-Loco's `BackgroundWorker` is Rails' Active Job. Use it when an HTTP request must
-return before the work finishes: sending email, generating thumbnails, calling a
-slow third party, fanning out webhooks.
+Loco's `Job` is Rails' Active Job. Use it when an HTTP request must return
+before the work finishes: sending email, generating thumbnails, calling a slow
+third party, fanning out webhooks.
 
 **`tokio::spawn` is never the alternative.** A spawned future is not durable,
 not retried, not observable, and dies with the process. If you are reaching for
-it, you want a worker.
+it, you want a job.
 
 For in-process concurrency that is not a job (fanning out inside a handler, a
 loop an initializer starts), use `loco_rs::spawn`, not `tokio::spawn`. A tokio
@@ -17,65 +17,111 @@ not the transaction, so it does not see the block's uncommitted writes.
 `cargo loco doctor` flags a bare `tokio::spawn` whose future reaches the ORM.
 
 ```sh
-cargo loco generate worker onboarding
+cargo loco generate job notify_commenters
 ```
 
-## The worker
+This writes `src/jobs/notify_commenters_job.rs` (`NotifyCommentersJob`), a test
+in `tests/jobs/`, and registers the job in `src/app.rs`. As in Rails, the name
+gets a `_job` suffix.
+
+## The job
+
+A job is a plain struct with a `Job` impl. Its argument is one typed value,
+`type Args`:
 
 ```rust
 use loco_rs::prelude::*;
-use serde::{Deserialize, Serialize};
 
-use crate::models::user::User;
+use crate::mailers::post::PostMailer;
+use crate::models::posts::Post;
 
-pub struct OnboardingWorker {
-    pub ctx: AppContext,
-}
+pub struct NotifyCommentersJob;
 
-#[derive(Deserialize, Debug, Serialize)]
-pub struct OnboardingWorkerArgs {
-    pub user_id: i64,
-}
+impl Job for NotifyCommentersJob {
+    type Args = Post;
 
-#[async_trait]
-impl BackgroundWorker<OnboardingWorkerArgs> for OnboardingWorker {
-    fn build(ctx: &AppContext) -> Self {
-        Self { ctx: ctx.clone() }
-    }
-
-    async fn perform(&self, args: OnboardingWorkerArgs) -> Result<()> {
-        let user = User::find(args.user_id).await?;
-        tracing::info!(user_id = %user.id, "running onboarding");
+    async fn perform(ctx: &AppContext, post: Post) -> Result<()> {
+        for user in post.commenters().await? {
+            PostMailer::updated(&post, &user).deliver_later(ctx).await?;
+        }
         Ok(())
     }
 }
 ```
 
-Args must be `Serialize + Deserialize` — they are persisted to the queue, so
-pass **identifiers, not objects**. Sending a whole `User` means the worker acts
-on a stale snapshot; send `user_id` and re-load.
+**Pass the record, not its id.** A model argument is queued as its global id
+(`gid://<app>/Post/42`) and loaded again just before `perform` runs, so the job
+sees the row as it is then, not a stale snapshot. If the row is gone by then,
+the job fails with `Error::NotFound`. `perform` runs with the app's database
+in scope, so ORM calls need no `ctx.db`.
 
-The generator registers it in `src/app.rs`:
+A plain value goes in `Json`, the same wrapper a handler uses:
 
 ```rust
-async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-    queue.register(workers::onboarding::OnboardingWorker::build(ctx)).await?;
-    Ok(())
+use loco_rs::prelude::*;
+use serde::{Deserialize, Serialize};
+
+pub struct ResizeJob;
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ResizeArgs {
+    pub upload_id: i64,
+    pub width: u32,
+}
+
+impl Job for ResizeJob {
+    type Args = Json<ResizeArgs>;
+
+    async fn perform(_ctx: &AppContext, Json(args): Json<ResizeArgs>) -> Result<()> {
+        tracing::info!(upload_id = args.upload_id, width = args.width, "resizing");
+        Ok(())
+    }
 }
 ```
 
-## Enqueue it
+Keep `Json` arguments to ids and small values; a struct copied into the queue
+goes stale.
 
-```rust
-OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id.into_inner() }).await?;
+Register every job in `src/app.rs` (the generator does this for you):
+
+```rust no-syntax-check="a trait method shown outside its impl block"
+fn jobs(jobs: &mut Jobs) {
+    jobs.register::<NotifyCommentersJob>();
+}
 ```
 
-`perform_later` returns `Result<String>` — the job id. There is also
-`perform_later_with_priority(ctx, args, Some(priority))`.
+An unregistered job is queued but never run. `cargo loco doctor --wiring`
+lists any `impl Job` missing from `Hooks::jobs`.
 
-To fan out many jobs, enqueue them in one call rather than looping:
+## Enqueue it
 
-```rust
+```rust no-syntax-check="call statements, not items"
+// in a handler, after the write it depends on
+NotifyCommentersJob::perform_later(&ctx, &post).await?;
+ResizeJob::perform_later(&ctx, &Json(ResizeArgs { upload_id, width: 640 })).await?;
+
+// run it here and now, skipping the queue
+NotifyCommentersJob::perform_now(&ctx, post).await?;
+```
+
+Optional trait methods:
+
+```rust no-syntax-check="trait methods shown outside their impl block"
+fn queue() -> Option<&'static str> { Some("critical") } // default: "default"
+fn max_retries() -> u32 { 5 }                         // see Retries below
+```
+
+## `BackgroundWorker`: unique, delayed and bulk enqueues
+
+`BackgroundWorker`, the older trait under `src/workers/` (`cargo loco generate
+worker`), still works and is registered in `Hooks::connect_workers`. Its args
+are a serde struct, so pass ids and re-load. Reach for it only when you need
+what `Job` does not offer yet: unique keys, delays, priorities, and enqueueing
+many jobs at once:
+
+```rust no-syntax-check="call statements, not items"
+OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id }).await?;
+
 // one round trip, one transaction, atomic on every backend; returns one id
 // per job, in input order
 let job_ids = OnboardingWorker::perform_all_later(&ctx, args_list).await?;
@@ -91,14 +137,7 @@ OnboardingWorker::perform_all_later_with_priority(
 Calling `perform_later` in a loop to enqueue N jobs costs N round trips and
 leaves the queue half-populated if one of them fails.
 
-Optional trait methods:
-
-```rust
-fn queue() -> Option<String> { Some("critical".to_string()) }
-fn tags() -> Vec<String> { vec!["email".to_string()] }
-```
-
-## Unique jobs
+## Unique jobs (`BackgroundWorker`)
 
 To collapse repeat enqueues of the same work (a webhook storm, a "recompute X"
 trigger), enqueue with a key:
@@ -126,7 +165,7 @@ while a twin with the same key is already queued, it is cancelled rather than
 requeued, because the twin does the same work. `retry_failed` leaves such a job
 `failed`.
 
-## Delayed jobs
+## Delayed jobs (`BackgroundWorker`)
 
 To run a job later, not as soon as a worker is free:
 
@@ -160,12 +199,12 @@ than 1000 not-yet-due jobs at or above a due job's priority delay that job
 until they fall due. Prefer Postgres or SQLite when you schedule many jobs far
 ahead.
 
-## Retries: return `Err`, set the policy on the worker
+## Retries: return `Err`, set the policy on the job
 
 A loop with `tokio::time::sleep` and an attempt counter adds no dependency and
 is still wrong — it blocks a worker slot, loses state on restart, and silently
 swallows the failure when the counter runs out. **Return `Err` and let the queue
-retry.** The retry policy is two optional trait methods on the worker:
+retry.** The retry policy is two optional trait methods on the job (or worker):
 
 ```rust no-syntax-check="trait methods shown outside their impl block"
 fn max_retries() -> u32 { 5 }              // default 0: the first failure is final
@@ -174,8 +213,9 @@ fn retry_backoff() -> std::time::Duration { // default 5s; doubles per retry, ca
 }
 ```
 
-Postgres and SQLite queues only, in `BackgroundQueue` mode. Registering a worker
-with `max_retries() > 0` on Redis is an error.
+Postgres and SQLite queues only, in `BackgroundQueue` mode. Registering a job
+or worker with `max_retries() > 0` on Redis is an error. Each failure is counted
+in the job's `attempts`, next to its `last_error`.
 
 ## Finished jobs pile up
 
@@ -245,4 +285,5 @@ too small shows up as `connection pool timed out` after `connect_timeout`
 ## Testing
 
 Set `ForegroundBlocking` in `config/test.yaml` so `perform_later` completes
-before the assertion runs. Otherwise the test races the queue.
+before the assertion runs. Otherwise the test races the queue. To test the
+work itself, call `perform_now` and assert on what it changed.

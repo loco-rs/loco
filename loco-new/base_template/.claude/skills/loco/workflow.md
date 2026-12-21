@@ -13,20 +13,20 @@ generate  →  migrate  →  edit the generated file  →  prove it is wired  �
 
 Skipping step 1 is the most expensive mistake available to you. Rust has no
 autoloading: a file you hand-write is not a module, a handler you hand-write is
-not a route, a worker you hand-write is never registered. The code compiles and
+not a route, a job you hand-write is never registered. The code compiles and
 is never reached, and the symptom — "my endpoint 404s" — sends you looking in
 the wrong place for a long time.
 
 The generator writes the file **and every piece of wiring it needs**. For
-`cargo loco generate worker mailer_retry` that is:
+`cargo loco generate job mailer_retry` that is:
 
 | It writes | Where |
 |---|---|
-| the worker | `src/workers/mailer_retry.rs` |
-| the module declaration | `pub mod mailer_retry;` appended to `src/workers/mod.rs` |
-| the registration | `queue.register(...)` injected into `src/app.rs` after `fn connect_workers` |
-| a test | `tests/workers/mailer_retry.rs` |
-| the test's module declaration | appended to `tests/workers/mod.rs` |
+| the job | `src/jobs/mailer_retry_job.rs` |
+| the module declaration | `pub mod mailer_retry_job;` appended to `src/jobs/mod.rs` |
+| the registration | `jobs.register::<MailerRetryJob>()` injected into `fn jobs` in `src/app.rs` |
+| a test | `tests/jobs/mailer_retry_job.rs` |
+| the test's module declaration | appended to `tests/jobs/mod.rs` |
 
 You would have had to know about all five. Every generator does this.
 
@@ -44,7 +44,7 @@ a combination of these, and each maps to exactly one generator:
 | "add an endpoint that does X" | a controller | `generate controller` |
 | "add a column to posts" | a migration | `generate migration` |
 | "send them an email when X" | a mailer | `generate mailer` |
-| "…and the request shouldn't wait for it" | a background worker | `generate worker` |
+| "…and the request shouldn't wait for it" | a background job | `generate job` |
 | "every night at 3am, do X" | a **task**, plus a scheduler entry | `generate task`, then `generate scheduler` |
 | "I need to backfill / import / run something by hand" | a task | `generate task` |
 | "only logged-in users can do this" | nothing — `require_authentication()` routes and `CurrentUser<User>` | (see `recipes/auth.md`) |
@@ -71,7 +71,7 @@ cargo loco generate scaffold <name> <field:type>... [--no-auth] [--without-tz]
 cargo loco generate migration <Name> [field:type]...
 cargo loco generate controller <name> [actions]... [--auth]
 cargo loco generate task <name>
-cargo loco generate worker <name>
+cargo loco generate job <name>
 cargo loco generate mailer <name>
 cargo loco generate authentication
 cargo loco generate oauth <provider>
@@ -153,7 +153,7 @@ The generator gives you a correct, empty-bodied skeleton. Your work goes
 |---|---|---|
 | `generate model posts` | `src/models/posts.rs` | finders, creation and state transitions on `impl Post`; `#[validate(..)]` on fields; `Callbacks` if needed |
 | `generate controller` | `src/controllers/<name>.rs` | handler bodies; add routes to the existing `routes()` |
-| `generate worker` | `src/workers/<name>.rs` | fill `WorkerArgs`, write `perform` |
+| `generate job` | `src/jobs/<name>_job.rs` | set `type Args` (a model, or `Json<..>` of ids), write `perform` |
 | `generate task` | `src/tasks/<name>.rs` | write `run`; read args from the `Vars` it hands you |
 | `generate mailer` | `src/mailers/<name>.rs` + its `templates/` | the send method and the html/text/subject templates |
 | `generate scaffold` | model **and** controller | logic on the model; leave handlers thin |
@@ -161,7 +161,7 @@ The generator gives you a correct, empty-bodied skeleton. Your work goes
 Two rules that follow from this:
 
 - **Never create a file the generator would have created.** If you find yourself
-  writing `src/workers/foo.rs` by hand, stop and run the generator.
+  writing `src/jobs/foo_job.rs` by hand, stop and run the generator.
 - **Never hand-write a `mod` line, a route registration, or a
   `queue.register(...)`.** If one is missing, the generator did not run, and
   adding it by hand hides that fact instead of fixing it.

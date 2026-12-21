@@ -73,7 +73,7 @@ src/
   mailers/passwords_mailer.rs  the reset link; templates in assets/views/passwords_mailer/
   tasks/user_create.rs      a working Task
   tasks/user_delete.rs      a second working Task
-  workers/downloader.rs     a working BackgroundWorker
+  jobs/download_job.rs      a working Job
   dtos/common.rs            Page<T> and ApiError; `scaffold` adds dtos/<plural>.rs (ts-rs DTOs) beside it
   fixtures/users.yaml       seed data
   migrations/mod.rs         `orm::migrations!` — the list of migrations, in order
@@ -114,7 +114,7 @@ compiles, it is idiomatic by construction, and it is shorter than prose.
 | a migration | `src/migrations/m..._create_users_and_sessions.rs` |
 | a controller with routes and params | `src/controllers/sessions.rs` |
 | a `Task` | `src/tasks/user_create.rs` |
-| a `BackgroundWorker` | `src/workers/downloader.rs` |
+| a `Job` | `src/jobs/download_job.rs` |
 | a mailer, with templates | `src/mailers/passwords_mailer.rs` |
 | a request test | `tests/requests/sessions.rs` |
 | a request test that needs a signed-in user | `tests/requests/prepare_data.rs` |

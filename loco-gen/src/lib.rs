@@ -19,6 +19,7 @@ pub mod column;
 #[cfg(feature = "with-db")]
 mod infer;
 mod inflect;
+mod job;
 #[cfg(feature = "with-db")]
 mod migration;
 #[cfg(feature = "with-db")]
@@ -30,6 +31,7 @@ mod scaffold;
 pub mod template;
 #[cfg(test)]
 mod testutil;
+mod worker;
 
 #[derive(Debug)]
 pub struct GenerateResults {
@@ -146,6 +148,11 @@ pub enum Component {
         /// Name of the thing to generate
         name: String,
     },
+    /// A background job: `src/jobs/<name>_job.rs`, registered in `Hooks::jobs`.
+    Job {
+        /// Name of the thing to generate
+        name: String,
+    },
     Mailer {
         /// Name of the thing to generate
         name: String,
@@ -237,14 +244,8 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             let vars = json!({"pkg_name": appinfo.app_name});
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
-        Component::Worker { name } => {
-            let vars = json!({
-                "name": name,
-                "pkg_name": appinfo.app_name,
-                "needs_worker_process": needs_worker_process(&appinfo.working_dir),
-            });
-            render_template(rrgen, Path::new("worker"), &vars)?
-        }
+        Component::Worker { name } => worker::generate(rrgen, &name, appinfo)?,
+        Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
         Component::Mailer { name } => {
             let vars = json!({ "name": name });
             render_template(rrgen, Path::new("mailer"), &vars)?

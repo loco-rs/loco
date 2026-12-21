@@ -9,7 +9,7 @@ forced it, never because Loco disagreed with Rails.
 ## The three rules that prevent most mistakes
 
 1. **Generate, then edit.** `cargo loco generate <thing>` writes the file *and*
-   the wiring (`mod` declarations, route registration, worker registration).
+   the wiring (`mod` declarations, route registration, job registration).
    Rust has no autoloading, so hand-written wiring is where "the code exists but
    is never reached" bugs come from.
 2. **Use the batteries.** Loco ships an ORM, queue, scheduler, mailer, task
@@ -32,7 +32,7 @@ are the answer to most "how do I get at X" questions:
 | `ctx.mailer` | mailer transport (mailers use it via `&ctx`) |
 | `ctx.storage` | file storage abstraction |
 | `ctx.cache` | cache abstraction |
-| `ctx.queue_provider` | background queue (workers use it via `&ctx`) |
+| `ctx.queue_provider` | background queue (jobs use it via `&ctx`) |
 | `ctx.shared_store` | `Arc<SharedStore>`, typed DI slot; populated in `Hooks::after_context`, read in a handler with `Service(svc): Service<Arc<Svc>>` |
 | `ctx.environment` | current environment |
 | `ctx.clock` | the current time: `ctx.clock.now()` (or `loco_rs::clock::now()` without a ctx); tests move it with `ctx.clock.travel(..)` |
@@ -42,7 +42,7 @@ are the answer to most "how do I get at X" questions:
 
 ```
 src/
-  app.rs                  Hooks impl: routes, workers, tasks, seeds, initializers
+  app.rs                  Hooks impl: routes, jobs, tasks, seeds, initializers
   controllers/            thin handlers + `routes()` returning `Routes`
   models/
     <name>.rs             the `#[model]` struct (fields = columns) + your domain logic
@@ -50,7 +50,7 @@ src/
   dtos/                   typed JSON DTOs: `common.rs` (Page<T>, ApiError) + one per scaffolded model (db apps)
   views/                  your own response types (home.rs in an app without a db)
                           — either way, models never go on the wire directly
-  workers/                BackgroundWorker impls
+  jobs/                   Job impls (`perform_later`), registered in Hooks::jobs
   mailers/                mailer structs + templates/
   tasks/                  Task impls (the `rake task` equivalent)
   initializers/           startup wiring
@@ -72,7 +72,7 @@ Then, by subject:
 
 | File | When |
 |---|---|
-| **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the seven Rust-forced divergences from Rails, the task/worker/scheduler decision table, and the ranked smell list. |
+| **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the seven Rust-forced divergences from Rails, the task/job/scheduler decision table, and the ranked smell list. |
 | `api-index.md` | You need to know whether a `loco_rs` symbol exists or what it is called. Generated from rustdoc — it cannot drift. Check here *before* guessing an API name. |
 | `orm-index.md` | **Anything touching the database.** The complete public surface of loco-orm (`loco_rs::orm`), generated from rustdoc JSON. The ORM is API you write directly, not a detail the framework hides: columns are associated constants (`Post::title`), and their operators (`eq`, `ge`, `ilike`, `in_list`) live on traits the prelude imports for you. |
 | `recipes/model-and-migration.md` | Adding or changing a model, columns, relations, migrations |
@@ -123,13 +123,13 @@ application code must not copy. For "what does good app code look like," read
 cargo loco start                          # run the server
 cargo loco generate model posts title:string content:text
 cargo loco generate scaffold posts title:string   # adaptive: no --api/--html flag
-cargo loco generate controller|worker|mailer|task|migration <name>
+cargo loco generate controller|job|mailer|task|migration <name>
 cargo loco db migrate|down|reset|status|seed
 cargo loco task <name>                    # run a task
 cargo loco scheduler --list               # inspect scheduled jobs
 cargo loco routes                         # every registered route
 cargo loco doctor                         # diagnose environment/config
-cargo loco doctor --wiring                # find workers/tasks/controllers never registered
+cargo loco doctor --wiring                # find jobs/tasks/controllers never registered
 cargo loco version
 ```
 
