@@ -1,9 +1,9 @@
 //! Every request, task and background job runs with the app's database as the
 //! one loco-orm statements use when none is named (`loco_orm::Current`).
 //!
-//! Each test gives the app a database holding a probe table, and makes a
-//! second database, without it, the process default. A statement that names
-//! no database finds the table only when it runs on the app's.
+//! Each test gives the app a database holding a probe table, and opens a
+//! second database, without it, alongside. A statement that names no database
+//! finds the table only when it runs on the app's.
 
 use std::path::Path;
 
@@ -47,7 +47,7 @@ enum Backend {
 }
 
 /// An app context whose database holds the probe table, and the database
-/// without it that is the process default. Keep it alive for the test.
+/// without it open alongside (no process default reaches it). Keep it alive for the test.
 struct Fixture {
     ctx: AppContext,
     _default: Db,
@@ -71,10 +71,10 @@ async fn fixture(backend: Backend) -> Fixture {
         .execute(&format!("CREATE TABLE {PROBE} (id integer)"))
         .await
         .expect("create the probe table");
+    // Another database open in the same process: statements must not reach it.
     let default = Db::connect("sqlite::memory:")
         .await
         .expect("in-memory SQLite");
-    default.set_default();
     Fixture {
         ctx,
         _default: default,
@@ -318,8 +318,8 @@ async fn sse_keep_alive_runs_in_the_request_scope_postgres() {
 
 async fn panicking_body_leaves_no_scope(backend: Backend) {
     let f = fixture(backend).await;
-    // The process default is global and a concurrent test may make its own
-    // app database the default, so probe for a table only this one has.
+    // Concurrent tests open app databases of their own, so probe for a table
+    // only this one has.
     let mark = unique_table();
     f.ctx
         .db
@@ -589,9 +589,9 @@ async fn resolves_to_db_with(table: String) -> bool {
 
 async fn spawn_runs_on_the_spawning_database(backend: Backend) {
     let f = fixture(backend).await;
-    // The process default is global, and a concurrent test may make its own
-    // app database (with its own probe table) the default. So this test marks
-    // its app database with a table only it has, and probes for that.
+    // Concurrent tests open app databases of their own (with their own probe
+    // table), so this test marks its app database with a table only it has,
+    // and probes for that.
     let mark = unique_table();
     f.ctx
         .db

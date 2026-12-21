@@ -6,7 +6,7 @@ use std::fmt;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
-use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError, RwLock, Weak};
+use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
@@ -1514,77 +1514,22 @@ pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
     }
 }
 
-/// The process default database (D3822): [`Db::set_default`]'s, else the one pool open.
-static DEFAULT: RwLock<Fallback> = RwLock::new(Fallback::Opened(Vec::new()));
-
-/// Which pool statements naming none use outside every scope.
-enum Fallback {
-    /// [`Db::set_default`]'s pool, while it is open.
-    Set(WeakDb),
-    /// The pools [`Db::connect`] opened: the default while exactly one is still open.
-    Opened(Vec<WeakDb>),
-}
-
-impl Fallback {
-    /// The default pool, or how many pools are open when none is (0, or more than one).
-    fn resolve_or_count(&self) -> std::result::Result<Db, usize> {
-        match self {
-            Self::Set(db) => db.upgrade().ok_or(0),
-            Self::Opened(dbs) => {
-                let mut open = dbs.iter().filter_map(WeakDb::upgrade);
-                let db = open.next().ok_or(0usize)?;
-                let more = open.count();
-                if more == 0 {
-                    Ok(db)
-                } else {
-                    Err(more + 1)
-                }
-            }
-        }
-    }
-}
-
-/// A [`Db`] that does not keep its pool open.
-struct WeakDb {
-    inner: Weak<DbInner>,
-    default_isolation: Option<Isolation>,
-    query_context: Option<Arc<crate::query_logs::ContextSlot>>,
-    guards: Option<Arc<Guards>>,
-}
-
-impl WeakDb {
-    fn upgrade(&self) -> Option<Db> {
-        Some(Db {
-            inner: self.inner.upgrade()?,
-            default_isolation: self.default_isolation,
-            query_context: self.query_context.clone(),
-            guards: self.guards.clone(),
-            scoped: None,
-        })
-    }
-}
-
 impl Current {
-    /// The executor of the enclosing [`Db::scope`] or transaction block, else the default
-    /// database ([`Db::set_default`]).
+    /// The executor of the enclosing [`Db::scope`] or transaction block. There is no
+    /// process-wide default: a statement outside every scope names its database with `.on(&db)`.
     ///
     /// # Errors
-    /// `Error::Configuration` when there is neither.
+    /// `Error::Configuration` when no scope is open.
     pub fn get() -> Result<Self> {
-        if let Some(scoped) = caller_scope() {
-            return Ok(Self(Slot::Shared(scoped)));
-        }
-        let default = DEFAULT.read().unwrap_or_else(PoisonError::into_inner);
-        match default.resolve_or_count() {
-            Ok(db) => Ok(Self(Slot::Db(db))),
-            Err(0) => Err(Error::Configuration(
-                "no database in scope: call .on(&db), or run inside Db::scope / a request".into(),
-            )),
-            Err(open) => Err(Error::Configuration(format!(
-                "no database in scope and {open} databases are open, so none is the default: \
-                 call Db::set_default(&db), .on(&db), or run inside Db::scope / a request"
-            ))),
-        }
+        caller_scope()
+            .map(|scoped| Self(Slot::Shared(scoped)))
+            .ok_or_else(|| {
+                Error::Configuration(
+                    "no database in scope: run this inside db.scope(..) or name the database \
+                 with .on(&db)"
+                        .into(),
+                )
+            })
     }
 
     /// The database [`Current::get`] resolves to; in a transaction scope, the pool behind it.
@@ -2400,27 +2345,7 @@ impl Db {
         };
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
         db.scoped = Some(Arc::new(db.clone()));
-        let mut default = DEFAULT.write().unwrap_or_else(PoisonError::into_inner);
-        match &mut *default {
-            Fallback::Opened(dbs) => {
-                dbs.retain(|d| d.inner.strong_count() > 0);
-                dbs.push(db.downgrade());
-            }
-            Fallback::Set(set) if set.inner.strong_count() == 0 => {
-                *default = Fallback::Opened(vec![db.downgrade()]);
-            }
-            Fallback::Set(_) => {}
-        }
-        drop(default);
         Ok(db)
-    }
-
-    /// Make this the database statements use when none is named and no [`Db::scope`] is open
-    /// ([`Current`], D3822). Until then the default is the pool [`Db::connect`] opened while it
-    /// is the only one open; with two open there is none. The default does not keep the pool
-    /// open: once every handle to it is dropped there is none.
-    pub fn set_default(&self) {
-        *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Fallback::Set(self.downgrade());
     }
 
     /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
@@ -2462,15 +2387,6 @@ impl Db {
     fn slot(&self) -> Arc<dyn DynExec> {
         let slot = self.scoped.clone();
         slot.unwrap_or_else(|| Arc::new(self.clone()))
-    }
-
-    fn downgrade(&self) -> WeakDb {
-        WeakDb {
-            inner: Arc::downgrade(&self.inner),
-            default_isolation: self.default_isolation,
-            query_context: self.query_context.clone(),
-            guards: self.guards.clone(),
-        }
     }
 
     /// Make the next `step` of a transaction on this pool fail with `message`, once (Rails stubs the

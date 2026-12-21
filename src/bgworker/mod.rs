@@ -1176,7 +1176,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     %run_at,
                     "delay_ignored: running delayed job immediately in foreground mode"
                 );
-                Self::build(ctx).perform(args).await?;
+                let run = || async move { Self::build(ctx).perform(args).await };
+                ctx.db_scope_if_unscoped(run).await?;
                 uuid::Uuid::new_v4().to_string()
             }
             WorkerMode::BackgroundAsync => {
@@ -1237,7 +1238,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 }
             }
             WorkerMode::ForegroundBlocking => {
-                Self::build(ctx).perform(args).await?;
+                let run = || async move { Self::build(ctx).perform(args).await };
+                ctx.db_scope_if_unscoped(run).await?;
                 uuid::Uuid::new_v4().to_string()
             }
             WorkerMode::BackgroundAsync => {
@@ -1316,12 +1318,15 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
             }
             WorkerMode::ForegroundBlocking => {
                 let worker = Self::build(ctx);
-                let mut ids = Vec::with_capacity(jobs.len());
-                for (args, _priority) in jobs {
-                    worker.perform(args).await?;
-                    ids.push(uuid::Uuid::new_v4().to_string());
-                }
-                ids
+                let run = || async {
+                    let mut ids = Vec::with_capacity(jobs.len());
+                    for (args, _priority) in jobs {
+                        worker.perform(args).await?;
+                        ids.push(uuid::Uuid::new_v4().to_string());
+                    }
+                    Ok::<_, Error>(ids)
+                };
+                ctx.db_scope_if_unscoped(run).await?
             }
             WorkerMode::BackgroundAsync => {
                 // One task per job, matching perform_later's fire-and-forget

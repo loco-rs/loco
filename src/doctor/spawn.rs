@@ -1,8 +1,8 @@
 //! `cargo loco doctor`: a bare `tokio::spawn` whose future reaches the ORM.
 //!
 //! A spawned task does not inherit the request's (or job's, or task's)
-//! database scope, so loco-orm statements in it run on the process default
-//! database, and outside any open transaction. `loco_rs::spawn` carries the
+//! database scope, so loco-orm statements in it fail with "no database in
+//! scope", and run outside any open transaction. `loco_rs::spawn` carries the
 //! scope into the task.
 //!
 //! This is a source scan, not a type check. A spawn is flagged when the
@@ -29,7 +29,7 @@ struct Finding {
     line: usize,
 }
 
-fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
+pub(super) fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(pattern).expect("valid regex"))
 }
 
@@ -88,7 +88,7 @@ fn model_struct() -> &'static Regex {
 
 /// `text` with comments and the contents of string and char literals blanked
 /// to spaces. Newlines are kept, so byte offsets and line numbers still hold.
-fn mask(text: &str) -> String {
+pub(super) fn mask(text: &str) -> String {
     let b = text.as_bytes();
     let mut out = b.to_vec();
     let blank = |out: &mut Vec<u8>, from: usize, to: usize| {
@@ -185,7 +185,7 @@ fn is_ident(c: u8) -> bool {
 }
 
 /// The text between the `(` at `open` and its matching `)`.
-fn argument(masked: &str, open: usize) -> &str {
+pub(super) fn argument(masked: &str, open: usize) -> &str {
     let mut depth = 0usize;
     for (i, c) in masked[open..].char_indices() {
         match c {
@@ -203,7 +203,7 @@ fn argument(masked: &str, open: usize) -> &str {
 }
 
 /// Whether a spawned future (its masked source) reaches the ORM.
-fn reaches_orm(future: &str, models: &[String]) -> bool {
+pub(super) fn reaches_orm(future: &str, models: &[String]) -> bool {
     if scopes_itself().is_match(future) {
         return false;
     }
@@ -243,7 +243,7 @@ fn spawns_in(text: &str, models: &[String], in_models_dir: bool) -> Vec<usize> {
         .collect()
 }
 
-fn rs_files(dir: &Path, found: &mut Vec<PathBuf>) {
+pub(super) fn rs_files(dir: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -259,7 +259,7 @@ fn rs_files(dir: &Path, found: &mut Vec<PathBuf>) {
 }
 
 /// The `#[model]` struct names declared under `src/models`.
-fn model_names(src: &Path) -> Vec<String> {
+pub(super) fn model_names(src: &Path) -> Vec<String> {
     let mut files = Vec::new();
     rs_files(&src.join("models"), &mut files);
     let mut names: Vec<String> = files
@@ -329,8 +329,8 @@ pub fn check(root: &Path) -> Check {
         ),
         description: Some(format!(
             "{}\n   A spawned task loses the database scope of the request, job or task that \
-             spawned it, so its statements run on the process default database, outside any \
-             open transaction. Use `loco_rs::spawn(..)`, which carries the scope into the task.",
+             spawned it, so its statements fail with \"no database in scope\" and run outside \
+             any open transaction. Use `loco_rs::spawn(..)`, which carries the scope into the task.",
             places.join("\n   ")
         )),
     }

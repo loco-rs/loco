@@ -1,6 +1,6 @@
 ---
 title: How a query finds its database
-description: Queries and writes take no database argument. Where the connection comes from — a request, a job, a task, a transaction, the app's default, or an explicit .on(&db) — and what happens when there is none.
+description: Queries and writes take no database argument. Where the connection comes from — a request, a job, a task, a transaction, or an explicit .on(&db) — and what happens when there is none.
 sidebar:
   order: 8
 ---
@@ -25,13 +25,16 @@ When a statement is awaited, loco-orm takes the first of these that applies:
    - every request, for the whole handler and its middleware;
    - every background job, in every worker mode (`BackgroundAsync`, `BackgroundQueue`, `ForegroundBlocking`);
    - every `cargo loco task` run (the scheduler runs tasks this way too);
+   - every `cargo loco db` command: migrations, seeds, truncate and dump;
+   - the boot hooks: `after_context`, initializers, `connect_workers`, `on_shutdown`;
+   - a request test run through `request(..)`;
    - a task started with [`loco_rs::spawn`](#4-tasks-you-spawn-yourself);
    - a transaction block (see [§3](#3-transactions));
    - your own `ctx.db.scope(async { .. })`.
 
    In each of them the scope is the app's database, `ctx.db`.
-3. **The default database.** At boot Loco makes the app's database the process default (`Db::set_default`), so code outside every scope — `after_context`, an initializer, `seed`, a test body — still finds it. In a program that connects with `Db::connect` and never sets a default, the default is the one pool that is open; with two open there is none.
-4. Otherwise, **an error**: see [§6](#6-when-no-database-is-found).
+3. Otherwise, **an error**: see [§6](#6-when-no-database-is-found). There is no process-wide default database, not even when only one pool is open: code outside every scope names its database.
+
 
 So in app code you usually write nothing at all:
 
@@ -89,7 +92,7 @@ let post = transaction(async |_tx| {
 
 ## 4. Tasks you spawn yourself
 
-`tokio::spawn` starts the task outside the caller's scope, so its statements fall back to the default database, or fail in a program without one. Use `loco_rs::spawn` instead. It takes the same future and carries the caller's database and [clock](/docs/how-to/request-tests#6-move-the-clock-instead-of-sleeping) into the task:
+`tokio::spawn` starts the task outside the caller's scope, so its statements fail with "no database in scope". Use `loco_rs::spawn` instead. It takes the same future and carries the caller's database and [clock](/docs/how-to/request-tests#6-move-the-clock-instead-of-sleeping) into the task:
 
 ```rust
 loco_rs::spawn(async move {
@@ -110,24 +113,27 @@ Inside a transaction it carries the pool, not the transaction: the spawned task 
 
 ## 5. Tests
 
-A test that boots one app (`boot_test`, `request`, or the generated `crate::support::boot_test`) finds the app's database through the default, and a request it sends runs in the request scope as usual:
+A request a test sends runs in the request scope as usual, and `request(..)` runs the whole test body in the app's scope. A test that calls model code directly after `boot_test` names the database: wrap the body in a scope (the starter's `crate::support::scoped` does that), or use `.on(&ctx.db)`:
 
 ```rust
 #[tokio::test]
 #[serial]
 async fn counts_posts() {
-    let _boot = crate::support::boot_test().await.unwrap();
-    Post::new()
-        .set(Post::title, "Hello")
-        .set(Post::views, 0)
-        .create()
-        .await
-        .unwrap();
-    assert_eq!(Post::count().await.unwrap(), 1);
+    let boot = crate::support::boot_test().await.unwrap();
+    crate::support::scoped(&boot, async {
+        Post::new()
+            .set(Post::title, "Hello")
+            .set(Post::views, 0)
+            .create()
+            .await
+            .unwrap();
+        assert_eq!(Post::count().await.unwrap(), 1);
+    })
+    .await;
 }
 ```
 
-The default is one per process, and each boot sets it. A test that boots two apps, or opens a second database next to the app's, should say which database each statement uses: `.on(&ctx.db)` on the statements, or one scope around the test body:
+A test that boots two apps, or opens a second database next to the app's, says which database each statement uses the same way:
 
 ```rust
 let a = boot_a.app_context.db.clone();
@@ -144,16 +150,17 @@ Tests that run in parallel in one binary and each open their own database are in
 
 ## 6. When no database is found
 
-A statement outside every scope, with no `.on(..)`, in a process with no default database, fails with `Error::Configuration`:
+A statement outside every scope, with no `.on(..)`, fails with `Error::Configuration`:
 
 ```text
-no database in scope: call .on(&db), or run inside Db::scope / a request
+no database in scope: run this inside db.scope(..) or name the database with .on(&db)
 ```
 
 In a request that becomes a `500`. The usual causes:
 
-- a `tokio::spawn`ed task in a program without a default, or one whose default is not the database you meant: use `loco_rs::spawn` ([§4](#4-tasks-you-spawn-yourself));
-- a standalone binary or example that connects with `Db::connect` twice: name one with `.on(&db)`, or `set_default()` the one you mean;
+- a `tokio::spawn`ed task: use `loco_rs::spawn` ([§4](#4-tasks-you-spawn-yourself));
+- a test body that calls model code after `boot_test()`: wrap it in `ctx.db.scope(async { .. })` (the starter's `support::scoped`), or use `request(..)`;
+- a standalone binary or example that connects with `Db::connect`: run its work inside `db.scope(..)`, or name the database with `.on(&db)`;
 - a library function that runs before the app has booted: take a `&Db` and use `.on(db)`.
 
 ## Coming from earlier versions

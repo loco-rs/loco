@@ -1,6 +1,6 @@
-//! Seed, boot hooks and the test helpers run inside the app's own database scope: with the
-//! process default pointing at another database, a statement that names no database still
-//! lands in the app's.
+//! Seed, boot hooks and the test helpers run inside the app's own database scope: there is no
+//! process default, so a statement that names no database lands in the app's, never in another
+//! database open in the same process, and fails outside a scope.
 //!
 //! Runs on SQLite always and on PostgreSQL when `ORM_PG_URL` is set.
 #![cfg(loco_db)]
@@ -46,17 +46,12 @@ impl Change for CreateMarks {
     }
 }
 
-/// The "other" database. Every hook makes it the process default first, then writes a row
-/// that names no database: the row must still land in the app's own.
+/// Every hook writes a row that names no database: the row must land in the app's own, not in
+/// the other database open in the same process.
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None);
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-static OTHER: Mutex<Option<Db>> = Mutex::new(None);
 
 async fn mark(source: &str) -> Result<()> {
-    let other = OTHER.lock().unwrap().clone();
-    if let Some(other) = other {
-        other.set_default();
-    }
     Mark::new().set(Mark::source, source).create().await?;
     Ok(())
 }
@@ -98,10 +93,6 @@ impl Hooks for ScopeApp {
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
         // The tables do not exist yet (`converge` migrates after the context is built), so
         // this hook makes a table of its own.
-        let other = OTHER.lock().unwrap().clone();
-        if let Some(other) = other {
-            other.set_default();
-        }
         loco_orm::raw::execute("CREATE TABLE IF NOT EXISTS after_ctx_marks (id INTEGER)")
             .run()
             .await?;
@@ -140,10 +131,6 @@ impl Hooks for ScopeApp {
     }
 
     async fn truncate(_ctx: &AppContext) -> Result<()> {
-        let other = OTHER.lock().unwrap().clone();
-        if let Some(other) = other {
-            other.set_default();
-        }
         Mark::query().all_rows().delete_all().await?;
         Ok(())
     }
@@ -244,10 +231,9 @@ async fn check(dialect: Dialect) {
     };
     let b = TestDb::new(dialect).await.unwrap();
 
-    // The other database, migrated and made the default by every hook.
+    // The other database, migrated and open alongside the app's.
     let other = Db::connect(&b.uri).await.unwrap();
     db::migrate::<ScopeApp>(&other).await.unwrap();
-    *OTHER.lock().unwrap() = Some(other.clone());
 
     *CONFIG.lock().unwrap() = Some(a.config());
 
@@ -304,7 +290,6 @@ async fn check(dialect: Dialect) {
     assert!(sources(&other).await.is_empty(), "seed used the default");
 
     // Truncate: the hook deletes with no database named; it must empty the app's.
-    other.set_default();
     Mark::new()
         .set(Mark::source, "keep")
         .create()
@@ -337,7 +322,6 @@ async fn check(dialect: Dialect) {
     testing::request::request_with_config::<ScopeApp, _, _>(
         testing::request::RequestConfig::default(),
         |_server, ctx| async move {
-            other_default();
             Mark::new()
                 .set(Mark::source, "callback")
                 .create()
@@ -354,14 +338,19 @@ async fn check(dialect: Dialect) {
 
     boot.app_context.db.close().await;
     other.close().await;
-    *OTHER.lock().unwrap() = None;
     a.drop_db().await;
     b.drop_db().await;
 }
 
-fn other_default() {
-    let other = OTHER.lock().unwrap().clone();
-    other.expect("the other database").set_default();
+/// Outside every scope a statement that names no database fails and names the fix.
+#[tokio::test]
+async fn outside_a_scope_fails() {
+    let err = Mark::query()
+        .count()
+        .await
+        .expect_err("no database in scope");
+    let message = err.to_string();
+    assert!(message.contains("no database in scope"), "{message}");
 }
 
 #[tokio::test]
