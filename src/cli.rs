@@ -646,7 +646,9 @@ fn gate(cli: &mut Cli, environment: &Environment) -> Option<Audit> {
     let mut write = cli.write;
     // A task's arguments are passed through, so `--write` after its name
     // arrives among them.
-    if let Commands::Task { params, .. } = &mut cli.command {
+    if *environment == Environment::Production
+        && let Commands::Task { params, .. } = &mut cli.command
+    {
         let count = params.len();
         params.retain(|param| param != "--write");
         write |= params.len() != count;

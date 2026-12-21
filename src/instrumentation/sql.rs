@@ -9,7 +9,7 @@ use loco_orm::{
 };
 
 use super::{add_sql, filter, is_collecting, SqlEntry};
-use crate::{config::Config, controller::RouteInfo, environment::Environment};
+use crate::{config::Config, controller::RouteInfo, environment::Environment, logger::Format};
 
 /// What the running statement is for.
 #[derive(Clone)]
@@ -70,16 +70,17 @@ pub(crate) fn install(db: &Db, config: &Config, environment: &Environment) {
     if config.database.query_log_tags {
         db.set_query_logs(query_logs());
     }
-    if super::wants_request_log(config, environment) || config.logger.sql_spans {
-        db.on_statement(statement);
+    if super::wants_request_log(config, environment) || config.logger.spans {
+        let print = matches!(config.logger.format, Format::Rails | Format::Json);
+        db.on_statement(move |event| statement(event, print));
     }
 }
 
 /// One statement: into the current request's record, else (a job, a task) its
 /// own debug line.
-fn statement(event: &StatementEvent<'_>) {
+fn statement(event: &StatementEvent<'_>, print: bool) {
     let collecting = is_collecting();
-    if !collecting && !tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG) {
+    if !collecting && !(print && tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG)) {
         return;
     }
     // Rails leaves schema lookups out, and the request block is about queries.
@@ -110,27 +111,10 @@ fn statement(event: &StatementEvent<'_>) {
     }
 }
 
-/// The bound values, with filtered columns masked.
+/// The bound values as Rails prints them, with secrets masked: filtered
+/// columns, binds whose column the SQL does not name (it may be any of them),
+/// and everything in Loco's session tables.
 fn binds(event: &StatementEvent<'_>) -> String {
-    let names = event.bind_names();
-    let filtered = |name: &Option<String>| name.as_deref().is_some_and(filter::is_filtered);
-    if !names.iter().any(filtered) {
-        return event.loggable_binds();
-    }
-    let pairs: Vec<String> = event
-        .type_casted_binds()
-        .into_iter()
-        .enumerate()
-        .map(|(i, value)| {
-            let name = names.get(i).and_then(Option::as_deref);
-            let shown = if name.is_some_and(filter::is_filtered) && !value.is_null() {
-                serde_json::Value::from(filter::FILTERED)
-            } else {
-                value
-            };
-            let name = name.map_or_else(|| "nil".to_string(), |n| format!("{n:?}"));
-            format!("[{name}, {shown}]")
-        })
-        .collect();
-    format!("[{}]", pairs.join(", "))
+    let private = event.sql().contains("loco_session") || event.sql().contains("loco_remember");
+    event.loggable_binds_hiding(|column| private || column.is_none_or(filter::is_filtered))
 }

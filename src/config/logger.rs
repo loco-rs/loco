@@ -52,11 +52,12 @@ pub struct Logger {
     #[serde(default)]
     pub override_filter: Option<String>,
 
-    /// Open an `sql.orm` span for every statement, for an exporter such as
-    /// OpenTelemetry added with `Hooks::log_layers`. The `rails` and `json`
-    /// formats and development already do.
+    /// Enable the `process_action.controller`, `sql.orm`, `perform.job` and
+    /// `deliver.mailer` spans, for an exporter such as OpenTelemetry added with
+    /// `Hooks::log_layers`. Off, they cost nothing and `compact` lines carry
+    /// no span fields; `format: rails` always has them on.
     #[serde(default)]
-    pub sql_spans: bool,
+    pub spans: bool,
 
     /// Set this if you want to write log to file
     #[serde(default)]

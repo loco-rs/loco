@@ -4,6 +4,9 @@
 
 ### Added
 
+- A Rails-style log: `logger.format: rails` prints one block per request (route, filtered params, each statement with the line that ran it, jobs enqueued, timings); `format: json` writes the same as one object per line. `database.query_log_tags` comments statements with their controller and action. Events are tracing spans (`process_action.controller`, `sql.orm`, `perform.job`, `deliver.mailer`); `Hooks::log_layers` adds an exporter and `logger.spans` turns the spans on. In development a server error answers with the source line, the SQL and the request. `ctx.errors.report(&err, context!(..))` sends to the sinks in `errors.sinks`. `database.strict_loading_by_default` makes a lazy association read an error. The development server writes `log/development.jsonl`, read with `cargo loco logs --since 5m --level error --json`.
+- **Upgrading:** in production, `cargo loco db` write commands, `jobs` write commands and `task <name>` need `--write`, and leave an audit line naming `LOCO_ACTOR`. `loco new` writes `format: rails` in development.
+
 - Compiler diagnostics for the traits an app implements (`Hooks`, `Initializer`, `BackgroundWorker`, `Task`, `Authenticable`, `SessionUser`, `Validatable`, `Mailer`, `Notifier`, `ViewRenderer`, `TenantEntity`, `WebhookSource`, `OAuthHandler`): a missing impl now says what to write, via `#[diagnostic::on_unimplemented]`.
 - Delayed jobs, like Active Job's `set(wait:)`: `BackgroundWorker::perform_in` and `perform_at`, backed by `Queue::enqueue_at` and `QueueProvider::enqueue_at` (Postgres, SQLite and Redis implement it; other providers get a provided default).
 - `cargo loco doctor --wiring` reports workers, tasks and controller files that exist but are not declared in `mod.rs` or registered in `src/app.rs`. Outside `BackgroundQueue` mode an unregistered worker is only a warning.

@@ -126,9 +126,9 @@ impl EmailSender {
     pub async fn mail(&self, email: &Email) -> Result<()> {
         let started = std::time::Instant::now();
         self.deliver(email)
-            .instrument(tracing::info_span!("deliver.mailer", otel.kind = "client"))
+            .instrument(tracing::info_span!(target: "loco_rs::span", "deliver.mailer", otel.kind = "client"))
             .await?;
-        instrumentation::mail_delivered(&email.to, &email.subject, started);
+        instrumentation::mail_delivered(&email.subject, started);
         Ok(())
     }
 
@@ -189,9 +189,9 @@ impl EmailSender {
     pub async fn mail_multi(&self, email: &MultiEmail) -> Result<()> {
         let started = std::time::Instant::now();
         self.deliver_multi(email)
-            .instrument(tracing::info_span!("deliver.mailer", otel.kind = "client"))
+            .instrument(tracing::info_span!(target: "loco_rs::span", "deliver.mailer", otel.kind = "client"))
             .await?;
-        instrumentation::mail_delivered(&email.to.join(", "), &email.subject, started);
+        instrumentation::mail_delivered(&email.subject, started);
         Ok(())
     }
 

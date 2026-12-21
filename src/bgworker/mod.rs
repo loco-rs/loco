@@ -22,9 +22,9 @@ pub(crate) mod sql;
 #[cfg(feature = "sqlite")]
 pub mod sqlt;
 
-#[cfg(feature = "postgres")]
 use tracing::Instrument as _;
 
+#[cfg(feature = "postgres")]
 use crate::config::PostgresQueueConfig;
 #[cfg(feature = "sqlite")]
 use crate::config::SqliteQueueConfig;
@@ -185,6 +185,7 @@ fn job_name<W: ?Sized>() -> &'static str {
 /// Run a job inside its `perform.job` span, with its statements tagged.
 async fn performing<F: std::future::Future>(name: &'static str, id: &str, job: F) -> F::Output {
     let span = tracing::info_span!(
+        target: "loco_rs::span",
         "perform.job",
         job = name,
         job.id = id,
@@ -1206,7 +1207,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     %run_at,
                     "delay_ignored: running delayed job immediately in foreground mode"
                 );
-                Self::build(ctx).perform(args).await?;
+                performing(job_name::<Self>(), "inline", Self::build(ctx).perform(args)).await?;
                 uuid::Uuid::new_v4().to_string()
             }
             WorkerMode::BackgroundAsync => {
@@ -1215,7 +1216,10 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     if let Ok(wait) = (run_at - Utc::now()).to_std() {
                         tokio::time::sleep(wait).await;
                     }
-                    let run = || async { Self::build(&dx).perform(args).await };
+                    let run = || async {
+                        performing(job_name::<Self>(), "async", Self::build(&dx).perform(args))
+                            .await
+                    };
                     if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
@@ -1268,13 +1272,16 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 }
             }
             WorkerMode::ForegroundBlocking => {
-                Self::build(ctx).perform(args).await?;
+                performing(job_name::<Self>(), "inline", Self::build(ctx).perform(args)).await?;
                 uuid::Uuid::new_v4().to_string()
             }
             WorkerMode::BackgroundAsync => {
                 let dx = ctx.clone();
                 tokio::spawn(async move {
-                    let run = || async { Self::build(&dx).perform(args).await };
+                    let run = || async {
+                        performing(job_name::<Self>(), "async", Self::build(&dx).perform(args))
+                            .await
+                    };
                     if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
@@ -1352,7 +1359,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 let worker = Self::build(ctx);
                 let mut ids = Vec::with_capacity(jobs.len());
                 for (args, _priority) in jobs {
-                    worker.perform(args).await?;
+                    performing(job_name::<Self>(), "inline", worker.perform(args)).await?;
                     ids.push(uuid::Uuid::new_v4().to_string());
                 }
                 ids
@@ -1364,7 +1371,14 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     .map(|(args, _priority)| {
                         let dx = ctx.clone();
                         tokio::spawn(async move {
-                            let run = || async { Self::build(&dx).perform(args).await };
+                            let run = || async {
+                                performing(
+                                    job_name::<Self>(),
+                                    "async",
+                                    Self::build(&dx).perform(args),
+                                )
+                                .await
+                            };
                             if let Err(err) = dx.db_scope(run).await {
                                 tracing::error!(
                                     err = err.to_string(),

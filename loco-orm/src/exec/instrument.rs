@@ -952,6 +952,7 @@ impl Hooks {
             transaction: None,
             source: super::erased::current_source(),
             span: tracing::info_span!(
+                target: "loco_orm::span",
                 "sql.orm",
                 otel.kind = "client",
                 db.system = dialect_name(dialect),

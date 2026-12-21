@@ -38,7 +38,9 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tracing::Instrument as _;
 
-pub(crate) use record::{RequestRecord, SqlEntry};
+pub(crate) use record::RequestRecord;
+#[cfg(loco_db)]
+pub(crate) use record::SqlEntry;
 
 use crate::{
     config::Config,
@@ -55,6 +57,7 @@ use crate::{
 pub(crate) const REQUEST_TARGET: &str = "loco_rs::request";
 
 /// The statements kept in one request's record; more are only counted.
+#[cfg(loco_db)]
 const MAX_SQL: usize = 200;
 /// The largest request body read to log its parameters.
 const MAX_PARAMS_BODY: u64 = 64 * 1024;
@@ -152,10 +155,10 @@ pub(crate) fn job_enqueued(description: Option<String>) {
 
 /// The current request delivered mail.
 #[cfg(feature = "mailer")]
-pub(crate) fn mail_delivered(to: &str, subject: &str, started: Instant) {
+pub(crate) fn mail_delivered(subject: &str, started: Instant) {
     collecting(|record| {
         record.mails.push(format!(
-            "Delivered mail to {to}: {subject} ({:.1}ms)",
+            "Delivered mail: {subject} ({:.1}ms)",
             millis(started)
         ));
     });
@@ -180,7 +183,17 @@ pub(crate) fn error_raised(at: &'static Location<'static>) {
 
 /// Remember the error the request answers with.
 pub(crate) fn error_answered(message: &str) {
-    let _ = CURRENT.try_with(|state| state.record().error = Some(message.to_string()));
+    let _ = CURRENT.try_with(|state| {
+        let mut record = state.record();
+        // `catch_panic` answers a panic with a bare internal server error.
+        if !record
+            .error
+            .as_deref()
+            .is_some_and(|e| e.starts_with("panic: "))
+        {
+            record.error = Some(message.to_string());
+        }
+    });
 }
 
 /// An error report's context with filtered names masked.
@@ -409,15 +422,25 @@ where
 
 async fn process_action(mut req: Request, next: Next) -> Response {
     let info = req.extensions().get::<RouteInfo>().cloned();
+    let path = safe_path(&mut req).await;
     let span = tracing::info_span!(
+        target: "loco_rs::span",
         "process_action.controller",
         otel.kind = "server",
         controller = info.as_ref().map(RouteInfo::controller),
         action = info.as_ref().map(RouteInfo::action),
         http.request.method = %req.method(),
-        url.path = req.uri().path(),
+        url.path = path.as_str(),
         http.response.status_code = tracing::field::Empty,
     );
+    let _ = CURRENT.try_with(|state| {
+        let mut record = state.record();
+        let query = record
+            .path
+            .find('?')
+            .map(|at| record.path[at..].to_string());
+        record.path = format!("{path}{}", query.unwrap_or_default());
+    });
     if is_collecting() {
         match record_request(req, info.as_ref()).await {
             Ok(recorded) => req = recorded,
@@ -440,6 +463,20 @@ async fn process_action(mut req: Request, next: Next) -> Response {
     let response = run.await;
     span.record("http.response.status_code", response.status().as_u16());
     response
+}
+
+/// The request's path with the values of filtered path parameters
+/// (`/reset/{token}`) masked.
+async fn safe_path(req: &mut Request) -> String {
+    let mut path = req.uri().path().to_string();
+    if let Ok(params) = req.extract_parts::<RawPathParams>().await {
+        for (name, value) in &params {
+            if filter::is_filtered(name) && !value.is_empty() {
+                path = path.replace(&format!("/{value}"), &format!("/{}", filter::FILTERED));
+            }
+        }
+    }
+    path
 }
 
 /// Put the route, client and parameters in the request's record.

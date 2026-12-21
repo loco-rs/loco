@@ -9,10 +9,11 @@ use tracing_subscriber::{
     fmt, fmt::MakeWriter, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry,
 };
 
+#[cfg(feature = "cli")]
+use crate::{app::AppContext, environment::Environment};
 use crate::{
-    app::{AppContext, Hooks},
+    app::Hooks,
     config,
-    environment::Environment,
     instrumentation::format::{LocoFormat, Style},
     Error, Result,
 };
@@ -94,7 +95,12 @@ const MODULE_WHITELIST: &[&str] = &[
 /// The targets that log every SQL statement at DEBUG: sqlx's statement log, Loco's
 /// `enable_logging` hook and loco-orm's query log. `cargo loco db` keeps them at INFO
 /// unless the level is `trace` or `--verbose` is given (see [`init_for_db_command`]).
-const SQL_TARGETS: &[&str] = &["sqlx::query", "loco_rs::db", "loco_orm::sql"];
+const SQL_TARGETS: &[&str] = &[
+    "sqlx::query",
+    "loco_rs::db",
+    "loco_rs::sql",
+    "loco_orm::sql",
+];
 
 /// Under `format: rails` a request's block shows its SQL, and the block
 /// replaces the HTTP trace.
@@ -102,6 +108,10 @@ const RAILS_QUIET: &str = "loco_orm::sql=warn,sqlx::query=warn,loco_rs::db=warn,
 
 /// The audit log of production write commands, kept whatever the level is.
 const AUDIT_TARGET: &str = "loco_rs::audit";
+
+/// The tracing spans for exporters, off unless `logger.spans` or `format: rails`
+/// (whose lines do not show span fields).
+const NO_SPANS: &str = "loco_rs::span=off,loco_orm::span=off";
 
 // Keep nonblocking file appender work guard
 static NONBLOCKING_WORK_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
@@ -133,6 +143,7 @@ pub fn init<H: Hooks>(config: &config::Logger) -> Result<()> {
 
 /// [`init`] for a `cargo loco` command: the app's [`Hooks::log_layers`], and
 /// for the development server the JSON-lines file `cargo loco logs` reads.
+#[cfg(feature = "cli")]
 pub(crate) fn init_for_command<H: Hooks>(ctx: &AppContext, server: bool) -> Result<()> {
     let dev_log = (server && ctx.environment == Environment::Development)
         .then(|| dev_log_path(&ctx.environment));
@@ -149,6 +160,7 @@ pub(crate) fn init_for_command<H: Hooks>(ctx: &AppContext, server: bool) -> Resu
 
 /// Where the development server writes its JSON-lines log, and where
 /// `cargo loco logs` reads it.
+#[cfg(feature = "cli")]
 pub(crate) fn dev_log_path(environment: &Environment) -> std::path::PathBuf {
     std::path::Path::new("log").join(format!("{environment}.jsonl"))
 }
@@ -169,7 +181,7 @@ struct Extra {
 ///
 /// # Errors
 /// As [`init`].
-#[cfg(loco_db)]
+#[cfg(all(loco_db, feature = "cli"))]
 pub(crate) fn init_for_db_command<H: Hooks>(config: &config::Logger, verbose: bool) -> Result<()> {
     init_for_app(
         H::app_name(),
@@ -185,7 +197,8 @@ pub(crate) fn init_for_db_command<H: Hooks>(config: &config::Logger, verbose: bo
 // copy of the subscriber stack.
 fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result<()> {
     let mut layers: Vec<BoxedLayer> = extra.layers;
-    if let Some(path) = &extra.dev_log {
+    let logging = config.enable || config.file_appender.as_ref().is_some_and(|f| f.enable);
+    if logging && let Some(path) = &extra.dev_log {
         layers.extend(dev_log_layer(path));
     }
 
@@ -257,7 +270,10 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
             config.override_filter.as_ref(),
             &config.level,
             extra.quiet_sql,
-            rails,
+            Targets {
+                rails,
+                spans: config.spans || matches!(config.format, Format::Rails),
+            },
         );
         tracing_subscriber::registry()
             .with(layers)
@@ -283,7 +299,13 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
 /// validated [`LogLevel`], so the constructed filter always parses.
 #[must_use]
 pub fn init_env_filter<H: Hooks>(override_filter: Option<&String>, level: &LogLevel) -> EnvFilter {
-    env_filter_for_app(H::app_name(), override_filter, level, false, false)
+    env_filter_for_app(
+        H::app_name(),
+        override_filter,
+        level,
+        false,
+        Targets::default(),
+    )
 }
 
 /// The built-in whitelist filter at `level`; with `quiet_sql` and `level` `debug`, the
@@ -305,12 +327,19 @@ fn whitelist_directives(app_name: &str, level: &LogLevel, quiet_sql: bool) -> St
         .join(",")
 }
 
+/// What the format asks of the built-in filter.
+#[derive(Default, Clone, Copy)]
+struct Targets {
+    rails: bool,
+    spans: bool,
+}
+
 fn env_filter_for_app(
     app_name: &str,
     override_filter: Option<&String>,
     level: &LogLevel,
     quiet_sql: bool,
-    rails: bool,
+    targets: Targets,
 ) -> EnvFilter {
     EnvFilter::try_from_default_env()
         .or_else(|_| {
@@ -319,7 +348,11 @@ fn env_filter_for_app(
             override_filter.map_or_else(
                 || {
                     let mut directives = whitelist_directives(app_name, level, quiet_sql);
-                    if rails {
+                    if !targets.spans {
+                        directives.push(',');
+                        directives.push_str(NO_SPANS);
+                    }
+                    if targets.rails {
                         // Later directives for a target replace earlier ones.
                         directives.push(',');
                         directives.push_str(RAILS_QUIET);
@@ -608,7 +641,8 @@ mod tests {
         // test observes `RUST_LOG` concurrently.
         unsafe { env::remove_var("RUST_LOG") };
 
-        let quiet = env_filter_for_app("TEST", None, &LogLevel::Debug, true, false).to_string();
+        let quiet = env_filter_for_app("TEST", None, &LogLevel::Debug, true, Targets::default())
+            .to_string();
         for target in SQL_TARGETS {
             assert!(quiet.contains(&format!("{target}=info")), "{quiet}");
         }
@@ -621,7 +655,8 @@ mod tests {
             (LogLevel::Trace, true, "trace"),
             (LogLevel::Info, true, "info"),
         ] {
-            let rendered = env_filter_for_app("TEST", None, &level, quiet_sql, false).to_string();
+            let rendered =
+                env_filter_for_app("TEST", None, &level, quiet_sql, Targets::default()).to_string();
             for target in SQL_TARGETS {
                 assert!(
                     rendered.contains(&format!("{target}={want}")),
@@ -631,8 +666,14 @@ mod tests {
         }
         assert_eq!(
             init_env_filter::<AppHook>(None, &LogLevel::Debug).to_string(),
-            env_filter_for_app(AppHook::app_name(), None, &LogLevel::Debug, false, false)
-                .to_string()
+            env_filter_for_app(
+                AppHook::app_name(),
+                None,
+                &LogLevel::Debug,
+                false,
+                Targets::default()
+            )
+            .to_string()
         );
 
         // An `override_filter` is the user's own: kept as written.
@@ -642,7 +683,7 @@ mod tests {
             Some(&override_filter),
             &LogLevel::Debug,
             true,
-            false,
+            Targets::default(),
         )
         .to_string();
         assert_eq!(rendered, "sqlx::query=debug");
@@ -674,7 +715,13 @@ mod tests {
         let writer = BufferWriter::default();
         let subscriber = tracing_subscriber::registry()
             .with(init_layer(writer.clone(), &Format::Compact, false))
-            .with(env_filter_for_app("TEST", None, &level, !verbose, false));
+            .with(env_filter_for_app(
+                "TEST",
+                None,
+                &level,
+                !verbose,
+                Targets::default(),
+            ));
         let guard = tracing::subscriber::set_default(subscriber);
 
         let mut config = crate::tests_cfg::config::test_config().database;

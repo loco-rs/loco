@@ -9,6 +9,7 @@ use axum::{
     body::Body,
     extract::State,
     http::{Request, StatusCode},
+    response::IntoResponse,
     routing::{get, patch},
     Json, Router,
 };
@@ -119,6 +120,10 @@ async fn broken() -> Result<String> {
     Err(crate::Error::string("it broke"))
 }
 
+async fn panics() -> Result<String> {
+    panic!("boom")
+}
+
 fn router(ctx: &AppContext) -> Router {
     let route = |method, action| {
         with_route_info(
@@ -129,7 +134,12 @@ fn router(ctx: &AppContext) -> Router {
     let router = Router::new()
         .route("/api/notes/{id}", route(patch(update), "update"))
         .route("/api/notes/missing", route(get(fail), "show"))
-        .route("/api/broken", route(get(broken), "broken"));
+        .route("/api/broken", route(get(broken), "broken"))
+        .route("/api/panic", route(get(panics), "panic"))
+        .route("/reset/{reset_token}", route(get(broken), "reset"))
+        .layer(tower_http::catch_panic::CatchPanicLayer::custom(|_| {
+            crate::Error::InternalServerError.into_response()
+        }));
     let router = router.layer(axum::middleware::from_fn(
         crate::controller::middleware::request_id::request_id_middleware,
     ));
@@ -297,4 +307,30 @@ async fn reports_go_to_the_named_sinks() {
     assert!(reports[0].handled);
     assert!(!reports[1].handled);
     assert_eq!(reports[1].context["action"], "broken");
+}
+
+#[tokio::test]
+async fn a_panic_keeps_its_message_and_line() {
+    let ctx = context(Format::Rails, Environment::Development).await;
+    let request = Request::get("/api/panic")
+        .body(Body::empty())
+        .expect("request");
+    let (status, body, _) = serve(&ctx, &Format::Rails, request).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let body: serde_json::Value = serde_json::from_str(&body).expect("json");
+    assert_eq!(body["debug"]["exception"], "panic: boom");
+    assert!(body["debug"]["source"]
+        .as_str()
+        .is_some_and(|s| s.starts_with("src/instrumentation/tests.rs:")));
+}
+
+#[tokio::test]
+async fn secrets_in_the_path_are_masked() {
+    let ctx = context(Format::Rails, Environment::Test).await;
+    let request = Request::get("/reset/abc123")
+        .body(Body::empty())
+        .expect("request");
+    let (_, _, log) = serve(&ctx, &Format::Rails, request).await;
+    assert!(log.contains("Started GET /reset/[FILTERED]"), "{log}");
+    assert!(!log.contains("abc123"), "{log}");
 }

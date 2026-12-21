@@ -16,8 +16,8 @@ use axum::extract::FromRef;
 use axum::Router as AxumRouter;
 use dashmap::DashMap;
 
-#[cfg(feature = "mailer")]
 use crate::error_reporter::ErrorReporter;
+#[cfg(feature = "mailer")]
 use crate::mailer::EmailSender;
 
 use crate::{

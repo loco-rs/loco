@@ -21,3 +21,6 @@ target/
 
 *.sqlite
 *.sqlite-*
+
+# The development log `cargo loco logs` reads.
+/log/

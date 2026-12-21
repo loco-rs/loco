@@ -12,7 +12,7 @@ use tree_fs::{Tree, TreeBuilder};
 pub fn test_config() -> Config {
     Config {
         logger: config::Logger {
-            sql_spans: false,
+            spans: false,
             enable: false,
             pretty_backtrace: true,
             level: logger::LogLevel::Off,
