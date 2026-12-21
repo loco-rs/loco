@@ -1,0 +1,6 @@
+{% extends "layouts/mailer.text.tera" %}
+{% block content %}
+Hi {{ name }},
+
+"{{ post.title }}", which you commented on, was updated.
+{% endblock content %}
