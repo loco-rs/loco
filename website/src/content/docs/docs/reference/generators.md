@@ -59,9 +59,9 @@ After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco
 
 The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. Without it, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]`.
 
-It adds `.require_authentication()` to `AppRoutes`, so every route needs a signed-in user except the ones listed in `.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`init_user_login`, `auth_header`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
+It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`init_user_login`, `auth_header`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
 
-Once an app has `src/models/user.rs` and `session.rs`, `scaffold` and `controller` write no `auth::JWT` argument: the routes are protected by `require_authentication()`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth` adds the routes in `.allow_unauthenticated(..)`.
+Once an app has `src/models/user.rs` and `session.rs`, `scaffold` and `controller` write no `auth::JWT` argument: the routes are protected by `RequireAuthentication`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth` draws the routes in `routes.allow_unauthenticated(..)`.
 
 ### Scaffold / controller kind
 

@@ -6,6 +6,7 @@ pub mod initializers;
 pub mod mailers;
 pub mod migrations;
 pub mod models;
+pub mod routes;
 pub mod settings;
 pub mod tasks;
 pub mod views;

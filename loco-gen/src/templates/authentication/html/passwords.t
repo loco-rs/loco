@@ -103,17 +103,3 @@ fn invalid_link(cookies: Cookies) -> Result<Response> {
     let cookies = cookies.flash("alert", "Password reset link is invalid or has expired.")?;
     Ok((cookies, format::redirect(&path(new, ())?)?).into_response())
 }
-{%- if not routes_file %}
-
-/// Rails' `resources :passwords, param: :token`, with its mails limited to 10
-/// in 3 minutes to one address.
-pub fn routes() -> Routes {
-    Routes::new()
-        .get("/passwords/new", new)
-        .post("/passwords", create)
-        .rate_limit(10, std::time::Duration::from_secs(180))
-        .get("/passwords/{token}/edit", edit)
-        .patch("/passwords/{token}", update)
-        .put("/passwords/{token}", update)
-}
-{%- endif %}

@@ -116,7 +116,7 @@ fn register_app_functions(tera: &mut Tera) {
     // `csp_nonce()` and `csp_meta_tag()`, for `server.csp`.
     crate::controller::middleware::content_security_policy::tera_functions::register(tera);
     // `path(to='posts::show', id=7)`: the route table, by handler name.
-    crate::controller::route_table::tera_functions::register(tera);
+    crate::controller::routing::params::tera_functions::register(tera);
 }
 
 /// The standard Loco Tera instance, with all built-in filters registered.

@@ -1,7 +1,15 @@
-use super::utils::APP_ROUTS;
+use super::utils::ROUTES_RS;
 use insta::assert_snapshot;
 use loco_gen::{generate, AppInfo, Component, RRgen};
 use std::fs;
+
+const APP_RS: &str = "pub struct App;
+impl Hooks for App {
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
+    }
+}
+";
 
 const MIGRATIONS: &str = "loco_rs::orm::migrations!(crate = loco_rs::orm;
     // inject-above (do not remove this comment)
@@ -35,12 +43,13 @@ fn app(html: bool) -> tree_fs::Tree {
         .add("src/lib.rs", "pub mod app;\npub mod controllers;\n")
         .add_empty("src/controllers/mod.rs")
         .add("src/migrations/mod.rs", MIGRATIONS)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/app.rs", APP_RS)
+        .add("src/routes.rs", ROUTES_RS)
         .add("config/development.yaml", CONFIG)
         .add("config/production.yaml", "server:\n  port: 5150\n")
         .add("tests/mod.rs", "mod support;\n")
         .add_empty("tests/models/mod.rs")
-        .add("src/dtos/mod.rs", "pub mod common;\n")
+        .add("src/views/mod.rs", "pub mod common;\n")
         .add("Cargo.toml", CARGO_TOML);
     if html {
         tree = tree.add_empty("src/initializers/view_engine.rs");
@@ -95,6 +104,10 @@ fn writes_the_files_and_wires_them() {
             );
         }
         assert_snapshot!(format!("inject[{kind}_app_rs]"), read(&tree, "src/app.rs"));
+        assert_snapshot!(
+            format!("inject[{kind}_routes_rs]"),
+            read(&tree, "src/routes.rs")
+        );
         for env in ["development", "production"] {
             assert_snapshot!(
                 format!("inject[{kind}_{env}_yaml]"),
@@ -117,27 +130,13 @@ fn writes_the_files_and_wires_them() {
 }
 
 #[test]
-fn an_app_with_a_routes_file_gets_resource_lines() {
-    let mut settings = insta::Settings::clone_current();
-    settings.set_prepend_module_to_snapshot(false);
-    settings.set_snapshot_suffix("authentication");
-    let _guard = settings.bind_to_scope();
-
-    for html in [true, false] {
-        let tree = app(html);
-        fs::write(
-            tree.root.join("src/routes.rs"),
-            "pub fn draw(routes: &mut RouteSet) {\n}\n",
-        )
-        .unwrap();
-        run(&tree).unwrap();
-
-        let routes = read(&tree, "src/routes.rs");
-        let kind = if html { "html" } else { "api" };
-        assert_snapshot!(format!("inject[{kind}_routes_rs]"), routes);
-        assert!(!read(&tree, "src/app.rs").contains("sessions::routes"));
-        assert!(!read(&tree, "src/controllers/sessions.rs").contains("fn routes()"));
-    }
+fn an_app_without_a_routes_file_is_told_and_left_alone() {
+    let tree = app(true);
+    fs::remove_file(tree.root.join("src/routes.rs")).unwrap();
+    let err = run(&tree).unwrap_err().to_string();
+    assert!(err.contains("src/routes.rs"), "{err}");
+    assert_eq!(read(&tree, "config/development.yaml"), CONFIG);
+    assert!(!tree.root.join("src/models/user.rs").exists());
 }
 
 #[test]
@@ -154,7 +153,7 @@ fn an_app_that_has_users_is_left_alone() {
         let err = run(&tree).unwrap_err().to_string();
         assert!(err.contains(&format!("src/models/{taken}.rs")), "{err}");
         assert_eq!(read(&tree, "config/development.yaml"), CONFIG);
-        assert_eq!(read(&tree, "src/app.rs"), APP_ROUTS);
+        assert_eq!(read(&tree, "src/app.rs"), APP_RS);
         assert!(!tree.root.join("src/controllers/sessions.rs").exists());
     }
 }
@@ -193,9 +192,9 @@ fn other_generators_follow_the_app_sign_in() {
     assert!(!notes.contains("JWT"), "{notes}");
     assert!(read(&tree, "src/models/notes.rs").contains("use super::user::User;"));
 
-    let app_rs = read(&tree, "src/app.rs");
-    assert!(app_rs.contains("            .add_route(controllers::notes::routes())"));
-    assert!(app_rs.contains(
-        ".allow_unauthenticated(|routes| routes.add_route(controllers::tags::routes()))"
-    ));
+    let mut settings = insta::Settings::clone_current();
+    settings.set_prepend_module_to_snapshot(false);
+    settings.set_snapshot_suffix("authentication");
+    let _guard = settings.bind_to_scope();
+    assert_snapshot!("inject[scaffolds_routes_rs]", read(&tree, "src/routes.rs"));
 }

@@ -75,13 +75,3 @@ pub async fn destroy(cookies: Cookies) -> Result<Response> {
     }
     Ok((cookies.clear(), format::redirect(&path(new, ())?)?).into_response())
 }
-
-/// Rails' `resource :session`, with its sign-in limited to 10 tries in 3
-/// minutes from one address.
-pub fn routes() -> Routes {
-    Routes::new()
-        .get("/session/new", new)
-        .post("/session", create)
-        .rate_limit(10, std::time::Duration::from_secs(180))
-        .delete("/session", destroy)
-}

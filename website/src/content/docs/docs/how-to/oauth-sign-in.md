@@ -107,7 +107,7 @@ Without `auth.oauth.base_url`, callback URLs are built from `server.host` (and `
 Implement `OAuthHandler`. `on_sign_in` gets a normalized `Identity` and returns the id to keep in the session:
 
 ```rust
-use loco_rs::{auth::oauth, prelude::*};
+use loco_rs::prelude::*;
 
 pub struct OAuth;
 
@@ -127,17 +127,14 @@ async fn upsert_user(_ctx: &AppContext, identity: &Identity) -> Result<String> {
     // Find or create the user keyed by (identity.provider, identity.uid).
     Ok(format!("{}:{}", identity.provider, identity.uid))
 }
-
-pub fn routes() -> Routes {
-    oauth::routes::<OAuth>()
-}
 ```
 
-Mount it in `App::routes`:
+Draw its routes in `src/routes.rs`:
 
 ```rust
-AppRoutes::with_default_routes()
-    .add_route(controllers::oauth::routes())
+pub fn draw(routes: &mut RouteSet) {
+    loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
+}
 ```
 
 `Identity` carries `provider`, `uid`, `login`, `name`, `email`, `email_verified`, `avatar_url`, `access_token`, `refresh_token`, `expires_at`, `scope` and `raw` (the provider's profile JSON, untouched). Key your users by `(provider, uid)`: `email` and `login` can change. Link a sign-in to an existing account by email only when `email_verified == Some(true)`. For GitHub that means the primary, verified address from `/user/emails`, which needs the `user:email` scope.
@@ -162,14 +159,17 @@ The state cookie (`loco_oauth_state_<provider>`, prefix set by `auth.oauth.state
 
 ### Adding your own routes next to them
 
-`oauth::routes()` returns ordinary `Routes`, so add to them. A literal segment wins over `{provider}`, so a GitHub App install callback can live at `/auth/github/setup`:
+`oauth::routes` draws ordinary routes, so draw yours beside them. A literal segment wins over `{provider}`, so a GitHub App install callback can live at `/auth/github/setup`:
 
 ```rust
-pub fn routes() -> Routes {
-    oauth::routes::<OAuth>().get("/github/setup", github_app_setup)
-}
+// src/routes.rs, in `draw`
+loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
+routes.get("/auth/github/setup", controllers::oauth::github_app_setup);
+```
 
-async fn github_app_setup(CurrentUser(user): CurrentUser<String>) -> Result<Response> {
+```rust
+// src/controllers/oauth.rs
+pub async fn github_app_setup(CurrentUser(user): CurrentUser<String>) -> Result<Response> {
     format::text(&format!("installed for {user}"))
 }
 ```

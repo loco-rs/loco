@@ -96,7 +96,7 @@ Rust has no class inheritance, so Loco splits that into two mechanisms:
 
 - **Cross-cutting, per-request infrastructure** (CORS, compression, timeout,
   logging, limits) is **middleware**, configured in `config/*.yaml`.
-- **Who may call it** is `AppRoutes::require_authentication()` for whole groups
+- **Who may call it** is `routes.layer(RequireAuthentication)` for whole groups
   of routes, and an **extractor** in the handler signature:
   `CurrentUser(user): CurrentUser<User>`. A handler that takes it cannot run
   signed out.

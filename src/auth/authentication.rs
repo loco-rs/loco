@@ -6,13 +6,12 @@
 //! names what is open, as `allow_unauthenticated_access` does:
 //!
 //! ```rust,ignore
-//! fn routes(_ctx: &AppContext) -> AppRoutes {
-//!     AppRoutes::with_default_routes()
-//!         .require_authentication()
-//!         .add_route(controllers::posts::routes())
-//!         .allow_unauthenticated(|routes| {
-//!             routes.add_route(controllers::sessions::routes())
-//!         })
+//! pub fn draw(routes: &mut RouteSet) {
+//!     routes.layer(RequireAuthentication);
+//!     routes.resources(resources!(controllers::posts));
+//!     routes.allow_unauthenticated(|routes| {
+//!         routes.resource(resource!(controllers::sessions, only: [new, create]));
+//!     });
 //! }
 //! ```
 //!
@@ -193,9 +192,10 @@ mod tests {
     use super::*;
     use crate::{
         auth::{jwt, session::sign_in_cookies},
+        boot,
         config::{AuthStrategy, SessionConfig, JWT},
-        controller::AppRoutes,
-        prelude::{format, CurrentUser, Routes},
+        controller::RouteSet,
+        prelude::{format, CurrentUser},
         tests_cfg::{self, db::AppHook},
         Result,
     };
@@ -249,19 +249,28 @@ mod tests {
         path: &str,
         headers: &[(header::HeaderName, String)],
     ) -> Response {
-        let app = AppRoutes::with_default_routes()
-            .add_route(Routes::new().get("/before", open))
-            .require_authentication()
-            .add_route(Routes::new().get("/me", whoami).get("/closed", open))
-            .allow_unauthenticated(|routes| routes.add_route(Routes::new().get("/open", open)))
-            .add_route(
-                Routes::new()
-                    .get("/layered", open)
-                    .layer(RequireAuthentication)
-                    .allow_unauthenticated(|routes| routes.get("/later", open)),
-            )
-            .to_router::<AppHook>(ctx.clone(), axum::Router::new())
-            .unwrap();
+        let mut routes = RouteSet::new();
+        // Where it stands among the routes does not matter.
+        routes.get("/before", open);
+        routes.layer(RequireAuthentication);
+        routes.get("/me", whoami);
+        routes.get("/closed", open);
+        routes.allow_unauthenticated(|routes| {
+            routes.get("/open", open);
+        });
+        routes.scope("/admin", |admin| {
+            admin.layer(RequireAuthentication);
+            admin.get("/", open);
+            admin.allow_unauthenticated(|admin| {
+                admin.get("/open", open);
+            });
+        });
+        let app = boot::build_router::<AppHook>(
+            routes.with_framework_routes(),
+            ctx.clone(),
+            axum::Router::new(),
+        )
+        .unwrap();
         let mut req = Request::get(path);
         for (name, value) in headers {
             req = req.header(name, value);
@@ -285,14 +294,14 @@ mod tests {
     #[tokio::test]
     async fn routes_are_closed_unless_they_are_opened() {
         let ctx = ctx(None).await;
-        for path in ["/_ping", "/open"] {
+        for path in ["/_ping", "/open", "/admin/open"] {
             assert_eq!(
                 get(&ctx, path, &[]).await.status(),
                 StatusCode::OK,
                 "{path}"
             );
         }
-        for path in ["/before", "/me", "/closed", "/layered", "/later"] {
+        for path in ["/before", "/me", "/closed", "/admin"] {
             let res = get(&ctx, path, &[]).await;
             assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{path}");
         }
@@ -305,7 +314,7 @@ mod tests {
         );
 
         let ann = cookie(&ctx, "ann").await;
-        for path in ["/me", "/closed", "/layered"] {
+        for path in ["/me", "/closed", "/admin"] {
             assert_eq!(
                 get(&ctx, path, &ann).await.status(),
                 StatusCode::OK,

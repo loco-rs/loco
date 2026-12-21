@@ -85,14 +85,3 @@ pub async fn destroy(auth: auth::JWT) -> Result<Response> {
     Session::end(&auth.claims.pid).await?;
     format::empty_json()
 }
-
-/// Rails' `resource :session`, with its sign-in limited to 10 tries in 3
-/// minutes from one address.
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api")
-        .get("/session", show)
-        .post("/session", create)
-        .rate_limit(10, std::time::Duration::from_secs(180))
-        .delete("/session", destroy)
-}

@@ -116,7 +116,7 @@ To read a stashed value from inside a handler, use the extractor of the same nam
 - `controller::extractor::valid::{Valid, Invalid}` and, with a database, `{ValidWith, ValidateWith, Rules}` — validating extractors
 - `controller::extractor::validate::{JsonValidate, JsonValidateWithMessage}` — the deprecated 1.x validating extractors
 - `controller::views::{engines::TeraView, ViewEngine, ViewRenderer}`
-- `controller::{Json, Routes}` and `controller::rate_limit::{RateLimit, RateLimitExt}`
+- `controller::{Json, Resources, RouteInfo, RouteSet, RouteTable}` and `controller::rate_limit::RateLimit`
 
 **Feature-gated**
 - `#[cfg(feature = "auth")] auth::{Authentication, RequireAuthentication}`, `auth::session::{Session, CurrentUser, MaybeCurrentUser, SessionUser, Flash}`, `auth::cookies::{SignedCookies, EncryptedCookies}`

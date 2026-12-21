@@ -9,9 +9,11 @@
 //!     format::empty()
 //! }
 //!
-//! Routes::new()
-//!     .post("/session", create)
-//!     .rate_limit(10, Duration::from_secs(180));
+//! fn draw(routes: &mut RouteSet) {
+//!     routes
+//!         .post("/session", create)
+//!         .rate_limit(10, Duration::from_secs(180));
+//! }
 //! ```
 //!
 //! Requests are counted in `ctx.cache`, per route and client address, so on a
@@ -29,7 +31,6 @@ use axum::{
     extract::{ConnectInfo, FromRequestParts, MatchedPath, Request},
     http::{header, request::Parts, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    routing::MethodRouter,
 };
 use futures_util::future::BoxFuture;
 use tower::{Layer, Service};
@@ -210,28 +211,15 @@ where
     }
 }
 
-/// `.rate_limit(..)` on a route: `post(create).rate_limit(10, ..)`.
-pub trait RateLimitExt {
-    /// Answers `429` to the requests over `to` from one address in `within`.
-    #[must_use]
-    fn rate_limit(self, to: u32, within: Duration) -> Self;
-}
-
-impl RateLimitExt for MethodRouter<AppContext> {
-    fn rate_limit(self, to: u32, within: Duration) -> Self {
-        self.layer(RateLimit::new(to, within))
-    }
-}
-
 #[cfg(all(test, loco_db))]
 mod tests {
-    use axum::{body::Body, http::Method, routing::post, Router};
+    use axum::{body::Body, http::Method, Router};
     use tower::ServiceExt;
 
     use super::*;
     use crate::{
         clock::Clock,
-        controller::{AppRoutes, Routes},
+        controller::RouteSet,
         tests_cfg::{self, db::AppHook},
     };
 
@@ -239,16 +227,13 @@ mod tests {
         "ok"
     }
 
-    async fn app(counts: bool, routes: Routes) -> (Router, Clock) {
+    async fn app(counts: bool, routes: RouteSet) -> (Router, Clock) {
         let mut ctx = tests_cfg::app::get_app_context().await;
         if !counts {
             ctx.cache = Arc::new(crate::cache::Cache::new(crate::cache::drivers::null::new()));
         }
         let clock = ctx.clock.clone();
-        let app = AppRoutes::empty()
-            .add_route(routes)
-            .to_router::<AppHook>(ctx, Router::new())
-            .unwrap();
+        let app = crate::boot::build_router::<AppHook>(routes, ctx, Router::new()).unwrap();
         (app, clock)
     }
 
@@ -269,11 +254,10 @@ mod tests {
 
     #[tokio::test]
     async fn requests_over_the_limit_wait_for_the_next_period() {
-        let routes = Routes::new()
-            .get("/session", ok)
-            .post("/session", ok)
-            .rate_limit(2, PERIOD)
-            .add("/other", post(ok).rate_limit(2, PERIOD));
+        let mut routes = RouteSet::new();
+        routes.get("/session", ok);
+        routes.post("/session", ok).rate_limit(2, PERIOD);
+        routes.post("/other", ok).rate_limit(2, PERIOD);
         let (app, clock) = app(true, routes).await;
         let create = |ip| send(&app, Method::POST, "/session", ip);
         for want in [StatusCode::OK, StatusCode::OK, LIMITED, LIMITED] {
@@ -301,7 +285,9 @@ mod tests {
             .name("everyone")
             .by(|_| "all".to_string())
             .with(|_| StatusCode::IM_A_TEAPOT.into_response());
-        let (app, _) = app(true, Routes::new().post("/", ok).rate_limit_with(limit)).await;
+        let mut routes = RouteSet::new();
+        routes.post("/", ok).layer(limit);
+        let (app, _) = app(true, routes).await;
         assert_eq!(
             send(&app, Method::POST, "/", "10.0.0.1").await,
             StatusCode::OK
@@ -314,7 +300,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_cache_that_cannot_count_limits_nothing() {
-        let (app, _) = app(false, Routes::new().post("/", ok).rate_limit(1, PERIOD)).await;
+        let mut routes = RouteSet::new();
+        routes.post("/", ok).rate_limit(1, PERIOD);
+        let (app, _) = app(false, routes).await;
         for _ in 0..3 {
             assert_eq!(
                 send(&app, Method::POST, "/", "10.0.0.1").await,

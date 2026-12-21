@@ -64,7 +64,8 @@ With a database (`--db sqlite|postgres`), which is the common case:
 
 ```
 src/
-  app.rs                    Hooks impl — routes, workers, tasks, initializers are registered HERE
+  app.rs                    Hooks impl — workers, tasks, initializers are registered HERE
+  routes.rs                 every route is drawn HERE
   controllers/sessions.rs   sign in and out
   controllers/passwords.rs  reset a password by mail
   models/
@@ -121,9 +122,9 @@ compiles, it is idiomatic by construction, and it is shorter than prose.
 | a test with the database and fixtures | `tests/tasks/user_create.rs` |
 | registering anything | `src/app.rs` |
 
-`src/app.rs` is the single most important file to read. Every route, worker,
-task, and initializer in the app is registered there, and it shows you the exact
-shape your own registration must take.
+`src/routes.rs` and `src/app.rs` are the most important files to read. Every
+route is drawn in the first; every job, task and initializer is registered in
+the second. They show you the exact shape your own must take.
 
 ---
 
@@ -136,7 +137,7 @@ of it:
 - password hashing, `authenticate` and reset tokens, from `#[has_secure_password]`
 - `Session::start` / `Session::end`, so a sign-in can be revoked
 - `CurrentUser<User>` in any handler
-- every route behind `require_authentication()` except the ones listed in
+- every route behind `RequireAuthentication` except the ones listed in
   `allow_unauthenticated`, so what you generate is protected
 - `init_user_login` and `auth_header` in `tests/requests/prepare_data.rs`
 - a rate limit on sign-in and on the reset mail

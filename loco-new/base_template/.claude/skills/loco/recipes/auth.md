@@ -1,7 +1,7 @@
 # Recipe: authentication
 
 Rails uses `before_action` to require a user. Loco has two tools: a layer that
-closes routes (`require_authentication()`), and an extractor in the handler
+closes routes (`RequireAuthentication`), and an extractor in the handler
 signature that loads the user (`CurrentUser<User>`).
 
 Requires the `auth` feature (on by default). Everything below comes from
@@ -50,22 +50,28 @@ In the JSON flavour, `POST /api/session` with `{"email", "password"}` answers
 
 ## Which routes need a user
 
-`require_authentication()` in `app.rs` closes every route, wherever it stands
-in the chain, and `allow_unauthenticated` names the open ones. The health checks
-of `with_default_routes()` stay open:
+`routes.layer(RequireAuthentication)` in `src/routes.rs` closes every route
+drawn there, before or after it, and `allow_unauthenticated` draws the open
+ones. Loco's own health checks stay open:
+
+```rust
+// src/routes.rs
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.layer(RequireAuthentication);
+    routes.resources(resources!(controllers::posts));
+    routes.allow_unauthenticated(|routes| {
+        routes.get("/about", controllers::pages::about);
+    });
+}
+```
+
+`Hooks::authentication` in `src/app.rs` names the user model:
 
 ```rust no-syntax-check="fragment of Hooks"
-fn routes(_ctx: &AppContext) -> AppRoutes {
-    AppRoutes::with_default_routes()
-        .require_authentication()
-        .add_route(controllers::posts::routes())
-        .allow_unauthenticated(|routes| {
-            routes
-                .add_route(controllers::sessions::routes())
-                .add_route(controllers::passwords::routes())
-        })
-}
-
 fn authentication() -> loco_rs::auth::Authentication {
     loco_rs::auth::Authentication::by::<crate::models::user::User>()
 }
@@ -76,8 +82,8 @@ fn authentication() -> loco_rs::auth::Authentication {
   --no-auth` puts its routes in `allow_unauthenticated`.
 - `Hooks::authentication` names the user model the layer loads. Without it any
   id in the session counts as signed in.
-- On one group of routes: `Routes::new().get(..).layer(RequireAuthentication)`,
-  and `.allow_unauthenticated(|routes| routes.get(..))` opens some of them.
+- On one group of routes: `routes.scope("/admin", |admin| { admin.layer(RequireAuthentication); .. })`,
+  and `admin.allow_unauthenticated(|admin| ..)` opens some of them.
 - A signed-out request is answered before the handler: a browser is sent to
   `auth.session.sign_in_path?return_to=..` when that is set, the rest get `401`.
 
@@ -129,7 +135,7 @@ scaffolds use `auth::JWT` there.
 
 **`auth::JWT` checks the signature and expiry only.** It does not look at
 `sessions`, so a signed-out token still passes it. Use `CurrentUser<User>`, or
-put the route behind `require_authentication()`, when sign-out must count.
+put the route behind `RequireAuthentication`, when sign-out must count.
 
 Each of these three needs `State<AppContext>` in the same signature, or the
 build fails with ``the trait bound `AppContext: FromRef<()>` is not satisfied``.
@@ -177,16 +183,13 @@ A column that must be unreadable in the database takes `#[encrypts]`; see
 The generated sign-in and reset mail are limited to 10 requests in 3 minutes
 from one address:
 
-```rust no-syntax-check="fragment of routes()"
-Routes::new()
-    .get("/session/new", new)
-    .post("/session", create)
-    .rate_limit(10, std::time::Duration::from_secs(180)) // `create` only
-    .delete("/session", destroy)
+```rust no-syntax-check="fragment of draw()"
+routes
+    .post("/session", controllers::sessions::create)
+    .rate_limit(10, std::time::Duration::from_secs(180));
 ```
 
-For more, `.rate_limit_with(..)` on the last route or `.layer(..)` on all of
-them takes `RateLimit::new(to, within).by(..).with(..).name(..)`: what to count
+For more, `.layer(..)` on a route or a scope takes `RateLimit::new(to, within).by(..).with(..).name(..)`: what to count
 by, what to answer, and a name for a second limit on one route. Over the limit
 is `429`. Counts live in `ctx.cache`, so with a `Null` cache nothing is limited
 and an error is logged.

@@ -37,6 +37,7 @@ struct Inner {
     controller: &'static str,
     action: &'static str,
     param: &'static str,
+    defaults: Vec<(&'static str, &'static str)>,
 }
 
 impl RouteInfo {
@@ -50,6 +51,7 @@ impl RouteInfo {
                 controller,
                 action,
                 param: "id",
+                defaults: Vec::new(),
             }),
         }
     }
@@ -63,6 +65,7 @@ impl RouteInfo {
                 controller: self.inner.controller,
                 action: self.inner.action,
                 param: self.inner.param,
+                defaults: self.inner.defaults.clone(),
             }),
         }
     }
@@ -77,6 +80,22 @@ impl RouteInfo {
                 controller: self.inner.controller,
                 action: self.inner.action,
                 param,
+                defaults: self.inner.defaults.clone(),
+            }),
+        }
+    }
+
+    /// The same route, with its default parameters (`("format", "json")`):
+    /// Rails' `defaults:`.
+    #[must_use]
+    pub fn with_defaults(self, defaults: Vec<(&'static str, &'static str)>) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                name: self.inner.name.clone(),
+                controller: self.inner.controller,
+                action: self.inner.action,
+                param: self.inner.param,
+                defaults,
             }),
         }
     }
@@ -105,6 +124,18 @@ impl RouteInfo {
         self.inner.param
     }
 
+    /// The value the route's `defaults` give the parameter `name`. The
+    /// [`RespondTo`](super::middleware::format::RespondTo) extractor reads
+    /// `format` here.
+    #[must_use]
+    pub fn default_param(&self, name: &str) -> Option<&'static str> {
+        self.inner
+            .defaults
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| *value)
+    }
+
     /// The route info of the request these parts belong to, if its route
     /// put one in.
     #[must_use]
@@ -127,6 +158,7 @@ impl fmt::Debug for RouteInfo {
             .field("controller", &self.inner.controller)
             .field("action", &self.inner.action)
             .field("param", &self.inner.param)
+            .field("defaults", &self.inner.defaults)
             .finish()
     }
 }
@@ -137,6 +169,7 @@ impl PartialEq for RouteInfo {
             && self.inner.controller == other.inner.controller
             && self.inner.action == other.inner.action
             && self.inner.param == other.inner.param
+            && self.inner.defaults == other.inner.defaults
     }
 }
 
@@ -165,9 +198,8 @@ where
 /// Where a route's [`RouteInfo`] enters the request: the route's handler is
 /// wrapped so the info is in the extensions before any extractor runs.
 ///
-/// With `None` the handler is returned unchanged. Routes drawn through
-/// `AppRoutes` carry no controller or action yet, so they pass `None` and
-/// serve exactly as before.
+/// With `None` (a redirect, which runs no action) the handler is returned
+/// unchanged.
 pub(crate) fn with_route_info<S>(
     method: MethodRouter<S>,
     info: Option<RouteInfo>,

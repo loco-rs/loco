@@ -6,41 +6,28 @@ injections:
   append: true
   skip_if: "pub mod sessions;"
   content: "pub mod sessions;"
-{%- if routes_file %}
 - into: "src/routes.rs"
   after: "fn draw\\("
-  skip_if: "resource!\\(crate::controllers::sessions"
+  skip_if: "resource!\\(controllers::sessions"
   content: |2-
         routes.layer(RequireAuthentication);
         routes.allow_unauthenticated(|routes| {
             let period = std::time::Duration::from_secs(180);
             routes
-                .post("/session", crate::controllers::sessions::create)
+                .post("/session", controllers::sessions::create)
                 .rate_limit(10, period);
             routes.resource(
-                resource!(crate::controllers::sessions, only: [new, destroy])
+                resource!(controllers::sessions, only: [new, destroy])
                     .name("session")
                     .path("session"),
             );
             routes
-                .post("/passwords", crate::controllers::passwords::create)
+                .post("/passwords", controllers::passwords::create)
                 .rate_limit(10, period);
             routes.resources(
-                resources!(crate::controllers::passwords, only: [new, edit, update]).param("token"),
+                resources!(controllers::passwords, only: [new, edit, update]).param("token"),
             );
         });
-{%- else %}
-- into: "src/app.rs"
-  after: "AppRoutes::"
-  skip_if: "controllers::sessions::routes"
-  content: |2-
-                .require_authentication()
-                .allow_unauthenticated(|routes| {
-                    routes
-                        .add_route(controllers::sessions::routes())
-                        .add_route(controllers::passwords::routes())
-                })
-{%- endif %}
 ---
 //! Signing in and out: `resource!(session)`.
 use axum::http::{header, HeaderMap};
@@ -115,15 +102,3 @@ pub async fn destroy(cookies: Cookies) -> Result<Response> {
     }
     Ok((cookies.clear(), format::redirect(&path(new, ())?)?).into_response())
 }
-{%- if not routes_file %}
-
-/// Rails' `resource :session`, with its sign-in limited to 10 tries in 3
-/// minutes from one address.
-pub fn routes() -> Routes {
-    Routes::new()
-        .get("/session/new", new)
-        .post("/session", create)
-        .rate_limit(10, std::time::Duration::from_secs(180))
-        .delete("/session", destroy)
-}
-{%- endif %}

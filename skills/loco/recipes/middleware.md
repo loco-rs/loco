@@ -5,7 +5,7 @@ Rails puts cross-cutting behaviour in `ApplicationController` via
 
 - **Per-request infrastructure** (CORS, compression, timeouts, limits, logging)
   is **middleware**, configured in `config/<env>.yaml` — not code.
-- **Route requirements** ("must be logged in") are `require_authentication()`
+- **Route requirements** ("must be logged in") are `RequireAuthentication`
   and **extractors** in the handler signature. See `auth.md`.
 
 Loco ships its built-in middlewares as `MiddlewareLayer`s, most configured
@@ -141,14 +141,15 @@ config.
 
 ## Scoping a layer to one route group
 
-`Routes` takes a tower layer directly, which applies to that group only:
+A scope or namespace in `src/routes.rs` takes a tower layer, which applies to
+its routes only, including those drawn above the `layer` line:
 
 ```rust
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/admin")
-        .layer(SomeLayer::new())
-        .get("/", index)
+pub fn draw(routes: &mut RouteSet) {
+    routes.scope("/api/admin", |admin| {
+        admin.layer(SomeLayer::new());
+        admin.get("/", controllers::admin::index);
+    });
 }
 ```
 

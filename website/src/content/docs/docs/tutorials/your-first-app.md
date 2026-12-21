@@ -39,6 +39,7 @@ You now have a `hello_loco/` folder with a runnable app inside it. Here's the pa
 | Path | What's there |
 |---|---|
 | `src/app.rs` | Wires routes, workers, and tasks together — the one file that ties everything to `Hooks`. |
+| `src/routes.rs` | Every route of the app: which path runs which handler. |
 | `src/controllers/` | Request handlers, one file per resource. |
 | `src/models/` | One file per model: a `#[model]` struct plus your own model logic. |
 | `src/migrations/` | One file per schema change, listed in order in `src/migrations/mod.rs`. |
@@ -62,7 +63,7 @@ $ curl localhost:5150/_ping
 {"ok":true}
 ```
 
-`/_ping` is one of three built-in monitoring endpoints (`/_ping`, `/_health`, `/_readiness`) mounted unconditionally by `AppRoutes::with_default_routes()` in `src/app.rs`.
+`/_ping` is one of three built-in monitoring endpoints (`/_ping`, `/_health`, `/_readiness`) that every Loco app serves.
 
 <div class="infobox">
 Because you picked a database (<code>--db sqlite</code>), this app was also generated with ready-made sign-in (<code>/api/session</code>) and password reset (<code>/api/passwords</code>) — any Loco app with a database gets them, it isn't specific to a particular starter "template". This lesson doesn't use it; if you want to explore it, see <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
@@ -89,7 +90,7 @@ The scaffold is **adaptive** — no kind flag to pick. In a headless app (like t
 ```
 
 <div class="infobox">
-<strong>Why <code>--no-auth</code>?</strong> Scaffolded routes are authenticated by default: <code>src/app.rs</code> has <code>require_authentication()</code>, so an anonymous <code>curl</code> gets <code>401 Unauthorized</code>. That's the right default for a real resource, but it would turn this lesson into an auth tutorial. <code>--no-auth</code> generates the same controller and mounts it in <code>allow_unauthenticated</code>. To see the authenticated flavor — create a user, sign in, send the token — follow <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
+<strong>Why <code>--no-auth</code>?</strong> Scaffolded routes are authenticated by default: <code>src/routes.rs</code> has <code>routes.layer(RequireAuthentication)</code>, so an anonymous <code>curl</code> gets <code>401 Unauthorized</code>. That's the right default for a real resource, but it would turn this lesson into an auth tutorial. <code>--no-auth</code> generates the same controller and draws its routes in <code>allow_unauthenticated</code>. To see the authenticated flavor — create a user, sign in, send the token — follow <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
 </div>
 
 The generator writes files; it doesn't touch the database. Apply the new migration, as the first line of output says:
@@ -111,7 +112,7 @@ You should now have:
 
 ```
 src/
-  controllers/posts.rs                 <- CRUD handlers + routes
+  controllers/posts.rs                 <- CRUD handlers
   dtos/posts.rs                        <- request/response types
   models/posts.rs                      <- the `Post` model: its fields, and your logic
   migrations/mYYYYMMDD_HHMMSS_posts.rs <- creates the `posts` table

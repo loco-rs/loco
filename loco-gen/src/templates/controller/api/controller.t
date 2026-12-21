@@ -7,9 +7,15 @@ injections:
 - into: src/controllers/mod.rs
   append: true
   content: "pub mod {{ file_name }};"
-- into: src/app.rs
-  after: "AppRoutes::"
-  content: "            .add_route(controllers::{{ file_name }}::routes())"
+- into: src/routes.rs
+  after: "fn draw\\("
+  content: |2-
+        routes.scope("/api/{{ file_name | plural }}", |api| {
+            api.get("/", controllers::{{ file_name }}::index);
+            {%- for action in actions %}
+            api.{{ action.verb }}("{{ action.path }}", controllers::{{ file_name }}::{{ action.name }});
+            {%- endfor %}
+        });
 ---
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::unnecessary_struct_initialization)]
@@ -20,20 +26,10 @@ use loco_rs::prelude::*;
 pub async fn index({% if extractor %}_auth: auth::JWT, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
+{%- for action in actions %}
 
-{% for action in actions -%}
 #[debug_handler]
 pub async fn {{action.name}}({% if extractor %}_auth: auth::JWT, {% endif %}{% if action.member %}Path(_id): Path<i64>, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
-
-{% endfor -%}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/{{file_name | plural}}")
-        .get("/", index)
-        {%- for action in actions %}
-        .{{action.verb}}("{{action.path}}", {{action.name}})
-        {%- endfor %}
-}
+{%- endfor %}

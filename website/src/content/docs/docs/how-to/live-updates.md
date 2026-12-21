@@ -109,15 +109,17 @@ Add a route that returns the SSE stream:
 use loco_rs::controller::turbo::Broadcaster;
 
 #[debug_handler]
-async fn posts_stream(State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn posts_stream(State(ctx): State<AppContext>) -> Result<Response> {
     Ok(Broadcaster::from_store(&ctx.shared_store)?
         .sse("posts")
         .into_response())
 }
 
-pub fn routes() -> Routes {
-    Routes::new().prefix("streams").get("/posts", posts_stream)
-}
+```
+
+```rust
+// src/routes.rs, in `draw`
+routes.get("/streams/posts", controllers::streams::posts_stream);
 ```
 
 Then add a source element to the page that should receive updates:

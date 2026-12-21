@@ -5,9 +5,9 @@ injections:
 - into: src/controllers/mod.rs
   append: true
   content: "pub mod oauth;"
-- into: src/app.rs
-  after: "AppRoutes::"
-  content: "            {% if protected %}.allow_unauthenticated(|routes| routes.add_route(controllers::oauth::routes())){% else %}.add_route(controllers::oauth::routes()){% endif %}"
+- into: src/routes.rs
+  after: "fn draw\\("
+  content: "    {% if protected %}routes.allow_unauthenticated(|routes| {\n        loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);\n    });{% else %}loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);{% endif %}"
 ---
 //! OAuth sign-in (`cargo loco generate oauth <provider>`).
 //!
@@ -20,7 +20,7 @@ injections:
 //! Read the signed-in user in any handler with `CurrentUser<String>` (the id
 //! `on_sign_in` returned), or implement `SessionUser` for your user model and
 //! take `CurrentUser<users::Model>`.
-use loco_rs::{auth::oauth, prelude::*};
+use loco_rs::prelude::*;
 
 pub struct OAuth;
 
@@ -44,8 +44,4 @@ impl OAuthHandler for OAuth {
         Ok(SignIn::new(format!("{}:{}", identity.provider, identity.uid)))
 {%- endif %}
     }
-}
-
-pub fn routes() -> Routes {
-    oauth::routes::<OAuth>()
 }

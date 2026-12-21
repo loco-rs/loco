@@ -17,7 +17,7 @@ pub struct UserStats {
 /// lint and test clean while quietly reimplementing it — and would not survive
 /// a move to a real cache backend.
 #[debug_handler]
-async fn users_total(State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn users_total(State(ctx): State<AppContext>) -> Result<Response> {
     let total = ctx
         .cache
         .get_or_insert_with_expiry("stats:users:total", Duration::from_secs(60), async {
@@ -26,8 +26,4 @@ async fn users_total(State(ctx): State<AppContext>) -> Result<Response> {
         .await?;
 
     format::json(UserStats { total })
-}
-
-pub fn routes() -> Routes {
-    Routes::new().prefix("/api/stats").add("/users", get(users_total))
 }

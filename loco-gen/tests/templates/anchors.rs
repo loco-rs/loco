@@ -82,3 +82,12 @@ fn every_home_page_keeps_the_anchor_the_scaffold_links_from() {
         );
     }
 }
+
+#[test]
+fn every_routes_file_keeps_the_function_routes_are_drawn_in() {
+    let routes = "loco-new/base_template/src/routes.rs.t";
+    assert!(
+        read(routes).contains("pub fn draw("),
+        "{routes} has no `fn draw(`, so `loco g scaffold` cannot draw a route in it"
+    );
+}

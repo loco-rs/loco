@@ -47,7 +47,7 @@ a combination of these, and each maps to exactly one generator:
 | "…and the request shouldn't wait for it" | a background job | `generate job` |
 | "every night at 3am, do X" | a **task**, plus a scheduler entry | `generate task`, then `generate scheduler` |
 | "I need to backfill / import / run something by hand" | a task | `generate task` |
-| "only logged-in users can do this" | nothing — `require_authentication()` routes and `CurrentUser<User>` | (see `recipes/auth.md`) |
+| "only logged-in users can do this" | nothing — `RequireAuthentication` routes and `CurrentUser<User>` | (see `recipes/auth.md`) |
 | "users sign up and sign in" | the sign-in a new db app already has | `generate authentication` |
 | "remember this value so we don't recompute it" | nothing — `ctx.cache` | (see `doctrine.md` P1) |
 | "make this configurable" | nothing — `config/*.yaml` → `ctx.config` | (never `std::env::var`) |
@@ -93,7 +93,7 @@ React pages when the app has a `frontend/` and only the backend otherwise;
 `--htmx` are rejected (no generator emits Tera views any more), and `--api` is
 a silent no-op — leave it off. Scaffolded routes need a signed-in user unless
 you pass `--no-auth`. In an app with `generate authentication` controllers are
-protected too (`require_authentication()`); elsewhere they are public unless
+protected too (`RequireAuthentication`); elsewhere they are public unless
 you pass `--auth`.
 
 ### The column DSL
@@ -152,7 +152,7 @@ The generator gives you a correct, empty-bodied skeleton. Your work goes
 | After | The file to edit | What goes in it |
 |---|---|---|
 | `generate model posts` | `src/models/posts.rs` | finders, creation and state transitions on `impl Post`; `#[validate(..)]` on fields; `Callbacks` if needed |
-| `generate controller` | `src/controllers/<name>.rs` | handler bodies; add routes to the existing `routes()` |
+| `generate controller` | `src/controllers/<name>.rs` | handler bodies; more routes go in `src/routes.rs` |
 | `generate job` | `src/jobs/<name>_job.rs` | set `type Args` (a model, or `Json<..>` of ids), write `perform` |
 | `generate task` | `src/tasks/<name>.rs` | write `run`; read args from the `Vars` it hands you |
 | `generate mailer` | `src/mailers/<name>.rs` + its `templates/` | the send method and the html/text/subject templates |

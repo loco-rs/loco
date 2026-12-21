@@ -1,26 +1,31 @@
 ---
 source: loco-gen/tests/templates/authentication.rs
-expression: routes
+expression: "read(&tree, \"src/routes.rs\")"
 ---
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
 pub fn draw(routes: &mut RouteSet) {
     routes.layer(RequireAuthentication);
     routes.allow_unauthenticated(|routes| {
         routes.scope("/api", |routes| {
             let period = std::time::Duration::from_secs(180);
             routes
-                .post("/session", crate::controllers::sessions::create)
+                .post("/session", controllers::sessions::create)
                 .rate_limit(10, period);
             routes.resource(
-                resource!(crate::controllers::sessions, only: [show, destroy])
+                resource!(controllers::sessions, only: [show, destroy])
                     .name("session")
                     .path("session"),
             );
             routes
-                .post("/passwords", crate::controllers::passwords::create)
+                .post("/passwords", controllers::passwords::create)
                 .rate_limit(10, period);
             routes.resources(
-                resources!(crate::controllers::passwords, only: [update]).param("token"),
+                resources!(controllers::passwords, only: [update]).param("token"),
             );
         });
     });
+    routes.get("/api", controllers::home::current);
 }

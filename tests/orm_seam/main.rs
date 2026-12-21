@@ -19,7 +19,7 @@ use loco_rs::{
     bgworker::Queue,
     boot::{create_app, BootResult, StartMode},
     config::{Config, ValidationResponse},
-    controller::AppRoutes,
+    controller::RouteSet,
     db,
     environment::Environment,
     prelude::*,
@@ -189,23 +189,16 @@ impl Hooks for SeamApp {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::empty()
-            .add_route(
-                Routes::new()
-                    .prefix("notes")
-                    .add("/", post(create))
-                    .add("/count", get(count))
-                    .add("/{id}", get(show))
-                    .add("/{id}/model", get(show_model))
-                    .add("/page/{page}", get(page)),
-            )
-            .add_route(
-                Routes::new()
-                    .prefix("me")
-                    .add("/jwt", get(me_jwt))
-                    .add("/key", get(me_key)),
-            )
+    fn routes(routes: &mut RouteSet) {
+        routes.scope("/notes", |notes| {
+            notes.post("/", create);
+            notes.get("/count", count);
+            notes.get("/{id}", show);
+            notes.get("/{id}/model", show_model);
+            notes.get("/page/{page}", page);
+        });
+        routes.get("/me/jwt", me_jwt);
+        routes.get("/me/key", me_key);
     }
 
     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {

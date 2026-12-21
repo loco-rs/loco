@@ -10,7 +10,7 @@ use loco_rs::{
     },
     boot::{create_app, BootResult, StartMode},
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     {%- if settings.auth %}
     db,
     {%- endif %}
@@ -23,7 +23,7 @@ use loco_rs::{
 };
 #[allow(unused_imports)]
 use crate::{
-    controllers ,tasks
+    routes, tasks
     {%- if settings.initializers -%}
     , initializers
     {%- endif %} 
@@ -75,16 +75,8 @@ impl Hooks for App {
         std::future::ready(ctx.settings::<AppSettings>().map(|_| ctx))
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-        {%- if not settings.auth %}
-            .add_route(controllers::home::routes())
-            {%- if settings.asset and settings.asset.kind == "server" %}
-            .add_route(controllers::page::routes())
-            {%- endif %}
-        {%- elif settings.asset and settings.asset.kind == "server" %}
-            .allow_unauthenticated(|routes| routes.add_route(controllers::page::routes()))
-        {%- endif %}
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
     }
 
     {%- if settings.background %}

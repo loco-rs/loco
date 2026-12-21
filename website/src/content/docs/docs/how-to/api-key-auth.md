@@ -51,7 +51,7 @@ auth:
   strategies: [jwt, api_key]
 ```
 
-`CurrentUser<User>` and `require_authentication()` now accept a key, with no change to any handler:
+`CurrentUser<User>` and `RequireAuthentication` now accept a key, with no change to any handler:
 
 ```sh
 curl --location '127.0.0.1:5150/api/session' \
@@ -70,11 +70,19 @@ use loco_rs::controller::extractor::auth;
 
 use crate::models::user::User;
 
-async fn current_by_api_key(
+pub async fn current_by_api_key(
     auth: auth::ApiToken<User>,
     State(_ctx): State<AppContext>,
 ) -> Result<Response> {
     format::text(&auth.user.email)
+}
+```
+
+Draw its route in `src/routes.rs`:
+
+```rust
+pub fn draw(routes: &mut RouteSet) {
+    routes.get("/api/user/current-api", controllers::user::current_by_api_key);
 }
 ```
 

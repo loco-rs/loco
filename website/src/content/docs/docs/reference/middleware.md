@@ -41,13 +41,11 @@ pub trait MiddlewareLayer {
 
 `default_middleware_stack(ctx)` (`mod.rs:76-171`) returns middlewares as a
 `Vec` in the coding order below (limit_payload → … → powered_by).
-`AppRoutes::to_router` applies them in that same order, one `app.layer(...)`
-call at a time (`src/controller/app_routes.rs:305-309`). Axum's
+Boot applies them in that same order, one `app.layer(...)`
+call at a time. Axum's
 `Router::layer` wraps the *existing* router with each new layer as the
-**outer** layer, so:
-
-> "the LAST middleware is the FIRST to meet the outside world (a user request
-> starting), or 'LIFO' order" — `src/controller/app_routes.rs:283-286`.
+**outer** layer, so the last middleware is the first to meet an incoming
+request ("LIFO" order).
 
 So an inbound request actually passes through the stack in the **reverse**
 of the table order — `powered_by` first, `limit_payload` last (right before

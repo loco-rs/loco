@@ -6,7 +6,7 @@ use crate::{
 };
 
 #[debug_handler]
-async fn register(
+pub async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
@@ -17,7 +17,10 @@ async fn register(
 }
 
 #[debug_handler]
-async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
+pub async fn login(
+    State(ctx): State<AppContext>,
+    Json(params): Json<LoginParams>,
+) -> Result<Response> {
     let Some(user) = User::find_by_email(&params.email, &ctx.db).await? else {
         return unauthorized("Invalid credentials!");
     };
@@ -29,14 +32,6 @@ async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -
     format::json(LoginResponse::new(&user, &token))
 }
 
-async fn current(auth::JWTWithUser { user, .. }: auth::JWTWithUser<User>) -> Result<Response> {
+pub async fn current(auth::JWTWithUser { user, .. }: auth::JWTWithUser<User>) -> Result<Response> {
     format::json(CurrentResponse::from(&user))
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/auth")
-        .add("/register", post(register))
-        .add("/login", post(login))
-        .add("/current", get(current))
 }

@@ -17,8 +17,8 @@ use serial_test::serial;
 async fn can_get_{{ name | plural | snake_case }}() {
     request::<App, _, _>(|request, _ctx| async move {
         let res = request.get("/api/{{ name | plural | snake_case }}").await;
-{% if closed and not extractor %}        // every route needs a signed-in user unless `src/app.rs` adds it in
-        // `.allow_unauthenticated(..)`
+{% if closed and not extractor %}        // every route needs a signed-in user unless `src/routes.rs` draws it in
+        // `routes.allow_unauthenticated(..)`
         assert_eq!(res.status_code(), 401);
 {% elif auth %}        // this route takes an `auth::JWT` extractor, so an anonymous request is
         // rejected. To exercise the handler itself, register and log in a user

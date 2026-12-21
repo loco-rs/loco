@@ -41,6 +41,13 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
             "authentication needs a database: there is no src/migrations/mod.rs".to_string(),
         ));
     }
+    if !rrgen.exists("src/routes.rs") {
+        return Err(Error::Message(
+            "there is no src/routes.rs to draw the sign-in routes in; add one with \
+             `pub fn draw(routes: &mut RouteSet)` and call it from `Hooks::routes`"
+                .to_string(),
+        ));
+    }
     if let Some(taken) = TAKEN.iter().find(|file| rrgen.exists(file)) {
         return Err(Error::Message(format!(
             "`{taken}` already exists; nothing was generated. Move your users aside first, or \
@@ -65,7 +72,6 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
         "pkg_name": appinfo.app_name,
         "ts": crate::migration::next_timestamp(root),
         "html": html,
-        "routes_file": rrgen.exists("src/routes.rs"),
         "support": support,
         "request": if support { "request" } else { "request::<App, _, _>" },
     });

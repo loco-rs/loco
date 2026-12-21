@@ -83,7 +83,7 @@ $ cargo loco generate scaffold notes title:string content:text
 $ cargo loco db migrate
 ```
 
-It is protected already: `src/app.rs` has `.require_authentication()`, which closes every route that is not in `.allow_unauthenticated(..)`. The handlers in `src/controllers/notes.rs` need no auth code.
+It is protected already: `src/routes.rs` has `routes.layer(RequireAuthentication)`, which closes every route that is not in `routes.allow_unauthenticated(..)`. The handlers in `src/controllers/notes.rs` need no auth code.
 
 Restart the app and try both cases:
 
@@ -111,7 +111,7 @@ The generated tests in `tests/requests/notes.rs` sign a user in with `init_user_
 
 ## Next
 
-- [Protect a Route](/docs/how-to/jwt-auth) — strategies, `require_authentication`, and the JWT extractors.
+- [Protect a Route](/docs/how-to/jwt-auth) — strategies, `RequireAuthentication`, and the JWT extractors.
 - [Configuration reference](/docs/reference/configuration#auth) — every `auth:` key.
 - [The Tour](/docs/tutorials/the-tour) — models, workers, and tasks end to end.
 - [Add a model](/docs/how-to/add-model) — keep building out `notes`.

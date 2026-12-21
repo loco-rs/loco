@@ -10,14 +10,14 @@ pub const MIGRATION_SRC_LIB: &str = r"loco_rs::orm::migrations!(crate = loco_rs:
 );
 ";
 
-pub const APP_ROUTS: &str = r"
-impl Hooks for App {
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::auth::routes())
-        }
-    }
-";
+pub const ROUTES_RS: &str = r#"use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.get("/api", controllers::home::current);
+}
+"#;
 
 pub const APP_TASK: &str = r"
 impl Hooks for App {

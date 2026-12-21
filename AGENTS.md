@@ -36,14 +36,15 @@ are the answer to most "how do I get at X" questions:
 | `ctx.shared_store` | `Arc<SharedStore>`, typed DI slot; populated in `Hooks::after_context`, read in a handler with `Service(svc): Service<Arc<Svc>>` |
 | `ctx.environment` | current environment |
 | `ctx.clock` | the current time: `ctx.clock.now()` (or `loco_rs::clock::now()` without a ctx); tests move it with `ctx.clock.travel(..)` |
-| `ctx.routes` | the route table: `ctx.path(posts::show, id)` / `ctx.url_for(..)` build a URL from the handler (in a handler: `path(posts::show, id)`), `ctx.routes.entries()` lists every route |
+| `ctx.routes` | the route table: `ctx.path(posts::show, id)` / `ctx.url_for(..)` build a URL from the handler (in a handler: `path(posts::show, id)`), `ctx.routes.routes()` lists every route |
 
 ## Which file does what
 
 ```
 src/
-  app.rs                  Hooks impl: routes, jobs, tasks, seeds, initializers
-  controllers/            thin handlers + `routes()` returning `Routes`
+  app.rs                  Hooks impl: jobs, tasks, seeds, initializers
+  routes.rs               every route: `draw(routes: &mut RouteSet)`
+  controllers/            thin `pub` handlers
   models/
     <name>.rs             the `#[model]` struct (fields = columns) + your domain logic
   migrations/             loco-orm migrations (`impl Change`), listed in mod.rs

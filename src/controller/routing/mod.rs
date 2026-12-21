@@ -3,6 +3,7 @@
 //! what it runs ([`Endpoint`]).
 
 mod compile;
+pub(crate) mod params;
 mod pattern;
 mod report;
 mod resources;
@@ -12,6 +13,7 @@ mod table;
 mod verbs;
 
 pub use compile::RouteCheck;
+pub use params::{path, PathArgs, PathParams};
 pub use pattern::{Pattern, Segment};
 pub use report::{RouteFilter, RouteReport, RouteRow};
 pub use resources::{Extras, IntoResources, PathNames, Resources};
@@ -232,10 +234,7 @@ mod tests {
         };
         use tower::ServiceExt;
 
-        use crate::{
-            auth::RequireAuthentication, controller::app_routes::scope_requests, resource,
-            resources,
-        };
+        use crate::{auth::RequireAuthentication, controller::scope_requests, resource, resources};
 
         pub mod sessions {
             pub async fn new() -> &'static str {

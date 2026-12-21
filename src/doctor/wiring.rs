@@ -8,7 +8,7 @@
 //!    mailers,initializers}` must be declared in its directory's `mod.rs`, and the
 //!    directory in `src/lib.rs`.
 //! 2. **Runtime**: the app's own hooks are called once with a recorder
-//!    installed (see [`record`]), and each job, worker, task and controller file is
+//!    installed (see [`record`]), and each job, worker and task file is
 //!    matched against what they registered.
 
 use std::{
@@ -37,8 +37,6 @@ pub struct Recorded {
     pub jobs: Vec<String>,
     /// `type_name` of each task passed to `Tasks::register`.
     pub tasks: Vec<String>,
-    /// Source file of each `Routes::new()` / `Routes::at()` call.
-    pub route_files: Vec<String>,
     /// `connect_workers` failed, so the worker list is incomplete.
     pub workers_unknown: bool,
     /// `workers.mode` is not `BackgroundQueue`, so an unregistered worker still
@@ -90,9 +88,8 @@ impl Kind {
     /// What "all good" means for this kind, for the summary line.
     const fn done(self) -> &'static str {
         match self {
-            Self::Controllers => "routed",
             Self::Jobs | Self::Workers | Self::Tasks => "registered",
-            Self::Mailers | Self::Initializers => "declared",
+            Self::Controllers | Self::Mailers | Self::Initializers => "declared",
         }
     }
 
@@ -100,11 +97,10 @@ impl Kind {
     /// find registered (a helper module in `workers/` is not a worker).
     const fn marker(self) -> Option<&'static str> {
         match self {
-            Self::Controllers => Some(r"(?m)^[^/\n]*\bfn\s+routes\s*\("),
             Self::Jobs => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bJob\s+for\b"),
             Self::Workers => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bBackgroundWorker\s*<[^{;]*\bfor\b"),
             Self::Tasks => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bTask\s+for\b"),
-            Self::Mailers | Self::Initializers => None,
+            Self::Controllers | Self::Mailers | Self::Initializers => None,
         }
     }
 }
@@ -379,7 +375,6 @@ async fn record_hooks<H: Hooks>(ctx: &AppContext) -> (Recorded, Vec<Check>) {
             }
             H::jobs(&mut Jobs::new());
             H::tasks(&mut Tasks::default());
-            drop(H::routes(ctx));
             (RECORDER.with(RefCell::take), notes)
         })
         .await
@@ -411,7 +406,6 @@ mod tests {
     use tree_fs::{Tree, TreeBuilder};
 
     use super::*;
-    use crate::controller::Routes;
 
     fn app(files: &[(&str, &str)]) -> Tree {
         let mut builder = TreeBuilder::default();
@@ -528,7 +522,6 @@ mod tests {
             workers: vec!["myapp::workers::digest::Worker".to_string()],
             jobs: vec![],
             tasks: vec!["myapp::tasks::cleanup::Cleanup".to_string()],
-            route_files: vec!["src/controllers/posts.rs".to_string()],
             workers_unknown: false,
             workers_optional: false,
         };
@@ -647,11 +640,10 @@ mod tests {
         ]);
         let recorded = Recorded {
             workers: vec!["myapp::workers::mail::MailWorker".to_string()],
-            route_files: vec!["src/controllers/posts.rs".to_string()],
             ..Recorded::default()
         };
         let ctl = check_kind(Kind::Controllers, &tree.root, Some(&recorded));
-        assert_eq!(ctl[0].message, "Wiring: controllers: 1 file, all routed");
+        assert_eq!(ctl[0].message, "Wiring: controllers: 1 file, all declared");
         let workers = check_kind(Kind::Workers, &tree.root, Some(&recorded));
         assert_eq!(workers.len(), 1);
         assert!(workers[0].message.contains("workers::digest::DigestWorker"));
@@ -661,24 +653,14 @@ mod tests {
     #[test]
     fn the_recorder_records_inside_its_scope_only() {
         // Outside any scope: nothing to observe, and it must not panic.
-        let _ = Routes::new();
+        crate::doctor::record_worker("app::workers::w::W");
         assert!(RECORDER.try_with(|_| ()).is_err());
 
         let recorded = RECORDER.sync_scope(RefCell::new(Recorded::default()), || {
-            let _ = Routes::new();
-            let _ = Routes::at("api");
             crate::doctor::record_worker("app::workers::w::W");
             crate::doctor::record_task("app::tasks::t::T");
             RECORDER.with(RefCell::take)
         });
-        assert_eq!(recorded.route_files.len(), 2);
-        assert!(
-            recorded.route_files[0]
-                .replace('\\', "/")
-                .ends_with("doctor/wiring.rs"),
-            "{:?}",
-            recorded.route_files
-        );
         assert_eq!(recorded.workers, ["app::workers::w::W"]);
         assert_eq!(recorded.tasks, ["app::tasks::t::T"]);
     }

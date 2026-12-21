@@ -1,4 +1,4 @@
-use super::utils::APP_ROUTS;
+use super::utils::ROUTES_RS;
 use insta::assert_snapshot;
 use loco_gen::RRgen;
 use loco_gen::{collect_messages, generate, AppInfo, Component};
@@ -21,7 +21,7 @@ fn can_generate() {
         .drop(true)
         .add_empty("src/controllers/mod.rs")
         .add_empty("tests/requests/mod.rs")
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -49,9 +49,9 @@ fn can_generate() {
         fs::read_to_string(controllers_path.join("mod.rs")).expect("mod.rs injection failed")
     );
     assert_snapshot!(
-        "inject[app_rs]",
-        fs::read_to_string(tree_fs.root.join("src").join("app.rs"))
-            .expect("app.rs injection failed")
+        "inject[routes_rs]",
+        fs::read_to_string(tree_fs.root.join("src").join("routes.rs"))
+            .expect("routes.rs injection failed")
     );
 
     let test_controllers_path = tree_fs.root.join("tests").join("requests");
@@ -76,7 +76,7 @@ fn the_auth_flag_protects_every_generated_handler_and_its_test() {
         .drop(true)
         .add_empty("src/controllers/mod.rs")
         .add_empty("tests/requests/mod.rs")
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -141,7 +141,7 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
         .drop(true)
         .add_empty("src/controllers/mod.rs")
         .add_empty("tests/requests/mod.rs")
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -158,6 +158,7 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
 
     let controller = fs::read_to_string(tree_fs.root.join("src/controllers/movie.rs"))
         .expect("controller file missing");
+    let routes = fs::read_to_string(tree_fs.root.join("src/routes.rs")).expect("routes file");
 
     for (action, verb, path) in [
         ("show", "get", "/{id}"),
@@ -169,8 +170,10 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
         ("publish", "get", "/publish"),
     ] {
         assert!(
-            controller.contains(&format!(".{verb}(\"{path}\", {action})")),
-            "`{action}` should be wired as `{verb} {path}`:\n{controller}"
+            routes.contains(&format!(
+                "api.{verb}(\"{path}\", controllers::movie::{action});"
+            )),
+            "`{action}` should be drawn as `{verb} {path}`:\n{routes}"
         );
     }
     // `index` was requested and is always generated: exactly one handler.
@@ -180,8 +183,8 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
         "{controller}"
     );
     assert!(
-        controller.contains(".prefix(\"/api/movies\")"),
-        "{controller}"
+        routes.contains("routes.scope(\"/api/movies\", |api| {"),
+        "{routes}"
     );
     assert!(
         controller.contains("Path(_id): Path<i64>, State(_ctx)"),

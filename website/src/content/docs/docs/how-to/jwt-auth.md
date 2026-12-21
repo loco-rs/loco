@@ -1,6 +1,6 @@
 ---
 title: Protect a Route
-description: Require a signed-in user with generate authentication, CurrentUser and require_authentication, using sessions, JWTs or API keys.
+description: Require a signed-in user with generate authentication, CurrentUser and RequireAuthentication, using sessions, JWTs or API keys.
 sidebar:
   order: 40
 ---
@@ -44,26 +44,32 @@ The token names a row in `sessions`, so signing out revokes it. Sign-in and the 
 
 ## 2. Protect routes
 
-The generator adds `.require_authentication()` to `app.rs`. It closes every route, wherever it stands in the chain, except those named in `allow_unauthenticated`. The health checks of `with_default_routes()` stay open:
+The generator adds `routes.layer(RequireAuthentication)` to `src/routes.rs`. It closes every route drawn there, before or after it, except those in `allow_unauthenticated`. Loco's own health checks stay open:
+
+```rust
+// src/routes.rs
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.layer(RequireAuthentication);
+    routes.resources(resources!(controllers::posts));
+    routes.allow_unauthenticated(|routes| {
+        routes.get("/about", controllers::pages::about);
+    });
+}
+```
+
+`Hooks::authentication` in `src/app.rs` names the user model:
 
 ```rust no-syntax-check="fragment of Hooks"
-fn routes(_ctx: &AppContext) -> AppRoutes {
-    AppRoutes::with_default_routes()
-        .require_authentication()
-        .add_route(controllers::posts::routes())
-        .allow_unauthenticated(|routes| {
-            routes
-                .add_route(controllers::sessions::routes())
-                .add_route(controllers::passwords::routes())
-        })
-}
-
 fn authentication() -> loco_rs::auth::Authentication {
     loco_rs::auth::Authentication::by::<crate::models::user::User>()
 }
 ```
 
-So a generated `scaffold` or `controller` is closed without any code in its handlers; `scaffold --no-auth` adds its routes to `allow_unauthenticated`. In an app without `require_authentication()`, protect one group by layering it: `Routes::new().get("/mine", mine).layer(RequireAuthentication)`; `.allow_unauthenticated(|routes| routes.get("/posts", index))` adds open routes beside it.
+So a generated `scaffold` or `controller` is closed without any code in its handlers; `scaffold --no-auth` adds its routes to `allow_unauthenticated`. To protect one group only, put the layer in its scope: `routes.scope("/admin", |admin| { admin.layer(RequireAuthentication); .. })`; `allow_unauthenticated` works inside it too.
 
 A signed-out request never reaches the handler. A browser is redirected to `auth.session.sign_in_path` when that is set; anything else gets `401`.
 
@@ -83,7 +89,7 @@ async fn profile(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
 
 ## Strategies
 
-`auth.strategies` lists how a request may say who it is, tried in order. `CurrentUser` and `require_authentication()` read the same list.
+`auth.strategies` lists how a request may say who it is, tried in order. `CurrentUser` and `RequireAuthentication` read the same list.
 
 ```yaml
 auth:
@@ -98,7 +104,7 @@ auth:
 
 `auth::JWT` (claims only) and `auth::JWTWithUser<T>` (claims and the loaded user) check a token without the strategies above, for apps with their own users or none. In such an app scaffolded controllers use `auth::JWT`.
 
-`auth::JWT` checks the signature and expiry only. It does not look at `sessions`, so a signed-out token still passes it. Where sign-out must count, use `CurrentUser<User>` or `require_authentication()`.
+`auth::JWT` checks the signature and expiry only. It does not look at `sessions`, so a signed-out token still passes it. Where sign-out must count, use `CurrentUser<User>` or `RequireAuthentication`.
 
 Both live in `loco_rs::controller::extractor::auth`, re-exported by `loco_rs::prelude::*` with the `auth` feature. `auth` is a default feature; with `default-features = false` add it:
 
