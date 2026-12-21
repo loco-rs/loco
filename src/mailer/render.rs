@@ -1,0 +1,269 @@
+//! Finds and renders a mail's templates, where Rails keeps them: one file per
+//! part and action, in a folder named after the mailer, wrapped in a layout.
+//!
+//! ```text
+//! assets/views/layouts/mailer.html.tera
+//! assets/views/layouts/mailer.text.tera
+//! assets/views/post_mailer/updated.html.tera
+//! assets/views/post_mailer/updated.text.tera
+//! ```
+//!
+//! A mail has an html part, a text part, or both. A template that does not
+//! `{% extends %}` anything is wrapped in the layout, which holds a
+//! `{% block content %}`; one that extends is rendered as it is.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+use tera::Context;
+
+use crate::{Error, Result};
+
+/// Where the templates live, relative to the app's root.
+pub const VIEWS_DIR: &str = "assets/views";
+
+/// The layouts' folder inside [`VIEWS_DIR`].
+const LAYOUTS_DIR: &str = "layouts";
+
+/// The html and text parts of one mail.
+#[derive(Debug, Default)]
+pub struct Parts {
+    pub html: Option<String>,
+    pub text: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Html,
+    Text,
+}
+
+impl Kind {
+    const fn ext(self) -> &'static str {
+        match self {
+            Self::Html => "html.tera",
+            Self::Text => "text.tera",
+        }
+    }
+}
+
+/// Renders `<mailer>/<action>` in both parts that exist.
+///
+/// # Errors
+/// When the mail has neither part, a named layout is missing, or a template
+/// fails to parse or render.
+pub fn render(mailer: &str, action: &str, layout: Option<&str>, locals: &Value) -> Result<Parts> {
+    render_in(Path::new(VIEWS_DIR), mailer, action, layout, locals)
+}
+
+fn render_in(
+    root: &Path,
+    mailer: &str,
+    action: &str,
+    layout: Option<&str>,
+    locals: &Value,
+) -> Result<Parts> {
+    let html = render_part(root, mailer, action, layout, locals, Kind::Html)?;
+    let text = render_part(root, mailer, action, layout, locals, Kind::Text)?;
+    if html.is_none() && text.is_none() {
+        return Err(Error::Message(format!(
+            "missing templates for {mailer}#{action}: add {} or {}",
+            template_path(root, mailer, action, Kind::Html).display(),
+            template_path(root, mailer, action, Kind::Text).display(),
+        )));
+    }
+    Ok(Parts { html, text })
+}
+
+fn template_path(root: &Path, mailer: &str, action: &str, kind: Kind) -> PathBuf {
+    root.join(mailer).join(format!("{action}.{}", kind.ext()))
+}
+
+fn render_part(
+    root: &Path,
+    mailer: &str,
+    action: &str,
+    layout: Option<&str>,
+    locals: &Value,
+    kind: Kind,
+) -> Result<Option<String>> {
+    let path = template_path(root, mailer, action, kind);
+    let Some(source) = read_optional(&path)? else {
+        return Ok(None);
+    };
+    let name = format!("{mailer}/{action}.{}", kind.ext());
+
+    let mut tera = crate::tera::instance();
+    // The suffix decides: the html parts escape what they interpolate, the
+    // text parts do not.
+    tera.autoescape_on([".html.tera"]);
+
+    let mut templates = layout_files(root, kind)?;
+    let wrapped = match layout {
+        Some(layout) if !extends(&source) => {
+            let layout_name = format!("{LAYOUTS_DIR}/{layout}.{}", kind.ext());
+            let present = templates.iter().any(|(n, _)| *n == layout_name);
+            if !present && layout != super::mail::DEFAULT_LAYOUT {
+                return Err(Error::Message(format!(
+                    "{mailer}#{action}: layout `{layout}` not found; add {}",
+                    root.join(&layout_name).display()
+                )));
+            }
+            present.then(|| {
+                format!(
+                    "{{% extends \"{layout_name}\" %}}{{% block content %}}{source}{{% endblock content %}}"
+                )
+            })
+        }
+        _ => None,
+    };
+    templates.push((name.clone(), wrapped.unwrap_or(source)));
+    tera.add_raw_templates(templates)
+        .map_err(|e| Error::Message(format!("{mailer}#{action}: {e}")))?;
+
+    let context = Context::from_serialize(locals)
+        .map_err(|e| Error::Message(format!("{mailer}#{action}: bad locals: {e}")))?;
+    tera.render(&name, &context)
+        .map(Some)
+        .map_err(|e| Error::Message(format!("{mailer}#{action}: {e}")))
+}
+
+/// Whether the template inherits from another one already.
+fn extends(source: &str) -> bool {
+    let trimmed = source.trim_start();
+    trimmed.starts_with("{% extends") || trimmed.starts_with("{%- extends")
+}
+
+/// Every file of this kind under `layouts/`, by its path from the views root.
+fn layout_files(root: &Path, kind: Kind) -> Result<Vec<(String, String)>> {
+    let dir = root.join(LAYOUTS_DIR);
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Ok(out);
+    };
+    let suffix = format!(".{}", kind.ext());
+    let mut names: Vec<_> = entries
+        .filter_map(std::result::Result::ok)
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.ends_with(&suffix))
+        .collect();
+    names.sort();
+    for file in names {
+        let source = std::fs::read_to_string(dir.join(&file))?;
+        out.push((format!("{LAYOUTS_DIR}/{file}"), source));
+    }
+    Ok(out)
+}
+
+fn read_optional(path: &Path) -> Result<Option<String>> {
+    match std::fs::read_to_string(path) {
+        Ok(source) => Ok(Some(source)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn views() -> tree_fs::Tree {
+        tree_fs::TreeBuilder::default()
+            .add_file(
+                "layouts/mailer.html.tera",
+                "<main>{% block content %}{% endblock content %}</main>",
+            )
+            .add_file(
+                "layouts/mailer.text.tera",
+                "{% block content %}{% endblock content %}\n--\nBlog",
+            )
+            .add_file("post_mailer/updated.html.tera", "<p>Hi {{ name }}</p>")
+            .add_file("post_mailer/updated.text.tera", "Hi {{ name }}")
+            .add_file(
+                "post_mailer/extended.html.tera",
+                "{% extends \"layouts/mailer.html.tera\" %}{% block content %}own{% endblock content %}",
+            )
+            .add_file("post_mailer/plain.text.tera", "just text")
+            .create()
+            .unwrap()
+    }
+
+    #[test]
+    fn both_parts_are_wrapped_in_the_layout() {
+        let tree = views();
+        let parts = render_in(
+            &tree.root,
+            "post_mailer",
+            "updated",
+            Some("mailer"),
+            &json!({"name": "Ann"}),
+        )
+        .unwrap();
+        assert_eq!(parts.html.unwrap(), "<main><p>Hi Ann</p></main>");
+        assert_eq!(parts.text.unwrap(), "Hi Ann\n--\nBlog");
+    }
+
+    #[test]
+    fn html_escapes_and_text_does_not() {
+        let tree = views();
+        let parts = render_in(
+            &tree.root,
+            "post_mailer",
+            "updated",
+            None,
+            &json!({"name": "<b>&"}),
+        )
+        .unwrap();
+        assert_eq!(parts.html.unwrap(), "<p>Hi &lt;b&gt;&amp;</p>");
+        assert_eq!(parts.text.unwrap(), "Hi <b>&");
+    }
+
+    #[test]
+    fn a_template_that_extends_is_not_wrapped_again() {
+        let tree = views();
+        let parts = render_in(
+            &tree.root,
+            "post_mailer",
+            "extended",
+            Some("mailer"),
+            &json!({}),
+        )
+        .unwrap();
+        assert_eq!(parts.html.unwrap(), "<main>own</main>");
+        assert!(parts.text.is_none());
+    }
+
+    #[test]
+    fn a_mail_may_have_one_part() {
+        let tree = views();
+        let parts = render_in(&tree.root, "post_mailer", "plain", None, &json!({})).unwrap();
+        assert!(parts.html.is_none());
+        assert_eq!(parts.text.unwrap(), "just text");
+    }
+
+    #[test]
+    fn no_template_is_an_error_naming_the_files() {
+        let tree = views();
+        let err = render_in(&tree.root, "post_mailer", "nope", None, &json!({})).unwrap_err();
+        assert!(err.to_string().contains("nope.html.tera"), "{err}");
+    }
+
+    #[test]
+    fn a_named_layout_that_is_missing_is_an_error() {
+        let tree = views();
+        let err = render_in(
+            &tree.root,
+            "post_mailer",
+            "updated",
+            Some("fancy"),
+            &json!({"name": "Ann"}),
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string().contains("layout `fancy` not found"),
+            "{err}"
+        );
+    }
+}

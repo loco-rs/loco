@@ -3,7 +3,7 @@
 //! sending emails with options like sender, recipient, subject, and content.
 
 use lettre::{
-    message::{header, MultiPart},
+    message::{header, MultiPart, SinglePart},
     transport::smtp::{authentication::Credentials, extension::ClientId},
     AsyncTransport, Message, Tokio1Executor, Transport,
 };
@@ -175,7 +175,13 @@ impl EmailSender {
     /// When email doesn't send successfully or has an error to build the
     /// message
     pub async fn mail_multi(&self, email: &MultiEmail) -> Result<()> {
-        let content = MultiPart::alternative_plain_html(email.text.clone(), email.html.clone());
+        let content = match (email.text.is_empty(), email.html.is_empty()) {
+            (false, false) | (true, true) => {
+                MultiPart::alternative_plain_html(email.text.clone(), email.html.clone())
+            }
+            (false, true) => MultiPart::mixed().singlepart(SinglePart::plain(email.text.clone())),
+            (true, false) => MultiPart::mixed().singlepart(SinglePart::html(email.html.clone())),
+        };
         let mut builder = Message::builder().from(
             email
                 .from
@@ -212,13 +218,20 @@ impl EmailSender {
             }
         }
 
-        let msg = builder
+        let mut msg = builder
             .subject(email.subject.clone())
             .multipart(content)
             .map_err(|error| {
                 error!(err.msg = %error, err.detail = ?error, "email_building_error");
                 error
             })?;
+
+        for (name, value) in &email.extra_headers {
+            let name = header::HeaderName::new_from_ascii(name.clone())
+                .map_err(|e| Error::Message(format!("invalid header name `{name}`: {e}")))?;
+            msg.headers_mut()
+                .insert_raw(header::HeaderValue::new(name, value.clone()));
+        }
 
         self.send(msg).await
     }
