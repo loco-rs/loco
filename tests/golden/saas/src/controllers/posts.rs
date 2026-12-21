@@ -4,10 +4,7 @@ use loco_rs::prelude::*;
 
 use crate::{
     models::posts::Post,
-    views::{
-        common::Page,
-        posts::{PostView},
-    },
+    views::{common::Page, posts::PostView},
 };
 
 /// What a client may send: the owner key is never in it.
