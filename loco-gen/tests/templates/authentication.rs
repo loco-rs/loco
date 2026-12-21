@@ -118,6 +118,11 @@ fn writes_the_files_and_wires_them() {
 
 #[test]
 fn an_app_with_a_routes_file_gets_resource_lines() {
+    let mut settings = insta::Settings::clone_current();
+    settings.set_prepend_module_to_snapshot(false);
+    settings.set_snapshot_suffix("authentication");
+    let _guard = settings.bind_to_scope();
+
     for html in [true, false] {
         let tree = app(html);
         fs::write(
@@ -128,11 +133,8 @@ fn an_app_with_a_routes_file_gets_resource_lines() {
         run(&tree).unwrap();
 
         let routes = read(&tree, "src/routes.rs");
-        assert!(routes.contains("resource!(session"), "{routes}");
-        assert!(
-            routes.contains("resources!(passwords, param: \"token\""),
-            "{routes}"
-        );
+        let kind = if html { "html" } else { "api" };
+        assert_snapshot!(format!("inject[{kind}_routes_rs]"), routes);
         assert!(!read(&tree, "src/app.rs").contains("sessions::routes"));
         assert!(!read(&tree, "src/controllers/sessions.rs").contains("fn routes()"));
     }

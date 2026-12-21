@@ -216,6 +216,82 @@ mod tests {
         );
     }
 
+    /// What `generate authentication` writes in `src/routes.rs`.
+    #[cfg(all(feature = "auth", loco_db))]
+    #[tokio::test]
+    async fn sign_in_routes_are_open_limited_and_the_rest_closed() {
+        use std::time::Duration;
+
+        use axum::{
+            body::Body,
+            http::{Request, StatusCode},
+        };
+        use tower::ServiceExt;
+
+        use crate::{
+            auth::RequireAuthentication,
+            controller::{app_routes::scope_requests, rate_limit::RateLimit},
+            resource, resources,
+        };
+
+        pub mod sessions {
+            pub async fn new() -> &'static str {
+                "form"
+            }
+            pub async fn create() -> &'static str {
+                "in"
+            }
+            pub async fn destroy() -> &'static str {
+                "out"
+            }
+        }
+        pub mod passwords {
+            use axum::extract::Path;
+            pub async fn update(Path(token): Path<String>) -> String {
+                token
+            }
+        }
+
+        let mut routes = RouteSet::new();
+        routes.layer(RequireAuthentication);
+        routes.allow_unauthenticated(|routes| {
+            let limit = RateLimit::new(2, Duration::from_secs(180));
+            routes.resource(
+                resource!(sessions, only: [create])
+                    .name("session")
+                    .path("session")
+                    .layer(limit),
+            );
+            routes.resource(
+                resource!(sessions, only: [new, destroy])
+                    .name("session")
+                    .path("session"),
+            );
+            routes.resources(resources!(passwords, only: [update]).param("token"));
+        });
+        routes.get("/posts", posts::index);
+
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        let routes = routes.into_routes();
+        let router = compile::compile(&routes, &ctx).unwrap();
+        let app = scope_requests(router, &ctx).with_state(ctx);
+        for (method, path, want) in [
+            ("GET", "/session/new", StatusCode::OK),
+            ("DELETE", "/session", StatusCode::OK),
+            ("PATCH", "/passwords/abc", StatusCode::OK),
+            ("GET", "/posts", StatusCode::UNAUTHORIZED),
+            ("POST", "/session", StatusCode::OK),
+            ("POST", "/session", StatusCode::OK),
+            ("POST", "/session", StatusCode::TOO_MANY_REQUESTS),
+            // Only signing in is limited.
+            ("DELETE", "/session", StatusCode::OK),
+        ] {
+            let req = Request::builder().method(method).uri(path);
+            let res = app.clone().oneshot(req.body(Body::empty()).unwrap());
+            assert_eq!(res.await.unwrap().status(), want, "{method} {path}");
+        }
+    }
+
     #[test]
     fn route_options() {
         let mut routes = RouteSet::new();

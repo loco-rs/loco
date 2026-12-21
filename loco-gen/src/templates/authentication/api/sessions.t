@@ -9,12 +9,28 @@ injections:
 {%- if routes_file %}
 - into: "src/routes.rs"
   after: "fn draw\\("
-  skip_if: "resource!\\(session"
+  skip_if: "resource!\\(crate::controllers::sessions"
   content: |2-
         routes.layer(RequireAuthentication);
         routes.allow_unauthenticated(|routes| {
-            routes.resource(resource!(session, only: [show, create, destroy]));
-            routes.resources(resources!(passwords, param: "token", only: [create, update]));
+            routes.scope("/api", |routes| {
+                let limit = RateLimit::new(10, std::time::Duration::from_secs(180));
+                routes.resource(
+                    resource!(crate::controllers::sessions, only: [create])
+                        .name("session")
+                        .path("session")
+                        .layer(limit.clone()),
+                );
+                routes.resource(
+                    resource!(crate::controllers::sessions, only: [show, destroy])
+                        .name("session")
+                        .path("session"),
+                );
+                routes.resources(resources!(crate::controllers::passwords, only: [create]).layer(limit));
+                routes.resources(
+                    resources!(crate::controllers::passwords, only: [update]).param("token"),
+                );
+            });
         });
 {%- else %}
 - into: "src/app.rs"

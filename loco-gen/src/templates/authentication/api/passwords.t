@@ -7,7 +7,7 @@ injections:
   skip_if: "pub mod passwords;"
   content: "pub mod passwords;"
 ---
-//! Resetting a forgotten password by mail: `resources!(passwords, param: "token")`.
+//! Resetting a forgotten password by mail: `resources!(passwords).param("token")`.
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
