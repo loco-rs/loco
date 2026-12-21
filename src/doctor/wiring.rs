@@ -604,7 +604,7 @@ mod tests {
     #[test]
     fn a_job_is_checked_against_hooks_jobs() {
         let job = "impl Job for NotifyJob {\n    type Args = Post;\n}\n";
-        let missing = runtime_problem(Kind::Jobs, "notify_job", job, &Recorded::default(), "")
+        let missing = runtime_problem(Kind::Jobs, "notify_job", job, &Recorded::default())
             .expect("not registered");
         assert_eq!(missing.status, CheckStatus::NotOk);
         assert!(missing
@@ -619,8 +619,8 @@ mod tests {
             jobs: vec!["app::jobs::notify_job::NotifyJob".to_string()],
             ..Recorded::default()
         };
-        assert!(runtime_problem(Kind::Jobs, "notify_job", job, &recorded, "").is_none());
-        assert!(runtime_problem(Kind::Jobs, "helpers", "fn helper() {}", &recorded, "").is_none());
+        assert!(runtime_problem(Kind::Jobs, "notify_job", job, &recorded).is_none());
+        assert!(runtime_problem(Kind::Jobs, "helpers", "fn helper() {}", &recorded).is_none());
     }
 
     #[test]
