@@ -2,7 +2,6 @@
 
 use std::path::Path;
 
-use async_trait::async_trait;
 use loco_orm::{migrate::Migrations, Db};
 
 use crate::{
@@ -37,7 +36,6 @@ pub async fn fail_connection() -> Db {
 #[derive(Debug)]
 pub struct AppHook;
 
-#[async_trait]
 impl Hooks for AppHook {
     fn app_version() -> String {
         "test".to_string()
@@ -67,7 +65,7 @@ impl Hooks for AppHook {
         Ok(())
     }
 
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         tasks.register(super::task::Foo);
         tasks.register(super::task::ParseArgs);
     }

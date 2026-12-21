@@ -431,7 +431,7 @@ impl<T: Serialize + Send + Sync> Mail<T> {
         })
     }
 
-    /// Renders the mail and queues it on the background queue; the worker
+    /// Renders the mail and queues it as a job; a worker
     /// delivers it. Where the queue runs inline (the test environment), the
     /// mail is in `deliveries()` when this returns.
     ///
@@ -613,5 +613,26 @@ mod tests {
             translated_subject(&ctx, "post_mailer", "other", &serde_json::json!({})),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn deliver_later_runs_inline_under_the_test_mode() {
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.mailer = crate::mailer::EmailSender::stub();
+        let rendered = RenderedMail {
+            from: None,
+            reply_to: None,
+            to: vec!["ann@example.com".into()],
+            cc: vec![],
+            bcc: vec![],
+            headers: BTreeMap::new(),
+            subject: "Hi".into(),
+            text: Some("hello".into()),
+            html: None,
+        };
+        crate::mailer::enqueue_multi(&ctx, rendered.into_email())
+            .await
+            .unwrap();
+        assert_eq!(ctx.mailer.deliveries().count, 1);
     }
 }
