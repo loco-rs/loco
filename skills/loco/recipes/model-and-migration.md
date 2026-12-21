@@ -254,9 +254,11 @@ pub phone: Option<String>,
 
 `#[encrypts]` (Rails `encrypts`) goes on a `String` or `Option<String>` field
 over a `text` column. `deterministic` allows `filter`/`find_by` by equality;
-`downcase` lowercases the value. The keys come from `LOCO_MASTER_KEY` (at least
-32 characters, `openssl rand -hex 32`); without it the app boots, and reading or
-writing such a column is an error. Passwords are not encrypted: use
+`downcase` lowercases the value. The keys are the credentials
+`active_record_encryption.{primary_key, deterministic_key, key_derivation_salt}`
+(all three), else made from `LOCO_MASTER_KEY` (`openssl rand -hex 32`). Changing
+from one to the other makes stored values unreadable. With neither the app
+boots, and reading or writing such a column is an error. Passwords are not encrypted: use
 `#[has_secure_password]` (`auth.md`).
 
 ## Relations, enums and locks

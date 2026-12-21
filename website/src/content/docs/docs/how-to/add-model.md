@@ -256,7 +256,16 @@ pub phone: Option<String>,
 
 The record reads and writes plain text; the row holds ciphertext. A `deterministic` column can be queried by equality (`User::find_by(User::phone.eq("555-abc"))`); the default encrypts the same text differently each time. `downcase` lowercases the value.
 
-The keys come from the `LOCO_MASTER_KEY` environment variable, at least 32 characters (`openssl rand -hex 32`). Without it the app boots, and reading or writing an encrypted column is an error. The column's name is also added to the [log filter](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log). Passwords are not encrypted: see [Hash and verify passwords](/docs/how-to/hash-passwords).
+The keys are read from the encrypted credentials (`cargo loco credentials edit`), as in Rails:
+
+```yaml
+active_record_encryption:
+  primary_key: <openssl rand -hex 32>
+  deterministic_key: <openssl rand -hex 32>
+  key_derivation_salt: <openssl rand -hex 32>
+```
+
+Without them the keys are made from the `LOCO_MASTER_KEY` environment variable. Adding the credentials later changes the keys, and values stored before can no longer be read. With neither, the app boots, and reading or writing an encrypted column is an error. The column's name is also added to the [log filter](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log). Passwords are not encrypted: see [Hash and verify passwords](/docs/how-to/hash-passwords).
 
 ## Next
 

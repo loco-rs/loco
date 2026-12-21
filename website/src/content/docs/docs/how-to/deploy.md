@@ -101,7 +101,7 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | `DATABASE_URL` | Database connection | yes, with a database |
 | `JWT_SECRET` | Signing and verifying tokens | yes, with auth |
 | `SESSION_SECRET` | Signing cookies and password reset tokens | yes, with auth |
-| `LOCO_MASTER_KEY` | The key of `#[encrypts]` columns | only if the app has them |
+| `LOCO_MASTER_KEY` | Opens the encrypted credentials; keys `#[encrypts]` columns | only if the app has either |
 | `HOST` | The public URL that links in outgoing mail point to, and the host requests are accepted for | yes |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP server and credentials | yes, with a mailer |
 | `REDIS_URL` / `QUEUE_URL` | Queue backend | yes, with a queue |

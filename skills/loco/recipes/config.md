@@ -204,7 +204,8 @@ handler keeps the knowledge of where settings come from.
 - `logger.filter_parameters`: a value whose name contains one of these parts is
   logged as `[FILTERED]`. It replaces the default list
   (`passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc`).
-- `LOCO_MASTER_KEY` (environment, not YAML): the key of `#[encrypts]` columns
+- `LOCO_MASTER_KEY` (environment, not YAML): opens the encrypted credentials, and
+  keys `#[encrypts]` columns when the credentials have no `active_record_encryption`
   (`model-and-migration.md`).
 
 ## A missing block is not an error

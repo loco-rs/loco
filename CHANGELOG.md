@@ -5,7 +5,7 @@
 ### Added
 
 - `cargo loco generate authentication`, Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer`, request tests, and the wiring in `app.rs` and `config/`. An app with a view engine gets HTML forms and a cookie; any other a JSON API whose JWT names a row in `sessions`, so tokens can be revoked.
-- `#[has_secure_password]` on a `#[model]` (bcrypt digest, virtual `password`, `authenticate`, `authenticate_by`, reset tokens) and `#[encrypts]` / `#[encrypts(deterministic, downcase)]` on a `String` or `Option<String>` field, keyed from `LOCO_MASTER_KEY`.
+- `#[has_secure_password]` on a `#[model]` (bcrypt digest, virtual `password`, `authenticate`, `authenticate_by`, reset tokens) and `#[encrypts]` / `#[encrypts(deterministic, downcase)]` on a `String` or `Option<String>` field, keyed from the `active_record_encryption` credentials or `LOCO_MASTER_KEY`.
 - `RequireAuthentication`, `AppRoutes::require_authentication()`, `allow_unauthenticated(..)`, `Hooks::authentication()` and `auth.strategies: [session, jwt, api_key]`: `CurrentUser<User>` works with every strategy (`SessionUser::find_by_claims`, `find_by_api_key`). In an app with `generate authentication`, the scaffold, controller and oauth generators write routes for it (no `auth::JWT` argument; `--no-auth` and OAuth routes go in `allow_unauthenticated`).
 - Rate limits: `Routes::rate_limit(10, Duration::from_secs(180))`, and `RateLimit` with `by`, `with` and `name`.
 - `server.hosts` (Rails' `config.hosts`), `server.csp` with a per-request nonce (`CspNonce`, `csp_nonce()`, `csp_meta_tag()`), `_method` in HTML forms (`method_override` middleware, on by default), and `logger.filter_parameters`.
