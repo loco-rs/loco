@@ -23,7 +23,7 @@ pub async fn get_app_context() -> AppContext {
         queue_provider: None,
         config: test_config(),
         #[cfg(feature = "mailer")]
-        mailer: None,
+        mailer: crate::mailer::EmailSender::unconfigured(),
         storage: Storage::single(storage::drivers::mem::new()).into(),
         cache: cache.into(),
         shared_store: std::sync::Arc::new(SharedStore::default()),

@@ -4,6 +4,8 @@
 
 mod email_sender;
 mod mail;
+pub mod preview;
+pub mod render;
 pub(crate) mod template;
 
 use async_trait::async_trait;
@@ -11,7 +13,8 @@ use async_trait::async_trait;
 pub use email_sender::Deliveries;
 pub use email_sender::EmailSender;
 use include_dir::Dir;
-pub use mail::{Mail, MailDefaults};
+pub use mail::{Mail, MailDefaults, RenderedMail, SubjectTranslator};
+pub use preview::MailPreviews;
 use serde::{Deserialize, Serialize};
 use tracing::error;
 
@@ -101,6 +104,9 @@ pub struct MultiEmail {
     pub cc: Vec<String>,
     /// Custom headers for the email (e.g., References, In-Reply-To, Message-ID)
     pub headers: Option<EmailHeaders>,
+    /// Any other headers, by name (`X-Campaign: spring`).
+    #[serde(default)]
+    pub extra_headers: std::collections::BTreeMap<String, String>,
 }
 
 /// The options struct for configuring the email sender.
@@ -236,6 +242,7 @@ pub trait Mailer {
                 bcc: args.bcc.clone(),
                 cc: args.cc.clone(),
                 headers: args.headers.clone(),
+                ..Default::default()
             },
         )
         .await
@@ -285,17 +292,9 @@ pub trait Mailer {
 /// configured [`EmailSender`], bypassing the background queue. Errors if no
 /// mailer is configured.
 async fn send_now(ctx: &AppContext, email: &Email) -> Result<()> {
-    if let Some(mailer) = &ctx.mailer {
-        mailer.mail(email).await.inspect_err(|err| {
-            error!(err = err.to_string(), "mailer error");
-        })
-    } else {
-        let err = crate::Error::Message(
-            "attempting to send email but no email sender configured".to_string(),
-        );
+    ctx.mailer.mail(email).await.inspect_err(|err| {
         error!(err = err.to_string(), "mailer error");
-        Err(err)
-    }
+    })
 }
 
 /// The [`MailerWorker`] struct represents a worker responsible for asynchronous
@@ -327,17 +326,15 @@ impl BackgroundWorker<Email> for MailerWorker {
 /// context's configured [`EmailSender`], bypassing the background queue. Errors
 /// if no mailer is configured.
 async fn send_multi_now(ctx: &AppContext, email: &MultiEmail) -> Result<()> {
-    if let Some(mailer) = &ctx.mailer {
-        mailer.mail_multi(email).await.inspect_err(|err| {
-            error!(err = err.to_string(), "mailer error");
-        })
-    } else {
-        let err = crate::Error::Message(
-            "attempting to send email but no email sender configured".to_string(),
-        );
+    ctx.mailer.mail_multi(email).await.inspect_err(|err| {
         error!(err = err.to_string(), "mailer error");
-        Err(err)
-    }
+    })
+}
+
+/// Queues a prepared multi-recipient email for the mailer worker.
+async fn enqueue_multi(ctx: &AppContext, email: MultiEmail) -> Result<()> {
+    MultiMailerWorker::perform_later(ctx, email).await?;
+    Ok(())
 }
 
 /// The [`MultiMailerWorker`] struct represents a worker responsible for
@@ -375,7 +372,7 @@ mod tests {
     #[tokio::test]
     async fn deliver_now_sends_synchronously_without_worker() {
         let mut ctx = crate::tests_cfg::app::get_app_context().await;
-        ctx.mailer = Some(EmailSender::stub());
+        ctx.mailer = EmailSender::stub();
 
         let email = Email {
             from: None,
@@ -393,14 +390,14 @@ mod tests {
             .await
             .expect("deliver_now should succeed");
 
-        let deliveries = ctx.mailer.as_ref().unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1);
     }
 
     #[tokio::test]
     async fn deliver_now_errors_when_no_mailer_configured() {
         let ctx = crate::tests_cfg::app::get_app_context().await;
-        assert!(ctx.mailer.is_none());
+        assert!(!ctx.mailer.is_configured());
 
         let email = Email {
             from: None,
