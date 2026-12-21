@@ -667,7 +667,8 @@ since they restate the trait's own API.
 
 ### `Reply`
 
-- `fn` **silent**`() -> Self` — A command whose output is its own
+- `fn` **said**`() -> Self` — A command that printed with `say!`: under `--json` the lines it said
+- `fn` **silent**`() -> Self` — A command whose output is its own (a server, a watcher)
 
 ### `RoutesFormat`
 
@@ -682,6 +683,10 @@ since they restate the trait's own API.
 - `fn` **emit**`(format: OutputFormat, value: &T, text: &str) -> ExitCode` — Prints a success in `format`: the JSON object from [`success_json`], or
 - `fn` **emit_error**`(format: OutputFormat, err: &CliError) -> ExitCode` — Prints a failure in `format`: the JSON object on stdout, or the message
 - `fn` **is_interactive**`(yes: bool) -> bool` — Whether a command may prompt: only when `--yes` was not given and both
+- `fn` **json_mode**`() -> bool` — Whether the command runs under `--json`
+- `fn` **said**`() -> Vec<String>` — The lines [`say!`] has printed so far
+- `fn` **say_args**`(args: Arguments)` — Human-readable progress or tables a command prints while it works:
+- `fn` **set_json_mode**`(json: bool)` — Called once by the CLI entry point: under `--json`, [`say!`] writes to
 - `fn` **success_json**`(value: &T) -> Value` — The JSON object printed for a success: `{"ok":true}` plus the fields of
 
 ### `CliError`
@@ -711,6 +716,15 @@ since they restate the trait's own API.
 
 - `variant` **Json** — One JSON object
 - `variant` **Text** — Text for a person
+## `cli::schema`
+
+- `const` **SPECS** — Every command's spec
+- `struct` **Spec**` { path: &str, fields: &[(&str, &str)], streaming: bool, interactive: bool, non_interactive: Option<&str>, mutates: bool }` — What one command promises
+- `fn` **document**`(root: &Command, version: &str) -> Value` — The document `help --json` prints
+- `fn` **error_schema**`() -> Value` — The failure object every command prints under `--json`
+- `fn` **exit_codes**`() -> [ExitCode; 5]` — The exit codes, for the contract test
+- `fn` **find**`(path: &str) -> Option<&Spec>` — The spec of a command path, an exact entry before a `family *` one
+- `fn` **leaves**`(root: &Command) -> Vec<(String, &Command)>` — The leaf commands of `root` as paths (`db migrate`), without clap's own
 ## `clock`
 
 - `struct` **Clock** — A source of the current time that tests can stop and move

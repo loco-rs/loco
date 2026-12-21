@@ -3,7 +3,7 @@
 // code and then feature toggling it
 #![allow(dead_code)]
 mod rrgen;
-pub use rrgen::{GenResult, RRgen};
+pub use rrgen::{set_stdout_to_stderr, GenResult, RRgen};
 use serde_json::{json, Value};
 #[cfg(feature = "with-db")]
 mod authentication;

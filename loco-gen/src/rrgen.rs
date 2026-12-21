@@ -7,6 +7,27 @@
 //! This was the `rrgen` crate. It lives here so generators render with the
 //! same Tera 2 that `loco-rs` already builds; `rrgen` pulled in Tera 1 and
 //! everything Tera 1 depends on, the largest single cost in an app's build.
+/// Under `--json` the generator's progress lines must not reach stdout.
+static TO_STDERR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn say_line(line: &str) {
+    use std::io::Write as _;
+    if TO_STDERR.load(std::sync::atomic::Ordering::Relaxed) {
+        let _ = writeln!(std::io::stderr().lock(), "{line}");
+    } else {
+        let _ = writeln!(std::io::stdout().lock(), "{line}");
+    }
+}
+
+/// Sends the generator's progress lines to stderr instead of stdout.
+pub fn set_stdout_to_stderr(on: bool) {
+    TO_STDERR.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+macro_rules! say {
+    ($($arg:tt)*) => { $crate::rrgen::say_line(&format!($($arg)*)) };
+}
+
 use std::path::{Path, PathBuf};
 
 use crate::inflect::Inflect;
@@ -302,7 +323,7 @@ impl RRgen {
 
     fn say(&self, what: &str, path: &Path) {
         if !self.quiet {
-            println!("{what}: {}", path.display());
+            say!("{what}: {}", path.display());
         }
     }
 
