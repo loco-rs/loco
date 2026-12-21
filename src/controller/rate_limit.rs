@@ -36,7 +36,6 @@ use futures_util::future::BoxFuture;
 use tower::{Layer, Service};
 
 use crate::{
-    app::AppContext,
     controller::{middleware::remote_ip::RemoteIP, scope, ErrorDetail},
     Error,
 };
