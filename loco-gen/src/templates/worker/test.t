@@ -1,17 +1,21 @@
 {% set module_name = name |  snake_case -%}
 {% set struct_name = module_name | pascal_case -%}
-to: "tests/{{dir}}/{{module_name}}.rs"
+to: "tests/workers/{{module_name}}.rs"
 skip_exists: true
 message: "Test for worker `{{struct_name}}` was added successfully. Run `cargo test`."
 injections:
-- into: tests/{{dir}}/mod.rs
+- into: tests/workers/mod.rs
   append: true
   content: "pub mod {{ name |  snake_case }};"
+- into: tests/mod.rs
+  append: true
+  skip_if: "mod workers;"
+  content: "mod workers;"
 ---
 use loco_rs::{bgworker::BackgroundWorker, testing::prelude::*};
 use {{pkg_name}}::{
     app::App,
-    {{dir}}::{{module_name}}::{Worker, WorkerArgs},
+    workers::{{module_name}}::{Worker, WorkerArgs},
 };
 use serial_test::serial;
 

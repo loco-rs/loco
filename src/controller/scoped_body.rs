@@ -65,13 +65,13 @@ thread_local! {
 }
 
 /// How many bodies [`scope_body`] has wrapped on this thread so far.
-#[cfg(test)]
+#[cfg(all(test, loco_db))]
 pub(crate) fn wraps() -> usize {
     WRAPS.with(std::cell::Cell::get)
 }
 
 /// Whether [`scope_body`] wrapped `response`'s body.
-#[cfg(test)]
+#[cfg(all(test, loco_db))]
 pub(crate) fn is_scoped(response: &Response) -> bool {
     response.extensions().get::<Scoped>().is_some()
 }

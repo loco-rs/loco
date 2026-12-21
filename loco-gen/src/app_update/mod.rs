@@ -90,34 +90,6 @@ fn like(like_this: &str, text: &str) -> String {
     }
 }
 
-/// An app that renamed its `workers` module gets the templates' files and code
-/// under the new name.
-fn follow_renames(rendered: template::Rendered, root: &Path, app: &str) -> template::Rendered {
-    if !root.join("src/jobs").is_dir() || root.join("src/workers").exists() {
-        return rendered;
-    }
-    rendered
-        .into_iter()
-        .map(|(path, content)| {
-            let is_root = matches!(path.as_str(), "src/lib.rs" | "src/main.rs" | "tests/mod.rs");
-            let content = match std::str::from_utf8(&content) {
-                Ok(source) if path.ends_with(".rs") => {
-                    fix::rename_workers(source, app, is_root).into_bytes()
-                }
-                _ => content,
-            };
-            let path = ["src", "tests"]
-                .iter()
-                .find_map(|base| {
-                    path.strip_prefix(&format!("{base}/workers/"))
-                        .map(|rest| format!("{base}/jobs/{rest}"))
-                })
-                .unwrap_or(path);
-            (path, content)
-        })
-        .collect()
-}
-
 /// Writes `content` at `path` of the app, creating its directory.
 ///
 /// # Errors
@@ -136,15 +108,13 @@ fn owned(path: &str) -> bool {
     OWNED_FILES.contains(&path) || OWNED_DIRS.iter().any(|dir| path.starts_with(dir))
 }
 
-/// Renders `loco new` for `settings` into a temporary directory, under the
-/// app's own module names.
-fn render(settings: &template::Settings, root: &Path) -> Result<tree_fs::Tree> {
+/// Renders `loco new` for `settings` into a temporary directory.
+fn render(settings: &template::Settings) -> Result<tree_fs::Tree> {
     let out = tree_fs::TreeBuilder::default()
         .drop(true)
         .create()
         .map_err(|e| Error::Message(format!("cannot create a temporary directory: {e}")))?;
-    let rendered = follow_renames(template::render(settings)?, root, &settings.module_name);
-    template::write_all(&rendered, &out.root)?;
+    template::write_all(&template::render(settings)?, &out.root)?;
     Ok(out)
 }
 
@@ -198,12 +168,9 @@ fn format_rust(root: &Path, rendered: &Path, path: &str) {
 /// When `root` is not a Loco app or the templates cannot be rendered.
 pub fn plan(root: &Path, all: bool) -> Result<Vec<FileUpdate>> {
     let settings = detect(root)?;
-    let paths: Vec<String> =
-        follow_renames(template::render(&settings)?, root, &settings.module_name)
-            .into_keys()
-            .collect();
-    let first = render(&settings, root)?;
-    let second = render(&settings, root)?;
+    let paths: Vec<String> = template::render(&settings)?.into_keys().collect();
+    let first = render(&settings)?;
+    let second = render(&settings)?;
     let mut files = Vec::new();
     for path in paths {
         // The placeholder a fresh app has until its frontend is built.

@@ -21,6 +21,7 @@ pub mod column;
 #[cfg(feature = "with-db")]
 mod infer;
 mod inflect;
+mod job;
 #[cfg(feature = "with-db")]
 mod migration;
 #[cfg(feature = "with-db")]
@@ -32,6 +33,7 @@ mod scaffold;
 pub mod template;
 #[cfg(test)]
 mod testutil;
+mod worker;
 
 #[derive(Debug)]
 pub struct GenerateResults {
@@ -151,6 +153,11 @@ pub enum Component {
         /// Name of the thing to generate
         name: String,
     },
+    /// A background job: `src/jobs/<name>_job.rs`, registered in `Hooks::jobs`.
+    Job {
+        /// Name of the thing to generate
+        name: String,
+    },
     Mailer {
         /// Name of the thing to generate
         name: String,
@@ -240,15 +247,8 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             let vars = json!({"pkg_name": appinfo.app_name});
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
-        Component::Worker { name } => {
-            let vars = json!({
-                "name": name,
-                "pkg_name": appinfo.app_name,
-                "needs_worker_process": needs_worker_process(&appinfo.working_dir),
-                "dir": workers_dir(&appinfo.working_dir),
-            });
-            render_template(rrgen, Path::new("worker"), &vars)?
-        }
+        Component::Worker { name } => worker::generate(rrgen, &name, appinfo)?,
+        Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
         Component::Mailer { name } => {
             let vars = json!({ "name": name });
             render_template(rrgen, Path::new("mailer"), &vars)?
@@ -380,15 +380,6 @@ fn is_listed(list: &str, module: &str) -> bool {
         code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
             .any(|word| word == module)
     })
-}
-
-/// The app's module for workers: `jobs` once `app update --fix` renamed it.
-fn workers_dir(dir: &Path) -> &'static str {
-    if dir.join("src/jobs").is_dir() && !dir.join("src/workers").exists() {
-        "jobs"
-    } else {
-        "workers"
-    }
 }
 
 /// Whether the app's queue runs workers in a separate process

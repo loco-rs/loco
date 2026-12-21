@@ -67,7 +67,7 @@ fn files(root: &Path, dir: &str) -> Result<Vec<PathBuf>> {
 /// `use <app>::{..}`. A `workers` of something else (a `workers` controller or
 /// model, `config.workers`) stays. `root` is a crate root or `tests/mod.rs`,
 /// which also declare the module.
-pub(crate) fn rename_workers(source: &str, app: &str, root: bool) -> String {
+fn rename_workers(source: &str, app: &str, root: bool) -> String {
     let app = regex::escape(app);
     let mut roots = format!("crate|{app}");
     if root {
