@@ -376,6 +376,16 @@ pub async fn create_context<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<AppContext> {
+    Box::pin(create_context_on::<H>(environment, config, false)).await
+}
+
+/// [`create_context`], with `ctx.db` pinned to one transaction that is never
+/// committed when `pinned` is set (a test's database: [`loco_orm::Db::pinned`]).
+pub(crate) async fn create_context_on<H: Hooks>(
+    environment: &Environment,
+    config: Config,
+    pinned: bool,
+) -> Result<AppContext> {
     if config.logger.pretty_backtrace {
         // SAFETY: `create_context` runs during boot, before the server or any
         // background-worker threads are spawned, so no other thread is reading
@@ -398,6 +408,12 @@ pub async fn create_context<H: Hooks>(
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
+    // Everything built from here on (the cache, the hooks, the router) holds
+    // the pinned handle, so all of it runs inside the test's transaction.
+    #[cfg(loco_db)]
+    let db = if pinned { db.pinned().await? } else { db };
+    #[cfg(not(loco_db))]
+    let _ = pinned;
 
     #[cfg(feature = "mailer")]
     let mailer = match config.mailer.as_ref() {
@@ -477,6 +493,9 @@ pub async fn create_app<H: Hooks>(
     // Each step is boxed: inline, their futures add up to more than clippy's
     // `large_futures` limit, and every app awaits this one in `app.rs`.
     let app_context = Box::pin(create_context::<H>(environment, config)).await?;
+    // A bad `Hooks::middleware` anchor fails here, before the database is
+    // migrated, not at the first request.
+    crate::controller::middleware::layers_of::<H>(&app_context)?;
     #[cfg(loco_db)]
     Box::pin(db::converge::<H>(
         &app_context,
@@ -692,16 +711,22 @@ pub struct MiddlewareInfo {
     pub detail: String,
 }
 
-#[must_use]
-pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Vec<MiddlewareInfo> {
-    H::middlewares(ctx)
+/// The layers the app serves, outermost first, as `cargo loco middleware`
+/// lists them.
+///
+/// # Errors
+/// When `Hooks::middleware` names a layer that is not in the stack.
+pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Result<Vec<MiddlewareInfo>> {
+    // `Hooks::middlewares` is innermost first; the listing is outermost first.
+    Ok(crate::controller::middleware::layers_of::<H>(ctx)?
         .iter()
+        .rev()
         .map(|m| MiddlewareInfo {
             id: m.name().to_string(),
             enabled: m.is_enabled(),
             detail: m.config().unwrap_or_default().to_string(),
         })
-        .collect::<Vec<_>>()
+        .collect::<Vec<_>>())
 }
 
 #[cfg(feature = "mailer")]

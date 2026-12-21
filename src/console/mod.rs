@@ -19,7 +19,10 @@ pub use session::Mode;
 
 use crate::{
     app::{AppContext, Hooks},
-    cli::output::{emit, emit_error, CliError, ExitCode, OutputFormat},
+    cli::{
+        output::{CliError, OutputFormat},
+        Reply,
+    },
     environment::Environment,
     Error, Result,
 };
@@ -61,7 +64,7 @@ pub async fn eval<H: Hooks>(
     source: String,
     mode: Mode,
     format: OutputFormat,
-) -> Result<ExitCode> {
+) -> std::result::Result<Reply, CliError> {
     let prepared = Prepared::new(ctx, mode).await?;
     // Script values stay on their thread; what is printed leaves it.
     let result = on_console_thread(move || {
@@ -81,12 +84,10 @@ pub async fn eval<H: Hooks>(
         }
     })
     .await?;
-    Ok(match result {
-        Ok(evaluated) => {
-            let text = evaluated.value.as_str().unwrap_or_default().to_string();
-            emit(format, &evaluated, &text)
-        }
-        Err(e) => emit_error(format, &e),
+    let evaluated = result?;
+    Ok(Reply {
+        text: evaluated.value.as_str().unwrap_or_default().to_string(),
+        json: serde_json::to_value(evaluated).map_err(Error::from)?,
     })
 }
 

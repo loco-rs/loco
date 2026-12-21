@@ -214,7 +214,7 @@ pub fn describe<H: Hooks>(ctx: &AppContext) -> AppDescription {
     let mut jobs = crate::jobs::Jobs::new();
     H::jobs(&mut jobs);
     let mut tasks = crate::task::Tasks::default();
-    H::register_tasks(&mut tasks);
+    H::tasks(&mut tasks);
     let mut tasks: Vec<_> = tasks
         .list()
         .into_iter()

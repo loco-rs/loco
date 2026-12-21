@@ -77,6 +77,16 @@ impl Environment {
         )
     }
 
+    /// The config folder: `LOCO_CONFIG_FOLDER`, else `config`. Reads `.env*`
+    /// first, as [`Environment::load`] does, so both find the same folder.
+    pub(crate) fn config_folder(&self) -> std::path::PathBuf {
+        env_vars::load_dotenv(&self.to_string());
+        env_vars::var(env_vars::CONFIG_FOLDER).map_or_else(
+            || std::path::PathBuf::from("config"),
+            std::path::PathBuf::from,
+        )
+    }
+
     /// Load environment variables from the given config path
     ///
     /// # Errors

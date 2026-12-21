@@ -45,6 +45,7 @@ pub mod config;
 #[cfg(all(feature = "console", loco_db))]
 mod console;
 pub mod controller;
+pub mod credentials;
 pub mod describe;
 mod env_vars;
 pub mod environment;
