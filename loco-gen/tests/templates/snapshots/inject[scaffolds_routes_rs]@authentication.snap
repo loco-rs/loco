@@ -30,9 +30,7 @@ pub fn draw(routes: &mut RouteSet) {
             routes
                 .post("/passwords", controllers::passwords::create)
                 .rate_limit(10, period);
-            routes.resources(
-                resources!(controllers::passwords, only: [update]).param("token"),
-            );
+            routes.resources(resources!(controllers::passwords, only: [update]).param("token"));
         });
     });
     routes.get("/api", controllers::home::current);
