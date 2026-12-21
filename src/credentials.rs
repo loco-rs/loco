@@ -1,0 +1,640 @@
+//! Encrypted credentials: Rails' `config/credentials/<env>.yml.enc`.
+//!
+//! One encrypted YAML file per environment holds the secrets; it is safe to
+//! commit. The key is not: it comes from `LOCO_MASTER_KEY` or from
+//! `config/credentials/<env>.key` (git-ignored by `loco new`).
+//!
+//! ```yaml
+//! # cargo loco credentials edit --environment production
+//! smtp:
+//!   password: hunter2
+//! ```
+//!
+//! Read one by its dotted name, from `config/<env>.yaml`:
+//!
+//! ```yaml
+//! password: <%= credential(name="smtp.password") %>
+//! ```
+//!
+//! or from code, where the whole app can reach it:
+//!
+//! ```rust,ignore
+//! let password = ctx.credential("smtp.password");   // Option<String>
+//! ```
+//!
+//! # Format
+//!
+//! `loco-cred-v1:<hex nonce>:<hex ciphertext+tag>`: AES-256-GCM, a fresh
+//! random 96-bit nonce per write, the environment name as associated data so
+//! one environment's file cannot be passed off as another's.
+
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+};
+
+use aes_gcm::{
+    aead::{Aead, KeyInit, Payload},
+    Aes256Gcm, Nonce,
+};
+use rand::RngCore;
+
+use crate::{env_vars, Error, Result};
+
+/// The environment variable that holds the key (64 hex characters).
+pub const MASTER_KEY_VAR: &str = "LOCO_MASTER_KEY";
+const PREFIX: &str = "loco-cred-v1";
+const KEY_LEN: usize = 32;
+const NONCE_LEN: usize = 12;
+
+/// The decrypted credentials of one environment.
+///
+/// `Debug` prints no values. Read one with [`Credentials::get`].
+#[derive(Clone, Default)]
+pub struct Credentials {
+    tree: serde_yaml::Value,
+}
+
+impl fmt::Debug for Credentials {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Credentials([secret])")
+    }
+}
+
+impl Credentials {
+    /// Parses decrypted credentials YAML.
+    ///
+    /// # Errors
+    /// When `yaml` is not YAML, or not a mapping.
+    pub fn from_yaml(yaml: &str) -> Result<Self> {
+        let tree: serde_yaml::Value = serde_yaml::from_str(yaml)
+            .map_err(|e| Error::string(&format!("credentials are not valid YAML: {e}")))?;
+        match tree {
+            serde_yaml::Value::Mapping(_) => Ok(Self { tree }),
+            serde_yaml::Value::Null => Ok(Self::default()),
+            _ => Err(Error::string("credentials must be a YAML mapping")),
+        }
+    }
+
+    /// The credential at a dotted name (`smtp.password`), a scalar rendered
+    /// as text. `None` when it is absent or is not a scalar.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<String> {
+        let mut node = &self.tree;
+        for part in name.split('.') {
+            node = node.as_mapping()?.get(part)?;
+        }
+        match node {
+            serde_yaml::Value::String(s) => Some(s.clone()),
+            serde_yaml::Value::Number(n) => Some(n.to_string()),
+            serde_yaml::Value::Bool(b) => Some(b.to_string()),
+            _ => None,
+        }
+    }
+
+    /// Every scalar value held, for masking them in output.
+    pub(crate) fn secret_values(&self) -> Vec<String> {
+        fn walk(v: &serde_yaml::Value, out: &mut Vec<String>) {
+            match v {
+                serde_yaml::Value::String(s) if !s.trim().is_empty() => {
+                    out.push(s.clone());
+                    // A `|` block keeps its trailing newline; the config
+                    // holds the trimmed text.
+                    out.push(s.trim().to_string());
+                }
+                serde_yaml::Value::Number(n) => out.push(n.to_string()),
+                serde_yaml::Value::Mapping(m) => m.values().for_each(|v| walk(v, out)),
+                serde_yaml::Value::Sequence(s) => s.iter().for_each(|v| walk(v, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.tree, &mut out);
+        // Longest first, so a credential that contains another is masked
+        // whole rather than leaving its tail behind.
+        out.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+        out.dedup();
+        out
+    }
+
+    /// Whether no credential is held.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.tree
+            .as_mapping()
+            .is_none_or(serde_yaml::Mapping::is_empty)
+    }
+}
+
+/// What a secret is replaced with in printed configuration.
+pub const MASKED: &str = "[secret]";
+
+/// Replaces the secrets in `value` (a serialized [`crate::config::Config`])
+/// with `"[secret]"`:
+///
+/// - any string equal to a value in `credentials`, wherever it appears (so
+///   `password: <%= credential(name="smtp.password") %>` is masked whatever
+///   the key is called);
+/// - a credential inside a longer string (8+ characters), e.g. a URI built
+///   from it;
+/// - any value, at any depth, under a key named like a secret (`secret`,
+///   `password`, `token`, `api_key`, `access_key`, `private_key`,
+///   `authorization`, `webhook_url`, `dsn`, ...) or under `headers`;
+/// - the password in a URI's userinfo (`postgres://user:pw@host/db` becomes
+///   `postgres://user:[secret]@host/db`) and secret-named query parameters.
+pub fn mask(value: &mut serde_json::Value, credentials: &Credentials) {
+    let known = credentials.secret_values();
+    walk(value, false, None, &known);
+}
+
+fn secret_key(key: &str) -> bool {
+    let key = key.to_ascii_lowercase().replace('-', "_");
+    // `cors.allow_credentials` is a flag, not a credential.
+    if key.contains("allow_credentials") {
+        return false;
+    }
+    [
+        "secret",
+        "password",
+        "passwd",
+        "passphrase",
+        "token",
+        "api_key",
+        "apikey",
+        "access_key",
+        "private_key",
+        "signing_key",
+        "encryption_key",
+        "master_key",
+        "credential",
+        "authorization",
+        "webhook_url",
+        "dsn",
+    ]
+    .iter()
+    .any(|needle| key.contains(needle))
+}
+
+/// Values this short are only masked when they are the whole string, so a
+/// credential like `1` does not blank every `1` inside other values.
+const SUBSTRING_MIN: usize = 8;
+
+fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, known: &[String]) {
+    use serde_json::Value;
+    let secret = secret_parent || key.is_some_and(|k| secret_key(k) || k == "headers");
+    match value {
+        Value::Object(map) => {
+            for (k, v) in map.iter_mut() {
+                walk(v, secret, Some(k), known);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|v| walk(v, secret, key, known)),
+        Value::String(s) => {
+            if s.is_empty() {
+                return;
+            }
+            if secret || known.contains(s) {
+                *s = MASKED.to_string();
+                return;
+            }
+            let mut out = mask_uri(s).unwrap_or_else(|| s.clone());
+            for k in known.iter().filter(|k| k.len() >= SUBSTRING_MIN) {
+                out = out.replace(k.as_str(), MASKED);
+            }
+            *s = out;
+        }
+        Value::Number(_) | Value::Bool(_) => {
+            let known_number = matches!(value, Value::Number(n) if known.contains(&n.to_string()));
+            if secret || known_number {
+                *value = Value::String(MASKED.to_string());
+            }
+        }
+        Value::Null => {}
+    }
+}
+
+/// `scheme://user:pw@host/..` → `scheme://user:[secret]@host/..`,
+/// `https://TOKEN@host` → `https://[secret]@host`, and secret-named query
+/// parameters (`?password=..`).
+fn mask_uri(s: &str) -> Option<String> {
+    use std::fmt::Write as _;
+    let (scheme, rest) = s.split_once("://")?;
+    // The authority ends at the first `/`; a password may hold `?` and `#`,
+    // so the userinfo is found before the query is split off.
+    let authority_end = rest.find('/').unwrap_or(rest.len());
+    let (authority, tail) = rest.split_at(authority_end);
+    let mut changed = false;
+    let mut out = String::new();
+    let host = if let Some((userinfo, host)) = authority.rsplit_once('@') {
+        match userinfo.split_once(':') {
+            Some((user, _)) => {
+                let _ = write!(out, "{user}:{MASKED}@");
+            }
+            None => {
+                let _ = write!(out, "{MASKED}@");
+            }
+        }
+        changed = true;
+        host
+    } else {
+        authority
+    };
+    out.push_str(host);
+    out.push_str(tail);
+    if let Some((base, query)) = out.clone().split_once('?') {
+        let query = query
+            .split('&')
+            .map(|pair| match pair.split_once('=') {
+                Some((k, _)) if secret_key(k) => {
+                    changed = true;
+                    format!("{k}={MASKED}")
+                }
+                _ => pair.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join("&");
+        out = format!("{base}?{query}");
+    }
+    changed.then(|| format!("{scheme}://{out}"))
+}
+
+/// Where an environment's credentials live under a config folder.
+#[derive(Debug, Clone)]
+pub struct CredentialFiles {
+    env: String,
+    /// `config/credentials/<env>.yml.enc`
+    pub encrypted: PathBuf,
+    /// `config/credentials/<env>.key`
+    pub key: PathBuf,
+}
+
+impl CredentialFiles {
+    /// The paths for `env` under `config_folder`.
+    #[must_use]
+    pub fn new(config_folder: &Path, env: &str) -> Self {
+        let dir = config_folder.join("credentials");
+        Self {
+            env: env.to_string(),
+            encrypted: dir.join(format!("{env}.yml.enc")),
+            key: dir.join(format!("{env}.key")),
+        }
+    }
+
+    /// Reads the key: `LOCO_MASTER_KEY`, else the key file. `None` when
+    /// neither exists.
+    ///
+    /// # Errors
+    /// When a key is found but is not 64 hex characters.
+    pub fn read_key(&self) -> Result<Option<[u8; KEY_LEN]>> {
+        let raw = match env_vars::var(MASTER_KEY_VAR) {
+            Some(v) if !v.trim().is_empty() => v,
+            _ => match std::fs::read_to_string(&self.key) {
+                Ok(v) => v,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(e) => return Err(e.into()),
+            },
+        };
+        parse_key(raw.trim()).map(Some)
+    }
+
+    /// Decrypts the file. `Ok(None)` when there is no file.
+    ///
+    /// # Errors
+    /// When the file is malformed, there is no key, or the key is wrong.
+    pub fn decrypt(&self) -> Result<Option<String>> {
+        let text = match std::fs::read_to_string(&self.encrypted) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        let key = self.read_key()?.ok_or_else(|| {
+            Error::string(&format!(
+                "{} exists but there is no key: set {MASTER_KEY_VAR} or create {}",
+                self.encrypted.display(),
+                self.key.display()
+            ))
+        })?;
+        let source = if env_vars::var(MASTER_KEY_VAR).is_some_and(|v| !v.trim().is_empty()) {
+            MASTER_KEY_VAR.to_string()
+        } else {
+            self.key.display().to_string()
+        };
+        decrypt(&key, &self.env, text.trim())
+            .map(Some)
+            .map_err(|e| Error::string(&format!("{e} (key from {source})")))
+    }
+
+    /// Loads the decrypted credentials; empty when there is no file.
+    ///
+    /// # Errors
+    /// As [`CredentialFiles::decrypt`], plus invalid YAML.
+    pub fn load(&self) -> Result<Credentials> {
+        self.decrypt()?.map_or_else(
+            || Ok(Credentials::default()),
+            |yaml| Credentials::from_yaml(&yaml),
+        )
+    }
+
+    /// Encrypts `yaml` and writes the file, creating the folder.
+    ///
+    /// # Errors
+    /// When there is no key, or the write fails.
+    pub fn write(&self, yaml: &str) -> Result<()> {
+        let key = self.read_key()?.ok_or_else(|| {
+            Error::string(&format!(
+                "no key: set {MASTER_KEY_VAR} or create {}",
+                self.key.display()
+            ))
+        })?;
+        let text = encrypt(&key, &self.env, yaml)?;
+        // Write beside it, then rename: a crash leaves the old file intact.
+        let tmp = self.encrypted.with_extension("enc.tmp");
+        let _ = std::fs::remove_file(&tmp);
+        write_private(&tmp, &format!("{text}\n"), true)?;
+        std::fs::rename(&tmp, &self.encrypted)?;
+        Ok(())
+    }
+
+    /// Creates the key file with a fresh random key, if neither a key file
+    /// nor `LOCO_MASTER_KEY` exists. Returns whether it created one.
+    ///
+    /// # Errors
+    /// When the file cannot be written.
+    pub fn ensure_key(&self) -> Result<bool> {
+        if self.read_key()?.is_some() {
+            return Ok(false);
+        }
+        if self.encrypted.exists() {
+            return Err(Error::string(&format!(
+                "{} exists but its key is missing: restore {} or set {MASTER_KEY_VAR}; a new key \
+                 could not open it",
+                self.encrypted.display(),
+                self.key.display()
+            )));
+        }
+        let mut key = [0u8; KEY_LEN];
+        rand::rng().fill_bytes(&mut key);
+        write_private(&self.key, &format!("{}\n", to_hex(&key)), true)?;
+        Ok(true)
+    }
+}
+
+/// Writes `content` to `path` readable by the owner only, creating parent
+/// folders. `exclusive` refuses to replace an existing file.
+pub(crate) fn write_private(path: &Path, content: &str, exclusive: bool) -> Result<()> {
+    use std::io::Write;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true);
+    if exclusive {
+        opts.create_new(true);
+    } else {
+        opts.create(true).truncate(true);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file = opts.open(path)?;
+    file.write_all(content.as_bytes())?;
+    file.sync_all()?;
+    Ok(())
+}
+
+fn parse_key(hex: &str) -> Result<[u8; KEY_LEN]> {
+    let bytes = from_hex(hex)
+        .filter(|b| b.len() == KEY_LEN)
+        .ok_or_else(|| {
+            Error::string(&format!(
+                "the credentials key must be {} hex characters",
+                KEY_LEN * 2
+            ))
+        })?;
+    let mut key = [0u8; KEY_LEN];
+    key.copy_from_slice(&bytes);
+    Ok(key)
+}
+
+/// Encrypts `plain` for `env`.
+///
+/// # Errors
+/// Never in practice; AES-GCM encryption of a short buffer cannot fail.
+pub fn encrypt(key: &[u8; KEY_LEN], env: &str, plain: &str) -> Result<String> {
+    let cipher = Aes256Gcm::new(key.into());
+    let mut nonce = [0u8; NONCE_LEN];
+    rand::rng().fill_bytes(&mut nonce);
+    let sealed = cipher
+        .encrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: plain.as_bytes(),
+                aad: env.as_bytes(),
+            },
+        )
+        .map_err(|_| Error::string("could not encrypt the credentials"))?;
+    Ok(format!("{PREFIX}:{}:{}", to_hex(&nonce), to_hex(&sealed)))
+}
+
+/// Decrypts what [`encrypt`] wrote for `env`.
+///
+/// # Errors
+/// When the text is malformed, or the key or environment is wrong.
+pub fn decrypt(key: &[u8; KEY_LEN], env: &str, text: &str) -> Result<String> {
+    let bad = || Error::string("the credentials file is not a loco credentials file");
+    let mut parts = text.splitn(3, ':');
+    if parts.next() != Some(PREFIX) {
+        return Err(bad());
+    }
+    let nonce = parts
+        .next()
+        .and_then(from_hex)
+        .filter(|n| n.len() == NONCE_LEN);
+    let sealed = parts.next().and_then(from_hex);
+    let (Some(nonce), Some(sealed)) = (nonce, sealed) else {
+        return Err(bad());
+    };
+    let plain = Aes256Gcm::new(key.into())
+        .decrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: &sealed,
+                aad: env.as_bytes(),
+            },
+        )
+        .map_err(|_| {
+            Error::string(&format!(
+                "could not decrypt the {env} credentials: wrong key, wrong environment, or a \
+                 damaged file"
+            ))
+        })?;
+    String::from_utf8(plain).map_err(|_| bad())
+}
+
+fn to_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    bytes.iter().fold(String::new(), |mut s, b| {
+        let _ = write!(s, "{b:02x}");
+        s
+    })
+}
+
+fn from_hex(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) || !s.is_ascii() {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEY: [u8; 32] = [7; 32];
+
+    #[test]
+    fn round_trips_and_binds_the_environment() {
+        let sealed = encrypt(&KEY, "production", "a: 1").unwrap();
+        assert!(sealed.starts_with("loco-cred-v1:"));
+        assert!(!sealed.contains("a: 1"));
+        assert_eq!(decrypt(&KEY, "production", &sealed).unwrap(), "a: 1");
+        assert!(decrypt(&KEY, "staging", &sealed).is_err());
+        assert!(decrypt(&[8; 32], "production", &sealed).is_err());
+        assert_ne!(
+            sealed,
+            encrypt(&KEY, "production", "a: 1").unwrap(),
+            "fresh nonce"
+        );
+    }
+
+    #[test]
+    fn a_damaged_file_is_an_error_not_a_panic() {
+        for text in [
+            "",
+            "nope",
+            "loco-cred-v1:zz:zz",
+            "loco-cred-v1:00:00",
+            "loco-cred-v1:é:é",
+        ] {
+            assert!(decrypt(&KEY, "production", text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn reads_dotted_names() {
+        let c = Credentials::from_yaml("smtp:\n  password: hunter2\n  port: 587\nflag: true\n")
+            .unwrap();
+        assert_eq!(c.get("smtp.password").as_deref(), Some("hunter2"));
+        assert_eq!(c.get("smtp.port").as_deref(), Some("587"));
+        assert_eq!(c.get("flag").as_deref(), Some("true"));
+        assert_eq!(c.get("smtp"), None);
+        assert_eq!(c.get("smtp.nope"), None);
+        assert_eq!(format!("{c:?}"), "Credentials([secret])");
+        assert!(Credentials::from_yaml("- a").is_err());
+        assert!(Credentials::from_yaml("").unwrap().is_empty());
+    }
+
+    #[test]
+    fn masks_by_value_by_key_and_in_uris() {
+        let creds = Credentials::from_yaml("smtp:\n  password: hunter2\n").unwrap();
+        let mut v = serde_json::json!({
+            "mailer": {"smtp": {"auth": {"user": "bob", "password": "hunter2"}}, "from": "x"},
+            "renamed": "hunter2",
+            "auth": {"jwt": {"secret": "abc"}},
+            "database": {"uri": "postgres://app:pw@db:5432/app?x=1", "plain": "sqlite://a.db"},
+            "port": 5150, "empty_token": "",
+        });
+        mask(&mut v, &creds);
+        assert_eq!(v["mailer"]["smtp"]["auth"]["password"], MASKED);
+        assert_eq!(v["mailer"]["smtp"]["auth"]["user"], "bob");
+        assert_eq!(v["renamed"], MASKED);
+        assert_eq!(v["auth"]["jwt"]["secret"], MASKED);
+        assert_eq!(
+            v["database"]["uri"],
+            "postgres://app:[secret]@db:5432/app?x=1"
+        );
+        assert_eq!(v["database"]["plain"], "sqlite://a.db");
+        assert_eq!(v["port"], 5150);
+        assert_eq!(v["empty_token"], "");
+    }
+
+    #[test]
+    fn masks_more_shapes() {
+        let creds = Credentials::from_yaml("db_pw: s3cr3t-long-value\n").unwrap();
+        let mut v = serde_json::json!({
+            "tokens": {"github": "x", "n": 5},
+            "storage": {"access_key": "AKIA"},
+            "notifications": {"headers": {"X-Any": "v"}, "webhook_url": "https://h/x"},
+            "uri": "https://TOKEN@host/p",
+            "u2": "https://h/p?password=abc&a=b",
+            "built": "postgres://app:s3cr3t-long-value@db/x",
+            "short": "port 5150",
+            "weird": "postgres://app:pa?ssword@db/x",
+            "cors": {"allow_credentials": true},
+            "n": 4242, "dash": {"api-key": "k"},
+        });
+        mask(&mut v, &creds);
+        assert_eq!(v["tokens"]["github"], MASKED);
+        assert_eq!(v["tokens"]["n"], MASKED);
+        assert_eq!(v["storage"]["access_key"], MASKED);
+        assert_eq!(v["notifications"]["headers"]["X-Any"], MASKED);
+        assert_eq!(v["notifications"]["webhook_url"], MASKED);
+        assert_eq!(v["uri"], "https://[secret]@host/p");
+        assert_eq!(v["u2"], "https://h/p?password=[secret]&a=b");
+        assert_eq!(v["built"], "postgres://app:[secret]@db/x");
+        assert_eq!(v["short"], "port 5150");
+        assert_eq!(v["weird"], "postgres://app:[secret]@db/x");
+        assert_eq!(v["cors"]["allow_credentials"], true);
+        assert_eq!(v["dash"]["api-key"], MASKED);
+    }
+
+    #[test]
+    fn overlapping_numeric_and_block_credentials_are_masked_whole() {
+        let creds = Credentials::from_yaml(
+            "a: hunter2abc\nb: hunter2abc-LONGTAIL\npin: 4242\nblock: |\n  line-one-secret\n",
+        )
+        .unwrap();
+        let mut v = serde_json::json!({
+            "x": "has hunter2abc-LONGTAIL inside", "port": 4242, "y": "line-one-secret"
+        });
+        mask(&mut v, &creds);
+        assert_eq!(v["x"], "has [secret] inside");
+        assert_eq!(v["port"], MASKED);
+        assert_eq!(v["y"], MASKED);
+    }
+
+    #[test]
+    fn a_missing_key_does_not_get_a_replacement_when_a_file_exists() {
+        let dir = std::env::temp_dir().join(format!("loco-cred-nokey-{}", std::process::id()));
+        let files = CredentialFiles::new(&dir, "credtest_env_92");
+        files.ensure_key().unwrap();
+        files.write("a: b\n").unwrap();
+        std::fs::remove_file(&files.key).unwrap();
+        assert!(files.ensure_key().is_err());
+        assert!(files.load().is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn files_round_trip_with_a_key_file() {
+        let dir = std::env::temp_dir().join(format!("loco-cred-{}", std::process::id()));
+        let files = CredentialFiles::new(&dir, "credtest_env_91");
+        assert!(files.load().unwrap().is_empty());
+        assert!(files.ensure_key().unwrap());
+        assert!(!files.ensure_key().unwrap());
+        files.write("token: abc\n").unwrap();
+        assert_eq!(files.load().unwrap().get("token").as_deref(), Some("abc"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&files.key).unwrap().permissions().mode();
+            assert_eq!(mode & 0o077, 0, "key file must be owner-only");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

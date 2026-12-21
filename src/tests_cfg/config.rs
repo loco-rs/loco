@@ -39,6 +39,7 @@ pub fn test_config() -> Config {
         initializers: None,
         settings: None,
         errors: config::Errors::default(),
+        credentials: crate::credentials::Credentials::default(),
         scheduler: Some(scheduler::Config {
             jobs: HashMap::from([(
                 "job 1".to_string(),
