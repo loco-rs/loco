@@ -23,6 +23,7 @@ mod tree;
 
 pub use tree::format_templates_as_tree;
 use tree::show_list_endpoints;
+pub use tree::RoutesFormat;
 
 use clap::{ArgAction, ArgGroup, CommandFactory, Parser, Subcommand, ValueHint};
 use colored::Colorize;
@@ -110,7 +111,20 @@ enum Commands {
         command: DbCommands,
     },
     /// Describe all application endpoints
-    Routes {},
+    Routes {
+        /// Only the routes of this controller (`-c posts`)
+        #[arg(short = 'c', long = "controller")]
+        controller: Option<String>,
+        /// Only the routes with this in their prefix, verb, path or action
+        #[arg(short = 'g', long = "grep")]
+        grep: Option<String>,
+        /// A block per route: where it is drawn, its middleware, constraints
+        #[arg(long)]
+        expanded: bool,
+        /// How to print them
+        #[arg(long, value_enum, default_value_t = RoutesFormat::Table)]
+        format: RoutesFormat,
+    },
     /// Describe all application middlewares
     Middleware {
         // print out the middleware configurations.
@@ -404,8 +418,13 @@ After running the migration, follow these steps to complete the process:
     },
     /// Generate a scheduler jobs configuration template
     Scheduler {},
-    /// Generate worker
+    /// Generate a `BackgroundWorker` (new code: `generate job`)
     Worker {
+        /// Name of the thing to generate
+        name: String,
+    },
+    /// Generate a background job, queued with `perform_later`
+    Job {
         /// Name of the thing to generate
         name: String,
     },
@@ -558,6 +577,7 @@ impl ComponentArg {
             Self::Task { name } => Ok(loco_gen::Component::Task { name }),
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
             Self::Worker { name } => Ok(loco_gen::Component::Worker { name }),
+            Self::Job { name } => Ok(loco_gen::Component::Job { name }),
             Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),
             Self::Data { name } => Ok(loco_gen::Component::Data { name }),
@@ -1090,21 +1110,20 @@ async fn dispatch_common<H: Hooks>(
     app_context: AppContext,
 ) -> Result<Reply, CliError> {
     match command {
-        Commands::Routes {} => {
-            show_list_endpoints::<H>(&app_context);
-            let mut routes: Vec<serde_json::Value> = boot::list_route_entries::<H>(&app_context)
-                .iter()
-                .map(|r| {
-                    serde_json::json!({
-                        "method": r.method.as_str(),
-                        "path": r.uri,
-                        "handler": r.handler,
-                    })
-                })
-                .collect();
-            routes.sort_by_key(|r| (r["path"].to_string(), r["method"].to_string()));
+        Commands::Routes {
+            controller,
+            grep,
+            expanded,
+            format,
+        } => {
+            let routes = show_list_endpoints::<H>(
+                &app_context,
+                &crate::controller::routing::RouteFilter { controller, grep },
+                expanded,
+                format,
+            );
             return Ok(Reply {
-                json: serde_json::json!({ "routes": routes }),
+                json: routes,
                 text: String::new(),
             });
         }

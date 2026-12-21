@@ -67,7 +67,7 @@ pub const SPECS: &[Spec] = &[
     mutating("db create", &[("created", "boolean")]),
     spec("db status", OUTPUT),
     mutating("db *", OUTPUT),
-    spec("routes", &[("routes", "array")]),
+    spec("routes", &[("routes", "array"), ("unlisted", "array")]),
     spec("middleware", &[("middleware", "array")]),
     // A task's own `println!` is stdout, not `say!`: under `--json` it comes
     // before the object. A task that must be scriptable prints nothing, or

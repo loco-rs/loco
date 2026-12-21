@@ -6,18 +6,18 @@ use loco_rs::{
     app::{
         AppContext, Hooks,
     },
-    bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
     environment::Environment,
+    jobs::Jobs,
     task::Tasks,
     Result,
 };
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks
-    , workers::downloader::DownloadWorker
+    , jobs::download_job::DownloadJob
 };
 use crate::settings::AppSettings;
 
@@ -54,9 +54,8 @@ impl Hooks for App {
             .add_route(controllers::home::routes())
     }
 
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(DownloadWorker::build(ctx)).await?;
-        Ok(())
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
     }
 
     #[allow(unused_variables)]

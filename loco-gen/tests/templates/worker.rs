@@ -24,6 +24,7 @@ fn can_generate() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/workers/mod.rs")
+        .add("src/lib.rs", "pub mod workers;\n")
         .add_empty("tests/workers/mod.rs")
         .add("src/app.rs", APP_WORKER)
         .create()
@@ -84,6 +85,7 @@ fn worker_message(development_yaml: Option<&str>) -> String {
     let mut tree = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/workers/mod.rs")
+        .add("src/lib.rs", "pub mod workers;\n")
         .add_empty("tests/workers/mod.rs")
         .add("src/app.rs", APP_WORKER);
     if let Some(yaml) = development_yaml {

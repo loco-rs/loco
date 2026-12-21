@@ -183,20 +183,20 @@ positional_path_params!(
     usize,
     &str,
     String,
-    &String,
     uuid::Uuid,
-    &uuid::Uuid,
 );
+
+/// A record fills its route's single `{param}` with its `to_param` (the key
+/// unless the model says otherwise): `path(posts::show, &post)`.
+impl<T: crate::orm::ToParam> PathParams for &T {
+    fn into_path_args(self) -> PathArgs {
+        PathArgs::positional(self.to_param())
+    }
+}
 
 impl<V: Display, const N: usize> PathParams for [(&str, V); N] {
     fn into_path_args(self) -> PathArgs {
         PathArgs::named(self)
-    }
-}
-
-impl<V: Display, const N: usize> PathParams for &[(&str, V); N] {
-    fn into_path_args(self) -> PathArgs {
-        PathArgs::named(self.iter().map(|(name, value)| (*name, value)))
     }
 }
 
@@ -209,12 +209,6 @@ impl<V: Display> PathParams for &[(&str, V)] {
 impl PathParams for BTreeMap<String, String> {
     fn into_path_args(self) -> PathArgs {
         PathArgs::named(self)
-    }
-}
-
-impl PathParams for &BTreeMap<String, String> {
-    fn into_path_args(self) -> PathArgs {
-        PathArgs::named(self.iter().map(|(name, value)| (name.as_str(), value)))
     }
 }
 
@@ -303,7 +297,7 @@ fn check_segments(uri: &str, name: &str, value: &str, wildcard: bool) -> Result<
 }
 
 /// Fills the `{params}` of `uri` with `args`.
-fn fill(uri: &str, args: PathArgs) -> Result<String> {
+pub(crate) fn fill(uri: &str, args: PathArgs) -> Result<String> {
     let pieces = parse(uri);
     let names: Vec<&str> = pieces
         .iter()
@@ -486,7 +480,10 @@ impl RouteTable {
             ))),
             [(id, full)] => {
                 let uri = self.only_uri(full, &self.uris_of(*id))?;
-                fill(uri, params.into_path_args())
+                fill(
+                    uri,
+                    PathArgs::named(params.iter().map(|(k, v)| (k.as_str(), v))),
+                )
             }
             several => Err(Error::Message(format!(
                 "`{name}` names {} handlers ({}); write more of the path",
@@ -1411,7 +1408,7 @@ mod tests {
         let table = table(&posts());
         let token = String::from("abc");
         let id = uuid::Uuid::nil();
-        assert_eq!(table.path(show, &token).unwrap(), "/api/posts/abc");
+        assert_eq!(table.path(show, token.as_str()).unwrap(), "/api/posts/abc");
         assert_eq!(table.path(show, id).unwrap(), format!("/api/posts/{id}"));
         assert_eq!(table.path(show, 7_usize).unwrap(), "/api/posts/7");
         assert_eq!(table.path(show, 7_i16).unwrap(), "/api/posts/7");

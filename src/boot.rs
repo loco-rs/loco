@@ -377,6 +377,16 @@ pub async fn create_context<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<AppContext> {
+    Box::pin(create_context_on::<H>(environment, config, false)).await
+}
+
+/// [`create_context`], with `ctx.db` pinned to one transaction that is never
+/// committed when `pinned` is set (a test's database: [`loco_orm::Db::pinned`]).
+pub(crate) async fn create_context_on<H: Hooks>(
+    environment: &Environment,
+    config: Config,
+    pinned: bool,
+) -> Result<AppContext> {
     if config.logger.pretty_backtrace {
         // SAFETY: `create_context` runs during boot, before the server or any
         // background-worker threads are spawned, so no other thread is reading
@@ -399,6 +409,12 @@ pub async fn create_context<H: Hooks>(
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
+    // Everything built from here on (the cache, the hooks, the router) holds
+    // the pinned handle, so all of it runs inside the test's transaction.
+    #[cfg(loco_db)]
+    let db = if pinned { db.pinned().await? } else { db };
+    #[cfg(not(loco_db))]
+    let _ = pinned;
 
     #[cfg(feature = "mailer")]
     let mailer = match config.mailer.as_ref() {

@@ -6,7 +6,7 @@ look interchangeable and are not. Loco copies Rails' answer exactly.
 | Loco | Rails ancestor | Triggered by | Use when |
 |---|---|---|---|
 | **`Task`** | `rake task` | a human at a CLI | one-off / operational work |
-| **`BackgroundWorker`** | Active Job | your code, mid-request | the request must return first |
+| **`Job`** | Active Job | your code, mid-request | the request must return first |
 | **Scheduler** | `whenever` / cron | the clock | recurring on a wall-clock schedule |
 
 **The scheduler does not contain work.** Its config holds a `run:` string that
