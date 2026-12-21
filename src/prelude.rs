@@ -71,7 +71,9 @@ pub use crate::{
         bad_request, format,
         middleware::{
             format::{Format, RespondTo},
+            powered_by::PoweredBy,
             remote_ip::RemoteIP,
+            request_id::RequestId,
             MiddlewareStack, MiddlewareStackExt,
         },
         not_found, unauthorized,
