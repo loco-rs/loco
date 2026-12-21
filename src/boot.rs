@@ -18,7 +18,7 @@ use crate::{
     banner::print_banner,
     bgworker, cache,
     config::{Config, WorkerMode},
-    controller::{route_table::journal, ListRoutes, RouteEntry},
+    controller::{routing::RouteRow, RouteSet, RouteTable},
     env_vars,
     environment::Environment,
     errors::Error,
@@ -439,6 +439,10 @@ pub(crate) async fn create_context_on<H: Hooks>(
     #[cfg(not(loco_db))]
     let cache = cache::create_cache_provider_with_clock(&config, &clock).await?;
     let storage = storage::create_storage_provider(&config)?;
+    // Every process has the route table, not just the server: a task, a seed,
+    // the scheduler or the playground sends the same mail with the same
+    // `ctx.url_for(..)` links.
+    let routes = route_table::<H>(&config);
     let ctx = AppContext {
         environment: environment.clone(),
         #[cfg(loco_db)]
@@ -451,7 +455,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
         mailer,
         shared_store: Arc::new(crate::app::SharedStore::default()),
         clock,
-        routes: crate::controller::RouteTable::default(),
+        routes,
     };
 
     // Refuse a session configuration that cannot work. The server-side store
@@ -470,11 +474,6 @@ pub(crate) async fn create_context_on<H: Hooks>(
     let ctx = scope_db.scope_with(|| H::after_context(ctx)).await?;
     #[cfg(not(loco_db))]
     let ctx = H::after_context(ctx).await?;
-    // Every process gets the route table, not just the server: a task, a
-    // seed, the scheduler or the playground sends the same mail with the same
-    // `ctx.url_for(..)` links. The server reuses this table when it builds
-    // the router (after its conflict check).
-    fill_route_table::<H>(&ctx);
     Ok(ctx)
 }
 
@@ -516,7 +515,14 @@ pub async fn create_app<H: Hooks>(
 /// # Errors
 ///
 /// When could not create the application
-pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Result<BootResult> {
+pub async fn run_app<H: Hooks>(
+    mode: &StartMode,
+    mut app_context: AppContext,
+) -> Result<BootResult> {
+    // A context made with the builder has no route table yet.
+    if app_context.routes.is_empty() {
+        app_context.routes = route_table::<H>(&app_context.config);
+    }
     app_context.db_scope(|| H::before_run(&app_context)).await?;
     let initializers = app_context
         .db_scope(|| H::initializers(&app_context))
@@ -574,7 +580,6 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
         }
         StartMode::WorkerOnly { tags } => {
             register_workers::<H>(&app_context).await?;
-            fill_route_table::<H>(&app_context);
             Ok(BootResult {
                 app_context,
                 router: None,
@@ -584,7 +589,6 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
         }
         StartMode::WorkerAndScheduler { tags } => {
             register_workers::<H>(&app_context).await?;
-            fill_route_table::<H>(&app_context);
             Ok(BootResult {
                 app_context,
                 router: None,
@@ -610,17 +614,14 @@ async fn setup_routes_scoped<H: Hooks>(
     initializers: &[Box<dyn Initializer>],
 ) -> Result<Router> {
     let app = H::before_routes(app_context).await?;
-    // On a fresh route journal, so the route table holds exactly what this
-    // call builds and mounts.
-    let declared = journal::fresh(|| H::routes(app_context));
-    let mounted = declared.to_router::<H>(app_context.clone(), app)?;
+    let mounted = mount_routes::<H>(drawn_routes::<H>(), app_context.clone(), app)?;
     let mut router = H::after_routes(mounted, app_context).await?;
 
     for initializer in initializers {
         router = initializer.after_routes(router, app_context).await?;
     }
 
-    // `to_router` scoped the routes it mounted; this covers what the
+    // `mount_routes` scoped the routes it mounted; this covers what the
     // `after_routes` hooks added (the clock, `errors:` and route table).
     Ok(crate::controller::scope_requests(router, app_context))
 }
@@ -651,28 +652,78 @@ async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     Ok(())
 }
 
+/// The routes boot serves: what [`Hooks::routes`] draws, and the framework's
+/// own monitoring routes.
 #[must_use]
-pub fn list_endpoints<H: Hooks>(ctx: &AppContext) -> Vec<ListRoutes> {
-    H::routes(ctx).collect()
+pub fn drawn_routes<H: Hooks>() -> RouteSet {
+    let mut routes = RouteSet::new();
+    H::routes(&mut routes);
+    routes.with_framework_routes()
 }
 
-/// Every route of the app with the handler that answers it, as the
-/// [`RouteTable`](crate::controller::RouteTable) holds them at boot. This is
-/// what `cargo loco routes` prints.
-#[must_use]
-pub fn list_route_entries<H: Hooks>(ctx: &AppContext) -> Vec<RouteEntry> {
-    journal::fresh(|| H::routes(ctx)).route_entries()
+/// The table of [`drawn_routes`], building URLs on the configured host.
+fn route_table<H: Hooks>(config: &Config) -> RouteTable {
+    RouteTable::from_routes(&drawn_routes::<H>()).with_host(config.server.full_url())
 }
 
-/// Fills `ctx.routes` from `Hooks::routes`, so code that serves no HTTP (a
-/// worker, a task, a seed, the scheduler) can still build links with
-/// `ctx.url_for` (a mail sent from a job). [`create_context`] calls it; the
-/// worker modes of [`run_app`] call it again for a context built some other
-/// way. A table that is already filled is left as it is.
-fn fill_route_table<H: Hooks>(ctx: &AppContext) {
-    if !ctx.routes.is_ready() {
-        let _ = ctx.routes.fill(list_route_entries::<H>(ctx));
+/// Serves `routes` alone the way boot serves an app's: mounted on `app`,
+/// behind the middleware of `H`, with `ctx` as the state. `ctx.routes` is the
+/// table of `routes`, so `path()` finds them. For a test that needs a router
+/// without booting an app.
+///
+/// # Errors
+///
+/// When a route check fails (every failure is in the one error), or a
+/// middleware cannot be built.
+pub fn build_router<H: Hooks>(
+    routes: RouteSet,
+    mut ctx: AppContext,
+    app: Router<AppContext>,
+) -> Result<Router> {
+    ctx.routes = RouteTable::from_routes(&routes).with_host(ctx.config.server.full_url());
+    mount_routes::<H>(routes, ctx, app)
+}
+
+/// Mounts `routes` on `app` behind the middleware stack.
+fn mount_routes<H: Hooks>(
+    routes: RouteSet,
+    ctx: AppContext,
+    app: Router<AppContext>,
+) -> Result<Router> {
+    let rows: Vec<RouteRow> = routes.entries().iter().map(RouteRow::of).collect();
+    // Fails on any route conflict, all of them in one error, before the
+    // router panics on the first.
+    let mut app = app.merge(routes.into_router(&ctx)?);
+    for row in rows {
+        tracing::info!("[{}] {}", row.verb, row.uri);
     }
+
+    #[cfg(feature = "mailer")]
+    {
+        app = crate::mailer::preview::mount(app, &ctx);
+    }
+
+    // IMPORTANT: `Router::layer` wraps what is already there, so the last
+    // layer added is the first a request meets ("LIFO"). The routes are the
+    // core of the onion and come first here; the request id is among the last
+    // because a request gets its id before anything else happens to it.
+    let middlewares: Vec<_> = H::middlewares(&ctx)
+        .into_iter()
+        .filter(|m| m.is_enabled())
+        .collect();
+    crate::controller::middleware::take_stack_error(&ctx)?;
+    for mid in middlewares {
+        app = mid.apply(app)?;
+        tracing::info!(name = mid.name(), "+middleware");
+    }
+    // Always on, and around the whole configured stack: every handler,
+    // extractor and middleware (the session store writes after the handler
+    // returns) reads `clock::now()` off the app's clock, and the same goes for
+    // the `errors:` config, the route table and the database. Not a
+    // configurable `MiddlewareLayer`, because correctness must not depend on
+    // config. Boot applies it once more after `after_routes`, for routes and
+    // layers added there.
+    Ok(crate::controller::scope_requests(app, &ctx).with_state(ctx))
 }
 
 /// Waits for a shutdown signal, either via Ctrl+C or termination signal.
@@ -749,7 +800,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
-    use crate::{bgworker::Queue, controller::AppRoutes, tests_cfg::app::get_app_context};
+    use crate::{bgworker::Queue, tests_cfg::app::get_app_context};
 
     /// A `Hooks` impl whose only interesting behavior is `on_shutdown`: it
     /// flips a flag stashed in the `AppContext`'s `shared_store` so tests can
@@ -794,7 +845,7 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        fn routes(_ctx: &AppContext) -> AppRoutes {
+        fn routes(_routes: &mut RouteSet) {
             unreachable!("not exercised by this test")
         }
 
@@ -849,12 +900,8 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        fn routes(_ctx: &AppContext) -> AppRoutes {
-            AppRoutes::empty().add_route(
-                crate::controller::Routes::new()
-                    .prefix("auth")
-                    .get("/verify/{token}", verify),
-            )
+        fn routes(routes: &mut RouteSet) {
+            routes.get("/auth/verify/{token}", verify);
         }
     }
 
@@ -868,20 +915,107 @@ mod tests {
         let ctx = create_context::<RoutedHooks>(&Environment::Test, config)
             .await
             .expect("create_context");
-        assert!(ctx.routes.is_ready());
         assert_eq!(ctx.path(verify, "abc").unwrap(), "/auth/verify/abc");
         assert_eq!(
             ctx.url_for(verify, "abc").unwrap(),
             format!("{}/auth/verify/abc", ctx.config.server.full_url())
         );
 
-        // The server boot builds its router on the same, already filled,
-        // table.
-        let declared = journal::fresh(|| RoutedHooks::routes(&ctx));
-        let _router = declared
-            .to_router::<RoutedHooks>(ctx.clone(), axum::Router::new())
+        // Outside the server too, `path()` needs no `ctx` inside the app's
+        // scope, which is what a job or a task runs in.
+        let bare = ctx
+            .db_scope(|| async { crate::controller::path(verify, "abc") })
+            .await;
+        assert_eq!(bare.unwrap(), "/auth/verify/abc");
+    }
+
+    #[test]
+    fn framework_routes_come_first_and_the_app_can_replace_them() {
+        struct Drawn;
+        impl Drawn {
+            fn set(draw: impl FnOnce(&mut RouteSet)) -> Vec<String> {
+                let mut routes = RouteSet::new();
+                draw(&mut routes);
+                routes
+                    .with_framework_routes()
+                    .entries()
+                    .iter()
+                    .map(|route| {
+                        format!(
+                            "{} {} {}",
+                            route.path(),
+                            route.route_name().unwrap_or("-"),
+                            route.layers().len()
+                        )
+                    })
+                    .collect()
+            }
+        }
+        // The app's layer covers its own routes, not the health checks.
+        let paths = Drawn::set(|routes| {
+            routes.layer(tower::layer::util::Identity::new());
+            routes.get("/mine", verify);
+        });
+        assert_eq!(paths.len(), 4, "{paths:?}");
+        assert!(
+            paths.contains(&"/_ping loco_ping 0".to_string()),
+            "{paths:?}"
+        );
+        assert!(
+            paths[3].starts_with("/mine ") && paths[3].ends_with(" 1"),
+            "{paths:?}"
+        );
+
+        let paths = Drawn::set(|routes| {
+            routes.get("/_health", verify);
+        });
+        let health: Vec<_> = paths.iter().filter(|p| p.starts_with("/_health")).collect();
+        assert_eq!(health.len(), 1, "{paths:?}");
+        assert!(!health[0].contains("loco_health"), "{paths:?}");
+    }
+
+    #[tokio::test]
+    async fn conflicts_fail_the_boot_with_one_error_and_no_panic() {
+        let mut routes = RouteSet::new();
+        routes.get("/a", verify);
+        routes.get("/a", verify);
+        routes.get("/posts/{id}", verify);
+        routes.post("/posts/{slug}", verify);
+        let err = build_router::<RoutedHooks>(routes, get_app_context().await, Router::new())
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("/a") && err.contains("/posts/{slug}"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_route_default_sets_the_format() {
+        use crate::controller::middleware::format::RespondTo;
+        use tower::ServiceExt;
+
+        async fn which(format: RespondTo) -> String {
+            format!("{format:?}")
+        }
+        let mut routes = RouteSet::new();
+        routes.get("/page", which);
+        routes.scope("/api", |api| {
+            api.defaults([("format", "json")]);
+            api.get("/page", which);
+        });
+        let router = build_router::<RoutedHooks>(routes, get_app_context().await, Router::new())
             .expect("router");
-        assert_eq!(ctx.routes.entries().len(), 1);
+        let mut bodies = Vec::new();
+        for path in ["/page", "/api/page"] {
+            let request = axum::http::Request::get(path)
+                .header("accept", "text/html")
+                .body(axum::body::Body::empty())
+                .expect("request");
+            let response = router.clone().oneshot(request).await.expect("response");
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("body");
+            bodies.push(String::from_utf8_lossy(&body).into_owned());
+        }
+        assert_eq!(bodies, ["Html", "Json"]);
     }
 
     #[tokio::test]

@@ -122,20 +122,20 @@ pub enum Resource {
 /// The boot-time route check, without booting: every conflict the router
 /// would refuse, and the routes that are probably a mistake.
 #[must_use]
-pub fn check_routes<H: crate::app::Hooks>(app_context: &crate::app::AppContext) -> Check {
-    let entries = crate::boot::list_route_entries::<H>(app_context);
-    let report = crate::controller::route_table::check(&entries);
-    if !report.errors.is_empty() {
+pub fn check_routes<H: crate::app::Hooks>() -> Check {
+    let routes = crate::boot::drawn_routes::<H>();
+    let report = routes.check();
+    if !report.is_ok() {
         return Check {
             status: CheckStatus::NotOk,
-            message: format!("routes: {} conflict(s)", report.errors.len()),
+            message: format!("routes: {} conflict(s)", report.errors().len()),
             description: Some(report.error_message()),
         };
     }
     Check {
         status: CheckStatus::Ok,
-        message: format!("routes: {} routed, no conflicts", entries.len()),
-        description: (!report.warnings.is_empty()).then(|| report.warning_message()),
+        message: format!("routes: {} routed, no conflicts", routes.len()),
+        description: (!report.warnings().is_empty()).then(|| report.warning_message()),
     }
 }
 
@@ -236,7 +236,7 @@ pub async fn run_all<H: crate::app::Hooks>(
 
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
-    checks.insert(Resource::Routes, check_routes::<H>(app_context));
+    checks.insert(Resource::Routes, check_routes::<H>());
 
     if production {
         checks.insert(
@@ -300,12 +300,6 @@ pub(crate) fn record_job(type_name: &str) {
 /// Records that a task was registered. Does nothing outside `check_wiring`.
 pub(crate) fn record_task(type_name: &str) {
     wiring::record(|recorded| recorded.tasks.push(type_name.to_string()));
-}
-
-/// Records the source file that built a [`Routes`](crate::controller::Routes).
-/// Does nothing outside `check_wiring`.
-pub(crate) fn record_routes_file(file: &str) {
-    wiring::record(|recorded| recorded.route_files.push(file.to_string()));
 }
 
 /// Finds each bare `tokio::spawn` whose future reaches the ORM.

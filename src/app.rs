@@ -27,7 +27,7 @@ use crate::{
     config::Config,
     controller::{
         middleware::{self, MiddlewareLayer},
-        AppRoutes, PathParams, RouteTable,
+        PathParams, RouteSet, RouteTable,
     },
     environment::Environment,
     storage::{self, Storage},
@@ -408,7 +408,8 @@ where
 impl AppContext {
     /// Runs `fut` with this app's clock as the one [`crate::clock::now`] reads
     /// and this app's database as the one loco-orm statements use when none
-    /// is named (`loco_orm::Current`). Every task and worker job runs inside
+    /// is named (`loco_orm::Current`), and its route table as the one
+    /// [`path`](crate::controller::path) reads. Every task and worker job runs inside
     /// it, as every request does. `make` builds the future inside the scope.
     pub(crate) async fn db_scope<F: std::future::Future>(
         &self,
@@ -418,7 +419,12 @@ impl AppContext {
         let run = self.db.scope_with(make);
         #[cfg(not(loco_db))]
         let run = make();
-        self.clock.scope(run).await
+        self.clock
+            .scope(crate::controller::scope::with_routes(
+                self.routes.clone(),
+                run,
+            ))
+            .await
     }
 
     /// A credential by dotted name (`ctx.credential("smtp.password")`) from
@@ -481,11 +487,11 @@ impl AppContext {
     /// The path of the route `handler` answers, with its `{params}` filled:
     /// `ctx.path(posts::show, post.id)?` is `/posts/42`.
     ///
-    /// In a handler, [`path`](crate::controller::path) from the prelude is
-    /// the same without a `ctx`; this one also works in workers, tasks,
-    /// seeds, the scheduler and mailers, because the boot fills the table in
-    /// every process, not just the server. A context made with
-    /// [`AppContext::builder`] has an empty table unless you set one.
+    /// In a handler, a job or a task, [`path`](crate::controller::path) from
+    /// the prelude is the same without a `ctx`; this one works wherever there
+    /// is a context, because every process has the table, not just the
+    /// server. A context made with [`AppContext::builder`] has an empty table
+    /// unless you set one.
     ///
     /// # Errors
     ///
@@ -561,8 +567,8 @@ impl AppContextBuilder {
         self.clock = Some(clock);
         self
     }
-    /// Set the route table (default: an empty one, which the router fills
-    /// when it is built).
+    /// Set the route table (default: an empty one, which the boot replaces
+    /// with the table of `Hooks::routes`).
     pub fn routes(mut self, routes: RouteTable) -> Self {
         self.routes = Some(routes);
         self
@@ -744,8 +750,18 @@ pub trait Hooks: Send + 'static {
         async { Ok(()) }
     }
 
-    /// Defines the application's routing configuration.
-    fn routes(_ctx: &AppContext) -> AppRoutes;
+    /// Draws the app's routes.
+    ///
+    /// ```rust,ignore
+    /// fn routes(routes: &mut RouteSet) {
+    ///     routes.root(home::index);
+    ///     routes.resources(resources!(posts));
+    /// }
+    /// ```
+    ///
+    /// Loco adds its own `/_ping`, `/_health` and `/_readiness`, except at a
+    /// path drawn here.
+    fn routes(routes: &mut RouteSet);
 
     // Provides the options to change Loco [`AppContext`] after initialization.
     fn after_context(ctx: AppContext) -> impl Future<Output = Result<AppContext>> + Send {

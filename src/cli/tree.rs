@@ -6,12 +6,11 @@ use std::{collections::BTreeMap, fmt::Write, path::PathBuf};
 use colored::Colorize;
 
 use crate::{
-    app::{AppContext, Hooks},
-    boot::list_route_entries,
+    app::Hooks,
+    boot::drawn_routes,
     controller::{
-        route_table,
-        routing::{RouteFilter, RouteReport, RouteRow},
-        RouteEntry,
+        routing::{RouteFilter, RouteReport},
+        RouteCheck, RouteTable,
     },
 };
 
@@ -24,39 +23,28 @@ pub enum RoutesFormat {
     Json,
 }
 
-pub fn show_list_endpoints<H: Hooks>(
-    ctx: &AppContext,
-    filter: &RouteFilter,
-    expanded: bool,
-    format: RoutesFormat,
-) {
-    let mut entries = list_route_entries::<H>(ctx);
-    entries.sort_by(|a, b| a.uri.cmp(&b.uri));
-    let report =
-        RouteReport::new(entries.iter().map(RouteRow::of_entry).collect()).filtered(filter);
+pub fn show_list_endpoints<H: Hooks>(filter: &RouteFilter, expanded: bool, format: RoutesFormat) {
+    let routes = drawn_routes::<H>();
+    let report = RouteReport::of(&RouteTable::from_routes(&routes)).filtered(filter);
     match (format, expanded) {
         (RoutesFormat::Json, _) => println!("{}", report.json()),
         (RoutesFormat::Table, true) => print!("{}", report.expanded()),
         (RoutesFormat::Table, false) => print!("{}", report.table()),
     }
     if format == RoutesFormat::Table {
-        show_route_check(&entries);
+        show_route_check(&routes.check());
     }
 }
 
 /// What the boot-time route check has to say, under the table.
-fn show_route_check(entries: &[RouteEntry]) {
-    let report = route_table::check(entries);
-    if !report.errors.is_empty() {
+fn show_route_check(check: &RouteCheck) {
+    if !check.errors().is_empty() {
         println!();
-        println!("{}", report.error_message().red());
+        println!("{}", check.error_message().red());
     }
-    if !report.warnings.is_empty() {
+    if !check.warnings().is_empty() {
         println!();
-        println!("{}", report.warning_message().yellow());
-    }
-    for note in &report.notes {
-        println!("note: {note}");
+        println!("{}", check.warning_message().yellow());
     }
 }
 

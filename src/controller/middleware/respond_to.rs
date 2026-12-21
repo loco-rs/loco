@@ -42,7 +42,7 @@
 //! This middleware wraps the whole app, so any middleware layered after it
 //! sees the path as the client sent it (`/admin.json`, `/api/v1/admin`), not
 //! the route that runs. Do not guard routes by path in such a middleware;
-//! put the guard on the routes (`Routes::layer`) or in the handler.
+//! put the guard on the routes (`Route::layer`) or in the handler.
 
 use std::{convert::Infallible, sync::Arc};
 

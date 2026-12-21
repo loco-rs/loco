@@ -11,21 +11,22 @@
 //! [`path_named`]: RouteTable::path_named
 //! [`path_for`]: RouteTable::path_for
 
-use std::{any::TypeId, collections::HashMap, sync::Arc};
+use std::{
+    any::TypeId,
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use axum::http::Method;
 use regex::Regex;
 
 use super::{
     compile::anchored,
+    params::{fill, name_matches, PathArgs, PathParams},
     route::{Constraint, Endpoint, HandlerTarget},
     Pattern, Route, RouteSet,
 };
-use crate::{
-    controller::route_table::{fill, PathArgs, PathParams},
-    orm::ToParam,
-    Error, Result,
-};
+use crate::{orm::ToParam, Error, Result};
 
 /// Every route of the app, with the lookups over them. Cloning shares the
 /// routes.
@@ -83,10 +84,11 @@ impl<'a> Recognized<'a> {
 }
 
 impl RouteTable {
-    /// The table of `routes`.
+    /// The table of `routes`, with the set-wide name prefix, layers,
+    /// constraints and defaults on every route.
     #[must_use]
     pub fn from_routes(routes: &RouteSet) -> Self {
-        Self::new(routes.entries().to_vec())
+        Self::new(routes.clone().into_routes())
     }
 
     /// The table of `routes`, in drawing order.
@@ -287,6 +289,48 @@ impl RouteTable {
             std::any::type_name::<M>(),
             PathArgs::positional(record.to_param()),
         )
+    }
+
+    /// Like [`path`](Self::path), with the handler given by name: the full
+    /// type name or any `::` suffix of it (`posts::show`, `show`). A name no
+    /// handler has is looked up as a route name (`post`). This is what the
+    /// Tera function `path(to="posts::show", id=1)` calls; in Rust prefer
+    /// [`path`](Self::path), which the compiler checks.
+    ///
+    /// # Errors
+    ///
+    /// When no handler or route, or more than one handler, has that name,
+    /// plus the errors of [`path`](Self::path).
+    pub fn path_by_name(&self, name: &str, params: &BTreeMap<String, String>) -> Result<String> {
+        let args = PathArgs::named(params.iter().map(|(key, value)| (key.as_str(), value)));
+        let mut candidates: Vec<(TypeId, &'static str)> = Vec::new();
+        for route in &self.0.routes {
+            if let Endpoint::Handler(target) = route.endpoint()
+                && name_matches(target.type_name(), name)
+                && !candidates.iter().any(|(seen, _)| *seen == target.id())
+            {
+                candidates.push((target.id(), target.type_name()));
+            }
+        }
+        match candidates.as_slice() {
+            [] => match self.find(name) {
+                Some(route) => fill_route(route, args),
+                None => Err(Error::Message(format!(
+                    "no route runs a handler named `{name}`, and no route has that name{}",
+                    self.hint()
+                ))),
+            },
+            [(id, full)] => self.path_of(*id, full, args),
+            several => Err(Error::Message(format!(
+                "`{name}` names {} handlers ({}); write more of the path",
+                several.len(),
+                several
+                    .iter()
+                    .map(|(_, full)| *full)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))),
+        }
     }
 
     fn path_of(&self, id: TypeId, name: &str, args: PathArgs) -> Result<String> {
