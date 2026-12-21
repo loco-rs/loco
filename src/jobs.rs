@@ -26,9 +26,20 @@
 //! environment runs it inline or keeps it in an in-memory queue for
 //! assertions. `perform` runs with the app's database in scope.
 
-use std::{any::type_name, future::Future};
+use std::{any::type_name, future::Future, pin::Pin};
 
-use crate::{app::AppContext, Error, Result};
+use serde::{de::DeserializeOwned, Serialize};
+use serde_json::Value;
+
+use crate::{app::AppContext, bgworker::Queue, config::WorkerMode, Error, Result};
+
+/// The queue a job goes to when [`Job::queue`] names none.
+pub const DEFAULT_QUEUE: &str = "default";
+
+const JOB_CLASS: &str = "job_class";
+const QUEUE_NAME: &str = "queue_name";
+const ARGUMENTS: &str = "arguments";
+const GLOBAL_ID: &str = "_aj_globalid";
 
 /// A value a job can take as its argument.
 ///
@@ -36,13 +47,16 @@ use crate::{app::AppContext, Error, Result};
 /// is queued as its primary key and loaded again on the way back; a missing
 /// row then fails the job with [`Error::NotFound`] (Rails'
 /// `ActiveJob::DeserializationError`).
+///
+/// Every model implements it. A plain value goes in [`Json`]; any other
+/// argument type implements it by hand.
 pub trait JobArgs: Sized + Send + Sync + 'static {
     /// The queued form of the argument.
     ///
     /// # Errors
     ///
     /// When the value cannot be represented as JSON.
-    fn serialize_args(&self) -> Result<serde_json::Value>;
+    fn serialize_args(&self) -> Result<Value>;
 
     /// The argument again, from its queued form. A record is found again
     /// here, on the database in scope.
@@ -50,7 +64,91 @@ pub trait JobArgs: Sized + Send + Sync + 'static {
     /// # Errors
     ///
     /// When the queued form does not decode, or a record no longer exists.
-    fn deserialize_args(value: serde_json::Value) -> impl Future<Output = Result<Self>> + Send;
+    fn deserialize_args(value: Value) -> impl Future<Output = Result<Self>> + Send;
+}
+
+/// A record is queued as its global id, `{"_aj_globalid":
+/// "gid://<app>/<Model>/<key>"}`, and found again by key before the job
+/// runs.
+#[cfg(loco_db)]
+impl<M> JobArgs for M
+where
+    M: loco_orm::Keyed,
+    M::Key: Serialize + DeserializeOwned,
+{
+    fn serialize_args(&self) -> Result<Value> {
+        let key = match serde_json::to_value(self.key())? {
+            Value::String(text) => text,
+            other => other.to_string(),
+        };
+        Ok(serde_json::json!({ GLOBAL_ID: format!("gid://{}/{}/{key}", app_name::<M>(), M::NAME) }))
+    }
+
+    async fn deserialize_args(value: Value) -> Result<Self> {
+        let key = global_id_key::<M>(&value)?;
+        M::find(key).await.map_err(|err| match err {
+            loco_orm::Error::NotFound { .. } => {
+                tracing::warn!(error = %err, "a job's record no longer exists");
+                Error::NotFound
+            }
+            other => other.into(),
+        })
+    }
+}
+
+/// The app a global id names: the crate the model is defined in.
+#[cfg(loco_db)]
+fn app_name<M>() -> &'static str {
+    let full = type_name::<M>();
+    full.split("::").next().unwrap_or(full)
+}
+
+/// The key of `M`'s global id in `value`.
+#[cfg(loco_db)]
+fn global_id_key<M>(value: &Value) -> Result<M::Key>
+where
+    M: loco_orm::Keyed,
+    M::Key: DeserializeOwned,
+{
+    let bad = || Error::Message(format!("not a global id of {}: {value}", M::NAME));
+    let gid = value
+        .get(GLOBAL_ID)
+        .and_then(Value::as_str)
+        .ok_or_else(bad)?;
+    let path = gid.strip_prefix("gid://").ok_or_else(bad)?;
+    let (_app, rest) = path.split_once('/').ok_or_else(bad)?;
+    let (model, key) = rest.split_once('/').ok_or_else(bad)?;
+    if model != M::NAME {
+        return Err(bad());
+    }
+    serde_json::from_str::<M::Key>(key)
+        .or_else(|_| serde_json::from_value::<M::Key>(Value::String(key.to_string())))
+        .map_err(|_| bad())
+}
+
+/// A plain argument, queued as its JSON: a count, a string, a struct of ids.
+///
+/// ```rust,ignore
+/// impl Job for ResizeJob {
+///     type Args = Json<ResizeArgs>;
+///     async fn perform(ctx: &AppContext, Json(args): Json<ResizeArgs>) -> Result<()> { .. }
+/// }
+/// ResizeJob::perform_later(&ctx, &Json(args)).await?;
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Json<T>(pub T);
+
+impl<T> JobArgs for Json<T>
+where
+    T: Serialize + DeserializeOwned + Send + Sync + 'static,
+{
+    fn serialize_args(&self) -> Result<Value> {
+        Ok(serde_json::to_value(&self.0)?)
+    }
+
+    async fn deserialize_args(value: Value) -> Result<Self> {
+        Ok(Self(serde_json::from_value(value)?))
+    }
 }
 
 /// A unit of work run outside the request, as Rails' `ApplicationJob`.
@@ -58,7 +156,7 @@ pub trait JobArgs: Sized + Send + Sync + 'static {
 /// Implement [`Job::perform`]; call [`Job::perform_later`] to queue it or
 /// [`Job::perform_now`] to run it in place. Register the type in
 /// `Hooks::jobs` so a worker process can run it.
-pub trait Job: Send + Sync + 'static {
+pub trait Job: Sized + Send + Sync + 'static {
     /// What the job receives. A model record is queued as its id.
     type Args: JobArgs;
 
@@ -75,6 +173,13 @@ pub trait Job: Send + Sync + 'static {
     #[must_use]
     fn max_retries() -> u32 {
         0
+    }
+
+    /// Delay before the first retry; each later retry waits twice as long,
+    /// up to an hour (Rails' `retry_on wait:`).
+    #[must_use]
+    fn retry_backoff() -> std::time::Duration {
+        std::time::Duration::from_secs(5)
     }
 
     /// The name the job is queued under: the type's name without its module
@@ -97,21 +202,56 @@ pub trait Job: Send + Sync + 'static {
     /// Queues the job with `args` and returns once it is enqueued (Rails'
     /// `perform_later`). A record is queued as its id.
     ///
+    /// What happens follows `workers.mode`: `BackgroundQueue` stores the job
+    /// on `ctx.queue_provider` for a worker; `ForegroundBlocking` runs it
+    /// here, before returning (Rails' inline adapter); `BackgroundAsync`
+    /// runs it on a task of this process. Either way the arguments make the
+    /// round trip, so `perform` sees a record as the database has it then.
+    ///
     /// # Errors
     ///
-    /// When the arguments do not serialize or the queue refuses the job.
+    /// When the arguments do not serialize, the queue refuses the job or is
+    /// not configured ([`Error::QueueProviderMissing`]), or, inline, what the
+    /// job returns.
     fn perform_later(
         ctx: &AppContext,
         args: &Self::Args,
     ) -> impl Future<Output = Result<()>> + Send {
-        let queued = args.serialize_args();
-        let _ = ctx;
+        let queued = args.serialize_args().map(envelope::<Self>);
         async move {
-            let _queued = queued?;
-            Err(Error::Message(format!(
-                "{}::perform_later: queueing a Job is not available yet",
-                Self::job_name()
-            )))
+            let data = queued?;
+            match &ctx.config.workers.mode {
+                WorkerMode::BackgroundQueue => {
+                    let queue = ctx
+                        .queue_provider
+                        .as_ref()
+                        .ok_or(Error::QueueProviderMissing)?;
+                    queue
+                        .enqueue(
+                            Self::job_name().to_string(),
+                            Some(queue_of::<Self>().to_string()),
+                            data,
+                            None,
+                            None,
+                        )
+                        .await?;
+                    Ok(())
+                }
+                WorkerMode::ForegroundBlocking => run_queued::<Self>(ctx, data).await,
+                WorkerMode::BackgroundAsync => {
+                    let ctx = ctx.clone();
+                    crate::spawn(async move {
+                        if let Err(err) = run_queued::<Self>(&ctx, data).await {
+                            tracing::error!(
+                                job = Self::job_name(),
+                                error = %err,
+                                "job failed"
+                            );
+                        }
+                    });
+                    Ok(())
+                }
+            }
         }
     }
 
@@ -125,11 +265,71 @@ pub trait Job: Send + Sync + 'static {
     }
 }
 
+/// The queue `J` goes to.
+fn queue_of<J: Job>() -> &'static str {
+    J::queue().unwrap_or(DEFAULT_QUEUE)
+}
+
+/// What the queue stores for a job: its class, queue and serialized
+/// arguments (Rails' job data).
+fn envelope<J: Job>(arguments: Value) -> Value {
+    serde_json::json!({
+        JOB_CLASS: J::job_name(),
+        QUEUE_NAME: queue_of::<J>(),
+        ARGUMENTS: arguments,
+    })
+}
+
+/// The serialized arguments of a job [`Job::perform_later`] queued, or
+/// `None` for other queued data (a `BackgroundWorker`'s).
+pub(crate) fn envelope_arguments(data: &Value) -> Option<&Value> {
+    let map = data.as_object()?;
+    if !map.get(JOB_CLASS).is_some_and(Value::is_string) {
+        return None;
+    }
+    map.get(ARGUMENTS)
+}
+
+/// The queue a job [`Job::perform_later`] queued went to.
+pub(crate) fn envelope_queue(data: &Value) -> Option<&str> {
+    envelope_arguments(data)?;
+    data.get(QUEUE_NAME).and_then(Value::as_str)
+}
+
+/// Runs `J` on queued `data`: finds its arguments again, then performs.
+pub(crate) async fn run_queued<J: Job>(ctx: &AppContext, data: Value) -> Result<()> {
+    let arguments = match envelope_arguments(&data) {
+        Some(arguments) => arguments.clone(),
+        None => data,
+    };
+    let args = J::Args::deserialize_args(arguments).await?;
+    J::perform(ctx, args).await
+}
+
+type Connect =
+    for<'a> fn(&'a Queue, &'a AppContext) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>;
+
+fn connect<'a, J: Job>(
+    queue: &'a Queue,
+    ctx: &'a AppContext,
+) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
+    Box::pin(queue.register_job::<J>(ctx))
+}
+
 /// The app's jobs, as `Hooks::jobs` lists them. A job that is not listed
 /// cannot be run by a worker.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Jobs {
     names: Vec<&'static str>,
+    connects: Vec<Connect>,
+}
+
+impl std::fmt::Debug for Jobs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Jobs")
+            .field("names", &self.names())
+            .finish()
+    }
 }
 
 impl Jobs {
@@ -144,6 +344,7 @@ impl Jobs {
         let name = J::job_name();
         if !self.names.contains(&name) {
             self.names.push(name);
+            self.connects.push(connect::<J>);
         }
         self
     }
@@ -152,6 +353,14 @@ impl Jobs {
     #[must_use]
     pub fn names(&self) -> &[&'static str] {
         &self.names
+    }
+
+    /// Registers every listed job on `queue`, so its workers run them.
+    pub(crate) async fn connect(&self, queue: &Queue, ctx: &AppContext) -> Result<()> {
+        for connect in &self.connects {
+            connect(queue, ctx).await?;
+        }
+        Ok(())
     }
 }
 
@@ -190,5 +399,298 @@ mod tests {
         let mut jobs = Jobs::new();
         jobs.register::<TallyJob>().register::<TallyJob>();
         assert_eq!(jobs.names(), ["TallyJob"]);
+    }
+
+    #[test]
+    fn the_envelope_names_class_queue_and_arguments() {
+        let data = envelope::<TallyJob>(serde_json::json!(3));
+        assert_eq!(
+            data,
+            serde_json::json!({"job_class": "TallyJob", "queue_name": "default", "arguments": 3})
+        );
+        assert_eq!(envelope_arguments(&data), Some(&serde_json::json!(3)));
+        assert_eq!(envelope_queue(&data), Some("default"));
+        // A `BackgroundWorker`'s args are not an envelope.
+        let plain = serde_json::json!({"arguments": 1});
+        assert_eq!(envelope_arguments(&plain), None);
+        assert_eq!(envelope_queue(&plain), None);
+    }
+
+    #[test]
+    fn a_queued_job_shows_its_arguments_queue_and_last_error() {
+        let mut data = envelope::<TallyJob>(serde_json::json!(3));
+        data["error"] = serde_json::json!("boom");
+        let job = crate::bgworker::Job {
+            id: "1".into(),
+            name: "TallyJob".into(),
+            data,
+            status: crate::bgworker::JobStatus::Failed,
+            run_at: chrono::Utc::now(),
+            interval: None,
+            created_at: None,
+            updated_at: None,
+            tags: None,
+            priority: 0,
+            attempts: 2,
+            error_message: None,
+            backtrace: None,
+        };
+        assert_eq!(job.args(), serde_json::json!(3));
+        assert_eq!(job.queue_name(), "default");
+        assert_eq!(job.last_error(), Some("boom"));
+    }
+
+    #[tokio::test]
+    async fn json_arguments_round_trip() {
+        let value = Json(vec![1, 2]).serialize_args().unwrap();
+        assert_eq!(value, serde_json::json!([1, 2]));
+        let back = Json::<Vec<i32>>::deserialize_args(value).await.unwrap();
+        assert_eq!(back, Json(vec![1, 2]));
+    }
+}
+
+#[cfg(all(test, feature = "sqlite"))]
+pub(crate) mod record_tests {
+    use std::sync::{Arc, Mutex};
+
+    use loco_orm::{raw, Db, Id, Keyed};
+
+    use super::*;
+    use crate::{
+        bgworker::{JobFilter, JobStatus},
+        config::SqliteQueueConfig,
+        tests_cfg,
+    };
+
+    #[loco_orm::model(crate = loco_orm, table_name = "job_posts")]
+    pub struct Post {
+        pub id: Id<Post>,
+        pub title: String,
+    }
+
+    async fn posts(db: &Db) {
+        titled_post(db, "saved").await;
+    }
+
+    async fn titled_post(db: &Db, title: &str) {
+        raw::execute("CREATE TABLE job_posts (id INTEGER PRIMARY KEY, title TEXT NOT NULL)")
+            .run()
+            .on(db)
+            .await
+            .unwrap();
+        raw::execute(&format!(
+            "INSERT INTO job_posts (id, title) VALUES (1, '{title}')"
+        ))
+        .run()
+        .on(db)
+        .await
+        .unwrap();
+    }
+
+    async fn delete_post(db: &Db) {
+        raw::execute("DELETE FROM job_posts WHERE id = 1")
+            .run()
+            .on(db)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_record_is_queued_as_its_global_id_and_found_again() {
+        let db = Db::connect("sqlite::memory:").await.unwrap();
+        posts(&db).await;
+        db.scope_with(|| async {
+            let post = Post::find(1).await.unwrap();
+            let queued = post.serialize_args().unwrap();
+            assert_eq!(
+                queued,
+                serde_json::json!({"_aj_globalid": "gid://loco_rs/Post/1"})
+            );
+            let back = Post::deserialize_args(queued.clone()).await.unwrap();
+            assert_eq!(back.title, "saved");
+
+            let other = serde_json::json!({"_aj_globalid": "gid://loco_rs/User/1"});
+            assert!(Post::deserialize_args(other).await.is_err());
+
+            delete_post(&db).await;
+            assert!(matches!(
+                Post::deserialize_args(queued).await,
+                Err(Error::NotFound)
+            ));
+        })
+        .await;
+    }
+
+    static INLINE_SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    struct InlineJob;
+
+    impl Job for InlineJob {
+        type Args = Post;
+
+        async fn perform(_ctx: &AppContext, post: Post) -> Result<()> {
+            INLINE_SEEN.lock().unwrap().push(post.title);
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn perform_later_inline_runs_on_the_record_as_stored() {
+        let ctx = tests_cfg::app::get_app_context().await;
+        posts(&ctx.db).await;
+        assert_eq!(ctx.config.workers.mode, WorkerMode::ForegroundBlocking);
+        ctx.db_scope(|| async {
+            let mut post = Post::find(1).await.unwrap();
+            post.title = "unsaved".into();
+            InlineJob::perform_later(&ctx, &post).await.unwrap();
+        })
+        .await;
+        assert_eq!(*INLINE_SEEN.lock().unwrap(), ["saved"]);
+    }
+
+    #[tokio::test]
+    async fn perform_later_without_a_queue_is_an_error() {
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        posts(&ctx.db).await;
+        let post = ctx
+            .db_scope(|| async { Post::find(1).await })
+            .await
+            .unwrap();
+        assert!(matches!(
+            InlineJob::perform_later(&ctx, &post).await,
+            Err(Error::QueueProviderMissing)
+        ));
+    }
+
+    static QUEUED_SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    struct QueuedJob;
+
+    impl Job for QueuedJob {
+        type Args = Post;
+
+        fn queue() -> Option<&'static str> {
+            Some("mailers")
+        }
+
+        async fn perform(_ctx: &AppContext, post: Post) -> Result<()> {
+            QUEUED_SEEN.lock().unwrap().push(post.title);
+            Ok(())
+        }
+    }
+
+    fn queue_config(root: &std::path::Path) -> SqliteQueueConfig {
+        SqliteQueueConfig {
+            uri: format!("sqlite://{}?mode=rwc", root.join("queue.sqlite").display()),
+            dangerously_flush: false,
+            enable_logging: false,
+            max_connections: 1,
+            min_connections: 1,
+            connect_timeout: 500,
+            idle_timeout: 500,
+            poll_interval_sec: 1,
+            num_workers: 1,
+            reaper: None,
+            retention: None,
+            pragmas: std::collections::BTreeMap::new(),
+        }
+    }
+
+    async fn wait_for(queue: &Queue, id: &str, status: &JobStatus) -> crate::bgworker::Job {
+        for _ in 0..100 {
+            if let Some(job) = queue.get_job(id).await.unwrap()
+                && &job.status == status
+            {
+                return job;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        panic!("job {id} never reached {status:?}");
+    }
+
+    #[tokio::test]
+    async fn perform_later_queues_the_id_and_a_worker_runs_the_job() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let queue = crate::bgworker::sqlt::create_provider(&queue_config(&tree.root))
+            .await
+            .unwrap();
+        runs_jobs_on(Arc::new(queue), "on sqlite", true).await;
+    }
+
+    /// Queues a record job on `queue`, runs it with a worker, then lets a
+    /// second one fail on a deleted row; checks what `jobs list` and `jobs
+    /// show` read at each step.
+    pub(crate) async fn runs_jobs_on(queue: Arc<Queue>, title: &str, counts_attempts: bool) {
+        queue.setup().await.unwrap();
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        ctx.queue_provider = Some(queue.clone());
+        titled_post(&ctx.db, title).await;
+        queue.scope_jobs_to(&ctx);
+        let mut jobs = Jobs::new();
+        jobs.register::<QueuedJob>().register::<InlineJob>();
+        jobs.connect(&queue, &ctx).await.unwrap();
+
+        let post = ctx
+            .db_scope(|| async { Post::find(1).await })
+            .await
+            .unwrap();
+        QueuedJob::perform_later(&ctx, &post).await.unwrap();
+
+        let listed = queue
+            .list_jobs(&JobFilter {
+                queue: Some("mailers".into()),
+                ..JobFilter::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(listed.len(), 1);
+        let job = &listed[0];
+        assert_eq!(job.name, "QueuedJob");
+        assert_eq!(job.status, JobStatus::Queued);
+        assert_eq!(
+            job.args(),
+            serde_json::json!({"_aj_globalid": "gid://loco_rs/Post/1"})
+        );
+        assert_eq!(job.attempts, 0);
+        assert_eq!(job.last_error(), None);
+        let other_queue = JobFilter {
+            queue: Some("default".into()),
+            ..JobFilter::default()
+        };
+        assert!(queue.list_jobs(&other_queue).await.unwrap().is_empty());
+        let id = job.id.clone();
+
+        let worker = {
+            let queue = queue.clone();
+            tokio::spawn(async move { queue.run(vec![]).await })
+        };
+        let done = wait_for(&queue, &id, &JobStatus::Completed).await;
+        assert_eq!(done.attempts, 0);
+        assert!(QUEUED_SEEN.lock().unwrap().iter().any(|seen| seen == title));
+
+        // The row is gone by the time the next one runs: the job fails with
+        // the lookup's error, and `jobs show` can tell why.
+        delete_post(&ctx.db).await;
+        InlineJob::perform_later(&ctx, &post).await.unwrap();
+        let failed = queue
+            .list_jobs(&JobFilter {
+                name: Some("InlineJob".into()),
+                limit: Some(1),
+                ..JobFilter::default()
+            })
+            .await
+            .unwrap();
+        let failed = wait_for(&queue, &failed[0].id, &JobStatus::Failed).await;
+        assert_eq!(failed.attempts, u32::from(counts_attempts));
+        assert!(failed.last_error().is_some_and(|e| !e.is_empty()));
+        assert_eq!(
+            failed.args(),
+            serde_json::json!({"_aj_globalid": "gid://loco_rs/Post/1"})
+        );
+
+        queue.shutdown().unwrap();
+        let _ = worker.await;
     }
 }

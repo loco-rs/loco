@@ -12,13 +12,13 @@ use serde::Deserialize;
 use super::{format, routes::Routes};
 use crate::{
     app::AppContext,
-    bgworker::{inspect::JobView, JobQuery, JobStatus},
+    bgworker::{inspect::JobView, JobFilter, JobStatus},
     environment::Environment,
     Error, Result,
 };
 
 /// How many jobs the list shows.
-const LIMIT: u32 = 100;
+const LIMIT: usize = 100;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct Filter {
@@ -74,10 +74,11 @@ pub async fn index(
         .transpose()?;
     let name = filter.queue.as_deref().filter(|q| !q.is_empty());
     let jobs = queue
-        .find_jobs(&JobQuery {
+        .list_jobs(&JobFilter {
             queue: name.map(str::to_string),
             status: status.map(|s| vec![s]),
             limit: Some(LIMIT),
+            ..JobFilter::default()
         })
         .await?;
 
@@ -134,7 +135,7 @@ pub async fn show(
     let Some(queue) = &ctx.queue_provider else {
         return Err(Error::NotFound);
     };
-    let job = queue.find_job(&id).await?.ok_or(Error::NotFound)?;
+    let job = queue.get_job(&id).await?.ok_or(Error::NotFound)?;
     let job = JobView::from(&job);
     let mut body = format!(
         "<p><a href=\"../jobs\">All jobs</a></p><h1>{}</h1><table>",

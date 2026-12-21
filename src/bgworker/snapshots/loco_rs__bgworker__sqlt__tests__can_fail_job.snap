@@ -22,8 +22,7 @@ Job {
     ),
     tags: None,
     priority: 0,
-    queue: None,
     attempts: 0,
-    last_error: None,
+    error_message: None,
     backtrace: None,
 }

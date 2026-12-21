@@ -1,11 +1,10 @@
 /// `SQLite` based background job queue provider
 use std::time::Duration;
 
-use super::sql::insert_on_queue;
 pub use super::sql::{Job, JobData, JobId, JobRegistry, RunOpts};
 use super::{
     sql::{to_job, Driver},
-    JobHandler, JobQuery, JobStatus, Queue, QueueProvider, RetryPolicy,
+    JobHandler, JobStatus, Queue, QueueProvider, RetryPolicy,
 };
 use crate::{
     config::{RetentionConfig, SqliteQueueConfig},
@@ -106,84 +105,64 @@ impl QueueProvider for SqliteQueue {
     async fn enqueue(
         &self,
         class: String,
-        queue: Option<String>,
+        _queue: Option<String>,
         args: serde_json::Value,
         tags: Option<Vec<String>>,
         priority: Option<i32>,
     ) -> Result<Option<String>> {
-        self.enqueue_at(class, queue, args, tags, priority, chrono::Utc::now())
+        Ok(Some(
+            enqueue(
+                &self.pool,
+                &class,
+                args,
+                chrono::Utc::now(),
+                None,
+                tags,
+                priority,
+            )
             .await
+            .map_err(Box::from)?,
+        ))
     }
 
     async fn enqueue_batch(
         &self,
         class: String,
-        queue: Option<String>,
+        _queue: Option<String>,
         jobs: Vec<(serde_json::Value, Option<i32>)>,
         tags: Option<Vec<String>>,
     ) -> Result<Vec<JobId>> {
-        insert_on_queue(queue, |queue| {
-            let (class, jobs, tags) = (&class, jobs.clone(), tags.clone());
-            async move { enqueue_batch_on(queue.as_deref(), &self.pool, class, jobs, tags).await }
-        })
-        .await
+        enqueue_batch(&self.pool, &class, jobs, tags).await
     }
 
     async fn enqueue_at(
         &self,
         class: String,
-        queue: Option<String>,
+        _queue: Option<String>,
         args: serde_json::Value,
         tags: Option<Vec<String>>,
         priority: Option<i32>,
         run_at: DateTime<Utc>,
     ) -> Result<Option<String>> {
-        let id = insert_on_queue(queue, |queue| {
-            let (class, args, tags) = (&class, args.clone(), tags.clone());
-            async move {
-                enqueue_on(
-                    queue.as_deref(),
-                    &self.pool,
-                    class,
-                    args,
-                    run_at,
-                    None,
-                    tags,
-                    priority,
-                )
+        Ok(Some(
+            enqueue(&self.pool, &class, args, run_at, None, tags, priority)
                 .await
-            }
-        })
-        .await?;
-        Ok(Some(id))
+                .map_err(Box::from)?,
+        ))
     }
 
     async fn enqueue_unique(
         &self,
         class: String,
-        queue: Option<String>,
+        _queue: Option<String>,
         args: serde_json::Value,
         tags: Option<Vec<String>>,
         priority: Option<i32>,
         key: String,
     ) -> Result<Option<String>> {
-        let id = insert_on_queue(queue, |queue| {
-            let (class, args, tags, key) = (&class, args.clone(), tags.clone(), &key);
-            async move {
-                enqueue_unique_on(
-                    queue.as_deref(),
-                    &self.pool,
-                    class,
-                    args,
-                    tags,
-                    priority,
-                    key,
-                )
-                .await
-            }
-        })
-        .await?;
-        Ok(Some(id))
+        Ok(Some(
+            enqueue_unique(&self.pool, &class, args, tags, priority, &key).await?,
+        ))
     }
 
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {
@@ -263,14 +242,6 @@ impl QueueProvider for SqliteQueue {
             .await
             .map_err(Box::from)?;
         Ok(jobs)
-    }
-
-    async fn find_jobs(&self, query: &JobQuery) -> Result<Vec<Job>> {
-        find_jobs(&self.pool, query).await
-    }
-
-    async fn find_job(&self, id: &str) -> Result<Option<Job>> {
-        find_job(&self.pool, id).await
     }
 
     async fn cancel_jobs_by_name(&self, name: &str) -> Result<()> {
@@ -401,7 +372,6 @@ pub async fn initialize_database(pool: &SqlitePool) -> Result<()> {
     for (column, definition) in [
         ("attempts", "INTEGER NOT NULL DEFAULT 0"),
         ("unique_key", "TEXT"),
-        ("queue", "TEXT"),
         ("last_error", "TEXT"),
         ("backtrace", "TEXT"),
     ] {
@@ -503,19 +473,6 @@ pub async fn enqueue_unique(
     priority: Option<i32>,
     key: &str,
 ) -> Result<JobId> {
-    enqueue_unique_on(None, pool, name, data, tags, priority, key).await
-}
-
-/// [`enqueue_unique`] onto `queue`.
-async fn enqueue_unique_on(
-    queue: Option<&str>,
-    pool: &SqlitePool,
-    name: &str,
-    data: JobData,
-    tags: Option<Vec<String>>,
-    priority: Option<i32>,
-    key: &str,
-) -> Result<JobId> {
     let tags_json = match &tags {
         Some(tags) => Some(serde_json::to_value(tags)?),
         None => None,
@@ -524,22 +481,19 @@ async fn enqueue_unique_on(
     // leaving nothing queued under the key; the second insert then succeeds.
     for _ in 0..2 {
         let id = Ulid::new().to_string();
-        let (column, value) = queue_column(queue, 7);
-        let mut insert = sqlx::query_scalar(AssertSqlSafe(format!(
-            "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, tags, priority, unique_key{column}) \
-             VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4, $5, $6{value}) ON CONFLICT (name, unique_key) WHERE \
-             {UNIQUE_QUEUED} DO NOTHING RETURNING id"
+        let inserted: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+            "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, tags, priority, \
+             unique_key) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4, $5, $6) ON CONFLICT (name, \
+             unique_key) WHERE {UNIQUE_QUEUED} DO NOTHING RETURNING id"
         )))
         .bind(&id)
         .bind(&data)
         .bind(name)
         .bind(&tags_json)
         .bind(priority.unwrap_or(0))
-        .bind(key);
-        if let Some(queue) = queue {
-            insert = insert.bind(queue);
-        }
-        let inserted: Option<String> = insert.fetch_optional(pool).await?;
+        .bind(key)
+        .fetch_optional(pool)
+        .await?;
         if let Some(id) = inserted {
             debug!(job_id = %id, job_name = %name, key, "Enqueued unique job");
             return Ok(id);
@@ -562,37 +516,12 @@ async fn enqueue_unique_on(
     )))
 }
 
-/// The column and placeholder an insert adds for a job with a queue of its
-/// own. A job without one leaves the column out, so it can be enqueued into a
-/// table that has not been upgraded yet.
-fn queue_column(queue: Option<&str>, placeholder: u8) -> (&'static str, String) {
-    match queue {
-        Some(_) => (", queue", format!(", ${placeholder}")),
-        None => ("", String::new()),
-    }
-}
-
 /// Add a job
 ///
 /// # Errors
 ///
 /// This function will return an error if it fails
 pub async fn enqueue(
-    pool: &SqlitePool,
-    name: &str,
-    data: JobData,
-    run_at: DateTime<Utc>,
-    interval: Option<Duration>,
-    tags: Option<Vec<String>>,
-    priority: Option<i32>,
-) -> Result<JobId> {
-    enqueue_on(None, pool, name, data, run_at, interval, tags, priority).await
-}
-
-/// [`enqueue`] onto `queue`.
-#[allow(clippy::too_many_arguments)]
-async fn enqueue_on(
-    queue: Option<&str>,
     pool: &SqlitePool,
     name: &str,
     data: JobData,
@@ -612,22 +541,19 @@ async fn enqueue_on(
 
     let id = Ulid::new().to_string();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, priority = ?priority, "Enqueueing job");
-    let (column, value) = queue_column(queue, 8);
-    let mut insert = sqlx::query(AssertSqlSafe(format!(
-        "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, interval, tags, priority{column}) \
-         VALUES ($1, $2, $3, DATETIME($4), $5, $6, $7{value})"
-    )))
+    sqlx::query(
+        "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, interval, tags, priority) VALUES \
+         ($1, $2, $3, DATETIME($4), $5, $6, $7)",
+    )
     .bind(id.clone())
     .bind(data)
     .bind(name)
     .bind(run_at)
     .bind(interval_ms)
     .bind(tags_json)
-    .bind(priority.unwrap_or(0));
-    if let Some(queue) = queue {
-        insert = insert.bind(queue);
-    }
-    insert.execute(pool).await?;
+    .bind(priority.unwrap_or(0))
+    .execute(pool)
+    .await?;
     Ok(id)
 }
 
@@ -657,17 +583,6 @@ pub async fn enqueue_batch(
     jobs: Vec<(JobData, Option<i32>)>,
     tags: Option<Vec<String>>,
 ) -> Result<Vec<JobId>> {
-    enqueue_batch_on(None, pool, name, jobs, tags).await
-}
-
-/// [`enqueue_batch`] onto `queue`.
-async fn enqueue_batch_on(
-    queue: Option<&str>,
-    pool: &SqlitePool,
-    name: &str,
-    jobs: Vec<(JobData, Option<i32>)>,
-    tags: Option<Vec<String>>,
-) -> Result<Vec<JobId>> {
     if jobs.is_empty() {
         return Ok(Vec::new());
     }
@@ -688,10 +603,9 @@ async fn enqueue_batch_on(
     debug!(count = jobs.len(), job_name = %name, run_at = %run_at, tags = ?tags, "Batch enqueueing jobs");
     let mut tx = pool.begin().await?;
     for chunk in jobs.chunks(ENQUEUE_BATCH_CHUNK_SIZE) {
-        let mut query_builder = sqlx::query_builder::QueryBuilder::<sqlx::Sqlite>::new(format!(
-            "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, interval, tags, priority{}) ",
-            if queue.is_some() { ", queue" } else { "" }
-        ));
+        let mut query_builder = sqlx::query_builder::QueryBuilder::<sqlx::Sqlite>::new(
+            "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, interval, tags, priority) ",
+        );
 
         query_builder.push_values(chunk.iter(), |mut b, (data, priority)| {
             let id = Ulid::new().to_string();
@@ -702,9 +616,6 @@ async fn enqueue_batch_on(
                 .push_bind(None::<i64>)
                 .push_bind(tags_json.clone())
                 .push_bind(priority.unwrap_or(0));
-            if let Some(queue) = queue {
-                b.push_bind(queue.to_string());
-            }
             ids.push(id);
         });
 
@@ -814,8 +725,8 @@ async fn fail_job(pool: &SqlitePool, id: &JobId, error: &crate::Error) -> Result
     let error_json = serde_json::json!({ "error": msg });
     sqlx::query(
         "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, task_data = \
-         CASE WHEN json_type(task_data) IN ('object', 'null') THEN json_patch(task_data, $2) ELSE task_data \
-         END WHERE id = $3",
+         CASE WHEN json_type(task_data) IN ('object', 'null') THEN json_patch(task_data, $2) \
+         ELSE task_data END WHERE id = $3",
     )
     .bind(JobStatus::Failed.to_string())
     .bind(error_json)
@@ -1066,54 +977,6 @@ pub async fn apply_retention(pool: &SqlitePool, config: &RetentionConfig) -> Res
 /// This function will return an error if it fails
 pub async fn ping(pool: &SqlitePool) -> Result<()> {
     super::sql::ping(pool, "sqlt_loco_queue").await
-}
-
-/// The jobs `query` matches, newest first.
-///
-/// # Errors
-///
-/// This function will return an error if it fails
-pub async fn find_jobs(pool: &SqlitePool, query: &JobQuery) -> Result<Vec<Job>> {
-    let mut select = sqlx::query_builder::QueryBuilder::<sqlx::Sqlite>::new(
-        "SELECT * FROM sqlt_loco_queue WHERE 1 = 1",
-    );
-    if let Some(queue) = &query.queue {
-        select.push(" AND COALESCE(queue, ");
-        select.push_bind(crate::bgworker::DEFAULT_QUEUE);
-        select.push(") = ");
-        select.push_bind(queue.clone());
-    }
-    if let Some(status) = &query.status {
-        if status.is_empty() {
-            return Ok(Vec::new());
-        }
-        select.push(" AND status IN (");
-        let mut values = select.separated(", ");
-        for status in status {
-            values.push_bind(status.to_string());
-        }
-        select.push(")");
-    }
-    select.push(" ORDER BY created_at DESC, id DESC");
-    if let Some(limit) = query.limit {
-        select.push(" LIMIT ");
-        select.push_bind(i64::from(limit));
-    }
-    let rows = select.build().fetch_all(pool).await?;
-    Ok(rows.iter().filter_map(|row| to_job(row).ok()).collect())
-}
-
-/// The job with `id`, if there is one.
-///
-/// # Errors
-///
-/// This function will return an error if it fails
-pub async fn find_job(pool: &SqlitePool, id: &str) -> Result<Option<Job>> {
-    let row = sqlx::query("SELECT * FROM sqlt_loco_queue WHERE id = $1")
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
-    row.map(|row| to_job(&row)).transpose()
 }
 
 /// Builds the [`SqliteQueue`] provider (pool, registry, run options, token)

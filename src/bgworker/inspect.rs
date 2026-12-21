@@ -37,7 +37,7 @@ impl From<&Job> for JobView {
             status: job.status.clone(),
             args: job.args(),
             attempts: job.attempts,
-            last_error: job.error().map(str::to_string),
+            last_error: job.last_error().map(str::to_string),
             backtrace: job.backtrace.clone(),
             priority: job.priority,
             tags: job.tags.clone().unwrap_or_default(),
@@ -71,7 +71,7 @@ mod tests {
     use super::*;
     use crate::{
         app::AppContext,
-        bgworker::{BackgroundWorker, JobQuery, Queue},
+        bgworker::{BackgroundWorker, JobFilter, Queue},
     };
 
     struct Explode;
@@ -92,7 +92,7 @@ mod tests {
         let run = tokio::spawn(async move { worker.run(vec![]).await });
         for _ in 0..100 {
             tokio::time::sleep(Duration::from_millis(100)).await;
-            let job = queue.find_job(id).await.unwrap().unwrap();
+            let job = queue.get_job(id).await.unwrap().unwrap();
             if job.status == JobStatus::Failed {
                 queue.shutdown().unwrap();
                 run.await.unwrap().unwrap();
@@ -108,40 +108,14 @@ mod tests {
         queue.clear().await.unwrap();
         queue.register(Explode).await.unwrap();
 
-        let mailed = queue
-            .enqueue(
-                "Explode".to_string(),
-                Some("mailers".to_string()),
-                7,
-                None,
-                None,
-            )
-            .await
-            .unwrap()
-            .unwrap();
-        let plain = queue
-            .enqueue("Other".to_string(), None, 8, Some(vec!["x".into()]), None)
+        let id = queue
+            .enqueue("Explode".to_string(), None, 7, None, None)
             .await
             .unwrap()
             .unwrap();
 
-        let on = |queue_name: &str| JobQuery {
-            queue: Some(queue_name.to_string()),
-            ..JobQuery::default()
-        };
-        let ids = |jobs: Vec<Job>| jobs.into_iter().map(|j| j.id).collect::<Vec<_>>();
-        assert_eq!(
-            ids(queue.find_jobs(&on("mailers")).await.unwrap()),
-            std::slice::from_ref(&mailed)
-        );
-        assert_eq!(
-            ids(queue.find_jobs(&on("default")).await.unwrap()),
-            std::slice::from_ref(&plain)
-        );
-
-        let job = run_until_failed(queue.clone(), &mailed).await;
-        let view = JobView::from(&job);
-        assert_eq!(view.queue, "mailers");
+        let view = JobView::from(&run_until_failed(queue.clone(), &id).await);
+        assert_eq!(view.queue, "default");
         assert_eq!(
             view.args,
             serde_json::json!(7),
@@ -150,54 +124,14 @@ mod tests {
         assert_eq!(view.attempts, 1);
         assert!(view.last_error.unwrap().contains("post 7 is gone"));
 
-        let failed = JobQuery {
+        let failed = JobFilter {
             status: Some(vec![JobStatus::Failed]),
+            queue: Some("default".to_string()),
             limit: Some(10),
-            ..JobQuery::default()
+            ..JobFilter::default()
         };
-        assert_eq!(ids(queue.find_jobs(&failed).await.unwrap()), [mailed]);
-        assert_eq!(
-            queue.find_jobs(&JobQuery::default()).await.unwrap().len(),
-            2
-        );
-        assert!(queue.find_job("nope").await.unwrap().is_none());
-        assert_eq!(queue.find_job(&plain).await.unwrap().unwrap().id, plain);
-    }
-
-    #[cfg(feature = "sqlite")]
-    #[tokio::test]
-    async fn a_named_queue_job_is_enqueued_into_a_table_from_before_the_column() {
-        let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
-        let config = serde_json::from_value(serde_json::json!({
-            "uri": format!("sqlite://{}?mode=rwc", dir.root.join("old.sqlite").display()),
-        }))
-        .unwrap();
-        let queue = crate::bgworker::sqlt::create_provider(&config)
-            .await
-            .unwrap();
-        let pool = sqlx::SqlitePool::connect(&config.uri).await.unwrap();
-        sqlx::query(
-            "CREATE TABLE sqlt_loco_queue (id TEXT PRIMARY KEY, name TEXT, task_data JSON, \
-             status TEXT DEFAULT 'queued', run_at TIMESTAMP, interval INTEGER, \
-             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, \
-             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, tags JSON, \
-             priority INTEGER DEFAULT 0)",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
-
-        let id = queue
-            .enqueue(
-                "Mail".to_string(),
-                Some("mailer".to_string()),
-                1,
-                None,
-                None,
-            )
-            .await
-            .unwrap();
-        assert!(id.is_some());
+        assert_eq!(queue.list_jobs(&failed).await.unwrap().len(), 1);
+        assert!(queue.get_job("nope").await.unwrap().is_none());
     }
 
     #[cfg(feature = "sqlite")]

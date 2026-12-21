@@ -43,9 +43,8 @@ impl Job {
             updated_at: Some(now),
             tags: None,
             priority: 0,
-            queue: None,
             attempts: 0,
-            last_error: None,
+            error_message: None,
             backtrace: None,
         }
     }
@@ -343,7 +342,6 @@ async fn enqueue_with_run_at(
 
     // Create job
     let mut job = Job::new(job_id.clone(), class, args_json);
-    job.queue = Some(queue_name);
     job.tags = tags;
     job.priority = priority.unwrap_or(0);
     if let Some(run_at) = run_at {
@@ -396,7 +394,6 @@ pub async fn enqueue_batch(
     for (args_json, priority) in jobs {
         let job_id = Ulid::new().to_string();
         let mut job = Job::new(job_id, class.clone(), args_json);
-        job.queue = Some(queue_name.clone());
         job.tags = tags.clone();
         job.priority = priority.unwrap_or(0);
         let job_json = job.to_json()?;
@@ -612,10 +609,12 @@ async fn fail_job_with_conn(
                 "error".to_string(),
                 serde_json::Value::String(super::error_parts(error).0),
             );
+        } else {
+            job.data =
+                serde_json::json!({ "args": job.data, "error": super::error_parts(error).0 });
         }
         let (message, backtrace) = super::error_parts(error);
-        job.attempts = job.attempts.saturating_add(1);
-        job.last_error = Some(message);
+        job.error_message = Some(message);
         job.backtrace = backtrace;
         job.status = JobStatus::Failed;
         job.updated_at = Some(Utc::now());
@@ -703,21 +702,23 @@ pub async fn get_jobs(
     Ok(jobs)
 }
 
-/// The job with `id`, if there is one.
-///
-/// # Errors
-///
-/// This function will return an error if it fails
-pub async fn find_job(client: &RedisPool, id: &str) -> Result<Option<Job>> {
+/// The job with `id`, if there is one, read by its key.
+async fn find_job(client: &RedisPool, id: &str) -> Result<Option<Job>> {
     let mut conn = get_connection(client).await?;
     let json: Option<String> = conn.get(format!("{JOB_KEY_PREFIX}{id}")).await?;
     let Some(mut job) = json.and_then(|json| Job::from_json(&json).ok()) else {
         return Ok(None);
     };
     if job.status == JobStatus::Queued {
-        let processing = format!("{PROCESSING_KEY_PREFIX}{}", job.queue_name());
-        if conn.sismember(&processing, id).await? {
-            job.status = JobStatus::Processing;
+        // The processing set is named after the queue the job was taken from.
+        let processing: Vec<String> = redis::cmd("KEYS")
+            .arg(format!("{PROCESSING_KEY_PREFIX}*"))
+            .query_async(&mut conn)
+            .await?;
+        for key in processing {
+            if conn.sismember(&key, id).await? {
+                job.status = JobStatus::Processing;
+            }
         }
     }
     Ok(Some(job))
@@ -931,8 +932,8 @@ pub async fn clear_jobs_older_than(
 /// in no queue and no processing set, so retrying it means writing the status
 /// back and re-adding the id to a queue ZSET.
 ///
-/// It goes back to the queue it was enqueued on. A job stored before the
-/// queue was recorded goes to `default`.
+/// A [`crate::jobs::Job`] goes back to the queue it names. A worker's job
+/// does not record its queue and goes to `default`.
 ///
 /// # Errors
 ///
@@ -1253,7 +1254,7 @@ impl QueueProvider for RedisQueue {
         get_jobs(&self.client, status, age_days).await
     }
 
-    async fn find_job(&self, id: &str) -> Result<Option<Job>> {
+    async fn get_job(&self, id: &str) -> Result<Option<Job>> {
         find_job(&self.client, id).await
     }
 
@@ -1427,9 +1428,8 @@ mod tests {
                 updated_at: Some(now - chrono::Duration::days(15)),
                 tags: None,
                 priority: 0,
-                queue: None,
                 attempts: 0,
-                last_error: None,
+                error_message: None,
                 backtrace: None,
             };
 
@@ -2209,9 +2209,8 @@ mod tests {
             updated_at: Some(Utc::now() - chrono::Duration::days(15)),
             tags: None,
             priority: 0,
-            queue: None,
             attempts: 0,
-            last_error: None,
+            error_message: None,
             backtrace: None,
         };
 
@@ -2227,9 +2226,8 @@ mod tests {
             updated_at: Some(Utc::now() - chrono::Duration::days(15)),
             tags: None,
             priority: 0,
-            queue: None,
             attempts: 0,
-            last_error: None,
+            error_message: None,
             backtrace: None,
         };
 
@@ -2498,6 +2496,21 @@ mod tests {
             .expect("dequeue")
             .expect("should have dequeued the untagged job");
         assert_eq!(job.id, "job2", "Should have picked job2");
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_job_queued_with_perform_later_runs_on_redis() {
+        let (redis_url, _container) = setup_redis_container().await;
+        let qcfg = RedisQueueConfig {
+            uri: redis_url,
+            dangerously_flush: false,
+            queues: Some(vec!["mailers".to_string()]),
+            num_workers: 1,
+            reaper: None,
+        };
+        let queue = create_provider(&qcfg).await.unwrap();
+        crate::jobs::record_tests::runs_jobs_on(Arc::new(queue), "on redis", false).await;
     }
 
     // `Client::open` does not eagerly connect, so these wiring tests don't

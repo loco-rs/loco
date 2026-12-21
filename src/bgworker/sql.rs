@@ -39,30 +39,10 @@ where
     Ok(())
 }
 
-/// Runs `insert` with the job's queue, and again without it on a table that
-/// has no `queue` column yet (one an older release made and no app or worker
-/// has started on since).
-pub(super) async fn insert_on_queue<T, F, Fut>(queue: Option<String>, insert: F) -> Result<T>
-where
-    F: Fn(Option<String>) -> Fut,
-    Fut: std::future::Future<Output = Result<T>>,
-{
-    let named = queue.is_some();
-    match insert(queue).await {
-        Err(err) if named && lacks_queue_column(&err) => insert(None).await,
-        result => result,
-    }
-}
-
-fn lacks_queue_column(error: &Error) -> bool {
-    let message = error.to_string();
-    message.contains("no column named queue") || message.contains("column \"queue\"")
-}
-
 /// A row's `task_data`.
 ///
 /// `SQLite` gives a `JSON` column numeric affinity, so arguments that are a
-/// bare number (a record's id) come back as an integer or a real, not as text.
+/// bare number come back as an integer or a real, not as text.
 fn task_data<R>(row: &R) -> Result<serde_json::Value>
 where
     R: sqlx::Row,
@@ -106,8 +86,9 @@ where
         sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
     for<'r> Option<i64>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
     for<'r> i32: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
-    for<'r> Option<String>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
+    for<'r> i64: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
     for<'r> Option<f64>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
+    for<'r> Option<String>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
 {
     let tags_json: Option<serde_json::Value> = row.try_get("tags").unwrap_or_default();
     let tags = tags_json.and_then(|json_val| {
@@ -139,13 +120,13 @@ where
         updated_at: row.try_get("updated_at").unwrap_or_default(),
         tags,
         priority: row.get("priority"),
-        queue: row.try_get("queue").unwrap_or_default(),
         attempts: row
-            .try_get::<i32, _>("attempts")
+            .try_get::<i64, _>("attempts")
             .ok()
+            .or_else(|| row.try_get::<i32, _>("attempts").ok().map(i64::from))
             .and_then(|n| u32::try_from(n).ok())
             .unwrap_or_default(),
-        last_error: row.try_get("last_error").unwrap_or_default(),
+        error_message: row.try_get("last_error").unwrap_or_default(),
         backtrace: row.try_get("backtrace").unwrap_or_default(),
     })
 }
@@ -277,6 +258,8 @@ async fn handle_failure<D: Driver>(
     policy: Option<&RetryPolicy>,
     err: &Error,
 ) -> Result<()> {
+    // Every failed run counts, retried or not, so a failed job shows how many
+    // runs it took (`jobs show`).
     // Whatever goes wrong here, the job must not stay `processing`.
     let attempts = match D::record_attempt(pool, &job.id, err).await {
         Ok(attempts) => Some(attempts),

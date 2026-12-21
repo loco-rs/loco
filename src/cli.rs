@@ -29,7 +29,7 @@ use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
 
-use crate::bgworker::{inspect::JobView, JobQuery, JobStatus};
+use crate::bgworker::{inspect::JobView, JobFilter, JobStatus};
 use crate::{
     app::{AppContext, Hooks},
     boot::{
@@ -673,7 +673,7 @@ enum JobsCommands {
         status: Option<Vec<JobStatus>>,
         /// At most this many jobs
         #[arg(long, default_value_t = 100)]
-        limit: u32,
+        limit: usize,
         #[command(flatten)]
         output: OutputArgs,
     },
@@ -1189,12 +1189,13 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
             limit,
             ..
         } => {
-            let query = JobQuery {
+            let filter = JobFilter {
                 queue: name.clone(),
                 status: status.clone(),
                 limit: Some(*limit),
+                ..JobFilter::default()
             };
-            let jobs: Vec<JobView> = match queue.find_jobs(&query).await {
+            let jobs: Vec<JobView> = match queue.list_jobs(&filter).await {
                 Ok(jobs) => jobs.iter().map(JobView::from).collect(),
                 Err(err) => exit_with(format, &CliError::new("queue_error", err.to_string())),
             };
@@ -1206,7 +1207,7 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
             Ok(())
         }
         JobsCommands::Show { id, .. } => {
-            let job = match queue.find_job(id).await {
+            let job = match queue.get_job(id).await {
                 Ok(Some(job)) => JobView::from(&job),
                 Ok(None) => exit_with(
                     format,

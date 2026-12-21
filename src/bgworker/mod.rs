@@ -89,94 +89,17 @@ pub struct Job {
     pub tags: Option<Vec<String>>,
     #[serde(default)]
     pub priority: i32,
-    /// The queue the job was put on; `None` is the default queue.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub queue: Option<String>,
-    /// How many runs of the job have failed.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    /// Runs that failed, retried or not. Only the Postgres and `SQLite`
+    /// providers count them; on Redis it stays `0`.
+    #[serde(default)]
     pub attempts: u32,
-    /// Why the last failed run failed.
+    /// Why the last failed run failed, kept across retries.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_error: Option<String>,
+    pub error_message: Option<String>,
     /// Where the last failure was raised. Only recorded when the error or
     /// panic carried a backtrace (run the worker with `RUST_BACKTRACE=1`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backtrace: Option<String>,
-}
-
-#[allow(clippy::trivially_copy_pass_by_ref)]
-const fn is_zero(n: &u32) -> bool {
-    *n == 0
-}
-
-/// The queue a job without one of its own is on.
-pub const DEFAULT_QUEUE: &str = "default";
-
-impl Job {
-    /// The queue the job is on.
-    #[must_use]
-    pub fn queue_name(&self) -> &str {
-        self.queue.as_deref().unwrap_or(DEFAULT_QUEUE)
-    }
-
-    /// The arguments the job was enqueued with, without the error a failed
-    /// run stores beside them.
-    #[must_use]
-    pub fn args(&self) -> JsonValue {
-        let mut args = self.data.clone();
-        if self.status != JobStatus::Failed {
-            return args;
-        }
-        // Postgres turns `null` arguments into `[null, {"error": ..}]`.
-        if let Some([first, second]) = args.as_array().map(Vec::as_slice)
-            && first.is_null()
-            && second.get("error").is_some()
-        {
-            return JsonValue::Null;
-        }
-        let Some(object) = args.as_object_mut() else {
-            return args;
-        };
-        if object.remove("error").is_none() {
-            return args;
-        }
-        // The Redis queue used to wrap arguments that are not an object.
-        if self.last_error.is_some() {
-            return args;
-        }
-        match object.remove("args") {
-            Some(inner) if object.is_empty() => inner,
-            Some(inner) => {
-                object.insert("args".to_string(), inner);
-                args
-            }
-            None => args,
-        }
-    }
-
-    /// Why the last failed run failed, also for jobs that failed before
-    /// [`Job::last_error`] was recorded.
-    #[must_use]
-    pub fn error(&self) -> Option<&str> {
-        self.last_error.as_deref().or_else(|| {
-            (self.status == JobStatus::Failed)
-                .then(|| self.data.get("error")?.as_str())
-                .flatten()
-        })
-    }
-}
-
-/// Which jobs [`Queue::find_jobs`] returns. Every filter left out matches
-/// every job.
-#[derive(Clone, Debug, Default)]
-pub struct JobQuery {
-    /// Only jobs on this queue; [`DEFAULT_QUEUE`] also matches jobs enqueued
-    /// without a queue.
-    pub queue: Option<String>,
-    /// Only jobs in one of these statuses.
-    pub status: Option<Vec<JobStatus>>,
-    /// At most this many jobs.
-    pub limit: Option<u32>,
 }
 
 /// The message and, when it has one, the backtrace of a job's failure.
@@ -193,7 +116,7 @@ pub(crate) fn error_parts(error: &Error) -> (String, Option<String>) {
 }
 
 thread_local! {
-    /// The backtrace of the last panic on this thread, for [`erase_worker`].
+    /// The backtrace of the last panic on this thread, for [`run_guarded`].
     static PANIC_BACKTRACE: std::cell::Cell<Option<std::backtrace::Backtrace>> =
         const { std::cell::Cell::new(None) };
 }
@@ -212,6 +135,65 @@ fn keep_panic_backtraces() {
             previous(info);
         }));
     });
+}
+
+impl Job {
+    /// The arguments the job was queued with. For a [`crate::jobs::Job`]
+    /// that is what [`crate::jobs::JobArgs::serialize_args`] wrote (a record
+    /// as its global id); for a `BackgroundWorker` job, its serialized args.
+    /// The error a failed run stored next to them is left out.
+    #[must_use]
+    pub fn args(&self) -> JsonValue {
+        if let Some(arguments) = crate::jobs::envelope_arguments(&self.data) {
+            return arguments.clone();
+        }
+        match &self.data {
+            JsonValue::Object(map) if map.contains_key("error") => {
+                // Redis wraps non-object args as `{"args": .., "error": ..}`.
+                if map.len() == 2
+                    && let Some(args) = map.get("args")
+                {
+                    return args.clone();
+                }
+                let mut map = map.clone();
+                map.remove("error");
+                JsonValue::Object(map)
+            }
+            other => other.clone(),
+        }
+    }
+
+    /// The message of the error the last failed run ended with, if a run
+    /// failed.
+    #[must_use]
+    pub fn last_error(&self) -> Option<&str> {
+        self.error_message
+            .as_deref()
+            .or_else(|| self.data.get("error").and_then(JsonValue::as_str))
+    }
+
+    /// The queue the job was sent to (Rails' `queue_name`): the one a
+    /// [`crate::jobs::Job`] names with `queue()`, else `"default"`.
+    #[must_use]
+    pub fn queue_name(&self) -> &str {
+        crate::jobs::envelope_queue(&self.data).unwrap_or(crate::jobs::DEFAULT_QUEUE)
+    }
+}
+
+/// Which jobs [`Queue::list_jobs`] returns. Every field left `None` matches
+/// every job.
+#[derive(Clone, Debug, Default)]
+pub struct JobFilter {
+    /// Jobs in any of these states.
+    pub status: Option<Vec<JobStatus>>,
+    /// Jobs on this queue ([`Job::queue_name`]).
+    pub queue: Option<String>,
+    /// Jobs of this class (the job's or worker's name).
+    pub name: Option<String>,
+    /// Jobs created at most this many days ago.
+    pub age_days: Option<i64>,
+    /// At most this many jobs, newest first.
+    pub limit: Option<usize>,
 }
 
 /// A boxed, type-erased job handler: takes a job's id and data and runs the
@@ -260,45 +242,63 @@ where
     Args: Send + Serialize + Sync + 'static + for<'de> Deserialize<'de>,
     W: BackgroundWorker<Args> + 'static,
 {
-    keep_panic_backtraces();
     let worker = Arc::new(worker);
     Box::new(move |_job_id: JobId, job_data: JobData| {
         let w = worker.clone();
         let scope = scope.clone();
         Box::pin(async move {
-            let args = serde_json::from_value::<Args>(job_data);
-            match args {
-                Ok(args) => {
-                    // Wrap the perform call in catch_unwind to handle panics
-                    PANIC_BACKTRACE.set(None);
-                    match std::panic::AssertUnwindSafe(scope.run(|| w.perform(args)))
-                        .catch_unwind()
-                        .await
-                    {
-                        Ok(result) => result,
-                        Err(panic) => {
-                            let panic_msg = panic
-                                .downcast_ref::<String>()
-                                .map(String::as_str)
-                                .or_else(|| panic.downcast_ref::<&str>().copied())
-                                .unwrap_or("Unknown panic occurred");
-                            tracing::error!(err = panic_msg, "worker panicked");
-                            let error = Error::string(panic_msg);
-                            Err(match PANIC_BACKTRACE.take() {
-                                Some(backtrace) => Error::WithBacktrace {
-                                    inner: Box::new(error),
-                                    backtrace: Box::new(backtrace),
-                                },
-                                None => error,
-                            })
-                        }
-                    }
-                }
-                Err(err) => Err(err.into()),
-            }
+            let args = serde_json::from_value::<Args>(job_data)?;
+            run_guarded(&scope, || w.perform(args)).await
         })
             as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
     })
+}
+
+/// Erases a [`crate::jobs::Job`] into a [`JobHandler`]: the handler finds
+/// the job's arguments again (loading a record on the app's database) and
+/// runs `perform` with `ctx`.
+pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -> JobHandler {
+    let ctx = Arc::new(ctx);
+    Box::new(move |_job_id: JobId, job_data: JobData| {
+        let ctx = ctx.clone();
+        let scope = scope.clone();
+        Box::pin(async move {
+            run_guarded(&scope, || crate::jobs::run_queued::<J>(&ctx, job_data)).await
+        })
+            as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
+    })
+}
+
+/// Runs a job inside `scope`, turning a panic into an error so one bad job
+/// cannot take its worker down.
+async fn run_guarded<F>(scope: &JobScope, make: impl FnOnce() -> F) -> Result<()>
+where
+    F: std::future::Future<Output = Result<()>>,
+{
+    keep_panic_backtraces();
+    PANIC_BACKTRACE.set(None);
+    match std::panic::AssertUnwindSafe(scope.run(make))
+        .catch_unwind()
+        .await
+    {
+        Ok(result) => result,
+        Err(panic) => {
+            let panic_msg = panic
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| panic.downcast_ref::<&str>().copied())
+                .unwrap_or("Unknown panic occurred");
+            tracing::error!(err = panic_msg, "worker panicked");
+            let error = Error::string(panic_msg);
+            Err(match PANIC_BACKTRACE.take() {
+                Some(backtrace) => Error::WithBacktrace {
+                    inner: Box::new(error),
+                    backtrace: Box::new(backtrace),
+                },
+                None => error,
+            })
+        }
+    }
 }
 
 /// What a queued job runs inside of: the app's clock as the one
@@ -487,31 +487,18 @@ pub trait QueueProvider: Send + Sync {
         age_days: Option<i64>,
     ) -> Result<Vec<Job>>;
 
-    /// The jobs `query` matches, newest first.
+    /// The job with this id, in any state, or `None`.
     ///
-    /// The default implementation filters [`QueueProvider::get_jobs`].
-    ///
-    /// # Errors
-    /// This function will return an error if it fails.
-    async fn find_jobs(&self, query: &JobQuery) -> Result<Vec<Job>> {
-        let mut jobs = self.get_jobs(query.status.as_ref(), None).await?;
-        if let Some(queue) = &query.queue {
-            jobs.retain(|job| job.queue_name() == queue);
-        }
-        jobs.sort_by(|a, b| (b.created_at, &b.id).cmp(&(a.created_at, &a.id)));
-        if let Some(limit) = query.limit {
-            jobs.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
-        }
-        Ok(jobs)
-    }
-
-    /// The job with `id`, if there is one.
+    /// The default implementation scans [`QueueProvider::get_jobs`].
     ///
     /// # Errors
-    /// This function will return an error if it fails.
-    async fn find_job(&self, id: &str) -> Result<Option<Job>> {
-        let jobs = self.get_jobs(None, None).await?;
-        Ok(jobs.into_iter().find(|job| job.id == id))
+    /// This function will return an error if reading the jobs fails.
+    async fn get_job(&self, id: &str) -> Result<Option<Job>> {
+        Ok(self
+            .get_jobs(None, None)
+            .await?
+            .into_iter()
+            .find(|job| job.id == id))
     }
 
     /// Cancels queued jobs by name.
@@ -1030,7 +1017,13 @@ impl Queue {
         self.0.shutdown()
     }
 
-    pub(crate) async fn get_jobs(
+    /// The jobs in any of `status` (all states when `None`), created at most
+    /// `age_days` ago (any age when `None`).
+    ///
+    /// # Errors
+    ///
+    /// When the provider cannot read its jobs, or none is configured.
+    pub async fn get_jobs(
         &self,
         status: Option<&Vec<JobStatus>>,
         age_days: Option<i64>,
@@ -1039,20 +1032,67 @@ impl Queue {
         self.0.get_jobs(status, age_days).await
     }
 
-    /// The jobs `query` matches, newest first.
+    /// The jobs `filter` selects, newest first: what `jobs list` shows. Each
+    /// carries its id, class, state, [`Job::args`], [`Job::attempts`] and
+    /// [`Job::last_error`].
     ///
     /// # Errors
-    /// If no queue provider is configured, or the queue cannot be read.
-    pub async fn find_jobs(&self, query: &JobQuery) -> Result<Vec<Job>> {
-        self.0.find_jobs(query).await
+    ///
+    /// When the provider cannot read its jobs, or none is configured.
+    pub async fn list_jobs(&self, filter: &JobFilter) -> Result<Vec<Job>> {
+        let mut jobs = self
+            .0
+            .get_jobs(filter.status.as_ref(), filter.age_days)
+            .await?;
+        jobs.retain(|job| {
+            filter.name.as_deref().is_none_or(|name| job.name == name)
+                && filter
+                    .queue
+                    .as_deref()
+                    .is_none_or(|queue| job.queue_name() == queue)
+        });
+        jobs.sort_by(|a, b| {
+            b.created_at
+                .cmp(&a.created_at)
+                .then_with(|| b.id.cmp(&a.id))
+        });
+        if let Some(limit) = filter.limit {
+            jobs.truncate(limit);
+        }
+        Ok(jobs)
     }
 
-    /// The job with `id`, if there is one.
+    /// The job with this id, in any state, or `None`: what `jobs show`
+    /// shows.
     ///
     /// # Errors
-    /// If no queue provider is configured, or the queue cannot be read.
-    pub async fn find_job(&self, id: &str) -> Result<Option<Job>> {
-        self.0.find_job(id).await
+    ///
+    /// When the provider cannot read its jobs, or none is configured.
+    pub async fn get_job(&self, id: &str) -> Result<Option<Job>> {
+        self.0.get_job(id).await
+    }
+
+    /// Registers the [`crate::jobs::Job`] `J` so this queue's workers can run
+    /// it. `Hooks::jobs` lists the jobs; boot calls this for each.
+    ///
+    /// # Errors
+    ///
+    /// When the provider refuses the handler, or `J` asks for retries the
+    /// provider cannot do.
+    pub async fn register_job<J: crate::jobs::Job>(&self, ctx: &AppContext) -> Result<()> {
+        let name = J::job_name().to_string();
+        tracing::info!(job = name, "Registering job");
+        crate::doctor::record_worker(std::any::type_name::<J>());
+        let handler = erase_job::<J>(ctx.clone(), self.job_scope());
+        self.0.register_handler(name.clone(), handler).await?;
+        if J::max_retries() > 0 {
+            let policy = RetryPolicy {
+                max_retries: J::max_retries(),
+                backoff: J::retry_backoff(),
+            };
+            self.0.set_retry_policy(name, policy).await?;
+        }
+        Ok(())
     }
 
     /// Cancels jobs based on the given job name for the configured queue provider.
@@ -1176,7 +1216,7 @@ impl Queue {
         for job in jobs {
             self.enqueue(
                 job.name.clone(),
-                job.queue,
+                None,
                 job.data,
                 job.tags.clone(),
                 Some(job.priority),

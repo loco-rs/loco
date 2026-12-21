@@ -111,14 +111,6 @@ expression: table_info
     },
     TableInfo {
         cid: 12,
-        name: "queue",
-        _type: "TEXT",
-        notnull: false,
-        dflt_value: None,
-        pk: false,
-    },
-    TableInfo {
-        cid: 13,
         name: "last_error",
         _type: "TEXT",
         notnull: false,
@@ -126,7 +118,7 @@ expression: table_info
         pk: false,
     },
     TableInfo {
-        cid: 14,
+        cid: 13,
         name: "backtrace",
         _type: "TEXT",
         notnull: false,
