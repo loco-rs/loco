@@ -52,7 +52,7 @@ pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
 pub use routing::{
     Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, Pattern, RedirectTarget, Route,
-    RouteSet, Segment, Verbs,
+    RouteCheck, RouteSet, Segment, Verbs,
 };
 use serde::Serialize;
 

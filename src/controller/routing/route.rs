@@ -25,7 +25,7 @@ use crate::app::AppContext;
 type MakeFn = Arc<dyn Fn(Verbs) -> MethodRouter<AppContext> + Send + Sync>;
 type WrapMethod = Arc<dyn Fn(MethodRouter<AppContext>) -> MethodRouter<AppContext> + Send + Sync>;
 type WrapRouter = Arc<dyn Fn(Router) -> Router + Send + Sync>;
-type RequestPredicate = Arc<dyn Fn(&Parts) -> bool + Send + Sync>;
+pub(crate) type RequestPredicate = Arc<dyn Fn(&Parts) -> bool + Send + Sync>;
 
 /// What a route runs.
 #[derive(Clone)]
@@ -426,11 +426,13 @@ impl Route {
 
     // ---- for the set and the resource builder ----
 
+    #[allow(dead_code)]
     pub(crate) fn set_controller(&mut self, controller: &'static str) -> &mut Self {
         self.controller = controller;
         self
     }
 
+    #[allow(dead_code)]
     pub(crate) fn set_action(&mut self, action: &'static str) -> &mut Self {
         self.action = action;
         self
