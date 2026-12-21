@@ -121,7 +121,7 @@ fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
 /// The request test is injected into `tests/requests/mod.rs`; an app written
 /// before request tests existed gets the (empty) file here, and its
 /// `tests/mod.rs` gets the `mod requests;` line that makes cargo compile it.
-fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
+pub(crate) fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
     if !rrgen.exists("tests/requests/mod.rs") {
         let dir = appinfo.working_dir.join("tests/requests");
         std::fs::create_dir_all(&dir)?;

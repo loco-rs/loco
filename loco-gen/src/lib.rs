@@ -5,6 +5,8 @@
 mod rrgen;
 pub use rrgen::{GenResult, RRgen};
 use serde_json::{json, Value};
+#[cfg(feature = "with-db")]
+mod authentication;
 mod controller;
 use colored::Colorize;
 use std::fmt::Write;
@@ -160,6 +162,10 @@ pub enum Component {
     Deployment {
         kind: DeploymentKind,
     },
+    /// Sign-in with an email address and a password: users, sessions and the
+    /// password reset.
+    #[cfg(feature = "with-db")]
+    Authentication {},
     /// OAuth sign-in for one provider (`github`, `google`, or a generic one).
     OAuth {
         /// The provider's name; also its key under `auth.oauth.providers`.
@@ -244,6 +250,8 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             render_template(rrgen, Path::new("mailer"), &vars)?
         }
         Component::Notifier { name } => notifier::generate(rrgen, &name, appinfo)?,
+        #[cfg(feature = "with-db")]
+        Component::Authentication {} => authentication::generate(rrgen, appinfo)?,
         Component::OAuth { provider } => oauth::generate(rrgen, &provider, appinfo)?,
         Component::Deployment { kind } => match kind {
             DeploymentKind::Docker {
