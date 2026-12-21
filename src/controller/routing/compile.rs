@@ -57,8 +57,18 @@ impl RouteCheck {
         if self.errors.is_empty() {
             Ok(self.warnings)
         } else {
-            Err(Error::Message(block("route errors", &self.errors)))
+            Err(Error::Message(self.error_message()))
         }
+    }
+
+    /// The errors as one block of text.
+    pub(crate) fn error_message(&self) -> String {
+        block("route errors", &self.errors)
+    }
+
+    /// The warnings as one block of text.
+    pub(crate) fn warning_message(&self) -> String {
+        block("route warnings", &self.warnings)
     }
 }
 
@@ -66,10 +76,10 @@ impl fmt::Display for RouteCheck {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut parts = Vec::new();
         if !self.errors.is_empty() {
-            parts.push(block("route errors", &self.errors));
+            parts.push(self.error_message());
         }
         if !self.warnings.is_empty() {
-            parts.push(block("route warnings", &self.warnings));
+            parts.push(self.warning_message());
         }
         f.write_str(&parts.join("\n"))
     }
@@ -139,7 +149,7 @@ fn clash(a: &Route, b: &Route) -> bool {
 /// Runs every check over `routes` and returns all that failed together.
 #[must_use]
 #[allow(clippy::too_many_lines)]
-pub(crate) fn check(routes: &[Route]) -> RouteCheck {
+pub fn check(routes: &[Route]) -> RouteCheck {
     let mut report = RouteCheck::default();
 
     for route in routes {
@@ -319,12 +329,11 @@ fn group(routes: &[Route]) -> Vec<(&str, Vec<&Route>)> {
             groups.push((path, vec![route]));
             continue;
         }
-        match index.get(path) {
-            Some(&i) => groups[i].1.push(route),
-            None => {
-                index.insert(path, groups.len());
-                groups.push((path, vec![route]));
-            }
+        if let Some(&i) = index.get(path) {
+            groups[i].1.push(route);
+        } else {
+            index.insert(path, groups.len());
+            groups.push((path, vec![route]));
         }
     }
     groups
@@ -336,7 +345,7 @@ fn group(routes: &[Route]) -> Vec<(&str, Vec<&Route>)> {
 /// # Errors
 ///
 /// When any check fails; the error lists every failure.
-pub(crate) fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>> {
+pub fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>> {
     let warnings = check(routes).into_result()?;
     if !warnings.is_empty() {
         tracing::warn!("{}", block("route warnings", &warnings));
@@ -347,14 +356,14 @@ pub(crate) fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppCo
         if let [route] = members.as_slice()
             && let Endpoint::Mount(mount) = route.endpoint()
         {
-            let mut router = mount.router().clone();
+            let mut mounted = mount.router().clone();
             for layer in route.layers().iter().rev() {
-                router = layer.wrap_router(router);
+                mounted = layer.wrap_router(mounted);
             }
             app = if path == "/" {
-                app.fallback_service(router)
+                app.fallback_service(mounted)
             } else {
-                app.nest_service(path, router)
+                app.nest_service(path, mounted)
             };
             continue;
         }
@@ -386,8 +395,9 @@ fn method_router(route: &Route) -> MethodRouter<AppContext> {
         method = layer.wrap_method(method);
     }
     let info = matches!(route.endpoint(), Endpoint::Handler(_)).then(|| {
-        let info =
-            RouteInfo::new(route.controller(), route.action()).with_param(route.param_name());
+        let info = RouteInfo::new(route.controller(), route.action())
+            .with_param(route.param_name())
+            .with_defaults(route.default_params().to_vec());
         match route.route_name() {
             Some(name) => info.with_name(name.to_string()),
             None => info,
@@ -413,10 +423,13 @@ fn redirect_router(to: Pattern, status: u16, verbs: Verbs) -> MethodRouter<AppCo
                     .find(|(key, _)| *key == name)
                     .map(|(_, value)| value.to_string())
             });
-            match filled.ok().and_then(|url| HeaderValue::from_str(&url).ok()) {
-                Some(location) => (status, [(header::LOCATION, location)]).into_response(),
-                None => StatusCode::NOT_FOUND.into_response(),
-            }
+            filled
+                .ok()
+                .and_then(|url| HeaderValue::from_str(&url).ok())
+                .map_or_else(
+                    || StatusCode::NOT_FOUND.into_response(),
+                    |location| (status, [(header::LOCATION, location)]).into_response(),
+                )
         }
     };
     match verbs.filter() {

@@ -12,7 +12,6 @@ use axum::{
     body::{Body, HttpBody},
     http::Request,
     response::sse::{Event, KeepAlive, Sse},
-    routing::get,
 };
 use chrono::{DateTime, TimeZone, Utc};
 use loco_orm::{migrate::reflect::Reflect, migrate::Migrations, Current, Db};
@@ -25,7 +24,7 @@ use crate::{
     boot::{create_app, run_task, BootResult, StartMode},
     clock,
     config::{Config, WorkerMode},
-    controller::{format, AppRoutes, Routes},
+    controller::{format, RouteSet},
     environment::Environment,
     prelude::Response,
     task::{self, Task, TaskInfo, Tasks},
@@ -98,10 +97,14 @@ async fn probe_handler() -> Result<Response> {
 
 async fn request_runs_on_the_app_database(backend: Backend) {
     let f = fixture(backend).await;
-    let router = AppRoutes::empty()
-        .add_route(Routes::new().add("/probe", get(probe_handler)))
-        .to_router::<tests_cfg::db::AppHook>(f.ctx.clone(), axum::Router::new())
-        .expect("router");
+    let mut routes = RouteSet::new();
+    routes.get("/probe", probe_handler);
+    let router = crate::boot::build_router::<tests_cfg::db::AppHook>(
+        routes,
+        f.ctx.clone(),
+        axum::Router::new(),
+    )
+    .expect("router");
     let req = Request::builder()
         .uri("/probe")
         .body(Body::empty())
@@ -147,14 +150,15 @@ async fn sse_handler(
 async fn streamed_body(backend: Backend, path: &str) -> String {
     let f = fixture(backend).await;
     f.ctx.clock.travel_to(at());
-    let router = AppRoutes::empty()
-        .add_route(
-            Routes::new()
-                .add("/stream", get(streaming_handler))
-                .add("/sse", get(sse_handler)),
-        )
-        .to_router::<tests_cfg::db::AppHook>(f.ctx.clone(), axum::Router::new())
-        .expect("router");
+    let mut routes = RouteSet::new();
+    routes.get("/stream", streaming_handler);
+    routes.get("/sse", sse_handler);
+    let router = crate::boot::build_router::<tests_cfg::db::AppHook>(
+        routes,
+        f.ctx.clone(),
+        axum::Router::new(),
+    )
+    .expect("router");
     let req = Request::builder()
         .uri(path)
         .body(Body::empty())
@@ -203,14 +207,11 @@ async fn sse_body_runs_in_the_request_scope_postgres() {
 
 /// A router with the probe, streaming and SSE routes behind the request scope.
 fn probe_router(f: &Fixture) -> axum::Router {
-    AppRoutes::empty()
-        .add_route(
-            Routes::new()
-                .add("/probe", get(probe_handler))
-                .add("/stream", get(streaming_handler))
-                .add("/panic", get(panicking_stream_handler)),
-        )
-        .to_router::<tests_cfg::db::AppHook>(f.ctx.clone(), axum::Router::new())
+    let mut routes = RouteSet::new();
+    routes.get("/probe", probe_handler);
+    routes.get("/stream", streaming_handler);
+    routes.get("/panic", panicking_stream_handler);
+    crate::boot::build_router::<tests_cfg::db::AppHook>(routes, f.ctx.clone(), axum::Router::new())
         .expect("router")
 }
 
@@ -284,10 +285,14 @@ async fn keep_alive_handler(
 async fn sse_keep_alive_runs_in_the_request_scope(backend: Backend) {
     let f = fixture(backend).await;
     f.ctx.clock.travel_to(at());
-    let router = AppRoutes::empty()
-        .add_route(Routes::new().add("/ka", get(keep_alive_handler)))
-        .to_router::<tests_cfg::db::AppHook>(f.ctx.clone(), axum::Router::new())
-        .expect("router");
+    let mut routes = RouteSet::new();
+    routes.get("/ka", keep_alive_handler);
+    let router = crate::boot::build_router::<tests_cfg::db::AppHook>(
+        routes,
+        f.ctx.clone(),
+        axum::Router::new(),
+    )
+    .expect("router");
     let req = Request::builder()
         .uri("/ka")
         .body(Body::empty())
@@ -516,9 +521,7 @@ impl Hooks for ProbeApp {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::empty()
-    }
+    fn routes(_routes: &mut RouteSet) {}
 
     async fn boot(
         mode: StartMode,

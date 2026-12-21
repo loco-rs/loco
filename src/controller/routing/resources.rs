@@ -156,7 +156,7 @@ pub struct Resources {
     actions: Vec<(Action, Route)>,
     members: Vec<Route>,
     collections: Vec<Route>,
-    nested: Vec<Resources>,
+    nested: Vec<Self>,
     shallow: bool,
     layers: Vec<LayerFn>,
     param_constraints: Vec<(Cow<'static, str>, Cow<'static, str>)>,
@@ -421,7 +421,7 @@ struct Nest {
 }
 
 /// Draws `resources` into `set`.
-pub(crate) fn draw(set: &mut RouteSet, resources: Resources) {
+pub fn draw(set: &mut RouteSet, resources: Resources) {
     draw_in(set, resources, &Nest::default());
 }
 
@@ -529,9 +529,8 @@ fn draw_routes(set: &mut RouteSet, mut res: Resources, nest: &Nest) {
     actions.sort_by_key(|(action, _)| *action);
     for (action, route) in actions {
         let (path, name) = match action {
-            Action::Index => (collection.clone(), plural_name(&collection_prefix)),
             Action::Create if res.singular => (member.clone(), singular_name(&member_prefix)),
-            Action::Create => (collection.clone(), plural_name(&collection_prefix)),
+            Action::Index | Action::Create => (collection.clone(), plural_name(&collection_prefix)),
             Action::New => (
                 format!("{collection}/{}", res.path_names.new),
                 format!("new_{}", singular_name(&collection_prefix)),
@@ -607,8 +606,9 @@ macro_rules! resources {
     };
 }
 
-/// The singular resource of a controller module: Rails' `resource
-/// :profile`. One per user or per parent, so no `{id}` in its paths and no
+/// The singular resource of a controller module: Rails' `resource :profile`.
+///
+/// One per user or per parent, so no `{id}` in its paths and no
 /// `index`; the actions are `new`, `create`, `show`, `edit`, `update` and
 /// `destroy`, chosen with `only:` and `except:` as in
 /// [`resources!`](crate::resources).

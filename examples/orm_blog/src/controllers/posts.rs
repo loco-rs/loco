@@ -13,7 +13,7 @@ use crate::{
 };
 
 #[debug_handler]
-async fn index(
+pub async fn index(
     State(ctx): State<AppContext>,
     Query(paging): Query<PaginationQuery>,
     Query(listing): Query<Listing>,
@@ -23,7 +23,7 @@ async fn index(
 }
 
 #[debug_handler]
-async fn show(
+pub async fn show(
     jwt: Option<auth::JWT>,
     State(ctx): State<AppContext>,
     Path(slug): Path<String>,
@@ -39,7 +39,7 @@ async fn show(
 }
 
 #[debug_handler]
-async fn create(
+pub async fn create(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Json(params): Json<CreateParams>,
@@ -50,7 +50,7 @@ async fn create(
 }
 
 #[debug_handler]
-async fn update(
+pub async fn update(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
@@ -62,7 +62,7 @@ async fn update(
 }
 
 #[debug_handler]
-async fn publish(
+pub async fn publish(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
@@ -80,7 +80,7 @@ async fn publish(
 }
 
 #[debug_handler]
-async fn remove(
+pub async fn destroy(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
@@ -91,13 +91,4 @@ async fn remove(
         .on(&ctx.db)
         .await?;
     format::empty()
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/posts")
-        .add("/", get(index).post(create))
-        // One path, one parameter name: `show` reads it as a slug, the writes as an id.
-        .add("/{key}", get(show).patch(update).delete(remove))
-        .add("/{key}/publish", post(publish))
 }

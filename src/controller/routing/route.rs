@@ -25,7 +25,7 @@ use crate::app::AppContext;
 type MakeFn = Arc<dyn Fn(Verbs) -> MethodRouter<AppContext> + Send + Sync>;
 type WrapMethod = Arc<dyn Fn(MethodRouter<AppContext>) -> MethodRouter<AppContext> + Send + Sync>;
 type WrapRouter = Arc<dyn Fn(Router) -> Router + Send + Sync>;
-pub(crate) type RequestPredicate = Arc<dyn Fn(&Parts) -> bool + Send + Sync>;
+pub type RequestPredicate = Arc<dyn Fn(&Parts) -> bool + Send + Sync>;
 
 /// What a route runs.
 #[derive(Clone)]
@@ -55,9 +55,11 @@ impl HandlerTarget {
         Self {
             id: TypeId::of::<H>(),
             type_name: std::any::type_name::<H>(),
-            make: Arc::new(move |verbs: Verbs| match verbs.filter() {
-                Some(filter) => axum::routing::on(filter, handler.clone()),
-                None => axum::routing::any(handler.clone()),
+            make: Arc::new(move |verbs: Verbs| {
+                verbs.filter().map_or_else(
+                    || axum::routing::any(handler.clone()),
+                    |filter| axum::routing::on(filter, handler.clone()),
+                )
             }),
         }
     }
@@ -511,7 +513,7 @@ impl fmt::Debug for Route {
 /// a `controllers` module the controller is the parent module
 /// (`loco_rs::controller::monitoring::ping` is `monitoring#ping`). A closure
 /// has neither.
-pub(crate) fn controller_action(type_name: &'static str) -> (&'static str, &'static str) {
+pub fn controller_action(type_name: &'static str) -> (&'static str, &'static str) {
     let path = type_name.split('<').next().unwrap_or(type_name);
     if path.contains('{') {
         return ("", "");

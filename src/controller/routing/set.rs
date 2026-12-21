@@ -237,26 +237,34 @@ impl RouteSet {
     /// Draws `draw` under `/name`, with route names prefixed `name_`: Rails'
     /// `namespace :api`. The handlers' own module path (`api::posts`)
     /// already gives the controller (`api/posts`).
+    ///
+    /// ```rust
+    /// # use loco_rs::prelude::*;
+    /// # mod posts { pub async fn index() -> &'static str { "" } }
+    /// let mut routes = RouteSet::new();
+    /// routes.namespace("api", |api| api.resources(resources!(posts, only: [index])));
+    /// assert_eq!(routes.find("api_posts").unwrap().path().as_str(), "/api/posts");
+    /// ```
     #[track_caller]
-    pub fn namespace<F>(&mut self, name: &str, draw: F) -> &mut Self
+    pub fn namespace<F>(&mut self, name: &str, draw: F)
     where
         F: FnOnce(&mut Self),
     {
         let name = name.trim_matches('/');
         let prefix = name.replace('/', "_");
-        self.open(name, Some(Cow::Owned(prefix)), draw)
+        self.open(name, Some(Cow::Owned(prefix)), draw);
     }
 
     /// Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`.
     #[track_caller]
-    pub fn scope<F>(&mut self, path: &str, draw: F) -> &mut Self
+    pub fn scope<F>(&mut self, path: &str, draw: F)
     where
         F: FnOnce(&mut Self),
     {
-        self.open(path, None, draw)
+        self.open(path, None, draw);
     }
 
-    fn open<F>(&mut self, path: &str, name: Option<Cow<'static, str>>, draw: F) -> &mut Self
+    fn open<F>(&mut self, path: &str, name: Option<Cow<'static, str>>, draw: F)
     where
         F: FnOnce(&mut Self),
     {
@@ -265,7 +273,6 @@ impl RouteSet {
         self.scope.push(Scope::new(path, name, start));
         draw(self);
         self.close();
-        self
     }
 
     fn close(&mut self) {
@@ -452,6 +459,24 @@ impl RouteSet {
 
     // ---- for the resource builder and the compiler ----
 
+    /// The set boot serves: the set-wide scope applied, with the framework's
+    /// own routes ([`monitoring`](crate::controller::monitoring)) before the
+    /// app's, except at the paths the app draws itself. The app's scope does
+    /// not cover them, so a login layer on every route leaves them open.
+    #[must_use]
+    pub(crate) fn with_framework_routes(self) -> Self {
+        let app = self.into_routes();
+        let mut framework = Self::new();
+        crate::controller::monitoring::draw(&mut framework);
+        let mut routes = framework.into_routes();
+        routes.retain(|route| !app.iter().any(|drawn| drawn.path() == route.path()));
+        routes.extend(app);
+        Self {
+            routes,
+            ..Self::new()
+        }
+    }
+
     /// Adds `route` under the current scope's path and returns it.
     pub(crate) fn push(&mut self, mut route: Route) -> &mut Route {
         let path = route.path().under(&self.current().path);
@@ -483,15 +508,14 @@ impl RouteSet {
     /// assert_eq!(routes.find("post").unwrap().path().as_str(), "/posts/{id}");
     /// ```
     #[track_caller]
-    pub fn resources(&mut self, resources: impl IntoResources) -> &mut Self {
+    pub fn resources(&mut self, resources: impl IntoResources) {
         super::resources::draw(self, resources.into_resources());
-        self
     }
 
     /// Draws a singular resource (see [`resource!`](crate::resource)).
     #[track_caller]
-    pub fn resource(&mut self, resource: impl IntoResources) -> &mut Self {
-        self.resources(resource)
+    pub fn resource(&mut self, resource: impl IntoResources) {
+        self.resources(resource);
     }
 
     /// The path of the scope being drawn: `/api`.

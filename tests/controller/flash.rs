@@ -8,7 +8,6 @@ use axum::http::StatusCode;
 use loco_rs::{
     auth::session::{Flash, Session},
     config::{Auth, SessionConfig, SessionStoreKind},
-    controller::AppRoutes,
     prelude::*,
     tests_cfg::db::AppHook,
     validation::{ModelValidationErrors, ValidationError},
@@ -105,22 +104,19 @@ async fn app_with_ctx(configure: impl FnOnce(&mut SessionConfig)) -> (TestServer
         session: Some(session),
         ..Default::default()
     });
-    let router = AppRoutes::empty()
-        .add_route(
-            Routes::new()
-                .add("/page", get(page))
-                .add("/notice", get(notice))
-                .add("/hop", get(hop))
-                .add("/hop2", get(hop2))
-                .add("/api", get(api))
-                .add("/posts", post(create))
-                .add("/extracted", get(extracted))
-                .add("/login", get(login))
-                .add("/logout", get(logout))
-                .add("/page_and_flash", get(page_and_flash)),
-        )
-        .to_router::<AppHook>(ctx.clone(), axum::Router::new())
-        .unwrap();
+    let mut routes = RouteSet::new();
+    routes.get("/page", page);
+    routes.get("/notice", notice);
+    routes.get("/hop", hop);
+    routes.get("/hop2", hop2);
+    routes.get("/api", api);
+    routes.post("/posts", create);
+    routes.get("/extracted", extracted);
+    routes.get("/login", login);
+    routes.get("/logout", logout);
+    routes.get("/page_and_flash", page_and_flash);
+    let router =
+        loco_rs::boot::build_router::<AppHook>(routes, ctx.clone(), axum::Router::new()).unwrap();
     let server = TestServer::builder().save_cookies().build(router).unwrap();
     (server, ctx)
 }
@@ -373,14 +369,10 @@ async fn nested_secrets_never_reach_the_flash() {
         }),
         ..Default::default()
     });
-    let router = AppRoutes::empty()
-        .add_route(
-            Routes::new()
-                .add("/signup", get(signup))
-                .add("/extracted", get(show)),
-        )
-        .to_router::<AppHook>(ctx, axum::Router::new())
-        .unwrap();
+    let mut routes = RouteSet::new();
+    routes.get("/signup", signup);
+    routes.get("/extracted", show);
+    let router = loco_rs::boot::build_router::<AppHook>(routes, ctx, axum::Router::new()).unwrap();
     let server = TestServer::builder().save_cookies().build(router).unwrap();
 
     let res = server.get("/signup").await;

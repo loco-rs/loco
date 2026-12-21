@@ -1,6 +1,5 @@
 pub mod app;
 pub mod config;
-pub mod controllers;
 #[cfg(loco_db)]
 pub mod db;
 #[cfg(test)]

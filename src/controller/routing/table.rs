@@ -11,22 +11,24 @@
 //! [`path_named`]: RouteTable::path_named
 //! [`path_for`]: RouteTable::path_for
 
-use std::{any::TypeId, collections::HashMap, sync::Arc};
+use std::{
+    any::TypeId,
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use axum::http::Method;
 use regex::Regex;
 
 use super::{
     compile::anchored,
+    params::{fill, name_matches, PathArgs, PathParams},
     route::{Constraint, Endpoint, HandlerTarget},
     Pattern, Route, RouteSet,
 };
 #[cfg(loco_db)]
 use crate::orm::ToParam;
-use crate::{
-    controller::route_table::{fill, PathArgs, PathParams},
-    Error, Result,
-};
+use crate::{Error, Result};
 
 /// Every route of the app, with the lookups over them. Cloning shares the
 /// routes.
@@ -41,6 +43,7 @@ struct Inner {
     by_handler: HashMap<TypeId, Vec<usize>>,
     by_name: HashMap<String, usize>,
     /// Model type to the handler `path_for` links it to.
+    #[cfg_attr(not(loco_db), allow(dead_code))]
     by_type: HashMap<TypeId, TypeId>,
     /// Pattern to the routes drawn at it, in drawing order.
     matcher: matchit::Router<Vec<usize>>,
@@ -84,10 +87,11 @@ impl<'a> Recognized<'a> {
 }
 
 impl RouteTable {
-    /// The table of `routes`.
+    /// The table of `routes`, with the set-wide name prefix, layers,
+    /// constraints and defaults on every route.
     #[must_use]
     pub fn from_routes(routes: &RouteSet) -> Self {
-        Self::new(routes.entries().to_vec())
+        Self::new(routes.clone().into_routes())
     }
 
     /// The table of `routes`, in drawing order.
@@ -130,6 +134,7 @@ impl RouteTable {
     /// Links records of type `M` to `handler`, so
     /// [`path_for(&post)`](Self::path_for) knows where a `Post` lives. Rails
     /// infers `post_path(post)` from the class; Rust has no such inference.
+    #[cfg(loco_db)]
     #[must_use]
     pub fn resolve<M, H, T>(mut self, _handler: H) -> Self
     where
@@ -291,6 +296,50 @@ impl RouteTable {
         )
     }
 
+    /// Like [`path`](Self::path), with the handler given by name: the full
+    /// type name or any `::` suffix of it (`posts::show`, `show`). A name no
+    /// handler has is looked up as a route name (`post`). This is what the
+    /// Tera function `path(to="posts::show", id=1)` calls; in Rust prefer
+    /// [`path`](Self::path), which the compiler checks.
+    ///
+    /// # Errors
+    ///
+    /// When no handler or route, or more than one handler, has that name,
+    /// plus the errors of [`path`](Self::path).
+    pub fn path_by_name(&self, name: &str, params: &BTreeMap<String, String>) -> Result<String> {
+        let args = PathArgs::named(params.iter().map(|(key, value)| (key.as_str(), value)));
+        let mut candidates: Vec<(TypeId, &'static str)> = Vec::new();
+        for route in &self.0.routes {
+            if let Endpoint::Handler(target) = route.endpoint()
+                && name_matches(target.type_name(), name)
+                && !candidates.iter().any(|(seen, _)| *seen == target.id())
+            {
+                candidates.push((target.id(), target.type_name()));
+            }
+        }
+        match candidates.as_slice() {
+            [] => self.find(name).map_or_else(
+                || {
+                    Err(Error::Message(format!(
+                        "no route runs a handler named `{name}`, and no route has that name{}",
+                        self.hint()
+                    )))
+                },
+                |route| fill_route(route, args),
+            ),
+            [(id, full)] => self.path_of(*id, full, args),
+            several => Err(Error::Message(format!(
+                "`{name}` names {} handlers ({}); write more of the path",
+                several.len(),
+                several
+                    .iter()
+                    .map(|(_, full)| *full)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))),
+        }
+    }
+
     fn path_of(&self, id: TypeId, name: &str, args: PathArgs) -> Result<String> {
         let routes = self.0.by_handler.get(&id).ok_or_else(|| {
             Error::Message(format!(
@@ -395,7 +444,7 @@ fn decode(value: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-#[cfg(test)]
+#[cfg(all(test, loco_db))]
 mod tests {
     use super::*;
     use crate::controller::routing::RouteSet;
@@ -426,14 +475,12 @@ mod tests {
     }
     use controllers::{comments, posts};
 
-    #[cfg(loco_db)]
     #[loco_orm::model(crate = loco_orm, table_name = "table_posts")]
     pub struct Post {
         pub id: loco_orm::Id<Post>,
         pub title: String,
     }
 
-    #[cfg(loco_db)]
     #[allow(non_snake_case)]
     fn Post(id: i64) -> Post {
         Post {
@@ -516,7 +563,6 @@ mod tests {
         assert_eq!(hit.param("format"), Some("bin"));
     }
 
-    #[cfg(loco_db)]
     #[test]
     fn builds_paths_from_handlers_records_and_names() {
         let table = table().resolve::<Post, _, _>(posts::show);
@@ -552,7 +598,6 @@ mod tests {
         assert!(table.path(comments::show, 1).is_err());
         assert!(table.path(controllers::nowhere, ()).is_err());
         assert!(table.path_named("missing", ()).is_err());
-        #[cfg(loco_db)]
         assert!(table.path_for(&Post(1)).is_err());
         assert!(table.path(posts::show, "..").is_err());
     }

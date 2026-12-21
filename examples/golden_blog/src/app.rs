@@ -1,4 +1,4 @@
-use loco_rs::app::{AppContext, Hooks};
+use loco_rs::app::Hooks;
 use loco_rs::{controller::RouteSet, jobs::Jobs, orm::migrate::Migrations, task::Tasks}; // new
 
 use crate::{jobs::notify_commenters_job::NotifyCommentersJob, migrations, routes, tasks::publish_post::PublishPost};
