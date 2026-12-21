@@ -18,7 +18,6 @@ use loco_rs::{
 use std::path::Path;
 
 pub struct App;
-#[async_trait]
 impl Hooks for App {
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
@@ -66,7 +65,7 @@ impl Hooks for App {
     }
 
     #[allow(unused_variables)]
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         tasks.register(tasks::signup_digest::SignupDigest);
         tasks.register(tasks::user_create::UserCreate);

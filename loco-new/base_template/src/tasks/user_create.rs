@@ -4,7 +4,6 @@ use crate::models::user::User;
 
 pub struct UserCreate;
 
-#[async_trait]
 impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {

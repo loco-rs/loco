@@ -4,7 +4,6 @@ use crate::models::user::User;
 
 pub struct UserDelete;
 
-#[async_trait]
 impl Task for UserDelete {
     fn task(&self) -> TaskInfo {
         TaskInfo {
