@@ -1,15 +1,15 @@
-error[E0277]: the trait bound `Params: Validate` is not satisfied
+error[E0277]: the trait bound `Params: loco_rs::prelude::Validate` is not satisfied
   --> tests/ui/json_validate_not_validate.rs:17:24
    |
 17 |     assert_extractor::<JsonValidate<Params>>();
    |                        ^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
-help: the trait `Validate` is not implemented for `Params`
+help: the trait `loco_rs::prelude::Validate` is not implemented for `Params`
   --> tests/ui/json_validate_not_validate.rs:9:1
    |
  9 | struct Params {
    | ^^^^^^^^^^^^^
-   = help: the following other types implement trait `Validate`:
+   = help: the following other types implement trait `loco_rs::prelude::Validate`:
              &BTreeMap<K, V>
              &HashMap<K, V, S>
              &T
