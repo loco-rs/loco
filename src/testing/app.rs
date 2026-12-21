@@ -32,12 +32,18 @@ use loco_orm::fixtures::FixtureFolder;
 
 #[cfg(loco_db)]
 use super::db::TestSupport;
-use super::request::RequestConfig;
+use super::{
+    jobs::{EnqueuedJob, TestQueue},
+    request::RequestConfig,
+};
 use crate::{
     app::{AppContext, Hooks},
-    bgworker, boot,
-    config::Config,
+    bgworker::{self, Queue},
+    boot,
+    config::{Config, WorkerMode},
     environment::Environment,
+    jobs::{Job, JobArgs},
+    task::{Tasks, Vars},
     Error, Result,
 };
 
@@ -55,6 +61,8 @@ pub struct TestApp {
     pub app_context: AppContext,
     /// The app's router, as the test server serves it.
     pub router: Option<Router>,
+    queue: std::sync::Arc<TestQueue>,
+    tasks: std::sync::Arc<Tasks>,
     #[cfg(loco_db)]
     fixtures: Arc<FixtureFolder>,
     #[cfg(loco_db)]
@@ -84,6 +92,164 @@ impl TestApp {
     {
         Ok(self.fixtures.get::<M>(label).on(&self.ctx.db).await?)
     }
+}
+
+/// Jobs (Rails' `ActiveJob::TestHelper`). Every job the app queues lands on
+/// an in-memory test queue. Under `workers.mode: ForegroundBlocking` it also
+/// runs before `perform_later` returns; under `BackgroundQueue` it waits for
+/// [`TestApp::perform_enqueued_jobs`].
+impl TestApp {
+    /// Every job queued since boot (or the last
+    /// [`clear_enqueued_jobs`](TestApp::clear_enqueued_jobs)), oldest first.
+    #[must_use]
+    pub fn enqueued_jobs(&self) -> Vec<EnqueuedJob> {
+        self.queue.enqueued()
+    }
+
+    /// The queued jobs of `J`, oldest first.
+    #[must_use]
+    pub fn enqueued_jobs_of<J: Job>(&self) -> Vec<EnqueuedJob> {
+        self.enqueued_jobs()
+            .into_iter()
+            .filter(|job| job.name == J::job_name())
+            .collect()
+    }
+
+    /// Every job run so far, oldest first.
+    #[must_use]
+    pub fn performed_jobs(&self) -> Vec<EnqueuedJob> {
+        self.queue.performed()
+    }
+
+    /// Runs the jobs waiting on the queue, and the jobs they queue in turn,
+    /// until none is left; how many ran (Rails' `perform_enqueued_jobs`).
+    ///
+    /// # Errors
+    /// The first job that fails, or one whose type is not registered.
+    pub async fn perform_enqueued_jobs(&self) -> Result<usize> {
+        self.ctx.db_scope(|| self.queue.perform_enqueued()).await
+    }
+
+    /// Forgets the jobs queued and run so far; the waiting ones are dropped.
+    pub fn clear_enqueued_jobs(&self) {
+        self.queue.clear_recorded();
+    }
+
+    /// Fails the test unless exactly `count` jobs were queued.
+    #[track_caller]
+    pub fn assert_enqueued_jobs(&self, count: usize) {
+        let jobs = self.enqueued_jobs();
+        assert!(
+            jobs.len() == count,
+            "expected {count} enqueued jobs, got {}: {}",
+            jobs.len(),
+            names(&jobs)
+        );
+    }
+
+    /// Fails the test if any job was queued.
+    #[track_caller]
+    pub fn assert_no_enqueued_jobs(&self) {
+        self.assert_enqueued_jobs(0);
+    }
+
+    /// Fails the test unless exactly `count` jobs ran.
+    #[track_caller]
+    pub fn assert_performed_jobs(&self, count: usize) {
+        let jobs = self.performed_jobs();
+        assert!(
+            jobs.len() == count,
+            "expected {count} performed jobs, got {}: {}",
+            jobs.len(),
+            names(&jobs)
+        );
+    }
+
+    /// Fails the test unless a `J` was queued with `args` (Rails'
+    /// `assert_enqueued_with(job:, args:)`); a record matches by its id.
+    #[track_caller]
+    pub fn assert_enqueued_with<J: Job>(&self, args: &J::Args) {
+        let want = match args.serialize_args() {
+            Ok(want) => want,
+            Err(err) => panic!("cannot serialize the arguments of {}: {err}", J::job_name()),
+        };
+        let jobs = self.enqueued_jobs_of::<J>();
+        assert!(
+            jobs.iter().any(|job| job.args == want),
+            "no {} was enqueued with {want}; enqueued: {:?}",
+            J::job_name(),
+            jobs.iter().map(|job| &job.args).collect::<Vec<_>>()
+        );
+    }
+}
+
+/// Mail (Rails' `ActionMailer::TestHelper`). A test app sends through the
+/// test transport, whatever `config/test.yaml` says.
+#[cfg(feature = "mailer")]
+impl TestApp {
+    /// The mails sent so far (Rails' `ActionMailer::Base.deliveries`).
+    #[must_use]
+    pub fn deliveries(&self) -> crate::mailer::Deliveries {
+        self.ctx.mailer.deliveries()
+    }
+
+    /// Fails the test unless exactly `count` mails were sent.
+    #[track_caller]
+    pub fn assert_emails(&self, count: usize) {
+        let sent = self.deliveries().count;
+        assert!(sent == count, "expected {count} emails sent, got {sent}");
+    }
+
+    /// Fails the test if any mail was sent.
+    #[track_caller]
+    pub fn assert_no_emails(&self) {
+        self.assert_emails(0);
+    }
+
+    /// Fails the test unless exactly `count` mails were queued with
+    /// `deliver_later`.
+    #[track_caller]
+    pub fn assert_enqueued_emails(&self, count: usize) {
+        let queued = self
+            .enqueued_jobs()
+            .iter()
+            .filter(|job| MAIL_JOBS.contains(&job.name.as_str()))
+            .count();
+        assert!(
+            queued == count,
+            "expected {count} enqueued emails, got {queued}"
+        );
+    }
+}
+
+/// The jobs that deliver a mail queued with `deliver_later`.
+#[cfg(feature = "mailer")]
+const MAIL_JOBS: [&str; 3] = ["DeliverMailJob", "MailerWorker", "MultiMailerWorker"];
+
+/// Tasks.
+impl TestApp {
+    /// Runs the task `name` with `vars` (`[("dry_run", "true")]`) as
+    /// `cargo loco task name dry_run:true` would, in this test's database.
+    ///
+    /// # Errors
+    /// No such task, or what the task returns.
+    pub async fn run_task(&self, name: &str, vars: &[(&str, &str)]) -> Result<()> {
+        let vars = Vars::from_cli_args(
+            vars.iter()
+                .map(|(key, value)| ((*key).to_string(), (*value).to_string()))
+                .collect(),
+        );
+        self.ctx
+            .db_scope(|| self.tasks.run(&self.ctx, name, &vars))
+            .await
+    }
+}
+
+fn names(jobs: &[EnqueuedJob]) -> String {
+    jobs.iter()
+        .map(|job| job.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 impl TestApp {
@@ -175,11 +341,13 @@ impl<H: Hooks> BootTest<H> {
 
     async fn boot(self) -> Result<TestApp> {
         let environment = Environment::Test;
-        #[cfg_attr(not(loco_db), allow(unused_mut))]
         let mut config = match self.config {
             Some(config) => config,
             None => H::load_config(&environment).await?,
         };
+        // The test queue below replaces whatever queue the config names.
+        let inline = config.workers.mode != WorkerMode::BackgroundQueue;
+        config.workers.mode = WorkerMode::ForegroundBlocking;
         #[cfg(loco_db)]
         let db = test_database::<H>(&mut config, self.isolated, &self.fixtures).await?;
         #[cfg(not(loco_db))]
@@ -187,7 +355,7 @@ impl<H: Hooks> BootTest<H> {
             pinned: false,
             fresh: true,
         };
-        let ctx = Box::pin(boot::create_context_on::<H>(
+        let mut ctx = Box::pin(boot::create_context_on::<H>(
             &environment,
             config,
             db.pinned,
@@ -198,6 +366,17 @@ impl<H: Hooks> BootTest<H> {
             #[cfg(loco_db)]
             crate::db::load_fixtures(&ctx.db, &self.fixtures).await?;
         }
+        // Rails' `:test` queue adapter and `:test` delivery method.
+        let queue = std::sync::Arc::new(TestQueue::new(inline));
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        ctx.queue_provider = Some(std::sync::Arc::new(Queue::from_provider(queue.clone())));
+        #[cfg(feature = "mailer")]
+        {
+            ctx.mailer = crate::mailer::EmailSender::stub();
+        }
+        Box::pin(boot::register_workers::<H>(&ctx)).await?;
+        let mut tasks = Tasks::default();
+        H::tasks(&mut tasks);
         let booted = Box::pin(boot::run_app::<H>(&boot::StartMode::ServerOnly, ctx)).await?;
         let router = booted.router.clone().unwrap_or_default();
         let request = TestServer::new_with_config(
@@ -210,6 +389,8 @@ impl<H: Hooks> BootTest<H> {
             request,
             app_context: booted.app_context,
             router: booted.router,
+            queue,
+            tasks: std::sync::Arc::new(tasks),
             #[cfg(loco_db)]
             fixtures: Arc::new(FixtureFolder::read(&self.fixtures)?),
             #[cfg(loco_db)]

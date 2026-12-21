@@ -3,6 +3,7 @@
 
 use std::{collections::BTreeMap, fmt::Write, path::PathBuf};
 
+use crate::cli::output::say;
 use colored::Colorize;
 
 use crate::{
@@ -23,28 +24,33 @@ pub enum RoutesFormat {
     Json,
 }
 
-pub fn show_list_endpoints<H: Hooks>(filter: &RouteFilter, expanded: bool, format: RoutesFormat) {
+pub fn show_list_endpoints<H: Hooks>(
+    filter: &RouteFilter,
+    expanded: bool,
+    format: RoutesFormat,
+) -> serde_json::Value {
     let routes = drawn_routes::<H>();
     let report = RouteReport::of(&RouteTable::from_routes(&routes)).filtered(filter);
     match (format, expanded) {
-        (RoutesFormat::Json, _) => println!("{}", report.json()),
-        (RoutesFormat::Table, true) => print!("{}", report.expanded()),
-        (RoutesFormat::Table, false) => print!("{}", report.table()),
+        (RoutesFormat::Json, _) => say!("{}", report.json()),
+        (RoutesFormat::Table, true) => say!("{}", report.expanded().trim_end_matches('\n')),
+        (RoutesFormat::Table, false) => say!("{}", report.table().trim_end_matches('\n')),
     }
     if format == RoutesFormat::Table {
         show_route_check(&routes.check());
     }
+    serde_json::from_str(&report.json()).unwrap_or_default()
 }
 
 /// What the boot-time route check has to say, under the table.
 fn show_route_check(check: &RouteCheck) {
     if !check.errors().is_empty() {
-        println!();
-        println!("{}", check.error_message().red());
+        say!();
+        say!("{}", check.error_message().red());
     }
     if !check.warnings().is_empty() {
-        println!();
-        println!("{}", check.warning_message().yellow());
+        say!();
+        say!("{}", check.warning_message().yellow());
     }
 }
 

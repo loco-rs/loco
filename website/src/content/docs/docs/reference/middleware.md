@@ -349,3 +349,27 @@ cargo loco middleware --config  # also print each middleware's JSON config
 ```
 
 `src/cli.rs:100-104`, backed by `list_middlewares` (`src/boot.rs:588-597`), which calls each middleware's `name()`, `is_enabled()`, and `config()`.
+
+## Editing the stack by type: `Hooks::middleware`
+
+`Hooks::middleware` is Rails' `config.middleware`: the stack arrives holding
+the built-in layers, **outermost first**, and you edit it by type. Per-built-in
+settings stay in `config/<env>.yaml`.
+
+```rust
+fn middleware(stack: &mut MiddlewareStack) {
+    stack.insert_after::<RequestId>(Tenant::layer()); // sees requests after RequestId
+    stack.insert_before::<PoweredBy>(Audit::layer());
+    stack.swap::<Fallback>(MyFallback);
+    stack.remove::<PoweredBy>();
+}
+```
+
+`push` adds at the inner end (next to the routes, Rails' `use`), `unshift` at
+the outer end. A type that is not in the stack fails boot with every missing
+name in one error, before the database is touched. An app that overrides
+`Hooks::middlewares` builds its own list; `Hooks::middleware` is not called.
+
+`cargo loco middleware` prints the layers the app serves, outermost first and
+numbered; `--json` gives `{"ok":true,"middleware":[{"position":1,"name":..,..}]}`
+(layer config only with `--config`).

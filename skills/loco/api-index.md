@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::testing::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`Method`, `RouteTable`, `app`, `db`, `prelude`, `redaction`, `request`, `routing`, `select`, `selector`, `sign_in`
+`EnqueuedJob`, `Method`, `RouteTable`, `app`, `db`, `prelude`, `redaction`, `request`, `routing`, `select`, `selector`, `sign_in`
 
 ## `loco_rs`
 
@@ -653,7 +653,8 @@ since they restate the trait's own API.
 
 ### `Reply`
 
-- `fn` **silent**`() -> Self` — A command whose output is its own
+- `fn` **said**`() -> Self` — A command that printed with `say!`: under `--json` the lines it said
+- `fn` **silent**`() -> Self` — A command whose output is its own (a server, a watcher)
 
 ### `RoutesFormat`
 
@@ -668,6 +669,10 @@ since they restate the trait's own API.
 - `fn` **emit**`(format: OutputFormat, value: &T, text: &str) -> ExitCode` — Prints a success in `format`: the JSON object from [`success_json`], or
 - `fn` **emit_error**`(format: OutputFormat, err: &CliError) -> ExitCode` — Prints a failure in `format`: the JSON object on stdout, or the message
 - `fn` **is_interactive**`(yes: bool) -> bool` — Whether a command may prompt: only when `--yes` was not given and both
+- `fn` **json_mode**`() -> bool` — Whether the command runs under `--json`
+- `fn` **said**`() -> Vec<String>` — The lines [`say!`] has printed so far
+- `fn` **say_args**`(args: Arguments)` — Human-readable progress or tables a command prints while it works:
+- `fn` **set_json_mode**`(json: bool)` — Called once by the CLI entry point: under `--json`, [`say!`] writes to
 - `fn` **success_json**`(value: &T) -> Value` — The JSON object printed for a success: `{"ok":true}` plus the fields of
 
 ### `CliError`
@@ -697,6 +702,15 @@ since they restate the trait's own API.
 
 - `variant` **Json** — One JSON object
 - `variant` **Text** — Text for a person
+## `cli::schema`
+
+- `const` **SPECS** — Every command's spec
+- `struct` **Spec**` { path: &str, fields: &[(&str, &str)], streaming: bool, interactive: bool, non_interactive: Option<&str>, mutates: bool }` — What one command promises
+- `fn` **document**`(root: &Command, version: &str) -> Value` — The document `help --json` prints
+- `fn` **error_schema**`() -> Value` — The failure object every command prints under `--json`
+- `fn` **exit_codes**`() -> [ExitCode; 5]` — The exit codes, for the contract test
+- `fn` **find**`(path: &str) -> Option<&Spec>` — The spec of a command path, an exact entry before a `family *` one
+- `fn` **leaves**`(root: &Command) -> Vec<(String, &Command)>` — The leaf commands of `root` as paths (`db migrate`), without clap's own
 ## `clock`
 
 - `struct` **Clock** — A source of the current time that tests can stop and move
@@ -2418,9 +2432,23 @@ since they restate the trait's own API.
 
 ### `TestApp`
 
+- `fn` **assert_emails**`(self: &Self, count: usize)` — Fails the test unless exactly `count` mails were sent
+- `fn` **assert_enqueued_emails**`(self: &Self, count: usize)` — Fails the test unless exactly `count` mails were queued with
+- `fn` **assert_enqueued_jobs**`(self: &Self, count: usize)` — Fails the test unless exactly `count` jobs were queued
+- `fn` **assert_enqueued_with**`(self: &Self, args: &J::Args)` — Fails the test unless a `J` was queued with `args` (Rails'
+- `fn` **assert_no_emails**`(self: &Self)` — Fails the test if any mail was sent
+- `fn` **assert_no_enqueued_jobs**`(self: &Self)` — Fails the test if any job was queued
+- `fn` **assert_performed_jobs**`(self: &Self, count: usize)` — Fails the test unless exactly `count` jobs ran
+- `fn` **clear_enqueued_jobs**`(self: &Self)` — Forgets the jobs queued and run so far; the waiting ones are dropped
 - `field` **ctx** — The app's context. `ctx.db` runs every statement in this test's
+- `fn` **deliveries**`(self: &Self) -> Deliveries` — The mails sent so far (Rails' `ActionMailer::Base.deliveries`)
+- `fn` **enqueued_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job queued since boot (or the last
+- `fn` **enqueued_jobs_of**`(self: &Self) -> Vec<EnqueuedJob>` — The queued jobs of `J`, oldest first
 - `fn` **fixture**`(self: &Self, label: &str) -> Result<M> where M: Keyed<Key = Id<M>>` — The `M` fixture labelled `label`, as this test sees it (Rails'
+- `fn` **perform_enqueued_jobs**`(self: &Self) -> Result<usize>` — Runs the jobs waiting on the queue, and the jobs they queue in turn,
+- `fn` **performed_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job run so far, oldest first
 - `field` **request** — Requests to the app's routes, served in process
+- `fn` **run_task**`(self: &Self, name: &str, vars: &[(&str, &str)]) -> Result<()>` — Runs the task `name` with `vars` (`[("dry_run", "true")]`) as
 - `fn` **scope**`(self: &Self, fut: F) -> F::Output` — Run `fut` with this test's database as the one statements use when
 ## `testing::db`
 
@@ -2449,6 +2477,9 @@ since they restate the trait's own API.
 - `fn` **cleanup_db**`(self: &Self)` — Cleans up the database
 - `fn` **get_connection_str**`(self: &Self) -> &str` — Returns the connection string
 - `fn` **init_db**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Initializes the database
+## `testing::jobs`
+
+- `struct` **EnqueuedJob**` { id: String, name: String, queue: String, args: Value, run_at: Option<DateTime<Utc>> }` — A job a test queued
 ## `testing::redaction`
 
 - `fn` **cleanup_email**`() -> Vec<(&str, &str)>` — Combines cleanup filters from emails  that can be dynamic

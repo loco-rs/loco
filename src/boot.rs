@@ -11,6 +11,7 @@ use axum::Router;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
+use crate::cli::output::say;
 #[cfg(loco_db)]
 use crate::db;
 use crate::{
@@ -190,7 +191,7 @@ async fn shutdown_and_await_queue_worker(
         queue.shutdown()?;
     }
 
-    println!("press ctrl-c again to force quit");
+    say!("press ctrl-c again to force quit");
     select! {
         _ = handle => {}
         () = shutdown_signal() => {}
@@ -220,7 +221,7 @@ pub async fn run_task<H: Hooks>(
     } else {
         let list = tasks.list();
         for item in &list {
-            println!("{:<30}[{}]", item.name, item.detail);
+            say!("{:<30}[{}]", item.name, item.detail);
         }
     }
     Ok(())
@@ -279,7 +280,7 @@ pub async fn run_scheduler<H: Hooks>(
 
     let scheduler = scheduler::<H>(app_context, config, name, tag)?;
     if list {
-        println!("{scheduler}");
+        say!("{scheduler}");
         Ok(())
     } else {
         Ok(scheduler.run().await?)
@@ -353,7 +354,7 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
-            println!("{}", db::status_table::<H>(&app_context.db).await?);
+            say!("{}", db::status_table::<H>(&app_context.db).await?);
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
@@ -377,7 +378,7 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
                 std::fs::create_dir_all(dir)?;
             }
             std::fs::write(SCHEMA_DUMP_FILE, schema)?;
-            println!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
+            say!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
         }
         RunDbCommand::SchemaLoad => {
             db::refuse_in_production(&app_context.environment, "db schema load")?;
@@ -672,7 +673,7 @@ async fn setup_routes_scoped<H: Hooks>(
     Ok(crate::controller::scope_requests(router, app_context))
 }
 
-async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
+pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);
