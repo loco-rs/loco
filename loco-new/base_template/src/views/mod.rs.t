@@ -1,5 +1,3 @@
-{%- if settings.auth -%} 
-pub mod auth;
-{%- else -%} 
+{%- if not settings.auth -%}
 pub mod home;
 {%- endif -%}

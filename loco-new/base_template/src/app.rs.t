@@ -26,7 +26,7 @@ use crate::{
     , initializers
     {%- endif %} 
     {%- if settings.auth %}
-    , models::users::User
+    , models::user::User
     {%- endif %}
     {%- if settings.background %}
     , workers::downloader::DownloadWorker
@@ -72,13 +72,13 @@ impl Hooks for App {
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
-        {%- if settings.auth %}
-            .add_route(controllers::auth::routes())
-        {%- else %}
+        {%- if not settings.auth %}
             .add_route(controllers::home::routes())
-        {%- endif %}
-        {%- if settings.asset and settings.asset.kind == "server" %}
+            {%- if settings.asset and settings.asset.kind == "server" %}
             .add_route(controllers::page::routes())
+            {%- endif %}
+        {%- elif settings.asset and settings.asset.kind == "server" %}
+            .allow_unauthenticated(|routes| routes.add_route(controllers::page::routes()))
         {%- endif %}
     }
 
