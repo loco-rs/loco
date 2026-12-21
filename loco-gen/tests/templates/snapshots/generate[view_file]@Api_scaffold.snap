@@ -1,6 +1,6 @@
 ---
 source: loco-gen/tests/templates/scaffold.rs
-expression: "fs::read_to_string(dtos_path.join(\"posts.rs\")).expect(\"dto file missing\")"
+expression: "fs::read_to_string(views_path.join(\"posts.rs\")).expect(\"view file missing\")"
 ---
 use loco_rs::prelude::{Decimal, Timestamp};
 use ts_rs::TS;
@@ -36,7 +36,7 @@ impl From<PostStatus> for crate::models::posts::PostStatus {
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct PostDto {
+pub struct PostView {
     #[ts(type = "number")]
     pub id: i64,
     pub title: String,
@@ -54,7 +54,15 @@ pub struct PostDto {
     pub updated_at: Timestamp,
 }
 
-impl From<crate::models::posts::Post> for PostDto {
+impl PostView {
+    /// The wire shape of one `Post`.
+    #[must_use]
+    pub fn new(m: &crate::models::posts::Post) -> Self {
+        Self::from(m.clone())
+    }
+}
+
+impl From<crate::models::posts::Post> for PostView {
     fn from(m: crate::models::posts::Post) -> Self {
         Self {
             id: m.id.into_inner(),
@@ -68,31 +76,4 @@ impl From<crate::models::posts::Post> for PostDto {
             updated_at: m.updated_at,
         }
     }
-}
-
-// What the model's own rules (`#[validate(..)]` on its fields) cannot say is
-// not here either: presence and uniqueness are checked by the model when the
-// row is written, and a failure comes back as a 422 with the field's messages.
-#[derive(serde::Serialize, serde::Deserialize, TS)]
-#[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct CreatePost {
-    pub title: String,
-    pub content: String,
-    pub status: PostStatus,
-    #[ts(type = "string")]
-    pub price: Decimal,
-    #[ts(type = "string | null")]
-    pub published_at: Option<Timestamp>,
-}
-
-#[derive(serde::Serialize, serde::Deserialize, TS)]
-#[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct UpdatePost {
-    pub title: String,
-    pub content: String,
-    pub status: PostStatus,
-    #[ts(type = "string")]
-    pub price: Decimal,
-    #[ts(type = "string | null")]
-    pub published_at: Option<Timestamp>,
 }

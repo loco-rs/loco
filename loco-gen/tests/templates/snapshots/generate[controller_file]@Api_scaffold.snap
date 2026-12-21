@@ -7,20 +7,30 @@ use axum::http::StatusCode;
 use loco_rs::prelude::*;
 
 use crate::{
-    dtos::{
-        common::Page,
-        posts::{CreatePost, PostDto, UpdatePost},
-    },
     models::posts::{self, Post},
     models::users::User,
+    views::{
+        common::Page,
+        posts::{PostStatus, PostView},
+    },
 };
 
+/// What a client may send: the owner key is never in it.
+#[derive(serde::Deserialize)]
+struct Params {
+    title: String,
+    content: String,
+    status: PostStatus,
+    price: Decimal,
+    published_at: Option<Timestamp>,
+}
+
 #[debug_handler]
-async fn list(
+async fn index(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Query(pagination): Query<PaginationQuery>,
-) -> Result<Json<Page<PostDto>>> {
+) -> Result<Json<Page<PostView>>> {
     let page = Post::query()
         .filter(Post::user_id.eq(auth.user.id))
         .order(Post::id)
@@ -32,7 +42,7 @@ async fn list(
 }
 
 #[debug_handler]
-async fn get_one(
+async fn show(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
@@ -42,14 +52,14 @@ async fn get_one(
     if item.user_id != auth.user.id {
         return not_found();
     }
-    Ok(Json(PostDto::from(item)).into_response())
+    Ok(Json(PostView::new(&item)).into_response())
 }
 
 #[debug_handler]
 async fn create(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
-    Json(params): Json<CreatePost>,
+    Json(params): Json<Params>,
 ) -> Result<Response> {
     let item = Post::create(
         Post::new()
@@ -63,7 +73,7 @@ async fn create(
     .on(&ctx.db)
     .await?;
 
-    Ok((StatusCode::CREATED, Json(PostDto::from(item))).into_response())
+    Ok((StatusCode::CREATED, Json(PostView::new(&item))).into_response())
 }
 
 #[debug_handler]
@@ -71,7 +81,7 @@ async fn update(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
-    Json(params): Json<UpdatePost>,
+    Json(params): Json<Params>,
 ) -> Result<Response> {
     let item = Post::find(id).on(&ctx.db).await?;
     if item.user_id != auth.user.id {
@@ -91,11 +101,11 @@ async fn update(
         .on(&ctx.db)
         .await?;
 
-    Ok(Json(PostDto::from(item)).into_response())
+    Ok(Json(PostView::new(&item)).into_response())
 }
 
 #[debug_handler]
-async fn remove(
+async fn destroy(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
@@ -115,10 +125,10 @@ async fn remove(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/posts")
-        .get("/", list)
+        .get("/", index)
         .post("/", create)
-        .get("/{id}", get_one)
+        .get("/{id}", show)
         .put("/{id}", update)
         .patch("/{id}", update)
-        .delete("/{id}", remove)
+        .delete("/{id}", destroy)
 }
