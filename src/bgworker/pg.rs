@@ -1082,6 +1082,28 @@ mod tests {
         (pool, container)
     }
 
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_job_queued_with_perform_later_runs_on_postgres() {
+        let (pg_url, _container) = setup_postgres_database().await;
+        let qcfg = PostgresQueueConfig {
+            uri: pg_url,
+            dangerously_flush: false,
+            enable_logging: false,
+            max_connections: 2,
+            min_connections: 1,
+            connect_timeout: 500,
+            idle_timeout: 500,
+            poll_interval_sec: 1,
+            num_workers: 1,
+            reaper: None,
+            retention: None,
+        };
+        let queue = create_provider(&qcfg).await.unwrap();
+        crate::jobs::record_tests::runs_jobs_on(std::sync::Arc::new(queue), "on postgres", true)
+            .await;
+    }
+
     #[tokio::test]
     async fn can_initialize_database() {
         let (pool, _container) = setup_pg_test().await;

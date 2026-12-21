@@ -20,5 +20,6 @@ expression: jobs
         ),
         tags: None,
         priority: 0,
+        attempts: 0,
     },
 ]
