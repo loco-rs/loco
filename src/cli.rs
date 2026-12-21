@@ -585,13 +585,21 @@ impl ComponentArg {
 
 #[derive(Subcommand)]
 enum DbCommands {
-    /// Create schema
+    /// Create the database
     Create,
+    /// Create the database if it is missing, then load the schema (or migrate) and
+    /// seed a database nothing has run on yet; migrate one that has
+    #[cfg(loco_db)]
+    Prepare,
+    /// Drop the database
+    #[cfg(loco_db)]
+    Drop,
     /// Migrate schema (up)
     Migrate,
-    /// Run one down migration, or add a number to run multiple down migrations
-    /// (i.e. `down 2`)
-    Down {
+    /// Roll back the last migration, or add a number to roll back several
+    /// (i.e. `rollback 2`)
+    #[command(alias = "down")]
+    Rollback {
         /// The number of migrations to rollback
         #[arg(default_value_t = 1)]
         steps: u32,
@@ -622,27 +630,68 @@ enum DbCommands {
         #[arg(long, default_value = "src/fixtures")]
         from: PathBuf,
     },
-    /// Dump database schema
+    /// Dump the database schema to `db/schema.rs` (the default), or load it
     #[cfg(loco_db)]
-    Schema,
+    Schema {
+        #[command(subcommand)]
+        command: Option<SchemaCommands>,
+    },
+    /// Load the test fixtures into the database
+    #[cfg(loco_db)]
+    Fixtures {
+        #[command(subcommand)]
+        command: FixturesCommands,
+    },
+}
+
+#[cfg(loco_db)]
+#[derive(Subcommand, Debug, Clone)]
+enum SchemaCommands {
+    /// Write the database schema to `db/schema.rs`
+    Dump,
+    /// Empty the database and build it from `Hooks::schema`, recording every
+    /// migration as applied
+    Load,
+}
+
+#[cfg(loco_db)]
+#[derive(Subcommand, Debug, Clone)]
+enum FixturesCommands {
+    /// Replace the rows of every table that has a fixture file
+    Load {
+        /// The fixture folder
+        #[arg(long, default_value = "tests/fixtures")]
+        from: PathBuf,
+    },
 }
 
 impl From<DbCommands> for RunDbCommand {
     fn from(value: DbCommands) -> Self {
         match value {
             DbCommands::Migrate => Self::Migrate,
-            DbCommands::Down { steps } => Self::Down(steps),
+            DbCommands::Rollback { steps } => Self::Down(steps),
             #[cfg(loco_db)]
             DbCommands::Redo { steps } => Self::Redo(steps),
             DbCommands::Reset => Self::Reset,
             DbCommands::Status => Self::Status,
             DbCommands::Truncate => Self::Truncate,
             DbCommands::Seed { reset, from, dump } => Self::Seed { reset, from, dump },
+            #[cfg(loco_db)]
+            DbCommands::Prepare => Self::Prepare,
             DbCommands::Create => {
                 unreachable!("Create db should't handled in the global db commands")
             }
             #[cfg(loco_db)]
-            DbCommands::Schema => Self::Schema,
+            DbCommands::Drop => unreachable!("drop runs before the app connects"),
+            #[cfg(loco_db)]
+            DbCommands::Schema { command } => match command {
+                None | Some(SchemaCommands::Dump) => Self::Schema,
+                Some(SchemaCommands::Load) => Self::SchemaLoad,
+            },
+            #[cfg(loco_db)]
+            DbCommands::Fixtures {
+                command: FixturesCommands::Load { from },
+            } => Self::FixturesLoad(from),
         }
     }
 }
@@ -990,6 +1039,25 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
             json: serde_json::json!({ "created": true }),
             text: String::new(),
         });
+    }
+    // `db drop` never connects to the database it drops; `db prepare` creates it first.
+    if let Commands::Db { command, .. } = &cli.command {
+        match command {
+            DbCommands::Drop => {
+                logger::init::<H>(&config.logger)?;
+                let dropped = db::drop(&config.database.uri, &environment).await?;
+                return Ok(Reply {
+                    json: serde_json::json!({ "dropped": true }),
+                    text: format!("{dropped}\n"),
+                });
+            }
+            DbCommands::Prepare => {
+                if let Some(created) = db::create_if_missing(&config.database.uri).await? {
+                    println!("{created}");
+                }
+            }
+            _ => {}
+        }
     }
 
     let app_context = create_context::<H>(&environment, config).await?;
@@ -1479,6 +1547,55 @@ mod tests {
     fn command_tree_is_well_formed() {
         Cli::command().debug_assert();
         Playground::command().debug_assert();
+    }
+
+    #[cfg(loco_db)]
+    fn db_command(args: &[&str]) -> RunDbCommand {
+        match Cli::try_parse_from(args).expect("parses").command {
+            Commands::Db { command, .. } => command.into(),
+            _ => panic!("expected db"),
+        }
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn db_commands_take_their_rails_names() {
+        assert!(matches!(
+            db_command(&["loco", "db", "rollback"]),
+            RunDbCommand::Down(1)
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "down", "3"]),
+            RunDbCommand::Down(3)
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "prepare"]),
+            RunDbCommand::Prepare
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema"]),
+            RunDbCommand::Schema
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema", "dump"]),
+            RunDbCommand::Schema
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema", "load"]),
+            RunDbCommand::SchemaLoad
+        ));
+        match db_command(&["loco", "db", "fixtures", "load"]) {
+            RunDbCommand::FixturesLoad(from) => assert_eq!(from, PathBuf::from("tests/fixtures")),
+            other => panic!("{other:?}"),
+        }
+        let drop = Cli::try_parse_from(["loco", "db", "drop"]).expect("parses");
+        assert!(matches!(
+            drop.command,
+            Commands::Db {
+                command: DbCommands::Drop,
+                ..
+            }
+        ));
     }
 
     #[cfg(loco_db)]

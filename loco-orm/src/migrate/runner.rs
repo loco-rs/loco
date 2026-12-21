@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::{plan_entry, Direction, Entry, Migrations, Planned};
+use super::{plan_entry, Change, Direction, Entry, Migrations, Planned, Schema};
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result, Violation};
@@ -223,6 +223,15 @@ impl std::fmt::Debug for Migrator<'_> {
 }
 
 /// One row of `schema_migrations`.
+/// A schema dump's `schema` function run as the body of one migration.
+struct SchemaBody(fn(&mut Schema));
+
+impl Change for SchemaBody {
+    fn up(&self, s: &mut Schema) {
+        (self.0)(s);
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Recorded {
     name: String,
@@ -998,6 +1007,45 @@ impl<'a> Migrator<'a> {
         self.with_session(async |s| {
             self.drop_everything(s).await?;
             self.up_in(s, i64::MAX, None).await
+        })
+        .await
+    }
+
+    /// Rails `db:schema:load`: drop everything in the database, build it again from
+    /// `schema` (the `pub fn schema` a schema dump writes), and record every migration
+    /// as applied, so none is pending. The schema runs as one migration under the latest
+    /// version (version `0` when there are none); the result is that one run.
+    pub async fn load_schema(&self, schema: fn(&mut Schema)) -> Result<Vec<Applied>> {
+        let entries = self.entries()?;
+        let (version, name) = entries
+            .last()
+            .map_or((0, "schema".to_owned()), |e| (e.version, e.name.clone()));
+        let body = Migrations::new().table_names(&self.migrations.names).add(
+            version,
+            &name,
+            SchemaBody(schema),
+        );
+        let loader = Migrator {
+            db: self.db,
+            migrations: body,
+            lock_timeout: self.lock_timeout,
+            listeners: Vec::new(),
+            verbose: self.verbose,
+            messages: Arc::clone(&self.messages),
+            timestamped: false,
+            validate_timestamps: false,
+            environment: self.environment.clone(),
+            metadata: self.metadata.clone(),
+            ledger: self.ledger.clone(),
+        };
+        self.with_session(async |s| {
+            self.drop_everything(s).await?;
+            let out = loader.up_in(s, i64::MAX, None).await?;
+            let now = self.db.now().naive_utc();
+            for entry in entries.iter().filter(|e| e.version != version) {
+                s.insert_row(entry, now, false).await?;
+            }
+            Ok(out)
         })
         .await
     }
