@@ -14,19 +14,18 @@ injections:
         routes.layer(RequireAuthentication);
         routes.allow_unauthenticated(|routes| {
             routes.scope("/api", |routes| {
-                let limit = RateLimit::new(10, std::time::Duration::from_secs(180));
-                routes.resource(
-                    resource!(crate::controllers::sessions, only: [create])
-                        .name("session")
-                        .path("session")
-                        .layer(limit.clone()),
-                );
+                let period = std::time::Duration::from_secs(180);
+                routes
+                    .post("/session", crate::controllers::sessions::create)
+                    .rate_limit(10, period);
                 routes.resource(
                     resource!(crate::controllers::sessions, only: [show, destroy])
                         .name("session")
                         .path("session"),
                 );
-                routes.resources(resources!(crate::controllers::passwords, only: [create]).layer(limit));
+                routes
+                    .post("/passwords", crate::controllers::passwords::create)
+                    .rate_limit(10, period);
                 routes.resources(
                     resources!(crate::controllers::passwords, only: [update]).param("token"),
                 );

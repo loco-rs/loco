@@ -229,9 +229,8 @@ mod tests {
         use tower::ServiceExt;
 
         use crate::{
-            auth::RequireAuthentication,
-            controller::{app_routes::scope_requests, rate_limit::RateLimit},
-            resource, resources,
+            auth::RequireAuthentication, controller::app_routes::scope_requests, resource,
+            resources,
         };
 
         pub mod sessions {
@@ -255,13 +254,9 @@ mod tests {
         let mut routes = RouteSet::new();
         routes.layer(RequireAuthentication);
         routes.allow_unauthenticated(|routes| {
-            let limit = RateLimit::new(2, Duration::from_secs(180));
-            routes.resource(
-                resource!(sessions, only: [create])
-                    .name("session")
-                    .path("session")
-                    .layer(limit),
-            );
+            routes
+                .post("/session", sessions::create)
+                .rate_limit(2, Duration::from_secs(180));
             routes.resource(
                 resource!(sessions, only: [new, destroy])
                     .name("session")
