@@ -1,7 +1,6 @@
 use crate::settings::AppSettings;
 #[allow(unused_imports)]
 use crate::{controllers, models::users::User, tasks, workers::downloader::DownloadWorker};
-use async_trait::async_trait;
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     bgworker::{BackgroundWorker, Queue},
@@ -16,7 +15,6 @@ use loco_rs::{
 use std::path::Path;
 
 pub struct App;
-#[async_trait]
 impl Hooks for App {
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
@@ -62,7 +60,7 @@ impl Hooks for App {
     }
 
     #[allow(unused_variables)]
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete);

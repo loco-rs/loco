@@ -4,11 +4,10 @@ message: "Frontend `Edit` page for `{{ pascal_singular }}` was added successfull
 ---
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { use{{ pascal_singular }}, useUpdate{{ pascal_singular }} } from "../../api/{{ snake_plural }}";
+import { type Update{{ pascal_singular }}, use{{ pascal_singular }}, useUpdate{{ pascal_singular }} } from "../../api/{{ snake_plural }}";
 {%- for e in enums %}
 import type { {{ e.enum_type }} } from "../../bindings/{{ e.enum_type }}";
 {%- endfor %}
-import type { Update{{ pascal_singular }} } from "../../bindings/Update{{ pascal_singular }}";
 {% for e in enums %}
 const {{ e.options_const }}: {{ e.enum_type }}[] = [{% for v in e.variants %}"{{ v.value }}"{% if not loop.last %}, {% endif %}{% endfor %}];
 {% endfor %}

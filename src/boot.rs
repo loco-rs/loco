@@ -209,7 +209,7 @@ pub async fn run_task<H: Hooks>(
     vars: &task::Vars,
 ) -> Result<()> {
     let mut tasks = Tasks::default();
-    H::register_tasks(&mut tasks);
+    H::tasks(&mut tasks);
 
     if let Some(task) = task {
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
@@ -308,13 +308,26 @@ pub enum RunDbCommand {
         from: PathBuf,
         dump: bool,
     },
-    /// Dump the database schema as loco-orm migration source (`schema_dump.rs`).
+    /// Dump the database schema as loco-orm migration source ([`SCHEMA_DUMP_FILE`]).
     Schema,
+    /// Empty the database and build it from [`Hooks::schema`], recording every
+    /// migration as applied (Rails `db:schema:load`).
+    SchemaLoad,
+    /// Load the schema (or migrate) and seed a database nothing has run on yet;
+    /// migrate one that has (Rails `db:prepare`, once the database exists).
+    Prepare,
+    /// Replace the rows of every table that has a fixture file in the folder (Rails
+    /// `db:fixtures:load`).
+    FixturesLoad(PathBuf),
 }
 
-/// The file `cargo loco db schema` writes.
+/// The file `cargo loco db schema` writes (Rails' `db/schema.rb`).
 #[cfg(loco_db)]
-pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
+pub const SCHEMA_DUMP_FILE: &str = "db/schema.rs";
+
+/// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
+#[cfg(loco_db)]
+const SEED_DIR: &str = "src/fixtures";
 
 /// Handles database commands.
 #[cfg(loco_db)]
@@ -369,8 +382,41 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::Schema => {
             let schema = db::dump_schema(&app_context.db).await?;
+            if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
+                std::fs::create_dir_all(dir)?;
+            }
             std::fs::write(SCHEMA_DUMP_FILE, schema)?;
             println!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
+        }
+        RunDbCommand::SchemaLoad => {
+            db::refuse_in_production(&app_context.environment, "db schema load")?;
+            let schema = H::schema().ok_or_else(|| {
+                Error::string(&format!(
+                    "no schema to load: dump one with `cargo loco db schema dump` and \
+                     return its `schema` function from `Hooks::schema` ({SCHEMA_DUMP_FILE})"
+                ))
+            })?;
+            db::cli_migrator::<H>(&app_context.db)
+                .load_schema(schema)
+                .await?;
+        }
+        RunDbCommand::Prepare => {
+            let migrator = db::cli_migrator::<H>(&app_context.db);
+            if migrator.current_version().await?.is_none() {
+                if let Some(schema) = H::schema() {
+                    migrator.load_schema(schema).await?;
+                }
+                migrator.up().await?;
+                app_context
+                    .db_scope(|| H::seed(app_context, Path::new(SEED_DIR)))
+                    .await?;
+            } else {
+                migrator.up().await?;
+            }
+        }
+        RunDbCommand::FixturesLoad(from) => {
+            let loaded = db::load_fixtures(&app_context.db, &from).await?;
+            println!("Loaded {loaded} fixture rows from '{}'", from.display());
         }
     }
     Ok(())
@@ -384,6 +430,16 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
 pub async fn create_context<H: Hooks>(
     environment: &Environment,
     config: Config,
+) -> Result<AppContext> {
+    Box::pin(create_context_on::<H>(environment, config, false)).await
+}
+
+/// [`create_context`], with `ctx.db` pinned to one transaction that is never
+/// committed when `pinned` is set (a test's database: [`loco_orm::Db::pinned`]).
+pub(crate) async fn create_context_on<H: Hooks>(
+    environment: &Environment,
+    config: Config,
+    pinned: bool,
 ) -> Result<AppContext> {
     if config.logger.pretty_backtrace {
         // SAFETY: `create_context` runs during boot, before the server or any
@@ -403,13 +459,19 @@ pub async fn create_context<H: Hooks>(
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
+    // Everything built from here on (the cache, the hooks, the router) holds
+    // the pinned handle, so all of it runs inside the test's transaction.
+    #[cfg(loco_db)]
+    let db = if pinned { db.pinned().await? } else { db };
+    #[cfg(not(loco_db))]
+    let _ = pinned;
 
     #[cfg(feature = "mailer")]
-    let mailer = if let Some(cfg) = config.mailer.as_ref() {
-        create_mailer(cfg)?
-    } else {
-        None
-    };
+    let mailer = match config.mailer.as_ref() {
+        Some(cfg) => create_mailer(cfg)?,
+        None => None,
+    }
+    .unwrap_or_else(EmailSender::unconfigured);
     #[cfg(not(feature = "mailer"))]
     if config
         .mailer
@@ -481,6 +543,9 @@ pub async fn create_app<H: Hooks>(
     // Each step is boxed: inline, their futures add up to more than clippy's
     // `large_futures` limit, and every app awaits this one in `app.rs`.
     let app_context = Box::pin(create_context::<H>(environment, config)).await?;
+    // A bad `Hooks::middleware` anchor fails here, before the database is
+    // migrated, not at the first request.
+    crate::controller::middleware::layers_of::<H>(&app_context)?;
     #[cfg(loco_db)]
     app_context
         .db_scope(|| {
@@ -611,16 +676,26 @@ async fn setup_routes_scoped<H: Hooks>(
     Ok(crate::controller::scope_requests(router, app_context))
 }
 
-async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
+pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);
             #[cfg(feature = "mailer")]
-            queue.register(MailerWorker::build(app_context)).await?;
+            {
+                queue.register(MailerWorker::build(app_context)).await?;
+                queue
+                    .register_job::<crate::mailer::DeliverMailJob>(app_context)
+                    .await?;
+            }
             #[cfg(feature = "notifications")]
             crate::notifications::register_worker(app_context, queue).await?;
             app_context
-                .db_scope(|| H::connect_workers(app_context, queue))
+                .db_scope(|| async {
+                    H::connect_workers(app_context, queue).await?;
+                    let mut jobs = crate::jobs::Jobs::new();
+                    H::jobs(&mut jobs);
+                    jobs.connect(queue, app_context).await
+                })
                 .await?;
         } else {
             return Err(Error::QueueProviderMissing);
@@ -691,16 +766,22 @@ pub struct MiddlewareInfo {
     pub detail: String,
 }
 
-#[must_use]
-pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Vec<MiddlewareInfo> {
-    H::middlewares(ctx)
+/// The layers the app serves, outermost first, as `cargo loco middleware`
+/// lists them.
+///
+/// # Errors
+/// When `Hooks::middleware` names a layer that is not in the stack.
+pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Result<Vec<MiddlewareInfo>> {
+    // `Hooks::middlewares` is innermost first; the listing is outermost first.
+    Ok(crate::controller::middleware::layers_of::<H>(ctx)?
         .iter()
+        .rev()
         .map(|m| MiddlewareInfo {
             id: m.name().to_string(),
             enabled: m.is_enabled(),
             detail: m.config().unwrap_or_default().to_string(),
         })
-        .collect::<Vec<_>>()
+        .collect::<Vec<_>>())
 }
 
 #[cfg(feature = "mailer")]
@@ -722,8 +803,6 @@ fn create_mailer(config: &config::Mailer) -> Result<Option<EmailSender>> {
 mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    use async_trait::async_trait;
-
     use super::*;
     use crate::{bgworker::Queue, controller::AppRoutes, tests_cfg::app::get_app_context};
 
@@ -734,7 +813,6 @@ mod tests {
     /// them.
     struct ShutdownFlagHooks;
 
-    #[async_trait]
     impl Hooks for ShutdownFlagHooks {
         fn app_name() -> &'static str {
             "shutdown_flag_hooks_test"
@@ -757,7 +835,7 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        fn register_tasks(_tasks: &mut task::Tasks) {
+        fn tasks(_tasks: &mut task::Tasks) {
             unreachable!("not exercised by this test")
         }
 
@@ -790,7 +868,6 @@ mod tests {
         crate::controller::format::empty()
     }
 
-    #[async_trait]
     impl Hooks for RoutedHooks {
         fn app_name() -> &'static str {
             "routed_hooks_test"
@@ -808,7 +885,7 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        fn register_tasks(_tasks: &mut task::Tasks) {
+        fn tasks(_tasks: &mut task::Tasks) {
             unreachable!("not exercised by this test")
         }
 

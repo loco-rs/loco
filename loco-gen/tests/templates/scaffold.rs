@@ -6,7 +6,7 @@ use loco_gen::RRgen;
 use loco_gen::{collect_messages, generate, AppInfo, Component};
 use std::fs;
 
-/// Loco 1.0 ships a single scaffold flavor: DTO + controller + React-SPA
+/// Loco 1.0 ships a single scaffold flavor: view + controller + React-SPA
 /// frontend, built straight from `column::Column`. The field set here is the
 /// reference target from `examples/reference_spa`'s `post` resource
 /// (`title:string! content:text! status:enum:draft,published,archived!
@@ -46,7 +46,7 @@ fn can_generate() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -101,15 +101,15 @@ fn can_generate() {
         fs::read_to_string(tests_path.join("mod.rs")).expect("Failed to read mod.rs")
     );
 
-    // DTO
-    let dtos_path = tree_fs.root.join("src").join("dtos");
+    // VIEW
+    let views_path = tree_fs.root.join("src").join("views");
     assert_snapshot!(
-        "generate[dto_file]",
-        fs::read_to_string(dtos_path.join("posts.rs")).expect("dto file missing")
+        "generate[view_file]",
+        fs::read_to_string(views_path.join("posts.rs")).expect("view file missing")
     );
     assert_snapshot!(
-        "inject[dtos_mod_rs]",
-        fs::read_to_string(dtos_path.join("mod.rs")).expect("mod.rs injection failed")
+        "inject[views_mod_rs]",
+        fs::read_to_string(views_path.join("mod.rs")).expect("mod.rs injection failed")
     );
 
     // CONTROLLER
@@ -183,7 +183,7 @@ fn can_generate_backend_only_without_frontend() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -205,7 +205,7 @@ fn can_generate_backend_only_without_frontend() {
     .expect("Generation failed");
 
     // backend emitted
-    assert!(tree_fs.root.join("src/dtos/posts.rs").exists());
+    assert!(tree_fs.root.join("src/views/posts.rs").exists());
     assert!(tree_fs.root.join("src/controllers/posts.rs").exists());
     // frontend NOT emitted -- no orphan files or `frontend/` dir
     assert!(!tree_fs.root.join("frontend").exists());
@@ -225,7 +225,7 @@ fn scaffolding_a_second_resource_does_not_collide_on_import_names() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -297,7 +297,7 @@ fn a_custom_foreign_key_column_name_reaches_the_dto() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -330,7 +330,7 @@ fn a_custom_foreign_key_column_name_reaches_the_dto() {
     .expect("Generation failed");
 
     let dto =
-        fs::read_to_string(tree_fs.root.join("src/dtos/movies.rs")).expect("dto file missing");
+        fs::read_to_string(tree_fs.root.join("src/views/movies.rs")).expect("view file missing");
     assert!(
         dto.contains("pub admin_id:"),
         "the DTO should carry the FK column the migration actually created:\n{dto}"
@@ -364,7 +364,7 @@ fn no_auth_generates_public_handlers() {
         let tree_fs = tree_fs::TreeBuilder::default()
             .drop(true)
             .add_empty("src/controllers/mod.rs")
-            .add_empty("src/dtos/mod.rs")
+            .add_empty("src/views/mod.rs")
             .add_empty("tests/models/mod.rs")
             .add_empty("src/models/mod.rs")
             .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -451,7 +451,7 @@ fn boolean_columns_render_as_text_rather_than_as_an_empty_cell() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -512,7 +512,7 @@ fn a_scaffolded_resource_is_linked_from_the_home_page() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -568,7 +568,7 @@ fn the_list_links_on_the_same_column_the_show_page_titles_with() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -625,7 +625,7 @@ fn a_scaffold_without_a_frontend_writes_no_typescript_bindings() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -647,17 +647,17 @@ fn a_scaffold_without_a_frontend_writes_no_typescript_bindings() {
     )
     .expect("Generation failed");
 
-    let dto = fs::read_to_string(tree_fs.root.join("src/dtos/movies.rs"))
-        .expect("dto file missing — the backend DTO ships regardless of frontend");
+    let dto = fs::read_to_string(tree_fs.root.join("src/views/movies.rs"))
+        .expect("view file missing — the backend view ships regardless of frontend");
 
     assert!(
         !dto.contains("ts(export"),
         "an app with no frontend would write ts-rs bindings on `cargo test`:\n{dto}"
     );
-    // The DTO itself must still be there: the API controller imports it.
+    // The view itself must still be there: the API controller imports it.
     assert!(
-        dto.contains("pub struct MovieDto"),
-        "the backend DTO should still be generated:\n{dto}"
+        dto.contains("pub struct MovieView"),
+        "the backend view should still be generated:\n{dto}"
     );
 }
 
@@ -679,7 +679,7 @@ fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
@@ -702,7 +702,7 @@ fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
 
     let src = tree_fs.root.join("src");
     (
-        fs::read_to_string(src.join("dtos").join("posts.rs")).expect("dto file missing"),
+        fs::read_to_string(src.join("views").join("posts.rs")).expect("view file missing"),
         fs::read_to_string(src.join("controllers").join("posts.rs"))
             .expect("controller file missing"),
     )
@@ -732,15 +732,15 @@ fn scaffold_leaves_validation_to_the_model() {
             "`{legacy}` in the controller:\n{controller}"
         );
     }
-    assert!(dto.contains("pub struct CreatePost"), "{dto}");
-    assert!(dto.contains("pub struct UpdatePost"), "{dto}");
+    assert!(dto.contains("pub struct PostView"), "{dto}");
     assert!(dto.contains("pub category_id: i64"), "{dto}");
+    assert!(controller.contains("struct Params"), "{controller}");
     assert!(
         controller.contains("Id::new(params.category_id)"),
         "{controller}"
     );
     assert!(
-        controller.contains("Json(params): Json<CreatePost>"),
+        controller.contains("Json(params): Json<Params>"),
         "{controller}"
     );
 }
@@ -768,11 +768,11 @@ fn scaffold_plain_columns_use_the_model_directly() {
     assert!(!controller.contains("Valid"), "{controller}");
 }
 
-/// The scaffold wires the DTO module itself: `src/dtos/mod.rs` is created when
-/// the app has none, `pub mod dtos;` is added to `lib.rs`, and the new DTO is
+/// The scaffold wires the DTO module itself: `src/views/mod.rs` is created when
+/// the app has none, `pub mod views;` is added to `lib.rs`, and the new DTO is
 /// registered -- no hand-written `mod` line.
 #[test]
-fn scaffold_wires_the_dtos_module_when_the_app_has_none() {
+fn scaffold_wires_the_views_module_when_the_app_has_none() {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
     let tree_fs = tree_fs::TreeBuilder::default()
@@ -801,10 +801,10 @@ fn scaffold_wires_the_dtos_module_when_the_app_has_none() {
         },
     )
     .expect("Generation failed");
-    let dtos = fs::read_to_string(tree_fs.root.join("src/dtos/mod.rs")).unwrap();
+    let dtos = fs::read_to_string(tree_fs.root.join("src/views/mod.rs")).unwrap();
     assert!(dtos.contains("pub mod posts;"), "{dtos}");
     let lib = fs::read_to_string(tree_fs.root.join("src/lib.rs")).unwrap();
-    assert_eq!(lib.matches("pub mod dtos;").count(), 1, "{lib}");
+    assert_eq!(lib.matches("pub mod views;").count(), 1, "{lib}");
 }
 
 fn scaffold_with_request_tests(fields: &[(&str, &str)], auth: bool) -> (String, String, String) {
@@ -813,7 +813,7 @@ fn scaffold_with_request_tests(fields: &[(&str, &str)], auth: bool) -> (String, 
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add("tests/requests/mod.rs", "mod auth;\n")
         .add_empty("src/models/mod.rs")
@@ -910,7 +910,7 @@ fn scaffold_named(
     let mut builder = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add_empty("src/dtos/mod.rs")
+        .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")

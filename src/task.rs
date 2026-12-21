@@ -4,7 +4,7 @@
 //! tasks in a web server application.
 use std::collections::BTreeMap;
 
-use async_trait::async_trait;
+use std::{future::Future, pin::Pin};
 
 use crate::{app::AppContext, errors::Error, Result};
 
@@ -126,30 +126,55 @@ pub struct TaskInfo {
 }
 
 /// A trait defining the behavior of a task.
-#[async_trait]
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `Task`",
     label = "this type must implement `Task`",
-    note = "generate one with `cargo loco generate task <name>`, then register it in `Hooks::register_tasks`"
+    note = "generate one with `cargo loco generate task <name>`, then register it in `Hooks::tasks`"
 )]
 pub trait Task: Send + Sync {
     /// Get information about the task.
     fn task(&self) -> TaskInfo;
     /// Execute the task with the provided application context and variables.
-    async fn run(&self, app_context: &AppContext, vars: &Vars) -> Result<()>;
+    fn run(&self, app_context: &AppContext, vars: &Vars)
+        -> impl Future<Output = Result<()>> + Send;
+}
+
+/// What the registry stores: [`Task`] with its future boxed, so tasks of
+/// different types share one map.
+trait DynTask: Send + Sync {
+    fn info(&self) -> TaskInfo;
+    fn run_boxed<'a>(
+        &'a self,
+        app_context: &'a AppContext,
+        vars: &'a Vars,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>;
+}
+
+impl<T: Task> DynTask for T {
+    fn info(&self) -> TaskInfo {
+        self.task()
+    }
+
+    fn run_boxed<'a>(
+        &'a self,
+        app_context: &'a AppContext,
+        vars: &'a Vars,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
+        Box::pin(self.run(app_context, vars))
+    }
 }
 
 /// Managing and running tasks.
 #[derive(Default)]
 pub struct Tasks {
-    registry: BTreeMap<String, Box<dyn Task>>,
+    registry: BTreeMap<String, Box<dyn DynTask>>,
 }
 
 impl Tasks {
     /// List all registered tasks with their information.
     #[must_use]
     pub fn list(&self) -> Vec<TaskInfo> {
-        self.registry.values().map(|t| t.task()).collect::<Vec<_>>()
+        self.registry.values().map(|t| t.info()).collect::<Vec<_>>()
     }
 
     /// List of all tasks names
@@ -157,7 +182,7 @@ impl Tasks {
     pub fn names(&self) -> Vec<String> {
         self.registry
             .values()
-            .map(|t| t.task().name)
+            .map(|t| t.info().name)
             .collect::<Vec<_>>()
     }
 
@@ -172,7 +197,7 @@ impl Tasks {
             .registry
             .get(task)
             .ok_or_else(|| Error::TaskNotFound(task.to_string()))?;
-        task.run(app_context, vars).await?;
+        task.run_boxed(app_context, vars).await?;
         Ok(())
     }
 
@@ -331,7 +356,6 @@ mod tests {
         // Create a custom task that will override Foo
         struct CustomFoo;
 
-        #[async_trait]
         impl Task for CustomFoo {
             fn task(&self) -> TaskInfo {
                 TaskInfo {

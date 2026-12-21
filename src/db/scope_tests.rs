@@ -486,7 +486,6 @@ async fn panicking_job_leaves_no_scope_postgres() {
 /// Fails unless it runs on the app's database, with the app's clock.
 struct ProbeTask;
 
-#[async_trait]
 impl Task for ProbeTask {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -508,7 +507,6 @@ impl Task for ProbeTask {
 
 struct ProbeApp;
 
-#[async_trait]
 impl Hooks for ProbeApp {
     fn app_name() -> &'static str {
         "PROBE"
@@ -534,7 +532,7 @@ impl Hooks for ProbeApp {
         Ok(())
     }
 
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         tasks.register(ProbeTask);
     }
 

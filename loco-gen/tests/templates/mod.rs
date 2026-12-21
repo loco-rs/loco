@@ -3,6 +3,7 @@ mod controller;
 mod deployment;
 #[cfg(feature = "with-db")]
 mod idempotency;
+mod job;
 mod links;
 mod mailer;
 #[cfg(feature = "with-db")]

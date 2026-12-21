@@ -1751,6 +1751,8 @@ pub struct Db {
     /// inside every transaction the save opens).
     guards: Option<Arc<Guards>>,
     scoped: Option<Arc<dyn DynExec>>, // this handle as a `Db::scope` slot (D3837); None if derived
+    /// The transaction this handle is pinned to ([`Db::pinned`]); clones share it.
+    pin: Option<Arc<pinned::Pin>>,
 }
 
 /// The tables a guard covers.
@@ -2320,6 +2322,7 @@ impl Db {
             query_context: None,
             guards: None,
             scoped: None,
+            pin: None,
             inner: Arc::new(DbInner {
                 tx_faults: TxFaults::default(),
                 pool,
@@ -2374,9 +2377,14 @@ impl Db {
     /// The executor of a transaction block open around this call on this database: a
     /// `transaction(..)`, `scope(..)` or `.on(&db)` here joins it (Rails).
     fn open_block_here(&self) -> Option<Arc<dyn DynExec>> {
-        let scope = caller_scope()?;
-        let here = scope.dyn_tx_ref()?.core().pool.same_pool(self);
-        here.then_some(scope)
+        if let Some(scope) = caller_scope()
+            && scope
+                .dyn_tx_ref()
+                .is_some_and(|at| at.core().pool.same_pool(self))
+        {
+            return Some(scope);
+        }
+        self.live_pin().map(pinned::Pin::view)
     }
 
     fn same_pool(&self, other: &Self) -> bool {
@@ -3229,7 +3237,7 @@ impl Db {
     /// one of every write, which then takes a savepoint.
     #[must_use]
     pub fn is_pinned(&self) -> bool {
-        self.inner.pool.ops().pinned()
+        self.live_pin().is_some() || self.inner.pool.ops().pinned()
     }
 
     /// Rails `connection.clear_cache!`: forget every prepared statement, in the registry and
@@ -3358,6 +3366,9 @@ impl Executor for Db {
     }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            if let Some(tx) = self.pin_tx() {
+                return tx.__fetch(statement).await;
+            }
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() && writes(&statement.sql) {
                 // A handle with a default isolation level runs a write in a transaction at
@@ -3410,6 +3421,9 @@ impl Executor for Db {
         mut statement: Statement,
     ) -> impl Future<Output = Result<Option<Row>>> + Send {
         async move {
+            if let Some(tx) = self.pin_tx() {
+                return tx.__fetch_first(statement).await;
+            }
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() {
                 // Boxed so this rare path does not size every read (D3835).
@@ -3432,6 +3446,9 @@ impl Executor for Db {
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
+            if let Some(tx) = self.pin_tx() {
+                return tx.__execute(statement).await;
+            }
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() && writes(&statement.sql) {
                 let tx = self.begin_planned(&TxOptions::new(), false).await?;
@@ -3460,6 +3477,9 @@ impl Executor for Db {
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
         async move {
+            if let Some(tx) = self.pin_tx() {
+                return tx.__stream(statement).await;
+            }
             if self.default_isolation.is_some() && writes(&statement.sql) {
                 return Ok(RowCursor::buffered(self.__fetch(statement).await?));
             }
@@ -3470,11 +3490,54 @@ impl Executor for Db {
             self.inner.pool.stream(statement).await
         }
     }
+    // A pinned handle answers as its transaction: no pool of its own to open another on.
     fn __pool(&self) -> Option<&Db> {
-        Some(self)
+        self.pin_tx().is_none().then_some(self)
     }
     fn __as_db(&self) -> Option<&Db> {
-        Some(self)
+        self.pin_tx().is_none().then_some(self)
+    }
+    fn __defer(&self, deferred: Deferred) -> Result<()> {
+        match self.pin_tx() {
+            Some(tx) => tx.__defer(deferred),
+            None => deferred.committed(),
+        }
+    }
+    fn __deleting(&self) -> Option<&DeletingRows> {
+        self.pin_tx().and_then(Executor::__deleting)
+    }
+    fn __destroyed(&self) -> Option<&DeletingRows> {
+        self.pin_tx().and_then(Executor::__destroyed)
+    }
+    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+        self.pin_tx()
+            .is_some_and(|tx| tx.__later(key, columns, statement))
+    }
+    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        self.pin_tx().and_then(|tx| tx.__take_later(key))
+    }
+    fn __in_transaction(&self) -> bool {
+        self.pin_tx().is_some()
+    }
+    fn transaction_uuid(&self) -> Option<String> {
+        self.pin_tx().and_then(Executor::transaction_uuid)
+    }
+    fn transaction_isolation(&self) -> Option<Isolation> {
+        self.pin_tx().and_then(Executor::transaction_isolation)
+    }
+    fn __tx_ref(&self) -> Option<TxRef<'_>> {
+        self.pin_tx().map(TxRef::Tx)
+    }
+    fn __in_block(&self) -> bool {
+        self.pin_tx().is_some_and(Executor::__in_block)
+    }
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async move {
+            match self.pin_tx() {
+                Some(tx) => tx.__savepoint().await,
+                None => Ok(None),
+            }
+        }
     }
 }
 impl Primary for Db {}

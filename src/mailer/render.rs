@@ -88,7 +88,8 @@ fn render_part(
     kind: Kind,
 ) -> Result<Option<String>> {
     let path = template_path(root, mailer, action, kind);
-    let Some(source) = read_optional(&path)? else {
+    let key = format!("{mailer}/{action}.{}", kind.ext());
+    let Some(source) = read_optional(&path)?.or_else(|| embedded(&key)) else {
         return Ok(None);
     };
     let name = format!("{mailer}/{action}.{}", kind.ext());
@@ -138,10 +139,11 @@ fn extends(source: &str) -> bool {
 fn layout_files(root: &Path, kind: Kind) -> Result<Vec<(String, String)>> {
     let dir = root.join(LAYOUTS_DIR);
     let mut out = Vec::new();
+    let suffix = format!(".{}", kind.ext());
     let Ok(entries) = std::fs::read_dir(&dir) else {
+        out.extend(embedded_layouts(&suffix));
         return Ok(out);
     };
-    let suffix = format!(".{}", kind.ext());
     let mut names: Vec<_> = entries
         .filter_map(std::result::Result::ok)
         .filter_map(|e| e.file_name().into_string().ok())
@@ -152,7 +154,37 @@ fn layout_files(root: &Path, kind: Kind) -> Result<Vec<(String, String)>> {
         let source = std::fs::read_to_string(dir.join(&file))?;
         out.push((format!("{LAYOUTS_DIR}/{file}"), source));
     }
+    for (name, source) in embedded_layouts(&suffix) {
+        if !out.iter().any(|(n, _)| *n == name) {
+            out.push((name, source));
+        }
+    }
     Ok(out)
+}
+
+/// A template compiled into the binary, in builds that embed their assets.
+#[cfg(feature = "embedded-assets")]
+fn embedded(key: &str) -> Option<String> {
+    crate::controller::views::engine_embedded::embedded_template(key).map(str::to_string)
+}
+
+#[cfg(not(feature = "embedded-assets"))]
+fn embedded(_key: &str) -> Option<String> {
+    None
+}
+
+#[cfg(feature = "embedded-assets")]
+fn embedded_layouts(suffix: &str) -> Vec<(String, String)> {
+    crate::controller::views::engine_embedded::embedded_templates_under(&format!("{LAYOUTS_DIR}/"))
+        .into_iter()
+        .filter(|(key, _)| key.ends_with(suffix))
+        .map(|(key, source)| (key, source.to_string()))
+        .collect()
+}
+
+#[cfg(not(feature = "embedded-assets"))]
+fn embedded_layouts(_suffix: &str) -> Vec<(String, String)> {
+    Vec::new()
 }
 
 fn read_optional(path: &Path) -> Result<Option<String>> {

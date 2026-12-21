@@ -1,0 +1,344 @@
+//! A fixture folder read without models: Rails' `fixtures :all`.
+//!
+//! Each `*.yml` under the folder is one table, named after the file (`admin/users.yml` is
+//! `admin_users`). The live schema says what each key is, as Rails' `TableRow` asks the
+//! connection:
+//!
+//! - a column takes the value as written (`$LABEL` is the row's label);
+//! - `author: ann`, where the table has `author_id`, is the row labelled `ann`
+//!   (`identify("ann")`); with an `author_type` column too, `author: ann (User)` fills both;
+//! - a missing `id` is `identify(label)`, and missing `created_at` / `updated_at` (and the
+//!   `_on` forms) are the load time.
+//!
+//! Tables are written parents first, by their foreign keys, after every table of the folder
+//! is emptied.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use super::{
+    bind_of, collect_yml, disable_referential_integrity, identify, identify_uuid, interpolate,
+    parse, plain, restore_referential_integrity, scalar_text, Row,
+};
+use crate::ast::Statement;
+use crate::error::{Error, Result};
+use crate::exec::{Dialect, Executor, Primary};
+use crate::migrate::reflect::{DbColumn, DbColumnType, Reflect};
+use crate::model::{ColumnInfo, Keyed};
+use crate::types::{Bind, Id, LogicalType, Timestamp};
+
+/// Every fixture file of a folder; see the [module docs](self).
+#[derive(Clone, Debug, Default)]
+pub struct FixtureFolder {
+    tables: Vec<FolderTable>,
+}
+
+#[derive(Clone, Debug)]
+struct FolderTable {
+    table: String,
+    rows: Vec<Row>,
+}
+
+/// The stamp columns Rails fills in when a row leaves them out.
+const STAMPS: [&str; 4] = ["created_at", "created_on", "updated_at", "updated_on"];
+
+#[loco_orm_macros::terminals]
+impl FixtureFolder {
+    /// Read every `*.yml` under `dir`. A folder that does not exist holds no fixtures.
+    ///
+    /// # Errors
+    /// A file that cannot be read or is not a fixture file (a map of label to row).
+    pub fn read(dir: impl AsRef<Path>) -> Result<Self> {
+        let dir = dir.as_ref();
+        if !dir.is_dir() {
+            return Ok(Self::default());
+        }
+        let mut files: Vec<PathBuf> = Vec::new();
+        collect_yml(dir, &mut files)
+            .map_err(|e| Error::Configuration(format!("fixtures {}: {e}", dir.display())))?;
+        files.sort();
+        let mut tables = Vec::new();
+        for path in files {
+            let table = table_name(dir, &path);
+            let yaml = std::fs::read_to_string(&path)
+                .map_err(|e| Error::Configuration(format!("fixtures {}: {e}", path.display())))?;
+            let (rows, _) = parse(&table, &yaml, Some(&path))?;
+            tables.push(FolderTable { table, rows });
+        }
+        Ok(Self { tables })
+    }
+
+    /// The tables, by name, in file order.
+    #[must_use]
+    pub fn table_names(&self) -> Vec<&str> {
+        self.tables.iter().map(|t| t.table.as_str()).collect()
+    }
+
+    /// The labels of `table`, in file order.
+    #[must_use]
+    pub fn labels(&self, table: &str) -> Vec<&str> {
+        self.tables
+            .iter()
+            .filter(|t| t.table == table)
+            .flat_map(|t| t.rows.iter().map(|r| r.label.as_str()))
+            .collect()
+    }
+
+    /// Empty every table of the folder, then write its rows, and return how many were written.
+    ///
+    /// # Errors
+    /// A key that is neither a column nor a reference, a value the column cannot take, or the
+    /// database refusing a row.
+    pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
+        let now = db.now();
+        let mut schema: BTreeMap<&str, (Vec<DbColumn>, Vec<String>)> = BTreeMap::new();
+        for set in &self.tables {
+            let columns = db.schema().columns(&set.table).await?;
+            let parents = db
+                .schema()
+                .foreign_keys(&set.table)
+                .await?
+                .into_iter()
+                .map(|k| k.to_table)
+                .collect();
+            schema.insert(&set.table, (columns, parents));
+        }
+        let order = parents_first(&self.tables, &schema);
+        disable_referential_integrity(db).await?;
+        for set in order.iter().rev() {
+            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+                .await?;
+        }
+        let mut written = 0;
+        for set in &order {
+            let (columns, _) = &schema[set.table.as_str()];
+            for row in &set.rows {
+                db.__execute(insert(set, columns, row, now, db.dialect())?)
+                    .await?;
+                written += 1;
+            }
+        }
+        restore_referential_integrity(db).await?;
+        if db.dialect() == Dialect::Postgres {
+            for set in &order {
+                reset_sequence(db, &set.table, &schema[set.table.as_str()].0).await?;
+            }
+        }
+        Ok(written)
+    }
+
+    /// The `M` row labelled `label` (Rails' `posts(:hello)`): found by the `id` the row gives,
+    /// else by `identify(label)`.
+    ///
+    /// # Errors
+    /// No such label in `M`'s file, or no such row in the database.
+    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+    where
+        M: Keyed<Key = Id<M>>,
+        E: Executor,
+    {
+        let row = self
+            .tables
+            .iter()
+            .filter(|t| t.table == M::TABLE)
+            .find_map(|t| t.rows.iter().find(|r| r.label == label));
+        let Some(row) = row else {
+            return Err(Error::not_found_where(
+                M::NAME,
+                Some(format!(
+                    "No fixture named '{label}' found for fixture set '{}'",
+                    M::TABLE
+                )),
+            ));
+        };
+        let given = row
+            .values
+            .get(M::KEY_COLUMN)
+            .and_then(scalar_text)
+            .and_then(|text| text.parse::<i64>().ok());
+        M::unscoped()
+            .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
+            .await
+    }
+}
+
+/// `admin/users.yml` under `dir` is `admin_users`.
+fn table_name(dir: &Path, path: &Path) -> String {
+    let relative = path.strip_prefix(dir).unwrap_or(path).with_extension("");
+    relative
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("_")
+}
+
+/// The tables ordered so a table comes after the tables its foreign keys point at. A cycle
+/// keeps file order for the tables in it.
+fn parents_first<'a>(
+    tables: &'a [FolderTable],
+    schema: &BTreeMap<&str, (Vec<DbColumn>, Vec<String>)>,
+) -> Vec<&'a FolderTable> {
+    let mut placed: Vec<&FolderTable> = Vec::new();
+    let mut left: Vec<&FolderTable> = tables.iter().collect();
+    while !left.is_empty() {
+        let ready = left.iter().position(|t| {
+            schema[t.table.as_str()].1.iter().all(|parent| {
+                *parent == t.table
+                    || placed.iter().any(|p| p.table == *parent)
+                    || !left.iter().any(|l| l.table == *parent)
+            })
+        });
+        placed.push(left.remove(ready.unwrap_or(0)));
+    }
+    placed
+}
+
+fn insert(
+    set: &FolderTable,
+    columns: &[DbColumn],
+    row: &Row,
+    now: Timestamp,
+    dialect: Dialect,
+) -> Result<Statement> {
+    let at = |detail: String| {
+        Error::Configuration(format!("fixtures {} `{}`: {detail}", set.table, row.label))
+    };
+    let column = |name: &str| columns.iter().find(|c| c.name == name);
+    let mut names: Vec<String> = Vec::new();
+    let mut binds: Vec<Bind> = Vec::new();
+    for (key, value) in &row.values {
+        let value = interpolate(value, &row.label).map_err(|e| at(format!("`{key}`: {e}")))?;
+        if let Some(c) = column(key) {
+            binds.push(bind_of(&info(c), &value).map_err(|e| at(format!("`{key}`: {e}")))?);
+            names.push(key.clone());
+            continue;
+        }
+        let Some(id) = column(&format!("{key}_id")) else {
+            return Err(at(format!(
+                "`{key}` is neither a column of `{}` nor a reference (no `{key}_id`)",
+                set.table
+            )));
+        };
+        let text = scalar_text(&value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
+        let label = match column(&format!("{key}_type")) {
+            Some(kind) => {
+                // `ann (User)`: the label and the type it points at.
+                let (label, ty) = text
+                    .strip_suffix(')')
+                    .and_then(|t| t.rsplit_once(" ("))
+                    .ok_or_else(|| at(format!("`{key}` must be `label (Type)`")))?;
+                names.push(kind.name.clone());
+                binds.push(Bind::Text(ty.to_string()));
+                label.to_string()
+            }
+            None => text,
+        };
+        names.push(id.name.clone());
+        binds.push(key_bind(id, &label));
+    }
+    let keys: Vec<&DbColumn> = columns.iter().filter(|c| c.primary_key).collect();
+    if let [key] = keys.as_slice()
+        && !names.contains(&key.name)
+        && is_generated_key(key)
+    {
+        names.push(key.name.clone());
+        binds.push(key_bind(key, &row.label));
+    }
+    for stamp in STAMPS {
+        if column(stamp).is_some() && !names.iter().any(|n| n == stamp) {
+            names.push(stamp.to_string());
+            binds.push(match column(stamp).map(|c| c.ty) {
+                Some(DbColumnType::Moment) => Bind::NaiveDateTime(now.naive_utc()),
+                _ => Bind::Timestamp(now),
+            });
+        }
+    }
+    let cols = names
+        .iter()
+        .map(|n| format!("\"{n}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let marks = (1..=binds.len())
+        .map(|n| match dialect {
+            Dialect::Postgres => format!("${n}"),
+            Dialect::Sqlite => "?".to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = if names.is_empty() {
+        format!("INSERT INTO \"{}\" DEFAULT VALUES", set.table)
+    } else {
+        format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", set.table)
+    };
+    Ok(Statement::new(sql, binds))
+}
+
+/// A key Rails fills from the label: an integer or a uuid.
+fn is_generated_key(column: &DbColumn) -> bool {
+    matches!(
+        column.ty,
+        DbColumnType::SmallInt | DbColumnType::Integer | DbColumnType::BigInt | DbColumnType::Guid
+    )
+}
+
+/// The key of the row labelled `label`, as `column` stores it.
+fn key_bind(column: &DbColumn, label: &str) -> Bind {
+    match column.ty {
+        DbColumnType::Guid => Bind::Uuid(identify_uuid(label)),
+        _ => Bind::I64(identify(label)),
+    }
+}
+
+/// A live column as the typed binder sees one.
+fn info(column: &DbColumn) -> ColumnInfo {
+    let logical = match column.ty {
+        DbColumnType::Boolean => LogicalType::Bool,
+        DbColumnType::SmallInt => LogicalType::SmallInt,
+        DbColumnType::Integer => LogicalType::Integer,
+        DbColumnType::BigInt => LogicalType::BigInt,
+        DbColumnType::Real => LogicalType::Real,
+        DbColumnType::Double => LogicalType::Double,
+        DbColumnType::Numeric => LogicalType::Decimal,
+        DbColumnType::Blob => LogicalType::Bytes,
+        DbColumnType::Day => LogicalType::Date,
+        DbColumnType::TimeOfDay => LogicalType::Time,
+        DbColumnType::Moment => LogicalType::NaiveDateTime,
+        DbColumnType::MomentTz => LogicalType::Timestamp,
+        DbColumnType::Guid => LogicalType::Uuid,
+        DbColumnType::JsonPlain | DbColumnType::JsonBinary => LogicalType::Json,
+        DbColumnType::Varchar | DbColumnType::LongText | DbColumnType::Other => LogicalType::Text,
+    };
+    ColumnInfo {
+        name: "",
+        field: "",
+        logical,
+        nullable: column.null,
+        has_default: column.default.is_some(),
+        primary_key: column.primary_key,
+        readonly: false,
+        generated: false,
+        encryption: None,
+        changed: None,
+        inspect: None,
+    }
+}
+
+/// Move `table`'s serial sequence past the ids just written (Rails' `reset_pk_sequence!`).
+async fn reset_sequence<E: Primary>(db: &E, table: &str, columns: &[DbColumn]) -> Result<()> {
+    let keys: Vec<&DbColumn> = columns.iter().filter(|c| c.primary_key).collect();
+    let [key] = keys.as_slice() else {
+        return Ok(());
+    };
+    if !matches!(key.ty, DbColumnType::Integer | DbColumnType::BigInt) {
+        return Ok(());
+    }
+    let column = &key.name;
+    let sql = format!(
+        "SELECT setval(pg_get_serial_sequence('\"{table}\"', '{column}'), \
+         (SELECT COALESCE(MAX(\"{column}\"), 1) FROM \"{table}\"), \
+         (SELECT COUNT(*) > 0 FROM \"{table}\")) \
+         WHERE pg_get_serial_sequence('\"{table}\"', '{column}') IS NOT NULL"
+    );
+    db.__execute(Statement::new(sql, Vec::new())).await?;
+    Ok(())
+}
