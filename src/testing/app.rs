@@ -196,7 +196,7 @@ impl<H: Hooks> BootTest<H> {
         if db.fresh {
             Box::pin(converge::<H>(&ctx)).await?;
             #[cfg(loco_db)]
-            load_fixtures(&ctx.db, &self.fixtures).await?;
+            crate::db::load_fixtures(&ctx.db, &self.fixtures).await?;
         }
         let booted = Box::pin(boot::run_app::<H>(&boot::StartMode::ServerOnly, ctx)).await?;
         let router = booted.router.clone().unwrap_or_default();
@@ -338,7 +338,7 @@ async fn prepare<H: Hooks>(config: &Config, fixtures: &Path) -> Result<()> {
         ))
         .await?;
         Box::pin(converge::<H>(&ctx)).await?;
-        load_fixtures(&ctx.db, fixtures).await?;
+        crate::db::load_fixtures(&ctx.db, fixtures).await?;
         // Closed before any test copies the file or opens its own pool.
         ctx.db.close().await;
         Ok::<(), Error>(())
@@ -350,19 +350,6 @@ async fn prepare<H: Hooks>(config: &Config, fixtures: &Path) -> Result<()> {
 /// Where a test binary's fixtures are, relative to the crate (Rails'
 /// `test/fixtures`).
 const FIXTURES: &str = "tests/fixtures";
-
-/// Writes every fixture under `dir` in one transaction (Rails'
-/// `fixtures :all`), replacing what their tables held.
-#[cfg(loco_db)]
-async fn load_fixtures(db: &loco_orm::Db, dir: &Path) -> Result<()> {
-    let fixtures = FixtureFolder::read(dir)?;
-    if fixtures.table_names().is_empty() {
-        return Ok(());
-    }
-    db.transaction(async |tx| fixtures.load().on(tx).await)
-        .await?;
-    Ok(())
-}
 
 /// What `create_app` does to the database, the cache and the queue at boot.
 #[cfg_attr(not(loco_db), allow(clippy::extra_unused_type_parameters))]

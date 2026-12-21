@@ -32,7 +32,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 regex = { version = "1.11" }
 {%- if settings.db %}
 chrono = { version = "0.4", features = ["serde"] }
-# ts-rs derives the TypeScript bindings for the `dtos` (the typed JSON API
+# ts-rs derives the TypeScript bindings for the `views` (the typed JSON API
 # contract). Present for every db app; the SPA frontend consumes the exports,
 # and a headless app can still emit them for external consumers.
 ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }

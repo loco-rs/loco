@@ -14,6 +14,7 @@ mod st_database_url;
 mod st_distinct_order;
 mod st_dump_collation;
 mod st_fixture_folder;
+mod st_load_schema;
 mod st_log_filter;
 mod st_ltree;
 mod st_migrate_data;
