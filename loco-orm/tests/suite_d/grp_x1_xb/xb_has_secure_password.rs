@@ -19,7 +19,7 @@ pub struct Account {
     pub phone: Option<String>,
 }
 
-/// SQLite in memory, and PostgreSQL when `ORM_PG_URL` is set.
+/// SQLite in memory, and PostgreSQL when it is configured, each with an empty `table`.
 async fn databases(table: &str) -> Vec<Db> {
     MessageVerifiers::new("secret").unwrap().install();
     let config: EncryptionConfig = serde_json::from_value(serde_json::json!({
@@ -27,32 +27,22 @@ async fn databases(table: &str) -> Vec<Db> {
     }))
     .unwrap();
     Encryptor::new(&config).unwrap().install();
-    let sqlite = Db::connect_with(loco_orm::ConnectOptions::new("sqlite::memory:"))
-        .await
-        .unwrap();
-    let mut out = vec![(sqlite, "integer primary key", "timestamp")];
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
-        let options = loco_orm::ConnectOptions::new(&url).max_connections(1);
-        let pg = Db::connect_with(options).await.unwrap();
-        out.push((pg, "bigserial primary key", "timestamptz"));
-    }
-    let mut dbs = Vec::new();
-    for (db, key, stamp) in out {
-        loco_orm::raw::execute(&format!("drop table if exists {table}"))
-            .run()
-            .on(&db)
-            .await
-            .unwrap();
+    let dbs = crate::common::dbs(table).await;
+    for db in &dbs {
+        let (key, stamp) = if db.dialect() == loco_orm::Dialect::Postgres {
+            ("bigserial primary key", "timestamptz")
+        } else {
+            ("integer primary key", "timestamp")
+        };
         loco_orm::raw::execute(&format!(
             "create table {table} (id {key}, email text not null, password_digest text not null, \
              recovery_password_digest text, ssn text, phone text, \
              created_at {stamp} not null, updated_at {stamp} not null)"
         ))
         .run()
-        .on(&db)
+        .on(db)
         .await
         .unwrap();
-        dbs.push(db);
     }
     dbs
 }
@@ -139,11 +129,6 @@ async fn a_password_is_stored_as_its_digest_and_authenticates() {
             .await
             .unwrap()
             .is_none());
-        loco_orm::raw::execute("drop table xb_secure_users")
-            .run()
-            .on(&db)
-            .await
-            .unwrap();
     }
 }
 
