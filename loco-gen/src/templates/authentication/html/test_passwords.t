@@ -14,7 +14,7 @@ use crate::support::request;
 {%- else %}
 use {{ pkg_name }}::app::App;
 {%- endif %}
-use loco_rs::{prelude::*, testing::prelude::*};
+use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
 const EMAIL: &str = "ann@example.com";
