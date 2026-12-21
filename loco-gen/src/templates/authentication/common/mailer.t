@@ -40,7 +40,7 @@ impl PasswordsMailer {
         // `PATCH /api/passwords/{token}`.
         let reset_url = format!("{}/passwords/{token}/edit", ctx.config.server.full_url());
 {%- endif %}
-        Ok(Mail::new::<Self>("reset", Reset { reset_url })
+        Ok(Self::mail("reset", Reset { reset_url })
             .to(&user.email)
             .subject("Reset your password"))
     }
