@@ -1,0 +1,135 @@
+//! `cargo loco console`, `cargo loco eval` and `cargo loco runner`.
+//!
+//! The console is a [Rhai](loco_orm::console::rhai) prompt over the app's
+//! models (`Hooks::models`): Rust-like syntax, no compile step. Each call
+//! blocks on the ORM. `runner` is the way to full Rust: it compiles a file as
+//! an example of the app and runs it with `ctx` and `db` in scope.
+
+mod http;
+mod reload;
+mod repl;
+mod runner;
+mod session;
+
+use loco_orm::console::rhai::EvalAltResult;
+use tokio::sync::oneshot;
+
+pub use runner::{run_script, runner};
+pub use session::Mode;
+
+use crate::{
+    app::{AppContext, Hooks},
+    cli::output::{emit, emit_error, CliError, ExitCode, OutputFormat},
+    environment::Environment,
+    Error, Result,
+};
+use session::Prepared;
+
+/// Runs `f` on a thread of its own: script functions block on the runtime, so
+/// they must not run on one of its threads.
+async fn on_console_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T> {
+    let (tx, rx) = oneshot::channel();
+    std::thread::Builder::new()
+        .name("loco-console".to_string())
+        // Rhai recurses on the native stack.
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || {
+            let _ = tx.send(f());
+        })?;
+    rx.await
+        .map_err(|_| Error::string("the console thread panicked"))
+}
+
+/// `cargo loco console`: the prompt, until `exit` or end of input.
+pub async fn console<H: Hooks>(ctx: AppContext, mode: Mode) -> Result<()> {
+    let prepared = Prepared::new(ctx, mode).await?;
+    let binary = reload::Binary::current();
+    on_console_thread(move || repl::run::<H>(prepared, binary.as_ref())).await?
+}
+
+/// What `eval` prints.
+#[derive(serde::Serialize)]
+struct Evaluated {
+    value: serde_json::Value,
+    sql: Vec<String>,
+    ms: f64,
+}
+
+/// `cargo loco eval '<expression>'`: evaluates once and prints the value.
+pub async fn eval<H: Hooks>(
+    ctx: AppContext,
+    source: String,
+    mode: Mode,
+    format: OutputFormat,
+) -> Result<ExitCode> {
+    let prepared = Prepared::new(ctx, mode).await?;
+    // Script values stay on their thread; what is printed leaves it.
+    let result = on_console_thread(move || {
+        let mut session = prepared.session::<H>();
+        let done = session.eval(&source, |engine, value| match format {
+            OutputFormat::Json => loco_orm::console::json(engine, value),
+            OutputFormat::Text => loco_orm::console::inspect(engine, value).map(Into::into),
+        });
+        session.close();
+        match done.value {
+            Ok(value) => Ok(Evaluated {
+                value,
+                sql: done.sql.into_iter().map(|s| s.sql).collect(),
+                ms: (done.elapsed.as_secs_f64() * 10_000.0).round() / 10.0,
+            }),
+            Err(e) => Err(eval_error(&e, mode)),
+        }
+    })
+    .await?;
+    Ok(match result {
+        Ok(evaluated) => {
+            let text = evaluated.value.as_str().unwrap_or_default().to_string();
+            emit(format, &evaluated, &text)
+        }
+        Err(e) => emit_error(format, &e),
+    })
+}
+
+/// The next step for an error whose message does not name it.
+fn hint(e: &EvalAltResult) -> Option<String> {
+    match e {
+        EvalAltResult::ErrorInFunctionCall(_, _, inner, _) => hint(inner),
+        EvalAltResult::ErrorModuleNotFound(name, _) => Some(format!(
+            "list the model in `Hooks::models` in src/app.rs: models.register::<{name}>()"
+        )),
+        _ => None,
+    }
+}
+
+fn eval_error(e: &EvalAltResult, mode: Mode) -> CliError {
+    let message = e.to_string();
+    if let Some(hint) = hint(e) {
+        return CliError::not_found("model_not_found", message).hint(hint);
+    }
+    if matches!(e, EvalAltResult::ErrorParsing(..)) {
+        return CliError::new("parse_error", message);
+    }
+    if mode == Mode::ReadOnly && session::is_write_refusal(&message) {
+        return CliError::new("read_only", message).hint("rerun with --write to allow writes");
+    }
+    CliError::new("eval_failed", message)
+}
+
+/// The mode the flags select: read-only in production unless told otherwise.
+pub fn console_mode(
+    environment: &Environment,
+    sandbox: bool,
+    read_only: bool,
+    write: bool,
+) -> Mode {
+    match (sandbox, read_only, write) {
+        (true, ..) => Mode::Sandbox,
+        (_, true, _) => Mode::ReadOnly,
+        (.., true) => Mode::ReadWrite,
+        _ if *environment == Environment::Production => Mode::ReadOnly,
+        _ => Mode::ReadWrite,
+    }
+}
+
+#[cfg(test)]
+mod tests;

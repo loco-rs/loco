@@ -1,0 +1,293 @@
+//! The app's models as `Hooks::models` lists them, and the app as `cargo loco
+//! describe` prints it: models with their columns, associations and scopes,
+//! routes, jobs and tasks.
+//!
+//! The JSON is for tools and agents: it is read from the compiled app, so it
+//! cannot disagree with the code.
+
+use std::fmt::Write as _;
+
+use serde::Serialize;
+
+use crate::app::{AppContext, Hooks};
+
+/// The app's models, as `Hooks::models` lists them.
+///
+/// ```rust,ignore
+/// fn models(models: &mut Models) {
+///     models.register::<Post>().register::<Comment>();
+/// }
+/// ```
+#[derive(Default)]
+pub struct Models {
+    #[cfg(loco_db)]
+    entries: Vec<ModelInfo>,
+    #[cfg(all(feature = "console", loco_db))]
+    console: Vec<fn(&mut loco_orm::console::rhai::Engine)>,
+}
+
+impl Models {
+    /// An empty list.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds the model `M`. Registering the same model twice is a no-op.
+    #[cfg(all(feature = "console", loco_db))]
+    pub fn register<M>(&mut self) -> &mut Self
+    where
+        M: loco_orm::Model + loco_orm::console::ConsoleRegister,
+    {
+        if self.add::<M>() {
+            self.console.push(M::register);
+        }
+        self
+    }
+
+    /// Adds the model `M`. Registering the same model twice is a no-op.
+    #[cfg(all(not(feature = "console"), loco_db))]
+    pub fn register<M: loco_orm::Model>(&mut self) -> &mut Self {
+        self.add::<M>();
+        self
+    }
+
+    #[cfg(loco_db)]
+    fn add<M: loco_orm::Model>(&mut self) -> bool {
+        let new = !self
+            .entries
+            .iter()
+            .any(|m| m.name == M::NAME && m.table == M::TABLE);
+        if new {
+            self.entries.push(ModelInfo::of::<M>());
+        }
+        new
+    }
+
+    /// The registered models, in registration order.
+    #[cfg(loco_db)]
+    #[must_use]
+    pub fn list(&self) -> &[ModelInfo] {
+        &self.entries
+    }
+
+    /// Registers every model on the console's `engine`.
+    #[cfg(all(feature = "console", loco_db))]
+    pub(crate) fn register_on(&self, engine: &mut loco_orm::console::rhai::Engine) {
+        for register in &self.console {
+            register(engine);
+        }
+    }
+}
+
+/// One model: its table, columns, associations and scopes.
+#[cfg(loco_db)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ModelInfo {
+    /// The struct's name (`Post`).
+    pub name: &'static str,
+    /// Its table (`posts`).
+    pub table: &'static str,
+    /// Its columns, in declaration order.
+    pub columns: Vec<ColumnInfo>,
+    /// Its associations, in declaration order.
+    pub associations: Vec<AssociationInfo>,
+    /// Its `#[scope]` functions, in declaration order.
+    pub scopes: Vec<&'static str>,
+}
+
+/// One column of a model.
+#[cfg(loco_db)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[allow(clippy::struct_excessive_bools)] // Independent facts, each a JSON key.
+pub struct ColumnInfo {
+    /// The column's name.
+    pub name: &'static str,
+    /// Its type, as a migration names it (`text`, `bigint`, `timestamp`).
+    #[serde(rename = "type")]
+    pub ty: String,
+    /// Whether it takes `NULL`.
+    pub nullable: bool,
+    /// Whether the database fills it when it is not given.
+    pub default: bool,
+    /// Whether it is (part of) the primary key.
+    pub primary_key: bool,
+    /// Whether its value is stored encrypted.
+    pub encrypted: bool,
+}
+
+/// One association of a model.
+#[cfg(loco_db)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AssociationInfo {
+    /// Its name (`comments`).
+    pub name: &'static str,
+    /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
+    pub kind: &'static str,
+    /// The model it reaches (`Comment`).
+    pub model: &'static str,
+    /// The foreign key column; `None` for a `through` association.
+    pub foreign_key: Option<&'static str>,
+    /// Whether it goes through another association.
+    pub through: bool,
+}
+
+#[cfg(loco_db)]
+impl ModelInfo {
+    fn of<M: loco_orm::Model>() -> Self {
+        Self {
+            name: M::NAME,
+            table: M::TABLE,
+            columns: M::COLUMNS
+                .iter()
+                .map(|c| ColumnInfo {
+                    name: c.name,
+                    ty: c.logical.name().into_owned(),
+                    nullable: c.nullable,
+                    default: c.has_default,
+                    primary_key: c.primary_key,
+                    encrypted: c.encryption.is_some(),
+                })
+                .collect(),
+            associations: M::__relation_infos()
+                .iter()
+                .map(|r| AssociationInfo {
+                    name: r.name,
+                    kind: r.kind,
+                    model: r.target,
+                    foreign_key: r.foreign_key.map(loco_orm::load::RelColumn::name),
+                    through: r.through,
+                })
+                .collect(),
+            scopes: M::__scope_names().to_vec(),
+        }
+    }
+}
+
+/// One route.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RouteDescription {
+    /// The HTTP method, `ANY` for a route that answers every method.
+    pub method: String,
+    /// The path pattern (`/api/posts/{id}`).
+    pub path: String,
+    /// The handler's path, when the route table knows it.
+    pub handler: Option<&'static str>,
+}
+
+/// One task of `cargo loco task`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TaskDescription {
+    /// Its name.
+    pub name: String,
+    /// What it does.
+    pub detail: String,
+}
+
+/// The whole app, as `cargo loco describe --json` prints it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AppDescription {
+    /// `Hooks::app_name`.
+    pub app: &'static str,
+    /// The `Hooks::models` list.
+    #[cfg(loco_db)]
+    pub models: Vec<ModelInfo>,
+    /// Every route the app serves.
+    pub routes: Vec<RouteDescription>,
+    /// The `Hooks::jobs` list, by name.
+    pub jobs: Vec<&'static str>,
+    /// The registered tasks.
+    pub tasks: Vec<TaskDescription>,
+}
+
+/// The models of `H`.
+#[must_use]
+pub fn models<H: Hooks>() -> Models {
+    let mut models = Models::new();
+    H::models(&mut models);
+    models
+}
+
+/// Describes the app `H`.
+#[must_use]
+pub fn describe<H: Hooks>(ctx: &AppContext) -> AppDescription {
+    let mut jobs = crate::jobs::Jobs::new();
+    H::jobs(&mut jobs);
+    let mut tasks = crate::task::Tasks::default();
+    H::register_tasks(&mut tasks);
+    let mut tasks: Vec<_> = tasks
+        .list()
+        .into_iter()
+        .map(|t| TaskDescription {
+            name: t.name,
+            detail: t.detail,
+        })
+        .collect();
+    tasks.sort_by(|a, b| a.name.cmp(&b.name));
+
+    AppDescription {
+        app: H::app_name(),
+        #[cfg(loco_db)]
+        models: models::<H>().entries,
+        routes: crate::boot::list_route_entries::<H>(ctx)
+            .into_iter()
+            .map(|r| RouteDescription {
+                method: r.method.to_string(),
+                path: r.uri,
+                handler: r.handler,
+            })
+            .collect(),
+        jobs: jobs.names().to_vec(),
+        tasks,
+    }
+}
+
+impl AppDescription {
+    /// The description as text for a person.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        // Writing into a `String` cannot fail.
+        let mut out = String::new();
+        #[cfg(loco_db)]
+        self.write_models(&mut out);
+        let _ = writeln!(out, "routes");
+        for r in &self.routes {
+            let _ = writeln!(
+                out,
+                "  {:<7} {}  {}",
+                r.method,
+                r.path,
+                r.handler.unwrap_or_default()
+            );
+        }
+        let _ = writeln!(out, "jobs");
+        for job in &self.jobs {
+            let _ = writeln!(out, "  {job}");
+        }
+        let _ = writeln!(out, "tasks");
+        for t in &self.tasks {
+            let _ = writeln!(out, "  {:<30} {}", t.name, t.detail);
+        }
+        out.lines()
+            .map(str::trim_end)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[cfg(loco_db)]
+    fn write_models(&self, out: &mut String) {
+        for m in &self.models {
+            let _ = writeln!(out, "{} ({})", m.name, m.table);
+            for c in &m.columns {
+                let null = if c.nullable { "" } else { " not null" };
+                let _ = writeln!(out, "  {}: {}{null}", c.name, c.ty);
+            }
+            for a in &m.associations {
+                let _ = writeln!(out, "  {} {}: {}", a.kind, a.name, a.model);
+            }
+            for s in &m.scopes {
+                let _ = writeln!(out, "  scope {s}");
+            }
+        }
+    }
+}

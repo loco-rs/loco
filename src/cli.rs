@@ -19,6 +19,9 @@ use {crate::boot::run_db, crate::db};
 pub mod output;
 mod tree;
 
+#[cfg(all(feature = "console", loco_db))]
+pub use crate::console::run_script;
+use output::{emit, OutputArgs, OutputFormat};
 pub use tree::format_templates_as_tree;
 use tree::show_list_endpoints;
 
@@ -173,6 +176,56 @@ enum Commands {
     },
     /// Display the app version
     Version {},
+
+    /// Describe the app: models, columns, associations, scopes, routes, jobs
+    /// and tasks
+    Describe {
+        #[command(flatten)]
+        output: OutputArgs,
+    },
+
+    /// Open a prompt over the app's models (Rhai: Rust-like, no compile step)
+    #[cfg(all(feature = "console", loco_db))]
+    #[clap(alias("c"))]
+    Console {
+        /// Run in one transaction and roll it back on exit
+        #[arg(short, long, conflicts_with_all = &["read_only", "write"])]
+        sandbox: bool,
+        /// Run in one read-only transaction. The default in production
+        #[arg(long, conflicts_with = "write")]
+        read_only: bool,
+        /// Allow writes in production
+        #[arg(long)]
+        write: bool,
+    },
+    /// Evaluate one console expression and print its value
+    #[cfg(all(feature = "console", loco_db))]
+    #[command(after_help = format!("{}
+  $ cargo loco eval 'Post::published().count()' --json
+  {{\"ok\":true,\"value\":3,\"sql\":[\"SELECT COUNT(*) ...\"],\"ms\":1.2}}", "Examples:".bold().underline()))]
+    Eval {
+        /// The expression
+        expression: String,
+        /// Allow writes. Without it the database refuses them
+        #[arg(long)]
+        write: bool,
+        #[command(flatten)]
+        output: OutputArgs,
+    },
+    /// Compile a Rust file against the app and run it, with `ctx` and `db` in
+    /// scope
+    #[cfg(all(feature = "console", loco_db))]
+    #[command(after_help = format!("{}
+  $ cargo loco runner scripts/backfill.rs --since 2024-01-01
+  $ cargo loco runner 'println!(\"{{}}\", ctx.environment)'
+  $ cargo loco runner - < scripts/backfill.rs", "Examples:".bold().underline()))]
+    Runner {
+        /// A Rust file, `-` for standard input, or the code itself
+        source: String,
+        /// Passed to the script as `args`
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
 
     /// Watch and restart the app
     #[clap(alias("w"))]
@@ -823,10 +876,22 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
         return Ok(());
     }
 
+    // `runner` compiles a program that boots the app itself.
+    #[cfg(feature = "console")]
+    if let Commands::Runner { source, args } = &cli.command {
+        let code = crate::console::runner::<H>(&environment, source, args)
+            .unwrap_or_else(|e| output::emit_error(OutputFormat::Text, &e).code().into());
+        exit(code);
+    }
+
     let app_context = create_context::<H>(&environment, config).await?;
 
-    if !H::init_logger(&app_context)? {
+    // Commands whose standard output is one value, for a program to read, log
+    // nothing.
+    if !prints_only_its_result(&cli.command) && !H::init_logger(&app_context)? {
         match &cli.command {
+            #[cfg(feature = "console")]
+            Commands::Console { .. } => logger::init_for_console::<H>(&app_context.config.logger)?,
             // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
             Commands::Db { verbose, .. } => {
                 logger::init_for_db_command::<H>(&app_context.config.logger, *verbose)?;
@@ -865,6 +930,28 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
         }
         Commands::Db { command, .. } => {
             run_db::<H>(&app_context, command.into()).await?;
+        }
+        #[cfg(feature = "console")]
+        Commands::Console {
+            sandbox,
+            read_only,
+            write,
+        } => {
+            let mode = crate::console::console_mode(&environment, sandbox, read_only, write);
+            crate::console::console::<H>(app_context, mode).await?;
+        }
+        #[cfg(feature = "console")]
+        Commands::Eval {
+            expression,
+            write,
+            output,
+        } => {
+            let mode = crate::console::console_mode(&environment, false, !write, write);
+            let code =
+                crate::console::eval::<H>(app_context, expression, mode, output.format()).await?;
+            if code != output::ExitCode::Ok {
+                exit(code.code().into());
+            }
         }
         command => dispatch_common::<H>(command, &environment, app_context).await?,
     }
@@ -961,6 +1048,10 @@ async fn dispatch_common<H: Hooks>(
         Commands::Version {} => {
             println!("{}", H::app_version());
         }
+        Commands::Describe { output } => {
+            let app = crate::describe::describe::<H>(&app_context);
+            emit(output.format(), &app, &app.to_text());
+        }
         Commands::Watch {
             worker,
             server_and_worker,
@@ -1000,6 +1091,13 @@ async fn dispatch_common<H: Hooks>(
                  `dispatch_common`",
             ));
         }
+        #[cfg(all(feature = "console", loco_db))]
+        Commands::Console { .. } | Commands::Eval { .. } | Commands::Runner { .. } => {
+            return Err(Error::string(
+                "internal error: the console commands must be handled by the caller, not \
+                 `dispatch_common`",
+            ));
+        }
         #[cfg(loco_db)]
         Commands::Db { .. } => {
             return Err(Error::string(
@@ -1019,7 +1117,7 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
     let config = H::load_config(&environment).await?;
     let app_context = create_context::<H>(&environment, config).await?;
 
-    if !H::init_logger(&app_context)? {
+    if !prints_only_its_result(&cli.command) && !H::init_logger(&app_context)? {
         logger::init::<H>(&app_context.config.logger)?;
     }
 
@@ -1049,6 +1147,17 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
         command => dispatch_common::<H>(command, &environment, app_context).await?,
     }
     Ok(())
+}
+
+/// Whether the command prints one value for a program to read, so log lines on
+/// standard output would corrupt it.
+fn prints_only_its_result(command: &Commands) -> bool {
+    match command {
+        Commands::Describe { output } => output.format() == OutputFormat::Json,
+        #[cfg(all(feature = "console", loco_db))]
+        Commands::Eval { .. } => true,
+        _ => false,
+    }
 }
 
 fn create_root_span(environment: &Environment) -> tracing::Span {
