@@ -11,6 +11,7 @@ use axum::{
     extract::{Request, State},
     middleware::{from_fn_with_state, Next},
     response::Response,
+    routing::MethodRouter,
     Router as AXRouter,
 };
 use regex::Regex;
@@ -45,7 +46,13 @@ pub struct AppRoutes {
     /// `routes[i].handlers[j]`. Claimed from the route journal in
     /// [`AppRoutes::add_route`].
     handler_ids: Vec<Vec<Option<HandlerId>>>,
-    /// Wrap the routes added from here on in `RequireAuthentication`.
+    /// Which of `routes` anyone may use when `protect` is on.
+    #[cfg(feature = "auth")]
+    open: Vec<bool>,
+    /// The routes being added are open.
+    #[cfg(feature = "auth")]
+    opening: bool,
+    /// Wrap the routes that are not open in `RequireAuthentication`.
     #[cfg(feature = "auth")]
     protect: bool,
 }
@@ -96,7 +103,11 @@ impl AppRoutes {
     /// Create a new instance with the default routes.
     #[must_use]
     pub fn with_default_routes() -> Self {
-        Self::empty().add_routes(vec![super::monitoring::routes()])
+        let mut routes = Self::empty().add_routes(vec![super::monitoring::routes()]);
+        // A load balancer does not sign in.
+        #[cfg(feature = "auth")]
+        routes.open.fill(true);
+        routes
     }
 
     /// Create an empty instance.
@@ -107,6 +118,10 @@ impl AppRoutes {
             routes: vec![],
             handler_ids: vec![],
             #[cfg(feature = "auth")]
+            open: vec![],
+            #[cfg(feature = "auth")]
+            opening: false,
+            #[cfg(feature = "auth")]
             protect: false,
         }
     }
@@ -115,14 +130,35 @@ impl AppRoutes {
     pub fn collect(&self) -> Vec<ListRoutes> {
         self.get_routes()
             .iter()
-            .flat_map(|controller| {
+            .enumerate()
+            .flat_map(|(at, controller)| {
                 controller.handlers.iter().map(move |handler| ListRoutes {
                     uri: full_uri(controller.prefix.as_ref(), &handler.uri),
                     actions: handler.actions.clone(),
-                    method: handler.method.clone(),
+                    method: self.guarded(at, handler.method.clone()),
                 })
             })
             .collect()
+    }
+
+    /// `method` of `routes[at]`, behind the sign-in it needs.
+    #[cfg(feature = "auth")]
+    fn guarded(&self, at: usize, method: MethodRouter<AppContext>) -> MethodRouter<AppContext> {
+        if self.protect && !self.open.get(at).copied().unwrap_or_default() {
+            method.layer(crate::auth::RequireAuthentication)
+        } else {
+            method
+        }
+    }
+
+    #[cfg(not(feature = "auth"))]
+    #[allow(clippy::unused_self)]
+    const fn guarded(
+        &self,
+        _at: usize,
+        method: MethodRouter<AppContext>,
+    ) -> MethodRouter<AppContext> {
+        method
     }
 
     /// Every routed `(method, path)` with the handler that answers it, where
@@ -303,18 +339,17 @@ impl AppRoutes {
                 .collect(),
         );
         #[cfg(feature = "auth")]
-        if self.protect {
-            route = route.layer(crate::auth::RequireAuthentication);
-        }
+        self.open.push(self.opening);
         self.routes.push(route);
 
         self
     }
 
-    /// The routes added after this need a signed-in user, as
-    /// [`RequireAuthentication`](crate::auth::RequireAuthentication) on each:
-    /// put it first and every route is protected unless
-    /// [`allow_unauthenticated`](Self::allow_unauthenticated) opens it.
+    /// Every route needs a signed-in user, as with
+    /// [`RequireAuthentication`](crate::auth::RequireAuthentication) on each,
+    /// unless [`allow_unauthenticated`](Self::allow_unauthenticated) opens it.
+    /// Where this stands among the routes does not matter. The health checks
+    /// of [`with_default_routes`](Self::with_default_routes) stay open.
     #[cfg(feature = "auth")]
     #[must_use]
     pub const fn require_authentication(mut self) -> Self {
@@ -327,9 +362,9 @@ impl AppRoutes {
     #[cfg(feature = "auth")]
     #[must_use]
     pub fn allow_unauthenticated(mut self, draw: impl FnOnce(Self) -> Self) -> Self {
-        let protect = std::mem::replace(&mut self.protect, false);
+        let outer = std::mem::replace(&mut self.opening, true);
         self = draw(self);
-        self.protect = protect;
+        self.opening = outer;
         self
     }
 

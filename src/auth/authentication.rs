@@ -249,7 +249,7 @@ mod tests {
         path: &str,
         headers: &[(header::HeaderName, String)],
     ) -> Response {
-        let app = AppRoutes::empty()
+        let app = AppRoutes::with_default_routes()
             .add_route(Routes::new().get("/before", open))
             .require_authentication()
             .add_route(Routes::new().get("/me", whoami).get("/closed", open))
@@ -285,14 +285,14 @@ mod tests {
     #[tokio::test]
     async fn routes_are_closed_unless_they_are_opened() {
         let ctx = ctx(None).await;
-        for path in ["/before", "/open"] {
+        for path in ["/_ping", "/open"] {
             assert_eq!(
                 get(&ctx, path, &[]).await.status(),
                 StatusCode::OK,
                 "{path}"
             );
         }
-        for path in ["/me", "/closed", "/layered", "/later"] {
+        for path in ["/before", "/me", "/closed", "/layered", "/later"] {
             let res = get(&ctx, path, &[]).await;
             assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{path}");
         }
