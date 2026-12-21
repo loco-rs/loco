@@ -13,31 +13,31 @@ yourself.
 ```rust
 use loco_rs::testing::prelude::*;
 use myapp::app::App;
-use myapp::models::users::User;
+use myapp::models::user::User;
 use serial_test::serial;
 
 #[tokio::test]
 #[serial]
-async fn can_register() {
-    request::<App, _, _>(|request, ctx| async move {
+async fn can_sign_in() {
+    request::<App, _, _>(|request, _ctx| async move {
+        User::register("test@loco.com", "12341234").await.unwrap();
+
         let response = request
-            .post("/api/auth/register")
+            .post("/api/session")
             .json(&serde_json::json!({
-                "name": "loco",
                 "email": "test@loco.com",
                 "password": "12341234"
             }))
             .await;
 
         assert_eq!(response.status_code(), 200);
-
-        // `ctx` is the real AppContext — assert on persisted state too.
-        let saved = User::find_by_email("test@loco.com", &ctx.db).await.unwrap();
-        assert!(saved.is_some());
     })
     .await;
 }
 ```
+
+(An app with server-rendered pages signs in with a form at `/session`; its
+`tests/requests/sessions.rs` shows that.)
 
 `request::<App, _, _>(...)` boots the app, hands you an HTTP client and the
 `AppContext`, and tears down afterwards.
@@ -46,16 +46,20 @@ async fn can_register() {
 concurrent tests share one database and interfere — a class of flake that looks
 like a real bug.
 
-Behind session auth (`CurrentUser`), sign in with `sign_in` from the prelude
-(Devise's `sign_in user`) instead of posting a login form or faking a provider:
+Behind session auth (`auth.strategies` has `session`), sign in with `sign_in`
+from the prelude (Devise's `sign_in user`) instead of posting a form:
 
 ```rust no-syntax-check="closure body fragment"
 request::<App, _, _>(|mut request, ctx| async move {
-    sign_in(&mut request, &ctx, user.pid.to_string()).await.unwrap();
+    let session = Session::start(&user, RemoteIP::None, None).await.unwrap();
+    sign_in(&mut request, &ctx, session.token.clone()).await.unwrap();
     request.get("/dashboard").await.assert_status_ok();
     request.clear_cookies(); // signed out
 })
 ```
+
+With `strategies: [jwt]`, send the token of `POST /api/session` with
+`.authorization_bearer(&token)`.
 
 ## Asserting that mail was sent
 
@@ -70,7 +74,7 @@ async fn deactivating_emails_the_user() {
     request::<App, _, _>(|request, ctx| async move {
         // ... do the thing that should send mail ...
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1);
         assert!(deliveries.messages[0].contains("your account is closed"));
     })
@@ -82,9 +86,9 @@ async fn deactivating_emails_the_user() {
 where each message is the full rendered mail including headers. It is available
 under the `testing` feature, which the generated app already enables for tests.
 
-`ctx.mailer` is an `Option` — it is `None` when the config has no `mailer:`
-block, so a bare `.unwrap()` failing here means the block is missing from
-`config/test.yaml`, not that mail was not sent.
+`ctx.mailer` is always present. Without a `mailer:` block it has no transport:
+sending fails and `deliveries()` is empty, so a zero count here can mean the
+block is missing from `config/test.yaml`, not that mail was not sent.
 
 ## Model tests
 
@@ -95,7 +99,7 @@ async fn can_create_user() {
     let boot = boot_test::<App>().await.unwrap();
     seed::<App>(&boot.app_context).await.unwrap();
 
-    let user = User::create_with_password(&params, &boot.app_context.db).await;
+    let user = User::register("new@example.com", "12341234").await;
     assert!(user.is_ok());
 }
 ```

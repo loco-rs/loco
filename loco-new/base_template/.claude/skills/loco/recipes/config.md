@@ -197,6 +197,17 @@ If a model method needs one setting, prefer passing the value in as an argument
 over threading `AppContext` everywhere — the model stays testable and the
 handler keeps the knowledge of where settings come from.
 
+## Hosts, log filtering, encryption key
+
+- `server.hosts`: the hosts the app answers for. Production checks the host in
+  `server.host` without it (`middleware.md`).
+- `logger.filter_parameters`: a value whose name contains one of these parts is
+  logged as `[FILTERED]`. It replaces the default list
+  (`passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc`).
+- `LOCO_MASTER_KEY` (environment, not YAML): opens the encrypted credentials, and
+  keys `#[encrypts]` columns when the credentials have no `active_record_encryption`
+  (`model-and-migration.md`).
+
 ## A missing block is not an error
 
 Config sections you never write do not fail — they fall back to an inert
