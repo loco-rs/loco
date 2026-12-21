@@ -117,7 +117,6 @@ mod session_expiry {
     use loco_rs::{
         auth::session::{CurrentUser, MaybeCurrentUser, Session},
         config::{Auth, SessionConfig, SessionStoreKind},
-        controller::AppRoutes,
         prelude::*,
         tests_cfg::db::AppHook,
         TestServer,
@@ -148,15 +147,12 @@ mod session_expiry {
             ..Default::default()
         });
         let clock = ctx.clock.clone();
-        let router = AppRoutes::empty()
-            .add_route(
-                Routes::new()
-                    .add("/login", get(login))
-                    .add("/me", get(me))
-                    .add("/maybe", get(maybe)),
-            )
-            .to_router::<AppHook>(ctx, axum::Router::new())
-            .unwrap();
+        let mut routes = RouteSet::new();
+        routes.get("/login", login);
+        routes.get("/me", me);
+        routes.get("/maybe", maybe);
+        let router =
+            loco_rs::boot::build_router::<AppHook>(routes, ctx, axum::Router::new()).unwrap();
         let server = TestServer::builder().save_cookies().build(router).unwrap();
         (server, clock)
     }

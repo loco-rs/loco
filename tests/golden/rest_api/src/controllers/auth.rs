@@ -40,7 +40,7 @@ pub struct ResendVerificationParams {
 /// Register function creates a new user with the given parameters and sends a
 /// welcome email to the user
 #[debug_handler]
-async fn register(
+pub async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
@@ -87,12 +87,12 @@ pub async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) ->
     format::json(())
 }
 
-/// In case the user forgot his password  this endpoints generate a forgot token
-/// and send email to the user. In case the email not found in our DB, we are
-/// returning a valid request for security reasons (not exposing users DB
-/// list).
+/// Emails a reset token to a user who forgot their password.
+///
+/// An unknown email gets the same answer, so the endpoint does not reveal
+/// which addresses have an account.
 #[debug_handler]
-async fn forgot(
+pub async fn forgot(
     State(ctx): State<AppContext>,
     Json(params): Json<ForgotParams>,
 ) -> Result<Response> {
@@ -111,7 +111,10 @@ async fn forgot(
 
 /// reset user password by the given parameters
 #[debug_handler]
-async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -> Result<Response> {
+pub async fn reset(
+    State(ctx): State<AppContext>,
+    Json(params): Json<ResetParams>,
+) -> Result<Response> {
     let Ok(user) = User::find_by_reset_token(&params.token, &ctx.db).await else {
         // we don't want to expose our users email. if the email is invalid we still
         // returning success to the caller
@@ -126,7 +129,10 @@ async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -
 
 /// Creates a user login and returns a token
 #[debug_handler]
-async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
+pub async fn login(
+    State(ctx): State<AppContext>,
+    Json(params): Json<LoginParams>,
+) -> Result<Response> {
     let Some(user) = User::find_by_email(&params.email, &ctx.db).await? else {
         tracing::debug!(
             email = params.email,
@@ -151,7 +157,7 @@ async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -
 }
 
 #[debug_handler]
-async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user = User::find_by_pid(&auth.claims.pid, &ctx.db).await?;
     format::json(CurrentResponse::new(&user))
 }
@@ -170,7 +176,7 @@ async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respo
 ///    If invalid or expired, an unauthorized response is returned.
 ///
 /// This flow enhances security by avoiding traditional passwords and providing a seamless login experience.
-async fn magic_link(
+pub async fn magic_link(
     State(ctx): State<AppContext>,
     Json(params): Json<MagicLinkParams>,
 ) -> Result<Response> {
@@ -223,7 +229,7 @@ pub async fn magic_link_verify(
 }
 
 #[debug_handler]
-async fn resend_verification_email(
+pub async fn resend_verification_email(
     State(ctx): State<AppContext>,
     Json(params): Json<ResendVerificationParams>,
 ) -> Result<Response> {
@@ -249,18 +255,4 @@ async fn resend_verification_email(
     tracing::info!(pid = user.pid.to_string(), "Verification email re-sent");
 
     format::json(())
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/auth")
-        .post("/register", register)
-        .get("/verify/{token}", verify)
-        .post("/login", login)
-        .post("/forgot", forgot)
-        .post("/reset", reset)
-        .get("/current", current)
-        .post("/magic-link", magic_link)
-        .get("/magic-link/{token}", magic_link_verify)
-        .post("/resend-verification-mail", resend_verification_email)
 }

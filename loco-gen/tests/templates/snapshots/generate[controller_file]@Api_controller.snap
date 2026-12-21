@@ -21,11 +21,3 @@ pub async fn GET(State(_ctx): State<AppContext>) -> Result<Response> {
 pub async fn POST(State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/movies")
-        .get("/", index)
-        .get("/GET", GET)
-        .get("/POST", POST)
-}

@@ -1,6 +1,6 @@
 //! `path(handler, params)` in a handler and `path(to=..)` in a Tera view both
 //! read the route table of the app that is serving the request.
-use loco_rs::{boot, controller::AppRoutes, prelude::*, tests_cfg, tests_cfg::db::AppHook};
+use loco_rs::{boot, prelude::*, tests_cfg, tests_cfg::db::AppHook};
 
 use crate::infra_cfg;
 
@@ -40,25 +40,26 @@ mod posts {
         format::template("{{ path(to='posts::nope', id=7) }}", json!({}))
     }
 
-    pub fn routes() -> Routes {
-        Routes::new()
-            .prefix("/api/posts")
-            .get("/{id}", show)
-            .get("/{id}/comments/{comment_id}", comment)
-            .get("/{id}/link", link)
-            .get("/links/literal", literal_link)
-            .get("/links/named", named_link)
-            .get("/links/view", view)
-            .get("/links/unknown", unknown_view)
+    pub fn draw(routes: &mut RouteSet) {
+        routes.scope("/api/posts", |posts| {
+            posts.get("/{id}", show);
+            posts.get("/{id}/comments/{comment_id}", comment);
+            posts.get("/{id}/link", link);
+            posts.get("/links/literal", literal_link);
+            posts.get("/links/named", named_link);
+            posts.get("/links/view", view);
+            posts.get("/links/unknown", unknown_view);
+        });
     }
 }
 
 async fn start(port: i32) -> (AppContext, tokio::task::JoinHandle<()>) {
-    let ctx = tests_cfg::app::get_app_context().await;
-    let router = AppRoutes::empty()
-        .add_route(posts::routes())
-        .to_router::<AppHook>(ctx.clone(), axum::Router::new())
-        .expect("to router");
+    let mut ctx = tests_cfg::app::get_app_context().await;
+    let mut routes = RouteSet::new();
+    posts::draw(&mut routes);
+    ctx.routes = RouteTable::from_routes(&routes);
+    let router =
+        boot::build_router::<AppHook>(routes, ctx.clone(), axum::Router::new()).expect("to router");
     let boot = boot::BootResult {
         app_context: ctx.clone(),
         router: Some(router),

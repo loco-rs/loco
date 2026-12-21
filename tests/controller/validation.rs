@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use loco_rs::{
     app::AppContext,
     config::ValidationResponse,
-    controller::{extractor::valid::Rules, AppRoutes},
+    controller::extractor::valid::Rules,
     prelude::*,
     tests_cfg::db::AppHook,
     validation::{ModelValidationErrors, ValidationError},
@@ -148,18 +148,14 @@ async fn context(mode: ValidationResponse) -> AppContext {
 }
 
 fn serve(ctx: AppContext) -> TestServer {
-    let router = AppRoutes::empty()
-        .add_route(
-            Routes::new()
-                .add("/signup", post(signup))
-                .add("/signup_deprecated", post(signup_deprecated))
-                .add("/posts", post(create_post))
-                .add("/counted", post(counted))
-                .add("/top_level_error", get(top_level_error))
-                .add("/model_error", get(model_error)),
-        )
-        .to_router::<AppHook>(ctx, axum::Router::new())
-        .unwrap();
+    let mut routes = RouteSet::new();
+    routes.post("/signup", signup);
+    routes.post("/signup_deprecated", signup_deprecated);
+    routes.post("/posts", create_post);
+    routes.post("/counted", counted);
+    routes.get("/top_level_error", top_level_error);
+    routes.get("/model_error", model_error);
+    let router = loco_rs::boot::build_router::<AppHook>(routes, ctx, axum::Router::new()).unwrap();
     TestServer::builder().save_cookies().build(router).unwrap()
 }
 
@@ -400,14 +396,11 @@ mod html {
             }),
             ..Default::default()
         });
-        let router = AppRoutes::empty()
-            .add_route(
-                Routes::new()
-                    .add("/page", get(page))
-                    .add("/posts", post(create)),
-            )
-            .to_router::<AppHook>(ctx, axum::Router::new())
-            .unwrap();
+        let mut routes = RouteSet::new();
+        routes.get("/page", page);
+        routes.post("/posts", create);
+        let router =
+            loco_rs::boot::build_router::<AppHook>(routes, ctx, axum::Router::new()).unwrap();
         TestServer::builder().save_cookies().build(router).unwrap()
     }
 

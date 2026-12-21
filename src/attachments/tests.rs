@@ -6,7 +6,8 @@ use tower::ServiceExt;
 use super::*;
 use crate::{
     app::Hooks,
-    boot::create_context,
+    boot::{build_router, create_context, drawn_routes},
+    controller::RouteSet,
     environment::Environment,
     orm::migrate::prelude::*,
     storage::{drivers::mem, Storage},
@@ -73,10 +74,9 @@ impl Hooks for App {
         "attachments"
     }
 
-    fn routes(_ctx: &AppContext) -> crate::controller::AppRoutes {
-        crate::controller::AppRoutes::empty()
-            .add_route(routes())
-            .add_route(direct_upload_routes())
+    fn routes(set: &mut RouteSet) {
+        routes(set);
+        direct_upload_routes(set);
     }
 
     async fn connect_workers(_ctx: &AppContext, _q: &crate::bgworker::Queue) -> Result<()> {
@@ -330,8 +330,7 @@ fn get(uri: &str) -> axum::http::Request<axum::body::Body> {
 }
 
 async fn serving(ctx: AppContext) {
-    let router = App::routes(&ctx)
-        .to_router::<App>(ctx.clone(), axum::Router::new())
+    let router = build_router::<App>(drawn_routes::<App>(), ctx.clone(), axum::Router::new())
         .expect("router");
     let owner = user("a").await;
     let url = owner.avatar().url(&ctx).unwrap();
@@ -380,8 +379,7 @@ async fn serving(ctx: AppContext) {
 }
 
 async fn direct_upload(ctx: AppContext) {
-    let router = App::routes(&ctx)
-        .to_router::<App>(ctx.clone(), axum::Router::new())
+    let router = build_router::<App>(drawn_routes::<App>(), ctx.clone(), axum::Router::new())
         .expect("router");
     let declare = serde_json::json!({"blob": {
         "filename": "../up.txt",

@@ -19,7 +19,7 @@ use super::{
 };
 use crate::{
     app::AppContext,
-    controller::{Json, Routes},
+    controller::{Json, RouteSet},
     orm::prelude::*,
     storage::{drivers::PresignPutOptions, StorageError},
     Error, Result,
@@ -62,35 +62,52 @@ const BINARY: &[&str] = &[
     "text/cache-manifest",
 ];
 
-/// Serves attached files. Mount it with
-/// `.add_route(loco_rs::attachments::routes())`.
-#[must_use]
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix(PREFIX)
-        .get("/blobs/{signed_id}/{filename}", show_blob)
-        .get("/attachments/{token}", show_attachment)
+/// Draws the routes that serve attached files:
+///
+/// ```rust,ignore
+/// pub fn draw(routes: &mut RouteSet) {
+///     loco_rs::attachments::routes(routes);
+/// }
+/// ```
+pub fn routes(routes: &mut RouteSet) {
+    routes.scope(PREFIX, |storage| {
+        storage
+            .get("/blobs/{signed_id}/{filename}", show_blob)
+            .name("loco_blob");
+        storage
+            .get("/attachments/{token}", show_attachment)
+            .name("loco_attachment");
+    });
 }
 
-/// Lets a browser upload before the form is submitted: `POST
-/// /loco/storage/direct_uploads` answers where to `PUT` the file and the
+/// Draws the routes that let a browser upload before the form is submitted:
+/// `POST /loco/storage/direct_uploads` answers where to `PUT` the file and the
 /// `signed_id` to submit instead of it.
 ///
-/// Anyone who reaches the `POST` can store files, so mount it behind the app's
-/// authentication (`.add_route(loco_rs::attachments::direct_upload_routes().layer(..))`).
+/// Anyone who reaches the `POST` can store files, so draw them behind the
+/// app's authentication:
+///
+/// ```rust,ignore
+/// routes.scope("/", |signed_in| {
+///     signed_in.layer(require_user);
+///     loco_rs::attachments::direct_upload_routes(signed_in);
+/// });
+/// ```
+///
 /// With forgery protection in token mode, exempt `/loco/storage/disk`: that
 /// `PUT` is authorized by its own signed URL.
-#[must_use]
-pub fn direct_upload_routes() -> Routes {
-    Routes::new()
-        .prefix(PREFIX)
-        .post("/direct_uploads", create_direct_upload)
-        .put("/disk/{token}", disk_upload)
+pub fn direct_upload_routes(routes: &mut RouteSet) {
+    routes.scope(PREFIX, |storage| {
+        storage
+            .post("/direct_uploads", create_direct_upload)
+            .name("loco_direct_uploads");
+        storage.put("/disk/{token}", disk_upload).name("loco_disk");
+    });
 }
 
 fn not_mounted(error: Error) -> Error {
     Error::string(&format!(
-        "{error}; mount `.add_route(loco_rs::attachments::routes())` in `Hooks::routes`"
+        "{error}; draw them with `loco_rs::attachments::routes(routes)` in `src/routes.rs`"
     ))
 }
 

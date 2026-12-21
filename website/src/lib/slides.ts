@@ -12,7 +12,7 @@ export interface CodeEntry {
 export const SLIDES: Slide[] = [
   {k:'controller', title:'Handle the request.', bullets:[
     '<b>No macros, no magic.</b> Plain <code>async fn</code> returning <code>Result&lt;Response&gt;</code>.',
-    '<b>Wired with Routes.</b> The app context — db, config, workers — is handed to you.',
+    '<b>Drawn in one file.</b> The app context — db, config, workers — is handed to you.',
     '<b>Typed both ways.</b> Extractors in, serialized responses out.']},
   {k:'model', title:'Your data and its logic.', bullets:[
     '<b>Entities plus your methods.</b> Queries and rules live next to the data.',
@@ -48,10 +48,9 @@ export const CODE: Record<string, CodeEntry> = {
     format::json(res)
 }
 
-<span class="k">pub fn</span> <span class="fn">routes</span>() -&gt; <span class="t">Routes</span> {
-    <span class="t">Routes</span>::new()
-        .prefix(<span class="s">"articles"</span>)
-        .add(<span class="s">"/"</span>, get(list))
+<span class="c">// src/routes.rs</span>
+<span class="k">pub fn</span> <span class="fn">draw</span>(routes: &amp;<span class="k">mut</span> <span class="t">RouteSet</span>) {
+    routes.get(<span class="s">"/articles"</span>, controllers::articles::list);
 }`},
   model:{file:'src/models/articles.rs', html:`<span class="c">// src/models/articles.rs</span>
 <span class="k">use</span> loco_rs::prelude::*;

@@ -104,7 +104,7 @@ The cache split follows how bundlers name their output: Vite writes its built fi
 
 The app boots with an error, not a silent default, when `uri` does not start with `/` or a `cache_control` value is not a valid header.
 
-Routes you add in `routes()` under the mount, such as `/app/api/posts`, always win: `spa` only answers what no route matched under its `uri`. The one exception is a route at exactly the mount path (`/app` or `/app/`): it conflicts with the mount and the app panics at boot, so give that route another path. Mounted at `/`, `spa` also replaces the welcome-screen `fallback` — disable that one (section 3), or it shadows the app in development.
+Routes you draw under the mount, such as `/app/api/posts`, always win: `spa` only answers what no route matched under its `uri`. The one exception is a route at exactly the mount path (`/app` or `/app/`): it conflicts with the mount and the app panics at boot, so give that route another path. Mounted at `/`, `spa` also replaces the welcome-screen `fallback` — disable that one (section 3), or it shadows the app in development.
 
 Mounted anywhere but `/`, the bundle must know its base path, or `index.html` asks for `/assets/…` instead of `/app/assets/…`. In Vite, set it in `vite.config.ts`:
 

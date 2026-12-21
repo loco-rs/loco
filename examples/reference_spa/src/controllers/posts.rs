@@ -32,7 +32,7 @@ fn not_found(message: &str) -> Response {
 }
 
 #[debug_handler]
-async fn list(
+pub async fn index(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
     Query(params): Query<ListParams>,
@@ -48,7 +48,7 @@ async fn list(
 }
 
 #[debug_handler]
-async fn get_one(
+pub async fn show(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
@@ -60,7 +60,7 @@ async fn get_one(
 }
 
 #[debug_handler]
-async fn create(
+pub async fn create(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
     Json(params): Json<CreatePost>,
@@ -70,7 +70,7 @@ async fn create(
 }
 
 #[debug_handler]
-async fn update(
+pub async fn update(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
@@ -84,7 +84,7 @@ async fn update(
 }
 
 #[debug_handler]
-async fn remove(
+pub async fn destroy(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
@@ -94,14 +94,4 @@ async fn remove(
     };
     post.destroy(&ctx.db).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/posts")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
 }

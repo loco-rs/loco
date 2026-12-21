@@ -12,10 +12,6 @@ use loco_rs::prelude::*;
 /// through the `ViewEngine` extractor rather than touching Tera directly, so
 /// swapping the engine later leaves this call site compiling untouched.
 #[debug_handler]
-async fn index(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
+pub async fn index(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
     format::render().view(&v, "home/hello.html", data!({}))
-}
-
-pub fn routes() -> Routes {
-    Routes::new().add("/", get(index))
 }

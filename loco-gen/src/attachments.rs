@@ -1,5 +1,5 @@
 //! `cargo loco generate attachments` (Rails `active_storage:install`): the
-//! migration for the two attachment tables, and the route that serves files.
+//! migration for the two attachment tables, and the routes that serve files.
 
 use std::{fs, path::Path};
 
@@ -8,9 +8,9 @@ use serde_json::json;
 use super::{AppInfo, GenerateResults, Result};
 use crate::RRgen;
 
-const ROUTE: &str = "loco_rs::attachments::routes()";
+const ROUTE: &str = "loco_rs::attachments::routes(routes);";
 
-/// Generates the migration and mounts the serving route in `src/app.rs`.
+/// Generates the migration and draws the serving routes in `src/routes.rs`.
 ///
 /// # Errors
 ///
@@ -23,17 +23,17 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
         &json!({"ts": ts, "pkg_name": appinfo.app_name}),
     )?;
 
-    let app = appinfo.working_dir.join("src/app.rs");
-    let message = match fs::read_to_string(&app) {
-        Ok(source) if source.contains(ROUTE) => None,
-        Ok(source) => match mount(&source) {
+    let routes = appinfo.working_dir.join("src/routes.rs");
+    let message = match fs::read_to_string(&routes) {
+        Ok(source) if source.contains("attachments::routes(") => None,
+        Ok(source) => match draw(&source) {
             Some(updated) => {
-                fs::write(app, updated)?;
-                Some("Attachment routes added to `src/app.rs`.".to_string())
+                fs::write(routes, updated)?;
+                Some("Attachment routes added to `src/routes.rs`.".to_string())
             }
-            None => Some(mount_by_hand()),
+            None => Some(draw_by_hand()),
         },
-        Err(_) => Some(mount_by_hand()),
+        Err(_) => Some(draw_by_hand()),
     };
     results.rrgen.extend(
         message
@@ -45,24 +45,20 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     Ok(results)
 }
 
-fn mount_by_hand() -> String {
-    format!("Mount the route that serves files in `Hooks::routes`: `.add_route({ROUTE})`.")
+fn draw_by_hand() -> String {
+    format!("Draw the routes that serve files in `Hooks::routes`: `{ROUTE}`")
 }
 
-/// Adds the route after the `AppRoutes::..` line, `None` without one.
-fn mount(source: &str) -> Option<String> {
-    let at = source.find("AppRoutes::")?;
+/// Adds the call at the top of `fn draw`, `None` without one.
+fn draw(source: &str) -> Option<String> {
+    // The line that opens the body of `draw(routes: &mut RouteSet)`.
+    let at = source.find("fn draw(routes:")?;
     let end = at + source[at..].find('\n')?;
-    // Only after a line that is a whole call: not a finished statement
-    // (`..empty();`), not arguments that continue, not a comment.
-    let start = source[..at].rfind('\n').map_or(0, |n| n + 1);
-    let line = source[start..end].split("//").next().unwrap_or("").trim();
-    let balanced = line.matches('(').count() == line.matches(')').count();
-    if !(balanced && line.contains("AppRoutes::") && line.ends_with(')')) {
+    if !source[at..end].trim_end().ends_with('{') {
         return None;
     }
     let (head, tail) = source.split_at(end + 1);
-    Some(format!("{head}            .add_route({ROUTE})\n{tail}"))
+    Some(format!("{head}    {ROUTE}\n{tail}"))
 }
 
 #[cfg(test)]
@@ -70,15 +66,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mounts_after_the_app_routes_line() {
-        let source = "fn routes() -> AppRoutes {\n        AppRoutes::with_default_routes()\n            .add_route(a())\n    }\n";
-        let mounted = mount(source).unwrap();
-        assert!(mounted.contains(
-            "AppRoutes::with_default_routes()\n            .add_route(loco_rs::attachments::routes())\n"
-        ));
-        assert!(mount("let r = AppRoutes::empty();\n").is_none());
-        assert!(mount("AppRoutes::empty().add_route(\n").is_none());
-        assert!(mount("// see AppRoutes::empty()\n").is_none());
-        assert!(mount("fn main() {}\n").is_none());
+    fn draws_at_the_top_of_draw() {
+        let source = "pub fn draw(routes: &mut RouteSet) {\n    routes.root(a);\n}\n";
+        assert_eq!(
+            draw(source).unwrap(),
+            "pub fn draw(routes: &mut RouteSet) {\n    loco_rs::attachments::routes(routes);\n    routes.root(a);\n}\n"
+        );
+        assert!(draw("pub fn draw(routes: &mut RouteSet)\n{\n}\n").is_none());
+        assert!(draw("fn main() {}\n").is_none());
     }
 }

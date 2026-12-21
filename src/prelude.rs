@@ -79,7 +79,7 @@ pub use crate::{
         },
         not_found, unauthorized,
         views::{engines::TeraView, ViewEngine, ViewRenderer},
-        Json, Resources, RouteInfo, RouteSet, Routes,
+        Json, Resources, RouteInfo, RouteSet, RouteTable,
     },
     errors::{Error, OrErr},
     jobs::{Job, JobArgs, Jobs},
