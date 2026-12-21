@@ -9,13 +9,9 @@ use crate::{models::users, views::machine::MachineIdentity};
 /// one with 401 before this body runs. Parsing the Authorization header here,
 /// or looking the user up by `api_key` in the handler, would reimplement it.
 #[debug_handler]
-async fn whoami(
+pub async fn whoami(
     auth: auth::ApiToken<users::User>,
     State(_ctx): State<AppContext>,
 ) -> Result<Response> {
     format::json(MachineIdentity::from(&auth.user))
-}
-
-pub fn routes() -> Routes {
-    Routes::new().prefix("/api/machine").add("/whoami", get(whoami))
 }

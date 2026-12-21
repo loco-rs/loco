@@ -1,13 +1,15 @@
 ---
 title: Add a controller
-description: Generate a controller, wire up its routes and handlers, and mount it under a prefix or nested path.
+description: Generate a controller, write its handlers, and draw its routes in src/routes.rs with resources, namespaces and scopes.
 sidebar:
   order: 10
 ---
 
-**Goal:** add a new HTTP endpoint group to your Loco app — generated, or written by hand — and get it showing up in `cargo loco routes`.
+**Goal:** add a new group of HTTP endpoints to your Loco app, generated or written by hand, and see it in `cargo loco routes`.
 
-This guide assumes a working Loco app (`cargo loco start` runs). For the full `Routes`/`AppRoutes` API and the exhaustive `Hooks` surface, see the [Hooks reference](/docs/reference/hooks).
+This guide assumes a working Loco app (`cargo loco start` runs). For the exhaustive `Hooks` surface, see the [Hooks reference](/docs/reference/hooks).
+
+A controller is a file of `pub` handlers in `src/controllers/`. Which path runs which handler is written in one place, `src/routes.rs`, like Rails' `config/routes.rb`.
 
 ## 1. Generate a controller
 
@@ -15,74 +17,59 @@ This guide assumes a working Loco app (`cargo loco start` runs). For the full `R
 cargo loco generate controller <NAME> [ACTION ...]
 ```
 
-Controllers are generated as JSON API controllers — no kind flag to pick. Additional positional arguments become extra actions (handler functions + routes) alongside the default `index`.
+Controllers are generated as JSON API controllers; there is no kind flag to pick. Additional positional arguments become extra actions (a handler and a route each) alongside the default `index`.
 
 ```sh
-cargo loco generate controller notes list show
+cargo loco generate controller notes archive
 ```
-
-Avoid naming an action after an HTTP method (`get`, `post`, `delete`, ...): the generated file does `use loco_rs::prelude::*`, which brings in `axum::routing::get` and friends, and a handler with the same name shadows the routing function the generated `routes()` needs.
 
 This:
 
-- creates `src/controllers/notes.rs` with an `index` handler plus one handler per extra action (`list`, `show`), each returning `format::empty()` as a starting point
+- creates `src/controllers/notes.rs` with an `index` and an `archive` handler, each returning `format::empty()` as a starting point
 - adds `pub mod notes;` to `src/controllers/mod.rs`
-- injects `.add_route(controllers::notes::routes())` into your `routes()` implementation in `src/app.rs` — no manual wiring needed
+- draws the routes at the top of `draw` in `src/routes.rs`
 - generates a matching test file under `tests/requests/`
 
-The generated `routes()` function looks like this:
+The lines added to `src/routes.rs` look like this:
 
 ```rust
-// src/controllers/notes.rs
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("api/notes/")
-        .add("/", get(index))
-        .add("list", get(list))
-        .add("show", get(show))
+pub fn draw(routes: &mut RouteSet) {
+    routes.scope("/api/notes", |api| {
+        api.get("/", controllers::notes::index);
+        api.get("/archive", controllers::notes::archive);
+    });
 }
 ```
 
-Edit the handler bodies and route methods (`get`/`post`/`put`/`delete`, etc.) to fit your endpoint. Controllers return JSON by default; if you'd rather render server-side HTML, see [Render server-side views](/docs/how-to/render-views).
+Edit the handler bodies and the verbs to fit your endpoint. Controllers return JSON by default; to render server-side HTML, see [Render server-side views](/docs/how-to/render-views).
 
-## 2. Confirm the routes are registered
-
-```sh
-cargo loco routes
-```
+## 2. Confirm the routes are drawn
 
 ```sh
-[GET] /_ping
-[GET] /_health
-[GET] /_readiness
-[GET] /api/notes/
-[GET] /api/notes/list
-[GET] /api/notes/show
+cargo loco routes -c notes
 ```
 
-If your new routes don't appear, check that `src/app.rs`'s `routes()` implementation calls `.add_route(controllers::notes::routes())` (the generator does this for you, but double-check after a manual edit or merge conflict).
+```
+Prefix Verb URI Pattern        Controller#Action
+       GET  /api/notes         notes#index
+       GET  /api/notes/archive notes#archive
+```
 
-## 3. Write a controller by hand (no generator)
+`-c` picks a controller and `-g` searches names, verbs, paths and actions. `--expanded` prints a block per route with the line that drew it, and `--format json` is for scripts.
 
-Sometimes you want a controller without a generator scaffold — e.g. a small internal endpoint.
+## 3. Write a controller by hand
 
-1. Create `src/controllers/example.rs`:
+1. Create `src/controllers/example.rs`. The handlers must be `pub`, because `src/routes.rs` names them:
 
    ```rust
    use loco_rs::prelude::*;
 
-   async fn hello() -> Result<Response> {
+   pub async fn hello() -> Result<Response> {
        format::text("hello")
    }
 
-   async fn echo(Json(body): Json<serde_json::Value>) -> Result<Response> {
+   pub async fn echo(Json(body): Json<serde_json::Value>) -> Result<Response> {
        format::json(body)
-   }
-
-   pub fn routes() -> Routes {
-       Routes::new()
-           .add("/", get(hello))
-           .add("/echo", post(echo))
    }
    ```
 
@@ -92,99 +79,107 @@ Sometimes you want a controller without a generator scaffold — e.g. a small in
    pub mod example;
    ```
 
-3. Register its routes in `src/app.rs`'s `Hooks::routes`:
+3. Draw its routes in `src/routes.rs`:
 
    ```rust
-   fn routes(_ctx: &AppContext) -> AppRoutes {
-       AppRoutes::with_default_routes()
-           .add_route(controllers::example::routes())
+   pub fn draw(routes: &mut RouteSet) {
+       routes.get("/hello", controllers::example::hello);
+       routes.post("/echo", controllers::example::echo).name("echo");
    }
    ```
 
-`AppRoutes::with_default_routes()` also mounts the built-in `/_ping`, `/_health`, `/_readiness` monitoring endpoints.
+There is a method for every verb (`get`, `post`, `put`, `patch`, `delete`, `head`, `options`), `any` for all of them, and `root` for `/`. The built-in `/_ping`, `/_health` and `/_readiness` endpoints are always there.
 
-## 4. Prefix a whole controller
+## 4. Draw a whole resource
 
-`Routes::prefix` scopes every route added to that `Routes` instance:
+`resources!` draws Rails' standard actions from the controller's handler names:
 
 ```rust
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("notes")
-        .add("/", get(list))
-        .add("/{id}", get(get_one))
-}
+routes.resources(resources!(controllers::notes));
 ```
 
-## 5. Prefix a whole app (or a group of controllers)
+| Verb | Path | Handler |
+|---|---|---|
+| `GET` | `/notes` | `index` |
+| `GET` | `/notes/new` | `new` |
+| `POST` | `/notes` | `create` |
+| `GET` | `/notes/{id}` | `show` |
+| `GET` | `/notes/{id}/edit` | `edit` |
+| `PUT`, `PATCH` | `/notes/{id}` | `update` |
+| `DELETE` | `/notes/{id}` | `destroy` |
 
-`AppRoutes::prefix` applies to every controller added after it:
+A missing handler is a compile error, so list the ones you have with `only:` or `except:`. Add your own actions with `member` (one record) and `collection` (the list), and nest a child resource with `nest`:
 
 ```rust
-fn routes(_ctx: &AppContext) -> AppRoutes {
-    AppRoutes::with_default_routes()
-        .prefix("/api")
-        .add_route(controllers::notes::routes())
-        .add_route(controllers::users::routes())
-}
+routes.resources(
+    resources!(controllers::notes, except: [new, edit])
+        .member(|note| {
+            note.post("publish", controllers::notes::publish);
+        })
+        .collection(|notes| {
+            notes.get("search", controllers::notes::search);
+        })
+        .nest(resources!(controllers::comments, only: [index, create])),
+);
 ```
 
-## 6. Nest routes under an additional path segment
+That gives `/notes/{id}/publish`, `/notes/search` and `/notes/{note_id}/comments`. For a resource there is only one of, such as the current user's profile, use `routes.resource(resource!(controllers::profile, only: [show, update]))`.
 
-Use `nest_prefix` to append another path segment to the *current* prefix for routes added afterward, or `nest_route`/`nest_routes` to scope a prefix to just the routes passed in (without touching the running prefix):
+## 5. Group routes
+
+`namespace` puts routes under a path and prefixes their names. `scope` only sets the path:
 
 ```rust
-fn routes(_ctx: &AppContext) -> AppRoutes {
-    let v1_notes = Routes::new().add("/", get(|| async { "notes v1" }));
+routes.namespace("api", |api| {
+    // GET /api/notes, named `api_notes`
+    api.resources(resources!(controllers::notes, only: [index, show]));
 
-    AppRoutes::with_default_routes()
-        .prefix("api")
-        .add_route(controllers::auth::routes())
-        // only these routes get the extra `v1` segment: /api/v1/...
-        .nest_route("v1", v1_notes)
-}
+    api.namespace("v1", |v1| {
+        v1.get("/status", controllers::status::show);
+    });
+});
+
+routes.scope("/internal", |internal| {
+    internal.get("/stats", controllers::stats::index);
+});
 ```
 
-`Routes::nest` (on a `Routes` value, not `AppRoutes`) does the same job when you're composing route groups before returning them from a controller's `routes()` function — handy for merging several sub-resources with `Routes::merge`/`merge_all` and then nesting the result once:
+## 6. Apply a `tower::Layer` to some routes
+
+`layer` attaches a `tower::Layer` (custom auth, tracing, a timeout) to one route, one resource, or every route of a scope. For middleware that should run on *every* route, see [Add middleware](/docs/how-to/add-middleware).
 
 ```rust
-let user_routes = Routes::new()
-    .add("/users", get(list_users))
-    .add("/users", post(create_user));
-let product_routes = Routes::new().add("/products", get(list_products));
+routes.scope("/admin", |admin| {
+    admin.layer(my_tower_layer());
+    admin.get("/stats", controllers::admin::stats);
+});
 
-let api_routes = Routes::new().merge(user_routes).merge(product_routes);
-
-Routes::new()
-    .add("/health", get(|| async { "ok" }))
-    .nest("/api", api_routes);
-// -> GET /health, GET /api/users, POST /api/users, GET /api/products
+routes.get("/report", controllers::reports::show).layer(my_other_layer());
 ```
 
-## 7. Apply a `tower::Layer` to just one controller or route
+## 7. Constrain a parameter
 
-`Routes::layer` attaches a `tower::Layer` (rate limiting, custom auth, tracing, etc.) to every handler in that `Routes` value only — for middleware that should run on *every* route, see [Add middleware](/docs/how-to/add-middleware) instead.
+A constraint is a regex the whole value must match. A request that does not match goes on to the next route, or gets a `404`:
 
 ```rust
-// src/controllers/notes.rs
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("notes")
-        .add("/", get(list).layer(my_tower_layer()))
-}
+routes
+    .get("/notes/{id}", controllers::notes::show)
+    .constraint("id", r"\d+");
 ```
 
 ## Verify
 
 ```sh
 cargo loco routes
-cargo test --test requests_notes   # if the generator produced tests/requests/notes.rs
+cargo test
 ```
 
-A `curl` against the new path should return your handler's response:
+Mistakes in the routes, such as the same verb and path drawn twice, stop the boot with one error that lists all of them with their file and line. `cargo loco routes` prints the same report.
+
+A `curl` against the new path returns your handler's response:
 
 ```sh
-curl -s localhost:5150/api/notes/
+curl -s localhost:5150/api/notes
 ```
 
 ## Next

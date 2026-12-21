@@ -56,7 +56,8 @@ impl Task for UserDelete {
         let user_pid = user_to_delete.pid;
 
         user_to_delete
-            .destroy(&app_context.db)
+            .destroy()
+            .on(&app_context.db)
             .await
             .map_err(|err| {
                 tracing::error!(message = err.to_string(), "could not delete user");

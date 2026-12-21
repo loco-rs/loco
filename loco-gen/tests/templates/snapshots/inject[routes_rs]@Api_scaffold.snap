@@ -1,0 +1,14 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: "fs::read_to_string(tree_fs.root.join(\"src\").join(\"routes.rs\")).expect(\"routes.rs injection failed\")"
+---
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.namespace("api", |api| {
+        api.resources(resources!(controllers::posts, except: [new, edit]));
+    });
+    routes.get("/api", controllers::home::current);
+}

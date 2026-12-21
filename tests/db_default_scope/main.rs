@@ -18,7 +18,7 @@ use loco_rs::{
     bgworker::Queue,
     boot::{create_app, run_db, BootResult, RunDbCommand, StartMode},
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     db,
     environment::Environment,
     prelude::*,
@@ -124,9 +124,7 @@ impl Hooks for ScopeApp {
         Ok(router)
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::empty()
-    }
+    fn routes(_routes: &mut RouteSet) {}
 
     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
         Ok(())

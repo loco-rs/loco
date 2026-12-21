@@ -9,7 +9,10 @@ use std::fmt::Write as _;
 
 use serde::Serialize;
 
-use crate::app::{AppContext, Hooks};
+use crate::{
+    app::Hooks,
+    controller::routing::{Endpoint, RouteTable},
+};
 
 /// The app's models, as `Hooks::models` lists them.
 ///
@@ -167,11 +170,15 @@ impl ModelInfo {
 /// One route.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RouteDescription {
-    /// The HTTP method, `ANY` for a route that answers every method.
+    /// The HTTP verbs: `GET`, `PUT|PATCH`, or `ANY`.
     pub method: String,
     /// The path pattern (`/api/posts/{id}`).
     pub path: String,
-    /// The handler's path, when the route table knows it.
+    /// The route's name (`api_post`), which `path()` in a template takes.
+    pub name: Option<String>,
+    /// `controller#action`, as Rails prints it: `api/posts#show`.
+    pub to: Option<String>,
+    /// The handler's path; `None` for a redirect or a mounted router.
     pub handler: Option<&'static str>,
 }
 
@@ -210,7 +217,7 @@ pub fn models<H: Hooks>() -> Models {
 
 /// Describes the app `H`.
 #[must_use]
-pub fn describe<H: Hooks>(ctx: &AppContext) -> AppDescription {
+pub fn describe<H: Hooks>() -> AppDescription {
     let mut jobs = crate::jobs::Jobs::new();
     H::jobs(&mut jobs);
     let mut tasks = crate::task::Tasks::default();
@@ -229,12 +236,18 @@ pub fn describe<H: Hooks>(ctx: &AppContext) -> AppDescription {
         app: H::app_name(),
         #[cfg(loco_db)]
         models: models::<H>().entries,
-        routes: crate::boot::list_route_entries::<H>(ctx)
-            .into_iter()
+        routes: RouteTable::from_routes(&crate::boot::drawn_routes::<H>())
+            .routes()
+            .iter()
             .map(|r| RouteDescription {
-                method: r.method.to_string(),
-                path: r.uri,
-                handler: r.handler,
+                method: r.verbs().to_string(),
+                path: r.path().to_string(),
+                name: r.route_name().map(ToString::to_string),
+                to: (!r.action().is_empty()).then(|| format!("{}#{}", r.controller(), r.action())),
+                handler: match r.endpoint() {
+                    Endpoint::Handler(handler) => Some(handler.type_name()),
+                    _ => None,
+                },
             })
             .collect(),
         jobs: jobs.names().to_vec(),
@@ -257,7 +270,7 @@ impl AppDescription {
                 "  {:<7} {}  {}",
                 r.method,
                 r.path,
-                r.handler.unwrap_or_default()
+                r.to.as_deref().or(r.handler).unwrap_or_default()
             );
         }
         let _ = writeln!(out, "jobs");

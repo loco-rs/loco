@@ -147,7 +147,7 @@ The generator gives you a correct, empty-bodied skeleton. Your work goes
 | After | The file to edit | What goes in it |
 |---|---|---|
 | `generate model posts` | `src/models/posts.rs` | finders, creation and state transitions on `impl Post`; `#[validate(..)]` on fields; `Callbacks` if needed |
-| `generate controller` | `src/controllers/<name>.rs` | handler bodies; add routes to the existing `routes()` |
+| `generate controller` | `src/controllers/<name>.rs` | handler bodies; more routes go in `src/routes.rs` |
 | `generate job` | `src/jobs/<name>_job.rs` | set `type Args` (a model, or `Json<..>` of ids), write `perform` |
 | `generate task` | `src/tasks/<name>.rs` | write `run`; read args from the `Vars` it hands you |
 | `generate mailer` | `src/mailers/<name>.rs` + its `templates/` | the send method and the html/text/subject templates |

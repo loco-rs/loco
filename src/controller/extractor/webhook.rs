@@ -31,8 +31,8 @@
 //!     format::empty()
 //! }
 //!
-//! pub fn routes() -> Routes {
-//!     Routes::new().prefix("/webhooks").add("/github", post(github))
+//! pub fn draw(routes: &mut RouteSet) {
+//!     routes.post("/webhooks/github", github);
 //! }
 //! ```
 

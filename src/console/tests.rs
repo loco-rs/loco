@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
     app::{AppContext, Hooks},
-    controller::{AppRoutes, Routes},
+    controller::RouteSet,
     describe::Models,
     environment::Environment,
     tests_cfg::app::get_app_context,
@@ -53,6 +53,35 @@ impl ConsoleRegister for ConsolePost {
     }
 }
 
+mod handlers {
+    use loco_orm::prelude::*;
+    use serde_json::Value;
+
+    use super::ConsolePost;
+
+    pub async fn show(axum::extract::Path(id): axum::extract::Path<i64>) -> crate::Result<String> {
+        Ok(ConsolePost::find(id).await?.title)
+    }
+
+    pub async fn create(body: axum::Json<Value>) -> crate::Result<String> {
+        let title = body["title"].as_str().unwrap_or_default().to_string();
+        let post = ConsolePost::new().set(ConsolePost::title, title);
+        Ok(post.create().await?.title)
+    }
+
+    pub async fn login() -> ([(&'static str, &'static str); 1], &'static str) {
+        ([("set-cookie", "sid=abc; HttpOnly; Path=/")], "in")
+    }
+
+    pub async fn whoami(headers: axum::http::HeaderMap) -> String {
+        let read = |name: &str| {
+            let value = headers.get(name).and_then(|v| v.to_str().ok());
+            value.unwrap_or("-").to_string()
+        };
+        format!("{} {}", read("cookie"), read("x-token"))
+    }
+}
+
 struct App;
 
 #[async_trait::async_trait]
@@ -61,32 +90,11 @@ impl Hooks for App {
         "console_test"
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        async fn show(axum::extract::Path(id): axum::extract::Path<i64>) -> crate::Result<String> {
-            Ok(ConsolePost::find(id).await?.title)
-        }
-        async fn create(body: axum::Json<Value>) -> crate::Result<String> {
-            let title = body["title"].as_str().unwrap_or_default().to_string();
-            let post = ConsolePost::new().set(ConsolePost::title, title);
-            Ok(post.create().await?.title)
-        }
-        async fn login() -> ([(&'static str, &'static str); 1], &'static str) {
-            ([("set-cookie", "sid=abc; HttpOnly; Path=/")], "in")
-        }
-        async fn whoami(headers: axum::http::HeaderMap) -> String {
-            let read = |name: &str| {
-                let value = headers.get(name).and_then(|v| v.to_str().ok());
-                value.unwrap_or("-").to_string()
-            };
-            format!("{} {}", read("cookie"), read("x-token"))
-        }
-        AppRoutes::empty().add_route(
-            Routes::new()
-                .add("/posts/{id}", axum::routing::get(show))
-                .add("/posts", axum::routing::post(create))
-                .add("/login", axum::routing::get(login))
-                .add("/whoami", axum::routing::get(whoami)),
-        )
+    fn routes(routes: &mut RouteSet) {
+        routes.get("/posts/{id}", handlers::show);
+        routes.post("/posts", handlers::create);
+        routes.get("/login", handlers::login);
+        routes.get("/whoami", handlers::whoami);
     }
 
     fn migrations() -> loco_orm::migrate::Migrations {
@@ -129,6 +137,16 @@ async fn databases(test: &str) -> Vec<AppContext> {
         all.push(context(Db::connect(&url).await.expect("postgres")).await);
     }
     all
+}
+
+#[test]
+fn routes_are_described_with_their_action() {
+    let app = crate::describe::describe::<App>();
+    let show = app.routes.iter().find(|r| r.path == "/posts/{id}").unwrap();
+    assert_eq!(show.method, "GET");
+    assert_eq!(show.to.as_deref(), Some("handlers#show"));
+    assert!(show.handler.unwrap().ends_with("handlers::show"));
+    assert!(app.routes.iter().any(|r| r.path == "/_ping"));
 }
 
 /// Runs `f` with a session of `ctx` on the console's thread.

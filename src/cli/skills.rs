@@ -11,7 +11,7 @@ use std::{
 
 use clap::{Arg, Command};
 
-use super::{output::CliError, Reply};
+use super::{output::CliError, schema, Reply};
 use crate::describe::AppDescription;
 
 /// Where agent clients look for skills: Claude Code, then Zed, Cursor and the
@@ -95,7 +95,11 @@ pub(super) fn cli_reference(mut cli: Command) -> String {
     for arg in &globals {
         let _ = writeln!(out, "- `{}`: {}", spelling(arg), help(arg));
     }
-    for command in cli.get_subcommands().filter(|c| shown(c)) {
+    // clap adds a `help` to every command; the root's is `cargo loco help`.
+    for command in cli
+        .get_subcommands()
+        .filter(|c| shown(c) || c.get_name() == "help")
+    {
         write_command(&mut out, command, "cargo loco", &globals);
     }
     out
@@ -140,11 +144,27 @@ fn write_command(out: &mut String, command: &Command, parent: &str, inherited: &
             let _ = writeln!(out, "- `{}`: {}", spelling(arg), help(arg));
         }
     }
+    if let Some(spec) = schema::find(path.trim_start_matches("cargo loco ")) {
+        write_output(out, command, spec);
+    }
     let globals = args.iter().filter(|a| a.is_global_set()).copied();
     let inherited: Vec<_> = inherited.iter().copied().chain(globals).collect();
     for sub in command.get_subcommands().filter(|c| shown(c)) {
         write_command(out, sub, &path, &inherited);
     }
+}
+
+/// What `--json` prints, from the same specs as `help --json`.
+fn write_output(out: &mut String, command: &Command, spec: &schema::Spec) {
+    if command.has_subcommands() || spec.fields.is_empty() {
+        return;
+    }
+    let fields: Vec<_> = spec
+        .fields
+        .iter()
+        .map(|(name, ty)| format!("`{name}` ({ty})"))
+        .collect();
+    let _ = write!(out, "\nWith `--json`: {}\n", fields.join(", "));
 }
 
 /// `<NAME>` or `[FIELDS]...`.
@@ -231,8 +251,11 @@ fn app_reference(app: &AppDescription) -> String {
     out.push_str("\n## Routes\n\n");
     for r in &app.routes {
         let _ = write!(out, "- `{} {}`", r.method, r.path);
-        if let Some(handler) = r.handler {
-            let _ = write!(out, " → `{handler}`");
+        if let Some(to) = r.to.as_deref().or(r.handler) {
+            let _ = write!(out, " → `{to}`");
+        }
+        if let Some(name) = &r.name {
+            let _ = write!(out, " (named `{name}`)");
         }
         out.push('\n');
     }
@@ -294,7 +317,9 @@ mod tests {
             routes: vec![RouteDescription {
                 method: "GET".into(),
                 path: "/api/posts/{id}".into(),
-                handler: Some("blog::controllers::posts::show"),
+                name: Some("api_post".into()),
+                to: Some("api/posts#show".into()),
+                handler: Some("blog::controllers::api::posts::show"),
             }],
             jobs: vec!["NotifyJob"],
             tasks: vec![TaskDescription {
@@ -338,7 +363,7 @@ mod tests {
     fn the_app_reads_as_markdown() {
         let text = app_reference(&app());
         for line in [
-            "- `GET /api/posts/{id}` → `blog::controllers::posts::show`",
+            "- `GET /api/posts/{id}` → `api/posts#show` (named `api_post`)",
             "- `NotifyJob`",
             "- `posts:publish`: Publish a post",
         ] {

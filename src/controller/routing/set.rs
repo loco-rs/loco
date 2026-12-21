@@ -238,9 +238,9 @@ impl RouteSet {
     /// `namespace :api`. The handlers' own module path (`api::posts`)
     /// already gives the controller (`api/posts`).
     #[track_caller]
-    pub fn namespace<F>(&mut self, name: &str, draw: F) -> &mut Self
+    pub fn namespace<F, R>(&mut self, name: &str, draw: F) -> &mut Self
     where
-        F: FnOnce(&mut Self),
+        F: FnOnce(&mut Self) -> R,
     {
         let name = name.trim_matches('/');
         let prefix = name.replace('/', "_");
@@ -249,16 +249,16 @@ impl RouteSet {
 
     /// Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`.
     #[track_caller]
-    pub fn scope<F>(&mut self, path: &str, draw: F) -> &mut Self
+    pub fn scope<F, R>(&mut self, path: &str, draw: F) -> &mut Self
     where
-        F: FnOnce(&mut Self),
+        F: FnOnce(&mut Self) -> R,
     {
         self.open(path, None, draw)
     }
 
-    fn open<F>(&mut self, path: &str, name: Option<Cow<'static, str>>, draw: F) -> &mut Self
+    fn open<F, R>(&mut self, path: &str, name: Option<Cow<'static, str>>, draw: F) -> &mut Self
     where
-        F: FnOnce(&mut Self),
+        F: FnOnce(&mut Self) -> R,
     {
         let path = Pattern::parse(path).under(&self.current().path);
         let start = self.routes.len();
@@ -451,6 +451,24 @@ impl RouteSet {
     }
 
     // ---- for the resource builder and the compiler ----
+
+    /// The set boot serves: the set-wide scope applied, with the framework's
+    /// own routes ([`monitoring`](crate::controller::monitoring)) before the
+    /// app's, except at the paths the app draws itself. The app's scope does
+    /// not cover them, so a login layer on every route leaves them open.
+    #[must_use]
+    pub(crate) fn with_framework_routes(self) -> Self {
+        let app = self.into_routes();
+        let mut framework = Self::new();
+        crate::controller::monitoring::draw(&mut framework);
+        let mut routes = framework.into_routes();
+        routes.retain(|route| !app.iter().any(|drawn| drawn.path() == route.path()));
+        routes.extend(app);
+        Self {
+            routes,
+            ..Self::new()
+        }
+    }
 
     /// Adds `route` under the current scope's path and returns it.
     pub(crate) fn push(&mut self, mut route: Route) -> &mut Route {

@@ -3490,6 +3490,7 @@ since they restate the trait's own API.
 - **internal_metadata**`(self: Self, metadata: InternalMetadata) -> Self`
 - **ledger_table**`(self: Self, name: &str) -> Self`
 - **ledger_table_name**`(self: &Self) -> &str`
+- **load_schema**`(self: &Self, schema: _) -> Result<Vec<Applied>>`
 - **lock_timeout**`(self: Self, d: Duration) -> Self`
 - **new**`(db: &Db, migrations: Migrations) -> Self`
 - **on_event**`(self: Self, f: F) -> Self`

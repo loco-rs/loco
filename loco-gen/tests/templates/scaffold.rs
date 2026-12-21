@@ -1,5 +1,5 @@
 use super::utils::{
-    guess_file_by_time, APP_ROUTS, HOME_TSX_FIXTURE, MIGRATION_SRC_LIB, ROUTES_TSX_FIXTURE,
+    guess_file_by_time, HOME_TSX_FIXTURE, MIGRATION_SRC_LIB, ROUTES_RS, ROUTES_TSX_FIXTURE,
 };
 use insta::{assert_snapshot, with_settings};
 use loco_gen::RRgen;
@@ -51,7 +51,7 @@ fn can_generate() {
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
@@ -123,9 +123,9 @@ fn can_generate() {
         fs::read_to_string(controllers_path.join("mod.rs")).expect("mod.rs injection failed")
     );
     assert_snapshot!(
-        "inject[app_rs]",
-        fs::read_to_string(tree_fs.root.join("src").join("app.rs"))
-            .expect("app.rs injection failed")
+        "inject[routes_rs]",
+        fs::read_to_string(tree_fs.root.join("src").join("routes.rs"))
+            .expect("routes.rs injection failed")
     );
 
     // FRONTEND
@@ -188,7 +188,7 @@ fn can_generate_backend_only_without_frontend() {
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -230,7 +230,7 @@ fn scaffolding_a_second_resource_does_not_collide_on_import_names() {
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
@@ -304,7 +304,7 @@ fn a_custom_foreign_key_column_name_reaches_the_dto() {
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -369,7 +369,7 @@ fn no_auth_generates_public_handlers() {
             .add_empty("src/models/mod.rs")
             .add("src/models/users.rs", "pub struct User {\n}\n")
             .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-            .add("src/app.rs", APP_ROUTS)
+            .add("src/routes.rs", ROUTES_RS)
             .create()
             .unwrap();
 
@@ -456,7 +456,7 @@ fn boolean_columns_render_as_text_rather_than_as_an_empty_cell() {
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
@@ -517,7 +517,7 @@ fn a_scaffolded_resource_is_linked_from_the_home_page() {
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
@@ -573,7 +573,7 @@ fn the_list_links_on_the_same_column_the_show_page_titles_with() {
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
@@ -632,7 +632,7 @@ fn a_scaffold_without_a_frontend_writes_no_typescript_bindings() {
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -685,7 +685,7 @@ fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -783,7 +783,7 @@ fn scaffold_wires_the_views_module_when_the_app_has_none() {
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/lib.rs", "pub mod app;\npub mod models;\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
     generate(
@@ -819,7 +819,7 @@ fn scaffold_with_request_tests(fields: &[(&str, &str)], auth: bool) -> (String, 
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
     generate(
@@ -915,7 +915,7 @@ fn scaffold_named(
         .add_empty("src/models/mod.rs")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-        .add("src/app.rs", APP_ROUTS);
+        .add("src/routes.rs", ROUTES_RS);
     if let Some(content) = tests_mod {
         builder = builder.add("tests/mod.rs", content);
     }
@@ -948,7 +948,9 @@ fn scaffold_named(
 #[test]
 fn scaffold_imports_are_in_rustfmt_order() {
     let (controller, _, _tree) = scaffold_named("comment", &[("user", "references")], None);
-    let dtos = controller.find("comments::{").expect("comments dto import");
+    let dtos = controller
+        .find("comments::CommentView")
+        .expect("comments dto import");
     let common = controller.find("common::Page").expect("common import");
     assert!(dtos < common, "{controller}");
 
@@ -961,7 +963,7 @@ fn scaffold_imports_are_in_rustfmt_order() {
 
     let (controller, _, _tree) = scaffold_named("post", &[("user", "references")], None);
     assert!(
-        controller.find("common::Page").unwrap() < controller.find("posts::{").unwrap(),
+        controller.find("common::Page").unwrap() < controller.find("posts::PostView").unwrap(),
         "{controller}"
     );
     assert!(

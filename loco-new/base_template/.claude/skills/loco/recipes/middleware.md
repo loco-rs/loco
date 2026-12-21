@@ -117,14 +117,15 @@ an unknown key is silently ignored, so a typo produces no error and no effect.
 
 ## Scoping a layer to one route group
 
-`Routes` takes a tower layer directly, which applies to that group only:
+A scope or namespace in `src/routes.rs` takes a tower layer, which applies to
+its routes only, including those drawn above the `layer` line:
 
 ```rust
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/admin")
-        .layer(SomeLayer::new())
-        .get("/", index)
+pub fn draw(routes: &mut RouteSet) {
+    routes.scope("/api/admin", |admin| {
+        admin.layer(SomeLayer::new());
+        admin.get("/", controllers::admin::index);
+    });
 }
 ```
 

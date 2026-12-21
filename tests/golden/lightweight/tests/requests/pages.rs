@@ -34,4 +34,3 @@ async fn can_call_about() {
     })
     .await;
 }
-

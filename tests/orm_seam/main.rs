@@ -19,7 +19,7 @@ use loco_rs::{
     bgworker::Queue,
     boot::{create_app, BootResult, StartMode},
     config::{Config, ValidationResponse},
-    controller::AppRoutes,
+    controller::RouteSet,
     db,
     environment::Environment,
     prelude::*,
@@ -189,30 +189,29 @@ impl Hooks for SeamApp {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::empty()
-            .add_route(
-                Routes::new()
-                    .prefix("notes")
-                    .add("/", post(create))
-                    .add("/count", get(count))
-                    .add("/{id}", get(show))
-                    .add("/{id}/model", get(show_model))
-                    .add("/page/{page}", get(page)),
-            )
-            .add_route(
-                Routes::new()
-                    .prefix("me")
-                    .add("/jwt", get(me_jwt))
-                    .add("/key", get(me_key)),
-            )
+    fn routes(routes: &mut RouteSet) {
+        routes.scope("/notes", |notes| {
+            notes.post("/", create);
+            notes.get("/count", count);
+            notes.get("/{id}", show);
+            notes.get("/{id}/model", show_model);
+            notes.get("/page/{page}", page);
+        });
+        routes.get("/me/jwt", me_jwt);
+        routes.get("/me/key", me_key);
     }
 
     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
         Ok(())
     }
 
-    fn tasks(_tasks: &mut Tasks) {}
+    fn tasks(tasks: &mut Tasks) {
+        tasks.register(MakeNote);
+    }
+
+    fn jobs(jobs: &mut loco_rs::jobs::Jobs) {
+        jobs.register::<MakeNoteJob>();
+    }
 
     fn migrations() -> loco_orm::migrate::Migrations {
         Migrations::new()
@@ -229,6 +228,49 @@ impl Hooks for SeamApp {
         Ok(())
     }
 }
+
+/// Creates a note with the slug it is given.
+struct MakeNoteJob;
+
+impl loco_rs::jobs::Job for MakeNoteJob {
+    type Args = loco_rs::jobs::Json<String>;
+
+    async fn perform(_ctx: &AppContext, loco_rs::jobs::Json(slug): Self::Args) -> Result<()> {
+        Note::new()
+            .set(Note::slug, slug)
+            .set(Note::title, "From a job")
+            .create()
+            .await?;
+        Ok(())
+    }
+}
+
+/// `cargo loco task make_note slug:<slug>`.
+struct MakeNote;
+
+impl loco_rs::task::Task for MakeNote {
+    fn task(&self) -> loco_rs::task::TaskInfo {
+        loco_rs::task::TaskInfo {
+            name: "make_note".to_string(),
+            detail: "Creates a note".to_string(),
+        }
+    }
+
+    async fn run(&self, _ctx: &AppContext, vars: &loco_rs::task::Vars) -> Result<()> {
+        Note::new()
+            .set(Note::slug, vars.cli_arg("slug")?)
+            .set(Note::title, "From a task")
+            .create()
+            .await?;
+        Ok(())
+    }
+}
+
+#[cfg(feature = "mailer")]
+struct SeamMailer;
+
+#[cfg(feature = "mailer")]
+impl loco_rs::mailer::Mailer for SeamMailer {}
 
 // ---------------------------------------------------------------- harness
 
@@ -691,6 +733,163 @@ async fn truncate_status_and_reset() {
         assert!(dump.is_err());
 
         ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn db_prepare_fixtures_load_and_drop() {
+    use loco_rs::boot::{run_db, RunDbCommand};
+
+    on_each_dialect(|test_db| async move {
+        let mut config = test_db.config();
+        config.database.auto_migrate = false;
+        let ctx = loco_rs::boot::create_context::<SeamApp>(&Environment::Test, config)
+            .await
+            .expect("context");
+
+        // A database nothing has run on is migrated (and seeded); a second prepare is a no-op.
+        run_db::<SeamApp>(&ctx, RunDbCommand::Prepare)
+            .await
+            .unwrap();
+        assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 0);
+        run_db::<SeamApp>(&ctx, RunDbCommand::Prepare)
+            .await
+            .unwrap();
+        let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
+        assert!(rows.iter().all(|r| r.state != MigrationState::Pending));
+
+        // No `Hooks::schema`: nothing to load.
+        let err = run_db::<SeamApp>(&ctx, RunDbCommand::SchemaLoad)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("no schema to load"), "{err}");
+
+        // `db fixtures load` replaces the rows of every table with a file.
+        let dir = std::env::temp_dir().join(format!(
+            "seam_fixtures_load_{}_{}",
+            std::process::id(),
+            test_db.uri.split(':').next().unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("seam_notes.yml"),
+            "one: { slug: $LABEL, title: One }\ntwo: { slug: $LABEL, title: Two }\n",
+        )
+        .unwrap();
+        run_db::<SeamApp>(&ctx, RunDbCommand::FixturesLoad(dir.clone()))
+            .await
+            .unwrap();
+        run_db::<SeamApp>(&ctx, RunDbCommand::FixturesLoad(dir.clone()))
+            .await
+            .unwrap();
+        assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Dropping is refused in production; otherwise the database goes, and
+        // `create_if_missing` brings it back once.
+        assert!(db::drop(&test_db.uri, &Environment::Production)
+            .await
+            .is_err());
+        ctx.db.close().await;
+        let dropped = db::drop(&test_db.uri, &Environment::Test).await.unwrap();
+        assert!(dropped.starts_with("Dropped database"), "{dropped}");
+        let created = db::create_if_missing(&test_db.uri).await.unwrap();
+        assert!(created.is_some_and(|m| m.starts_with("Created database")));
+        assert_eq!(db::create_if_missing(&test_db.uri).await.unwrap(), None);
+
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+/// Boots a test app with `mode` and an empty fixture folder.
+async fn boot_test_with_mode(
+    test_db: &TestDb,
+    mode: loco_rs::config::WorkerMode,
+) -> loco_rs::testing::prelude::TestApp {
+    let mut config = test_db.config();
+    config.workers.mode = mode;
+    let dir = std::env::temp_dir().join(format!("seam_no_fixtures_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    loco_rs::testing::prelude::boot_test::<SeamApp>()
+        .config(config)
+        .fixture_path(&dir)
+        .await
+        .expect("boot")
+}
+
+#[tokio::test]
+async fn boot_test_records_jobs_and_runs_them_inline() {
+    use loco_rs::jobs::{Job, Json};
+
+    on_each_dialect(|test_db| async move {
+        let app =
+            boot_test_with_mode(&test_db, loco_rs::config::WorkerMode::ForegroundBlocking).await;
+        app.assert_no_enqueued_jobs();
+        MakeNoteJob::perform_later(&app.ctx, &Json("inline".to_string()))
+            .await
+            .unwrap();
+        app.assert_enqueued_jobs(1);
+        app.assert_performed_jobs(1);
+        app.assert_enqueued_with::<MakeNoteJob>(&Json("inline".to_string()));
+        let job = &app.enqueued_jobs_of::<MakeNoteJob>()[0];
+        assert_eq!(job.queue, "default");
+        assert_eq!(job.args, serde_json::json!("inline"));
+        assert_eq!(Note::query().count().on(&app.ctx.db).await.unwrap(), 1);
+
+        // A task runs in the test's database too.
+        app.run_task("make_note", &[("slug", "tasked")])
+            .await
+            .unwrap();
+        assert_eq!(Note::query().count().on(&app.ctx.db).await.unwrap(), 2);
+        assert!(app.run_task("no_such_task", &[]).await.is_err());
+        drop(app);
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn boot_test_keeps_queued_jobs_until_performed() {
+    use loco_rs::jobs::{Job, Json};
+
+    on_each_dialect(|test_db| async move {
+        let app = boot_test_with_mode(&test_db, loco_rs::config::WorkerMode::BackgroundQueue).await;
+        MakeNoteJob::perform_later(&app.ctx, &Json("later".to_string()))
+            .await
+            .unwrap();
+        app.assert_enqueued_jobs(1);
+        app.assert_performed_jobs(0);
+        assert_eq!(Note::query().count().on(&app.ctx.db).await.unwrap(), 0);
+        assert_eq!(app.perform_enqueued_jobs().await.unwrap(), 1);
+        app.assert_performed_jobs(1);
+        assert_eq!(Note::query().count().on(&app.ctx.db).await.unwrap(), 1);
+        assert_eq!(app.perform_enqueued_jobs().await.unwrap(), 0);
+
+        #[cfg(feature = "mailer")]
+        {
+            use loco_rs::mailer::{Email, Mailer};
+
+            let email = Email {
+                from: Some("seam@example.com".to_string()),
+                to: "ann@example.com".to_string(),
+                subject: "Hello".to_string(),
+                text: "Hi Ann".to_string(),
+                ..Email::default()
+            };
+            SeamMailer::deliver_email(&app.ctx, &email).await.unwrap();
+            app.assert_enqueued_emails(1);
+            app.assert_no_emails();
+            app.perform_enqueued_jobs().await.unwrap();
+            app.assert_emails(1);
+            assert!(app.deliveries().messages[0].contains("Subject: Hello"));
+        }
+
+        app.clear_enqueued_jobs();
+        app.assert_no_enqueued_jobs();
+        drop(app);
         test_db.drop_db().await;
     })
     .await;

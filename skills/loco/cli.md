@@ -32,17 +32,37 @@ Perform DB operations
 
 ## `cargo loco db create`
 
-Create schema
+Create the database
+
+With `--json`: `created` (boolean)
+
+## `cargo loco db prepare`
+
+Create the database if it is missing, then load the schema (or migrate) and seed a database nothing has run on yet; migrate one that has
+
+With `--json`: `output` (array)
+
+## `cargo loco db drop`
+
+Drop the database
+
+With `--json`: `output` (array)
 
 ## `cargo loco db migrate`
 
 Migrate schema (up)
 
-## `cargo loco db down [STEPS]`
+With `--json`: `output` (array)
 
-Run one down migration, or add a number to run multiple down migrations (i.e. `down 2`)
+## `cargo loco db rollback [STEPS]`
+
+Roll back the last migration, or add a number to roll back several (i.e. `rollback 2`)
+
+Alias: `down`
 
 - `[STEPS]`: The number of migrations to rollback (default `1`)
+
+With `--json`: `output` (array)
 
 ## `cargo loco db redo [STEPS]`
 
@@ -50,17 +70,25 @@ Roll back the last migrations and apply them again
 
 - `[STEPS]`: The number of migrations to redo (default `1`)
 
+With `--json`: `output` (array)
+
 ## `cargo loco db reset`
 
 Drop all tables, then reapply all migrations
+
+With `--json`: `output` (array)
 
 ## `cargo loco db status`
 
 Migration status
 
+With `--json`: `output` (array)
+
 ## `cargo loco db truncate`
 
 Truncate data in tables (without dropping)
+
+With `--json`: `output` (array)
 
 ## `cargo loco db seed`
 
@@ -70,9 +98,35 @@ Seed your database with initial data, or dump it with `Hooks::dump`
 - `-d, --dump`: Dumps the database through `Hooks::dump`
 - `--from <FROM>`: Specifies the folder containing seed files (defaults to 'src/fixtures') (default `src/fixtures`)
 
+With `--json`: `output` (array)
+
 ## `cargo loco db schema`
 
-Dump database schema
+Dump the database schema to `db/schema.rs` (the default), or load it
+
+## `cargo loco db schema dump`
+
+Write the database schema to `db/schema.rs`
+
+With `--json`: `output` (array)
+
+## `cargo loco db schema load`
+
+Empty the database and build it from `Hooks::schema`, recording every migration as applied
+
+With `--json`: `output` (array)
+
+## `cargo loco db fixtures`
+
+Load the test fixtures into the database
+
+## `cargo loco db fixtures load`
+
+Replace the rows of every table that has a fixture file
+
+- `--from <FROM>`: The fixture folder (default `tests/fixtures`)
+
+With `--json`: `output` (array)
 
 ## `cargo loco routes`
 
@@ -83,11 +137,15 @@ Describe all application endpoints
 - `--expanded`: A block per route: where it is drawn, its middleware, constraints
 - `--format <FORMAT>`: How to print them (one of `table`, `json`) (default `table`)
 
+With `--json`: `routes` (array), `unlisted` (array)
+
 ## `cargo loco middleware`
 
 Describe all application middlewares
 
 - `-c, --config`: 
+
+With `--json`: `middleware` (array)
 
 ## `cargo loco task [NAME] [PARAMS]...`
 
@@ -97,6 +155,8 @@ Alias: `t`
 
 - `[NAME]`: Task name (identifier)
 - `[PARAMS]...`: Task args, passed through verbatim (e.g. <`my_task`> foo:bar file.txt --flag). `key:value` tokens are also readable with `Vars::cli_arg`
+
+With `--json`: `output` (array)
 
 ## `cargo loco jobs`
 
@@ -108,9 +168,13 @@ Cancels jobs with the specified names, setting their status to `cancelled`
 
 - `--name <NAME>`: Names of jobs to cancel
 
+With `--json`: `output` (array)
+
 ## `cargo loco jobs tidy`
 
 Deletes jobs that are either completed or cancelled
+
+With `--json`: `output` (array)
 
 ## `cargo loco jobs purge`
 
@@ -120,6 +184,8 @@ Deletes jobs based on their age in days
 - `--status <STATUS>`: Statuses to delete, comma separated. Defaults to the finished ones (completed, failed, cancelled); queued and processing jobs are only deleted when named here (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `--dump <DUMP>`: Saves the details of jobs into a file before deleting them
 
+With `--json`: `output` (array)
+
 ## `cargo loco jobs dump`
 
 Saves the details of all jobs to files in the specified folder
@@ -127,11 +193,15 @@ Saves the details of all jobs to files in the specified folder
 - `--status <STATUS>`: Limits the jobs being saved to those with specific criteria like completed or queued (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `-f, --folder <FOLDER>`: Folder to save the job files (default: current directory) (default `.`)
 
+With `--json`: `output` (array)
+
 ## `cargo loco jobs import`
 
 Imports jobs from a file
 
 - `-f, --file <FILE>`: Path to the file containing job details to import
+
+With `--json`: `output` (array)
 
 ## `cargo loco jobs retry`
 
@@ -141,11 +211,15 @@ Distinct from `requeue`, which only rescues jobs stranded in `processing` by a c
 
 - `--id <ID>`: Retry only this job. Omit to retry every failed job
 
+With `--json`: `output` (array)
+
 ## `cargo loco jobs requeue`
 
 Change `processing` status to `queue`
 
 - `--from-age <FROM_AGE>`: Change `processing` jobs older than the specified maximum age in minutes (default `0`)
+
+With `--json`: `output` (array)
 
 ## `cargo loco scheduler`
 
@@ -170,6 +244,8 @@ Generates a new model file for defining the data structure of your application, 
 - `--without-tz`: Generate model without timestamps (`created_at`, `updated_at` columns)
 - `[FIELDS]...`: Model fields, eg. title:string hits:int
 
+With `--json`: `output` (array)
+
 ## `cargo loco generate migration <NAME> [FIELDS]...`
 
 Generates a new migration file
@@ -177,6 +253,8 @@ Generates a new migration file
 - `<NAME>`: Name of the migration to generate
 - `--without-tz`: Generate migration without timestamps (`created_at`, `updated_at` columns)
 - `[FIELDS]...`: Table fields, eg. title:string hits:int
+
+With `--json`: `output` (array)
 
 ## `cargo loco generate scaffold <NAME> [FIELDS]...`
 
@@ -187,6 +265,8 @@ Generates a CRUD scaffold, model and controller
 - `--no-auth`: Generate public routes. Scaffolded handlers take an `auth::JWT` extractor by default, so they answer 401 without a bearer token
 - `[FIELDS]...`: Model fields, eg. title:string hits:int
 
+With `--json`: `output` (array)
+
 ## `cargo loco generate controller <NAME> [ACTIONS]...`
 
 Generate a new controller with the given controller name, and test file
@@ -195,15 +275,21 @@ Generate a new controller with the given controller name, and test file
 - `--auth`: Add an `auth::JWT` extractor to every generated handler. A generated controller is public by default — the mirror of scaffold's `--no-auth`
 - `[ACTIONS]...`: Actions
 
+With `--json`: `output` (array)
+
 ## `cargo loco generate task <NAME>`
 
 Generate a Task based on the given name
 
 - `<NAME>`: Name of the thing to generate
 
+With `--json`: `output` (array)
+
 ## `cargo loco generate scheduler`
 
 Generate a scheduler jobs configuration template
+
+With `--json`: `output` (array)
 
 ## `cargo loco generate worker <NAME>`
 
@@ -211,11 +297,15 @@ Generate a `BackgroundWorker` (new code: `generate job`)
 
 - `<NAME>`: Name of the thing to generate
 
+With `--json`: `output` (array)
+
 ## `cargo loco generate job <NAME>`
 
 Generate a background job, queued with `perform_later`
 
 - `<NAME>`: Name of the thing to generate
+
+With `--json`: `output` (array)
 
 ## `cargo loco generate mailer <NAME>`
 
@@ -223,11 +313,15 @@ Generate mailer
 
 - `<NAME>`: Name of the thing to generate
 
+With `--json`: `output` (array)
+
 ## `cargo loco generate notifier <NAME>`
 
 Generate a notifier: one notification delivered in the background to Slack, webhooks and email
 
 - `<NAME>`: Name of the thing to generate
+
+With `--json`: `output` (array)
 
 ## `cargo loco generate data <NAME>`
 
@@ -235,11 +329,15 @@ Generate data loader
 
 - `<NAME>`: Name of the thing to generate
 
+With `--json`: `output` (array)
+
 ## `cargo loco generate oauth <PROVIDER>`
 
 Generate OAuth sign-in for a provider (github, google, or a generic OAuth2/OIDC provider): a controller, its config and the `oauth` feature
 
 - `<PROVIDER>`: Provider name, e.g. `github`, `google` or `okta`
+
+With `--json`: `output` (array)
 
 ## `cargo loco generate deployment <KIND>`
 
@@ -247,12 +345,16 @@ Generate a deployment infrastructure
 
 - `<KIND>`: The type of deployment to generate (one of `docker`, `nginx`, `lambda`)
 
+With `--json`: `output` (array)
+
 ## `cargo loco generate override [TEMPLATE_PATH]`
 
 Override templates and allows you to take control of them. You can always go back when deleting the local template
 
 - `[TEMPLATE_PATH]`: The path to a specific template or directory to copy
 - `--info`: Show available templates to copy under the specified directory without actually coping them
+
+With `--json`: `output` (array)
 
 ## `cargo loco doctor`
 
@@ -262,9 +364,13 @@ Validate and diagnose configurations
 - `-p, --production`: Deprecated alias for `--environment production`
 - `--wiring`: Check that every file under `src/{controllers,workers,tasks,mailers, initializers}` is declared with `mod`, and that every worker, task and controller is registered in `src/app.rs`
 
+With `--json`: `checks` (array), `environment` (string), `config` (object)
+
 ## `cargo loco version`
 
 Display the app version
+
+With `--json`: `version` (string)
 
 ## `cargo loco credentials`
 
@@ -276,9 +382,21 @@ Edit the environment's credentials in `$VISUAL` / `$EDITOR`, creating the file a
 
 - `--from-file <FROM_FILE>`: Replace the credentials with this YAML file (`-` for stdin) instead of opening an editor
 
+With `--json`: `environment` (string), `file` (string), `changed` (boolean), `key_created` (boolean)
+
 ## `cargo loco credentials show`
 
 Print the decrypted credentials
+
+With `--json`: `environment` (string), `credentials` (object)
+
+## `cargo loco help [COMMAND]...`
+
+Describe every command, its arguments and what it prints (`--json` for the machine-readable form); `help <command>` shows one command's usage
+
+- `[COMMAND]...`: The command to show, e.g. `db migrate`
+
+With `--json`: `version` (string), `exit_codes` (object), `global_args` (array), `commands` (array)
 
 ## `cargo loco config`
 
@@ -288,15 +406,21 @@ Inspect the configuration
 
 Print the merged configuration for the environment, secrets shown as `[secret]`
 
+With `--json`: `environment` (string), `config` (object)
+
 ## `cargo loco describe`
 
 Describe the app: models, columns, associations, scopes, routes, jobs and tasks
+
+With `--json`: `app` (string), `models` (array), `routes` (array), `jobs` (array), `tasks` (array)
 
 ## `cargo loco skills`
 
 Write the generated files of the `loco` agent skill: `cli.md` from this command line, `app.md` from what `describe` prints
 
 - `--check`: Write nothing; fail when a file is missing or out of date
+
+With `--json`: `written` (array)
 
 ## `cargo loco console`
 
@@ -314,6 +438,8 @@ Evaluate one console expression and print its value
 
 - `<EXPRESSION>`: The expression
 - `--write`: Allow writes. Without it the database refuses them
+
+With `--json`: `value` (any), `sql` (array), `ms` (number)
 
 ## `cargo loco runner <SOURCE> [ARGS]...`
 

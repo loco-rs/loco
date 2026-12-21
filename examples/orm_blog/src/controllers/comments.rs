@@ -12,7 +12,7 @@ pub struct CommentParams {
 }
 
 #[debug_handler]
-async fn create(
+pub async fn create(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(post_id): Path<i64>,
@@ -26,7 +26,7 @@ async fn create(
 
 /// The post's author moderates.
 #[debug_handler]
-async fn approve(
+pub async fn approve(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
@@ -34,11 +34,4 @@ async fn approve(
     let comment = Comment::approve_as(Id::new(id), &auth.user, &ctx.db).await?;
     let author = User::find(comment.author_id).on(&ctx.db).await?;
     format::json(CommentDto::new(&comment, AuthorDto::from(&author)))
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api")
-        .add("/posts/{id}/comments", post(create))
-        .add("/comments/{id}/approve", post(approve))
 }

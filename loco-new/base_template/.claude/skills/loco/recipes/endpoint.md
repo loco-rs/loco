@@ -10,7 +10,7 @@ Handlers carry the Rails action names — `index`, `show`, `new`, `create`, `edi
 `update`, `destroy` — so `path(posts::show, id)` and route names read like
 `posts_path` in Rails. The scaffold's controller is written that way.
 
-The generator writes the file **and** registers it in `src/app.rs`. Rust has no
+The generator writes the file **and** draws its routes in `src/routes.rs`. Rust has no
 autoloading — hand-wiring a route is how "the handler exists but 404s" happens.
 
 Generators are adaptive and take no kind flag: `--html`/`--htmx` are rejected
@@ -26,13 +26,13 @@ is the working example:
 
 ```rust
 #[debug_handler]
-async fn show(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
+pub async fn show(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
     format::render().view(&v, "posts/show.html", data!({ "title": "Hello" }))
 }
 ```
 
 Generate the route with `cargo loco generate controller <name> <action>` and
-swap the handler body, so the route is still registered in `src/app.rs`.
+swap the handler body, so the route is still drawn in `src/routes.rs`.
 
 Format text with the built-in Rails view helpers, not hand-written code. In a
 template they are filters: `{{ post.created_at | time_ago_in_words }} ago`,
@@ -50,7 +50,7 @@ resubmit). Carry the outcome across that one redirect with the session
 Laravel's `withErrors()->withInput()`:
 
 ```rust no-syntax-check="handler fragment; Session, ModelError and the model are the app's"
-async fn create(
+pub async fn create(
     State(ctx): State<AppContext>,
     session: Session,
     Form(params): Form<PostParams>,
@@ -114,75 +114,89 @@ use loco_rs::prelude::*;
 use crate::{models::posts::{CreateParams, Post}, views::post::PostResponse};
 
 #[debug_handler]
-async fn index(State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn index(State(ctx): State<AppContext>) -> Result<Response> {
     let posts = Post::published(&ctx.db).await?;
     format::json(posts.iter().map(PostResponse::from).collect::<Vec<_>>())
 }
 
 #[debug_handler]
-async fn show(Path(id): Path<i64>) -> Result<Response> {
+pub async fn show(Path(id): Path<i64>) -> Result<Response> {
     let post = Post::find(id).await?;
     format::json(PostResponse::from(&post))
 }
 
 #[debug_handler]
-async fn create(
+pub async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<CreateParams>,
 ) -> Result<Response> {
     let post = Post::create_from(&params, &ctx.db).await?;
     format::json(PostResponse::from(&post))
 }
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/posts")
-        .get("/", index)
-        .post("/", create)
-        .get("/{id}", show)
-}
 ```
+
+Handlers are `pub`: `src/routes.rs` names them.
 
 `#[debug_handler]` is not optional in practice — without it, a handler that
 fails Axum's trait bounds produces an unreadable error.
 
-`State`, `Path`, `Json`, `Query`, `Form`, `Multipart`, `get`, `post`, `put`,
-`patch`, `delete`, `format`, `bad_request`, `unauthorized`, `not_found` all come
+`State`, `Path`, `Json`, `Query`, `Form`, `Multipart`, `RouteSet`, `resources!`,
+`format`, `bad_request`, `unauthorized`, `not_found` all come
 from `loco_rs::prelude::*`. Do not import them from `axum::` — if you are
 reaching into `axum::` in a controller, check the prelude list in
 `api-index.md` first.
 
-## Building routes
+## Drawing routes
 
-`Routes` is a builder. Two styles that serve the same requests:
+All routes are drawn in `src/routes.rs`, as in Rails' `config/routes.rb`:
 
 ```rust
-let by_handler = Routes::new().prefix("/api/posts").get("/", index);
-let erased = Routes::new().prefix("/api/posts").add("/", get(index));
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.root(controllers::home::index);
+    routes.get("/about", controllers::pages::about).name("about");
+
+    routes.namespace("api", |api| {
+        // The seven Rails actions; the controller must have the ones listed.
+        api.resources(
+            resources!(controllers::posts, except: [new, edit])
+                .member(|post| {
+                    post.post("publish", controllers::posts::publish);
+                })
+                .nest(resources!(controllers::comments, only: [index, create])),
+        );
+    });
+
+    routes.scope("/admin", |admin| {
+        admin.layer(RequireAdmin);
+        admin.get("/stats", controllers::admin::stats);
+    });
+}
 ```
 
-Write the first one (`.get`, `.post`, `.put`, `.patch`, `.delete`): it is what
-the generators emit, and it is the only one that tells Loco *which handler*
-answers the route. `.add(uri, get(index))` hands Loco an already-built
-`MethodRouter`, so the route is served but `path(index, ..)` cannot find it and
-`cargo loco routes` shows `-` in its handler column. Keep `.add` for what the
-verb methods cannot say, such as one `MethodRouter` with a layer of its own.
-
-Also available: `Routes::at(prefix)`, `.nest(path, routes)`, `.merge(other)`,
-`.layer(l)` for a route-group-scoped tower layer.
+- `namespace("api", ..)` prefixes the path **and** the route names (`api_posts`);
+  `scope("/admin", ..)` prefixes the path only.
+- Verbs: `get`, `post`, `put`, `patch`, `delete`, `head`, `options`, `any`, and
+  `on([Method::PUT, Method::PATCH], path, handler)`. Also `redirect(from, to, status)`
+  and `mount(path, router)`.
+- A route takes `.name(..)`, `.constraint(..)`, `.defaults(..)` and `.layer(..)`.
+- Two routes that answer the same request, a repeated name or a malformed path
+  stop the boot with one error that lists them all.
+- `cargo loco routes` prints the table (`-g posts` filters, `-c posts` picks a
+  controller, `--expanded` and `--format json` change the layout).
 
 Path parameters use Axum 0.8 brace syntax: `/{id}`, not `/:id`.
 
-Route conflicts are found at boot, all of them at once: the same method and
-path routed twice, or two patterns one request matches (`/posts/{id}` and
-`/posts/{slug}`). The boot fails with one error that lists every conflict with
-its handlers. An axum 0.7 segment (`/:id`, `/*rest`) is refused the same way,
-instead of panicking. A handler routed at two paths, and a wildcard that also
-covers narrower routes (`/docs/{*path}` over `/docs/new`; a root `/{*path}` is
-not reported), are logged once as `suspicious routes`. A trailing `/` is
-dropped from every path, so `/x` and `/x/` are one route. A route added with
-`.add(uri, any(handler))` is listed with method `ANY`. `cargo loco routes` and
-`cargo loco doctor` print the same report without booting.
+Route problems are found at boot, all of them in one error, each with its
+`file:line`: the same verb and path drawn twice, two patterns that match the
+same requests, a name taken twice, an axum 0.7 segment (`/:id`, `/*rest`). A
+route that can never be reached, and a wildcard drawn before a narrower route,
+are logged as warnings. A trailing `/` is dropped from every path, so `/x` and
+`/x/` are one route. `cargo loco routes` and `cargo loco doctor` print the same
+report without booting.
 
 ## Building URLs
 
@@ -224,8 +238,9 @@ let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:
   rendered outside one: build the URL in Rust with `ctx.url_for` and pass it
   in as a local (see `src/mailers/auth.rs`).
 - A handler routed at two paths is ambiguous: `path` returns an error naming
-  both. Pick one with `ctx.routes.path_at("/api/posts/{id}", id)`.
-- `ctx.routes.entries()` is the whole table (`method`, `uri`, `handler`).
+  both. Name one with `.name("api_post")` and use
+  `ctx.routes.path_named("api_post", id)`.
+- `ctx.routes.routes()` is the whole table (`verbs()`, `path()`, `route_name()`, ..).
   The boot fills it in every process (server, worker, `cargo loco task`,
   seeds, the scheduler), right after `Hooks::after_context`, so it is empty
   only inside `Hooks::routes` and `after_context` themselves, and in a
