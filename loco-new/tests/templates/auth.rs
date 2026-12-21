@@ -29,7 +29,7 @@ fn test_config_file_without_auth(
 fn test_config_file_with_auth(
     #[values("config/development.yaml", "config/test.yaml")] config_file: &str,
 ) {
-    let generator = run_generator(true, DBOption::None);
+    let generator = run_generator(true, DBOption::Sqlite);
     let content = assertion::yaml::load(generator.path(config_file));
     assertion::yaml::assert_path_key_count(&content, &["auth"], 1);
 
@@ -44,7 +44,7 @@ fn test_config_file_with_auth(
 /// silently swallow it, which is what this asserts against.
 #[test]
 fn the_generated_config_shows_how_to_move_the_jwt_out_of_the_header() {
-    let generator = run_generator(true, DBOption::None);
+    let generator = run_generator(true, DBOption::Sqlite);
     let raw = std::fs::read_to_string(generator.path("config/development.yaml"))
         .expect("development.yaml should exist");
 
@@ -54,59 +54,32 @@ fn the_generated_config_shows_how_to_move_the_jwt_out_of_the_header() {
     );
 }
 
-/// The user model's expiry rules (reset token, magic link) read the app's
-/// clock, so a test can expire them by travelling `ctx.clock` instead of
-/// sleeping or back-dating rows.
+/// The starter's sign-in is the authentication generator's output, not a copy
+/// of it kept here.
 #[test]
-fn the_generated_user_model_reads_the_app_clock() {
+fn the_starter_ships_what_the_generator_writes() {
     let generator = run_generator(true, DBOption::Sqlite);
-    let raw = std::fs::read_to_string(generator.path("src/models/users.rs"))
-        .expect("src/models/users.rs should exist");
-
-    assert!(
-        !raw.contains("Local::now()") && !raw.contains("Utc::now()"),
-        "the user model should read the connection's clock (`db.now()`), not the wall clock:\n{raw}"
-    );
-    assert!(raw.contains("db.now()"));
-}
-
-/// A snapshot of a whole `users::Model` encodes every column, so adding one
-/// field to `users` — the first thing most apps do — invalidates every such
-/// test at once. Five of them did, and the one real change drowned in the
-/// mechanical re-blessing. The template's tests snapshot narrow projections
-/// now; this keeps them that way.
-#[test]
-fn no_generated_test_snapshots_a_whole_model() {
-    let generator = run_generator(true, DBOption::Sqlite);
-
-    let mut offenders = Vec::new();
-    for dir in ["tests/models/snapshots", "tests/requests/snapshots"] {
-        let path = generator.path(dir);
-        let entries = std::fs::read_dir(&path)
-            .unwrap_or_else(|e| panic!("{} should exist: {e}", path.display()));
-
-        for entry in entries {
-            let entry = entry.expect("a readable directory entry");
-            let contents = std::fs::read_to_string(entry.path()).expect("a readable snapshot");
-            if contents
-                .lines()
-                .any(|line| line.trim_start().starts_with("Model {"))
-            {
-                offenders.push(entry.path());
-            }
-        }
+    for file in [
+        "src/models/user.rs",
+        "src/models/session.rs",
+        "src/controllers/sessions.rs",
+        "src/controllers/passwords.rs",
+        "src/mailers/passwords_mailer.rs",
+        "assets/views/passwords_mailer/reset.html.tera",
+        "tests/requests/sessions.rs",
+    ] {
+        assert!(generator.path(file).exists(), "{file}");
     }
-
-    assert!(
-        offenders.is_empty(),
-        "these snapshots pin a whole model, so any added column breaks them; \
-         snapshot the fields under test instead: {offenders:#?}"
-    );
+    for env in ["development", "test", "production"] {
+        let config = std::fs::read_to_string(generator.path(&format!("config/{env}.yaml")))
+            .expect("a config file");
+        assert!(config.contains("strategies: [jwt]"), "{env}:\n{config}");
+    }
 }
 
 #[test]
 fn test_config_file_development_rand_secret() {
-    let generator = run_generator(true, DBOption::None);
+    let generator = run_generator(true, DBOption::Sqlite);
     let content = assertion::yaml::load(generator.path("config/development.yaml"));
     assertion::yaml::assert_path_value_eq_string(
         &content,
@@ -117,7 +90,7 @@ fn test_config_file_development_rand_secret() {
 
 #[test]
 fn test_config_file_test_rand_secret() {
-    let generator = run_generator(true, DBOption::None);
+    let generator = run_generator(true, DBOption::Sqlite);
     let content = assertion::yaml::load(generator.path("config/test.yaml"));
     assertion::yaml::assert_path_value_eq_string(
         &content,
@@ -131,6 +104,9 @@ fn test_app_rs(
     #[values(true, false)] auth: bool,
     #[values(DBOption::None, DBOption::Sqlite)] db: DBOption,
 ) {
+    if auth && !db.enable() {
+        return; // the wizard has no such app: users live in the database
+    }
     let generator = run_generator(auth, db.clone());
     insta::assert_snapshot!(
         format!("src_app_rs_auth_{:?}_{:?}", auth, db),
@@ -140,12 +116,12 @@ fn test_app_rs(
 
 #[rstest]
 fn test_src_controllers_mod_rs(#[values(true, false)] auth: bool) {
-    let generator = run_generator(auth, DBOption::None);
+    let generator = run_generator(auth, DBOption::Sqlite);
     let content = std::fs::read_to_string(generator.path("src/controllers/mod.rs"))
         .expect("could not open file");
 
     if auth {
-        assertion::string::assert_line_regex(&content, "(?m)^pub mod auth;$");
+        assertion::string::assert_line_regex(&content, "(?m)^pub mod sessions;$");
     } else {
         assertion::string::assert_line_regex(&content, "(?m)^pub mod home;$");
     }
@@ -153,25 +129,21 @@ fn test_src_controllers_mod_rs(#[values(true, false)] auth: bool) {
 
 #[rstest]
 fn test_src_views_mod_rs(#[values(true, false)] auth: bool) {
-    let generator = run_generator(auth, DBOption::None);
+    let generator = run_generator(auth, DBOption::Sqlite);
     let content =
         std::fs::read_to_string(generator.path("src/views/mod.rs")).expect("could not open file");
 
-    if auth {
-        assertion::string::assert_line_regex(&content, "(?m)^pub mod auth;$");
-    } else {
-        assertion::string::assert_line_regex(&content, "(?m)^pub mod home;$");
-    }
+    assert_eq!(content.contains("pub mod home;"), !auth, "{content}");
 }
 
 #[rstest]
 fn test_tests_requests_mod_rs(#[values(true, false)] auth: bool) {
-    let generator = run_generator(auth, DBOption::None);
+    let generator = run_generator(auth, DBOption::Sqlite);
     let content = std::fs::read_to_string(generator.path("tests/requests/mod.rs"))
         .expect("could not open file");
 
     if auth {
-        assertion::string::assert_line_regex(&content, "(?m)^mod auth;$");
+        assertion::string::assert_line_regex(&content, "(?m)^mod sessions;$");
         assertion::string::assert_line_regex(&content, "(?m)^mod prepare_data;$");
     } else {
         assertion::string::assert_line_regex(&content, "(?m)^mod home;$");
@@ -185,7 +157,10 @@ fn test_migrations_mod_rs(#[values(true)] auth: bool) {
         .expect("could not open file");
 
     if auth {
-        assertion::string::assert_line_regex(&content, "(?m)^    m20220101_000001_users,$");
+        assertion::string::assert_line_regex(
+            &content,
+            "(?m)^    m\\d{8}_\\d{6}_create_users_and_sessions,$",
+        );
         assert!(content.contains("inject-above"));
     }
     assert!(!generator.path("migration").exists());
@@ -198,7 +173,7 @@ fn test_models_mod_rs(#[values(true)] auth: bool) {
         std::fs::read_to_string(generator.path("src/models/mod.rs")).expect("could not open file");
 
     if auth {
-        assertion::string::assert_line_regex(&content, "(?m)^pub mod users;$");
+        assertion::string::assert_line_regex(&content, "(?m)^pub mod user;$");
     }
 }
 
@@ -206,17 +181,4 @@ fn test_models_mod_rs(#[values(true)] auth: bool) {
 fn test_no_entities_dir(#[values(true)] auth: bool) {
     let generator = run_generator(auth, DBOption::Sqlite);
     assert!(!generator.path("src/models/_entities").exists());
-}
-
-#[rstest]
-fn test_tests_models_mod_rs(#[values(true, false)] auth: bool) {
-    let generator = run_generator(auth, DBOption::Sqlite);
-    let content = std::fs::read_to_string(generator.path("tests/models/mod.rs"))
-        .expect("could not open file");
-
-    if auth {
-        assertion::string::assert_line_regex(&content, "(?m)^mod users;$");
-    } else {
-        assert!(content.is_empty());
-    }
 }

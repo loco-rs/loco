@@ -27,13 +27,15 @@ const CONFIG_FILES: [&str; 3] = [
 ];
 
 fn run_generator(db: DBOption, background: BackgroundOption, asset: AssetsOption) -> TestGenerator {
+    // Users live in the database, as in the wizard.
+    let auth = db.enable();
     let settings = settings::Settings {
         package_name: "loco-app-test".to_string(),
         module_name: "loco_app_test".to_string(),
         db: db.into(),
         background: background.into(),
         asset: asset.into(),
-        auth: true,
+        auth,
         mailer: true,
         ..Default::default()
     };

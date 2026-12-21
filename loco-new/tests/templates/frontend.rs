@@ -27,35 +27,30 @@ fn run_generator(asset: AssetsOption) -> TestGenerator {
 }
 
 #[test]
-fn clientside_ships_a_signup_page() {
-    let generator = run_generator(AssetsOption::Clientside);
-    let content = assertion::string::load(generator.path("frontend/src/auth/Register.tsx"));
-
-    assertion::string::assert_contains(&content, "/api/auth/register");
-    for field in ["name", "email", "password"] {
-        assertion::string::assert_contains(&content, field);
-    }
-}
-
-#[test]
-fn login_offers_signup_rather_than_instructions_to_curl() {
+fn login_offers_a_password_reset() {
     let generator = run_generator(AssetsOption::Clientside);
     let content = assertion::string::load(generator.path("frontend/src/auth/Login.tsx"));
 
-    // The page used to tell the reader to `POST /api/auth/register` by hand.
-    // Anything that reads as an instruction to leave the app is the defect.
+    assertion::string::assert_contains(&content, "\"/api/session\"");
+    assertion::string::assert_contains(&content, "/passwords/new");
+    // Anything that reads as an instruction to leave the app is a defect.
     assertion::string::assert_not_contains(&content, "curl");
-    assertion::string::assert_not_contains(&content, "<code>POST /api/auth/register</code>");
-    assertion::string::assert_contains(&content, "/register");
 }
 
 #[test]
-fn the_signup_page_is_reachable() {
+fn the_password_pages_are_reachable() {
     let generator = run_generator(AssetsOption::Clientside);
     let content = assertion::string::load(generator.path("frontend/src/routes.tsx"));
 
-    assertion::string::assert_contains(&content, "Register");
-    assertion::string::assert_contains(&content, "'register'");
+    // The second is the link `PasswordsMailer` sends.
+    assertion::string::assert_contains(&content, "'passwords/new'");
+    assertion::string::assert_contains(&content, "'passwords/:token/edit'");
+    assert!(generator
+        .path("frontend/src/auth/ForgotPassword.tsx")
+        .exists());
+    assert!(generator
+        .path("frontend/src/auth/ResetPassword.tsx")
+        .exists());
 }
 
 #[test]
@@ -89,7 +84,7 @@ fn no_frontend_tree_without_the_clientside_choice(
     for path in [
         "frontend/vite.config.ts",
         "frontend/src/routes.tsx",
-        "frontend/src/auth/Register.tsx",
+        "frontend/src/auth/Login.tsx",
     ] {
         assert!(
             !generator.path(path).exists(),

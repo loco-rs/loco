@@ -205,6 +205,7 @@ fn test_combination(
                 ("QUEUE_URL", &queue_url),
                 ("REDIS_URL", "redis://127.0.0.1"),
                 ("JWT_SECRET", "test-secret-not-a-real-one"),
+                ("SESSION_SECRET", "another-test-secret-not-a-real-one"),
                 ("HOST", "http://127.0.0.1"),
                 ("MAILER_HOST", "localhost"),
                 ("MAILER_USER", "test"),
