@@ -9,11 +9,13 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import type { Create{{ pascal_singular }} } from "../bindings/Create{{ pascal_singular }}";
 import type { Page } from "../bindings/Page";
-import type { {{ pascal_singular }}Dto } from "../bindings/{{ pascal_singular }}Dto";
-import type { Update{{ pascal_singular }} } from "../bindings/Update{{ pascal_singular }}";
+import type { {{ pascal_singular }}View } from "../bindings/{{ pascal_singular }}View";
 import { ApiClientError, del, get, post, put } from "./client";
+
+/** What a client sends: the view without the columns the server owns. */
+export type Create{{ pascal_singular }} = Omit<{{ pascal_singular }}View, "id"{% if with_tz %} | "created_at" | "updated_at"{% endif %}{% for f in fields %}{% if f.owner %} | "{{ f.field_name }}"{% endif %}{% endfor %}>;
+export type Update{{ pascal_singular }} = Create{{ pascal_singular }};
 
 export interface List{{ pascal_plural }}Params {
   page?: number;
@@ -44,29 +46,29 @@ function buildQueryString(params?: List{{ pascal_plural }}Params): string {
 
 export function useList{{ pascal_plural }}(
   params?: List{{ pascal_plural }}Params,
-): UseQueryResult<Page<{{ pascal_singular }}Dto>, ApiClientError> {
+): UseQueryResult<Page<{{ pascal_singular }}View>, ApiClientError> {
   return useQuery({
     queryKey: {{ camel_singular }}Keys.list(params),
-    queryFn: () => get<Page<{{ pascal_singular }}Dto>>(`/api/{{ snake_plural }}${buildQueryString(params)}`),
+    queryFn: () => get<Page<{{ pascal_singular }}View>>(`/api/{{ snake_plural }}${buildQueryString(params)}`),
   });
 }
 
-export function use{{ pascal_singular }}(id: number): UseQueryResult<{{ pascal_singular }}Dto, ApiClientError> {
+export function use{{ pascal_singular }}(id: number): UseQueryResult<{{ pascal_singular }}View, ApiClientError> {
   return useQuery({
     queryKey: {{ camel_singular }}Keys.detail(id),
-    queryFn: () => get<{{ pascal_singular }}Dto>(`/api/{{ snake_plural }}/${id}`),
+    queryFn: () => get<{{ pascal_singular }}View>(`/api/{{ snake_plural }}/${id}`),
     enabled: Number.isFinite(id) && id > 0,
   });
 }
 
 export function useCreate{{ pascal_singular }}(): UseMutationResult<
-  {{ pascal_singular }}Dto,
+  {{ pascal_singular }}View,
   ApiClientError,
   Create{{ pascal_singular }}
 > {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: Create{{ pascal_singular }}) => post<{{ pascal_singular }}Dto>("/api/{{ snake_plural }}", data),
+    mutationFn: (data: Create{{ pascal_singular }}) => post<{{ pascal_singular }}View>("/api/{{ snake_plural }}", data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: {{ camel_singular }}Keys.all });
     },
@@ -79,14 +81,14 @@ export interface Update{{ pascal_singular }}Variables {
 }
 
 export function useUpdate{{ pascal_singular }}(): UseMutationResult<
-  {{ pascal_singular }}Dto,
+  {{ pascal_singular }}View,
   ApiClientError,
   Update{{ pascal_singular }}Variables
 > {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: Update{{ pascal_singular }}Variables) =>
-      put<{{ pascal_singular }}Dto>(`/api/{{ snake_plural }}/${id}`, data),
+      put<{{ pascal_singular }}View>(`/api/{{ snake_plural }}/${id}`, data),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: {{ camel_singular }}Keys.all });
       void queryClient.invalidateQueries({
