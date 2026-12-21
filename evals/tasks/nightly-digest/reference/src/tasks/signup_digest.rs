@@ -12,7 +12,6 @@ use crate::models::users;
 /// implementation.
 pub struct SignupDigest;
 
-#[async_trait]
 impl Task for SignupDigest {
     fn task(&self) -> TaskInfo {
         TaskInfo {

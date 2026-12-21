@@ -49,6 +49,9 @@
 //! The loader writes with plain `INSERT`s through the connection it is given. Pass a
 //! [`Transaction`](crate::Transaction) and dropping it rolls the fixtures back, which is how a
 //! test starts from a clean database each time.
+mod folder;
+pub use folder::FixtureFolder;
+
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 

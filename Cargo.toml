@@ -249,6 +249,7 @@ tower-http = { workspace = true, features = ["compression-gzip"] }
 
 argon2 = { version = "0.5", features = ["std"], optional = true }
 rand = { version = "0.9", features = ["std"] }
+aes-gcm = "0.10"
 hmac = { version = "0.12", optional = true }
 sha2 = { version = "0.10", optional = true }
 base64 = { version = "0.22", optional = true }

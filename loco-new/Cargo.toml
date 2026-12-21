@@ -19,7 +19,7 @@ categories = ["command-line-utilities", "development-tools", "web-programming"]
 readme = "README.md"
 # `include` is exhaustive: anything not matched here is absent from the
 # published crate, and the CLI reads `base_template/` at generation time.
-include = ["src/**", "base_template/**", "Cargo.toml", "setup.rhai", "LICENSE"]
+include = ["src/**", "base_template/**", "Cargo.toml", "build.rs", "setup.rhai", "LICENSE"]
 
 [profile.release]
 strip = true

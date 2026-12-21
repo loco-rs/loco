@@ -422,6 +422,14 @@ impl AppContext {
         let run = make();
         self.clock.scope(run).await
     }
+
+    /// A credential by dotted name (`ctx.credential("smtp.password")`) from
+    /// the environment's encrypted credentials, or `None`. See
+    /// [`crate::credentials`].
+    #[must_use]
+    pub fn credential(&self, name: &str) -> Option<String> {
+        self.config.credential(name)
+    }
 }
 
 impl AppContext {
@@ -594,7 +602,6 @@ impl AppContextBuilder {
 /// Users of the web server application should implement this trait to customize
 /// the application's routing, worker connections, task registration, and
 /// database actions according to their specific requirements and use cases.
-#[async_trait]
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `Hooks`",
     label = "the app type passed here must implement `Hooks`",
@@ -625,11 +632,15 @@ pub trait Hooks: Send + 'static {
     ///
     /// # Errors
     /// Could not boot the application
-    async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>
+    fn boot(
+        mode: StartMode,
+        environment: &Environment,
+        config: Config,
+    ) -> impl Future<Output = Result<BootResult>> + Send
     where
         Self: Sized,
     {
-        crate::boot::create_app::<Self>(mode, environment, config).await
+        async move { crate::boot::create_app::<Self>(mode, environment, config).await }
     }
 
     /// Start serving the Axum web application on the specified address and
@@ -643,17 +654,23 @@ pub trait Hooks: Send + 'static {
     ///
     /// # Returns
     /// A Result indicating success () or an error if the server fails to start.
-    async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()> {
+    fn serve(
+        app: AxumRouter,
+        ctx: &AppContext,
+        serve_params: &ServeParams,
+    ) -> impl Future<Output = Result<()>> + Send {
         let ctx = ctx.clone();
-        serve_router(
-            app,
-            serve_params,
-            Box::pin(async move {
-                Self::on_shutdown(&ctx).await;
-                crate::controller::turbo::Broadcaster::shutdown_in(&ctx.shared_store);
-            }),
-        )
-        .await
+        async move {
+            serve_router(
+                app,
+                serve_params,
+                Box::pin(async move {
+                    Self::on_shutdown(&ctx).await;
+                    crate::controller::turbo::Broadcaster::shutdown_in(&ctx.shared_store);
+                }),
+            )
+            .await
+        }
     }
 
     /// Override and return `Ok(true)` to provide an alternative logging and
@@ -671,8 +688,8 @@ pub trait Hooks: Send + 'static {
     ///
     /// This function is responsible for retrieving the configuration for the application
     /// based on the current environment.
-    async fn load_config(env: &Environment) -> Result<Config> {
-        env.load()
+    fn load_config(env: &Environment) -> impl Future<Output = Result<Config>> + Send {
+        async move { env.load() }
     }
 
     /// Returns the initial Axum router for the application, allowing the user
@@ -681,8 +698,10 @@ pub trait Hooks: Send + 'static {
     ///
     /// # Errors
     /// Return an [`Result`] when the router could not be created
-    async fn before_routes(_ctx: &AppContext) -> Result<AxumRouter<AppContext>> {
-        Ok(AxumRouter::new())
+    fn before_routes(
+        _ctx: &AppContext,
+    ) -> impl Future<Output = Result<AxumRouter<AppContext>>> + Send {
+        async { Ok(AxumRouter::new()) }
     }
 
     /// Invoke this function after the Loco routers have been constructed. This
@@ -691,47 +710,62 @@ pub trait Hooks: Send + 'static {
     ///
     /// # Errors
     /// Axum router error
-    async fn after_routes(router: AxumRouter, _ctx: &AppContext) -> Result<AxumRouter> {
-        Ok(router)
+    fn after_routes(
+        router: AxumRouter,
+        _ctx: &AppContext,
+    ) -> impl Future<Output = Result<AxumRouter>> + Send {
+        async move { Ok(router) }
     }
 
     /// Provide a list of initializers
     /// An initializer can be used to seamlessly add functionality to your app
     /// or to initialize some aspects of it.
-    async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-        Ok(vec![])
+    fn initializers(
+        _ctx: &AppContext,
+    ) -> impl Future<Output = Result<Vec<Box<dyn Initializer>>>> + Send {
+        async { Ok(vec![]) }
     }
 
     /// Provide a list of middlewares
+    ///
+    /// The default is [`middleware::default_stack`] as edited by
+    /// [`Hooks::middleware`]. An app that overrides this method builds its
+    /// own list and `Hooks::middleware` is not called.
     #[must_use]
     fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-        middleware::default_middleware_stack(ctx)
+        let mut stack = middleware::default_stack(ctx);
+        Self::middleware(&mut stack);
+        middleware::record_stack_error(ctx, &stack);
+        stack.into_layers()
     }
 
     /// Calling the function before run the app
     /// You can now code some custom loading of resources or other things before
     /// the app runs
-    async fn before_run(_app_context: &AppContext) -> Result<()> {
-        Ok(())
+    fn before_run(_app_context: &AppContext) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
     }
 
     /// Defines the application's routing configuration.
     fn routes(_ctx: &AppContext) -> AppRoutes;
 
     // Provides the options to change Loco [`AppContext`] after initialization.
-    async fn after_context(ctx: AppContext) -> Result<AppContext> {
-        Ok(ctx)
+    fn after_context(ctx: AppContext) -> impl Future<Output = Result<AppContext>> + Send {
+        async move { Ok(ctx) }
     }
 
     /// Connects custom workers to the application using the provided
     /// [`Queue`] and [`AppContext`]. Defaults to registering no workers.
-    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-        Ok(())
+    fn connect_workers(
+        _ctx: &AppContext,
+        _queue: &Queue,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
     }
 
-    /// Registers custom tasks with the provided [`Tasks`] object. Defaults to
-    /// registering no tasks.
-    fn register_tasks(_tasks: &mut Tasks) {}
+    /// Lists the app's [`Task`](crate::task::Task)s (`tasks.register(PublishPost)`),
+    /// so `cargo loco task <name>` can run them. Defaults to none.
+    fn tasks(_tasks: &mut Tasks) {}
 
     /// Lists the app's [`Job`](crate::jobs::Job) types (`jobs.register::<NotifyCommentersJob>()`),
     /// so a worker can run what `perform_later` queued. Defaults to none.
@@ -745,8 +779,15 @@ pub trait Hooks: Send + 'static {
     /// arrives holding the built-in middleware, outermost first; the default
     /// leaves it as is.
     ///
-    /// Boot does not call this yet; the order still comes from
-    /// [`Hooks::middlewares`].
+    /// ```rust,ignore
+    /// fn middleware(stack: &mut MiddlewareStack) {
+    ///     stack.insert_after::<RequestId>(Tenant::layer());
+    ///     stack.remove::<PoweredBy>();
+    /// }
+    /// ```
+    ///
+    /// An anchor that is not in the stack fails boot with every such name in
+    /// one error. Called by the default [`Hooks::middlewares`] only.
     fn middleware(_stack: &mut crate::controller::middleware::MiddlewareStack) {}
 
     /// The app's migrations, in order: `crate::migrations::all()` (built with
@@ -762,9 +803,11 @@ pub trait Hooks: Send + 'static {
     /// `truncate_all`). Override it to keep some tables, or to empty them in a
     /// particular way.
     #[cfg(loco_db)]
-    async fn truncate(ctx: &AppContext) -> Result<()> {
-        loco_orm::migrate::DatabaseTasks::truncate_all(&ctx.db).await?;
-        Ok(())
+    fn truncate(ctx: &AppContext) -> impl Future<Output = Result<()>> + Send {
+        async move {
+            loco_orm::migrate::DatabaseTasks::truncate_all(&ctx.db).await?;
+            Ok(())
+        }
     }
 
     /// Seeds the database with initial data from the fixtures under `path`
@@ -780,12 +823,14 @@ pub trait Hooks: Send + 'static {
     /// }
     /// ```
     #[cfg(loco_db)]
-    async fn seed(_ctx: &AppContext, path: &Path) -> Result<()> {
-        tracing::info!(
-            path = %path.display(),
-            "Hooks::seed is not overridden; nothing to seed"
-        );
-        Ok(())
+    fn seed(_ctx: &AppContext, path: &Path) -> impl Future<Output = Result<()>> + Send {
+        async move {
+            tracing::info!(
+                path = %path.display(),
+                "Hooks::seed is not overridden; nothing to seed"
+            );
+            Ok(())
+        }
     }
 
     /// Dumps database tables to YAML fixtures under `base`, the counterpart to
@@ -793,16 +838,20 @@ pub trait Hooks: Send + 'static {
     ///
     /// There is no default: override it to write the models you want dumped.
     #[cfg(loco_db)]
-    async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()> {
-        Err(crate::Error::string(
-            "`db seed --dump` is not implemented for this app: override Hooks::dump",
-        ))
+    fn dump(_ctx: &AppContext, _base: &Path) -> impl Future<Output = Result<()>> + Send {
+        async {
+            Err(crate::Error::string(
+                "`db seed --dump` is not implemented for this app: override Hooks::dump",
+            ))
+        }
     }
 
     /// Called when the application is shutting down.
     /// This function allows users to perform any necessary cleanup or final
     /// actions before the application stops completely.
-    async fn on_shutdown(_ctx: &AppContext) {}
+    fn on_shutdown(_ctx: &AppContext) -> impl Future<Output = ()> + Send {
+        async {}
+    }
 }
 
 /// An initializer.

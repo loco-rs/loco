@@ -45,6 +45,7 @@ pub mod cli;
 pub mod clock;
 pub mod config;
 pub mod controller;
+pub mod credentials;
 mod env_vars;
 pub mod environment;
 pub mod errors;

@@ -7,7 +7,6 @@
 //! endpoints to your application
 //!
 //! ```rust
-//! use async_trait::async_trait;
 //! use loco_rs::{
 //!    app::{AppContext, Hooks},
 //!    controller::AppRoutes,
@@ -18,7 +17,6 @@
 //!
 //! pub struct App;
 //!
-//! #[async_trait]
 //! impl Hooks for App {
 //!     fn app_name() -> &'static str {
 //!         env!("CARGO_CRATE_NAME")
@@ -33,7 +31,7 @@
 //!         Ok(())
 //!     }
 //!
-//!     fn register_tasks(tasks: &mut Tasks) {}
+//!     fn tasks(tasks: &mut Tasks) {}
 //!
 //!     fn migrations() -> loco_rs::orm::migrate::Migrations {
 //!         loco_rs::orm::migrate::Migrations::new()
@@ -53,8 +51,8 @@ pub use route_info::RouteInfo;
 pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
 pub use routing::{
-    Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, Pattern, RedirectTarget, Route,
-    RouteSet, Segment, Verbs,
+    Constraint, Endpoint, Extras, HandlerTarget, IntoResources, LayerFn, MountTarget, PathNames,
+    Pattern, RedirectTarget, Resources, Route, RouteCheck, RouteSet, Segment, Verbs,
 };
 use serde::Serialize;
 

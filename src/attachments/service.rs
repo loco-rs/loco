@@ -177,7 +177,9 @@ impl Service {
             return Ok(());
         }
         let current = crate::orm::Current::get()?;
-        match current.__tx_ref() {
+        // Not the transaction a test runs in, which is never committed: only a
+        // block the app opened is waited for, as in Rails.
+        match current.__tx_ref().filter(|_| current.__in_block()) {
             Some(tx) => tx.after_commit(move || self.delete_later(keys)),
             None => self.delete(&keys).await,
         }

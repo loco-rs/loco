@@ -67,7 +67,7 @@ fn get_default_folder() -> &'static PathBuf {
 ///
 /// This struct encapsulates various configuration settings. The configuration
 /// can be customized through YAML files for different environments.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct Config {
     pub logger: Logger,
@@ -112,6 +112,11 @@ pub struct Config {
     /// [`Errors`].
     #[serde(default)]
     pub errors: Errors,
+
+    /// The environment's decrypted credentials; read with
+    /// [`Config::credential`]. Never serialized or printed.
+    #[serde(skip)]
+    pub(crate) credentials: crate::credentials::Credentials,
 }
 
 /// Initializers configuration
@@ -202,6 +207,10 @@ impl Config {
         // optional, git-ignorable override layered on top of it. When both
         // exist they are deep-merged (local wins), rather than one file
         // replacing the other entirely.
+        let files = crate::credentials::CredentialFiles::new(path, &env.to_string());
+        let credentials = files.load()?;
+        let _scope = crate::tera::credential_scope(credentials.clone(), &files.encrypted);
+
         let base_path = path.join(format!("{env}.yaml"));
         let local_path = path.join(format!("{env}.local.yaml"));
 
@@ -242,7 +251,28 @@ impl Config {
             "loading environment from"
         );
 
-        serde_yaml::from_value(merged).map_err(|err| Error::YAMLFile(err, selected_path_display))
+        let mut config: Self = serde_yaml::from_value(merged).map_err(|err| {
+            if credentials.is_empty() {
+                return Error::YAMLFile(err, selected_path_display.clone());
+            }
+            // An unquoted credential that does not fit its field (a numeric
+            // password) is quoted back by serde: keep it out of the message.
+            let mut message = err.to_string();
+            for secret in credentials.secret_values() {
+                message = message.replace(&secret, crate::credentials::MASKED);
+            }
+            Error::Message(format!("{selected_path_display}: {message}"))
+        })?;
+        config.credentials = credentials;
+        Ok(config)
+    }
+
+    /// The credential at a dotted name (`smtp.password`) from the
+    /// environment's encrypted credentials (`config/credentials/<env>.yml.enc`),
+    /// or `None`.
+    #[must_use]
+    pub fn credential(&self, name: &str) -> Option<String> {
+        self.credentials.get(name)
     }
 
     /// Reads a single YAML config file, renders its template tags, and parses
@@ -302,9 +332,39 @@ fn merge_yaml(base: serde_yaml::Value, override_: serde_yaml::Value) -> serde_ya
     }
 }
 
+impl Config {
+    /// The merged configuration as JSON with every secret replaced by
+    /// `"[secret]"`: what `cargo loco config show` prints. See
+    /// [`crate::credentials::mask`] for what counts as a secret.
+    ///
+    /// # Errors
+    /// When the configuration does not serialize.
+    pub fn masked_json(&self) -> Result<serde_json::Value> {
+        let mut value = serde_json::to_value(self)?;
+        crate::credentials::mask(&mut value, &self.credentials);
+        Ok(value)
+    }
+}
+
+/// `Debug` shows the masked configuration, so `{:?}` of a config never prints
+/// a secret.
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.masked_json() {
+            Ok(v) => write!(f, "Config {v}"),
+            Err(_) => f.write_str("Config { .. }"),
+        }
+    }
+}
+
+/// Prints the configuration as YAML with secrets masked.
 impl std::fmt::Display for Config {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let content = serde_yaml::to_string(self).unwrap_or_default();
+        let content = self
+            .masked_json()
+            .ok()
+            .and_then(|v| serde_yaml::to_string(&v).ok())
+            .unwrap_or_default();
         write!(f, "{content}")
     }
 }
@@ -665,5 +725,83 @@ database:
         );
         // Untouched vars fall back to their typed defaults.
         assert_eq!(config.database.connect_timeout, 500);
+    }
+
+    /// `credential(name=..)` reads the environment's encrypted credentials; the
+    /// value reaches the typed config, and never the masked output.
+    #[cfg(loco_db)]
+    #[test]
+    fn credentials_feed_the_config_and_are_masked() {
+        let yaml = r#"
+logger:
+  enable: false
+  level: info
+  format: compact
+server:
+  port: 5150
+  host: localhost
+mailer:
+  smtp:
+    enable: true
+    host: localhost
+    port: 25
+    secure: false
+    auth:
+      user: bob
+      password: "<%= credential(name="smtp.password") %>"
+database:
+  uri: "sqlite::memory:"
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 1
+  auto_migrate: false
+  dangerously_truncate: false
+  dangerously_recreate: false
+"#;
+        let tree = TreeBuilder::default()
+            .drop(true)
+            .add("test.yaml", yaml)
+            .create()
+            .unwrap();
+        let files = crate::credentials::CredentialFiles::new(&tree.root, "test");
+
+        // No credentials file: an error naming the credential and the fix.
+        let err = Config::from_folder(&Environment::Test, &tree.root)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("smtp.password"), "{err}");
+        assert!(err.contains("credentials edit"), "{err}");
+
+        assert!(files.ensure_key().unwrap());
+        files
+            .write("smtp:\n  password: correct-horse-battery\n")
+            .unwrap();
+        let config = Config::from_folder(&Environment::Test, &tree.root).unwrap();
+        assert_eq!(
+            config.credential("smtp.password").as_deref(),
+            Some("correct-horse-battery")
+        );
+        let smtp = config.mailer.as_ref().unwrap().smtp.as_ref().unwrap();
+        assert_eq!(
+            smtp.auth.as_ref().unwrap().password,
+            "correct-horse-battery"
+        );
+
+        let shown = config.masked_json().unwrap();
+        assert_eq!(shown["mailer"]["smtp"]["auth"]["password"], "[secret]");
+        assert_eq!(shown["mailer"]["smtp"]["auth"]["user"], "bob");
+        for printed in [format!("{config}"), format!("{config:?}")] {
+            assert!(!printed.contains("correct-horse-battery"), "{printed}");
+        }
+
+        // A key that does not open the file names where it came from.
+        std::fs::write(&files.key, "00".repeat(32)).unwrap();
+        let err = Config::from_folder(&Environment::Test, &tree.root)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("could not decrypt"), "{err}");
+        assert!(err.contains("test.key"), "{err}");
     }
 }

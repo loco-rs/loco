@@ -7,7 +7,6 @@ use super::*;
 use crate::{
     app::Hooks,
     boot::create_context,
-    config::Config,
     environment::Environment,
     orm::migrate::prelude::*,
     storage::{drivers::mem, Storage},
@@ -69,7 +68,6 @@ impl Change for Schema1 {
 
 struct App;
 
-#[async_trait::async_trait]
 impl Hooks for App {
     fn app_name() -> &'static str {
         "attachments"
@@ -79,14 +77,6 @@ impl Hooks for App {
         crate::controller::AppRoutes::empty()
             .add_route(routes())
             .add_route(direct_upload_routes())
-    }
-
-    async fn boot(
-        mode: crate::boot::StartMode,
-        environment: &Environment,
-        config: Config,
-    ) -> Result<crate::boot::BootResult> {
-        crate::boot::create_app::<Self>(mode, environment, config).await
     }
 
     async fn connect_workers(_ctx: &AppContext, _q: &crate::bgworker::Queue) -> Result<()> {
@@ -100,7 +90,7 @@ impl Hooks for App {
             .build())
     }
 
-    fn register_tasks(_tasks: &mut crate::task::Tasks) {}
+    fn tasks(_tasks: &mut crate::task::Tasks) {}
 
     fn migrations() -> Migrations {
         Migrations::new().add(20_240_101_000_001, "attachments", Schema1)
@@ -292,6 +282,32 @@ async fn transactions_and_soft_delete(ctx: AppContext) {
     ctx.clock.travel_back();
 }
 
+/// Inside a test's rolled-back transaction, files still go when Rails would
+/// remove them.
+async fn pinned_test_database(ctx: AppContext) {
+    let pinned = ctx.db.pinned().await.unwrap();
+    pinned
+        .scope_with(|| async {
+            let owner = user("a").await;
+            let first = owner
+                .avatar()
+                .attach(Upload::new("1.txt", "1"))
+                .await
+                .unwrap();
+            let second = owner
+                .avatar()
+                .attach(Upload::new("2.txt", "2"))
+                .await
+                .unwrap();
+            finish_deletes().await;
+            assert!(!file_exists(&ctx, &first).await);
+            owner.destroy().await.unwrap();
+            finish_deletes().await;
+            assert!(!file_exists(&ctx, &second).await);
+        })
+        .await;
+}
+
 async fn send(
     router: &axum::Router,
     request: axum::http::Request<axum::body::Body>,
@@ -438,7 +454,8 @@ on_both!(
     many_and_destroy,
     transactions_and_soft_delete,
     serving,
-    direct_upload
+    direct_upload,
+    pinned_test_database
 );
 
 /// Handlers and jobs need `Send` futures.

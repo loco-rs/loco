@@ -243,7 +243,7 @@ fn runtime_problem(
             }
             let ty = type_in(text, r"impl\s+Task\s+for\s+(\w+)").unwrap_or_else(|| pascal(stem));
             Some(not_ok(
-                format!("Wiring: task `tasks::{stem}` is not registered in Hooks::register_tasks"),
+                format!("Wiring: task `tasks::{stem}` is not registered in Hooks::tasks"),
                 format!("add: tasks.register(tasks::{stem}::{ty});"),
             ))
         }
@@ -399,7 +399,7 @@ async fn record_hooks<H: Hooks>(ctx: &AppContext) -> (Recorded, Vec<Check>) {
                     Some(format!("worker registration is not verified: {err}")),
                 ));
             }
-            H::register_tasks(&mut Tasks::default());
+            H::tasks(&mut Tasks::default());
             drop(H::routes(ctx));
             (RECORDER.with(RefCell::take), notes)
         })
@@ -721,7 +721,6 @@ mod tests {
         }
 
         struct ProbeTask;
-        #[async_trait::async_trait]
         impl Task for ProbeTask {
             fn task(&self) -> TaskInfo {
                 TaskInfo {

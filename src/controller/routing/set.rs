@@ -9,7 +9,9 @@ use axum::{
 use tower::{Layer, Service};
 
 use super::{
+    compile::{self, RouteCheck},
     pattern::Pattern,
+    resources::IntoResources,
     route::{Constraint, LayerFn, Route},
     verbs::Verbs,
 };
@@ -426,6 +428,28 @@ impl RouteSet {
             })
     }
 
+    // ---- compiling ----
+
+    /// Runs every check the boot runs: errors (a verb and path drawn twice,
+    /// paths axum refuses, duplicate names, a redirect target with params
+    /// the source lacks) and warnings (a route Rails would never reach, a
+    /// constraint on a missing param), each with the routes' `file:line`.
+    #[must_use]
+    pub fn check(&self) -> RouteCheck {
+        compile::check(&self.clone().into_routes())
+    }
+
+    /// Checks the routes and builds the axum router that serves them, each
+    /// request carrying its route's [`RouteInfo`](crate::controller::RouteInfo).
+    /// The app's middleware and state are added by the caller.
+    ///
+    /// # Errors
+    ///
+    /// When any check fails; the error lists every failure.
+    pub fn into_router(self, ctx: &AppContext) -> Result<Router<AppContext>> {
+        compile::compile(&self.into_routes(), ctx)
+    }
+
     // ---- for the resource builder and the compiler ----
 
     /// Adds `route` under the current scope's path and returns it.
@@ -437,6 +461,39 @@ impl RouteSet {
         &mut self.routes[last]
     }
 
+    /// Wraps every route of the current scope in an already built layer.
+    pub(crate) fn push_scope_layer(&mut self, layer: LayerFn) {
+        self.current_mut().layers.push(layer);
+    }
+
+    /// Adds `constraint` to every route of the current scope.
+    pub(crate) fn push_scope_constraint(&mut self, constraint: Constraint) {
+        self.current_mut().constraints.push(constraint);
+    }
+
+    /// Draws `resources` (see [`resources!`](crate::resources)): the
+    /// standard actions with Rails' paths, verbs and names, plus whatever
+    /// was added to it.
+    ///
+    /// ```rust
+    /// # use loco_rs::prelude::*;
+    /// # mod posts { pub async fn index() -> &'static str { "" } pub async fn show() -> &'static str { "" } }
+    /// let mut routes = RouteSet::new();
+    /// routes.resources(resources!(posts, only: [index, show]));
+    /// assert_eq!(routes.find("post").unwrap().path().as_str(), "/posts/{id}");
+    /// ```
+    #[track_caller]
+    pub fn resources(&mut self, resources: impl IntoResources) -> &mut Self {
+        super::resources::draw(self, resources.into_resources());
+        self
+    }
+
+    /// Draws a singular resource (see [`resource!`](crate::resource)).
+    #[track_caller]
+    pub fn resource(&mut self, resource: impl IntoResources) -> &mut Self {
+        self.resources(resource)
+    }
+
     /// The path of the scope being drawn: `/api`.
     #[allow(dead_code)]
     pub(crate) fn current_path(&self) -> &Pattern {
@@ -445,7 +502,6 @@ impl RouteSet {
 
     /// The routes, with the set-wide name prefix, layers, constraints and
     /// defaults applied.
-    #[allow(dead_code)]
     pub(crate) fn into_routes(mut self) -> Vec<Route> {
         while !self.scope.is_empty() {
             self.close();

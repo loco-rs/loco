@@ -18,6 +18,7 @@ use {crate::boot::run_db, crate::db};
 
 #[cfg(debug_assertions)]
 mod app_update;
+mod credentials;
 pub mod output;
 mod tree;
 
@@ -27,6 +28,7 @@ use tree::show_list_endpoints;
 use clap::{ArgAction, ArgGroup, Parser, Subcommand, ValueHint};
 use colored::Colorize;
 use duct::cmd;
+use output::{emit_error, CliError, OutputArgs, OutputFormat};
 use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
@@ -35,8 +37,8 @@ use crate::bgworker::JobStatus;
 use crate::{
     app::{AppContext, Hooks},
     boot::{
-        create_app, create_context, list_middlewares, run_scheduler, run_task, start, RunDbCommand,
-        ServeParams, StartMode,
+        self, create_app, create_context, list_middlewares, run_scheduler, run_task, start,
+        RunDbCommand, ServeParams, StartMode,
     },
     doctor,
     environment::{resolve_from_env, Environment, DEFAULT_ENVIRONMENT},
@@ -60,6 +62,9 @@ struct Playground {
 struct Cli {
     #[command(subcommand)]
     command: Commands,
+
+    #[command(flatten)]
+    output: OutputArgs,
 
     /// Specify the environment
     #[arg(short, long, global = true, help = &format!("Specify the environment [default: {}]", DEFAULT_ENVIRONMENT))]
@@ -182,6 +187,18 @@ enum Commands {
     /// Display the app version
     Version {},
 
+    /// Encrypted credentials (`config/credentials/<env>.yml.enc`)
+    Credentials {
+        #[command(subcommand)]
+        command: CredentialsCommands,
+    },
+
+    /// Inspect the configuration
+    Config {
+        #[command(subcommand)]
+        command: ConfigCommands,
+    },
+
     /// Watch and restart the app
     #[clap(alias("w"))]
     Watch {
@@ -195,6 +212,28 @@ enum Commands {
         #[arg(long, action)]
         scheduler: bool,
     },
+}
+
+#[derive(Subcommand)]
+enum CredentialsCommands {
+    /// Edit the environment's credentials in `$VISUAL` / `$EDITOR`, creating
+    /// the file and its key the first time. Needs a terminal unless
+    /// `--from-file` is given.
+    Edit {
+        /// Replace the credentials with this YAML file (`-` for stdin)
+        /// instead of opening an editor.
+        #[arg(long, value_hint = ValueHint::FilePath)]
+        from_file: Option<PathBuf>,
+    },
+    /// Print the decrypted credentials.
+    Show,
+}
+
+#[derive(Subcommand)]
+enum ConfigCommands {
+    /// Print the merged configuration for the environment, secrets shown as
+    /// `[secret]`.
+    Show,
 }
 
 #[cfg(debug_assertions)]
@@ -795,20 +834,119 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
 /// ```
 #[cfg(loco_db)]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
-    // Boxed so the app's `main` future stays small (clippy `large_futures` in the starters).
-    Box::pin(main_with::<H>(Cli::parse())).await
+    run_cli(|cli| Box::pin(main_with::<H>(cli))).await
+}
+
+/// What a command reports on success: the JSON fields printed under
+/// `--json` (next to `"ok": true`) and the text printed otherwise. A command
+/// that streams its own output returns [`Reply::silent`].
+pub struct Reply {
+    /// Fields of the `--json` object.
+    pub json: serde_json::Value,
+    /// What a person reads; empty when the command already printed.
+    pub text: String,
+}
+
+impl Reply {
+    /// A command whose output is its own.
+    #[must_use]
+    pub fn silent() -> Self {
+        Self {
+            json: serde_json::Value::Null,
+            text: String::new(),
+        }
+    }
+}
+
+/// Parses the arguments, runs `run`, and reports the result by the output
+/// contract: JSON or text, and the exit status of [`ExitCode`]. Exits the
+/// process on a failure, so the app's `main` needs nothing but this call.
+async fn run_cli<F, Fut>(run: F) -> crate::Result<()>
+where
+    F: FnOnce(Cli) -> Fut,
+    Fut: std::future::Future<Output = Result<Reply, CliError>>,
+{
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(err) => usage_error(&err),
+    };
+    let format = cli.output.format();
+    match run(cli).await {
+        Ok(reply) => {
+            print_reply(format, &reply);
+            Ok(())
+        }
+        Err(err) => exit(i32::from(emit_error(format, &err).code())),
+    }
+}
+
+fn print_reply(format: OutputFormat, reply: &Reply) {
+    match format {
+        OutputFormat::Json => println!("{}", output::success_json(&reply.json)),
+        OutputFormat::Text => {
+            if !reply.text.is_empty() {
+                println!("{}", reply.text);
+            }
+        }
+    }
+}
+
+/// A bad command line: `--help` and `--version` print and exit 0; anything
+/// else is a usage error, JSON when `--json` was among the arguments.
+fn usage_error(err: &clap::Error) -> ! {
+    use clap::error::ErrorKind;
+    let json = std::env::args().any(|a| a == "--json");
+    if json
+        && !matches!(
+            err.kind(),
+            ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+        )
+    {
+        let message = err.to_string();
+        let message = message
+            .lines()
+            .next()
+            .unwrap_or("usage error")
+            .trim_start_matches("error: ");
+        let code = emit_error(
+            OutputFormat::Json,
+            &CliError::usage("usage", message).hint("run `cargo loco --help`"),
+        );
+        exit(i32::from(code.code()));
+    }
+    err.exit()
+}
+
+/// The commands that run before the app boots: they must work when the
+/// config cannot load (a credential it needs is what `credentials edit`
+/// adds) and need no database.
+async fn before_boot<H: Hooks>(
+    command: &Commands,
+    environment: &Environment,
+    output: &OutputArgs,
+) -> Result<Option<Reply>, CliError> {
+    match command {
+        #[cfg(debug_assertions)]
+        Commands::App { command } => Ok(Some(app_update::run(command, output)?)),
+        Commands::Credentials { command } => Ok(Some(match command {
+            CredentialsCommands::Edit { from_file } => {
+                credentials::edit(environment, from_file.as_deref(), output.yes)?
+            }
+            CredentialsCommands::Show => credentials::show(environment)?,
+        })),
+        Commands::Config {
+            command: ConfigCommands::Show,
+        } => {
+            let config = H::load_config(environment).await?;
+            Ok(Some(credentials::config_show(&config, environment)?))
+        }
+        _ => Ok(None),
+    }
 }
 
 #[cfg(loco_db)]
-async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
-    #[cfg(debug_assertions)]
-    if let Commands::App { command } = &cli.command {
-        run_app_command(command);
-        return Ok(());
-    }
-
+async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
-
     // `doctor --production` used to be a filter over which checks ran, while the
     // config it checked stayed whatever the ambient environment resolved to —
     // `development` unless LOCO_ENV said otherwise. On a server that had not set
@@ -828,6 +966,10 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
         _ => environment,
     };
 
+    if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
+        return Ok(reply);
+    }
+
     let config = H::load_config(&environment).await?;
 
     // `db create` runs before the context exists: the context connects to the database,
@@ -840,7 +982,10 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
     {
         logger::init::<H>(&config.logger)?;
         db::create(&config.database.uri).await?;
-        return Ok(());
+        return Ok(Reply {
+            json: serde_json::json!({ "created": true }),
+            text: String::new(),
+        });
     }
 
     let app_context = create_context::<H>(&environment, config).await?;
@@ -882,13 +1027,14 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
             start::<H>(boot_result, serve_params, no_banner).await?;
+            Ok(Reply::silent())
         }
         Commands::Db { command, .. } => {
             run_db::<H>(&app_context, command.into()).await?;
+            Ok(Reply::silent())
         }
-        command => dispatch_common::<H>(command, &environment, app_context).await?,
+        command => dispatch_common::<H>(command, &environment, app_context).await,
     }
-    Ok(())
 }
 
 /// Handles every CLI command whose behavior does not depend on the database
@@ -901,28 +1047,14 @@ async fn dispatch_common<H: Hooks>(
     command: Commands,
     environment: &Environment,
     app_context: AppContext,
-) -> crate::Result<()> {
+) -> Result<Reply, CliError> {
     match command {
-        #[cfg(debug_assertions)]
-        Commands::App { command } => run_app_command(&command),
         Commands::Routes {} => show_list_endpoints::<H>(&app_context),
         Commands::Middleware { show_config } => {
-            let middlewares = list_middlewares::<H>(&app_context);
-            for middleware in middlewares.iter().filter(|m| m.enabled) {
-                println!(
-                    "{:<22} {}",
-                    middleware.id.bold(),
-                    if show_config {
-                        middleware.detail.as_str()
-                    } else {
-                        ""
-                    }
-                );
-            }
-            println!("\n");
-            for middleware in middlewares.iter().filter(|m| !m.enabled) {
-                println!("{:<22} (disabled)", middleware.id.bold().dimmed());
-            }
+            return Ok(middleware_reply(
+                &list_middlewares::<H>(&app_context)?,
+                show_config,
+            ));
         }
         Commands::Task { name, params } => {
             let vars = task::Vars::from_args(params);
@@ -952,7 +1084,8 @@ async fn dispatch_common<H: Hooks>(
                 println!("{}", app_context.config);
                 println!("Environment: {environment}");
             } else if wiring {
-                let root = std::env::current_dir()?;
+                let root = std::env::current_dir()
+                    .map_err(|e| CliError::new("io_error", e.to_string()))?;
                 let mut should_exit = false;
                 for check in doctor::check_wiring::<H>(&app_context, &root).await? {
                     if !check.valid() {
@@ -1020,28 +1153,93 @@ async fn dispatch_common<H: Hooks>(
             return Err(Error::string(
                 "internal error: `Start` command must be handled by the caller, not \
                  `dispatch_common`",
-            ));
+            )
+            .into());
         }
         #[cfg(loco_db)]
         Commands::Db { .. } => {
             return Err(Error::string(
                 "internal error: `Db` command must be handled by the caller, not \
                  `dispatch_common`",
-            ));
+            )
+            .into());
+        }
+        #[cfg(debug_assertions)]
+        Commands::App { .. } => {
+            return Err(Error::string(
+                "internal error: this command runs before boot, not in `dispatch_common`",
+            )
+            .into());
+        }
+        Commands::Credentials { .. } | Commands::Config { .. } => {
+            return Err(Error::string(
+                "internal error: this command runs before boot, not in `dispatch_common`",
+            )
+            .into());
         }
     }
-    Ok(())
+    Ok(Reply::silent())
+}
+
+/// A layer's config for `--json`: only with `--config`, and masked.
+fn layer_config(layer: &boot::MiddlewareInfo, show_config: bool) -> serde_json::Value {
+    if !show_config {
+        return serde_json::Value::Null;
+    }
+    let mut config = serde_json::from_str::<serde_json::Value>(&layer.detail).unwrap_or_default();
+    crate::credentials::mask(&mut config, &crate::credentials::Credentials::default());
+    config
+}
+
+/// `cargo loco middleware`: the layers the app serves, outermost first,
+/// numbered; the disabled ones after.
+fn middleware_reply(layers: &[boot::MiddlewareInfo], show_config: bool) -> Reply {
+    use std::fmt::Write as _;
+    let mut text = String::new();
+    let mut position = 0;
+    let mut items = Vec::new();
+    for layer in layers.iter().filter(|m| m.enabled) {
+        position += 1;
+        let detail = if show_config {
+            layer.detail.as_str()
+        } else {
+            ""
+        };
+        let _ = writeln!(text, "{position:>2}. {:<22} {detail}", layer.id);
+        items.push(serde_json::json!({
+            "position": position,
+            "name": layer.id,
+            "enabled": true,
+            "config": layer_config(layer, show_config),
+        }));
+    }
+    for layer in layers.iter().filter(|m| !m.enabled) {
+        let _ = writeln!(text, "    {:<22} (disabled)", layer.id);
+        items.push(serde_json::json!({
+            "position": null,
+            "name": layer.id,
+            "enabled": false,
+            "config": layer_config(layer, show_config),
+        }));
+    }
+    Reply {
+        json: serde_json::json!({ "middleware": items }),
+        text: text.trim_end().to_string(),
+    }
 }
 
 #[cfg(not(loco_db))]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
-    let cli = Cli::parse();
-    #[cfg(debug_assertions)]
-    if let Commands::App { command } = &cli.command {
-        run_app_command(command);
-        return Ok(());
-    }
+    run_cli(|cli| Box::pin(main_with::<H>(cli))).await
+}
+
+#[cfg(not(loco_db))]
+async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
+
+    if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
+        return Ok(reply);
+    }
 
     let config = H::load_config(&environment).await?;
     let app_context = create_context::<H>(&environment, config).await?;
@@ -1072,19 +1270,21 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
             start::<H>(boot_result, serve_params, no_banner).await?;
+            Ok(Reply::silent())
         }
-        command => dispatch_common::<H>(command, &environment, app_context).await?,
+        command => dispatch_common::<H>(command, &environment, app_context).await,
     }
-    Ok(())
 }
 
-/// `cargo loco app ..` needs no configuration and no database, so it runs
-/// first; it exits with the command's own status.
-#[cfg(debug_assertions)]
-fn run_app_command(command: &app_update::AppCommands) {
-    let status = app_update::run(command);
-    if status != 0 {
-        exit(i32::from(status));
+impl From<Error> for CliError {
+    fn from(err: Error) -> Self {
+        match err {
+            Error::TaskNotFound(name) => {
+                Self::not_found("task_not_found", format!("no task named `{name}`"))
+                    .hint("run `cargo loco task` to list the tasks")
+            }
+            other => Self::new("error", other.to_string()),
+        }
     }
 }
 

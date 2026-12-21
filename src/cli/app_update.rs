@@ -10,7 +10,10 @@ use clap::Subcommand;
 use loco_gen::app_update::{self, diff, fix::Fix, FileUpdate};
 use serde_json::{json, Value};
 
-use super::output::{self, CliError, OutputArgs, OutputFormat};
+use super::{
+    output::{self, CliError, OutputArgs, OutputFormat},
+    Reply,
+};
 
 #[derive(Debug, Subcommand)]
 pub(super) enum AppCommands {
@@ -32,25 +35,17 @@ pub(super) enum AppCommands {
         /// Report what would change and change nothing
         #[arg(long)]
         pretend: bool,
-        #[command(flatten)]
-        output: OutputArgs,
     },
 }
 
-/// Runs the command and prints its outcome; returns the exit status.
-pub(super) fn run(command: &AppCommands) -> u8 {
-    let AppCommands::Update {
-        all,
-        fix,
-        pretend,
-        output: flags,
-    } = command;
-    let format = flags.format();
+/// Runs the command; the caller prints the outcome.
+pub(super) fn run(command: &AppCommands, flags: &OutputArgs) -> Result<Reply, CliError> {
+    let AppCommands::Update { all, fix, pretend } = command;
     let mode = if *pretend {
         Mode::Pretend
     } else if flags.yes {
         Mode::Yes
-    } else if format == OutputFormat::Text && output::is_interactive(false) {
+    } else if flags.format() == OutputFormat::Text && output::is_interactive(false) {
         Mode::Ask
     } else {
         Mode::CannotAsk
@@ -61,19 +56,13 @@ pub(super) fn run(command: &AppCommands) -> u8 {
         out: std::io::stdout(),
         all: false,
     };
-    let done = std::env::current_dir().map_err(failed).and_then(|root| {
-        if *fix {
-            run_fixes(&root, mode, &mut prompt)
-        } else {
-            let plan = app_update::plan(&root, *all).map_err(failed)?;
-            run_files(&root, &plan, mode, &mut prompt)
-        }
-    });
-    match done {
-        Ok(report) => output::emit(format, &report.json, &report.text),
-        Err(error) => output::emit_error(format, &error),
+    let root = std::env::current_dir().map_err(failed)?;
+    if *fix {
+        run_fixes(&root, mode, &mut prompt)
+    } else {
+        let plan = app_update::plan(&root, *all).map_err(failed)?;
+        run_files(&root, &plan, mode, &mut prompt)
     }
-    .code()
 }
 
 fn failed(error: impl std::fmt::Display) -> CliError {
@@ -90,11 +79,6 @@ enum Mode {
     Ask,
     /// A change would need an answer nobody can give.
     CannotAsk,
-}
-
-struct Report {
-    json: Value,
-    text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,7 +180,7 @@ fn run_files<R: BufRead, W: Write>(
     plan: &[FileUpdate],
     mode: Mode,
     prompt: &mut Prompt<R, W>,
-) -> Result<Report, CliError> {
+) -> Result<Reply, CliError> {
     let changed = plan.iter().filter(|f| !f.identical()).count();
     if mode == Mode::CannotAsk && changed > 0 {
         return Err(CliError::needs_confirmation(format!(
@@ -267,7 +251,7 @@ fn run_files<R: BufRead, W: Write>(
     if files.iter().any(|f| f["status"] == "conflicts") {
         text.push("\nResolve the conflict markers before building.".to_string());
     }
-    Ok(Report {
+    Ok(Reply {
         json: json!({ "files": files }),
         text: text.join("\n"),
     })
@@ -290,7 +274,7 @@ fn run_fixes<R: BufRead, W: Write>(
     root: &Path,
     mode: Mode,
     prompt: &mut Prompt<R, W>,
-) -> Result<Report, CliError> {
+) -> Result<Reply, CliError> {
     let found = app_update::fix::detect(root).map_err(failed)?;
     if mode == Mode::CannotAsk && !found.is_empty() {
         return Err(
@@ -356,7 +340,7 @@ fn run_fixes<R: BufRead, W: Write>(
     if found.is_empty() {
         text.push("Nothing to fix.".to_string());
     }
-    Ok(Report {
+    Ok(Reply {
         json: json!({ "fixes": fixes }),
         text: text.join("\n"),
     })
@@ -384,7 +368,7 @@ mod tests {
         }
     }
 
-    fn statuses(report: &Report, key: &str) -> Vec<String> {
+    fn statuses(report: &Reply, key: &str) -> Vec<String> {
         report.json[key]
             .as_array()
             .unwrap()
