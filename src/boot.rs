@@ -227,6 +227,11 @@ pub async fn run_task<H: Hooks>(
 }
 
 /// Initializes a new scheduler instance based on the provided configuration and context.
+/// Whether a scheduler is configured, in the config or by the environment.
+fn has_schedule(app_context: &AppContext) -> bool {
+    app_context.config.scheduler.is_some() || env::var_os(env_vars::SCHEDULER_CONFIG).is_some()
+}
+
 fn scheduler<H: Hooks>(
     app_context: &AppContext,
     config: Option<&PathBuf>,
@@ -514,7 +519,7 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
             .await?;
     }
 
-    match mode {
+    let result: Result<BootResult> = match mode {
         StartMode::ServerOnly => {
             let router = setup_routes::<H>(&app_context, &initializers).await?;
             Ok(BootResult {
@@ -546,11 +551,14 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
         StartMode::All => {
             register_workers::<H>(&app_context).await?;
             let router = setup_routes::<H>(&app_context, &initializers).await?;
+            // `--all` is everything the app has: with nothing scheduled, there
+            // is no scheduler to start. `--scheduler` still insists on one.
+            let run_scheduler = has_schedule(&app_context);
             Ok(BootResult {
                 app_context,
                 router: Some(router),
                 worker: Some(vec![]),
-                run_scheduler: true,
+                run_scheduler,
             })
         }
         StartMode::WorkerOnly { tags } => {
@@ -573,7 +581,14 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
                 run_scheduler: true,
             })
         }
-    }
+    };
+    let result = result?;
+    // `/up` answers 200 from here on.
+    result
+        .app_context
+        .shared_store
+        .insert(crate::controller::monitoring::Booted);
+    Ok(result)
 }
 
 /// Sets up the application's routes based on the provided initializers and hooks.

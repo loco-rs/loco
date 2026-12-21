@@ -45,6 +45,15 @@ pub struct AppRoutes {
     /// `routes[i].handlers[j]`. Claimed from the route journal in
     /// [`AppRoutes::add_route`].
     handler_ids: Vec<Vec<Option<HandlerId>>>,
+    /// How many of the first `routes` are built in, and give way to an app's
+    /// route for the same path.
+    built_in: usize,
+}
+
+/// The built-in paths an app may route itself. These came after apps could
+/// already have routes there.
+fn gives_way(uri: &str) -> bool {
+    uri == "/up" || uri.starts_with("/_loco/")
 }
 
 /// The full path of a handler: the controller's prefix and the handler's uri,
@@ -93,7 +102,43 @@ impl AppRoutes {
     /// Create a new instance with the default routes.
     #[must_use]
     pub fn with_default_routes() -> Self {
-        Self::empty().add_routes(vec![super::monitoring::routes()])
+        let mut routes = Self::empty().add_routes(vec![
+            super::monitoring::routes(),
+            super::jobs_dashboard::routes(),
+        ]);
+        routes.built_in = routes.routes.len();
+        routes
+    }
+
+    /// Drops the built-in routes that `route` takes over.
+    fn give_way_to(&mut self, route: &Routes) {
+        for (mounted, ids) in self
+            .routes
+            .iter_mut()
+            .zip(&mut self.handler_ids)
+            .take(self.built_in)
+        {
+            let prefix = mounted.prefix.clone();
+            let taken: Vec<bool> = mounted
+                .handlers
+                .iter()
+                .map(|built_in| {
+                    let uri = full_uri(prefix.as_ref(), &built_in.uri);
+                    gives_way(&uri)
+                        && route.handlers.iter().any(|handler| {
+                            full_uri(route.prefix.as_ref(), &handler.uri) == uri
+                                && handler
+                                    .actions
+                                    .iter()
+                                    .any(|action| built_in.actions.contains(action))
+                        })
+                })
+                .collect();
+            let mut kept = taken.iter().map(|taken| !taken);
+            mounted.handlers.retain(|_| kept.next().unwrap_or(true));
+            let mut kept = taken.iter().map(|taken| !taken);
+            ids.retain(|_| kept.next().unwrap_or(true));
+        }
     }
 
     /// Create an empty instance.
@@ -103,6 +148,7 @@ impl AppRoutes {
             prefix: None,
             routes: vec![],
             handler_ids: vec![],
+            built_in: 0,
         }
     }
 
@@ -288,6 +334,8 @@ impl AppRoutes {
             route = route.prefix(prefix.as_str());
         }
 
+        self.give_way_to(&route);
+
         // The verb methods (`.get(uri, handler)`) left a note of which
         // handler each route runs; this is where it is picked up.
         self.handler_ids.push(
@@ -472,6 +520,21 @@ mod tests {
     use std::vec;
     #[cfg(loco_db)]
     use tower::ServiceExt;
+
+    #[test]
+    fn an_apps_own_up_route_replaces_the_built_in_one() {
+        let routes = AppRoutes::with_default_routes()
+            .add_route(Routes::new().add("/up", axum::routing::get(action)));
+        let ups = routes
+            .collect()
+            .into_iter()
+            .filter(|route| route.uri == "/up")
+            .count();
+        assert_eq!(ups, 1);
+        assert!(route_table::check(&routes.route_entries())
+            .errors
+            .is_empty());
+    }
 
     async fn action() -> Result<Response> {
         format::json("loco")

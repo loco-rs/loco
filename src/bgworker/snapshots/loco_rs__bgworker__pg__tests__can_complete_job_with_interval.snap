@@ -1,6 +1,5 @@
 ---
 source: src/bgworker/pg.rs
-assertion_line: 1322
 expression: after_complete_job
 ---
 Job {
@@ -22,4 +21,8 @@ Job {
     ),
     tags: None,
     priority: 0,
+    queue: None,
+    attempts: 0,
+    last_error: None,
+    backtrace: None,
 }

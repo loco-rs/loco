@@ -1,10 +1,11 @@
 /// Postgres based background job queue provider
 use std::time::Duration;
 
+use super::sql::insert_on_queue;
 pub use super::sql::{Job, JobData, JobId, JobRegistry, RunOpts};
 use super::{
     sql::{to_job, Driver},
-    JobHandler, JobStatus, Queue, QueueProvider, RetryPolicy,
+    JobHandler, JobQuery, JobStatus, Queue, QueueProvider, RetryPolicy,
 };
 use crate::{
     config::{PostgresQueueConfig, RetentionConfig},
@@ -50,11 +51,19 @@ impl Driver for PgDriver {
         fail_job(pool, id, error).await
     }
 
-    async fn record_attempt(pool: &Self::Pool, id: &JobId) -> crate::Result<u32> {
+    async fn record_attempt(
+        pool: &Self::Pool,
+        id: &JobId,
+        error: &crate::Error,
+    ) -> crate::Result<u32> {
+        let (message, backtrace) = super::error_parts(error);
         let attempts: i32 = sqlx::query_scalar(
-            "UPDATE pg_loco_queue SET attempts = attempts + 1 WHERE id = $1 RETURNING attempts",
+            "UPDATE pg_loco_queue SET attempts = attempts + 1, last_error = $2, backtrace = $3 \
+             WHERE id = $1 RETURNING attempts",
         )
         .bind(id)
+        .bind(message)
+        .bind(backtrace)
         .fetch_one(pool)
         .await?;
         Ok(u32::try_from(attempts).unwrap_or(u32::MAX))
@@ -95,64 +104,94 @@ impl QueueProvider for PgQueue {
     async fn enqueue(
         &self,
         class: String,
-        _queue: Option<String>,
+        queue: Option<String>,
         args: serde_json::Value,
         tags: Option<Vec<String>>,
         priority: Option<i32>,
     ) -> Result<Option<String>> {
-        Ok(Some(
-            enqueue(
-                &self.pool,
-                &class,
-                args,
-                chrono::Utc::now(),
-                None,
-                tags,
-                priority,
-            )
+        self.enqueue_at(class, queue, args, tags, priority, chrono::Utc::now())
             .await
-            .map_err(Box::from)?,
-        ))
     }
 
     async fn enqueue_batch(
         &self,
         class: String,
-        _queue: Option<String>,
+        queue: Option<String>,
         jobs: Vec<(serde_json::Value, Option<i32>)>,
         tags: Option<Vec<String>>,
     ) -> Result<Vec<JobId>> {
-        enqueue_batch(&self.pool, &class, jobs, chrono::Utc::now(), tags).await
+        insert_on_queue(queue, |queue| {
+            let (class, jobs, tags) = (&class, jobs.clone(), tags.clone());
+            async move {
+                enqueue_batch_on(
+                    queue.as_deref(),
+                    &self.pool,
+                    class,
+                    jobs,
+                    chrono::Utc::now(),
+                    tags,
+                )
+                .await
+            }
+        })
+        .await
     }
 
     async fn enqueue_at(
         &self,
         class: String,
-        _queue: Option<String>,
+        queue: Option<String>,
         args: serde_json::Value,
         tags: Option<Vec<String>>,
         priority: Option<i32>,
         run_at: DateTime<Utc>,
     ) -> Result<Option<String>> {
-        Ok(Some(
-            enqueue(&self.pool, &class, args, run_at, None, tags, priority)
+        let id = insert_on_queue(queue, |queue| {
+            let (class, args, tags) = (&class, args.clone(), tags.clone());
+            async move {
+                enqueue_on(
+                    queue.as_deref(),
+                    &self.pool,
+                    class,
+                    args,
+                    run_at,
+                    None,
+                    tags,
+                    priority,
+                )
                 .await
-                .map_err(Box::from)?,
-        ))
+            }
+        })
+        .await?;
+        Ok(Some(id))
     }
 
     async fn enqueue_unique(
         &self,
         class: String,
-        _queue: Option<String>,
+        queue: Option<String>,
         args: serde_json::Value,
         tags: Option<Vec<String>>,
         priority: Option<i32>,
         key: String,
     ) -> Result<Option<String>> {
-        Ok(Some(
-            enqueue_unique(&self.pool, &class, args, tags, priority, &key).await?,
-        ))
+        let id = insert_on_queue(queue, |queue| {
+            let (class, args, tags, key) = (&class, args.clone(), tags.clone(), &key);
+            async move {
+                enqueue_unique_on(
+                    queue.as_deref(),
+                    &self.pool,
+                    class,
+                    args,
+                    tags,
+                    priority,
+                    key,
+                )
+                .await
+            }
+        })
+        .await?;
+        Ok(Some(id))
     }
 
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {
@@ -229,6 +268,14 @@ impl QueueProvider for PgQueue {
         age_days: Option<i64>,
     ) -> Result<Vec<Job>> {
         get_jobs(&self.pool, status, age_days).await
+    }
+
+    async fn find_jobs(&self, query: &JobQuery) -> Result<Vec<Job>> {
+        find_jobs(&self.pool, query).await
+    }
+
+    async fn find_job(&self, id: &str) -> Result<Option<Job>> {
+        find_job(&self.pool, id).await
     }
 
     async fn cancel_jobs_by_name(&self, name: &str) -> Result<()> {
@@ -380,6 +427,9 @@ pub async fn initialize_database(pool: &PgPool) -> Result<()> {
         r"
             ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS attempts INT NOT NULL DEFAULT 0;
             ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS unique_key VARCHAR;
+            ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS queue VARCHAR;
+            ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS last_error TEXT;
+            ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS backtrace TEXT;
             CREATE UNIQUE INDEX IF NOT EXISTS pg_loco_queue_unique_queued
                 ON pg_loco_queue (name, unique_key) WHERE {UNIQUE_QUEUED};
             CREATE INDEX IF NOT EXISTS pg_loco_queue_dequeue
@@ -455,6 +505,19 @@ pub async fn enqueue_unique(
     priority: Option<i32>,
     key: &str,
 ) -> Result<JobId> {
+    enqueue_unique_on(None, pool, name, data, tags, priority, key).await
+}
+
+/// [`enqueue_unique`] onto `queue`.
+async fn enqueue_unique_on(
+    queue: Option<&str>,
+    pool: &PgPool,
+    name: &str,
+    data: JobData,
+    tags: Option<Vec<String>>,
+    priority: Option<i32>,
+    key: &str,
+) -> Result<JobId> {
     let tags_json = match &tags {
         Some(tags) => Some(serde_json::to_value(tags)?),
         None => None,
@@ -463,9 +526,10 @@ pub async fn enqueue_unique(
     // leaving nothing queued under the key; the second insert then succeeds.
     for _ in 0..2 {
         let id = Ulid::new().to_string();
-        let inserted: Option<String> = sqlx::query_scalar(AssertSqlSafe(format!(
-            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, tags, priority, unique_key) \
-             VALUES ($1, $2, $3, NOW(), $4, $5, $6) ON CONFLICT (name, unique_key) WHERE \
+        let (column, value) = queue_column(queue, 7);
+        let mut insert = sqlx::query_scalar(AssertSqlSafe(format!(
+            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, tags, priority, unique_key{column}) \
+             VALUES ($1, $2, $3, NOW(), $4, $5, $6{value}) ON CONFLICT (name, unique_key) WHERE \
              {UNIQUE_QUEUED} DO NOTHING RETURNING id"
         )))
         .bind(&id)
@@ -473,9 +537,11 @@ pub async fn enqueue_unique(
         .bind(name)
         .bind(&tags_json)
         .bind(priority.unwrap_or(0))
-        .bind(key)
-        .fetch_optional(pool)
-        .await?;
+        .bind(key);
+        if let Some(queue) = queue {
+            insert = insert.bind(queue);
+        }
+        let inserted: Option<String> = insert.fetch_optional(pool).await?;
         if let Some(id) = inserted {
             debug!(job_id = %id, job_name = %name, key, "Enqueued unique job");
             return Ok(id);
@@ -498,12 +564,37 @@ pub async fn enqueue_unique(
     )))
 }
 
+/// The column and placeholder an insert adds for a job with a queue of its
+/// own. A job without one leaves the column out, so it can be enqueued into a
+/// table that has not been upgraded yet.
+fn queue_column(queue: Option<&str>, placeholder: u8) -> (&'static str, String) {
+    match queue {
+        Some(_) => (", queue", format!(", ${placeholder}")),
+        None => ("", String::new()),
+    }
+}
+
 /// Add a job
 ///
 /// # Errors
 ///
 /// This function will return an error if it fails
 pub async fn enqueue(
+    pool: &PgPool,
+    name: &str,
+    data: JobData,
+    run_at: DateTime<Utc>,
+    interval: Option<Duration>,
+    tags: Option<Vec<String>>,
+    priority: Option<i32>,
+) -> Result<JobId> {
+    enqueue_on(None, pool, name, data, run_at, interval, tags, priority).await
+}
+
+/// [`enqueue`] onto `queue`.
+#[allow(clippy::too_many_arguments)]
+async fn enqueue_on(
+    queue: Option<&str>,
     pool: &PgPool,
     name: &str,
     data: JobData,
@@ -523,19 +614,22 @@ pub async fn enqueue(
 
     let id = Ulid::new().to_string();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, "Enqueueing job");
-    sqlx::query(
-        "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority) VALUES \
-         ($1, $2, $3, $4, $5, $6, $7)",
-    )
+    let (column, value) = queue_column(queue, 8);
+    let mut insert = sqlx::query(AssertSqlSafe(format!(
+        "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority{column}) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7{value})"
+    )))
     .bind(id.clone())
     .bind(data_json)
     .bind(name)
     .bind(run_at)
     .bind(interval_ms)
     .bind(tags_json)
-    .bind(priority.unwrap_or(0))
-    .execute(pool)
-    .await?;
+    .bind(priority.unwrap_or(0));
+    if let Some(queue) = queue {
+        insert = insert.bind(queue);
+    }
+    insert.execute(pool).await?;
     Ok(id)
 }
 
@@ -567,6 +661,18 @@ pub async fn enqueue_batch(
     run_at: DateTime<Utc>,
     tags: Option<Vec<String>>,
 ) -> Result<Vec<JobId>> {
+    enqueue_batch_on(None, pool, name, jobs, run_at, tags).await
+}
+
+/// [`enqueue_batch`] onto `queue`.
+async fn enqueue_batch_on(
+    queue: Option<&str>,
+    pool: &PgPool,
+    name: &str,
+    jobs: Vec<(JobData, Option<i32>)>,
+    run_at: DateTime<Utc>,
+    tags: Option<Vec<String>>,
+) -> Result<Vec<JobId>> {
     if jobs.is_empty() {
         return Ok(Vec::new());
     }
@@ -580,9 +686,10 @@ pub async fn enqueue_batch(
     debug!(count = jobs.len(), job_name = %name, run_at = %run_at, tags = ?tags, "Batch enqueueing jobs");
     let mut tx = pool.begin().await?;
     for chunk in jobs.chunks(ENQUEUE_BATCH_CHUNK_SIZE) {
-        let mut query_builder = sqlx::query_builder::QueryBuilder::<sqlx::Postgres>::new(
-            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority) ",
-        );
+        let mut query_builder = sqlx::query_builder::QueryBuilder::<sqlx::Postgres>::new(format!(
+            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority{}) ",
+            if queue.is_some() { ", queue" } else { "" }
+        ));
 
         query_builder.push_values(chunk.iter(), |mut b, (data, priority)| {
             let id = Ulid::new().to_string();
@@ -593,6 +700,9 @@ pub async fn enqueue_batch(
                 .push_bind(None::<i64>)
                 .push_bind(tags_json.clone())
                 .push_bind(priority.unwrap_or(0));
+            if let Some(queue) = queue {
+                b.push_bind(queue.to_string());
+            }
             ids.push(id);
         });
 
@@ -689,12 +799,13 @@ async fn complete_job(pool: &PgPool, id: &JobId, interval_ms: Option<i64>) -> Re
 }
 
 async fn fail_job(pool: &PgPool, id: &JobId, error: &crate::Error) -> Result<()> {
-    let msg = error.to_string();
+    let (msg, _) = super::error_parts(error);
     debug!(job_id = %id, error = %msg, "Marking job as failed");
     let error_json = serde_json::json!({ "error": msg });
     sqlx::query(
-        "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), task_data = task_data || \
-         $2::jsonb WHERE id = $3",
+        "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), task_data = CASE WHEN \
+         jsonb_typeof(task_data) IN ('object', 'null') THEN task_data || $2::jsonb ELSE task_data END \
+         WHERE id = $3",
     )
     .bind(JobStatus::Failed.to_string())
     .bind(error_json)
@@ -975,6 +1086,54 @@ pub async fn get_jobs(
     let jobs = rows.iter().filter_map(|row| to_job(row).ok()).collect();
     debug!(job_count = rows.len(), "Retrieved jobs from database");
     Ok(jobs)
+}
+
+/// The jobs `query` matches, newest first.
+///
+/// # Errors
+///
+/// This function will return an error if it fails
+pub async fn find_jobs(pool: &PgPool, query: &JobQuery) -> Result<Vec<Job>> {
+    let mut select = sqlx::query_builder::QueryBuilder::<sqlx::Postgres>::new(
+        "SELECT * FROM pg_loco_queue WHERE 1 = 1",
+    );
+    if let Some(queue) = &query.queue {
+        select.push(" AND COALESCE(queue, ");
+        select.push_bind(crate::bgworker::DEFAULT_QUEUE);
+        select.push(") = ");
+        select.push_bind(queue.clone());
+    }
+    if let Some(status) = &query.status {
+        if status.is_empty() {
+            return Ok(Vec::new());
+        }
+        select.push(" AND status IN (");
+        let mut values = select.separated(", ");
+        for status in status {
+            values.push_bind(status.to_string());
+        }
+        select.push(")");
+    }
+    select.push(" ORDER BY created_at DESC, id DESC");
+    if let Some(limit) = query.limit {
+        select.push(" LIMIT ");
+        select.push_bind(i64::from(limit));
+    }
+    let rows = select.build().fetch_all(pool).await?;
+    Ok(rows.iter().filter_map(|row| to_job(row).ok()).collect())
+}
+
+/// The job with `id`, if there is one.
+///
+/// # Errors
+///
+/// This function will return an error if it fails
+pub async fn find_job(pool: &PgPool, id: &str) -> Result<Option<Job>> {
+    let row = sqlx::query("SELECT * FROM pg_loco_queue WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    row.map(|row| to_job(&row)).transpose()
 }
 
 /// Builds the [`PgQueue`] provider (pool, registry, run options, token) from

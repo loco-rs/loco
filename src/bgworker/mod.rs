@@ -13,6 +13,7 @@ use futures_util::FutureExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use serde_variant::to_variant_name;
+pub mod inspect;
 #[cfg(feature = "postgres")]
 pub mod pg;
 #[cfg(feature = "redis")]
@@ -88,6 +89,129 @@ pub struct Job {
     pub tags: Option<Vec<String>>,
     #[serde(default)]
     pub priority: i32,
+    /// The queue the job was put on; `None` is the default queue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue: Option<String>,
+    /// How many runs of the job have failed.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub attempts: u32,
+    /// Why the last failed run failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    /// Where the last failure was raised. Only recorded when the error or
+    /// panic carried a backtrace (run the worker with `RUST_BACKTRACE=1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backtrace: Option<String>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+const fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// The queue a job without one of its own is on.
+pub const DEFAULT_QUEUE: &str = "default";
+
+impl Job {
+    /// The queue the job is on.
+    #[must_use]
+    pub fn queue_name(&self) -> &str {
+        self.queue.as_deref().unwrap_or(DEFAULT_QUEUE)
+    }
+
+    /// The arguments the job was enqueued with, without the error a failed
+    /// run stores beside them.
+    #[must_use]
+    pub fn args(&self) -> JsonValue {
+        let mut args = self.data.clone();
+        if self.status != JobStatus::Failed {
+            return args;
+        }
+        // Postgres turns `null` arguments into `[null, {"error": ..}]`.
+        if let Some([first, second]) = args.as_array().map(Vec::as_slice)
+            && first.is_null()
+            && second.get("error").is_some()
+        {
+            return JsonValue::Null;
+        }
+        let Some(object) = args.as_object_mut() else {
+            return args;
+        };
+        if object.remove("error").is_none() {
+            return args;
+        }
+        // The Redis queue used to wrap arguments that are not an object.
+        if self.last_error.is_some() {
+            return args;
+        }
+        match object.remove("args") {
+            Some(inner) if object.is_empty() => inner,
+            Some(inner) => {
+                object.insert("args".to_string(), inner);
+                args
+            }
+            None => args,
+        }
+    }
+
+    /// Why the last failed run failed, also for jobs that failed before
+    /// [`Job::last_error`] was recorded.
+    #[must_use]
+    pub fn error(&self) -> Option<&str> {
+        self.last_error.as_deref().or_else(|| {
+            (self.status == JobStatus::Failed)
+                .then(|| self.data.get("error")?.as_str())
+                .flatten()
+        })
+    }
+}
+
+/// Which jobs [`Queue::find_jobs`] returns. Every filter left out matches
+/// every job.
+#[derive(Clone, Debug, Default)]
+pub struct JobQuery {
+    /// Only jobs on this queue; [`DEFAULT_QUEUE`] also matches jobs enqueued
+    /// without a queue.
+    pub queue: Option<String>,
+    /// Only jobs in one of these statuses.
+    pub status: Option<Vec<JobStatus>>,
+    /// At most this many jobs.
+    pub limit: Option<u32>,
+}
+
+/// The message and, when it has one, the backtrace of a job's failure.
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+pub(crate) fn error_parts(error: &Error) -> (String, Option<String>) {
+    // Postgres stores no NUL byte, in text or JSON.
+    let clean = |text: String| text.replace('\0', "\u{fffd}");
+    match error {
+        Error::WithBacktrace { inner, backtrace } => {
+            (clean(inner.to_string()), Some(clean(backtrace.to_string())))
+        }
+        other => (clean(other.to_string()), None),
+    }
+}
+
+thread_local! {
+    /// The backtrace of the last panic on this thread, for [`erase_worker`].
+    static PANIC_BACKTRACE: std::cell::Cell<Option<std::backtrace::Backtrace>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Makes panics keep their backtrace (when `RUST_BACKTRACE` asks for one), so
+/// a job that panics records where. The panic hook already set still runs.
+fn keep_panic_backtraces() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let backtrace = std::backtrace::Backtrace::capture();
+            if backtrace.status() == std::backtrace::BacktraceStatus::Captured {
+                PANIC_BACKTRACE.set(Some(backtrace));
+            }
+            previous(info);
+        }));
+    });
 }
 
 /// A boxed, type-erased job handler: takes a job's id and data and runs the
@@ -136,6 +260,7 @@ where
     Args: Send + Serialize + Sync + 'static + for<'de> Deserialize<'de>,
     W: BackgroundWorker<Args> + 'static,
 {
+    keep_panic_backtraces();
     let worker = Arc::new(worker);
     Box::new(move |_job_id: JobId, job_data: JobData| {
         let w = worker.clone();
@@ -145,6 +270,7 @@ where
             match args {
                 Ok(args) => {
                     // Wrap the perform call in catch_unwind to handle panics
+                    PANIC_BACKTRACE.set(None);
                     match std::panic::AssertUnwindSafe(scope.run(|| w.perform(args)))
                         .catch_unwind()
                         .await
@@ -157,7 +283,14 @@ where
                                 .or_else(|| panic.downcast_ref::<&str>().copied())
                                 .unwrap_or("Unknown panic occurred");
                             tracing::error!(err = panic_msg, "worker panicked");
-                            Err(Error::string(panic_msg))
+                            let error = Error::string(panic_msg);
+                            Err(match PANIC_BACKTRACE.take() {
+                                Some(backtrace) => Error::WithBacktrace {
+                                    inner: Box::new(error),
+                                    backtrace: Box::new(backtrace),
+                                },
+                                None => error,
+                            })
                         }
                     }
                 }
@@ -353,6 +486,33 @@ pub trait QueueProvider: Send + Sync {
         status: Option<&Vec<JobStatus>>,
         age_days: Option<i64>,
     ) -> Result<Vec<Job>>;
+
+    /// The jobs `query` matches, newest first.
+    ///
+    /// The default implementation filters [`QueueProvider::get_jobs`].
+    ///
+    /// # Errors
+    /// This function will return an error if it fails.
+    async fn find_jobs(&self, query: &JobQuery) -> Result<Vec<Job>> {
+        let mut jobs = self.get_jobs(query.status.as_ref(), None).await?;
+        if let Some(queue) = &query.queue {
+            jobs.retain(|job| job.queue_name() == queue);
+        }
+        jobs.sort_by(|a, b| (b.created_at, &b.id).cmp(&(a.created_at, &a.id)));
+        if let Some(limit) = query.limit {
+            jobs.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+        }
+        Ok(jobs)
+    }
+
+    /// The job with `id`, if there is one.
+    ///
+    /// # Errors
+    /// This function will return an error if it fails.
+    async fn find_job(&self, id: &str) -> Result<Option<Job>> {
+        let jobs = self.get_jobs(None, None).await?;
+        Ok(jobs.into_iter().find(|job| job.id == id))
+    }
 
     /// Cancels queued jobs by name.
     ///
@@ -879,6 +1039,22 @@ impl Queue {
         self.0.get_jobs(status, age_days).await
     }
 
+    /// The jobs `query` matches, newest first.
+    ///
+    /// # Errors
+    /// If no queue provider is configured, or the queue cannot be read.
+    pub async fn find_jobs(&self, query: &JobQuery) -> Result<Vec<Job>> {
+        self.0.find_jobs(query).await
+    }
+
+    /// The job with `id`, if there is one.
+    ///
+    /// # Errors
+    /// If no queue provider is configured, or the queue cannot be read.
+    pub async fn find_job(&self, id: &str) -> Result<Option<Job>> {
+        self.0.find_job(id).await
+    }
+
     /// Cancels jobs based on the given job name for the configured queue provider.
     ///
     /// # Errors
@@ -1000,7 +1176,7 @@ impl Queue {
         for job in jobs {
             self.enqueue(
                 job.name.clone(),
-                None,
+                job.queue,
                 job.data,
                 job.tags.clone(),
                 Some(job.priority),

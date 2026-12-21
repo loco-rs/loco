@@ -43,6 +43,10 @@ impl Job {
             updated_at: Some(now),
             tags: None,
             priority: 0,
+            queue: None,
+            attempts: 0,
+            last_error: None,
+            backtrace: None,
         }
     }
 
@@ -339,6 +343,7 @@ async fn enqueue_with_run_at(
 
     // Create job
     let mut job = Job::new(job_id.clone(), class, args_json);
+    job.queue = Some(queue_name);
     job.tags = tags;
     job.priority = priority.unwrap_or(0);
     if let Some(run_at) = run_at {
@@ -391,6 +396,7 @@ pub async fn enqueue_batch(
     for (args_json, priority) in jobs {
         let job_id = Ulid::new().to_string();
         let mut job = Job::new(job_id, class.clone(), args_json);
+        job.queue = Some(queue_name.clone());
         job.tags = tags.clone();
         job.priority = priority.unwrap_or(0);
         let job_json = job.to_json()?;
@@ -604,11 +610,13 @@ async fn fail_job_with_conn(
         if let Some(obj) = job.data.as_object_mut() {
             obj.insert(
                 "error".to_string(),
-                serde_json::Value::String(error.to_string()),
+                serde_json::Value::String(super::error_parts(error).0),
             );
-        } else {
-            job.data = serde_json::json!({ "args": job.data, "error": error.to_string() });
         }
+        let (message, backtrace) = super::error_parts(error);
+        job.attempts = job.attempts.saturating_add(1);
+        job.last_error = Some(message);
+        job.backtrace = backtrace;
         job.status = JobStatus::Failed;
         job.updated_at = Some(Utc::now());
         let updated_json = job.to_json()?;
@@ -693,6 +701,26 @@ pub async fn get_jobs(
     }
 
     Ok(jobs)
+}
+
+/// The job with `id`, if there is one.
+///
+/// # Errors
+///
+/// This function will return an error if it fails
+pub async fn find_job(client: &RedisPool, id: &str) -> Result<Option<Job>> {
+    let mut conn = get_connection(client).await?;
+    let json: Option<String> = conn.get(format!("{JOB_KEY_PREFIX}{id}")).await?;
+    let Some(mut job) = json.and_then(|json| Job::from_json(&json).ok()) else {
+        return Ok(None);
+    };
+    if job.status == JobStatus::Queued {
+        let processing = format!("{PROCESSING_KEY_PREFIX}{}", job.queue_name());
+        if conn.sismember(&processing, id).await? {
+            job.status = JobStatus::Processing;
+        }
+    }
+    Ok(Some(job))
 }
 
 // Helper function to check if a job matches the filter criteria
@@ -903,11 +931,8 @@ pub async fn clear_jobs_older_than(
 /// in no queue and no processing set, so retrying it means writing the status
 /// back and re-adding the id to a queue ZSET.
 ///
-/// It goes to `default`. The queue a job was submitted to is not recoverable:
-/// `Job` carries no queue field, and the only record of the association — the
-/// id's membership in that queue's ZSET — is what `fail_job` removed. Retrying
-/// onto `default` is therefore a real behaviour change for a multi-queue setup,
-/// and the CLI says so.
+/// It goes back to the queue it was enqueued on. A job stored before the
+/// queue was recorded goes to `default`.
 ///
 /// # Errors
 ///
@@ -929,7 +954,7 @@ pub async fn retry_failed(client: &RedisPool, id: Option<&str>) -> Result<u64> {
         job.updated_at = Some(Utc::now());
 
         let job_key = format!("{JOB_KEY_PREFIX}{}", job.id);
-        let queue_key = format!("{QUEUE_KEY_PREFIX}default");
+        let queue_key = format!("{QUEUE_KEY_PREFIX}{}", job.queue_name());
         let _: () = conn.set(&job_key, job.to_json()?).await?;
         let _: () = conn
             .zadd(&queue_key, &job.id, calculate_score(job.priority))
@@ -1228,6 +1253,10 @@ impl QueueProvider for RedisQueue {
         get_jobs(&self.client, status, age_days).await
     }
 
+    async fn find_job(&self, id: &str) -> Result<Option<Job>> {
+        find_job(&self.client, id).await
+    }
+
     async fn cancel_jobs_by_name(&self, name: &str) -> Result<()> {
         cancel_jobs_by_name(&self.client, name).await
     }
@@ -1398,6 +1427,10 @@ mod tests {
                 updated_at: Some(now - chrono::Duration::days(15)),
                 tags: None,
                 priority: 0,
+                queue: None,
+                attempts: 0,
+                last_error: None,
+                backtrace: None,
             };
 
             let mut conn = get_connection(client).await?;
@@ -2176,6 +2209,10 @@ mod tests {
             updated_at: Some(Utc::now() - chrono::Duration::days(15)),
             tags: None,
             priority: 0,
+            queue: None,
+            attempts: 0,
+            last_error: None,
+            backtrace: None,
         };
 
         // Create an old completed job (older than 10 days)
@@ -2190,6 +2227,10 @@ mod tests {
             updated_at: Some(Utc::now() - chrono::Duration::days(15)),
             tags: None,
             priority: 0,
+            queue: None,
+            attempts: 0,
+            last_error: None,
+            backtrace: None,
         };
 
         // Store both jobs directly

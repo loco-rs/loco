@@ -29,7 +29,7 @@ use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
 
-use crate::bgworker::JobStatus;
+use crate::bgworker::{inspect::JobView, JobQuery, JobStatus};
 use crate::{
     app::{AppContext, Hooks},
     boot::{
@@ -42,6 +42,7 @@ use crate::{
 };
 #[cfg(debug_assertions)]
 use crate::{config::Config, controller};
+use output::{emit, emit_error, CliError, OutputArgs, OutputFormat};
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
@@ -662,6 +663,27 @@ fn default_purge_statuses() -> Vec<JobStatus> {
 
 #[derive(Subcommand)]
 enum JobsCommands {
+    /// Lists jobs, newest first.
+    List {
+        /// Only jobs on this queue
+        #[arg(long)]
+        queue: Option<String>,
+        /// Only jobs in these statuses, comma separated
+        #[arg(long, use_value_delimiter = true)]
+        status: Option<Vec<JobStatus>>,
+        /// At most this many jobs
+        #[arg(long, default_value_t = 100)]
+        limit: u32,
+        #[command(flatten)]
+        output: OutputArgs,
+    },
+    /// Shows one job: its arguments, attempts and last error.
+    Show {
+        /// The job's id
+        id: String,
+        #[command(flatten)]
+        output: OutputArgs,
+    },
     /// Cancels jobs with the specified names, setting their status to
     /// `cancelled`.
     Cancel {
@@ -825,7 +847,8 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
 
     let app_context = create_context::<H>(&environment, config).await?;
 
-    if !H::init_logger(&app_context)? {
+    // `--json` prints one object on stdout and nothing else.
+    if !wants_json(&cli.command) && !H::init_logger(&app_context)? {
         match &cli.command {
             // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
             Commands::Db { verbose, .. } => {
@@ -1019,7 +1042,8 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
     let config = H::load_config(&environment).await?;
     let app_context = create_context::<H>(&environment, config).await?;
 
-    if !H::init_logger(&app_context)? {
+    // `--json` prints one object on stdout and nothing else.
+    if !wants_json(&cli.command) && !H::init_logger(&app_context)? {
         logger::init::<H>(&app_context.config.logger)?;
     }
 
@@ -1051,6 +1075,10 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
     Ok(())
 }
 
+fn wants_json(command: &Commands) -> bool {
+    matches!(command, Commands::Jobs { command } if command.format() == OutputFormat::Json)
+}
+
 fn create_root_span(environment: &Environment) -> tracing::Span {
     tracing::span!(tracing::Level::DEBUG, "app", environment = %environment)
 }
@@ -1080,13 +1108,120 @@ fn start_mode_from_flags(
     }
 }
 
+/// Ends the process with `err`, printed as `format` asks.
+fn exit_with(format: OutputFormat, err: &CliError) -> ! {
+    emit_error(format, err);
+    exit(i32::from(err.exit.code()));
+}
+
+impl JobsCommands {
+    /// The format `--json` selects for this command.
+    const fn format(&self) -> OutputFormat {
+        match self {
+            Self::List { output, .. } | Self::Show { output, .. } => output.format(),
+            _ => OutputFormat::Text,
+        }
+    }
+}
+
+fn job_table(jobs: &[JobView]) -> String {
+    let mut out = format!(
+        "{:<26}  {:<24}  {:<12}  {:<10}  {:>8}  ERROR",
+        "ID", "NAME", "QUEUE", "STATUS", "ATTEMPTS"
+    );
+    for job in jobs {
+        let _ = write!(
+            out,
+            "\n{:<26}  {:<24}  {:<12}  {:<10}  {:>8}  {}",
+            job.id,
+            job.name,
+            job.queue,
+            job.status.to_string(),
+            job.attempts,
+            job.error_line(60)
+        );
+    }
+    out
+}
+
+fn job_details(job: &JobView) -> String {
+    let time = |t: Option<chrono::DateTime<chrono::Utc>>| {
+        t.map_or_else(|| "-".to_string(), |t| t.to_rfc3339())
+    };
+    let mut out = format!(
+        "id:       {}\nname:     {}\nqueue:    {}\nstatus:   {}\nattempts: {}\npriority: {}\ntags:     \
+         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nargs:     {}",
+        job.id,
+        job.name,
+        job.queue,
+        job.status,
+        job.attempts,
+        job.priority,
+        job.tags.join(", "),
+        job.run_at.to_rfc3339(),
+        time(job.created_at),
+        time(job.updated_at),
+        job.args
+    );
+    if let Some(error) = &job.last_error {
+        let _ = write!(out, "\nlast error:\n{error}");
+    }
+    if let Some(backtrace) = &job.backtrace {
+        let _ = write!(out, "\nbacktrace:\n{backtrace}");
+    }
+    out
+}
+
 async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> crate::Result<()> {
-    let queue = app_context.queue_provider.clone().unwrap_or_else(|| {
-        println!("queue not configured");
-        exit(1);
-    });
+    let format = command.format();
+    let Some(queue) = app_context.queue_provider.clone() else {
+        exit_with(
+            format,
+            &CliError::new("queue_not_configured", "queue not configured")
+                .hint("set `queue:` in the environment's config file"),
+        );
+    };
 
     match &command {
+        JobsCommands::List {
+            queue: name,
+            status,
+            limit,
+            ..
+        } => {
+            let query = JobQuery {
+                queue: name.clone(),
+                status: status.clone(),
+                limit: Some(*limit),
+            };
+            let jobs: Vec<JobView> = match queue.find_jobs(&query).await {
+                Ok(jobs) => jobs.iter().map(JobView::from).collect(),
+                Err(err) => exit_with(format, &CliError::new("queue_error", err.to_string())),
+            };
+            emit(
+                format,
+                &serde_json::json!({ "jobs": jobs }),
+                &job_table(&jobs),
+            );
+            Ok(())
+        }
+        JobsCommands::Show { id, .. } => {
+            let job = match queue.find_job(id).await {
+                Ok(Some(job)) => JobView::from(&job),
+                Ok(None) => exit_with(
+                    format,
+                    &CliError::not_found("job_not_found", format!("no job with id `{id}`"))
+                        .hint("run `cargo loco jobs list` to list jobs"),
+                ),
+                Err(err) => exit_with(format, &CliError::new("queue_error", err.to_string())),
+            };
+            emit(
+                format,
+                &serde_json::json!({ "job": &job }),
+                &job_details(&job),
+            );
+            Ok(())
+        }
         JobsCommands::Cancel { name } => queue.cancel_jobs(name).await,
         JobsCommands::Tidy {} => {
             queue
@@ -1121,12 +1256,6 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
             // The count is the whole point: `--id` on an already-retried or
             // non-existent job is not an error, it just matches nothing.
             println!("{retried} job(s) moved back to the queue");
-            if retried > 0 {
-                println!(
-                    "note: on the Redis provider these are queued to `default` — the queue a job \
-                     was submitted to is not recorded once it fails"
-                );
-            }
             Ok(())
         }
         JobsCommands::Requeue { from_age } => queue.requeue(from_age).await,

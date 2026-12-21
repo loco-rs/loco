@@ -25,5 +25,9 @@ expression: jobs
             ],
         ),
         priority: 0,
+        queue: None,
+        attempts: 0,
+        last_error: None,
+        backtrace: None,
     },
 ]

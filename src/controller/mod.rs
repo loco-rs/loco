@@ -63,6 +63,7 @@ mod backtrace;
 mod describe;
 pub mod extractor;
 pub mod format;
+pub mod jobs_dashboard;
 pub mod middleware;
 pub mod monitoring;
 pub(crate) mod route_info;
