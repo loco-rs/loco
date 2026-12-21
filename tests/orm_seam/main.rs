@@ -172,7 +172,6 @@ async fn me_key(auth::ApiToken { user }: auth::ApiToken<SeamUser>) -> Result<Res
 
 pub struct SeamApp;
 
-#[async_trait]
 impl Hooks for SeamApp {
     fn app_name() -> &'static str {
         "orm_seam"
@@ -213,7 +212,7 @@ impl Hooks for SeamApp {
         Ok(())
     }
 
-    fn register_tasks(_tasks: &mut Tasks) {}
+    fn tasks(_tasks: &mut Tasks) {}
 
     fn migrations() -> loco_orm::migrate::Migrations {
         Migrations::new()

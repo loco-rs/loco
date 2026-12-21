@@ -209,7 +209,7 @@ pub async fn run_task<H: Hooks>(
     vars: &task::Vars,
 ) -> Result<()> {
     let mut tasks = Tasks::default();
-    H::register_tasks(&mut tasks);
+    H::tasks(&mut tasks);
 
     if let Some(task) = task {
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
@@ -416,11 +416,11 @@ pub(crate) async fn create_context_on<H: Hooks>(
     let _ = pinned;
 
     #[cfg(feature = "mailer")]
-    let mailer = if let Some(cfg) = config.mailer.as_ref() {
-        create_mailer(cfg)?
-    } else {
-        None
-    };
+    let mailer = match config.mailer.as_ref() {
+        Some(cfg) => create_mailer(cfg)?,
+        None => None,
+    }
+    .unwrap_or_else(EmailSender::unconfigured);
     #[cfg(not(feature = "mailer"))]
     if config
         .mailer
@@ -493,6 +493,9 @@ pub async fn create_app<H: Hooks>(
     // Each step is boxed: inline, their futures add up to more than clippy's
     // `large_futures` limit, and every app awaits this one in `app.rs`.
     let app_context = Box::pin(create_context::<H>(environment, config)).await?;
+    // A bad `Hooks::middleware` anchor fails here, before the database is
+    // migrated, not at the first request.
+    crate::controller::middleware::layers_of::<H>(&app_context)?;
     #[cfg(loco_db)]
     Box::pin(db::converge::<H>(
         &app_context,
@@ -627,10 +630,18 @@ async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);
             #[cfg(feature = "mailer")]
-            queue.register(MailerWorker::build(app_context)).await?;
+            {
+                queue.register(MailerWorker::build(app_context)).await?;
+                queue
+                    .register_job::<crate::mailer::DeliverMailJob>(app_context)
+                    .await?;
+            }
             #[cfg(feature = "notifications")]
             crate::notifications::register_worker(app_context, queue).await?;
             H::connect_workers(app_context, queue).await?;
+            let mut jobs = crate::jobs::Jobs::new();
+            H::jobs(&mut jobs);
+            jobs.connect(queue, app_context).await?;
         } else {
             return Err(Error::QueueProviderMissing);
         }
@@ -700,16 +711,22 @@ pub struct MiddlewareInfo {
     pub detail: String,
 }
 
-#[must_use]
-pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Vec<MiddlewareInfo> {
-    H::middlewares(ctx)
+/// The layers the app serves, outermost first, as `cargo loco middleware`
+/// lists them.
+///
+/// # Errors
+/// When `Hooks::middleware` names a layer that is not in the stack.
+pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Result<Vec<MiddlewareInfo>> {
+    // `Hooks::middlewares` is innermost first; the listing is outermost first.
+    Ok(crate::controller::middleware::layers_of::<H>(ctx)?
         .iter()
+        .rev()
         .map(|m| MiddlewareInfo {
             id: m.name().to_string(),
             enabled: m.is_enabled(),
             detail: m.config().unwrap_or_default().to_string(),
         })
-        .collect::<Vec<_>>()
+        .collect::<Vec<_>>())
 }
 
 #[cfg(feature = "mailer")]
@@ -731,8 +748,6 @@ fn create_mailer(config: &config::Mailer) -> Result<Option<EmailSender>> {
 mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    use async_trait::async_trait;
-
     use super::*;
     use crate::{bgworker::Queue, controller::AppRoutes, tests_cfg::app::get_app_context};
 
@@ -743,7 +758,6 @@ mod tests {
     /// them.
     struct ShutdownFlagHooks;
 
-    #[async_trait]
     impl Hooks for ShutdownFlagHooks {
         fn app_name() -> &'static str {
             "shutdown_flag_hooks_test"
@@ -766,7 +780,7 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        fn register_tasks(_tasks: &mut task::Tasks) {
+        fn tasks(_tasks: &mut task::Tasks) {
             unreachable!("not exercised by this test")
         }
 
@@ -799,7 +813,6 @@ mod tests {
         crate::controller::format::empty()
     }
 
-    #[async_trait]
     impl Hooks for RoutedHooks {
         fn app_name() -> &'static str {
             "routed_hooks_test"
@@ -817,7 +830,7 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        fn register_tasks(_tasks: &mut task::Tasks) {
+        fn tasks(_tasks: &mut task::Tasks) {
             unreachable!("not exercised by this test")
         }
 

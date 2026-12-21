@@ -5,7 +5,6 @@ use crate::models::posts::Post;
 /// `cargo loco task prune_drafts days:30`
 pub struct PruneDrafts;
 
-#[async_trait]
 impl Task for PruneDrafts {
     fn task(&self) -> TaskInfo {
         TaskInfo {

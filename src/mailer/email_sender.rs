@@ -3,7 +3,7 @@
 //! sending emails with options like sender, recipient, subject, and content.
 
 use lettre::{
-    message::{header, MultiPart},
+    message::{header, MultiPart, SinglePart},
     transport::smtp::{authentication::Credentials, extension::ClientId},
     AsyncTransport, Message, Tokio1Executor, Transport,
 };
@@ -20,6 +20,8 @@ pub enum EmailTransport {
     Smtp(lettre::AsyncSmtpTransport<lettre::Tokio1Executor>),
     /// Test/stub transport for testing purposes.
     Test(lettre::transport::stub::StubTransport),
+    /// No transport is configured: sending fails.
+    Unconfigured,
 }
 
 /// A structure representing the email sender, encapsulating the chosen
@@ -88,6 +90,21 @@ impl EmailSender {
         Ok(Self {
             transport: EmailTransport::Smtp(email_builder.build()),
         })
+    }
+
+    /// A sender with no transport, what an app without a `mailer:` config
+    /// block has. Every send fails.
+    #[must_use]
+    pub const fn unconfigured() -> Self {
+        Self {
+            transport: EmailTransport::Unconfigured,
+        }
+    }
+
+    /// Whether a transport is set up.
+    #[must_use]
+    pub const fn is_configured(&self) -> bool {
+        !matches!(self.transport, EmailTransport::Unconfigured)
     }
 
     #[must_use]
@@ -175,7 +192,13 @@ impl EmailSender {
     /// When email doesn't send successfully or has an error to build the
     /// message
     pub async fn mail_multi(&self, email: &MultiEmail) -> Result<()> {
-        let content = MultiPart::alternative_plain_html(email.text.clone(), email.html.clone());
+        let content = match (email.text.is_empty(), email.html.is_empty()) {
+            (false, false) | (true, true) => {
+                MultiPart::alternative_plain_html(email.text.clone(), email.html.clone())
+            }
+            (false, true) => MultiPart::mixed().singlepart(SinglePart::plain(email.text.clone())),
+            (true, false) => MultiPart::mixed().singlepart(SinglePart::html(email.html.clone())),
+        };
         let mut builder = Message::builder().from(
             email
                 .from
@@ -212,13 +235,20 @@ impl EmailSender {
             }
         }
 
-        let msg = builder
+        let mut msg = builder
             .subject(email.subject.clone())
             .multipart(content)
             .map_err(|error| {
                 error!(err.msg = %error, err.detail = ?error, "email_building_error");
                 error
             })?;
+
+        for (name, value) in &email.extra_headers {
+            let name = header::HeaderName::new_from_ascii(name.clone())
+                .map_err(|e| Error::Message(format!("invalid header name `{name}`: {e}")))?;
+            msg.headers_mut()
+                .insert_raw(header::HeaderValue::new(name, value.clone()));
+        }
 
         self.send(msg).await
     }
@@ -232,6 +262,11 @@ impl EmailSender {
             EmailTransport::Test(xp) => {
                 xp.send(&msg)
                     .map_err(|e| Error::Message(format!("sending email error: {e}")))?;
+            }
+            EmailTransport::Unconfigured => {
+                return Err(Error::Message(
+                    "attempting to send email but no email sender configured".to_string(),
+                ));
             }
         }
         Ok(())

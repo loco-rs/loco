@@ -5,7 +5,6 @@ expression: "fs::read_to_string(task_path.join(\"cleanup.rs\")).expect(\"Failed 
 use loco_rs::prelude::*;
 
 pub struct Cleanup;
-#[async_trait]
 impl Task for Cleanup {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -13,11 +12,16 @@ impl Task for Cleanup {
             detail: "Task generator".to_string(),
         }
     }
-    async fn run(&self, _app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
+    // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
+    fn run(
+        &self,
+        _app_context: &AppContext,
+        _vars: &task::Vars,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
         // `cargo loco task cleanup key:value file.txt --flag`
         //   vars.cli_arg("key")  -> the `key:value` pairs
         //   vars.args()          -> every argument, verbatim (`&[String]`)
         println!("Task Cleanup generated");
-        Ok(())
+        std::future::ready(Ok(()))
     }
 }
