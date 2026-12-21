@@ -5,7 +5,7 @@ expression: "read(&tree, file)"
 use axum::http::StatusCode;
 use tester::models::{session::Session, user::User};
 use tester::app::App;
-use loco_rs::{prelude::*, testing::prelude::*};
+use loco_rs::testing::prelude::*;
 use serde_json::{json, Value};
 use serial_test::serial;
 
