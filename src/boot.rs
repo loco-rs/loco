@@ -226,12 +226,17 @@ pub async fn run_task<H: Hooks>(
     Ok(())
 }
 
-/// Initializes a new scheduler instance based on the provided configuration and context.
-/// Whether a scheduler is configured, in the config or by the environment.
+/// Whether there is anything to schedule, in the config or by the environment.
 fn has_schedule(app_context: &AppContext) -> bool {
-    app_context.config.scheduler.is_some() || env::var_os(env_vars::SCHEDULER_CONFIG).is_some()
+    app_context
+        .config
+        .scheduler
+        .as_ref()
+        .is_some_and(|scheduler| !scheduler.jobs.is_empty())
+        || env::var_os(env_vars::SCHEDULER_CONFIG).is_some()
 }
 
+/// Initializes a new scheduler instance based on the provided configuration and context.
 fn scheduler<H: Hooks>(
     app_context: &AppContext,
     config: Option<&PathBuf>,

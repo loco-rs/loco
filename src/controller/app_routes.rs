@@ -126,11 +126,13 @@ impl AppRoutes {
                     let uri = full_uri(prefix.as_ref(), &built_in.uri);
                     gives_way(&uri)
                         && route.handlers.iter().any(|handler| {
+                            // No listed verbs means the route answers any.
                             full_uri(route.prefix.as_ref(), &handler.uri) == uri
-                                && handler
-                                    .actions
-                                    .iter()
-                                    .any(|action| built_in.actions.contains(action))
+                                && (handler.actions.is_empty()
+                                    || handler
+                                        .actions
+                                        .iter()
+                                        .any(|action| built_in.actions.contains(action)))
                         })
                 })
                 .collect();
@@ -525,6 +527,18 @@ mod tests {
     use std::vec;
     #[cfg(loco_db)]
     use tower::ServiceExt;
+
+    #[test]
+    fn an_apps_any_route_replaces_the_built_in_one() {
+        let routes = AppRoutes::with_default_routes()
+            .add_route(Routes::new().add("/up", axum::routing::any(action)));
+        let ups = routes
+            .collect()
+            .into_iter()
+            .filter(|route| route.uri == "/up")
+            .count();
+        assert_eq!(ups, 1);
+    }
 
     #[test]
     fn an_apps_own_up_route_replaces_the_built_in_one() {
