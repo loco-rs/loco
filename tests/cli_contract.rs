@@ -8,8 +8,11 @@
 //! - a failure is `{"ok":false,"error":{"code","message"[,"hint"]}}` with a
 //!   snake_case code and an exit status of 1, 2, 3 or 4 as documented;
 //! - nothing prompts: a command that needs a question answered exits 3;
-//! - every command `help --json` lists is run (or, if it changes state or
-//!   never returns, is only checked statically by the lib's `cli::tests`).
+//! - the commands that read state run for real; the ones that change state
+//!   or never return are checked statically by the lib's `cli::tests`.
+//!
+//! Known exception, documented in `cli/schema.rs`: a task body's own
+//! `println!` reaches stdout.
 //!
 //! The static half (a spec for every command, `--json`/`--yes` everywhere)
 //! lives in `src/cli.rs` and runs with the lib tests.
@@ -37,7 +40,9 @@ fn binary() -> &'static Path {
             .status()
             .expect("run cargo build");
         assert!(status.success(), "building examples/orm_blog failed");
-        example().join("target/debug/orm_blog-cli")
+        std::env::var_os("CARGO_TARGET_DIR")
+            .map_or_else(|| example().join("target"), PathBuf::from)
+            .join("debug/orm_blog-cli")
     })
 }
 
@@ -175,6 +180,8 @@ fn commands_follow_the_output_contract() {
         vec!["middleware", "--config"],
         vec!["config", "show"],
         vec!["doctor", "--config"],
+        vec!["db", "status"],
+        vec!["task"],
     ] {
         let (value, code) = json_run(&command);
         assert_eq!(code, 0, "{command:?}: {value}");
@@ -233,8 +240,24 @@ fn failures_have_one_shape_and_documented_exit_codes() {
 
     // 1: ran and failed.
     let (value, code) = json_run(&["jobs", "tidy"]);
-    assert_eq!(code, 1, "{value}");
-    assert!(!value["ok"].as_bool().unwrap());
+    assert_eq!(
+        (code, value["error"]["code"].as_str()),
+        (1, Some("not_configured")),
+        "{value}"
+    );
+
+    // 4: an unknown command name for help, and an unknown task.
+    let (_, code) = json_run(&["help", "no-such-command"]);
+    assert_eq!(code, 4);
+    let (value, code) = json_run(&["task", "no_such_task"]);
+    assert_eq!(
+        (code, value["error"]["code"].as_str()),
+        (4, Some("task_not_found"))
+    );
+    // --json after a task's own arguments still counts.
+    let out = run(&["task", "no_such_task", "a:b", "--json"]);
+    assert_eq!(out.status.code(), Some(4));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("task_not_found"));
 
     // Text mode: the same failure on stderr, nothing on stdout.
     let out = run(&["credentials", "edit"]);

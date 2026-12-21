@@ -65,9 +65,13 @@ pub const SPECS: &[Spec] = &[
     streaming("watch"),
     streaming("scheduler"),
     mutating("db create", &[("created", "boolean")]),
+    spec("db status", OUTPUT),
     mutating("db *", OUTPUT),
     spec("routes", &[("routes", "array")]),
     spec("middleware", &[("middleware", "array")]),
+    // A task's own `println!` is stdout, not `say!`: under `--json` it comes
+    // before the object. A task that must be scriptable prints nothing, or
+    // to stderr; `--json` goes before the task's arguments or after.
     mutating("task", OUTPUT),
     mutating("jobs *", OUTPUT),
     mutating("generate *", OUTPUT),
@@ -155,7 +159,7 @@ pub fn leaves(root: &Command) -> Vec<(String, &Command)> {
 
 fn schema_of(spec: &Spec) -> Value {
     if spec.streaming {
-        return json!({ "streaming": true, "note": "prints nothing on success; --json shapes failures only" });
+        return json!({ "streaming": true, "note": "runs until stopped and prints no object while it runs (`scheduler --list` prints {output}); --json shapes failures, and {\"ok\":true} only if it returns" });
     }
     let mut props = serde_json::Map::new();
     props.insert("ok".into(), json!({ "const": true }));

@@ -243,6 +243,13 @@ static JSON_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// stderr so stdout holds the one JSON object and nothing else.
 pub fn set_json_mode(json: bool) {
     JSON_MODE.store(json, std::sync::atomic::Ordering::Relaxed);
+    loco_gen::set_stdout_to_stderr(json);
+}
+
+/// Whether the command runs under `--json`.
+#[must_use]
+pub fn json_mode() -> bool {
+    JSON_MODE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Human-readable progress or tables a command prints while it works:
@@ -254,10 +261,12 @@ pub fn say_args(args: fmt::Arguments<'_>) {
     {
         said.push(args.to_string());
     }
-    if JSON_MODE.load(std::sync::atomic::Ordering::Relaxed) {
-        eprintln!("{args}");
+    // A closed pipe (`| head`) is not a reason to fail, or to panic.
+    use std::io::Write as _;
+    if json_mode() {
+        let _ = writeln!(std::io::stderr().lock(), "{args}");
     } else {
-        println!("{args}");
+        let _ = writeln!(std::io::stdout().lock(), "{args}");
     }
 }
 

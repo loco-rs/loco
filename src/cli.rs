@@ -872,10 +872,25 @@ where
     F: FnOnce(Cli) -> Fut,
     Fut: std::future::Future<Output = Result<Reply, CliError>>,
 {
-    let cli = match Cli::try_parse() {
+    let mut cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(err) => usage_error(&err),
     };
+    // `task name key:value --json`: the task's trailing arguments swallow
+    // the output flags, so take them back.
+    if let Commands::Task { params, .. } = &mut cli.command {
+        params.retain(|p| match p.as_str() {
+            "--json" => {
+                cli.output.json = true;
+                false
+            }
+            "--yes" | "-y" => {
+                cli.output.yes = true;
+                false
+            }
+            _ => true,
+        });
+    }
     let format = cli.output.format();
     output::set_json_mode(matches!(format, OutputFormat::Json));
     match run(cli).await {
@@ -945,26 +960,29 @@ async fn before_boot<H: Hooks>(
             let config = H::load_config(environment).await?;
             Ok(Some(credentials::config_show(&config, environment)?))
         }
-        Commands::Help { command } => Ok(Some(help_reply::<H>(command))),
+        Commands::Help { command } => Ok(Some(help_reply::<H>(command)?)),
         _ => Ok(None),
     }
 }
 
 /// `cargo loco help [command..]`.
-fn help_reply<H: Hooks>(path: &[String]) -> Reply {
+fn help_reply<H: Hooks>(path: &[String]) -> Result<Reply, CliError> {
     let root = Cli::command();
     let document = schema::document(&root, &H::app_version());
     let mut cmd = root;
     for name in path {
-        match cmd.find_subcommand(name).cloned() {
-            Some(sub) => cmd = sub,
-            None => break,
-        }
+        let Some(sub) = cmd.find_subcommand(name).cloned() else {
+            return Err(
+                CliError::not_found("unknown_command", format!("no command `{name}`"))
+                    .hint("run `cargo loco help --json` to list the commands"),
+            );
+        };
+        cmd = sub;
     }
-    Reply {
+    Ok(Reply {
         json: document,
         text: cmd.render_long_help().to_string(),
-    }
+    })
 }
 
 #[cfg(loco_db)]
@@ -1342,12 +1360,30 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
     }
 }
 
+#[cfg(debug_assertions)]
+impl From<loco_gen::Error> for CliError {
+    fn from(err: loco_gen::Error) -> Self {
+        Error::from(err).into()
+    }
+}
+
 impl From<Error> for CliError {
     fn from(err: Error) -> Self {
         match err {
             Error::TaskNotFound(name) => {
                 Self::not_found("task_not_found", format!("no task named `{name}`"))
                     .hint("run `cargo loco task` to list the tasks")
+            }
+            Error::IO(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                Self::not_found("not_found", e.to_string())
+                    .hint("check the path, or the name you gave")
+            }
+            Error::Scheduler(crate::scheduler::Error::Empty) => {
+                Self::new("not_configured", "schedulers not configured")
+                    .hint("add a `scheduler:` block to config/<env>.yaml")
+            }
+            Error::Message(m) if m == "queue not configured" => {
+                Self::new("not_configured", m).hint("add a `queue:` block to config/<env>.yaml")
             }
             other => Self::new("error", other.to_string()),
         }
@@ -1385,7 +1421,7 @@ fn start_mode_from_flags(
 
 async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> crate::Result<()> {
     let Some(queue) = app_context.queue_provider.clone() else {
-        return Err(Error::string("queue not configured"));
+        return Err(Error::Message("queue not configured".to_string()));
     };
 
     match &command {
@@ -1439,7 +1475,7 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
 fn handle_generate_command<H: Hooks>(
     component: ComponentArg,
     config: &Config,
-) -> crate::Result<()> {
+) -> Result<(), CliError> {
     use std::path::Path;
     if let ComponentArg::Override {
         template_path,
@@ -1456,7 +1492,10 @@ fn handle_generate_command<H: Hooks>(
             // If a template path is provided and `--info` is enabled,
             // display the templates from the specified path.
             (Some(path), true) => {
-                let templates = loco_gen::template::collect_files_path(Path::new(&path)).unwrap();
+                let templates =
+                    loco_gen::template::collect_files_path(Path::new(&path)).map_err(|e| {
+                        CliError::not_found("template_not_found", format!("{path}: {e}"))
+                    })?;
                 say!("{}", format_templates_as_tree(templates));
             }
             // If a template path is provided and `--info` is disabled,
