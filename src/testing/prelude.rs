@@ -8,7 +8,7 @@ pub use crate::testing::selector::*;
 pub use crate::testing::selector::select;
 #[cfg(feature = "auth")]
 pub use crate::testing::session::sign_in;
-pub use crate::testing::{redaction::*, request::*};
+pub use crate::testing::{redaction::*, request::*, routing::*};
 // A test file needs the app prelude too (`Required`, `Db`, `model`, ...).
 #[cfg(loco_db)]
 pub use crate::prelude::*;
