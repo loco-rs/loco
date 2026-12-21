@@ -62,6 +62,22 @@ pub fn generate(
     // frontend templates do.
     api_vars["frontend"] = serde_json::Value::Bool(frontend);
 
+    // Behind the app's own sign-in the handlers take `CurrentUser`; an app
+    // written before that has JWT extractors on each.
+    let protected = crate::has_authentication(rrgen);
+    let user_module = if protected { "user" } else { "users" };
+    let plural = api_vars["snake_plural"].as_str().unwrap_or_default();
+    api_vars["model_after_users"] = json!(plural > user_module);
+    api_vars["user_module"] = json!(user_module);
+    api_vars["extractor"] = json!(auth && !protected);
+    api_vars["open"] = json!(!auth && protected);
+    api_vars["owner_param"] = json!(if protected {
+        "CurrentUser(user): CurrentUser<User>"
+    } else {
+        "auth: auth::JWTWithUser<User>"
+    });
+    api_vars["owner_id"] = json!(if protected { "user.id" } else { "auth.user.id" });
+
     // Backend (DTO + controller) -- always emitted.
     let res = render_template(rrgen, Path::new("scaffold/api"), &api_vars)?;
     gen_result.rrgen.extend(res.rrgen);
@@ -516,7 +532,6 @@ fn build_api_context(
         // rustfmt sorts `use` trees alphabetically, so the template has to
         // emit them in that order or `cargo fmt --check` fails.
         "dtos_before_common": snake_plural.as_str() < "common",
-        "model_after_users": snake_plural.as_str() > "users",
         "crud_test": crud_test,
         "pascal_singular": pascal_singular,
         "pascal_plural": pascal_plural,

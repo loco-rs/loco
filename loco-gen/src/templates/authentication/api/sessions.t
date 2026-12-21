@@ -10,7 +10,7 @@ injections:
 - into: "src/routes.rs"
   after: "fn draw\\("
   skip_if: "resource!\\(session"
-  content: |2
+  content: |2-
         routes.layer(RequireAuthentication);
         routes.allow_unauthenticated(|routes| {
             routes.resource(resource!(session, only: [show, create, destroy]));
@@ -20,7 +20,7 @@ injections:
 - into: "src/app.rs"
   after: "AppRoutes::"
   skip_if: "controllers::sessions::routes"
-  content: |2
+  content: |2-
                 .require_authentication()
                 .allow_unauthenticated(|routes| {
                     routes
@@ -62,7 +62,7 @@ impl UserView {
     #[must_use]
     pub fn new(user: &User) -> Self {
         Self {
-            id: user.id.get(),
+            id: *user.id.get(),
             email: user.email.clone(),
         }
     }
@@ -95,7 +95,8 @@ pub async fn create(
     let agent = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok());
     let session = Session::start(&user, ip, agent).await?;
     let jwt = ctx.config.get_jwt_config()?;
-    let token = JWT::new(&jwt.secret).generate_token(jwt.expiration, session.token, Map::new())?;
+    let token = JWT::new(&jwt.secret).generate_token(jwt.expiration, session.token, Map::new())
+        .map_err(Error::msg)?;
     format::json(SessionView {
         token,
         user: UserView::new(&user),

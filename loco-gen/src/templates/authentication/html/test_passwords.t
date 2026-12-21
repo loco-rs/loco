@@ -27,7 +27,7 @@ async fn a_reset_link_is_mailed_to_a_known_address_only() {
         for (email, mails) in [("bob@example.com", 0), (EMAIL, 1)] {
             let res = request.post("/passwords").form(&[("email", email)]).await;
             assert_eq!(res.header("location"), "/session/new");
-            let sent = ctx.mailer.as_ref().expect("a mailer").deliveries();
+            let sent = ctx.mailer.deliveries();
             assert_eq!(sent.count, mails, "{email}");
         }
     })

@@ -10,7 +10,7 @@ injections:
 - into: "src/routes.rs"
   after: "fn draw\\("
   skip_if: "resource!\\(session"
-  content: |2
+  content: |2-
         routes.layer(RequireAuthentication);
         routes.allow_unauthenticated(|routes| {
             routes.resource(resource!(session, only: [new, create, destroy]));
@@ -20,7 +20,7 @@ injections:
 - into: "src/app.rs"
   after: "AppRoutes::"
   skip_if: "controllers::sessions::routes"
-  content: |2
+  content: |2-
                 .require_authentication()
                 .allow_unauthenticated(|routes| {
                     routes

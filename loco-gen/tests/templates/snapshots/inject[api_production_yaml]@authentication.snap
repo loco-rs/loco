@@ -1,0 +1,19 @@
+---
+source: loco-gen/tests/templates/authentication.rs
+expression: "read(&tree, &format!(\"config/{env}.yaml\"))"
+---
+server:
+  port: 5150
+
+# Authentication Configuration
+auth:
+  # How a request says who it is, tried in order: `session` (the cookie),
+  # `jwt` or `api_key` (`Authorization: Bearer`).
+  strategies: [jwt]
+  session:
+    # Signs the session cookie. Production reads it from SESSION_SECRET;
+    # generate one with `openssl rand -base64 64`.
+    secret: <%= get_env(name="SESSION_SECRET") %>
+    # Where sessions live: `cookie` (the cookie holds the data), or `database` /
+    # `redis` for server-side sessions you can revoke, with remember-me.
+    store: cookie

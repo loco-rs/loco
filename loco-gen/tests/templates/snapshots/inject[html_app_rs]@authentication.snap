@@ -1,0 +1,22 @@
+---
+source: loco-gen/tests/templates/authentication.rs
+expression: "read(&tree, \"src/app.rs\")"
+---
+
+impl Hooks for App {
+    fn authentication() -> loco_rs::auth::Authentication {
+        loco_rs::auth::Authentication::by::<crate::models::user::User>()
+    }
+
+    fn routes(_ctx: &AppContext) -> AppRoutes {
+        AppRoutes::with_default_routes() // controller routes below
+            .require_authentication()
+            .allow_unauthenticated(|routes| {
+                routes
+                    .add_route(controllers::sessions::routes())
+                    .add_route(controllers::passwords::routes())
+            })
+
+            .add_route(controllers::auth::routes())
+        }
+    }

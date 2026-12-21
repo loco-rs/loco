@@ -61,7 +61,11 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
     let mut results = crate::render_template(
         rrgen,
         Path::new("oauth"),
-        &json!({"provider": provider, "pkg_name": appinfo.app_name}),
+        &json!({
+            "provider": provider,
+            "pkg_name": appinfo.app_name,
+            "protected": crate::has_authentication(rrgen),
+        }),
     )?;
     for (path, content) in writes {
         fs::write(path, content)?;

@@ -301,6 +301,12 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
     Ok(get_result)
 }
 
+/// Whether the app has what [`Component::Authentication`] writes: every route
+/// is behind a sign-in there, so a generated handler does not ask for one.
+pub(crate) fn has_authentication(rrgen: &RRgen) -> bool {
+    rrgen.exists("src/models/session.rs") && rrgen.exists("src/models/user.rs")
+}
+
 /// The migration list: the `migrations!(..)` macro call that names every
 /// migration module and so decides which ones actually run.
 #[cfg(feature = "with-db")]
