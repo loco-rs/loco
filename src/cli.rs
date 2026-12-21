@@ -18,6 +18,7 @@ use {crate::boot::run_db, crate::db};
 
 mod credentials;
 pub mod output;
+mod skills;
 mod tree;
 
 #[cfg(all(feature = "console", loco_db))]
@@ -25,7 +26,7 @@ pub use crate::console::run_script;
 pub use tree::format_templates_as_tree;
 use tree::show_list_endpoints;
 
-use clap::{ArgAction, ArgGroup, Parser, Subcommand, ValueHint};
+use clap::{ArgAction, ArgGroup, CommandFactory, Parser, Subcommand, ValueHint};
 use colored::Colorize;
 use duct::cmd;
 use output::{emit_error, CliError, OutputArgs, OutputFormat};
@@ -196,6 +197,14 @@ enum Commands {
     /// Describe the app: models, columns, associations, scopes, routes, jobs
     /// and tasks
     Describe {},
+
+    /// Write the generated files of the `loco` agent skill: `cli.md` from this
+    /// command line, `app.md` from what `describe` prints
+    Skills {
+        /// Write nothing; fail when a file is missing or out of date
+        #[arg(long)]
+        check: bool,
+    },
 
     /// Open a prompt over the app's models (Rhai: Rust-like, no compile step)
     #[cfg(all(feature = "console", loco_db))]
@@ -1192,6 +1201,11 @@ async fn dispatch_common<H: Hooks>(
                 text: app.to_text(),
             });
         }
+        Commands::Skills { check } => {
+            let app = crate::describe::describe::<H>(&app_context);
+            let root = std::env::current_dir().map_err(Error::from)?;
+            return skills::run(&root, Cli::command(), &app, check);
+        }
         Commands::Watch {
             worker,
             server_and_worker,
@@ -1370,7 +1384,7 @@ impl From<Error> for CliError {
 /// standard output would corrupt it.
 fn prints_only_its_result(command: &Commands, output: &OutputArgs) -> bool {
     match command {
-        Commands::Describe {} => output.json,
+        Commands::Describe {} | Commands::Skills { .. } => output.json,
         #[cfg(all(feature = "console", loco_db))]
         Commands::Eval { .. } => true,
         _ => false,
@@ -1550,8 +1564,25 @@ fn format_generated_code() {
 #[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
-    use clap::{CommandFactory, Parser};
+    use clap::Parser;
     use rstest::rstest;
+
+    /// The command reference in the agent skill is this parser's. Set
+    /// `LOCO_UPDATE_SKILLS=1` (as `cargo xtask agent-skill` does) to rewrite it.
+    #[cfg(all(feature = "console", loco_db))]
+    #[test]
+    fn the_skill_describes_this_command_line() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("skills/loco/cli.md");
+        let now = skills::cli_reference(Cli::command());
+        if std::env::var_os("LOCO_UPDATE_SKILLS").is_some() {
+            std::fs::write(&path, &now).expect("writes the reference");
+        }
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap_or_default(),
+            now,
+            "skills/loco/cli.md is stale: run `cargo xtask agent-skill`"
+        );
+    }
 
     /// Clap only validates the command tree when it is built, and nothing else
     /// in the suite builds the whole thing. Without this, a duplicated long
