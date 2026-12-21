@@ -21,6 +21,7 @@ mod inline_fns;
 mod model;
 mod relation_parse;
 mod row;
+mod secure;
 mod static_sql;
 mod terminals;
 

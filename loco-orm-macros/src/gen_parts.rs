@@ -208,6 +208,7 @@ impl Generator<'_> {
                     quote! { if __d.__in_context(0u64 #(#masks)*) #call }
                 });
             }
+            sync_blocks.extend(self.secure_rules());
             let mut query_blocks = blocks_of(true);
             let query_field_blocks = query_blocks.len();
             // `belongs_to .. required` (D260): the parent exists, checked with the other query rules.

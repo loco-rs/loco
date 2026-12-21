@@ -306,6 +306,115 @@ fn all_checked<T>(items: &[T], mut check: impl FnMut(&T) -> bool) -> bool {
     items.iter().fold(true, |acc, item| check(item) & acc)
 }
 
+/// The values of a write `#[has_secure_password]` reads and adds to: a create's or an update's.
+#[doc(hidden)]
+pub trait AssignedValues {
+    /// The value set for `name`; `None` when it is unset or an expression.
+    fn value(&self, name: &str) -> Option<&Bind>;
+    /// Set `name`, replacing a value set before.
+    fn put(&mut self, name: &'static str, value: Bind);
+}
+
+impl AssignedValues for Vec<(&'static str, Bind)> {
+    fn value(&self, name: &str) -> Option<&Bind> {
+        self.iter().rev().find(|(n, _)| *n == name).map(|(_, b)| b)
+    }
+    fn put(&mut self, name: &'static str, value: Bind) {
+        self.retain(|(n, _)| *n != name);
+        self.push((name, value));
+    }
+}
+
+impl AssignedValues for Vec<(&'static str, crate::ast::Node)> {
+    fn value(&self, name: &str) -> Option<&Bind> {
+        match self.iter().rev().find(|(n, _)| *n == name) {
+            Some((_, crate::ast::Node::Bind(bind))) => Some(bind),
+            _ => None,
+        }
+    }
+    fn put(&mut self, name: &'static str, value: Bind) {
+        self.retain(|(n, _)| *n != name);
+        self.push((name, crate::ast::Node::Bind(value)));
+    }
+}
+
+/// Rails' `password=`: the digest of the virtual `attribute` goes to `C`. NULL clears the digest
+/// (unless the write names one, as a whole row does), an empty string leaves it alone, and one bcrypt cannot read (over 72 bytes) is left to
+/// [`check_password`], which refuses the write.
+#[doc(hidden)]
+pub fn assign_password<C: SecurePassword, V: AssignedValues>(values: &mut V, attribute: &str) {
+    let digest = match values.value(attribute) {
+        Some(Bind::Text(plain)) if !plain.is_empty() => match hash_plain(plain, C::COST) {
+            Some(digest) => Bind::Text(digest),
+            None => return,
+        },
+        Some(Bind::Null(logical)) if values.value(C::NAME).is_none() => Bind::Null(*logical),
+        _ => return,
+    };
+    values.put(C::NAME, digest);
+}
+
+/// `recovery_password` as Rails' `human_attribute_name` shows it: `Recovery password`.
+fn humanized(attribute: &str) -> String {
+    let text = attribute.replace('_', " ");
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
+/// The rules `has_secure_password` adds, on the virtual `attribute`:
+/// it is there, it is not over 72 bytes, a confirmation that is given matches it, and a challenge
+/// that is given is the current password.
+#[doc(hidden)]
+pub fn check_password<M: Model>(
+    draft: &crate::model::Draft<'_, M>,
+    errors: &mut ValidationErrors,
+    attribute: &str,
+) {
+    let text = |name: &str| match draft.__effective(name) {
+        Some(Bind::Text(text)) => Some(text),
+        _ => None,
+    };
+    let column = format!("{attribute}_digest");
+    let digest = text(&column).filter(|d| !d.is_empty());
+    let plain = text(&format!("~{attribute}"));
+    let too_long = plain.as_ref().is_some_and(|p| p.len() > MAX_PASSWORD_BYTES);
+    if digest.is_none() && !too_long {
+        errors.add_kind_named(attribute, ErrorKind::Blank);
+    }
+    if let Some(challenge) = text(&format!("~{attribute}_challenge")) {
+        let stored = draft.record().and_then(|record| {
+            let at = M::COLUMNS.iter().position(|c| c.name == column)?;
+            match record.__bind_at(at)? {
+                Bind::Text(stored) => Some(stored),
+                _ => None,
+            }
+        });
+        if !stored.is_some_and(|stored| verify(&stored, &challenge)) {
+            errors.add_kind_named(&format!("{attribute}_challenge"), ErrorKind::Invalid);
+        }
+    }
+    if too_long {
+        errors.add_kind_named(
+            attribute,
+            ErrorKind::TooLong {
+                count: MAX_PASSWORD_BYTES,
+            },
+        );
+    }
+    if let (Some(plain), Some(confirmation)) = (plain, text(&format!("~{attribute}_confirmation")))
+        && plain != confirmation
+    {
+        errors.add_kind_named(
+            &format!("{attribute}_confirmation"),
+            ErrorKind::Confirmation {
+                attribute: humanized(attribute),
+            },
+        );
+    }
+}
+
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,

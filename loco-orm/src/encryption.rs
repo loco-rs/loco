@@ -372,6 +372,81 @@ pub trait Scheme: Send + Sync + 'static {
     const SUPPORT_UNENCRYPTED: Option<bool> = None;
 }
 
+static APP: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+static MISSING: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+
+/// The key provider of an application that set no keys: every use is a configuration error.
+struct NoKeys;
+
+impl NoKeys {
+    fn error() -> EncryptionError {
+        EncryptionError::of(
+            ErrorKind::Configuration,
+            "no encryption keys are set for `#[encrypts]` columns",
+        )
+    }
+}
+
+impl KeyProvider for NoKeys {
+    fn encryption_key(&self) -> Res<crate::crypto::Key> {
+        Err(Self::error())
+    }
+    fn decryption_keys(&self, _message: &crate::crypto::Message) -> Res<Vec<crate::crypto::Key>> {
+        Err(Self::error())
+    }
+}
+
+impl Encryptor {
+    /// Make these the application's keys, the ones `#[encrypts]` columns use (Rails
+    /// `config.active_record.encryption`). They are set once per process: `false` when keys were
+    /// already set, and those stay.
+    pub fn install(self) -> bool {
+        APP.set(self).is_ok()
+    }
+
+    /// The application's keys ([`install`](Self::install)); `None` when none are set.
+    #[must_use]
+    pub fn installed() -> Option<&'static Self> {
+        APP.get()
+    }
+}
+
+/// The scheme of a `#[encrypts]` column: the application's keys ([`Encryptor::install`]).
+/// `DETERMINISTIC` and `DOWNCASE` are the options of the attribute.
+pub struct Configured<const DETERMINISTIC: bool = false, const DOWNCASE: bool = false>;
+
+impl<const DETERMINISTIC: bool, const DOWNCASE: bool> Scheme
+    for Configured<DETERMINISTIC, DOWNCASE>
+{
+    const DETERMINISTIC: bool = DETERMINISTIC;
+    const DOWNCASE: bool = DOWNCASE;
+    fn encryptor() -> &'static Encryptor {
+        APP.get().unwrap_or_else(|| {
+            MISSING.get_or_init(|| Encryptor::with_providers(NoKeys, NoKeys, false, true))
+        })
+    }
+}
+
+impl<S: Scheme> From<&str> for Encrypted<S> {
+    fn from(plaintext: &str) -> Self {
+        Self::new(plaintext)
+    }
+}
+
+impl<S: Scheme> From<String> for Encrypted<S> {
+    fn from(plaintext: String) -> Self {
+        Self::new(plaintext)
+    }
+}
+
+/// An encrypted attribute reads as its text.
+impl<S: Scheme> std::ops::Deref for Encrypted<S> {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
 /// A `text` column holding an encrypted string. The model field is `Option<Encrypted<S>>`; the
 /// plaintext is `.0`.
 pub struct Encrypted<S: Scheme>(pub String, PhantomData<S>, Option<String>);
@@ -722,6 +797,29 @@ impl<S: Scheme> SqlType for Encrypted<S> {
 bind_operand!([S: Scheme] Encrypted<S>);
 
 impl<X, T, S: Scheme> Present<X, T> for Encrypted<S> {}
+
+/// Clear text is a value for an encrypted column: `.set(User::ssn, "..")`,
+/// `.filter(User::email.eq("a@b.c"))`.
+macro_rules! text_operand {
+    ($($ty:ty),*) => {$(
+        impl<X, S: Scheme> Operand<X, Encrypted<S>> for $ty
+        where
+            X: IntoExpr<Type = Encrypted<S>>,
+        {
+            type Out = X::Scope;
+            type Null = NotNull;
+            fn operand_node(self) -> Fragment {
+                Fragment(crate::ast::Node::Bind(Encrypted::<S>::new(self).to_bind()))
+            }
+        }
+        impl<X, S: Scheme> Value<X, Encrypted<S>> for $ty {
+            fn into_bind(self) -> Bind {
+                Encrypted::<S>::new(self).to_bind()
+            }
+        }
+    )*};
+}
+text_operand!(&str, String, &String);
 
 // ---- record-level API (Rails `encrypt` / `decrypt` / `ciphertext_for` on a record) --------------
 

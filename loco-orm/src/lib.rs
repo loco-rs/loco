@@ -365,7 +365,9 @@ pub mod __private {
         Instantiable, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete,
         Writable,
     };
-    pub use crate::password::{ResetsPassword, SecurePassword};
+    pub use crate::password::{
+        assign_password, check_password, password, AssignedValues, ResetsPassword, SecurePassword,
+    };
     pub use crate::query::LazyReads;
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
