@@ -2,13 +2,13 @@
 //! [`Route`] knows its verbs, [`Pattern`], name, controller and action, and
 //! what it runs ([`Endpoint`]).
 
+mod compile;
 mod pattern;
-// Parts of `route` are read only when routes are compiled into a router.
-#[allow(dead_code)]
 mod route;
 mod set;
 mod verbs;
 
+pub use compile::RouteCheck;
 pub use pattern::{Pattern, Segment};
 pub use route::{Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, RedirectTarget, Route};
 pub use set::RouteSet;

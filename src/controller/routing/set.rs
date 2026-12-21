@@ -9,6 +9,7 @@ use axum::{
 use tower::{Layer, Service};
 
 use super::{
+    compile::{self, RouteCheck},
     pattern::Pattern,
     route::{Constraint, LayerFn, Route},
     verbs::Verbs,
@@ -426,6 +427,28 @@ impl RouteSet {
             })
     }
 
+    // ---- compiling ----
+
+    /// Runs every check the boot runs: errors (a verb and path drawn twice,
+    /// paths axum refuses, duplicate names, a redirect target with params
+    /// the source lacks) and warnings (a route Rails would never reach, a
+    /// constraint on a missing param), each with the routes' `file:line`.
+    #[must_use]
+    pub fn check(&self) -> RouteCheck {
+        compile::check(&self.clone().into_routes())
+    }
+
+    /// Checks the routes and builds the axum router that serves them, each
+    /// request carrying its route's [`RouteInfo`](crate::controller::RouteInfo).
+    /// The app's middleware and state are added by the caller.
+    ///
+    /// # Errors
+    ///
+    /// When any check fails; the error lists every failure.
+    pub fn into_router(self, ctx: &AppContext) -> Result<Router<AppContext>> {
+        compile::compile(&self.into_routes(), ctx)
+    }
+
     // ---- for the resource builder and the compiler ----
 
     /// Adds `route` under the current scope's path and returns it.
@@ -445,7 +468,6 @@ impl RouteSet {
 
     /// The routes, with the set-wide name prefix, layers, constraints and
     /// defaults applied.
-    #[allow(dead_code)]
     pub(crate) fn into_routes(mut self) -> Vec<Route> {
         while !self.scope.is_empty() {
             self.close();
