@@ -1,0 +1,16 @@
+---
+source: loco-gen/tests/templates/controller.rs
+expression: "fs::read_to_string(tree_fs.root.join(\"src\").join(\"routes.rs\")).expect(\"routes.rs injection failed\")"
+---
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.scope("/api/movies", |api| {
+        api.get("/", controllers::movie::index);
+        api.get("/GET", controllers::movie::GET);
+        api.get("/POST", controllers::movie::POST);
+    });
+    routes.get("/api", controllers::home::current);
+}

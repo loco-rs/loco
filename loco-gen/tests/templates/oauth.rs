@@ -1,4 +1,4 @@
-use super::utils::APP_ROUTS;
+use super::utils::ROUTES_RS;
 use insta::assert_snapshot;
 use loco_gen::{collect_messages, generate, AppInfo, Component, RRgen};
 use std::fs;
@@ -44,7 +44,7 @@ fn app() -> tree_fs::Tree {
     tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("src/controllers/mod.rs")
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .add("config/development.yaml", DEV_YAML)
         .add("config/test.yaml", TEST_YAML)
         .add("config/production.yaml", TEST_YAML)
@@ -95,7 +95,7 @@ fn can_generate() {
         "inject[controllers_mod]",
         read(&tree, "src/controllers/mod.rs")
     );
-    assert_snapshot!("inject[app_rs]", read(&tree, "src/app.rs"));
+    assert_snapshot!("inject[routes_rs]", read(&tree, "src/routes.rs"));
     assert_snapshot!(
         "inject[development_yaml]",
         read(&tree, "config/development.yaml")
@@ -149,8 +149,8 @@ fn a_second_provider_reuses_the_controller_and_joins_the_providers() {
 
     assert_eq!(read(&tree, "src/controllers/oauth.rs"), controller);
     assert_eq!(
-        read(&tree, "src/app.rs")
-            .matches("controllers::oauth::routes()")
+        read(&tree, "src/routes.rs")
+            .matches("controllers::oauth::OAuth")
             .count(),
         1
     );

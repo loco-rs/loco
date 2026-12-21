@@ -3,7 +3,7 @@ use loco_rs::{
     bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     db,
     environment::Environment,
     task::Tasks,
@@ -13,9 +13,8 @@ use std::path::Path;
 
 use crate::settings::AppSettings;
 use crate::{
-    controllers,
     models::{posts::Post, users::User},
-    tasks,
+    routes, tasks,
     workers::downloader::DownloadWorker,
 };
 
@@ -54,10 +53,8 @@ impl Hooks for App {
         Ok(ctx)
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::auth::routes())
-            .add_route(controllers::posts::routes())
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(DownloadWorker::build(ctx)).await?;

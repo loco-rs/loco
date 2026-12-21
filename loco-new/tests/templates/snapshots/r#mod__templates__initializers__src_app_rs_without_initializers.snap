@@ -9,14 +9,14 @@ use loco_rs::{
     },
     boot::{create_app, BootResult, StartMode},
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     environment::Environment,
     task::Tasks,
     Result,
 };
 #[allow(unused_imports)]
 use crate::{
-    controllers ,tasks, initializers
+    routes, tasks, initializers
 };
 use crate::settings::AppSettings;
 
@@ -56,9 +56,8 @@ impl Hooks for App {
         std::future::ready(ctx.settings::<AppSettings>().map(|_| ctx))
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::home::routes())
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
     }
 
     #[allow(unused_variables)]

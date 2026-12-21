@@ -7,9 +7,15 @@ injections:
 - into: src/controllers/mod.rs
   append: true
   content: "pub mod {{ file_name }};"
-- into: src/app.rs
-  after: "AppRoutes::"
-  content: "            .add_route(controllers::{{ file_name }}::routes())"
+- into: src/routes.rs
+  after: "fn draw\\("
+  content: |2-
+        routes.scope("/api/{{ file_name | plural }}", |api| {
+            api.get("/", controllers::{{ file_name }}::index);
+            {%- for action in actions %}
+            api.{{ action.verb }}("{{ action.path }}", controllers::{{ file_name }}::{{ action.name }});
+            {%- endfor %}
+        });
 ---
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::unnecessary_struct_initialization)]
@@ -28,12 +34,3 @@ pub async fn {{action.name}}({% if auth %}_auth: auth::JWT, {% endif %}{% if act
 }
 
 {% endfor -%}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/{{file_name | plural}}")
-        .get("/", index)
-        {%- for action in actions %}
-        .{{action.verb}}("{{action.path}}", {{action.name}})
-        {%- endfor %}
-}

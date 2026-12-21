@@ -5,9 +5,12 @@ injections:
 - into: src/controllers/mod.rs
   append: true
   content: "pub mod {{ snake_plural }};"
-- into: src/app.rs
-  after: "AppRoutes::"
-  content: "            .add_route(controllers::{{ snake_plural }}::routes())"
+- into: src/routes.rs
+  after: "fn draw\\("
+  content: |2-
+        routes.namespace("api", |api| {
+            api.resources(resources!(controllers::{{ snake_plural }}, except: [new, edit]));
+        });
 ---
 #![allow(clippy::unused_async)]
 use axum::http::StatusCode;
@@ -34,12 +37,12 @@ use crate::{
 
 /// What a client may send: the owner key is never in it.
 #[derive(serde::Deserialize)]
-struct Params {
+pub struct Params {
 {% for f in fields %}{% if not f.owner %}    {{ f.field_name }}: {{ f.rust_type }},
 {% endif %}{% endfor %}}
 
 #[debug_handler]
-async fn index(
+pub async fn index(
 {% if has_owner %}    auth: auth::JWTWithUser<User>,
 {% elif auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
@@ -58,7 +61,7 @@ async fn index(
 }
 
 #[debug_handler]
-async fn show(
+pub async fn show(
 {% if has_owner %}    auth: auth::JWTWithUser<User>,
 {% elif auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
@@ -73,7 +76,7 @@ async fn show(
 }
 
 #[debug_handler]
-async fn create(
+pub async fn create(
 {% if has_owner %}    auth: auth::JWTWithUser<User>,
 {% elif auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
@@ -96,7 +99,7 @@ async fn create(
 }
 
 #[debug_handler]
-async fn update(
+pub async fn update(
 {% if has_owner %}    auth: auth::JWTWithUser<User>,
 {% elif auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
@@ -125,7 +128,7 @@ async fn update(
 }
 
 #[debug_handler]
-async fn destroy(
+pub async fn destroy(
 {% if has_owner %}    auth: auth::JWTWithUser<User>,
 {% elif auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
@@ -141,15 +144,4 @@ async fn destroy(
 {% endif %}{% endfor %}    item.destroy().on(&ctx.db).await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/{{ snake_plural }}")
-        .get("/", index)
-        .post("/", create)
-        .get("/{id}", show)
-        .put("/{id}", update)
-        .patch("/{id}", update)
-        .delete("/{id}", destroy)
 }

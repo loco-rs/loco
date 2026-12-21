@@ -1,3 +1,6 @@
+// A handler's errors are its responses.
+#![allow(clippy::missing_errors_doc)]
+
 {%- if settings.auth -%}
 pub mod auth;
 {%- else -%}

@@ -17,7 +17,7 @@ use crate::{
 
 /// What a client may send: the owner key is never in it.
 #[derive(serde::Deserialize)]
-struct Params {
+pub struct Params {
     title: String,
     content: String,
     status: PostStatus,
@@ -26,7 +26,7 @@ struct Params {
 }
 
 #[debug_handler]
-async fn index(
+pub async fn index(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Query(pagination): Query<PaginationQuery>,
@@ -42,7 +42,7 @@ async fn index(
 }
 
 #[debug_handler]
-async fn show(
+pub async fn show(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
@@ -56,7 +56,7 @@ async fn show(
 }
 
 #[debug_handler]
-async fn create(
+pub async fn create(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Json(params): Json<Params>,
@@ -77,7 +77,7 @@ async fn create(
 }
 
 #[debug_handler]
-async fn update(
+pub async fn update(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
@@ -105,7 +105,7 @@ async fn update(
 }
 
 #[debug_handler]
-async fn destroy(
+pub async fn destroy(
     auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Path(id): Path<Id<Post>>,
@@ -120,15 +120,4 @@ async fn destroy(
     item.destroy().on(&ctx.db).await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/posts")
-        .get("/", index)
-        .post("/", create)
-        .get("/{id}", show)
-        .put("/{id}", update)
-        .patch("/{id}", update)
-        .delete("/{id}", destroy)
 }
