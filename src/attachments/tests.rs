@@ -420,6 +420,27 @@ async fn direct_upload(ctx: AppContext) {
     assert_eq!(owner.avatar().download().await.unwrap().unwrap(), "hello");
 }
 
+/// `TestApp::scope` puts this app's storage in scope, not the last booted one.
+#[tokio::test]
+#[serial_test::serial(attachments)]
+async fn a_test_apps_scope_uses_its_own_storage() {
+    let boot = || {
+        let mut config = tests_cfg::config::test_config();
+        config.database.auto_migrate = true;
+        crate::testing::app::boot_test::<App>().config(config)
+    };
+    let app = boot().await.unwrap();
+    // Another app booted since, as a parallel test would.
+    let _other = boot().await.unwrap();
+    app.scope(async {
+        let blob = Blob::create_and_upload(Upload::new("a.txt", "a"))
+            .await
+            .unwrap();
+        assert!(file_exists(&app.ctx, &blob).await);
+    })
+    .await;
+}
+
 macro_rules! on_both {
     ($($name:ident),*) => {
         #[cfg(feature = "sqlite")]

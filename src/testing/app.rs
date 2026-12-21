@@ -70,11 +70,12 @@ pub struct TestApp {
 }
 
 impl TestApp {
-    /// Run `fut` with this test's database as the one statements use when
-    /// none is named: `app.scope(async { Post::published().count().await })`.
+    /// Run `fut` as app code runs: this test's database is the one statements
+    /// use when none is named, and attachments go to this app's storage:
+    /// `app.scope(async { Post::published().count().await })`.
     #[cfg(loco_db)]
     pub async fn scope<F: Future>(&self, fut: F) -> F::Output {
-        self.ctx.db.scope(fut).await
+        self.ctx.db_scope(|| fut).await
     }
 
     /// The `M` fixture labelled `label`, as this test sees it (Rails'
