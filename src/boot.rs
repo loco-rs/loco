@@ -210,7 +210,7 @@ pub async fn run_task<H: Hooks>(
     vars: &task::Vars,
 ) -> Result<()> {
     let mut tasks = Tasks::default();
-    H::register_tasks(&mut tasks);
+    H::tasks(&mut tasks);
 
     if let Some(task) = task {
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
@@ -401,11 +401,11 @@ pub async fn create_context<H: Hooks>(
     db::install_message_verifiers(&config, environment)?;
 
     #[cfg(feature = "mailer")]
-    let mailer = if let Some(cfg) = config.mailer.as_ref() {
-        create_mailer(cfg)?
-    } else {
-        None
-    };
+    let mailer = match config.mailer.as_ref() {
+        Some(cfg) => create_mailer(cfg)?,
+        None => None,
+    }
+    .unwrap_or_else(EmailSender::unconfigured);
     #[cfg(not(feature = "mailer"))]
     if config
         .mailer
@@ -615,10 +615,18 @@ async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);
             #[cfg(feature = "mailer")]
-            queue.register(MailerWorker::build(app_context)).await?;
+            {
+                queue.register(MailerWorker::build(app_context)).await?;
+                queue
+                    .register_job::<crate::mailer::DeliverMailJob>(app_context)
+                    .await?;
+            }
             #[cfg(feature = "notifications")]
             crate::notifications::register_worker(app_context, queue).await?;
             H::connect_workers(app_context, queue).await?;
+            let mut jobs = crate::jobs::Jobs::new();
+            H::jobs(&mut jobs);
+            jobs.connect(queue, app_context).await?;
         } else {
             return Err(Error::QueueProviderMissing);
         }
@@ -725,8 +733,6 @@ fn create_mailer(config: &config::Mailer) -> Result<Option<EmailSender>> {
 mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    use async_trait::async_trait;
-
     use super::*;
     use crate::{bgworker::Queue, controller::AppRoutes, tests_cfg::app::get_app_context};
 
@@ -737,7 +743,6 @@ mod tests {
     /// them.
     struct ShutdownFlagHooks;
 
-    #[async_trait]
     impl Hooks for ShutdownFlagHooks {
         fn app_name() -> &'static str {
             "shutdown_flag_hooks_test"
@@ -760,7 +765,7 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        fn register_tasks(_tasks: &mut task::Tasks) {
+        fn tasks(_tasks: &mut task::Tasks) {
             unreachable!("not exercised by this test")
         }
 
@@ -793,7 +798,6 @@ mod tests {
         crate::controller::format::empty()
     }
 
-    #[async_trait]
     impl Hooks for RoutedHooks {
         fn app_name() -> &'static str {
             "routed_hooks_test"
@@ -811,7 +815,7 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        fn register_tasks(_tasks: &mut task::Tasks) {
+        fn tasks(_tasks: &mut task::Tasks) {
             unreachable!("not exercised by this test")
         }
 

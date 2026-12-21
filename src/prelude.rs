@@ -20,6 +20,7 @@ pub use include_dir::{include_dir, Dir};
 // `orm::Result`, `orm::Json` and `orm::Query`.
 #[cfg(loco_db)]
 pub use crate::orm;
+pub use crate::{resource, resources};
 #[cfg(loco_db)]
 pub use loco_orm::prelude::*;
 /// The ORM's query builder (`loco_orm::Query`) under a name that does not clash
@@ -78,7 +79,7 @@ pub use crate::{
         },
         not_found, unauthorized,
         views::{engines::TeraView, ViewEngine, ViewRenderer},
-        Json, RouteInfo, Routes,
+        Json, Resources, RouteInfo, RouteSet, Routes,
     },
     errors::{Error, OrErr},
     jobs::{Job, JobArgs, Jobs},
@@ -116,6 +117,10 @@ pub use crate::controller::extractor::valid::{Rules, ValidWith, ValidateWith};
 // `Settings(s): Settings<AppSettings>`. The database handle is the ORM's `Db`
 // (from the glob above): `State(db): State<Db>` in a handler.
 pub use crate::controller::extractor::app::{Service, Settings};
+// `Record(post): Record<Post>`: the record named by `{id}`, or a 404.
+#[cfg(loco_db)]
+pub use crate::controller::extractor::record::Record;
+pub use crate::controller::inertia::{Inertia, InertiaConfig};
 
 // Errors that know their status (`impl HttpError for MyError`, then `?`) and
 // `.or_404()` on an `Option` or on `find_by_id(id).one(&db).await`. Neither

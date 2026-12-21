@@ -7,7 +7,28 @@ use std::{borrow::Cow, collections::BTreeMap};
 
 use serde::Serialize;
 
-use crate::{app::AppContext, Error, Result};
+use super::{render, MultiEmail, DEFAULT_FROM_SENDER};
+use crate::{
+    app::AppContext,
+    config::{MailerDefaults, MailerLayout},
+    Error, Result,
+};
+
+/// The layout a mail is wrapped in when nothing says otherwise.
+pub const DEFAULT_LAYOUT: &str = "mailer";
+
+/// Which layout wraps a mail's templates.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+enum Layout {
+    /// Not said: the layer below decides, and the last resort is
+    /// [`DEFAULT_LAYOUT`].
+    #[default]
+    Inherit,
+    /// `layouts/<name>.html.tera` and `layouts/<name>.text.tera`.
+    Named(String),
+    /// No layout.
+    Off,
+}
 
 /// Values a mailer applies to every mail it builds, returned by
 /// [`Mailer::defaults`](super::Mailer::defaults).
@@ -22,6 +43,7 @@ pub struct MailDefaults {
     cc: Vec<String>,
     bcc: Vec<String>,
     headers: BTreeMap<String, String>,
+    layout: Layout,
 }
 
 impl MailDefaults {
@@ -66,6 +88,52 @@ impl MailDefaults {
         self
     }
 
+    /// Wraps every mail in `layouts/<name>.html.tera` and
+    /// `layouts/<name>.text.tera` (Rails' `layout "mailer"`). A template that
+    /// already `{% extends %}` something is left as it is.
+    #[must_use]
+    pub fn layout(mut self, name: impl Into<String>) -> Self {
+        self.layout = Layout::Named(name.into());
+        self
+    }
+
+    /// Sends the mail without a layout.
+    #[must_use]
+    pub fn no_layout(mut self) -> Self {
+        self.layout = Layout::Off;
+        self
+    }
+
+    /// The layout's name: `None` when the mail has none.
+    #[must_use]
+    pub fn layout_name(&self) -> Option<&str> {
+        match &self.layout {
+            Layout::Inherit => Some(DEFAULT_LAYOUT),
+            Layout::Named(name) => Some(name),
+            Layout::Off => None,
+        }
+    }
+
+    /// `self` with `over` applied on top: a value set in `over` wins, and
+    /// recipients and headers are added to.
+    #[must_use]
+    pub fn merged_with(mut self, over: &Self) -> Self {
+        if over.from.is_some() {
+            self.from.clone_from(&over.from);
+        }
+        if over.reply_to.is_some() {
+            self.reply_to.clone_from(&over.reply_to);
+        }
+        self.cc.extend(over.cc.iter().cloned());
+        self.bcc.extend(over.bcc.iter().cloned());
+        self.headers
+            .extend(over.headers.iter().map(|(k, v)| (k.clone(), v.clone())));
+        if over.layout != Layout::Inherit {
+            self.layout.clone_from(&over.layout);
+        }
+        self
+    }
+
     /// The sender, if set.
     #[must_use]
     pub fn from_address(&self) -> Option<&str> {
@@ -95,6 +163,105 @@ impl MailDefaults {
     pub fn headers(&self) -> &BTreeMap<String, String> {
         &self.headers
     }
+}
+
+impl From<&MailerDefaults> for MailDefaults {
+    fn from(config: &MailerDefaults) -> Self {
+        Self {
+            from: config.from.clone(),
+            reply_to: config.reply_to.clone(),
+            cc: config.cc.clone(),
+            bcc: config.bcc.clone(),
+            headers: config.headers.clone(),
+            layout: match &config.layout {
+                None | Some(MailerLayout::Enabled(true)) => Layout::Inherit,
+                Some(MailerLayout::Enabled(false)) => Layout::Off,
+                Some(MailerLayout::Named(name)) => Layout::Named(name.clone()),
+            },
+        }
+    }
+}
+
+/// A mail with its templates rendered and every default applied, as it goes
+/// to the transport.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenderedMail {
+    /// The sender, `None` for the framework's default sender.
+    pub from: Option<String>,
+    /// The `Reply-To` address.
+    pub reply_to: Option<String>,
+    /// `To` recipients.
+    pub to: Vec<String>,
+    /// `Cc` recipients.
+    pub cc: Vec<String>,
+    /// `Bcc` recipients.
+    pub bcc: Vec<String>,
+    /// Extra headers, by name.
+    pub headers: BTreeMap<String, String>,
+    /// The subject.
+    pub subject: String,
+    /// The `text` part, if the mail has a text template.
+    pub text: Option<String>,
+    /// The `html` part, if the mail has an html template.
+    pub html: Option<String>,
+}
+
+impl RenderedMail {
+    pub(super) fn into_email(self) -> MultiEmail {
+        MultiEmail {
+            from: Some(self.from.unwrap_or_else(|| DEFAULT_FROM_SENDER.to_string())),
+            to: self.to,
+            reply_to: self.reply_to,
+            subject: self.subject,
+            text: self.text.unwrap_or_default(),
+            html: self.html.unwrap_or_default(),
+            bcc: self.bcc,
+            cc: self.cc,
+            headers: None,
+            extra_headers: self.headers,
+        }
+    }
+}
+
+/// Looks a translation up by key (`post_mailer.updated.subject`), given the
+/// mail's locals for interpolation. Returns `None` when there is no such key.
+///
+/// Put one in the app's shared store, for example from `after_context`, to
+/// have mail subjects translated:
+///
+/// ```ignore
+/// ctx.shared_store.insert(SubjectTranslator::new(|key, locals| {
+///     bundle.lookup(key, locals)
+/// }));
+/// ```
+#[derive(Clone)]
+pub struct SubjectTranslator(std::sync::Arc<Lookup>);
+
+type Lookup = dyn Fn(&str, &serde_json::Value) -> Option<String> + Send + Sync;
+
+impl SubjectTranslator {
+    /// Wraps a lookup function.
+    pub fn new(
+        lookup: impl Fn(&str, &serde_json::Value) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
+        Self(std::sync::Arc::new(lookup))
+    }
+}
+
+impl std::fmt::Debug for SubjectTranslator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SubjectTranslator")
+    }
+}
+
+fn translated_subject(
+    ctx: &AppContext,
+    mailer: &str,
+    action: &str,
+    locals: &serde_json::Value,
+) -> Option<String> {
+    let translator = ctx.shared_store.get::<SubjectTranslator>()?;
+    (translator.0)(&format!("{mailer}.{action}.subject"), locals)
 }
 
 /// One mail, built by a mailer method and not yet sent.
@@ -168,6 +335,18 @@ impl<T: Serialize + Send + Sync> Mail<T> {
         self
     }
 
+    /// Wraps this mail in another layout.
+    pub fn layout(mut self, name: impl Into<String>) -> Self {
+        self.defaults = self.defaults.layout(name);
+        self
+    }
+
+    /// Sends this mail without a layout.
+    pub fn no_layout(mut self) -> Self {
+        self.defaults = self.defaults.no_layout();
+        self
+    }
+
     /// Sets the subject instead of looking it up.
     pub fn subject(mut self, subject: impl Into<String>) -> Self {
         self.subject = Some(subject.into());
@@ -210,34 +389,88 @@ impl<T: Serialize + Send + Sync> Mail<T> {
         &self.defaults
     }
 
-    /// Renders the mail and queues it on the background queue; the job
-    /// delivers it. In the test environment the queue runs inline, so the mail
-    /// is in `deliveries()` when this returns.
+    /// Renders the templates and applies the defaults: `mailer.defaults` in
+    /// the config, then the mailer's `defaults()`, then what the call set.
+    /// Nothing is sent.
     ///
     /// # Errors
-    /// Fails if rendering or queueing fails. Not available yet: always
-    /// returns an error.
+    /// Fails when the locals are not a struct or map, a template is missing,
+    /// or one fails to render.
+    pub fn render(&self, ctx: &AppContext) -> Result<RenderedMail> {
+        let configured = ctx
+            .config
+            .mailer
+            .as_ref()
+            .map(|mailer| <MailDefaults as From<&MailerDefaults>>::from(&mailer.defaults))
+            .unwrap_or_default();
+        let options = configured.merged_with(&self.defaults);
+
+        let locals = serde_json::to_value(&self.locals)?;
+        if !locals.is_object() {
+            return Err(Error::Message(format!(
+                "{}#{}: locals must be a struct or a map",
+                self.mailer, self.action
+            )));
+        }
+        let parts = render::render(&self.mailer, &self.action, options.layout_name(), &locals)?;
+
+        Ok(RenderedMail {
+            from: options.from,
+            reply_to: options.reply_to,
+            to: self.to.clone(),
+            cc: options.cc,
+            bcc: options.bcc,
+            headers: options.headers,
+            subject: self
+                .subject
+                .clone()
+                .or_else(|| translated_subject(ctx, &self.mailer, &self.action, &locals))
+                .unwrap_or_else(|| humanize(&self.action)),
+            text: parts.text,
+            html: parts.html,
+        })
+    }
+
+    /// Renders the mail and queues it as a job; a worker
+    /// delivers it. Where the queue runs inline (the test environment), the
+    /// mail is in `deliveries()` when this returns.
+    ///
+    /// # Errors
+    /// Fails if rendering or queueing fails, or the mail has no recipient.
     pub async fn deliver_later(self, ctx: &AppContext) -> Result<()> {
-        let _ = ctx;
-        Err(self.unavailable("deliver_later"))
+        let email = self.checked(ctx)?;
+        super::enqueue_multi(ctx, email).await
     }
 
     /// Renders the mail and sends it before returning.
     ///
     /// # Errors
-    /// Fails if rendering or sending fails. Not available yet: always
-    /// returns an error.
+    /// Fails if rendering or sending fails, the mail has no recipient, or no
+    /// mailer is configured.
     pub async fn deliver_now(self, ctx: &AppContext) -> Result<()> {
-        let _ = ctx;
-        Err(self.unavailable("deliver_now"))
+        let email = self.checked(ctx)?;
+        super::send_multi_now(ctx, &email).await
     }
 
-    fn unavailable(&self, method: &str) -> Error {
-        Error::Message(format!(
-            "{}#{}: Mail::{method} is not available yet",
-            self.mailer, self.action
-        ))
+    fn checked(&self, ctx: &AppContext) -> Result<MultiEmail> {
+        if self.to.is_empty() {
+            return Err(Error::Message(format!(
+                "{}#{}: the mail has no recipient; add one with `.to(..)`",
+                self.mailer, self.action
+            )));
+        }
+        Ok(self.render(ctx)?.into_email())
     }
+}
+
+/// Rails' `humanize` on an action name: `password_reset` becomes
+/// `Password reset`.
+fn humanize(action: &str) -> String {
+    let spaced = action.replace('_', " ");
+    let mut chars = spaced.trim().chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }
 
 /// `crate::mailers::post_mailer::PostMailer` becomes `post_mailer`.
@@ -304,5 +537,102 @@ mod tests {
             .header("X-A", "2");
         assert_eq!(d.from_address(), Some("b@example.com"));
         assert_eq!(d.headers().get("X-A").map(String::as_str), Some("2"));
+    }
+
+    #[test]
+    fn config_then_mailer_then_call() {
+        let config = MailDefaults::new()
+            .from("config@example.com")
+            .reply_to("config-reply@example.com")
+            .cc("audit@example.com");
+        let mailer = MailDefaults::new()
+            .from("mailer@example.com")
+            .cc("ann@example.com");
+        let merged = config.merged_with(&mailer);
+        assert_eq!(merged.from_address(), Some("mailer@example.com"));
+        assert_eq!(merged.reply_to_address(), Some("config-reply@example.com"));
+        assert_eq!(
+            merged.cc_addresses(),
+            ["audit@example.com", "ann@example.com"]
+        );
+    }
+
+    #[test]
+    fn layouts_default_to_mailer_and_can_be_switched_off() {
+        assert_eq!(MailDefaults::new().layout_name(), Some(DEFAULT_LAYOUT));
+        assert_eq!(MailDefaults::new().no_layout().layout_name(), None);
+        assert_eq!(
+            MailDefaults::new().layout("promo").layout_name(),
+            Some("promo")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_rendered_text_only_mail_is_delivered_single_part() {
+        let sender = crate::mailer::EmailSender::stub();
+        let rendered = RenderedMail {
+            from: None,
+            reply_to: None,
+            to: vec!["ann@example.com".into()],
+            cc: vec![],
+            bcc: vec![],
+            headers: BTreeMap::from([("X-Tag".to_string(), "welcome".to_string())]),
+            subject: "Hi".into(),
+            text: Some("hello".into()),
+            html: None,
+        };
+        sender.mail_multi(&rendered.into_email()).await.unwrap();
+        let deliveries = sender.deliveries();
+        assert_eq!(deliveries.count, 1);
+        assert!(deliveries.messages[0].contains("X-Tag: welcome"));
+        assert!(!deliveries.messages[0].contains("text/html"));
+    }
+
+    #[tokio::test]
+    async fn the_subject_comes_from_the_translator_then_the_action() {
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        assert_eq!(
+            translated_subject(&ctx, "post_mailer", "updated", &serde_json::json!({})),
+            None
+        );
+        ctx.shared_store
+            .insert(SubjectTranslator::new(|key, locals| {
+                (key == "post_mailer.updated.subject")
+                    .then(|| format!("{} changed", locals["title"].as_str().unwrap_or("?")))
+            }));
+        assert_eq!(
+            translated_subject(
+                &ctx,
+                "post_mailer",
+                "updated",
+                &serde_json::json!({"title": "Hi"})
+            ),
+            Some("Hi changed".to_string())
+        );
+        assert_eq!(
+            translated_subject(&ctx, "post_mailer", "other", &serde_json::json!({})),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn deliver_later_runs_inline_under_the_test_mode() {
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.mailer = crate::mailer::EmailSender::stub();
+        let rendered = RenderedMail {
+            from: None,
+            reply_to: None,
+            to: vec!["ann@example.com".into()],
+            cc: vec![],
+            bcc: vec![],
+            headers: BTreeMap::new(),
+            subject: "Hi".into(),
+            text: Some("hello".into()),
+            html: None,
+        };
+        crate::mailer::enqueue_multi(&ctx, rendered.into_email())
+            .await
+            .unwrap();
+        assert_eq!(ctx.mailer.deliveries().count, 1);
     }
 }

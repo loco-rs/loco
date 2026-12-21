@@ -25,5 +25,6 @@ expression: jobs
             ],
         ),
         priority: 0,
+        attempts: 0,
     },
 ]

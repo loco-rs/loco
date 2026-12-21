@@ -10,6 +10,20 @@ include!(concat!(
     "/generated_code/view_templates.rs"
 ));
 
+/// An embedded view template by its path under `assets/views`
+/// (`"post_mailer/updated.html.tera"`), when the build embedded it.
+pub(crate) fn embedded_template(key: &str) -> Option<&'static str> {
+    get_embedded_templates().get(key).copied()
+}
+
+/// The embedded templates whose path starts with `prefix`.
+pub(crate) fn embedded_templates_under(prefix: &str) -> Vec<(String, &'static str)> {
+    get_embedded_templates()
+        .into_iter()
+        .filter(|(key, _)| key.starts_with(prefix))
+        .collect()
+}
+
 #[derive(Clone, Debug)]
 pub struct TeraView {
     pub tera: tera::Tera,

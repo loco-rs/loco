@@ -269,7 +269,7 @@ impl Scheduler {
     /// When there is not job in the given config
     pub fn new<H: Hooks>(data: &Config, environment: &Environment) -> Result<Self> {
         let mut tasks = Tasks::default();
-        H::register_tasks(&mut tasks);
+        H::tasks(&mut tasks);
 
         let mut jobs = HashMap::new();
         for (job_name, job) in &data.jobs {
