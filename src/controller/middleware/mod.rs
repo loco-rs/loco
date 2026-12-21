@@ -535,8 +535,8 @@ mod default_stack_tests {
     use super::*;
     use crate::tests_cfg::app::get_app_context;
 
-    /// The order the `Vec` this stack replaced had, innermost first.
-    const OLD_VEC_ORDER: &[&str] = &[
+    /// The order of the default stack, innermost first.
+    const ORDER: &[&str] = &[
         "limit_payload",
         "auth_session",
         "flash",
@@ -548,6 +548,7 @@ mod default_stack_tests {
         "timeout_request",
         "static",
         "spa",
+        "content_security_policy",
         "secure_headers",
         "forgery_protection",
         "logger",
@@ -555,17 +556,19 @@ mod default_stack_tests {
         "error_pages",
         "fallback",
         "respond_to",
+        "method_override",
+        "host_authorization",
         "powered_by",
     ];
 
     #[tokio::test]
-    async fn the_typed_stack_keeps_the_old_order() {
+    async fn the_default_stack_keeps_its_order() {
         let ctx = get_app_context().await;
         let innermost_first: Vec<&str> = default_middleware_stack(&ctx)
             .iter()
             .map(|m| m.name())
             .collect();
-        let want: Vec<&str> = OLD_VEC_ORDER
+        let want: Vec<&str> = ORDER
             .iter()
             .copied()
             .filter(|n| cfg!(feature = "auth") || !matches!(*n, "auth_session" | "flash"))
