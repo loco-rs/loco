@@ -1,0 +1,15 @@
+---
+source: loco-gen/tests/templates/job.rs
+expression: "read(\"src/app.rs\")"
+---
+#[async_trait]
+impl Hooks for App {
+    fn app_name() -> &'static str {
+        env!("CARGO_CRATE_NAME")
+    }
+
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<crate::jobs::notify_commenters_job::NotifyCommentersJob>();
+        jobs.register::<DownloadJob>();
+    }
+}

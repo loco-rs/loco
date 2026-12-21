@@ -394,8 +394,13 @@ After running the migration, follow these steps to complete the process:
     },
     /// Generate a scheduler jobs configuration template
     Scheduler {},
-    /// Generate worker
+    /// Generate a `BackgroundWorker` (new code: `generate job`)
     Worker {
+        /// Name of the thing to generate
+        name: String,
+    },
+    /// Generate a background job, queued with `perform_later`
+    Job {
         /// Name of the thing to generate
         name: String,
     },
@@ -548,6 +553,7 @@ impl ComponentArg {
             Self::Task { name } => Ok(loco_gen::Component::Task { name }),
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
             Self::Worker { name } => Ok(loco_gen::Component::Worker { name }),
+            Self::Job { name } => Ok(loco_gen::Component::Job { name }),
             Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),
             Self::Data { name } => Ok(loco_gen::Component::Data { name }),

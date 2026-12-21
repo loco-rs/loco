@@ -134,12 +134,13 @@ if settings.mailer {
 // Background Processing
 // =====================
 // Only with a background option: `lib.rs`, `app.rs` and `tests/mod.rs` declare
-// and register the worker under the same condition, so copying it without one
-// leaves a worker file nothing declares or registers.
+// and register the job under the same condition, so copying it without one
+// leaves a job file nothing declares or registers.
 if settings.background != () {
-    gen.copy_template("src/workers/mod.rs.t");   // Workers directory
-    gen.copy_dir("tests/workers");               // Workers test directory
-    gen.copy_file("src/workers/downloader.rs");
+    gen.copy_template("src/jobs/mod.rs.t");      // Jobs directory
+    gen.copy_file("tests/jobs/mod.rs");          // Jobs test directory
+    gen.copy_template("tests/jobs/download_job.rs.t");
+    gen.copy_file("src/jobs/download_job.rs");
 }
 
 // =====================
