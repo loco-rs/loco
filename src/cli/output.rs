@@ -1,0 +1,295 @@
+//! How every `cargo loco` command reports its result, so a script or an
+//! agent can drive the CLI without parsing prose.
+//!
+//! - `--json` on any command prints one JSON object on stdout and nothing
+//!   else: `{"ok":true, ...}` on success, `{"ok":false,"error":{..}}` on
+//!   failure.
+//! - Every failure has one shape, [`CliError`]: a stable `code`, a `message`
+//!   and an optional `hint` naming the next step.
+//! - The process exit status is an [`ExitCode`]; scripts can branch on it
+//!   without reading output.
+//! - A command never prompts when stdout is not a terminal or `--yes` is
+//!   given ([`is_interactive`]); one that needs a confirmation it cannot get
+//!   fails with [`ExitCode::NeedsConfirmation`].
+
+use std::{fmt, io::IsTerminal};
+
+use clap::Args;
+use serde::Serialize;
+
+/// The process exit status of a `cargo loco` command.
+///
+/// | code | meaning |
+/// |---|---|
+/// | 0 | success |
+/// | 1 | the command ran and failed |
+/// | 2 | bad usage: unknown command, flag or argument |
+/// | 3 | needs confirmation: rerun with `--yes` |
+/// | 4 | not found: the named task, generator, record or file does not exist |
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExitCode {
+    /// 0: success.
+    Ok,
+    /// 1: the command ran and failed.
+    Error,
+    /// 2: bad usage.
+    Usage,
+    /// 3: the command would prompt, but cannot; rerun with `--yes`.
+    NeedsConfirmation,
+    /// 4: what the command names does not exist.
+    NotFound,
+}
+
+impl ExitCode {
+    /// The numeric status.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Ok => 0,
+            Self::Error => 1,
+            Self::Usage => 2,
+            Self::NeedsConfirmation => 3,
+            Self::NotFound => 4,
+        }
+    }
+}
+
+impl From<ExitCode> for std::process::ExitCode {
+    fn from(code: ExitCode) -> Self {
+        Self::from(code.code())
+    }
+}
+
+/// The output flags every command takes.
+#[derive(Debug, Clone, Copy, Default, Args)]
+pub struct OutputArgs {
+    /// Print one JSON object on stdout instead of text.
+    #[arg(long, global = true)]
+    pub json: bool,
+    /// Answer yes to every confirmation instead of prompting.
+    #[arg(long, short = 'y', global = true)]
+    pub yes: bool,
+}
+
+impl OutputArgs {
+    /// The format these flags select.
+    #[must_use]
+    pub const fn format(&self) -> OutputFormat {
+        if self.json {
+            OutputFormat::Json
+        } else {
+            OutputFormat::Text
+        }
+    }
+}
+
+/// What a command prints on stdout.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OutputFormat {
+    /// Text for a person.
+    #[default]
+    Text,
+    /// One JSON object.
+    Json,
+}
+
+/// The one shape every CLI failure takes.
+///
+/// In JSON it prints as
+/// `{"ok":false,"error":{"code":"task_not_found","message":"..","hint":".."}}`;
+/// `code` is stable snake case that scripts can match on, `message` is for a
+/// person, `hint` names the next step and is left out when there is none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CliError {
+    /// Stable identifier, snake case, e.g. `task_not_found`.
+    pub code: String,
+    /// What went wrong.
+    pub message: String,
+    /// The next step, e.g. "run `cargo loco task` to list tasks".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+    /// The exit status this failure ends the process with.
+    #[serde(skip)]
+    pub exit: ExitCode,
+}
+
+impl CliError {
+    /// A failure with exit status [`ExitCode::Error`].
+    #[must_use]
+    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            message: message.into(),
+            hint: None,
+            exit: ExitCode::Error,
+        }
+    }
+
+    /// Bad usage, exit status 2.
+    #[must_use]
+    pub fn usage(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new(code, message).exit(ExitCode::Usage)
+    }
+
+    /// A missing task, generator, record or file, exit status 4.
+    #[must_use]
+    pub fn not_found(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new(code, message).exit(ExitCode::NotFound)
+    }
+
+    /// A confirmation that cannot be asked, exit status 3, hinting `--yes`.
+    #[must_use]
+    pub fn needs_confirmation(message: impl Into<String>) -> Self {
+        Self::new("needs_confirmation", message)
+            .exit(ExitCode::NeedsConfirmation)
+            .hint("rerun with --yes")
+    }
+
+    /// Sets the hint.
+    #[must_use]
+    pub fn hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint = Some(hint.into());
+        self
+    }
+
+    /// Sets the exit status.
+    #[must_use]
+    pub const fn exit(mut self, exit: ExitCode) -> Self {
+        self.exit = exit;
+        self
+    }
+
+    /// The JSON object printed for this failure.
+    #[must_use]
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({ "ok": false, "error": self })
+    }
+}
+
+impl fmt::Display for CliError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "error: {}", self.message)?;
+        if let Some(hint) = &self.hint {
+            write!(f, "\nhint: {hint}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for CliError {}
+
+/// The JSON object printed for a success: `{"ok":true}` plus the fields of
+/// `value`, e.g. `{"ok":true,"value":3}` or `{"ok":true,"migrated":2}`.
+///
+/// A `value` that does not serialize to an object is put under `"value"`.
+#[must_use]
+pub fn success_json<T: Serialize + ?Sized>(value: &T) -> serde_json::Value {
+    let value = serde_json::to_value(value).unwrap_or(serde_json::Value::Null);
+    let mut out = serde_json::Map::new();
+    out.insert("ok".to_string(), serde_json::Value::Bool(true));
+    match value {
+        serde_json::Value::Object(fields) => {
+            for (k, v) in fields {
+                if k != "ok" {
+                    out.insert(k, v);
+                }
+            }
+        }
+        serde_json::Value::Null => {}
+        other => {
+            out.insert("value".to_string(), other);
+        }
+    }
+    serde_json::Value::Object(out)
+}
+
+/// Prints a success in `format`: the JSON object from [`success_json`], or
+/// `text` for a person. Returns [`ExitCode::Ok`].
+pub fn emit<T: Serialize + ?Sized>(format: OutputFormat, value: &T, text: &str) -> ExitCode {
+    match format {
+        OutputFormat::Json => println!("{}", success_json(value)),
+        OutputFormat::Text => {
+            if !text.is_empty() {
+                println!("{text}");
+            }
+        }
+    }
+    ExitCode::Ok
+}
+
+/// Prints a failure in `format`: the JSON object on stdout, or the message
+/// and hint on stderr. Returns the failure's exit status.
+pub fn emit_error(format: OutputFormat, err: &CliError) -> ExitCode {
+    match format {
+        OutputFormat::Json => println!("{}", err.to_json()),
+        OutputFormat::Text => eprintln!("{err}"),
+    }
+    err.exit
+}
+
+/// Whether a command may prompt: only when `--yes` was not given and both
+/// stdin and stdout are terminals.
+#[must_use]
+pub fn is_interactive(yes: bool) -> bool {
+    !yes && std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exit_codes_are_stable() {
+        assert_eq!(ExitCode::Ok.code(), 0);
+        assert_eq!(ExitCode::Error.code(), 1);
+        assert_eq!(ExitCode::Usage.code(), 2);
+        assert_eq!(ExitCode::NeedsConfirmation.code(), 3);
+        assert_eq!(ExitCode::NotFound.code(), 4);
+    }
+
+    #[test]
+    fn an_error_has_one_shape() {
+        let err = CliError::not_found("task_not_found", "no task named `publish`")
+            .hint("run `cargo loco task` to list tasks");
+        assert_eq!(err.exit, ExitCode::NotFound);
+        assert_eq!(
+            err.to_json(),
+            serde_json::json!({
+                "ok": false,
+                "error": {
+                    "code": "task_not_found",
+                    "message": "no task named `publish`",
+                    "hint": "run `cargo loco task` to list tasks",
+                }
+            })
+        );
+        let bare = CliError::new("failed", "boom").to_json();
+        assert!(bare["error"].get("hint").is_none());
+    }
+
+    #[test]
+    fn a_success_carries_ok_and_its_fields() {
+        assert_eq!(
+            success_json(&3),
+            serde_json::json!({ "ok": true, "value": 3 })
+        );
+        assert_eq!(
+            success_json(&serde_json::json!({ "migrated": 2 })),
+            serde_json::json!({ "ok": true, "migrated": 2 })
+        );
+        assert_eq!(success_json(&()), serde_json::json!({ "ok": true }));
+    }
+
+    #[test]
+    fn yes_is_never_interactive() {
+        assert!(!is_interactive(true));
+    }
+
+    #[test]
+    fn needs_confirmation_hints_yes() {
+        let err = CliError::needs_confirmation("drop the database?");
+        assert_eq!(err.exit, ExitCode::NeedsConfirmation);
+        assert_eq!(err.hint.as_deref(), Some("rerun with --yes"));
+    }
+}

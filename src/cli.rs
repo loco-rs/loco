@@ -16,6 +16,7 @@
 #[cfg(loco_db)]
 use {crate::boot::run_db, crate::db};
 
+pub mod output;
 mod tree;
 
 pub use tree::format_templates_as_tree;

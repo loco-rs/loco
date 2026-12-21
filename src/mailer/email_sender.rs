@@ -29,10 +29,15 @@ pub struct EmailSender {
     pub transport: EmailTransport,
 }
 
+/// The mails sent so far under the test transport, as Rails'
+/// `ActionMailer::Base.deliveries`. Read it in a test with
+/// `ctx.mailer.deliveries()`; any other transport reports none.
 #[cfg(feature = "testing")]
 #[derive(Default, Debug)]
 pub struct Deliveries {
+    /// How many mails were sent.
     pub count: usize,
+    /// Each mail as sent, in order: the raw message, headers included.
     pub messages: Vec<String>,
 }
 

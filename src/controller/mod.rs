@@ -49,6 +49,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use colored::Colorize;
+pub use route_info::RouteInfo;
 pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
 use serde::Serialize;
@@ -64,6 +65,7 @@ pub mod extractor;
 pub mod format;
 pub mod middleware;
 pub mod monitoring;
+pub(crate) mod route_info;
 pub(crate) mod route_table;
 mod routes;
 pub(crate) mod scope;

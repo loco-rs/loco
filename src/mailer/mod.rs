@@ -3,11 +3,15 @@
 //! asynchronous email processing.
 
 mod email_sender;
+mod mail;
 pub(crate) mod template;
 
 use async_trait::async_trait;
+#[cfg(feature = "testing")]
+pub use email_sender::Deliveries;
 pub use email_sender::EmailSender;
 use include_dir::Dir;
+pub use mail::{Mail, MailDefaults};
 use serde::{Deserialize, Serialize};
 use tracing::error;
 
@@ -135,6 +139,14 @@ pub trait Mailer {
             from: DEFAULT_FROM_SENDER.to_string(),
             ..Default::default()
         }
+    }
+
+    /// The sender, `Reply-To`, `Cc`, `Bcc` and headers every [`Mail`] this
+    /// mailer builds starts from, as Rails' `default from: ..`. They apply on
+    /// top of `mailer.defaults` in the config. Defaults to none.
+    #[must_use]
+    fn defaults() -> MailDefaults {
+        MailDefaults::new()
     }
 
     /// Sends an email using the provided [`AppContext`] and email details.

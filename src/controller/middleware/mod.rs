@@ -26,6 +26,7 @@ pub mod request_id;
 pub mod respond_to;
 pub mod secure_headers;
 pub mod spa;
+mod stack;
 #[cfg(feature = "embedded-assets")]
 pub mod static_assets_embedded;
 #[cfg(feature = "embedded-assets")]
@@ -37,6 +38,7 @@ pub mod timeout;
 
 use axum::Router as AXRouter;
 use serde::{Deserialize, Serialize};
+pub use stack::MiddlewareStack;
 
 use crate::{app::AppContext, environment::Environment, Result};
 

@@ -21,6 +21,7 @@ use crate::{
     config::Errors,
     controller::{
         middleware::MiddlewareLayer,
+        route_info,
         route_table::{self, journal, HandlerId, RouteEntry, RouteTable},
         routes::Routes,
         scope,
@@ -369,7 +370,12 @@ impl AppRoutes {
         //
         for router in self.collect() {
             tracing::info!("{}", router.to_string());
-            app = app.route(&router.uri, router.method);
+            // Each route's `RouteInfo` enters its requests here. `AppRoutes`
+            // knows no controller or action for a route, so none is added.
+            app = app.route(
+                &router.uri,
+                route_info::with_route_info(router.method, None),
+            );
         }
 
         let middlewares = self.middlewares::<H>(&ctx);

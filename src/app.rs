@@ -731,6 +731,22 @@ pub trait Hooks: Send + 'static {
     /// registering no tasks.
     fn register_tasks(_tasks: &mut Tasks) {}
 
+    /// Lists the app's [`Job`](crate::jobs::Job) types (`jobs.register::<NotifyCommentersJob>()`),
+    /// so a worker can run what `perform_later` queued. Defaults to none.
+    ///
+    /// Boot does not read this list yet; `connect_workers` still registers
+    /// the `BackgroundWorker` types.
+    fn jobs(_jobs: &mut crate::jobs::Jobs) {}
+
+    /// Changes the order of the middleware and adds the app's own layers, by
+    /// type, as Rails' `config.middleware.insert_after` / `delete`. The stack
+    /// arrives holding the built-in middleware, outermost first; the default
+    /// leaves it as is.
+    ///
+    /// Boot does not call this yet; the order still comes from
+    /// [`Hooks::middlewares`].
+    fn middleware(_stack: &mut crate::controller::middleware::MiddlewareStack) {}
+
     /// The app's migrations, in order: `crate::migrations::all()` (built with
     /// `loco_orm::migrations!`). Required, so a missing list is a compile error.
     #[cfg(loco_db)]

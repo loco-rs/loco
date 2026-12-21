@@ -72,19 +72,23 @@ pub use crate::{
         middleware::{
             format::{Format, RespondTo},
             remote_ip::RemoteIP,
-            MiddlewareStackExt,
+            MiddlewareStack, MiddlewareStackExt,
         },
         not_found, unauthorized,
         views::{engines::TeraView, ViewEngine, ViewRenderer},
-        Json, Routes,
+        Json, RouteInfo, Routes,
     },
     errors::{Error, OrErr},
+    jobs::{Job, JobArgs, Jobs},
     task::{self, Task, TaskInfo},
     validation::{self, Validatable, ValidatorTrait},
     Result,
 };
 #[cfg(feature = "mailer")]
-pub use crate::{mailer, mailer::Mailer};
+pub use crate::{
+    mailer,
+    mailer::{Mail, MailDefaults, Mailer},
+};
 // Only the trait: `deliver_later` needs it in scope at every call site. It has
 // no blanket impl, so it adds no methods to unrelated values. `Channel` and
 // `Message` are generic names an app may well define itself; import them from

@@ -22,6 +22,7 @@ mod cache;
 mod erased;
 mod explain;
 mod guard;
+mod pinned;
 mod routing;
 pub use explain::{
     exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
@@ -3308,9 +3309,10 @@ impl Db {
         self.inner.hooks.prepared()
     }
 
-    /// Whether the pool is pinned (`pin_connection`): its connection's transaction is the outer
+    /// Whether the pool is pinned ([`Db::pinned`]): its connection's transaction is the outer
     /// one of every write, which then takes a savepoint.
-    pub(crate) fn pinned(&self) -> bool {
+    #[must_use]
+    pub fn is_pinned(&self) -> bool {
         self.inner.pool.ops().pinned()
     }
 

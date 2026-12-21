@@ -125,7 +125,7 @@ pub(super) fn bare<M: Model, E: Executor>(db: &E, op: Op) -> Option<&Db> {
         return None;
     }
     let pool = db.__pool()?;
-    if db.__in_transaction() || pool.pinned() || db.__hooks().is_some_and(|h| h.dynamic.any()) {
+    if db.__in_transaction() || pool.is_pinned() || db.__hooks().is_some_and(|h| h.dynamic.any()) {
         return None;
     }
     let id = TypeId::of::<M>();
