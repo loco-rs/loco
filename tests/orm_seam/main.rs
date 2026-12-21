@@ -963,3 +963,117 @@ mod b7v_prelude {
         Ok(())
     }
 }
+
+/// `boot_test`: the test and the handlers its requests reach share one
+/// transaction, which no other connection sees and which ends rolled back.
+#[tokio::test]
+async fn boot_test_runs_each_test_in_a_transaction_rolled_back_at_the_end() {
+    use loco_rs::testing::prelude::boot_test;
+
+    on_each_dialect(|test_db| async move {
+        let config = test_db.config();
+        let app = boot_test::<SeamApp>()
+            .config(config.clone())
+            .await
+            .expect("boot");
+        assert!(app.ctx.db.is_pinned());
+
+        let created = app
+            .request
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "pinned", "title": "Pinned"}))
+            .await;
+        assert_eq!(created.status_code(), StatusCode::CREATED);
+
+        // The handler's write is visible to the test, named or scoped...
+        assert_eq!(Note::query().count().on(&app.ctx.db).await.unwrap(), 1);
+        let scoped = app.scope(async { Note::query().count().await }).await;
+        assert_eq!(scoped.unwrap(), 1);
+        // ...and to the next request.
+        let counted: serde_json::Value = app.request.get("/notes/count").await.json();
+        assert_eq!(counted["count"], 1);
+
+        // Nothing is committed: another connection to the same database sees no row.
+        let other = Db::connect(&app.ctx.config.database.uri)
+            .await
+            .expect("connect");
+        assert_eq!(Note::query().count().on(&other).await.unwrap(), 0);
+        other.close().await;
+
+        // The next test starts from the same empty tables.
+        drop(app);
+        let next = boot_test::<SeamApp>()
+            .config(config.clone())
+            .await
+            .expect("boot");
+        assert_eq!(Note::query().count().on(&next.ctx.db).await.unwrap(), 0);
+        drop(next);
+
+        // An isolated test commits, to a database of its own.
+        let isolated = boot_test::<SeamApp>()
+            .config(config)
+            .isolated()
+            .await
+            .expect("boot");
+        assert!(!isolated.ctx.db.is_pinned());
+        let uri = isolated.ctx.config.database.uri.clone();
+        assert_ne!(uri, test_db.uri);
+        let created = isolated
+            .request
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "kept", "title": "Kept"}))
+            .await;
+        assert_eq!(created.status_code(), StatusCode::CREATED);
+        let other = Db::connect(&uri).await.expect("connect");
+        assert_eq!(Note::query().count().on(&other).await.unwrap(), 1);
+        other.close().await;
+        drop(isolated);
+
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn boot_test_loads_the_fixture_folder_and_finds_rows_by_label() {
+    use loco_rs::testing::prelude::boot_test;
+
+    on_each_dialect(|test_db| async move {
+        let dir = std::env::temp_dir().join(format!(
+            "seam_fixtures_{}_{}",
+            std::process::id(),
+            test_db.uri.split(':').next().unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("seam_notes.yml"),
+            "first: { slug: $LABEL, title: First }\nsecond: { slug: $LABEL, title: Second }\n",
+        )
+        .unwrap();
+
+        let app = boot_test::<SeamApp>()
+            .config(test_db.config())
+            .fixture_path(&dir)
+            .await
+            .expect("boot");
+        let first: Note = app.fixture("first").await.unwrap();
+        assert_eq!(first.slug, "first");
+        assert_eq!(first.id, Id::new(loco_orm::fixtures::identify("first")));
+        assert!(app.fixture::<Note>("third").await.is_err());
+
+        // A handler sees the fixtures, and a test's changes to them roll back.
+        let counted: serde_json::Value = app.request.get("/notes/count").await.json();
+        assert_eq!(counted["count"], 2);
+        app.scope(async { first.destroy().await }).await.unwrap();
+        drop(app);
+        let next = boot_test::<SeamApp>()
+            .config(test_db.config())
+            .fixture_path(&dir)
+            .await
+            .expect("boot");
+        assert!(next.fixture::<Note>("first").await.is_ok());
+        drop(next);
+        std::fs::remove_dir_all(&dir).ok();
+    })
+    .await;
+}

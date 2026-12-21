@@ -1,3 +1,4 @@
+#[cfg(loco_db)]
 use std::net::SocketAddr;
 
 use axum_test::{TestServer, TestServerConfig};
@@ -164,31 +165,6 @@ pub async fn get_available_port() -> i32 {
     )
 }
 
-/// Bootstraps test application with test environment hard coded.
-///
-/// # Example
-///
-/// The provided example demonstrates how to boot the test case with the
-/// application context.
-///
-/// ```rust,ignore
-/// use myapp::app::App;
-/// use loco_rs::testing::prelude::*;
-///
-/// #[tokio::test]
-/// async fn test_create_user() {
-///     let boot = boot_test::<App>().await;
-/// }
-/// ```
-///
-/// # Errors
-/// when could not bootstrap the test environment
-pub async fn boot_test<H: Hooks>() -> Result<BootResult> {
-    let config = H::load_config(&Environment::Test).await?;
-    let boot = H::boot(boot::StartMode::ServerOnly, &Environment::Test, config).await?;
-    Ok(boot)
-}
-
 /// Bootstraps the test application with a test environment and creates a new database.
 ///
 /// This function initializes the test environment and sets up a fresh database for testing.
@@ -274,6 +250,7 @@ pub async fn boot_test_unique_port<H: Hooks>(port: Option<i32>) -> Result<BootRe
     H::boot(boot::StartMode::ServerOnly, &Environment::Test, config).await
 }
 
+#[cfg(loco_db)]
 #[allow(clippy::future_not_send)]
 async fn request_internal<F, Fut>(callback: F, boot: &BootResult, test_server_config: RequestConfig)
 where
@@ -377,8 +354,11 @@ where
     F: FnOnce(TestServer, AppContext) -> Fut,
     Fut: std::future::Future<Output = ()>,
 {
-    let boot: BootResult = boot_test::<H>().await.unwrap();
-    request_internal(callback, &boot, config).await;
+    let app = super::app::boot_test::<H>()
+        .request_config(config)
+        .await
+        .unwrap();
+    app.serve(callback).await;
 }
 
 /// Executes a test server request with a created database using a custom [`RequestConfig`].
