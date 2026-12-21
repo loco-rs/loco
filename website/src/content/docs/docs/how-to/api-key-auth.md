@@ -51,17 +51,20 @@ use loco_rs::controller::extractor::auth;
 
 use crate::{models::users::User, views::auth::CurrentResponse};
 
-async fn current_by_api_key(
+pub async fn current_by_api_key(
     auth: auth::ApiToken<User>,
     State(_ctx): State<AppContext>,
 ) -> Result<Response> {
     format::json(CurrentResponse::new(&auth.user))
 }
 
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("user")
-        .add("/current-api", get(current_by_api_key))
+```
+
+Draw its route in `src/routes.rs`:
+
+```rust
+pub fn draw(routes: &mut RouteSet) {
+    routes.get("/api/user/current-api", controllers::user::current_by_api_key);
 }
 ```
 

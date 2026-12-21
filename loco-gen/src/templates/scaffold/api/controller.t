@@ -24,6 +24,7 @@ use crate::{
 {%- if has_owner and not model_after_users %}
     models::users::User,
 {%- endif %}
+{%- if enums %}
     views::{
 {%- if views_before_common %}
         {{ snake_plural }}::{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View},
@@ -33,6 +34,11 @@ use crate::{
         {{ snake_plural }}::{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View},
 {%- endif %}
     },
+{%- elif views_before_common %}
+    views::{ {{- snake_plural }}::{{ pascal_singular }}View, common::Page},
+{%- else %}
+    views::{common::Page, {{ snake_plural }}::{{ pascal_singular }}View},
+{%- endif %}
 };
 
 /// What a client may send: the owner key is never in it.

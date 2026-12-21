@@ -26,11 +26,10 @@ use loco_rs::prelude::*;
 pub async fn index({% if auth %}_auth: auth::JWT, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
+{%- for action in actions %}
 
-{% for action in actions -%}
 #[debug_handler]
 pub async fn {{action.name}}({% if auth %}_auth: auth::JWT, {% endif %}{% if action.member %}Path(_id): Path<i64>, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
-
-{% endfor -%}
+{%- endfor %}

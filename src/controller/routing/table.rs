@@ -26,7 +26,9 @@ use super::{
     route::{Constraint, Endpoint, HandlerTarget},
     Pattern, Route, RouteSet,
 };
-use crate::{orm::ToParam, Error, Result};
+#[cfg(loco_db)]
+use crate::orm::ToParam;
+use crate::{Error, Result};
 
 /// Every route of the app, with the lookups over them. Cloning shares the
 /// routes.
@@ -41,6 +43,7 @@ struct Inner {
     by_handler: HashMap<TypeId, Vec<usize>>,
     by_name: HashMap<String, usize>,
     /// Model type to the handler `path_for` links it to.
+    #[cfg_attr(not(loco_db), allow(dead_code))]
     by_type: HashMap<TypeId, TypeId>,
     /// Pattern to the routes drawn at it, in drawing order.
     matcher: matchit::Router<Vec<usize>>,
@@ -131,6 +134,7 @@ impl RouteTable {
     /// Links records of type `M` to `handler`, so
     /// [`path_for(&post)`](Self::path_for) knows where a `Post` lives. Rails
     /// infers `post_path(post)` from the class; Rust has no such inference.
+    #[cfg(loco_db)]
     #[must_use]
     pub fn resolve<M, H, T>(mut self, _handler: H) -> Self
     where
@@ -273,6 +277,7 @@ impl RouteTable {
     ///
     /// When the type is not linked to a route, or the route has more than
     /// one parameter.
+    #[cfg(loco_db)]
     pub fn path_for<M: ToParam + 'static>(&self, record: &M) -> Result<String> {
         let handler = self.0.by_type.get(&TypeId::of::<M>()).ok_or_else(|| {
             Error::Message(format!(
@@ -437,7 +442,7 @@ fn decode(value: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-#[cfg(test)]
+#[cfg(all(test, loco_db))]
 mod tests {
     use super::*;
     use crate::controller::routing::RouteSet;

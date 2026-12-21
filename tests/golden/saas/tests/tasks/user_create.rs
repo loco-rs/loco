@@ -27,7 +27,7 @@ async fn test_can_run_user_create() {
             .is_ok()
     );
 
-    let deliveries = boot.app_context.mailer.as_ref().unwrap().deliveries();
+    let deliveries = boot.app_context.mailer.deliveries();
     assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 
     let user = User::find_by_email(email, &boot.app_context.db)
@@ -58,7 +58,7 @@ async fn test_user_email_already_exists() {
         "Failed to create user. err: Entity already exists"
     );
 
-    let deliveries = boot.app_context.mailer.as_ref().unwrap().deliveries();
+    let deliveries = boot.app_context.mailer.deliveries();
     assert_eq!(deliveries.count, 0, "No email should be sent");
 }
 
@@ -86,6 +86,6 @@ async fn test_user_create_from_a_task_context() {
         .await
         .unwrap();
 
-    let deliveries = ctx.mailer.unwrap().deliveries();
+    let deliveries = ctx.mailer.deliveries();
     assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 }

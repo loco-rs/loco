@@ -64,7 +64,8 @@ With a database (`--db sqlite|postgres`), which is the common case:
 
 ```
 src/
-  app.rs                    Hooks impl — routes, workers, tasks, initializers are registered HERE
+  app.rs                    Hooks impl — workers, tasks, initializers are registered HERE
+  routes.rs                 every route is drawn HERE
   controllers/auth.rs       register, login, verify, forgot, reset, magic-link — all working
   views/auth.rs             the view structs those handlers render
   models/

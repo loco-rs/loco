@@ -948,7 +948,9 @@ fn scaffold_named(
 #[test]
 fn scaffold_imports_are_in_rustfmt_order() {
     let (controller, _, _tree) = scaffold_named("comment", &[("user", "references")], None);
-    let dtos = controller.find("comments::{").expect("comments dto import");
+    let dtos = controller
+        .find("comments::CommentView")
+        .expect("comments dto import");
     let common = controller.find("common::Page").expect("common import");
     assert!(dtos < common, "{controller}");
 
@@ -961,7 +963,7 @@ fn scaffold_imports_are_in_rustfmt_order() {
 
     let (controller, _, _tree) = scaffold_named("post", &[("user", "references")], None);
     assert!(
-        controller.find("common::Page").unwrap() < controller.find("posts::{").unwrap(),
+        controller.find("common::Page").unwrap() < controller.find("posts::PostView").unwrap(),
         "{controller}"
     );
     assert!(

@@ -3,90 +3,89 @@ use axum::http::StatusCode;
 use loco_rs::prelude::*;
 
 use crate::{
-    dtos::{
-        common::Page,
-        posts::{CreatePost, PostDto, UpdatePost},
-    },
     models::posts::Post,
+    views::{
+        common::Page,
+        posts::{PostView},
+    },
 };
 
+/// What a client may send: the owner key is never in it.
+#[derive(serde::Deserialize)]
+pub struct Params {
+    title: String,
+    content: Option<String>,
+}
+
 #[debug_handler]
-async fn list(
+pub async fn index(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
     Query(pagination): Query<PaginationQuery>,
-) -> Result<Json<Page<PostDto>>> {
+) -> Result<Json<Page<PostView>>> {
     let page = Post::query()
         .order(Post::id)
-        .paginate(pagination.page, pagination.page_size, &ctx.db)
+        .paginate(pagination.page, pagination.page_size)
+        .on(&ctx.db)
         .await?;
 
     Ok(Json(Page::from_orm(page)))
 }
 
 #[debug_handler]
-async fn get_one(
+pub async fn show(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    Path(id): Path<Id<Post>>,
 ) -> Result<Response> {
-    let item = Post::find(Id::new(id), &ctx.db).await?;
-    Ok(Json(PostDto::from(item)).into_response())
+    let item = Post::find(id).on(&ctx.db).await?;
+    Ok(Json(PostView::new(&item)).into_response())
 }
 
 #[debug_handler]
-async fn create(
+pub async fn create(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
-    Json(params): Json<CreatePost>,
+    Json(params): Json<Params>,
 ) -> Result<Response> {
-    let item = Post::new()
-        .title(params.title)
-        .content(params.content)
-        .create(&ctx.db)
-        .await?;
+    let item = Post::create(
+        Post::new()
+            .set(Post::title, params.title)
+            .set(Post::content, params.content),
+    )
+    .on(&ctx.db)
+    .await?;
 
-    Ok((StatusCode::CREATED, Json(PostDto::from(item))).into_response())
+    Ok((StatusCode::CREATED, Json(PostView::new(&item))).into_response())
 }
 
 #[debug_handler]
-async fn update(
+pub async fn update(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-    Json(params): Json<UpdatePost>,
+    Path(id): Path<Id<Post>>,
+    Json(params): Json<Params>,
 ) -> Result<Response> {
-    let item = Post::find(Id::new(id), &ctx.db)
-        .await?
+    let item = Post::find(id).on(&ctx.db).await?;
+    let item = item
         .change()
-        .title(params.title)
-        .content(params.content)
-        .update(&ctx.db)
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .update()
+        .on(&ctx.db)
         .await?;
 
-    Ok(Json(PostDto::from(item)).into_response())
+    Ok(Json(PostView::new(&item)).into_response())
 }
 
 #[debug_handler]
-async fn remove(
+pub async fn destroy(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    Path(id): Path<Id<Post>>,
 ) -> Result<Response> {
-    Post::find(Id::new(id), &ctx.db)
-        .await?
-        .destroy(&ctx.db)
-        .await?;
+    let item = Post::find(id).on(&ctx.db).await?;
+    item.destroy().on(&ctx.db).await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/posts")
-        .get("/", list)
-        .post("/", create)
-        .get("/{id}", get_one)
-        .put("/{id}", update)
-        .delete("/{id}", remove)
 }

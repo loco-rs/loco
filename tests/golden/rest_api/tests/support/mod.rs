@@ -9,7 +9,7 @@ use loco_rs::{
     prelude::*,
     TestServer,
 };
-use saas::app::App;
+use rest_api::app::App;
 use std::future::Future;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -45,7 +45,8 @@ impl Drop for PgDb {
                     let admin = Db::connect(&admin_uri).await.expect("admin connection");
                     let sql = format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
                     loco_rs::orm::raw::execute(&sql)
-                        .run(&admin)
+                        .run()
+                        .on(&admin)
                         .await
                         .expect("drop the test database");
                     admin.close().await;
@@ -65,12 +66,15 @@ pub async fn boot_test() -> loco_rs::Result<Booted> {
     let mut config = App::load_config(&Environment::Test).await?;
     let mut pg = None;
     if config.database.uri.starts_with("sqlite:") {
-        config.database.uri = format!("sqlite://saas_{}.sqlite?mode=rwc", env!("CARGO_CRATE_NAME"));
+        config.database.uri = format!(
+            "sqlite://rest_api_{}.sqlite?mode=rwc",
+            env!("CARGO_CRATE_NAME")
+        );
     } else {
         let base = config.database.uri.clone();
         let (prefix, _) = base.rsplit_once('/').expect("ORM_PG_URL has a database");
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let name = format!("saas_{}_{n}", std::process::id());
+        let name = format!("rest_api_{}_{n}", std::process::id());
         let uri = format!("{prefix}/{name}");
         loco_rs::db::create(&uri)
             .await
@@ -82,6 +86,9 @@ pub async fn boot_test() -> loco_rs::Result<Booted> {
         config.database.uri = uri;
     }
     let boot = App::boot(StartMode::ServerOnly, &Environment::Test, config).await?;
+    // Statements that name no database run on this test's database, even if a hook
+    // opened another one during boot.
+    boot.app_context.db.set_default();
     Ok(Booted { boot, pg })
 }
 
@@ -92,5 +99,10 @@ where
 {
     let boot = boot_test().await.expect("boot");
     let server = TestServer::new(boot.router.clone().expect("router")).expect("test server");
-    callback(server, boot.app_context.clone()).await;
+    let ctx = boot.app_context.clone();
+    // The test's own database, not whichever the process default names.
+    boot.app_context
+        .db
+        .scope_with(|| callback(server, ctx))
+        .await;
 }

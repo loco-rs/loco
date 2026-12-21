@@ -14,7 +14,7 @@ No default implementation. The trait will not compile without these.
 | Method | Signature | Purpose |
 |---|---|---|
 | `app_name` | `fn app_name() -> &'static str` (`:598`) | Returns the app's crate name (conventionally `env!("CARGO_CRATE_NAME")`). |
-| `routes` | `fn routes(_ctx: &AppContext) -> AppRoutes` (`:700`) | Defines the application's routing configuration. |
+| `routes` | `fn routes(routes: &mut RouteSet)` | Draws the application's routes. Starters call `routes::draw(routes)`, which lives in `src/routes.rs`. See [Add a controller](/docs/how-to/add-controller). |
 | `migrations` | `#[cfg(feature = "with-db")] fn migrations() -> loco_rs::orm::migrate::Migrations` (`:720`) | The app's migrations, in order. Conventionally `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. Required whenever `with-db` is on, so a missing list is a compile error rather than a database that silently never migrates. |
 
 ## Provided methods

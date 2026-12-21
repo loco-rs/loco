@@ -187,10 +187,10 @@ parent, not from the definition path.
 ## 9. The endpoint compiles, and 404s
 
 It is not wired. `cargo loco routes` lists what is actually served; if your path
-is not there, the controller's `routes()` was never registered in `src/app.rs`.
+is not there, the handler was never drawn in `src/routes.rs`.
 
 This is what generating instead of hand-writing prevents. The fix is not to add
-the registration by hand — it is to check why the generator did not run.
+the line by hand — it is to check why the generator did not run.
 
 The same failure shape applies to jobs (never registered in `Hooks::jobs`,
 so `perform_later` goes nowhere) and tasks (absent from `cargo loco task --list`).
@@ -276,9 +276,9 @@ All of these are runtime `Err`s (or one boot error) with the cause in the text:
 
 | Message | Cause and fix |
 |---|---|
-| `no route for handler ...` | The handler is routed with `.add(uri, get(handler))`, which erases it, or it is not routed at all. Register it with a verb method: `.get(uri, handler)`. `cargo loco routes` shows `-` for routes it cannot name. |
-| `handler ... is routed at N paths` | The same handler answers several paths. Use `ctx.routes.path_at("<pattern>", params)`. |
-| `no route handler named ...` / `names N handlers` (Tera) | `to=` matched nothing, or more than one handler. Write more of the path: `to='admin::posts::show'`. |
+| `no route runs the handler ...` | The handler is not drawn, or it is drawn as a closure. Draw it by name in `src/routes.rs`: `routes.get("/posts/{id}", controllers::posts::show)`. |
+| `the handler ... is routed at N paths` | The same handler answers several paths. Give one a `.name(..)` and use `ctx.routes.path_named("<name>", params)`. |
+| `no route runs a handler named ...` / `names N handlers` (Tera) | `to=` matched nothing, or more than one handler. Write more of the path: `to='admin::posts::show'`. |
 | `route ... has N parameters` / `has no ... parameter` / `needs a value for ...` / `the value for ... is empty` | The params do not match the `{..}` of the route. With several params pass `[(name, value), ..]`. An empty value (an unset `Option` unwrapped to `""`) is refused rather than linked. |
 | `the route table is empty: it is filled at boot` | The context was not booted: it was made with `AppContext::builder` (set `.routes(..)`), or the call is inside `Hooks::routes` / `Hooks::after_context`, which run before the table is filled. Every booted process (server, worker, task, seed, scheduler) has a filled table. |
 | `path() reads the route table of the request being served` | The free `path()` ran outside a request (a worker, a task, a mailer): use `ctx.path` / `ctx.url_for`. |
