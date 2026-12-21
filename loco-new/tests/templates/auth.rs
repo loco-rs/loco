@@ -31,7 +31,8 @@ fn test_config_file_with_auth(
 ) {
     let generator = run_generator(true, DBOption::Sqlite);
     let content = assertion::yaml::load(generator.path(config_file));
-    assertion::yaml::assert_path_key_count(&content, &["auth"], 1);
+    // `strategies`, `session` and `jwt`.
+    assertion::yaml::assert_path_key_count(&content, &["auth"], 3);
 
     assertion::yaml::assert_path_key_count(&content, &["auth", "jwt"], 2);
 }
@@ -181,4 +182,16 @@ fn test_models_mod_rs(#[values(true)] auth: bool) {
 fn test_no_entities_dir(#[values(true)] auth: bool) {
     let generator = run_generator(auth, DBOption::Sqlite);
     assert!(!generator.path("src/models/_entities").exists());
+}
+
+#[rstest]
+fn test_tests_models_mod_rs(#[values(true, false)] auth: bool) {
+    let generator = run_generator(auth, DBOption::Sqlite);
+    let content = std::fs::read_to_string(generator.path("tests/models/mod.rs"))
+        .expect("could not open file");
+
+    // The generator appends its modules here; the starter has no model tests
+    // of its own, and a file that starts blank would not be formatted.
+    assert!(content.starts_with("//!"), "{content}");
+    assert!(!content.contains("mod "), "{content}");
 }

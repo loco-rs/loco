@@ -19,13 +19,17 @@ use loco_rs::{
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks
-    , models::users::User
+    , models::user::User
 };
 use crate::settings::AppSettings;
 
 pub struct App;
 #[async_trait]
 impl Hooks for App {
+    fn authentication() -> loco_rs::auth::Authentication {
+        loco_rs::auth::Authentication::by::<crate::models::user::User>()
+    }
+
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
     }
@@ -57,7 +61,12 @@ impl Hooks for App {
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::auth::routes())
+            .require_authentication()
+            .allow_unauthenticated(|routes| {
+                routes
+                    .add_route(controllers::sessions::routes())
+                    .add_route(controllers::passwords::routes())
+            })
     }
     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
         Ok(())

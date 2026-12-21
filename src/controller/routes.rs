@@ -553,7 +553,9 @@ impl Routes {
     }
 
     /// Adds the routes `draw` adds, untouched by the layers put on the routes
-    /// before them (Rails' `allow_unauthenticated_access`):
+    /// before them (Rails' `allow_unauthenticated_access`). Under
+    /// [`AppRoutes::require_authentication`](crate::controller::AppRoutes::require_authentication)
+    /// they stay closed: open them there, with its `allow_unauthenticated`.
     ///
     /// ```rust
     /// use loco_rs::{auth::RequireAuthentication, prelude::*};
