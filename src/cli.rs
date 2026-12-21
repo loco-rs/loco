@@ -19,6 +19,7 @@ use {crate::boot::run_db, crate::db};
 mod credentials;
 mod logs;
 pub mod output;
+pub mod schema;
 mod tree;
 mod write_gate;
 
@@ -26,11 +27,12 @@ pub use write_gate::{require_write, Audit};
 
 pub use tree::format_templates_as_tree;
 use tree::show_list_endpoints;
+pub use tree::RoutesFormat;
 
-use clap::{ArgAction, ArgGroup, Parser, Subcommand, ValueHint};
+use clap::{ArgAction, ArgGroup, CommandFactory, Parser, Subcommand, ValueHint};
 use colored::Colorize;
 use duct::cmd;
-use output::{emit_error, CliError, OutputArgs, OutputFormat};
+use output::{emit_error, say, CliError, OutputArgs, OutputFormat};
 use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
@@ -61,6 +63,7 @@ struct Playground {
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
 #[command(propagate_version = true)]
+#[command(disable_help_subcommand = true)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -127,7 +130,20 @@ enum Commands {
         command: DbCommands,
     },
     /// Describe all application endpoints
-    Routes {},
+    Routes {
+        /// Only the routes of this controller (`-c posts`)
+        #[arg(short = 'c', long = "controller")]
+        controller: Option<String>,
+        /// Only the routes with this in their prefix, verb, path or action
+        #[arg(short = 'g', long = "grep")]
+        grep: Option<String>,
+        /// A block per route: where it is drawn, its middleware, constraints
+        #[arg(long)]
+        expanded: bool,
+        /// How to print them
+        #[arg(long, value_enum, default_value_t = RoutesFormat::Table)]
+        format: RoutesFormat,
+    },
     /// Describe all application middlewares
     Middleware {
         // print out the middleware configurations.
@@ -202,6 +218,14 @@ enum Commands {
     Credentials {
         #[command(subcommand)]
         command: CredentialsCommands,
+    },
+
+    /// Describe every command, its arguments and what it prints (`--json`
+    /// for the machine-readable form); `help <command>` shows one command's
+    /// usage.
+    Help {
+        /// The command to show, e.g. `db migrate`.
+        command: Vec<String>,
     },
 
     /// Inspect the configuration
@@ -590,13 +614,21 @@ impl ComponentArg {
 
 #[derive(Subcommand)]
 enum DbCommands {
-    /// Create schema
+    /// Create the database
     Create,
+    /// Create the database if it is missing, then load the schema (or migrate) and
+    /// seed a database nothing has run on yet; migrate one that has
+    #[cfg(loco_db)]
+    Prepare,
+    /// Drop the database
+    #[cfg(loco_db)]
+    Drop,
     /// Migrate schema (up)
     Migrate,
-    /// Run one down migration, or add a number to run multiple down migrations
-    /// (i.e. `down 2`)
-    Down {
+    /// Roll back the last migration, or add a number to roll back several
+    /// (i.e. `rollback 2`)
+    #[command(alias = "down")]
+    Rollback {
         /// The number of migrations to rollback
         #[arg(default_value_t = 1)]
         steps: u32,
@@ -627,27 +659,68 @@ enum DbCommands {
         #[arg(long, default_value = "src/fixtures")]
         from: PathBuf,
     },
-    /// Dump database schema
+    /// Dump the database schema to `db/schema.rs` (the default), or load it
     #[cfg(loco_db)]
-    Schema,
+    Schema {
+        #[command(subcommand)]
+        command: Option<SchemaCommands>,
+    },
+    /// Load the test fixtures into the database
+    #[cfg(loco_db)]
+    Fixtures {
+        #[command(subcommand)]
+        command: FixturesCommands,
+    },
+}
+
+#[cfg(loco_db)]
+#[derive(Subcommand, Debug, Clone)]
+enum SchemaCommands {
+    /// Write the database schema to `db/schema.rs`
+    Dump,
+    /// Empty the database and build it from `Hooks::schema`, recording every
+    /// migration as applied
+    Load,
+}
+
+#[cfg(loco_db)]
+#[derive(Subcommand, Debug, Clone)]
+enum FixturesCommands {
+    /// Replace the rows of every table that has a fixture file
+    Load {
+        /// The fixture folder
+        #[arg(long, default_value = "tests/fixtures")]
+        from: PathBuf,
+    },
 }
 
 impl From<DbCommands> for RunDbCommand {
     fn from(value: DbCommands) -> Self {
         match value {
             DbCommands::Migrate => Self::Migrate,
-            DbCommands::Down { steps } => Self::Down(steps),
+            DbCommands::Rollback { steps } => Self::Down(steps),
             #[cfg(loco_db)]
             DbCommands::Redo { steps } => Self::Redo(steps),
             DbCommands::Reset => Self::Reset,
             DbCommands::Status => Self::Status,
             DbCommands::Truncate => Self::Truncate,
             DbCommands::Seed { reset, from, dump } => Self::Seed { reset, from, dump },
+            #[cfg(loco_db)]
+            DbCommands::Prepare => Self::Prepare,
             DbCommands::Create => {
                 unreachable!("Create db should't handled in the global db commands")
             }
             #[cfg(loco_db)]
-            DbCommands::Schema => Self::Schema,
+            DbCommands::Drop => unreachable!("drop runs before the app connects"),
+            #[cfg(loco_db)]
+            DbCommands::Schema { command } => match command {
+                None | Some(SchemaCommands::Dump) => Self::Schema,
+                Some(SchemaCommands::Load) => Self::SchemaLoad,
+            },
+            #[cfg(loco_db)]
+            DbCommands::Fixtures {
+                command: FixturesCommands::Load { from },
+            } => Self::FixturesLoad(from),
         }
     }
 }
@@ -929,7 +1002,17 @@ pub struct Reply {
 }
 
 impl Reply {
-    /// A command whose output is its own.
+    /// A command that printed with `say!`: under `--json` the lines it said
+    /// are the `output` field.
+    #[must_use]
+    pub fn said() -> Self {
+        Self {
+            json: serde_json::json!({ "output": output::said() }),
+            text: String::new(),
+        }
+    }
+
+    /// A command whose output is its own (a server, a watcher).
     #[must_use]
     pub fn silent() -> Self {
         Self {
@@ -947,11 +1030,27 @@ where
     F: FnOnce(Cli) -> Fut,
     Fut: std::future::Future<Output = Result<Reply, CliError>>,
 {
-    let cli = match Cli::try_parse() {
+    let mut cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(err) => usage_error(&err),
     };
+    // `task name key:value --json`: the task's trailing arguments swallow
+    // the output flags, so take them back.
+    if let Commands::Task { params, .. } = &mut cli.command {
+        params.retain(|p| match p.as_str() {
+            "--json" => {
+                cli.output.json = true;
+                false
+            }
+            "--yes" | "-y" => {
+                cli.output.yes = true;
+                false
+            }
+            _ => true,
+        });
+    }
     let format = cli.output.format();
+    output::set_json_mode(matches!(format, OutputFormat::Json));
     match run(cli).await {
         Ok(reply) => {
             print_reply(format, &reply);
@@ -1019,8 +1118,29 @@ async fn before_boot<H: Hooks>(
             let config = H::load_config(environment).await?;
             Ok(Some(credentials::config_show(&config, environment)?))
         }
+        Commands::Help { command } => Ok(Some(help_reply::<H>(command)?)),
         _ => Ok(None),
     }
+}
+
+/// `cargo loco help [command..]`.
+fn help_reply<H: Hooks>(path: &[String]) -> Result<Reply, CliError> {
+    let root = Cli::command();
+    let document = schema::document(&root, &H::app_version());
+    let mut cmd = root;
+    for name in path {
+        let Some(sub) = cmd.find_subcommand(name).cloned() else {
+            return Err(
+                CliError::not_found("unknown_command", format!("no command `{name}`"))
+                    .hint("run `cargo loco help --json` to list the commands"),
+            );
+        };
+        cmd = sub;
+    }
+    Ok(Reply {
+        json: document,
+        text: cmd.render_long_help().to_string(),
+    })
 }
 
 #[cfg(loco_db)]
@@ -1074,6 +1194,25 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             text: String::new(),
         });
     }
+    // `db drop` never connects to the database it drops; `db prepare` creates it first.
+    if let Commands::Db { command, .. } = &cli.command {
+        match command {
+            DbCommands::Drop => {
+                logger::init::<H>(&config.logger)?;
+                let dropped = db::drop(&config.database.uri, &environment).await?;
+                return Ok(Reply {
+                    json: serde_json::json!({ "dropped": true }),
+                    text: format!("{dropped}\n"),
+                });
+            }
+            DbCommands::Prepare => {
+                if let Some(created) = db::create_if_missing(&config.database.uri).await? {
+                    println!("{created}");
+                }
+            }
+            _ => {}
+        }
+    }
 
     let app_context = create_context::<H>(&environment, config).await?;
 
@@ -1122,7 +1261,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         }
         Commands::Db { command, .. } => {
             run_db::<H>(&app_context, command.into()).await?;
-            Ok(Reply::silent())
+            Ok(Reply::said())
         }
         command => dispatch_common::<H>(command, &environment, app_context).await,
     }
@@ -1140,7 +1279,23 @@ async fn dispatch_common<H: Hooks>(
     app_context: AppContext,
 ) -> Result<Reply, CliError> {
     match command {
-        Commands::Routes {} => show_list_endpoints::<H>(&app_context),
+        Commands::Routes {
+            controller,
+            grep,
+            expanded,
+            format,
+        } => {
+            let routes = show_list_endpoints::<H>(
+                &app_context,
+                &crate::controller::routing::RouteFilter { controller, grep },
+                expanded,
+                format,
+            );
+            return Ok(Reply {
+                json: routes,
+                text: String::new(),
+            });
+        }
         Commands::Middleware { show_config } => {
             return Ok(middleware_reply(
                 &list_middlewares::<H>(&app_context)?,
@@ -1172,40 +1327,65 @@ async fn dispatch_common<H: Hooks>(
             wiring,
         } => {
             if config_arg {
-                println!("{}", app_context.config);
-                println!("Environment: {environment}");
-            } else if wiring {
+                let config = app_context
+                    .config
+                    .masked_json()
+                    .map_err(|e| CliError::new("config_error", e.to_string()))?;
+                say!("{}", app_context.config);
+                say!("Environment: {environment}");
+                return Ok(Reply {
+                    json: serde_json::json!({
+                        "environment": environment.to_string(),
+                        "config": config,
+                    }),
+                    text: String::new(),
+                });
+            }
+            let checks: Vec<doctor::Check> = if wiring {
                 let root = std::env::current_dir()
                     .map_err(|e| CliError::new("io_error", e.to_string()))?;
-                let mut should_exit = false;
-                for check in doctor::check_wiring::<H>(&app_context, &root).await? {
-                    if !check.valid() {
-                        should_exit = true;
-                    }
-                    println!("{check}");
-                }
-                if should_exit {
-                    exit(1);
-                }
+                doctor::check_wiring::<H>(&app_context, &root).await?
             } else {
                 // Which checks apply follows from the environment, not from a
                 // separate flag that could disagree with it.
                 let production = environment == &Environment::Production;
-
-                let mut should_exit = false;
-                for (_, check) in doctor::run_all::<H>(&app_context, production).await? {
-                    if !should_exit && !check.valid() {
-                        should_exit = true;
-                    }
-                    println!("{check}");
-                }
-                if should_exit {
-                    exit(1);
-                }
+                doctor::run_all::<H>(&app_context, production)
+                    .await?
+                    .into_values()
+                    .collect()
+            };
+            for check in &checks {
+                say!("{check}");
             }
+            let failed: Vec<&str> = checks
+                .iter()
+                .filter(|c| !c.valid())
+                .map(|c| c.message.as_str())
+                .collect();
+            if !failed.is_empty() {
+                return Err(CliError::new(
+                    "doctor_failed",
+                    format!("{} check(s) failed: {}", failed.len(), failed.join("; ")),
+                )
+                .hint("fix the checks marked above, then rerun `cargo loco doctor`"));
+            }
+            return Ok(Reply {
+                json: serde_json::json!({
+                    "checks": checks.iter().map(|c| serde_json::json!({
+                        "status": match c.status {
+                            doctor::CheckStatus::Ok => "ok",
+                            doctor::CheckStatus::NotOk => "not_ok",
+                            doctor::CheckStatus::NotConfigure => "not_configured",
+                        },
+                        "message": c.message,
+                        "description": c.description,
+                    })).collect::<Vec<_>>(),
+                }),
+                text: String::new(),
+            });
         }
         Commands::Version {} => {
-            println!("{}", H::app_version());
+            return Ok(version_reply(&H::app_version()));
         }
         Commands::Watch {
             worker,
@@ -1256,14 +1436,22 @@ async fn dispatch_common<H: Hooks>(
             )
             .into());
         }
-        Commands::Credentials { .. } | Commands::Config { .. } => {
+        Commands::Credentials { .. } | Commands::Config { .. } | Commands::Help { .. } => {
             return Err(Error::string(
                 "internal error: this command runs before boot, not in `dispatch_common`",
             )
             .into());
         }
     }
-    Ok(Reply::silent())
+    Ok(Reply::said())
+}
+
+/// `cargo loco version`.
+fn version_reply(version: &str) -> Reply {
+    Reply {
+        json: serde_json::json!({ "version": version }),
+        text: version.to_string(),
+    }
 }
 
 /// A layer's config for `--json`: only with `--config`, and masked.
@@ -1369,12 +1557,30 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     }
 }
 
+#[cfg(debug_assertions)]
+impl From<loco_gen::Error> for CliError {
+    fn from(err: loco_gen::Error) -> Self {
+        Error::from(err).into()
+    }
+}
+
 impl From<Error> for CliError {
     fn from(err: Error) -> Self {
         match err {
             Error::TaskNotFound(name) => {
                 Self::not_found("task_not_found", format!("no task named `{name}`"))
                     .hint("run `cargo loco task` to list the tasks")
+            }
+            Error::IO(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                Self::not_found("not_found", e.to_string())
+                    .hint("check the path, or the name you gave")
+            }
+            Error::Scheduler(crate::scheduler::Error::Empty) => {
+                Self::new("not_configured", "schedulers not configured")
+                    .hint("add a `scheduler:` block to config/<env>.yaml")
+            }
+            Error::Message(m) if m == "queue not configured" => {
+                Self::new("not_configured", m).hint("add a `queue:` block to config/<env>.yaml")
             }
             other => Self::new("error", other.to_string()),
         }
@@ -1411,10 +1617,9 @@ fn start_mode_from_flags(
 }
 
 async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> crate::Result<()> {
-    let queue = app_context.queue_provider.clone().unwrap_or_else(|| {
-        println!("queue not configured");
-        exit(1);
-    });
+    let Some(queue) = app_context.queue_provider.clone() else {
+        return Err(Error::Message("queue not configured".to_string()));
+    };
 
     match &command {
         JobsCommands::Cancel { name } => queue.cancel_jobs(name).await,
@@ -1435,14 +1640,14 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
                     .dump(path.as_path(), Some(&status), Some(*max_age))
                     .await?;
 
-                println!("Jobs successfully dumped to: {}", dump_path.display());
+                say!("Jobs successfully dumped to: {}", dump_path.display());
             }
 
             queue.clear_jobs_older_than(*max_age, &status).await
         }
         JobsCommands::Dump { status, folder } => {
             let dump_path = queue.dump(folder.as_path(), status.as_ref(), None).await?;
-            println!("Jobs successfully dumped to: {}", dump_path.display());
+            say!("Jobs successfully dumped to: {}", dump_path.display());
             Ok(())
         }
         JobsCommands::Import { file } => queue.import(file.as_path()).await,
@@ -1450,9 +1655,9 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
             let retried = queue.retry_failed(id.as_deref()).await?;
             // The count is the whole point: `--id` on an already-retried or
             // non-existent job is not an error, it just matches nothing.
-            println!("{retried} job(s) moved back to the queue");
+            say!("{retried} job(s) moved back to the queue");
             if retried > 0 {
-                println!(
+                say!(
                     "note: on the Redis provider these are queued to `default` — the queue a job \
                      was submitted to is not recorded once it fails"
                 );
@@ -1467,7 +1672,7 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
 fn handle_generate_command<H: Hooks>(
     component: ComponentArg,
     config: &Config,
-) -> crate::Result<()> {
+) -> Result<(), CliError> {
     use std::path::Path;
     if let ComponentArg::Override {
         template_path,
@@ -1479,13 +1684,16 @@ fn handle_generate_command<H: Hooks>(
             // ignoring the `--info` flag.
             (None, true | false) => {
                 let templates = loco_gen::template::collect();
-                println!("{}", format_templates_as_tree(templates));
+                say!("{}", format_templates_as_tree(templates));
             }
             // If a template path is provided and `--info` is enabled,
             // display the templates from the specified path.
             (Some(path), true) => {
-                let templates = loco_gen::template::collect_files_path(Path::new(&path)).unwrap();
-                println!("{}", format_templates_as_tree(templates));
+                let templates =
+                    loco_gen::template::collect_files_path(Path::new(&path)).map_err(|e| {
+                        CliError::not_found("template_not_found", format!("{path}: {e}"))
+                    })?;
+                say!("{}", format_templates_as_tree(templates));
             }
             // If a template path is provided and `--info` is disabled,
             // copy the template to the default local template path.
@@ -1495,14 +1703,14 @@ fn handle_generate_command<H: Hooks>(
                     Path::new(loco_gen::template::DEFAULT_LOCAL_TEMPLATE),
                 )?;
                 if copied_files.is_empty() {
-                    println!("{}", "No templates were found to copy.".red());
+                    say!("{}", "No templates were found to copy.".red());
                 } else {
-                    println!(
+                    say!(
                         "{}",
                         "The following templates were successfully copied:".green()
                     );
                     for f in copied_files {
-                        println!(" * {}", f.display());
+                        say!(" * {}", f.display());
                     }
                 }
             }
@@ -1520,7 +1728,7 @@ fn handle_generate_command<H: Hooks>(
             },
         )?;
         let messages = loco_gen::collect_messages(&get_result);
-        println!("{messages}");
+        say!("{messages}");
         format_generated_code();
     }
     Ok(())
@@ -1565,6 +1773,55 @@ mod tests {
     fn command_tree_is_well_formed() {
         Cli::command().debug_assert();
         Playground::command().debug_assert();
+    }
+
+    #[cfg(loco_db)]
+    fn db_command(args: &[&str]) -> RunDbCommand {
+        match Cli::try_parse_from(args).expect("parses").command {
+            Commands::Db { command, .. } => command.into(),
+            _ => panic!("expected db"),
+        }
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn db_commands_take_their_rails_names() {
+        assert!(matches!(
+            db_command(&["loco", "db", "rollback"]),
+            RunDbCommand::Down(1)
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "down", "3"]),
+            RunDbCommand::Down(3)
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "prepare"]),
+            RunDbCommand::Prepare
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema"]),
+            RunDbCommand::Schema
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema", "dump"]),
+            RunDbCommand::Schema
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema", "load"]),
+            RunDbCommand::SchemaLoad
+        ));
+        match db_command(&["loco", "db", "fixtures", "load"]) {
+            RunDbCommand::FixturesLoad(from) => assert_eq!(from, PathBuf::from("tests/fixtures")),
+            other => panic!("{other:?}"),
+        }
+        let drop = Cli::try_parse_from(["loco", "db", "drop"]).expect("parses");
+        assert!(matches!(
+            drop.command,
+            Commands::Db {
+                command: DbCommands::Drop,
+                ..
+            }
+        ));
     }
 
     #[cfg(loco_db)]
@@ -1710,5 +1967,147 @@ mod tests {
             panic!("expected task command")
         };
         assert!(params.is_empty());
+    }
+
+    // ---- the CLI output contract (see `cli::output`) -------------------
+
+    fn cli_leaves() -> Vec<String> {
+        schema::leaves(&Cli::command())
+            .into_iter()
+            .map(|(path, _)| path)
+            .collect()
+    }
+
+    /// Every command says what it prints: a new command without a `Spec` in
+    /// `cli/schema.rs` fails here, and so does a `Spec` for a command that
+    /// no longer exists.
+    #[test]
+    fn every_command_has_a_spec_and_every_spec_a_command() {
+        let leaves = cli_leaves();
+        assert!(leaves.len() > 20, "{leaves:?}");
+        for path in &leaves {
+            assert!(
+                schema::find(path).is_some(),
+                "`cargo loco {path}` has no output spec: add one to src/cli/schema.rs"
+            );
+        }
+        for spec in schema::SPECS {
+            let family = spec.path.strip_suffix(" *");
+            let used = leaves.iter().any(|leaf| match family {
+                Some(f) => leaf.split(' ').next() == Some(f),
+                None => leaf == spec.path,
+            });
+            assert!(used, "spec `{}` matches no command", spec.path);
+        }
+    }
+
+    /// `--json` and `--yes` work on every command, and `--environment` is
+    /// global: they are declared once, globally, and clap carries them down.
+    #[test]
+    fn every_command_takes_json_yes_and_environment() {
+        let root = Cli::command();
+        for flag in ["json", "yes", "environment"] {
+            let arg = root
+                .get_arguments()
+                .find(|a| a.get_long() == Some(flag))
+                .unwrap_or_else(|| panic!("no --{flag}"));
+            assert!(arg.is_global_set(), "--{flag} must be global");
+        }
+        for (path, _) in schema::leaves(&root) {
+            let args: Vec<&str> = path.split(' ').collect();
+            let mut argv = vec!["loco"];
+            argv.extend(&args);
+            argv.extend(["--json", "--yes"]);
+            // Required arguments are missing, so a parse error is expected;
+            // an *unknown flag* error is not.
+            if let Err(err) = Cli::try_parse_from(&argv) {
+                let message = err.to_string();
+                assert!(
+                    !message.contains("unexpected argument '--json'")
+                        && !message.contains("unexpected argument '--yes'"),
+                    "`{path}` rejects --json/--yes: {message}"
+                );
+            }
+        }
+    }
+
+    /// Only a command that declares itself interactive may prompt, and it
+    /// must name how to run without a terminal; a streaming command prints
+    /// no object, so it has no fields.
+    #[test]
+    fn specs_are_consistent() {
+        for spec in schema::SPECS {
+            if spec.interactive {
+                assert!(
+                    spec.non_interactive.is_some(),
+                    "{} has no escape",
+                    spec.path
+                );
+            } else {
+                assert!(spec.non_interactive.is_none(), "{}", spec.path);
+            }
+            if spec.streaming {
+                assert!(spec.fields.is_empty(), "{}", spec.path);
+            }
+            for (name, ty) in spec.fields {
+                assert!(*name != "ok", "{}: `ok` is implied", spec.path);
+                assert!(
+                    ["string", "boolean", "array", "object", "number"].contains(ty),
+                    "{}.{name}: {ty}",
+                    spec.path
+                );
+            }
+        }
+        let codes: Vec<u8> = schema::exit_codes().iter().map(|c| c.code()).collect();
+        assert_eq!(codes, [0, 1, 2, 3, 4]);
+    }
+
+    /// `help --json` lists every command with its arguments and schema.
+    #[test]
+    fn help_json_lists_every_command() {
+        let doc = schema::document(&Cli::command(), "test");
+        let listed: Vec<String> = doc["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["name"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(listed, cli_leaves());
+        for cmd in doc["commands"].as_array().unwrap() {
+            assert!(cmd["output"].is_object(), "{cmd}");
+            assert!(cmd["args"].is_array());
+        }
+        let migrate = doc["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "db seed")
+            .unwrap();
+        let args: Vec<&str> = migrate["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|a| a["long"].as_str())
+            .collect();
+        assert!(
+            args.contains(&"reset") && args.contains(&"from"),
+            "{args:?}"
+        );
+        assert!(doc["global_args"].as_array().unwrap().len() >= 3);
+    }
+
+    #[test]
+    fn error_codes_are_snake_case() {
+        for err in [
+            CliError::from(Error::TaskNotFound("x".into())),
+            CliError::from(Error::string("boom")),
+            CliError::needs_confirmation("q"),
+        ] {
+            let pattern_ok = err
+                .code
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+            assert!(pattern_ok && !err.message.is_empty(), "{err:?}");
+        }
     }
 }

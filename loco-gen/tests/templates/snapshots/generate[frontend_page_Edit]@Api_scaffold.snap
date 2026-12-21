@@ -4,9 +4,8 @@ expression: "fs::read_to_string(pages_path.join(format!(\"{page}.tsx\"))).unwrap
 ---
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { usePost, useUpdatePost } from "../../api/posts";
+import { type UpdatePost, usePost, useUpdatePost } from "../../api/posts";
 import type { PostStatus } from "../../bindings/PostStatus";
-import type { UpdatePost } from "../../bindings/UpdatePost";
 
 const STATUS_OPTIONS: PostStatus[] = ["draft", "published", "archived"];
 

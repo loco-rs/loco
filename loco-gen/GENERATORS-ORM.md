@@ -15,13 +15,13 @@ points in `src/models/mod.rs`, `src/controllers/mod.rs`, `src/app.rs`, …
 |---|---|
 | `model <name> <cols…>` | `src/migrations/m<ts>_<name>.rs` (+ registers it in `src/migrations/mod.rs`); `src/models/<plural>.rs` with a `#[model]` struct — typed columns, `#[validate(...)]` where the DSL implies it (`!` ⇒ presence, `^` ⇒ unique), `#[belongs_to(...)]` per `references` column and the matching `#[has_many(...)]` injected into the target model; `src/models/mod.rs`; `tests/models/<plural>.rs` (+ `tests/models/mod.rs`) |
 | `migration <Name> <cols…>` | `src/migrations/m<ts>_<name>.rs`, registered in `src/migrations/mod.rs`. The name picks the template: `Add…To…` (add columns), `Remove…From…`, `Rename…`, `Create…Join…` (join table), `…References…`; anything else is an empty `change`. |
-| `scaffold <name> <cols…>` | everything `model` writes, plus `src/controllers/<plural>.rs` (JWT-protected unless `--no-auth`), `src/dtos/<plural>.rs` (request/response DTOs — entities never go on the wire), and registration in `src/controllers/mod.rs`, `src/dtos/mod.rs` and `src/app.rs`. With a client-side frontend it also writes the SPA pages and API client. |
+| `scaffold <name> <cols…>` | everything `model` writes, plus `src/controllers/<plural>.rs` (JWT-protected unless `--no-auth`), `src/views/<plural>.rs` (the `<Model>View` response struct — entities never go on the wire), and registration in `src/controllers/mod.rs`, `src/views/mod.rs` and `src/app.rs`. With a client-side frontend it also writes the SPA pages and API client. |
 | `controller <name> <actions…>` | `src/controllers/<name>.rs`, registered in `src/controllers/mod.rs` and `src/app.rs`; a request test. |
 | `worker`, `task`, `mailer`, `scheduler`, `data`, `notifier`, `oauth`, `deployment` | unchanged — they never touched the ORM. |
 
 Column mapping: `references` ⇒ an explicit `Id<Target>` field plus
 `#[belongs_to]`; `enum` columns ⇒ `#[db_enum]` types namespaced
-`<Model><Column>` (scaffold DTOs get their own enum with `From` impls).
+`<Model><Column>` (scaffold views get their own enum with `From` impls).
 
 ### Behaviour worth knowing
 
@@ -52,8 +52,8 @@ Column mapping: `references` ⇒ an explicit `Id<Target>` field plus
   `update` ⇒ `PUT /api/<plural>/{id}`, `delete`/`destroy` ⇒ `DELETE /api/<plural>/{id}`.
   Any other name is a custom `GET /api/<plural>/<action>`. The generated request
   test hits the same routes.
-- **Scaffold wiring.** The scaffold creates `src/dtos/mod.rs` and `pub mod dtos;`
-  in `src/lib.rs` when the app has none, then registers the new DTO there.
+- **Scaffold wiring.** The scaffold creates `src/views/mod.rs` and `pub mod views;`
+  in `src/lib.rs` when the app has none, then registers the new view there.
 
 ## What it no longer does
 

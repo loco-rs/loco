@@ -258,8 +258,13 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
     }
 
     if config.enable {
-        let stdout_layer = init_layer(std::io::stdout, &config.format, true);
-        layers.push(stdout_layer);
+        // Under `--json` stdout holds the one JSON object: logs go to stderr.
+        let console_layer = if crate::cli::output::json_mode() {
+            init_layer(std::io::stderr, &config.format, true)
+        } else {
+            init_layer(std::io::stdout, &config.format, true)
+        };
+        layers.push(console_layer);
     }
 
     if !layers.is_empty() {
