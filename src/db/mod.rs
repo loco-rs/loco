@@ -11,7 +11,7 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
 use loco_orm::{
-    migrate::{Migrator, Status},
+    migrate::{DatabaseTasks, DbConfig, Migrator, Status},
     Db, Writable,
 };
 
@@ -25,6 +25,7 @@ pub use clock::OrmClock;
 use crate::{
     app::{AppContext, Hooks},
     config, env_vars,
+    environment::Environment,
     errors::Error,
     Result,
 };
@@ -215,6 +216,63 @@ pub async fn create(db_uri: &str) -> Result<()> {
         return Err(Error::string("database already exists"));
     }
     Ok(())
+}
+
+/// Create the database unless it is there (`db prepare`): Rails' `Created database
+/// 'name'` when it was created, `None` when it already existed.
+///
+/// # Errors
+///
+/// When the URI has no database name, or the server refuses.
+pub async fn create_if_missing(db_uri: &str) -> Result<Option<String>> {
+    let options = std::env::var(env_vars::POSTGRES_DB_OPTIONS).ok();
+    let created = Db::create_database(db_uri, options.as_deref()).await?;
+    Ok(created.then(|| {
+        loco_orm::migrate::TaskMessage::Created(DbConfig::primary(db_uri).database()).to_string()
+    }))
+}
+
+/// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
+/// and while another session is connected to a PostgreSQL database.
+///
+/// # Errors
+///
+/// In production, when there is no such database, or the server refuses.
+pub async fn drop(db_uri: &str, environment: &Environment) -> Result<String> {
+    refuse_in_production(environment, "db drop")?;
+    Ok(DatabaseTasks::drop_reported(&DbConfig::primary(db_uri))
+        .await?
+        .to_string())
+}
+
+/// Rails' protected environments: a command that destroys data does not run in production.
+///
+/// # Errors
+///
+/// In production.
+pub fn refuse_in_production(environment: &Environment, command: &str) -> Result<()> {
+    if *environment == Environment::Production {
+        return Err(Error::string(&format!(
+            "`{command}` destroys data and is refused in the production environment"
+        )));
+    }
+    Ok(())
+}
+
+/// Load the fixture folder `dir` (`tests/fixtures/<table>.yml`, Rails' fixture files) in
+/// one transaction, replacing the rows of each table that has a file; how many rows.
+///
+/// # Errors
+///
+/// When a file does not parse, names an unknown column, or a row does not insert.
+pub async fn load_fixtures(db: &Db, dir: &Path) -> Result<usize> {
+    let fixtures = loco_orm::fixtures::FixtureFolder::read(dir)?;
+    if fixtures.table_names().is_empty() {
+        return Ok(0);
+    }
+    Ok(db
+        .transaction(async |tx| fixtures.load().on(tx).await)
+        .await?)
 }
 
 /// The URI without its credentials, for logs.

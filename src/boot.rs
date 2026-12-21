@@ -312,13 +312,26 @@ pub enum RunDbCommand {
         from: PathBuf,
         dump: bool,
     },
-    /// Dump the database schema as loco-orm migration source (`schema_dump.rs`).
+    /// Dump the database schema as loco-orm migration source ([`SCHEMA_DUMP_FILE`]).
     Schema,
+    /// Empty the database and build it from [`Hooks::schema`], recording every
+    /// migration as applied (Rails `db:schema:load`).
+    SchemaLoad,
+    /// Load the schema (or migrate) and seed a database nothing has run on yet;
+    /// migrate one that has (Rails `db:prepare`, once the database exists).
+    Prepare,
+    /// Replace the rows of every table that has a fixture file in the folder (Rails
+    /// `db:fixtures:load`).
+    FixturesLoad(PathBuf),
 }
 
-/// The file `cargo loco db schema` writes.
+/// The file `cargo loco db schema` writes (Rails' `db/schema.rb`).
 #[cfg(loco_db)]
-pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
+pub const SCHEMA_DUMP_FILE: &str = "db/schema.rs";
+
+/// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
+#[cfg(loco_db)]
+const SEED_DIR: &str = "src/fixtures";
 
 /// Handles database commands.
 #[cfg(loco_db)]
@@ -365,8 +378,41 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Schema => {
             let schema = db::dump_schema(&app_context.db).await?;
+            if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
+                std::fs::create_dir_all(dir)?;
+            }
             std::fs::write(SCHEMA_DUMP_FILE, schema)?;
             println!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
+        }
+        RunDbCommand::SchemaLoad => {
+            db::refuse_in_production(&app_context.environment, "db schema load")?;
+            let schema = H::schema().ok_or_else(|| {
+                Error::string(&format!(
+                    "no schema to load: dump one with `cargo loco db schema dump` and \
+                     return its `schema` function from `Hooks::schema` ({SCHEMA_DUMP_FILE})"
+                ))
+            })?;
+            db::cli_migrator::<H>(&app_context.db)
+                .load_schema(schema)
+                .await?;
+        }
+        RunDbCommand::Prepare => {
+            let migrator = db::cli_migrator::<H>(&app_context.db);
+            if migrator.current_version().await?.is_none() {
+                if let Some(schema) = H::schema() {
+                    migrator.load_schema(schema).await?;
+                }
+                migrator.up().await?;
+                app_context
+                    .db_scope(|| H::seed(app_context, Path::new(SEED_DIR)))
+                    .await?;
+            } else {
+                migrator.up().await?;
+            }
+        }
+        RunDbCommand::FixturesLoad(from) => {
+            let loaded = db::load_fixtures(&app_context.db, &from).await?;
+            println!("Loaded {loaded} fixture rows from '{}'", from.display());
         }
     }
     Ok(())

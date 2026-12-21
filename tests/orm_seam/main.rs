@@ -696,6 +696,72 @@ async fn truncate_status_and_reset() {
     .await;
 }
 
+#[tokio::test]
+async fn db_prepare_fixtures_load_and_drop() {
+    use loco_rs::boot::{run_db, RunDbCommand};
+
+    on_each_dialect(|test_db| async move {
+        let mut config = test_db.config();
+        config.database.auto_migrate = false;
+        let ctx = loco_rs::boot::create_context::<SeamApp>(&Environment::Test, config)
+            .await
+            .expect("context");
+
+        // A database nothing has run on is migrated (and seeded); a second prepare is a no-op.
+        run_db::<SeamApp>(&ctx, RunDbCommand::Prepare)
+            .await
+            .unwrap();
+        assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 0);
+        run_db::<SeamApp>(&ctx, RunDbCommand::Prepare)
+            .await
+            .unwrap();
+        let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
+        assert!(rows.iter().all(|r| r.state != MigrationState::Pending));
+
+        // No `Hooks::schema`: nothing to load.
+        let err = run_db::<SeamApp>(&ctx, RunDbCommand::SchemaLoad)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("no schema to load"), "{err}");
+
+        // `db fixtures load` replaces the rows of every table with a file.
+        let dir = std::env::temp_dir().join(format!(
+            "seam_fixtures_load_{}_{}",
+            std::process::id(),
+            test_db.uri.split(':').next().unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("seam_notes.yml"),
+            "one: { slug: $LABEL, title: One }\ntwo: { slug: $LABEL, title: Two }\n",
+        )
+        .unwrap();
+        run_db::<SeamApp>(&ctx, RunDbCommand::FixturesLoad(dir.clone()))
+            .await
+            .unwrap();
+        run_db::<SeamApp>(&ctx, RunDbCommand::FixturesLoad(dir.clone()))
+            .await
+            .unwrap();
+        assert_eq!(Note::query().count().on(&ctx.db).await.unwrap(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Dropping is refused in production; otherwise the database goes, and
+        // `create_if_missing` brings it back once.
+        assert!(db::drop(&test_db.uri, &Environment::Production)
+            .await
+            .is_err());
+        ctx.db.close().await;
+        let dropped = db::drop(&test_db.uri, &Environment::Test).await.unwrap();
+        assert!(dropped.starts_with("Dropped database"), "{dropped}");
+        let created = db::create_if_missing(&test_db.uri).await.unwrap();
+        assert!(created.is_some_and(|m| m.starts_with("Created database")));
+        assert_eq!(db::create_if_missing(&test_db.uri).await.unwrap(), None);
+
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
 /// A yaml fixture keeps its keys and timestamps; a default insert after it does not collide
 /// (on PostgreSQL the key sequence moved past the largest seeded key).
 #[tokio::test]
