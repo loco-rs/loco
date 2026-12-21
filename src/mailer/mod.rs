@@ -12,7 +12,7 @@ use async_trait::async_trait;
 pub use email_sender::Deliveries;
 pub use email_sender::EmailSender;
 use include_dir::Dir;
-pub use mail::{Mail, MailDefaults, RenderedMail};
+pub use mail::{Mail, MailDefaults, RenderedMail, SubjectTranslator};
 use serde::{Deserialize, Serialize};
 use tracing::error;
 
