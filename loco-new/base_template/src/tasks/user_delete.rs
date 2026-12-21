@@ -2,7 +2,6 @@ use crate::models::users::User;
 use loco_rs::prelude::*;
 
 pub struct UserDelete;
-#[async_trait]
 impl Task for UserDelete {
     fn task(&self) -> TaskInfo {
         TaskInfo {

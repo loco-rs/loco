@@ -115,12 +115,12 @@ pub(super) async fn send(
     content: EmailContent,
 ) -> Result<()> {
     let (to, from) = resolve(ctx, to, from)?;
-    let Some(mailer) = &ctx.mailer else {
+    if !ctx.mailer.is_configured() {
         return Err(Error::string(
             "email notification but no mailer is configured: add a `mailer:` config block",
         ));
-    };
-    mailer
+    }
+    ctx.mailer
         .mail_multi(&MultiEmail {
             from: Some(from),
             to,

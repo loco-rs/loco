@@ -32,7 +32,6 @@ use crate::models::sessions::Session;
 
 pub struct CleanupSessions;
 
-#[async_trait]
 impl Task for CleanupSessions {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -52,10 +51,10 @@ impl Task for CleanupSessions {
 }
 ```
 
-The generator registers it in `Hooks::register_tasks` in `src/app.rs`:
+The generator registers it in `Hooks::tasks` in `src/app.rs`:
 
 ```rust
-fn register_tasks(tasks: &mut Tasks) {
+fn tasks(tasks: &mut Tasks) {
     tasks.register(tasks::cleanup_sessions::CleanupSessions);
 }
 ```
