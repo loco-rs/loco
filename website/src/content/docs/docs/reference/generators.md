@@ -186,7 +186,7 @@ The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.
 
 ### References (belongs-to foreign keys)
 
-A field typed `references` (not in the table above — handled separately in `loco-gen/src/infer.rs:29-54`) generates `t.references("<name>_id", "<names>").foreign_key(true)` (plus `.null()` for `references?`) instead of a regular column, an `Id<Target>` (or `Option<Id<Target>>`) field and a `#[belongs_to]` on the model:
+A field typed `references` (not in the table above — handled separately in `loco-gen/src/infer.rs:29-54`) generates `t.references("<name>_id", "<names>").foreign_key(true)` (plus `.null()` for `references?`) instead of a regular column, and a `#[belongs_to]` on the model (`#[belongs_to(name: Target, optional)]` for `references?`). The attribute adds the `name_id: Id<Target>` field (`Option<Id<Target>>` when optional) itself; the struct declares none:
 
 | Syntax | Meaning |
 |---|---|

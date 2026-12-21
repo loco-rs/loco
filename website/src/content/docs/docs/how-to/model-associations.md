@@ -25,7 +25,6 @@ use loco_rs::prelude::*;
 #[has_many(comments: Comment)]
 pub struct Post {
     pub id: Id<Post>,
-    pub user_id: Id<User>,
     pub title: String,
 }
 ```
