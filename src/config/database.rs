@@ -79,6 +79,18 @@ pub struct Database {
     /// `SQLite`-only settings. Ignored for other databases.
     #[serde(default)]
     pub sqlite: SqliteConfig,
+
+    /// Rails' `strict_loading_by_default`: a lazy association read
+    /// (`record.related(..)`) is an error, so an N+1 shows up in development.
+    /// Load associations with the query (`includes`), or say
+    /// `record.strict_loading_off()`. Applies to the whole process.
+    #[serde(default)]
+    pub strict_loading_by_default: bool,
+
+    /// Rails' `query_log_tags_enabled`: end each statement with a comment
+    /// naming what sent it, `/*action:show,controller:posts*/`.
+    #[serde(default)]
+    pub query_log_tags: bool,
 }
 
 /// `SQLite` settings shared by the database and the `SQLite` queue.

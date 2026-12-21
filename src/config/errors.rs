@@ -29,6 +29,22 @@ pub struct Errors {
     /// [`error_pages`](crate::controller::middleware::error_pages).
     #[serde(default = "default_pages")]
     pub pages: bool,
+
+    /// Answer a server error in development with the line that raised it, the
+    /// request and the queries it ran, as Rails' debug page; JSON clients get
+    /// them in a `debug` member. Unset means on in development. Never used in
+    /// other environments.
+    #[serde(default)]
+    pub debug_page: Option<bool>,
+
+    /// Where `ctx.errors.report(..)` goes: the names of
+    /// [`ErrorSink`](crate::error_reporter::ErrorSink)s. `log` is built in.
+    #[serde(default = "default_sinks")]
+    pub sinks: Vec<String>,
+}
+
+fn default_sinks() -> Vec<String> {
+    vec!["log".to_string()]
 }
 
 const fn default_pages() -> bool {
@@ -40,6 +56,8 @@ impl Default for Errors {
         Self {
             validation_response: ValidationResponse::default(),
             pages: default_pages(),
+            debug_page: None,
+            sinks: default_sinks(),
         }
     }
 }

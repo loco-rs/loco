@@ -423,6 +423,9 @@ pub async fn create_context<H: Hooks>(
     #[cfg(not(loco_db))]
     let cache = cache::create_cache_provider_with_clock(&config, &clock).await?;
     let storage = storage::create_storage_provider(&config)?;
+    let errors = crate::error_reporter::ErrorReporter::new(config.errors.sinks.clone());
+    #[cfg(loco_db)]
+    crate::instrumentation::sql::install(&db, &config, environment);
     let ctx = AppContext {
         environment: environment.clone(),
         #[cfg(loco_db)]
@@ -436,6 +439,7 @@ pub async fn create_context<H: Hooks>(
         shared_store: Arc::new(crate::app::SharedStore::default()),
         clock,
         routes: crate::controller::RouteTable::default(),
+        errors,
     };
 
     // Refuse a session configuration that cannot work. The server-side store

@@ -9,6 +9,7 @@
 
 use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
+use std::panic::Location;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -184,6 +185,41 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __as_db dyn_as_db() -> Option<&Db>;
     sync __bulk_pool dyn_bulk_pool() -> Option<&Db>;
 });
+
+tokio::task_local! {
+    /// Where in the program the running terminal was called (the `↳` line of the SQL log).
+    static SOURCE: &'static Location<'static>;
+}
+
+/// `fut` with `at` as the call site its statements report. No allocation: a thread-local swap
+/// around each poll.
+#[doc(hidden)]
+pub fn __source<F: Future>(
+    at: &'static Location<'static>,
+    fut: F,
+) -> TaskLocalFuture<&'static Location<'static>, F> {
+    // A terminal the ORM calls on the program's behalf (`find_or_create_by` reading first)
+    // reports the program's call, not its own.
+    let at = if at.file().starts_with(orm_source_dir()) {
+        current_source().unwrap_or(at)
+    } else {
+        at
+    };
+    SOURCE.scope(at, fut)
+}
+
+/// This crate's `src/` as [`Location::file`] spells it.
+fn orm_source_dir() -> &'static str {
+    let here = Location::caller().file();
+    here.strip_suffix("exec/erased.rs")
+        .or_else(|| here.strip_suffix("exec\\erased.rs"))
+        .unwrap_or(here)
+}
+
+/// The call site of the terminal now running, if any.
+pub(super) fn current_source() -> Option<&'static Location<'static>> {
+    SOURCE.try_with(|at| *at).ok()
+}
 
 /// A statement waiting to run: `.await` runs it on the executor in scope ([`Current`]: the
 /// enclosing transaction or [`Db::scope`], else the default database); `.on(&e)` runs it on `e`

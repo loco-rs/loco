@@ -199,10 +199,19 @@ impl Job {
         if self.shell {
             Ok(shell_process(&self.run))
         } else {
-            Ok(duct::cmd(
+            // `--write`: a configured task is meant to run, in production too;
+            // the audit line names the scheduler unless `LOCO_ACTOR` does.
+            let task = duct::cmd(
                 binary_path,
-                std::iter::once("task".to_string()).chain(self.task_arguments()?),
-            ))
+                ["--write".to_string(), "task".to_string()]
+                    .into_iter()
+                    .chain(self.task_arguments()?),
+            );
+            Ok(if std::env::var_os(crate::env_vars::ACTOR).is_none() {
+                task.env(crate::env_vars::ACTOR, "scheduler")
+            } else {
+                task
+            })
         }
     }
 }

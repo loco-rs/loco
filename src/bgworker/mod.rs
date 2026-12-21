@@ -23,9 +23,12 @@ pub(crate) mod sql;
 pub mod sqlt;
 
 #[cfg(feature = "postgres")]
+use tracing::Instrument as _;
+
 use crate::config::PostgresQueueConfig;
 #[cfg(feature = "sqlite")]
 use crate::config::SqliteQueueConfig;
+use crate::instrumentation;
 use crate::{
     app::AppContext,
     config::{self, Config, QueueConfig, RedisQueueConfig, WorkerMode},
@@ -137,7 +140,8 @@ where
     W: BackgroundWorker<Args> + 'static,
 {
     let worker = Arc::new(worker);
-    Box::new(move |_job_id: JobId, job_data: JobData| {
+    let name = job_name::<W>();
+    Box::new(move |job_id: JobId, job_data: JobData| {
         let w = worker.clone();
         let scope = scope.clone();
         Box::pin(async move {
@@ -145,9 +149,13 @@ where
             match args {
                 Ok(args) => {
                     // Wrap the perform call in catch_unwind to handle panics
-                    match std::panic::AssertUnwindSafe(scope.run(|| w.perform(args)))
-                        .catch_unwind()
-                        .await
+                    match std::panic::AssertUnwindSafe(performing(
+                        name,
+                        &job_id,
+                        scope.run(|| w.perform(args)),
+                    ))
+                    .catch_unwind()
+                    .await
                     {
                         Ok(result) => result,
                         Err(panic) => {
@@ -166,6 +174,26 @@ where
         })
             as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
     })
+}
+
+/// The worker's type name, without its module.
+fn job_name<W: ?Sized>() -> &'static str {
+    let name = std::any::type_name::<W>();
+    name.rsplit("::").next().unwrap_or(name)
+}
+
+/// Run a job inside its `perform.job` span, with its statements tagged.
+async fn performing<F: std::future::Future>(name: &'static str, id: &str, job: F) -> F::Output {
+    let span = tracing::info_span!(
+        "perform.job",
+        job = name,
+        job.id = id,
+        otel.kind = "consumer"
+    );
+    #[cfg(loco_db)]
+    let job =
+        crate::instrumentation::sql::tagged(crate::instrumentation::sql::Tagged::Job(name), job);
+    job.instrument(span).await
 }
 
 /// What a queued job runs inside of: the app's clock as the one
@@ -1091,6 +1119,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
         if !matches!(ctx.config.workers.mode, WorkerMode::BackgroundQueue) {
             return Self::perform_later(ctx, args).await;
         }
+        instrumentation::job_enqueued(instrumentation::describe_job(&Self::class_name(), &args));
         let Some(p) = &ctx.queue_provider else {
             return Err(Error::QueueProviderMissing);
         };
@@ -1152,6 +1181,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
     where
         Self: Sized,
     {
+        instrumentation::job_enqueued(instrumentation::describe_job(&Self::class_name(), &args));
         let job_id = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 let Some(p) = &ctx.queue_provider else {
@@ -1218,6 +1248,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
     where
         Self: Sized,
     {
+        instrumentation::job_enqueued(instrumentation::describe_job(&Self::class_name(), &args));
         let job_id = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 if let Some(p) = &ctx.queue_provider {
@@ -1302,6 +1333,9 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
     {
         if jobs.is_empty() {
             return Ok(Vec::new());
+        }
+        for (args, _) in &jobs {
+            instrumentation::job_enqueued(instrumentation::describe_job(&Self::class_name(), args));
         }
         let job_ids = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {

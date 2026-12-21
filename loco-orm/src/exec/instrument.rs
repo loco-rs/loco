@@ -1,12 +1,20 @@
 //! Statement instrumentation (SPEC §7.8, D73): every statement an executor sends is
 //! reported to the hooks registered on its `Db`, with its binds, timing and outcome.
 
+use std::panic::Location;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use crate::ast::{AssociationUse, Statement};
 use crate::error::{Dialect, Error, Result};
 use crate::types::Value;
+
+const fn dialect_name(dialect: Dialect) -> &'static str {
+    match dialect {
+        Dialect::Postgres => "postgresql",
+        _ => "sqlite",
+    }
+}
 
 type Hook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 /// A subscriber whose error comes back to the caller of the statement (a Rails subscriber that raises).
@@ -942,6 +950,13 @@ impl Hooks {
             lock_wait: None,
             label: statement.label,
             transaction: None,
+            source: super::erased::current_source(),
+            span: tracing::info_span!(
+                "sql.orm",
+                otel.kind = "client",
+                db.system = dialect_name(dialect),
+                db.statement = statement.sql.as_str(),
+            ),
         })
     }
 
@@ -975,6 +990,7 @@ impl Hooks {
             cached: true,
             transaction: None,
             pool: self.pool(),
+            source: super::erased::current_source(),
         };
         for hook in hooks {
             hook(&event);
@@ -997,6 +1013,8 @@ impl Hooks {
             lock_wait: None,
             label: None,
             transaction: None,
+            source: super::erased::current_source(),
+            span: tracing::Span::none(),
         })
     }
 }
@@ -1012,6 +1030,9 @@ pub struct Pending {
     lock_wait: Option<Duration>,
     label: Option<&'static crate::ast::Label>,
     transaction: Option<u64>,
+    source: Option<&'static Location<'static>>,
+    /// Open from the send to the last row, so an exporter sees the statement's duration.
+    span: tracing::Span,
 }
 
 impl Pending {
@@ -1042,14 +1063,17 @@ impl Pending {
             label: self.label,
             cached: false,
             pool: self.hooks.pool(),
+            source: self.source,
         };
-        for hook in self.hooks.snapshot() {
-            hook(&event);
-        }
-        self.hooks
-            .snapshot_fallible()
-            .iter()
-            .find_map(|hook| hook(&event).err())
+        self.span.in_scope(|| {
+            for hook in self.hooks.snapshot() {
+                hook(&event);
+            }
+            self.hooks
+                .snapshot_fallible()
+                .iter()
+                .find_map(|hook| hook(&event).err())
+        })
     }
 
     pub fn fetched<T>(self, result: &Result<Vec<T>>) -> Option<Error> {
@@ -1152,6 +1176,7 @@ pub struct StatementEvent<'a> {
     label: Option<&'static crate::ast::Label>,
     cached: bool,
     pool: u64,
+    source: Option<&'static Location<'static>>,
 }
 
 /// The kind of statement an event reports (Rails' `payload[:name]` suffix: `Load`, `Create`,
@@ -1315,6 +1340,13 @@ impl StatementEvent<'_> {
     #[must_use]
     pub const fn transaction(&self) -> Option<u64> {
         self.transaction
+    }
+
+    /// Where the program called the terminal that sent this statement; `None` for a statement
+    /// no terminal sent (transaction control, a statement built by hand).
+    #[must_use]
+    pub const fn source(&self) -> Option<&'static Location<'static>> {
+        self.source
     }
 
     /// The SQL text, with the dialect's placeholders (`?` or `$n`).

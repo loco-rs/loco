@@ -16,8 +16,12 @@
 #[cfg(loco_db)]
 use {crate::boot::run_db, crate::db};
 
+mod logs;
 pub mod output;
 mod tree;
+mod write_gate;
+
+pub use write_gate::{require_write, Audit};
 
 pub use tree::format_templates_as_tree;
 use tree::show_list_endpoints;
@@ -62,10 +66,25 @@ struct Cli {
     /// Specify the environment
     #[arg(short, long, global = true, help = &format!("Specify the environment [default: {}]", DEFAULT_ENVIRONMENT))]
     environment: Option<String>,
+
+    /// Allow a command that writes to run in production.
+    #[arg(long, global = true)]
+    write: bool,
 }
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Show the development log
+    Logs {
+        /// Only entries from the last 90s, 5m, 2h or 1d
+        #[arg(long, value_parser = logs::parse_since)]
+        since: Option<chrono::Duration>,
+        /// Only entries at least this severe
+        #[arg(long, value_enum)]
+        level: Option<logs::Level>,
+        #[command(flatten)]
+        output: output::OutputArgs,
+    },
     /// Start an app
     #[command(group(ArgGroup::new("start_mode").args(&["worker", "server_and_worker", "all"])))]
     #[clap(alias("s"))]
@@ -588,6 +607,75 @@ impl From<DbCommands> for RunDbCommand {
     }
 }
 
+impl Commands {
+    /// The name of the command when it writes to the app's data.
+    fn write_name(&self) -> Option<String> {
+        let name = match self {
+            Self::Task {
+                name: Some(name), ..
+            } => return Some(format!("task {name}")),
+            #[cfg(loco_db)]
+            Self::Db { command, .. } => match command {
+                DbCommands::Create => "db create",
+                DbCommands::Migrate => "db migrate",
+                DbCommands::Down { .. } => "db down",
+                DbCommands::Redo { .. } => "db redo",
+                DbCommands::Reset => "db reset",
+                DbCommands::Truncate => "db truncate",
+                // `--dump` writes files, not the database.
+                DbCommands::Seed { dump: false, .. } => "db seed",
+                DbCommands::Seed { .. } | DbCommands::Status | DbCommands::Schema => return None,
+            },
+            Self::Jobs { command } => match command {
+                JobsCommands::Cancel { .. } => "jobs cancel",
+                JobsCommands::Tidy {} => "jobs tidy",
+                JobsCommands::Purge { .. } => "jobs purge",
+                JobsCommands::Import { .. } => "jobs import",
+                JobsCommands::Retry { .. } => "jobs retry",
+                JobsCommands::Requeue { .. } => "jobs requeue",
+                JobsCommands::Dump { .. } => return None,
+            },
+            _ => return None,
+        };
+        Some(name.to_string())
+    }
+}
+
+/// Stop a production write that lacks `--write`, before anything connects.
+fn gate(cli: &mut Cli, environment: &Environment) -> Option<Audit> {
+    let mut write = cli.write;
+    // A task's arguments are passed through, so `--write` after its name
+    // arrives among them.
+    if let Commands::Task { params, .. } = &mut cli.command {
+        let count = params.len();
+        params.retain(|param| param != "--write");
+        write |= params.len() != count;
+    }
+    let name = cli.command.write_name()?;
+    require_write(&name, write, environment).unwrap_or_else(|err| {
+        let code = output::emit_error(output::OutputFormat::Text, &err);
+        exit(i32::from(code.code()));
+    })
+}
+
+/// `cargo loco logs`, which reads a file and needs no app.
+fn show_logs(command: &Commands, environment: &Environment) {
+    if let Commands::Logs {
+        since,
+        level,
+        output,
+    } = command
+    {
+        let code = logs::run(
+            &logger::dev_log_path(environment),
+            *since,
+            *level,
+            output.format(),
+        );
+        exit(i32::from(code.code()));
+    }
+}
+
 #[derive(clap::ValueEnum, Clone)]
 pub enum DeploymentKind {
     Docker,
@@ -786,8 +874,12 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
 }
 
 #[cfg(loco_db)]
-async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
-    let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
+async fn main_with<H: Hooks>(mut cli: Cli) -> crate::Result<()> {
+    let environment: Environment = cli
+        .environment
+        .clone()
+        .unwrap_or_else(resolve_from_env)
+        .into();
 
     // `doctor --production` used to be a filter over which checks ran, while the
     // config it checked stayed whatever the ambient environment resolved to —
@@ -808,7 +900,9 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
         _ => environment,
     };
 
+    show_logs(&cli.command, &environment);
     let config = H::load_config(&environment).await?;
+    let audit = gate(&mut cli, &environment);
 
     // `db create` runs before the context exists: the context connects to the database,
     // which is the thing being created (PostgreSQL: the database is missing, so the
@@ -819,6 +913,7 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
     } = &cli.command
     {
         logger::init::<H>(&config.logger)?;
+        audit.iter().for_each(Audit::record);
         db::create(&config.database.uri).await?;
         return Ok(());
     }
@@ -831,9 +926,13 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
             Commands::Db { verbose, .. } => {
                 logger::init_for_db_command::<H>(&app_context.config.logger, *verbose)?;
             }
-            _ => logger::init::<H>(&app_context.config.logger)?,
+            command => logger::init_for_command::<H>(
+                &app_context,
+                matches!(command, Commands::Start { .. }),
+            )?,
         }
     }
+    audit.iter().for_each(Audit::record);
 
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();
@@ -994,6 +1093,7 @@ async fn dispatch_common<H: Hooks>(
         // delegating here. Map them to an explicit error instead of a
         // wildcard arm so the match stays exhaustive against future
         // `Commands` variants.
+        Commands::Logs { .. } => show_logs(&command, environment),
         Commands::Start { .. } => {
             return Err(Error::string(
                 "internal error: `Start` command must be handled by the caller, not \
@@ -1013,15 +1113,22 @@ async fn dispatch_common<H: Hooks>(
 
 #[cfg(not(loco_db))]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
-    let cli = Cli::parse();
-    let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
+    let mut cli = Cli::parse();
+    let environment: Environment = cli
+        .environment
+        .clone()
+        .unwrap_or_else(resolve_from_env)
+        .into();
 
+    show_logs(&cli.command, &environment);
     let config = H::load_config(&environment).await?;
+    let audit = gate(&mut cli, &environment);
     let app_context = create_context::<H>(&environment, config).await?;
 
     if !H::init_logger(&app_context)? {
-        logger::init::<H>(&app_context.config.logger)?;
+        logger::init_for_command::<H>(&app_context, matches!(cli.command, Commands::Start { .. }))?;
     }
+    audit.iter().for_each(Audit::record);
 
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();

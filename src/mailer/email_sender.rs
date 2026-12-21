@@ -10,6 +10,9 @@ use lettre::{
 use tracing::error;
 
 use super::{Email, MultiEmail, Result, DEFAULT_FROM_SENDER};
+use tracing::Instrument as _;
+
+use crate::instrumentation;
 use crate::{config, errors::Error};
 
 /// An enumeration representing the possible transport methods for sending
@@ -121,6 +124,15 @@ impl EmailSender {
     /// When email doesn't send successfully or has an error to build the
     /// message
     pub async fn mail(&self, email: &Email) -> Result<()> {
+        let started = std::time::Instant::now();
+        self.deliver(email)
+            .instrument(tracing::info_span!("deliver.mailer", otel.kind = "client"))
+            .await?;
+        instrumentation::mail_delivered(&email.to, &email.subject, started);
+        Ok(())
+    }
+
+    async fn deliver(&self, email: &Email) -> Result<()> {
         let content = MultiPart::alternative_plain_html(email.text.clone(), email.html.clone());
         let mut builder = Message::builder()
             .from(
@@ -175,6 +187,15 @@ impl EmailSender {
     /// When email doesn't send successfully or has an error to build the
     /// message
     pub async fn mail_multi(&self, email: &MultiEmail) -> Result<()> {
+        let started = std::time::Instant::now();
+        self.deliver_multi(email)
+            .instrument(tracing::info_span!("deliver.mailer", otel.kind = "client"))
+            .await?;
+        instrumentation::mail_delivered(&email.to.join(", "), &email.subject, started);
+        Ok(())
+    }
+
+    async fn deliver_multi(&self, email: &MultiEmail) -> Result<()> {
         let content = MultiPart::alternative_plain_html(email.text.clone(), email.html.clone());
         let mut builder = Message::builder().from(
             email

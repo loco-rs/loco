@@ -17,6 +17,7 @@ use axum::Router as AxumRouter;
 use dashmap::DashMap;
 
 #[cfg(feature = "mailer")]
+use crate::error_reporter::ErrorReporter;
 use crate::mailer::EmailSender;
 
 use crate::{
@@ -288,6 +289,9 @@ pub struct AppContext {
     /// free function [`path`](crate::controller::path) does the same without
     /// a `ctx`.
     pub routes: RouteTable,
+    /// Rails' `Rails.error`: `ctx.errors.report(&err, context!(..))` sends an
+    /// error to the sinks `errors.sinks` names.
+    pub errors: ErrorReporter,
 }
 
 /// Builder for [`AppContext`].
@@ -311,6 +315,7 @@ pub struct AppContextBuilder {
     shared_store: Option<Arc<SharedStore>>,
     clock: Option<Clock>,
     routes: Option<RouteTable>,
+    errors: Option<ErrorReporter>,
 }
 
 impl AppContext {
@@ -333,6 +338,7 @@ impl AppContext {
             shared_store: None,
             clock: None,
             routes: None,
+            errors: None,
         }
     }
 
@@ -350,6 +356,7 @@ impl AppContext {
             shared_store: None,
             clock: None,
             routes: None,
+            errors: None,
         }
     }
 
@@ -387,6 +394,7 @@ impl AppContext {
             shared_store: Some(self.shared_store),
             clock: Some(self.clock),
             routes: Some(self.routes),
+            errors: Some(self.errors),
         }
     }
 }
@@ -559,6 +567,11 @@ impl AppContextBuilder {
         self.routes = Some(routes);
         self
     }
+    /// Set the error reporter (default: the `log` sink alone).
+    pub fn errors(mut self, errors: ErrorReporter) -> Self {
+        self.errors = Some(errors);
+        self
+    }
     /// Finalize the [`AppContext`], filling any unset optional component with a
     /// no-op default.
     #[must_use]
@@ -582,6 +595,7 @@ impl AppContextBuilder {
                 .unwrap_or_else(|| Arc::new(SharedStore::default())),
             clock: self.clock.unwrap_or_default(),
             routes: self.routes.unwrap_or_default(),
+            errors: self.errors.unwrap_or_default(),
         }
     }
 }
@@ -663,6 +677,17 @@ pub trait Hooks: Send + 'static {
     /// If fails returns an error
     fn init_logger(_ctx: &AppContext) -> Result<bool> {
         Ok(false)
+    }
+
+    /// More tracing layers next to Loco's own, such as an OpenTelemetry
+    /// exporter reading the `process_action.controller`, `sql.orm`,
+    /// `perform.job` and `deliver.mailer` spans. The `logger:` level and
+    /// filter apply to them too.
+    ///
+    /// # Errors
+    /// When a layer cannot be built.
+    fn log_layers(_ctx: &AppContext) -> Result<Vec<crate::logger::BoxedLayer>> {
+        Ok(Vec::new())
     }
 
     /// Loads the configuration settings for the application based on the given environment.

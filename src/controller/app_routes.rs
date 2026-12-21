@@ -15,6 +15,7 @@ use axum::{
 };
 use regex::Regex;
 
+use crate::instrumentation::{self, Observe};
 use crate::{
     app::{AppContext, Hooks},
     clock::Clock,
@@ -374,7 +375,10 @@ impl AppRoutes {
             // knows no controller or action for a route, so none is added.
             app = app.route(
                 &router.uri,
-                route_info::with_route_info(router.method, None),
+                route_info::with_route_info(
+                    crate::instrumentation::instrument(router.method),
+                    None,
+                ),
             );
         }
 
@@ -409,6 +413,7 @@ where
     router.layer(from_fn_with_state(
         RequestScope {
             clock: ctx.clock.clone(),
+            observe: Observe::new(&ctx.config, &ctx.environment, ctx.errors.clone()),
             errors: Arc::new(ctx.config.errors.clone()),
             routes: ctx.routes.clone(),
             #[cfg(loco_db)]
@@ -422,6 +427,7 @@ where
 #[derive(Clone)]
 struct RequestScope {
     clock: Clock,
+    observe: Observe,
     errors: Arc<Errors>,
     routes: RouteTable,
     #[cfg(loco_db)]
@@ -438,6 +444,11 @@ struct RequestScope {
 /// [`scoped_body::scope_body`] keeps the clock, route table and database in
 /// scope for it.
 async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Next) -> Response {
+    let observe = scope.observe.clone();
+    instrumentation::observe(observe, req, |req| serve_scoped(scope, req, next)).await
+}
+
+async fn serve_scoped(scope: RequestScope, req: Request, next: Next) -> Response {
     let errors = scope.errors;
     let run = || {
         let routes = scope.routes.clone();

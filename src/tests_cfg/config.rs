@@ -12,6 +12,7 @@ use tree_fs::{Tree, TreeBuilder};
 pub fn test_config() -> Config {
     Config {
         logger: config::Logger {
+            sql_spans: false,
             enable: false,
             pretty_backtrace: true,
             level: logger::LogLevel::Off,
@@ -65,6 +66,8 @@ pub fn test_config() -> Config {
 #[must_use]
 pub fn get_database_config() -> config::Database {
     config::Database {
+        strict_loading_by_default: false,
+        query_log_tags: false,
         uri: "sqlite::memory:".to_string(),
         enable_logging: false,
         min_connections: 1,

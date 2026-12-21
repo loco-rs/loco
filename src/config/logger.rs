@@ -37,7 +37,10 @@ pub struct Logger {
 
     /// Set the logger format.
     ///
-    /// * options: `compact` | `pretty` | `json`
+    /// * options: `compact` | `pretty` | `json` | `rails`
+    ///
+    /// `rails` prints one block per request (`Started .. Completed ..`) with
+    /// its SQL; `json` writes the same as one object per line.
     /// * default: `compact`
     #[serde(default)]
     pub format: logger::Format,
@@ -48,6 +51,12 @@ pub struct Logger {
     /// libraries. See more [here](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives)
     #[serde(default)]
     pub override_filter: Option<String>,
+
+    /// Open an `sql.orm` span for every statement, for an exporter such as
+    /// OpenTelemetry added with `Hooks::log_layers`. The `rails` and `json`
+    /// formats and development already do.
+    #[serde(default)]
+    pub sql_spans: bool,
 
     /// Set this if you want to write log to file
     #[serde(default)]

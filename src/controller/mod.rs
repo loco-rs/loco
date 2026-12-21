@@ -302,6 +302,13 @@ impl IntoResponse for Error {
     /// Convert an `Error` into an HTTP response.
     #[allow(clippy::cognitive_complexity, clippy::too_many_lines)]
     fn into_response(self) -> Response {
+        // The `Debug` form of an `HttpError` or a wrapper holds its causes.
+        if !matches!(self, Self::WithBacktrace { .. }) {
+            crate::instrumentation::error_answered(&match &self {
+                Self::Http(inner) => inner.to_string(),
+                other => other.to_string(),
+            });
+        }
         match &self {
             Self::WithBacktrace {
                 inner,

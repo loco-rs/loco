@@ -1321,13 +1321,20 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// # Errors
     /// `Error::Validation` when a rule fails (nothing is written), or the first failure of a
     /// write, which rolls everything back.
+    #[track_caller]
     pub fn save(
         self,
     ) -> Run<
         impl IntoFuture<Output = Result<M>, IntoFuture = impl Future<Output = Result<M>>>,
         PrimaryOnly<MultiStatement>,
     > {
-        Run::__lazy(move || async move { self.in_scope().await.map(Saved::into_record) })
+        let at = std::panic::Location::caller();
+        Run::__lazy(move || {
+            crate::exec::__source(
+                at,
+                async move { self.in_scope().await.map(Saved::into_record) },
+            )
+        })
     }
 
     #[doc(hidden)]
@@ -1380,6 +1387,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     ///
     /// # Errors
     /// As [`save`](Self::save).
+    #[track_caller]
     pub fn save_ref(
         &self,
     ) -> Run<
@@ -1394,13 +1402,15 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// [`save`](Self::save), and the result also says what the write changed
     /// (Rails `saved_change_to_name` after `car.save`).
+    #[track_caller]
     pub fn save_saved(
         self,
     ) -> Run<
         impl IntoFuture<Output = Result<Saved<M>>, IntoFuture = impl Future<Output = Result<Saved<M>>>>,
         PrimaryOnly<MultiStatement>,
     > {
-        Run::__lazy(move || self.in_scope())
+        let at = std::panic::Location::caller();
+        Run::__lazy(move || crate::exec::__source(at, self.in_scope()))
     }
 
     #[doc(hidden)]

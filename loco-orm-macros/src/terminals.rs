@@ -291,7 +291,14 @@ impl Terminal {
                 }
             },
         );
-        quote!(#(#attrs)* #vis #wrapper { #p::exec::Run::__lazy(move || async move { #body }) })
+        quote! {
+            #(#attrs)*
+            #[track_caller]
+            #vis #wrapper {
+                let __at = ::core::panic::Location::caller();
+                #p::exec::Run::__lazy(move || #p::exec::__source(__at, async move { #body }))
+            }
+        }
     }
 }
 
