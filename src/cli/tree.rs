@@ -3,6 +3,7 @@
 
 use std::{collections::BTreeMap, fmt::Write, path::PathBuf};
 
+use crate::cli::output::say;
 use colored::Colorize;
 
 use crate::{
@@ -29,34 +30,35 @@ pub fn show_list_endpoints<H: Hooks>(
     filter: &RouteFilter,
     expanded: bool,
     format: RoutesFormat,
-) {
+) -> serde_json::Value {
     let mut entries = list_route_entries::<H>(ctx);
     entries.sort_by(|a, b| a.uri.cmp(&b.uri));
     let report =
         RouteReport::new(entries.iter().map(RouteRow::of_entry).collect()).filtered(filter);
     match (format, expanded) {
-        (RoutesFormat::Json, _) => println!("{}", report.json()),
-        (RoutesFormat::Table, true) => print!("{}", report.expanded()),
-        (RoutesFormat::Table, false) => print!("{}", report.table()),
+        (RoutesFormat::Json, _) => say!("{}", report.json()),
+        (RoutesFormat::Table, true) => say!("{}", report.expanded().trim_end_matches('\n')),
+        (RoutesFormat::Table, false) => say!("{}", report.table().trim_end_matches('\n')),
     }
     if format == RoutesFormat::Table {
         show_route_check(&entries);
     }
+    serde_json::from_str(&report.json()).unwrap_or_default()
 }
 
 /// What the boot-time route check has to say, under the table.
 fn show_route_check(entries: &[RouteEntry]) {
     let report = route_table::check(entries);
     if !report.errors.is_empty() {
-        println!();
-        println!("{}", report.error_message().red());
+        say!();
+        say!("{}", report.error_message().red());
     }
     if !report.warnings.is_empty() {
-        println!();
-        println!("{}", report.warning_message().yellow());
+        say!();
+        say!("{}", report.warning_message().yellow());
     }
     for note in &report.notes {
-        println!("note: {note}");
+        say!("note: {note}");
     }
 }
 

@@ -328,9 +328,8 @@ where
 /// The migrator `cargo loco db` uses: one plain [`progress_line`] per migration on stdout.
 pub(crate) fn cli_migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
     with_progress(Migrator::new(db, H::migrations()), |line| {
-        use std::io::Write;
-        // A closed stdout (`| head`) is not a reason to fail the migration.
-        let _ = writeln!(std::io::stdout().lock(), "{line}");
+        // One line on stdout (stderr under `--json`).
+        crate::cli::output::say_args(format_args!("{line}"));
     })
 }
 
