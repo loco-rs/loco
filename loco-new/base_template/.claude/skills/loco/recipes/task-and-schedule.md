@@ -6,7 +6,7 @@ look interchangeable and are not. Loco copies Rails' answer exactly.
 | Loco | Rails ancestor | Triggered by | Use when |
 |---|---|---|---|
 | **`Task`** | `rake task` | a human at a CLI | one-off / operational work |
-| **`BackgroundWorker`** | Active Job | your code, mid-request | the request must return first |
+| **`Job`** | Active Job | your code, mid-request | the request must return first |
 | **Scheduler** | `whenever` / cron | the clock | recurring on a wall-clock schedule |
 
 **The scheduler does not contain work.** Its config holds a `run:` string that
@@ -32,7 +32,6 @@ use crate::models::sessions::Session;
 
 pub struct CleanupSessions;
 
-#[async_trait]
 impl Task for CleanupSessions {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -52,10 +51,10 @@ impl Task for CleanupSessions {
 }
 ```
 
-The generator registers it in `Hooks::register_tasks` in `src/app.rs`:
+The generator registers it in `Hooks::tasks` in `src/app.rs`:
 
 ```rust
-fn register_tasks(tasks: &mut Tasks) {
+fn tasks(tasks: &mut Tasks) {
     tasks.register(tasks::cleanup_sessions::CleanupSessions);
 }
 ```

@@ -334,3 +334,54 @@ async fn secrets_in_the_path_are_masked() {
     assert!(log.contains("Started GET /reset/[FILTERED]"), "{log}");
     assert!(!log.contains("abc123"), "{log}");
 }
+
+struct NotifyJob;
+
+impl crate::jobs::Job for NotifyJob {
+    type Args = Note;
+
+    async fn perform(_ctx: &AppContext, _note: Note) -> Result<()> {
+        Ok(())
+    }
+}
+
+async fn notify(State(ctx): State<AppContext>) -> Result<String> {
+    let note = Note::find(1).await?;
+    <NotifyJob as crate::jobs::Job>::perform_later(&ctx, &note).await?;
+    Ok("ok".to_string())
+}
+
+#[tokio::test]
+async fn a_drawn_route_names_its_action_and_the_jobs_it_queued() {
+    let ctx = context(Format::Rails, Environment::Test).await;
+    let mut set = crate::controller::RouteSet::new();
+    set.get("/drawn", notify);
+    let router = set.into_router(&ctx).expect("routes");
+    let router = crate::controller::scope_requests(router, &ctx).with_state(ctx.clone());
+
+    let buffer = Buffer::default();
+    let subscriber = tracing_subscriber::registry()
+        .with(crate::logger::init_layer(
+            buffer.clone(),
+            &Format::Rails,
+            false,
+        ))
+        .with(tracing_subscriber::EnvFilter::new(
+            "loco_rs=info,loco_orm=info",
+        ));
+    let guard = tracing::subscriber::set_default(subscriber);
+    let request = Request::get("/drawn").body(Body::empty()).expect("request");
+    let response = router.oneshot(request).await.expect("response");
+    drop(guard);
+
+    let log = buffer.text();
+    assert_eq!(response.status(), StatusCode::OK, "{log}");
+    for expected in [
+        "Processing by ",
+        "#notify",
+        "Enqueued NotifyJob (note 1)",
+        "Jobs: 1",
+    ] {
+        assert!(log.contains(expected), "missing {expected}:\n{log}");
+    }
+}

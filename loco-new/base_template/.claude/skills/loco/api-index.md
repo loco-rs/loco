@@ -12,7 +12,7 @@ since they restate the trait's own API.
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authenticable`, `BackgroundWorker`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Initializer`, `IntoResponse`, `Invalid`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `Query`, `Queue`, `RemoteIP`, `RespondTo`, `Response`, `Result`, `Routes`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Authenticable`, `BackgroundWorker`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `Query`, `Queue`, `RemoteIP`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `Routes`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
@@ -73,7 +73,9 @@ since they restate the trait's own API.
 - `fn` **dump**`(_ctx: &AppContext, _base: &Path) -> Pin<Box<dyn Future + Send>>` — Dumps database tables to YAML fixtures under `base`, the counterpart to
 - `fn` **init_logger**`(_ctx: &AppContext) -> Result<bool>` — Override and return `Ok(true)` to provide an alternative logging and
 - `fn` **initializers**`(_ctx: &AppContext) -> Pin<Box<dyn Future + Send>>` — Provide a list of initializers
+- `fn` **jobs**`(_jobs: &mut Jobs)` — Lists the app's [`Job`](crate::jobs::Job) types (`jobs.register::<NotifyCommentersJob>()`),
 - `fn` **load_config**`(env: &Environment) -> Pin<Box<dyn Future + Send>>` — Loads the configuration settings for the application based on the given environment
+- `fn` **middleware**`(_stack: &mut MiddlewareStack)` — Changes the order of the middleware and adds the app's own layers, by
 - `fn` **middlewares**`(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` — Provide a list of middlewares
 - `fn` **migrations**`() -> Migrations` — The app's migrations, in order: `crate::migrations::all()` (built with
 - `fn` **on_shutdown**`(_ctx: &AppContext) -> Pin<Box<dyn Future + Send>>` — Called when the application is shutting down
@@ -308,8 +310,9 @@ since they restate the trait's own API.
 
 - `trait` **BackgroundWorker**
 - `trait` **Driver** — Abstracts the backend-coupled operations of the SQL-based job queue
-- `struct` **Job**` { id: JobId, name: String, data: JobData, status: JobStatus, run_at: DateTime<Utc>, interval: Option<i64>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>, tags: Option<Vec<String>>, priority: i32 }` — A background job, shared between the SQL-based (Postgres/`SQLite`) and
+- `struct` **Job**` { id: JobId, name: String, data: JobData, status: JobStatus, run_at: DateTime<Utc>, interval: Option<i64>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>, tags: Option<Vec<String>>, priority: i32, attempts: u32 }` — A background job, shared between the SQL-based (Postgres/`SQLite`) and
 - `type` **JobData**
+- `struct` **JobFilter**` { status: Option<Vec<JobStatus>>, queue: Option<String>, name: Option<String>, age_days: Option<i64>, limit: Option<usize> }` — Which jobs [`Queue::list_jobs`] returns. Every field left `None` matches
 - `type` **JobHandler** — A boxed, type-erased job handler: takes a job's id and data and runs the
 - `type` **JobId**
 - `struct` **JobRegistry**
@@ -348,6 +351,13 @@ since they restate the trait's own API.
 - `fn` **record_attempt**`(pool: &Self::Pool, id: &JobId) -> impl Trait` — Counts one more failed attempt for a job and returns the new count
 - `fn` **retry_job**`(pool: &Self::Pool, id: &JobId, run_at: DateTime<Utc>) -> impl Trait` — Puts a failed job back in the queue to run again at `run_at`
 
+### `Job`
+
+- `fn` **args**`(self: &Self) -> JsonValue` — The arguments the job was queued with. For a [`crate::jobs::Job`]
+- `field` **attempts** — Runs that failed, retried or not. Only the Postgres and `SQLite`
+- `fn` **last_error**`(self: &Self) -> Option<&str>` — The message of the error the last failed run ended with, if the job
+- `fn` **queue_name**`(self: &Self) -> &str` — The queue the job was sent to (Rails' `queue_name`): the one a
+
 ### `JobRegistry`
 
 - `fn` **handlers**`(self: &Self) -> &Arc<HashMap<String, JobHandler>>` — Returns a reference to the job handlers
@@ -378,9 +388,13 @@ since they restate the trait's own API.
 - `fn` **enqueue_batch**`(self: &Self, class: String, queue: Option<String>, jobs: Vec<(A, Option<i32>)>, tags: Option<Vec<String>>) -> Result<Vec<JobId>>` — Add multiple jobs to the queue in a single batch operation, returning
 - `fn` **enqueue_unique**`(self: &Self, class: String, queue: Option<String>, args: A, tags: Option<Vec<String>>, priority: Option<i32>, key: String) -> Result<Option<String>>` — Add a job unless one with the same `class` and `key` is already
 - `fn` **from_provider**`(provider: Arc<dyn QueueProvider>) -> Self` — Wraps a third-party (or built-in) [`QueueProvider`] as a [`Queue`]
+- `fn` **get_job**`(self: &Self, id: &str) -> Result<Option<Job>>` — The job with this id, in any state, or `None`: what `jobs show`
+- `fn` **get_jobs**`(self: &Self, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Result<Vec<Job>>` — The jobs in any of `status` (all states when `None`), created at most
 - `fn` **import**`(self: &Self, path: &Path) -> Result<()>` — Imports jobs from a JSON or legacy YAML file into the configured queue provider
+- `fn` **list_jobs**`(self: &Self, filter: &JobFilter) -> Result<Vec<Job>>` — The jobs `filter` selects, newest first: what `jobs list` shows. Each
 - `fn` **ping**`(self: &Self) -> Result<()>` — Returns a ping of this [`Queue`]
 - `fn` **register**`(self: &Self, worker: W) -> Result<()>` — Register a worker
+- `fn` **register_job**`(self: &Self, ctx: &AppContext) -> Result<()>` — Registers the [`crate::jobs::Job`] `J` so this queue's workers can run
 - `fn` **register_with_retry_policy**`(self: &Self, worker: W, policy: RetryPolicy) -> Result<()>` — Register a worker with a retry policy decided at runtime (for example
 - `fn` **requeue**`(self: &Self, age_minutes: &i64) -> Result<()>` — Requeued job with the given minutes ages
 - `fn` **retry_failed**`(self: &Self, id: Option<&str>) -> Result<u64>` — Moves failed jobs back to [`JobStatus::Queued`], returning how many
@@ -399,6 +413,7 @@ since they restate the trait's own API.
 - `fn` **enqueue_at**`(self: &Self, class: String, queue: Option<String>, args: JsonValue, tags: Option<Vec<String>>, priority: Option<i32>, run_at: DateTime<Utc>) -> Pin<Box<dyn Future + Send>>` — Add a job that becomes eligible to run at `run_at`. See
 - `fn` **enqueue_batch**`(self: &Self, class: String, queue: Option<String>, jobs: Vec<(JsonValue, Option<i32>)>, tags: Option<Vec<String>>) -> Pin<Box<dyn Future + Send>>` — Add multiple jobs to the queue in one batch. See [`Queue::enqueue_batch`]
 - `fn` **enqueue_unique**`(self: &Self, class: String, _queue: Option<String>, _args: JsonValue, _tags: Option<Vec<String>>, _priority: Option<i32>, _key: String) -> Pin<Box<dyn Future + Send>>` — Adds a job unless a queued job with the same `class` and `key` already
+- `fn` **get_job**`(self: &Self, id: &str) -> Pin<Box<dyn Future + Send>>` — The job with this id, in any state, or `None`
 - `fn` **get_jobs**`(self: &Self, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Pin<Box<dyn Future + Send>>` — Retrieves jobs from this provider, optionally filtered
 - `fn` **ping**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Pings this provider
 - `fn` **register_handler**`(self: &Self, name: String, handler: JobHandler) -> Pin<Box<dyn Future + Send>>` — Registers a pre-erased job handler under `name`
@@ -627,6 +642,44 @@ since they restate the trait's own API.
 - `variant` **Docker**
 - `variant` **Lambda**
 - `variant` **Nginx**
+## `cli::output`
+
+- `struct` **CliError**` { code: String, message: String, hint: Option<String>, exit: ExitCode }` — The one shape every CLI failure takes
+- `enum` **ExitCode** — The process exit status of a `cargo loco` command
+- `struct` **OutputArgs**` { json: bool, yes: bool }` — The output flags every command takes
+- `enum` **OutputFormat** — What a command prints on stdout
+- `fn` **emit**`(format: OutputFormat, value: &T, text: &str) -> ExitCode` — Prints a success in `format`: the JSON object from [`success_json`], or
+- `fn` **emit_error**`(format: OutputFormat, err: &CliError) -> ExitCode` — Prints a failure in `format`: the JSON object on stdout, or the message
+- `fn` **is_interactive**`(yes: bool) -> bool` — Whether a command may prompt: only when `--yes` was not given and both
+- `fn` **success_json**`(value: &T) -> Value` — The JSON object printed for a success: `{"ok":true}` plus the fields of
+
+### `CliError`
+
+- `fn` **exit**`(self: Self, exit: ExitCode) -> Self` — Sets the exit status
+- `fn` **hint**`(self: Self, hint: impl Trait) -> Self` — Sets the hint
+- `fn` **needs_confirmation**`(message: impl Trait) -> Self` — A confirmation that cannot be asked, exit status 3, hinting `--yes`
+- `fn` **new**`(code: impl Trait, message: impl Trait) -> Self` — A failure with exit status [`ExitCode::Error`]
+- `fn` **not_found**`(code: impl Trait, message: impl Trait) -> Self` — A missing task, generator, record or file, exit status 4
+- `fn` **to_json**`(self: &Self) -> Value` — The JSON object printed for this failure
+- `fn` **usage**`(code: impl Trait, message: impl Trait) -> Self` — Bad usage, exit status 2
+
+### `ExitCode`
+
+- `variant` **Error** — 1: the command ran and failed
+- `variant` **NeedsConfirmation** — 3: the command would prompt, but cannot; rerun with `--yes`
+- `variant` **NotFound** — 4: what the command names does not exist
+- `variant` **Ok** — 0: success
+- `variant` **Usage** — 2: bad usage
+- `fn` **code**`(self: Self) -> u8` — The numeric status
+
+### `OutputArgs`
+
+- `fn` **format**`(self: &Self) -> OutputFormat` — The format these flags select
+
+### `OutputFormat`
+
+- `variant` **Json** — One JSON object
+- `variant` **Text** — Text for a person
 ## `clock`
 
 - `struct` **Clock** — A source of the current time that tests can stop and move
@@ -651,7 +704,7 @@ since they restate the trait's own API.
 - `enum` **CacheConfig** — Cache configurations for the application
 - `struct` **Config**` { logger: Logger, server: Server, database: Database, cache: CacheConfig, storage: StorageConfig, queue: Option<QueueConfig>, auth: Option<Auth>, workers: Workers, mailer: Option<Mailer>, notifications: Option<Notifications>, webhooks: BTreeMap<String, Webhook>, initializers: Option<Initializers>, settings: Option<Value>, scheduler: Option<Config>, errors: Errors }` — Main application configuration structure
 - `const` **DEV_SESSION_SECRET** — The secret every signed cookie is keyed off when `auth.session.secret` is
-- `struct` **Database**` { uri: String, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig }` — Database configuration
+- `struct` **Database**` { uri: String, replica_uri: Option<String>, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig }` — Database configuration
 - `struct` **DatabaseCacheConfig**` { sweep_every: u64, sweep_batch: u64 }` — Settings of the database cache (`cache.kind: Database`). Both fields have
 - `struct` **EmailNotifications**` { to: Vec<String>, from: Option<String> }` — Default email destination
 - `struct` **Errors**` { validation_response: ValidationResponse, pages: bool }` — How errors are turned into responses
@@ -664,8 +717,10 @@ since they restate the trait's own API.
 - `struct` **LocalStorageConfig**` { path: Option<String> }`
 - `struct` **Logger**` { enable: bool, pretty_backtrace: bool, level: LogLevel, format: Format, override_filter: Option<String>, file_appender: Option<LoggerFileAppender> }` — Logger configuration
 - `struct` **LoggerFileAppender**` { enable: bool, non_blocking: bool, level: LogLevel, format: Format, rotation: Rotation, dir: Option<String>, filename_prefix: Option<String>, filename_suffix: Option<String>, max_log_files: usize }`
-- `struct` **Mailer**` { smtp: Option<SmtpMailer>, stub: bool }` — Mailer configuration
+- `struct` **Mailer**` { smtp: Option<SmtpMailer>, stub: bool, defaults: MailerDefaults }` — Mailer configuration
 - `struct` **MailerAuth**` { user: String, password: String }` — Authentication details for the mailer
+- `struct` **MailerDefaults**` { from: Option<String>, reply_to: Option<String>, cc: Vec<String>, bcc: Vec<String>, headers: BTreeMap<String, String>, layout: Option<MailerLayout> }` — `mailer.defaults`: what every mail starts from (Rails'
+- `enum` **MailerLayout** — The `layout` of [`MailerDefaults`]: a name, or `false` for no layout
 - `enum` **MailerTls** — TLS mode for the SMTP connection
 - `struct` **Notifications**` { slack: Option<SlackNotifications>, webhook: Option<WebhookNotifications>, email: Option<EmailNotifications>, max_retries: u32, retry_backoff_secs: u64, timeout_secs: u64, stub: bool, outbound: OutboundGuard }` — Notifications configuration: the default destination of each channel and
 - `struct` **OAuthConfig**` { base_url: Option<String>, after_sign_in_path: Option<String>, after_sign_out_path: Option<String>, failure_path: Option<String>, origin_param: Option<String>, state_cookie_name: Option<String>, providers: BTreeMap<String, OAuthProviderConfig> }` — `OAuth2` / `OpenID` Connect sign-in, `OmniAuth`-style
@@ -697,6 +752,7 @@ since they restate the trait's own API.
 - `fn` **db_idle_timeout**`() -> u64`
 - `fn` **db_max_conn**`() -> u32`
 - `fn` **db_min_conn**`() -> u32`
+- `fn` **uses_default_session_secret**`(config: &Config) -> bool` — Whether `config` leaves `auth.session.secret` unset, empty or at
 
 ### `CacheConfig`
 
@@ -722,6 +778,11 @@ since they restate the trait's own API.
 
 - `variant` **Multiple** — Multiple authentication locations (tried in order)
 - `variant` **Single** — Single authentication location
+
+### `MailerLayout`
+
+- `variant` **Enabled** — `false` turns the layout off; `true` is the default layout
+- `variant` **Named** — A layout by name
 
 ### `MailerTls`
 
@@ -816,6 +877,7 @@ since they restate the trait's own API.
 - `struct` **PathArgs** — The values that fill a route's `{params}`; build one with
 - `trait` **PathParams** — What [`path`] accepts as a route's parameters:
 - `struct` **RouteEntry**` { method: Method, uri: String, handler: Option<&str> }` — One routed `(method, path)` pair
+- `struct` **RouteInfo** — The route a request matched: its name, controller, action and the path
 - `struct` **RouteTable** — Every route of the running app, and the URL builders over it
 - `struct` **Routes**` { prefix: Option<String>, handlers: Vec<Handler> }`
 - `fn` **bad_request**`(msg: T) -> Result<U>` — Return a bad request with a message
@@ -863,6 +925,17 @@ since they restate the trait's own API.
 
 - `fn` **any_method**`() -> Method` — The method of an entry routed for every method: `ANY`, which is no
 - `field` **uri** — The full path pattern, prefixes applied: `/api/posts/{id}`
+
+### `RouteInfo`
+
+- `fn` **action**`(self: &Self) -> &str` — The action (`"show"`)
+- `fn` **controller**`(self: &Self) -> &str` — The controller path (`"api/posts"`)
+- `fn` **name**`(self: &Self) -> Option<&str>` — The route's name (`"api_post"`), if it has one
+- `fn` **new**`(controller: &str, action: &str) -> Self` — The route info for `controller#action`, keyed by the `id` parameter
+- `fn` **of**`(parts: &Parts) -> Option<&Self>` — The route info of the request these parts belong to, if its route
+- `fn` **param**`(self: &Self) -> &str` — The path parameter that holds the record key (`"id"`)
+- `fn` **with_name**`(self: Self, name: impl Trait) -> Self` — The same route, named `name` (`"api_post"`)
+- `fn` **with_param**`(self: Self, param: &str) -> Self` — The same route, with its record key in the `param` path parameter
 
 ### `RouteTable`
 
@@ -1025,6 +1098,7 @@ since they restate the trait's own API.
 
 - `struct` **Config**` { compression: Option<Compression>, etag: Option<Etag>, limit_payload: Option<LimitPayload>, logger: Option<Config>, catch_panic: Option<CatchPanic>, timeout_request: Option<TimeOut>, cors: Option<Cors>, static_assets: Option<StaticAssets>, spa: Option<Spa>, secure_headers: Option<SecureHeader>, remote_ip: Option<RemoteIpMiddleware>, fallback: Option<Fallback>, request_id: Option<RequestId>, respond_to: Option<Config>, forgery_protection: Option<ForgeryProtection> }` — Server middleware configuration structure
 - `trait` **MiddlewareLayer** — Trait representing the behavior of middleware components in the application
+- `struct` **MiddlewareStack** — The ordered middleware of an app, outermost first. See the
 - `trait` **MiddlewareStackExt** — Ergonomic, Rails-style edits to a middleware stack
 - `fn` **default_middleware_stack**`(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>`
 
@@ -1034,6 +1108,23 @@ since they restate the trait's own API.
 - `fn` **config**`(self: &Self) -> Result<Value>` — Returns middleware config
 - `fn` **is_enabled**`(self: &Self) -> bool` — Returns whether the middleware is enabled or not
 - `fn` **name**`(self: &Self) -> &str` — Returns the name of the middleware
+
+### `MiddlewareStack`
+
+- `fn` **check**`(self: &Self) -> Result<()>` — Every anchor an `insert_*`, `swap` or `remove` named that was not in
+- `fn` **contains**`(self: &Self) -> bool` — Whether a layer of type `M` is in the stack
+- `fn` **insert_after**`(self: &mut Self, layer: impl Trait) -> &mut Self` — Adds `layer` just inside the `M` layer, so it sees requests after
+- `fn` **insert_before**`(self: &mut Self, layer: impl Trait) -> &mut Self` — Adds `layer` just outside the `M` layer, so it sees requests before
+- `fn` **into_layers**`(self: Self) -> Vec<Box<dyn MiddlewareLayer>>` — The layers in the order they are applied to the router: innermost
+- `fn` **is_empty**`(self: &Self) -> bool` — Whether the stack has no layers
+- `fn` **len**`(self: &Self) -> usize` — The number of layers
+- `fn` **names**`(self: &Self) -> Vec<&str>` — The names of the layers, outermost first, as `cargo loco middleware`
+- `fn` **new**`() -> Self` — An empty stack
+- `fn` **push**`(self: &mut Self, layer: L) -> &mut Self` — Adds `layer` at the inner end, next to the routes (Rails' `use`)
+- `fn` **remove**`(self: &mut Self) -> &mut Self` — Removes the `M` layer (Rails' `delete`)
+- `fn` **swap**`(self: &mut Self, layer: impl Trait) -> &mut Self` — Replaces the `M` layer with `layer`, in the same place (Rails'
+- `fn` **type_names**`(self: &Self) -> Vec<&str>` — The Rust type each layer was added as, outermost first
+- `fn` **unshift**`(self: &mut Self, layer: L) -> &mut Self` — Adds `layer` at the outer end, before everything else (Rails'
 
 ### `MiddlewareStackExt`
 
@@ -1480,6 +1571,33 @@ since they restate the trait's own API.
 ## `initializers::multi_db`
 
 - `struct` **MultiDbInitializer**
+## `jobs`
+
+- `const` **DEFAULT_QUEUE** — The queue a job goes to when [`Job::queue`] names none
+- `trait` **Job** — A unit of work run outside the request, as Rails' `ApplicationJob`
+- `trait` **JobArgs** — A value a job can take as its argument
+- `struct` **Jobs** — The app's jobs, as `Hooks::jobs` lists them. A job that is not listed
+
+### `Job`
+
+- `fn` **job_name**`() -> &str` — The name the job is queued under: the type's name without its module
+- `fn` **max_retries**`() -> u32` — How many times a failed run is retried before the job is marked
+- `fn` **perform**`(ctx: &AppContext, args: Self::Args) -> impl Trait` — Does the work. Runs in a worker (or inline in tests) with the app's
+- `fn` **perform_later**`(ctx: &AppContext, args: &Self::Args) -> impl Trait` — Queues the job with `args` and returns once it is enqueued (Rails'
+- `fn` **perform_now**`(ctx: &AppContext, args: Self::Args) -> impl Trait` — Runs the job in place, without the queue (Rails' `perform_now`)
+- `fn` **queue**`() -> Option<&str>` — The queue the job goes to; `None` is the default queue (Rails'
+- `fn` **retry_backoff**`() -> Duration` — Delay before the first retry; each later retry waits twice as long,
+
+### `JobArgs`
+
+- `fn` **deserialize_args**`(value: Value) -> impl Trait` — The argument again, from its queued form. A record is found again
+- `fn` **serialize_args**`(self: &Self) -> Result<Value>` — The queued form of the argument
+
+### `Jobs`
+
+- `fn` **names**`(self: &Self) -> &[&str]` — The registered job names, in registration order
+- `fn` **new**`() -> Self` — An empty list
+- `fn` **register**`(self: &mut Self) -> &mut Self` — Adds the job `J`. Registering the same job twice is a no-op
 ## `logger`
 
 - `enum` **Format**
@@ -1515,17 +1633,21 @@ since they restate the trait's own API.
 - `struct` **Args**` { from: Option<String>, to: String, reply_to: Option<String>, locals: Value, bcc: Option<String>, cc: Option<String>, headers: Option<EmailHeaders> }` — The arguments struct for specifying email details such as sender, recipient,
 - `const` **DEFAULT_FROM_SENDER**
 - `const` **DEFAULT_MAILER_PRIORITY** — Default background-queue priority used when enqueuing mailer jobs. Higher
-- `struct` **Deliveries**` { count: usize, messages: Vec<String> }`
+- `struct` **Deliveries**` { count: usize, messages: Vec<String> }` — The mails sent so far under the test transport, as Rails'
 - `struct` **Email**` { from: Option<String>, to: String, reply_to: Option<String>, subject: String, text: String, html: String, bcc: Option<String>, cc: Option<String>, headers: Option<EmailHeaders> }` — The structure representing an email details
 - `struct` **EmailHeaders**` { references: Option<String>, in_reply_to: Option<String>, message_id: Option<String> }`
 - `struct` **EmailSender**` { transport: EmailTransport }` — A structure representing the email sender, encapsulating the chosen
 - `enum` **EmailTransport** — An enumeration representing the possible transport methods for sending
+- `struct` **Mail** — One mail, built by a mailer method and not yet sent
+- `struct` **MailDefaults** — Values a mailer applies to every mail it builds, returned by
 - `trait` **Mailer** — The `Mailer` trait defines methods for sending emails and processing email
 - `struct` **MailerOpts**` { from: String, reply_to: Option<String>, priority: i32 }` — The options struct for configuring the email sender
 - `struct` **MailerWorker**` { ctx: AppContext }` — The [`MailerWorker`] struct represents a worker responsible for asynchronous
 - `struct` **MultiArgs**` { from: Option<String>, to: Vec<String>, reply_to: Option<String>, locals: Value, bcc: Vec<String>, cc: Vec<String>, headers: Option<EmailHeaders> }` — The arguments struct for specifying email details with multiple recipients
-- `struct` **MultiEmail**` { from: Option<String>, to: Vec<String>, reply_to: Option<String>, subject: String, text: String, html: String, bcc: Vec<String>, cc: Vec<String>, headers: Option<EmailHeaders> }` — The structure representing an email with multiple recipients
+- `struct` **MultiEmail**` { from: Option<String>, to: Vec<String>, reply_to: Option<String>, subject: String, text: String, html: String, bcc: Vec<String>, cc: Vec<String>, headers: Option<EmailHeaders>, extra_headers: BTreeMap<String, String> }` — The structure representing an email with multiple recipients
 - `struct` **MultiMailerWorker**` { ctx: AppContext }` — The [`MultiMailerWorker`] struct represents a worker responsible for
+- `struct` **RenderedMail**` { from: Option<String>, reply_to: Option<String>, to: Vec<String>, cc: Vec<String>, bcc: Vec<String>, headers: BTreeMap<String, String>, subject: String, text: Option<String>, html: Option<String> }` — A mail with its templates rendered and every default applied, as it goes
+- `struct` **SubjectTranslator** — Looks a translation up by key (`post_mailer.updated.subject`), given the
 
 ### `EmailSender`
 
@@ -1540,8 +1662,53 @@ since they restate the trait's own API.
 - `variant` **Smtp** — SMTP (Simple Mail Transfer Protocol) transport
 - `variant` **Test** — Test/stub transport for testing purposes
 
+### `Mail`
+
+- `fn` **subject**`(self: Self, subject: impl Trait) -> Self` — Sets the subject instead of looking it up
+
+### `Mail<T>`
+
+- `fn` **action**`(self: &Self) -> &str` — The action, e.g. `updated`
+- `fn` **bcc**`(self: Self, bcc: impl Trait) -> Self` — Adds a `Bcc` recipient
+- `fn` **cc**`(self: Self, cc: impl Trait) -> Self` — Adds a `Cc` recipient
+- `fn` **deliver_later**`(self: Self, ctx: &AppContext) -> Result<()>` — Renders the mail and queues it on the background queue; the worker
+- `fn` **deliver_now**`(self: Self, ctx: &AppContext) -> Result<()>` — Renders the mail and sends it before returning
+- `fn` **from**`(self: Self, from: impl Trait) -> Self` — Overrides the sender
+- `fn` **header**`(self: Self, name: impl Trait, value: impl Trait) -> Self` — Sets a header
+- `fn` **layout**`(self: Self, name: impl Trait) -> Self` — Wraps this mail in another layout
+- `fn` **locals**`(self: &Self) -> &T` — The template locals
+- `fn` **mailer**`(self: &Self) -> &str` — The mailer's name in snake case, e.g. `post_mailer`
+- `fn` **new**`(action: impl Trait, locals: T) -> Self` — A mail from mailer `M` for `action`, rendered with `locals`, starting
+- `fn` **no_layout**`(self: Self) -> Self` — Sends this mail without a layout
+- `fn` **options**`(self: &Self) -> &MailDefaults` — The sender, `Reply-To`, `Cc`, `Bcc` and headers this mail carries
+- `fn` **recipients**`(self: &Self) -> &[String]` — The `To` recipients
+- `fn` **render**`(self: &Self, ctx: &AppContext) -> Result<RenderedMail>` — Renders the templates and applies the defaults: `mailer.defaults` in
+- `fn` **reply_to**`(self: Self, reply_to: impl Trait) -> Self` — Overrides the `Reply-To` address
+- `fn` **subject**`(self: Self, subject: impl Trait) -> Self` — Sets the subject instead of looking it up
+- `fn` **subject_override**`(self: &Self) -> Option<&str>` — The subject set with [`Mail::subject`], if any
+- `fn` **to**`(self: Self, to: impl Trait) -> Self` — Adds a `To` recipient
+
+### `MailDefaults`
+
+- `fn` **bcc**`(self: Self, bcc: impl Trait) -> Self` — Adds a `Bcc` recipient
+- `fn` **bcc_addresses**`(self: &Self) -> &[String]` — The `Bcc` recipients
+- `fn` **cc**`(self: Self, cc: impl Trait) -> Self` — Adds a `Cc` recipient
+- `fn` **cc_addresses**`(self: &Self) -> &[String]` — The `Cc` recipients
+- `fn` **from**`(self: Self, from: impl Trait) -> Self` — The sender, e.g. `"Blog <notify@blog.example>"`
+- `fn` **from_address**`(self: &Self) -> Option<&str>` — The sender, if set
+- `fn` **header**`(self: Self, name: impl Trait, value: impl Trait) -> Self` — Sets a header on every mail; a later value for the same name wins
+- `fn` **headers**`(self: &Self) -> &BTreeMap<String, String>` — The headers
+- `fn` **layout**`(self: Self, name: impl Trait) -> Self` — Wraps every mail in `layouts/<name>.html.tera` and
+- `fn` **layout_name**`(self: &Self) -> Option<&str>` — The layout's name: `None` when the mail has none
+- `fn` **merged_with**`(self: Self, over: &Self) -> Self` — `self` with `over` applied on top: a value set in `over` wins, and
+- `fn` **new**`() -> Self` — No defaults: every field is taken from the config or the call
+- `fn` **no_layout**`(self: Self) -> Self` — Sends the mail without a layout
+- `fn` **reply_to**`(self: Self, reply_to: impl Trait) -> Self` — The `Reply-To` address
+- `fn` **reply_to_address**`(self: &Self) -> Option<&str>` — The `Reply-To` address, if set
+
 ### `Mailer`
 
+- `fn` **defaults**`() -> MailDefaults` — The sender, `Reply-To`, `Cc`, `Bcc` and headers every [`Mail`] this
 - `fn` **deliver_now**`(ctx: &AppContext, email: &Email) -> Pin<Box<dyn Future + Send>> where Self: Send` — Sends an email **synchronously**, bypassing the background worker queue
 - `fn` **mail**`(ctx: &AppContext, email: &Email) -> Pin<Box<dyn Future + Send>> where Self: Send` — Sends an email using the provided [`AppContext`] and email details
 - `fn` **mail_multi**`(ctx: &AppContext, email: &MultiEmail) -> Pin<Box<dyn Future + Send>> where Self: Send` — Sends an email to multiple recipients using the provided [`AppContext`]
@@ -1550,6 +1717,15 @@ since they restate the trait's own API.
 - `fn` **mail_template_now**`(ctx: &AppContext, dir: &Dir, args: Args) -> Pin<Box<dyn Future + Send>> where Self: Send` — Renders a template and sends it **synchronously** (see
 - `fn` **mail_template_with_shared**`(ctx: &AppContext, dir: &Dir, shared_dirs: &[&Dir], args: Args) -> Pin<Box<dyn Future + Send>> where Self: Send` — Renders and sends an email using the provided [`AppContext`], template
 - `fn` **opts**`() -> MailerOpts` — Returns default options for the mailer
+
+### `SubjectTranslator`
+
+- `fn` **new**`(lookup: impl Trait) -> Self` — Wraps a lookup function
+## `mailer::render`
+
+- `struct` **Parts**` { html: Option<String>, text: Option<String> }` — The html and text parts of one mail
+- `const` **VIEWS_DIR** — Where the templates live, relative to the app's root
+- `fn` **render**`(mailer: &str, action: &str, layout: Option<&str>, locals: &Value) -> Result<Parts>` — Renders `<mailer>/<action>` in both parts that exist
 ## `model`
 
 - `trait` **Authenticable**

@@ -8,7 +8,6 @@ use crate::models::{comments::Comment, posts::Post, tags::Tag, users::User};
 /// `cargo loco task seed_blog`.
 pub struct SeedBlog;
 
-#[async_trait]
 impl Task for SeedBlog {
     fn task(&self) -> TaskInfo {
         TaskInfo {

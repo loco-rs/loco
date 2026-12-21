@@ -137,6 +137,19 @@ pub(crate) fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Optio
     // (a mail job's argument is the whole message).
     Some(match serde_json::to_value(args).ok()? {
         Value::Number(id) => format!("{name} ({id})"),
+        // A record, queued as `gid://<app>/<Model>/<key>`.
+        Value::Object(fields) if fields.contains_key("_aj_globalid") => {
+            let mut parts = fields["_aj_globalid"]
+                .as_str()
+                .unwrap_or_default()
+                .rsplit('/');
+            match (parts.next(), parts.next()) {
+                (Some(key), Some(model)) => {
+                    format!("{name} ({} {key})", model.to_ascii_lowercase())
+                }
+                _ => name.to_string(),
+            }
+        }
         Value::Object(fields) => match fields.get("id") {
             Some(Value::Number(id)) => format!("{name} ({subject} {id})"),
             Some(Value::String(id)) => format!("{name} ({subject} {id})"),

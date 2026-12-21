@@ -382,7 +382,13 @@ impl AppRoutes {
             );
         }
 
+        #[cfg(feature = "mailer")]
+        {
+            app = crate::mailer::preview::mount(app, &ctx);
+        }
+
         let middlewares = self.middlewares::<H>(&ctx);
+        crate::controller::middleware::take_stack_error(&ctx)?;
         for mid in middlewares {
             app = mid.apply(app)?;
             tracing::info!(name = mid.name(), "+middleware");

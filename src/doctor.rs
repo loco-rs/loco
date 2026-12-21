@@ -265,7 +265,7 @@ pub async fn run_all<H: crate::app::Hooks>(
 /// `workers`, `tasks`, `mailers` or `initializers` that its `mod.rs` does not
 /// declare, and a worker, task or controller that the app's hooks
 /// ([`Hooks::connect_workers`](crate::app::Hooks::connect_workers),
-/// [`register_tasks`](crate::app::Hooks::register_tasks),
+/// [`tasks`](crate::app::Hooks::tasks),
 /// [`routes`](crate::app::Hooks::routes)) never register. Each problem names
 /// the line to add. This is `cargo loco doctor --wiring`; it is not part of
 /// [`run_all`].
@@ -289,6 +289,12 @@ pub async fn check_wiring<H: crate::app::Hooks>(
 /// registered. Does nothing otherwise.
 pub(crate) fn record_worker(type_name: &str) {
     wiring::record(|recorded| recorded.workers.push(type_name.to_string()));
+}
+
+/// Records that a job was registered in `Hooks::jobs`. Does nothing outside
+/// `check_wiring`.
+pub(crate) fn record_job(type_name: &str) {
+    wiring::record(|recorded| recorded.jobs.push(type_name.to_string()));
 }
 
 /// Records that a task was registered. Does nothing outside `check_wiring`.
