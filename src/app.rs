@@ -713,6 +713,16 @@ pub trait Hooks: Send + 'static {
         Ok(())
     }
 
+    /// The user model behind
+    /// [`RequireAuthentication`](crate::auth::RequireAuthentication):
+    /// `Authentication::by::<User>()`. The default takes the id in the
+    /// session as it is.
+    #[cfg(feature = "auth")]
+    #[must_use]
+    fn authentication() -> crate::auth::Authentication {
+        crate::auth::Authentication::default()
+    }
+
     /// Defines the application's routing configuration.
     fn routes(_ctx: &AppContext) -> AppRoutes;
 

@@ -36,6 +36,9 @@ pub const CONFIG_FOLDER: &str = "LOCO_CONFIG_FOLDER";
 pub const SCHEDULER_CONFIG: &str = "SCHEDULER_CONFIG";
 /// The key for the data folder path
 pub const LOCO_DATA_FOLDER_ENV: &str = "LOCO_DATA";
+/// The secret the keys of `#[encrypts]` columns are made from.
+#[cfg(loco_db)]
+pub const LOCO_MASTER_KEY: &str = "LOCO_MASTER_KEY";
 /// Set to `1` in the real environment to read `.env*` files in production.
 pub const LOCO_DOTENV: &str = "LOCO_DOTENV";
 

@@ -45,6 +45,9 @@ pub struct AppRoutes {
     /// `routes[i].handlers[j]`. Claimed from the route journal in
     /// [`AppRoutes::add_route`].
     handler_ids: Vec<Vec<Option<HandlerId>>>,
+    /// Wrap the routes added from here on in `RequireAuthentication`.
+    #[cfg(feature = "auth")]
+    protect: bool,
 }
 
 /// The full path of a handler: the controller's prefix and the handler's uri,
@@ -103,6 +106,8 @@ impl AppRoutes {
             prefix: None,
             routes: vec![],
             handler_ids: vec![],
+            #[cfg(feature = "auth")]
+            protect: false,
         }
     }
 
@@ -297,8 +302,34 @@ impl AppRoutes {
                 .map(|handler| journal::claim(&handler.uri, &handler.actions))
                 .collect(),
         );
+        #[cfg(feature = "auth")]
+        if self.protect {
+            route = route.layer(crate::auth::RequireAuthentication);
+        }
         self.routes.push(route);
 
+        self
+    }
+
+    /// The routes added after this need a signed-in user, as
+    /// [`RequireAuthentication`](crate::auth::RequireAuthentication) on each:
+    /// put it first and every route is protected unless
+    /// [`allow_unauthenticated`](Self::allow_unauthenticated) opens it.
+    #[cfg(feature = "auth")]
+    #[must_use]
+    pub const fn require_authentication(mut self) -> Self {
+        self.protect = true;
+        self
+    }
+
+    /// Adds the routes `draw` adds, open to everyone (Rails'
+    /// `allow_unauthenticated_access`).
+    #[cfg(feature = "auth")]
+    #[must_use]
+    pub fn allow_unauthenticated(mut self, draw: impl FnOnce(Self) -> Self) -> Self {
+        let protect = std::mem::replace(&mut self.protect, false);
+        self = draw(self);
+        self.protect = protect;
         self
     }
 
@@ -413,6 +444,7 @@ where
             routes: ctx.routes.clone(),
             #[cfg(loco_db)]
             db: ctx.db.clone(),
+            ctx: Arc::new(ctx.clone()),
         },
         scope_request,
     ))
@@ -426,6 +458,7 @@ struct RequestScope {
     routes: RouteTable,
     #[cfg(loco_db)]
     db: loco_orm::Db,
+    ctx: Arc<AppContext>,
 }
 
 /// Runs the request with the app's clock as the one [`crate::clock::now`]
@@ -441,7 +474,8 @@ async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Ne
     let errors = scope.errors;
     let run = || {
         let routes = scope.routes.clone();
-        scope::with_routes(routes, scope::with_errors(errors, next.run(req)))
+        let run = scope::with_errors(errors, next.run(req));
+        scope::with_context(scope.ctx, scope::with_routes(routes, run))
     };
     // The handler's future is built inside the database scope, not moved into it.
     #[cfg(loco_db)]

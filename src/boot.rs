@@ -398,6 +398,8 @@ pub async fn create_context<H: Hooks>(
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
+    #[cfg(loco_db)]
+    db::encryption::install(&db::encryption::MasterKey)?;
 
     #[cfg(feature = "mailer")]
     let mailer = if let Some(cfg) = config.mailer.as_ref() {
@@ -443,6 +445,8 @@ pub async fn create_context<H: Hooks>(
     // (migrations, tasks) need neither its table nor Redis.
     #[cfg(feature = "auth")]
     crate::auth::session_store::validate(&ctx.config)?;
+    #[cfg(feature = "auth")]
+    ctx.shared_store.insert(H::authentication());
     #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 

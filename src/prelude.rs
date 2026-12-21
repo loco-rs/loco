@@ -45,6 +45,7 @@ pub use crate::auth::oauth::{Identity, OAuthFailure, OAuthHandler, SignIn};
 pub use crate::auth::{
     cookies::SignedCookies,
     session::{CurrentUser, Flash, MaybeCurrentUser, Session, SessionUser},
+    Authentication, RequireAuthentication,
 };
 #[cfg(feature = "auth")]
 pub use crate::controller::extractor::auth;
@@ -74,7 +75,9 @@ pub use crate::{
             remote_ip::RemoteIP,
             MiddlewareStack, MiddlewareStackExt,
         },
-        not_found, unauthorized,
+        not_found,
+        rate_limit::{RateLimit, RateLimitExt},
+        unauthorized,
         views::{engines::TeraView, ViewEngine, ViewRenderer},
         Json, RouteInfo, Routes,
     },

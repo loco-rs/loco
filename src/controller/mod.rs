@@ -65,6 +65,7 @@ pub mod extractor;
 pub mod format;
 pub mod middleware;
 pub mod monitoring;
+pub mod rate_limit;
 pub(crate) mod route_info;
 pub(crate) mod route_table;
 mod routes;

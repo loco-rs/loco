@@ -63,6 +63,8 @@ fn register_functions(tera: &mut Tera) {
 fn register_app_functions(tera: &mut Tera) {
     #[cfg(feature = "auth")]
     crate::controller::middleware::forgery_protection::tera_functions::register(tera);
+    // `csp_nonce()` and `csp_meta_tag()`, for `server.csp`.
+    crate::controller::middleware::content_security_policy::tera_functions::register(tera);
     // `path(to='posts::show', id=7)`: the route table, by handler name.
     crate::controller::route_table::tera_functions::register(tera);
 }

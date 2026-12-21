@@ -376,6 +376,10 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
     },
+    /// Generate sign-in with an email address and a password: the `User` and
+    /// `Session` models, their migration, controllers and mailer
+    #[cfg(loco_db)]
+    Authentication {},
     /// Generate OAuth sign-in for a provider (github, google, or a generic
     /// OAuth2/OIDC provider): a controller, its config and the `oauth`
     /// feature.
@@ -512,6 +516,8 @@ impl ComponentArg {
             Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),
             Self::Data { name } => Ok(loco_gen::Component::Data { name }),
+            #[cfg(loco_db)]
+            Self::Authentication {} => Ok(loco_gen::Component::Authentication {}),
             Self::Oauth { provider } => Ok(loco_gen::Component::OAuth { provider }),
             Self::Deployment { kind } => Ok(kind.to_generator_component(config)),
             Self::Override {

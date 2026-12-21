@@ -10,6 +10,7 @@
 pub mod auth_session;
 pub mod catch_panic;
 pub mod compression;
+pub mod content_security_policy;
 pub mod cors;
 pub mod error_pages;
 pub mod etag;
@@ -18,8 +19,10 @@ pub mod fallback;
 pub mod flash;
 pub mod forgery_protection;
 pub mod format;
+pub mod host_authorization;
 pub mod limit_payload;
 pub mod logger;
+pub mod method_override;
 pub mod powered_by;
 pub mod remote_ip;
 pub mod request_id;
@@ -157,6 +160,11 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
                 enable: false,
                 ..Default::default()
             })),
+            // The CSP header with its nonce, `server.csp`. Inside
+            // `secure_headers`, whose preset policy yields to it.
+            Box::new(content_security_policy::Middleware::new(
+                ctx.config.server.csp.clone(),
+            )),
             // Secure Headers middleware with a default if none
             Box::new(middlewares.secure_headers.clone().unwrap_or_else(|| {
                 secure_headers::SecureHeader {
@@ -204,6 +212,15 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
                 &middlewares.respond_to.clone().unwrap_or_default(),
                 ctx,
             )),
+            // `PATCH` and `DELETE` from an HTML form (`_method`). It changes
+            // what is routed, so it wraps the finished app too.
+            Box::new(method_override::MethodOverride::new(
+                middlewares.method_override.clone().unwrap_or_default(),
+                ctx,
+            )),
+            // Refuses a `Host` the app does not serve, before anything else
+            // reads the request; `server.hosts`, on in production.
+            Box::new(host_authorization::HostAuthorization::new(ctx)),
             // Powered by middleware with a default identifier
             Box::new(powered_by::new(ctx.config.server.ident.as_deref())),
         ];
@@ -340,6 +357,9 @@ pub struct Config {
 
     /// Request ID
     pub request_id: Option<request_id::RequestId>,
+
+    /// `PATCH`, `PUT` and `DELETE` from an HTML form's `_method` field
+    pub method_override: Option<method_override::Config>,
 
     /// Answer `.json` paths and a JSON prefix from the same actions.
     pub respond_to: Option<respond_to::Config>,

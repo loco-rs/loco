@@ -517,6 +517,62 @@ impl Routes {
         }
     }
 
+    /// Answers `429` to the requests over `to` from one address in `within`,
+    /// on the route added last. See [`rate_limit`](crate::controller::rate_limit).
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use std::time::Duration;
+    /// use loco_rs::prelude::*;
+    ///
+    /// async fn new() -> Result<Response> {
+    ///     format::empty()
+    /// }
+    /// async fn create() -> Result<Response> {
+    ///     format::empty()
+    /// }
+    /// Routes::new()
+    ///     .get("/session/new", new)
+    ///     .post("/session", create)
+    ///     .rate_limit(10, Duration::from_secs(180)); // `create` only
+    /// ```
+    #[must_use]
+    pub fn rate_limit(self, to: u32, within: std::time::Duration) -> Self {
+        self.rate_limit_with(crate::controller::rate_limit::RateLimit::new(to, within))
+    }
+
+    /// [`rate_limit`](Self::rate_limit) with more said about it: what to count
+    /// by, or what to answer.
+    #[must_use]
+    pub fn rate_limit_with(mut self, limit: crate::controller::rate_limit::RateLimit) -> Self {
+        if let Some(handler) = self.handlers.last_mut() {
+            handler.method = std::mem::take(&mut handler.method).layer(limit);
+        }
+        self
+    }
+
+    /// Adds the routes `draw` adds, untouched by the layers put on the routes
+    /// before them (Rails' `allow_unauthenticated_access`):
+    ///
+    /// ```rust
+    /// use loco_rs::{auth::RequireAuthentication, prelude::*};
+    ///
+    /// async fn index() -> Result<Response> {
+    ///     format::empty()
+    /// }
+    /// Routes::new()
+    ///     .get("/posts/mine", index)
+    ///     .layer(RequireAuthentication)
+    ///     .allow_unauthenticated(|routes| routes.get("/posts", index));
+    /// ```
+    #[cfg(feature = "auth")]
+    #[must_use]
+    pub fn allow_unauthenticated(self, draw: impl FnOnce(Self) -> Self) -> Self {
+        let open = draw(Self::default()).layer(axum::Extension(crate::auth::AllowUnauthenticated));
+        self.merge(open)
+    }
+
     /// Nest another Routes instance under a prefix path.
     ///
     /// This method allows you to nest a group of routes under a specific path prefix,
