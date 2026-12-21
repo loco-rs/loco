@@ -420,6 +420,14 @@ impl AppContext {
         let run = make();
         self.clock.scope(run).await
     }
+
+    /// A credential by dotted name (`ctx.credential("smtp.password")`) from
+    /// the environment's encrypted credentials, or `None`. See
+    /// [`crate::credentials`].
+    #[must_use]
+    pub fn credential(&self, name: &str) -> Option<String> {
+        self.config.credential(name)
+    }
 }
 
 impl AppContext {
@@ -717,9 +725,16 @@ pub trait Hooks: Send + 'static {
     }
 
     /// Provide a list of middlewares
+    ///
+    /// The default is [`middleware::default_stack`] as edited by
+    /// [`Hooks::middleware`]. An app that overrides this method builds its
+    /// own list and `Hooks::middleware` is not called.
     #[must_use]
     fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-        middleware::default_middleware_stack(ctx)
+        let mut stack = middleware::default_stack(ctx);
+        Self::middleware(&mut stack);
+        middleware::record_stack_error(ctx, &stack);
+        stack.into_layers()
     }
 
     /// Calling the function before run the app
@@ -772,8 +787,15 @@ pub trait Hooks: Send + 'static {
     /// arrives holding the built-in middleware, outermost first; the default
     /// leaves it as is.
     ///
-    /// Boot does not call this yet; the order still comes from
-    /// [`Hooks::middlewares`].
+    /// ```rust,ignore
+    /// fn middleware(stack: &mut MiddlewareStack) {
+    ///     stack.insert_after::<RequestId>(Tenant::layer());
+    ///     stack.remove::<PoweredBy>();
+    /// }
+    /// ```
+    ///
+    /// An anchor that is not in the stack fails boot with every such name in
+    /// one error. Called by the default [`Hooks::middlewares`] only.
     fn middleware(_stack: &mut crate::controller::middleware::MiddlewareStack) {}
 
     /// The app's migrations, in order: `crate::migrations::all()` (built with

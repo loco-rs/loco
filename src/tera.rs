@@ -2,7 +2,7 @@ use std::{cell::RefCell, collections::BTreeSet, path::Path};
 
 use tera::{Context, Kwargs, State, Tera, TeraResult, Value};
 
-use crate::{env_vars, Error, Result};
+use crate::{credentials::Credentials, env_vars, Error, Result};
 
 thread_local! {
     /// Set while a config file renders (see [`render_config_string`]): `get_env`
@@ -10,6 +10,56 @@ thread_local! {
     /// a deploy learns about all of them at once. Rendering is synchronous, so
     /// a thread-local is enough.
     static MISSING_ENV: RefCell<Option<BTreeSet<String>>> = const { RefCell::new(None) };
+}
+
+thread_local! {
+    /// The credentials a config file may read with `credential(name=..)`
+    /// while it renders; set by [`credential_scope`].
+    static CREDENTIALS: RefCell<Option<(Credentials, String)>> = const { RefCell::new(None) };
+}
+
+/// Makes `credentials` readable by `credential(name="a.b")` in config
+/// templates until the guard drops. `file` names where they live, for the
+/// error of a missing one.
+#[must_use]
+pub fn credential_scope(credentials: Credentials, file: &Path) -> CredentialScope {
+    let previous = CREDENTIALS.with(|c| {
+        c.borrow_mut()
+            .replace((credentials, file.display().to_string()))
+    });
+    CredentialScope { previous }
+}
+
+/// Ends the scope of [`credential_scope`] when dropped, restoring the one it
+/// replaced.
+pub struct CredentialScope {
+    previous: Option<(Credentials, String)>,
+}
+
+impl Drop for CredentialScope {
+    fn drop(&mut self) {
+        let previous = self.previous.take();
+        CREDENTIALS.with(|c| *c.borrow_mut() = previous);
+    }
+}
+
+/// `credential(name="smtp.password")`: a secret from the environment's
+/// encrypted credentials. An error when it is not there: unlike `get_env` it
+/// has no `default`, a secret must not fall back to a guess.
+#[allow(clippy::needless_pass_by_value)]
+fn credential(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
+    let name: String = kwargs.must_get("name")?;
+    CREDENTIALS.with(|c| match c.borrow().as_ref() {
+        None => Err(tera::Error::message(
+            "`credential()` is only available in config files",
+        )),
+        Some((creds, file)) => creds.get(&name).map(Value::from).ok_or_else(|| {
+            tera::Error::message(format!(
+                "credential `{name}` not found in {file}: run `cargo loco credentials edit` to \
+                 add it"
+            ))
+        }),
+    })
 }
 
 /// Template name used for the throwaway instance in [`render_string`].
@@ -106,6 +156,7 @@ pub fn view_instance() -> Tera {
 pub fn render_string(tera_template: &str, locals: &serde_json::Value) -> Result<String> {
     let mut tera = Tera::default();
     register_functions(&mut tera);
+    tera.register_function("credential", credential);
     tera.add_raw_template(INLINE_TEMPLATE, tera_template)?;
     Ok(tera.render(INLINE_TEMPLATE, &Context::from_serialize(locals)?)?)
 }

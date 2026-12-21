@@ -94,145 +94,205 @@ pub(crate) fn defaults<T: serde::de::DeserializeOwned>() -> T {
         .expect("every middleware config field has a serde default")
 }
 
-#[allow(clippy::unnecessary_lazy_evaluations)]
+/// The layers [`Hooks::middlewares`](crate::app::Hooks::middlewares) applies
+/// by default, innermost first, as the router takes them: [`default_stack`]
+/// without the types.
 #[must_use]
 pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
+    default_stack(ctx).into_layers()
+}
+
+/// The built-in middleware as a [`MiddlewareStack`], outermost first, each
+/// layer configured from `config/<env>.yaml`. The app edits it in
+/// [`Hooks::middleware`](crate::app::Hooks::middleware).
+#[allow(clippy::unnecessary_lazy_evaluations)]
+#[must_use]
+pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     // Shortened reference to middlewares
     let middlewares = &ctx.config.server.middlewares;
 
-    #[allow(unused_mut)]
-    let mut stack: Vec<Box<dyn MiddlewareLayer>> =
-        vec![
-            // Limit Payload middleware with a default if none
-            Box::new(middlewares.limit_payload.clone().unwrap_or_default()),
-            // CORS middleware with a default if none
-            Box::new(middlewares.cors.clone().unwrap_or_else(|| cors::Cors {
-                enable: false,
-                ..Default::default()
-            })),
-            // Catch Panic middleware with a default if none
-            Box::new(
-                middlewares
-                    .catch_panic
-                    .clone()
-                    .unwrap_or_else(|| catch_panic::CatchPanic { enable: true }),
-            ),
-            // Etag middleware with a default if none
-            Box::new(
-                middlewares
-                    .etag
-                    .clone()
-                    .unwrap_or_else(|| etag::Etag { enable: true }),
-            ),
-            // Remote IP middleware with a default if none
-            Box::new(middlewares.remote_ip.clone().unwrap_or_else(|| {
-                remote_ip::RemoteIpMiddleware {
-                    enable: false,
-                    ..Default::default()
-                }
-            })),
-            // Compression middleware with a default if none
-            Box::new(
-                middlewares
-                    .compression
-                    .clone()
-                    .unwrap_or_else(|| compression::Compression { enable: false }),
-            ),
-            // Timeout Request middleware with a default if none
-            Box::new(
-                middlewares
-                    .timeout_request
-                    .clone()
-                    .unwrap_or_else(|| timeout::TimeOut {
-                        enable: false,
-                        ..Default::default()
-                    }),
-            ),
-            // Static Assets middleware with a default if none
-            Box::new(middlewares.static_assets.clone().unwrap_or_else(|| {
-                static_assets::StaticAssets {
-                    enable: false,
-                    ..Default::default()
-                }
-            })),
-            // SPA middleware with a default if none
-            Box::new(middlewares.spa.clone().unwrap_or_else(|| spa::Spa {
-                enable: false,
-                ..Default::default()
-            })),
-            // The CSP header with its nonce, `server.csp`. Inside
-            // `secure_headers`, whose preset policy yields to it.
-            Box::new(content_security_policy::Middleware::new(
-                ctx.config.server.csp.clone(),
-            )),
-            // Secure Headers middleware with a default if none
-            Box::new(middlewares.secure_headers.clone().unwrap_or_else(|| {
-                secure_headers::SecureHeader {
-                    enable: false,
-                    ..Default::default()
-                }
-            })),
-            // Forgery protection (CSRF), off unless configured
-            Box::new(forgery_protection::Middleware::new(
-                middlewares.forgery_protection.clone().unwrap_or_default(),
-                ctx,
-            )),
-            // Logger middleware with default logger configuration
-            Box::new(logger::new(
-                &middlewares
-                    .logger
-                    .clone()
-                    .unwrap_or_else(|| logger::Config { enable: true }),
-                &ctx.environment,
-            )),
-            // Request ID middleware with a default if none
-            Box::new(
-                middlewares
-                    .request_id
-                    .clone()
-                    .unwrap_or_else(|| request_id::RequestId { enable: true }),
-            ),
-            // HTML error pages for browsers (`views/errors/<status>.html`),
-            // unless `errors.pages: false`. Just inside `fallback`, so an
-            // unmatched route still gets the fallback page.
-            Box::new(error_pages::ErrorPages::new(ctx)),
-            // Fallback middleware with a default if none
-            Box::new(
-                middlewares
-                    .fallback
-                    .clone()
-                    .unwrap_or_else(|| fallback::Fallback {
-                        enable: ctx.environment != Environment::Production,
-                        ..Default::default()
-                    }),
-            ),
-            // Respond-to middleware: `.json` paths and a JSON prefix. It wraps
-            // the finished app, so it must stay after `fallback` and `static`.
-            Box::new(respond_to::new(
-                &middlewares.respond_to.clone().unwrap_or_default(),
-                ctx,
-            )),
-            // `PATCH` and `DELETE` from an HTML form (`_method`). It changes
-            // what is routed, so it wraps the finished app too.
-            Box::new(method_override::MethodOverride::new(
-                middlewares.method_override.clone().unwrap_or_default(),
-                ctx,
-            )),
-            // Refuses a `Host` the app does not serve, before anything else
-            // reads the request; `server.hosts`, on in production.
-            Box::new(host_authorization::HostAuthorization::new(ctx)),
-            // Powered by middleware with a default identifier
-            Box::new(powered_by::new(ctx.config.server.ident.as_deref())),
-        ];
+    // Built innermost first with `unshift`: each layer goes outside the ones
+    // before it, which is the order of the `Vec` this replaced.
+    let mut stack = MiddlewareStack::new();
+    // Limit Payload middleware with a default if none
+    stack.unshift(middlewares.limit_payload.clone().unwrap_or_default());
     // Writes server-side session changes before the response is sent; only
     // active with `auth.session.store: database | redis`.
     #[cfg(feature = "auth")]
-    stack.insert(1, Box::new(auth_session::AuthSession::new(ctx)));
+    stack.unshift(auth_session::AuthSession::new(ctx));
     // Hands the flash cookie to extractors and Tera functions, and removes it
     // once a page could have shown it; active when `auth.session` is set.
     #[cfg(feature = "auth")]
-    stack.insert(2, Box::new(flash::FlashMessages::new(ctx)));
+    stack.unshift(flash::FlashMessages::new(ctx));
+    // CORS middleware with a default if none
+    stack.unshift(middlewares.cors.clone().unwrap_or_else(|| cors::Cors {
+        enable: false,
+        ..Default::default()
+    }));
+    // Catch Panic middleware with a default if none
+    stack.unshift(
+        middlewares
+            .catch_panic
+            .clone()
+            .unwrap_or_else(|| catch_panic::CatchPanic { enable: true }),
+    );
+    // Etag middleware with a default if none
+    stack.unshift(
+        middlewares
+            .etag
+            .clone()
+            .unwrap_or_else(|| etag::Etag { enable: true }),
+    );
+    // Remote IP middleware with a default if none
+    stack.unshift(
+        middlewares
+            .remote_ip
+            .clone()
+            .unwrap_or_else(|| remote_ip::RemoteIpMiddleware {
+                enable: false,
+                ..Default::default()
+            }),
+    );
+    // Compression middleware with a default if none
+    stack.unshift(
+        middlewares
+            .compression
+            .clone()
+            .unwrap_or_else(|| compression::Compression { enable: false }),
+    );
+    // Timeout Request middleware with a default if none
+    stack.unshift(
+        middlewares
+            .timeout_request
+            .clone()
+            .unwrap_or_else(|| timeout::TimeOut {
+                enable: false,
+                ..Default::default()
+            }),
+    );
+    // Static Assets middleware with a default if none
+    stack.unshift(middlewares.static_assets.clone().unwrap_or_else(|| {
+        static_assets::StaticAssets {
+            enable: false,
+            ..Default::default()
+        }
+    }));
+    // SPA middleware with a default if none
+    stack.unshift(middlewares.spa.clone().unwrap_or_else(|| spa::Spa {
+        enable: false,
+        ..Default::default()
+    }));
+    // The CSP header with its nonce, `server.csp`. Inside `secure_headers`,
+    // whose preset policy yields to it.
+    stack.unshift(content_security_policy::Middleware::new(
+        ctx.config.server.csp.clone(),
+    ));
+    // Secure Headers middleware with a default if none
+    stack.unshift(middlewares.secure_headers.clone().unwrap_or_else(|| {
+        secure_headers::SecureHeader {
+            enable: false,
+            ..Default::default()
+        }
+    }));
+    // Forgery protection (CSRF), off unless configured
+    stack.unshift(forgery_protection::Middleware::new(
+        middlewares.forgery_protection.clone().unwrap_or_default(),
+        ctx,
+    ));
+    // Logger middleware with default logger configuration
+    stack.unshift(logger::new(
+        &middlewares
+            .logger
+            .clone()
+            .unwrap_or_else(|| logger::Config { enable: true }),
+        &ctx.environment,
+    ));
+    // Request ID middleware with a default if none
+    stack.unshift(
+        middlewares
+            .request_id
+            .clone()
+            .unwrap_or_else(|| request_id::RequestId { enable: true }),
+    );
+    // HTML error pages for browsers (`views/errors/<status>.html`), unless
+    // `errors.pages: false`. Just inside `fallback`, so an unmatched route
+    // still gets the fallback page.
+    stack.unshift(error_pages::ErrorPages::new(ctx));
+    // Fallback middleware with a default if none
+    stack.unshift(
+        middlewares
+            .fallback
+            .clone()
+            .unwrap_or_else(|| fallback::Fallback {
+                enable: ctx.environment != Environment::Production,
+                ..Default::default()
+            }),
+    );
+    // Respond-to middleware: `.json` paths and a JSON prefix. It wraps the
+    // finished app, so it must stay after `fallback` and `static`.
+    stack.unshift(respond_to::new(
+        &middlewares.respond_to.clone().unwrap_or_default(),
+        ctx,
+    ));
+    // `PATCH` and `DELETE` from an HTML form (`_method`). It changes what is
+    // routed, so it wraps the finished app too.
+    stack.unshift(method_override::MethodOverride::new(
+        middlewares.method_override.clone().unwrap_or_default(),
+        ctx,
+    ));
+    // Refuses a `Host` the app does not serve, before anything else reads the
+    // request; `server.hosts`, on in production.
+    stack.unshift(host_authorization::HostAuthorization::new(ctx));
+    // Powered by middleware with a default identifier
+    stack.unshift(powered_by::new(ctx.config.server.ident.as_deref()));
     stack
+}
+
+/// What the default [`Hooks::middlewares`](crate::app::Hooks::middlewares)
+/// leaves in the context's shared store when `Hooks::middleware` named an
+/// anchor that is not in the stack; read by [`take_stack_error`].
+struct StackError(String);
+
+pub(crate) fn record_stack_error(ctx: &AppContext, stack: &MiddlewareStack) {
+    if let Err(err) = stack.check() {
+        ctx.shared_store.insert(StackError(err.to_string()));
+    }
+}
+
+/// Turns what the last [`Hooks::middlewares`](crate::app::Hooks::middlewares)
+/// call recorded into an error.
+///
+/// # Errors
+/// Every missing anchor, in one error.
+pub fn take_stack_error(ctx: &AppContext) -> Result<()> {
+    match ctx.shared_store.remove::<StackError>() {
+        Some(StackError(message)) => Err(crate::Error::Message(message)),
+        None => Ok(()),
+    }
+}
+
+/// The layers `H` serves, innermost first (as the router takes them), or the
+/// stack's errors.
+///
+/// # Errors
+/// Every anchor `Hooks::middleware` named that is not in the stack.
+pub fn layers_of<H: crate::app::Hooks>(ctx: &AppContext) -> Result<Vec<Box<dyn MiddlewareLayer>>> {
+    let layers = H::middlewares(ctx);
+    take_stack_error(ctx)?;
+    Ok(layers)
+}
+
+/// The stack `H` serves: [`default_stack`] edited by
+/// [`Hooks::middleware`](crate::app::Hooks::middleware).
+///
+/// # Errors
+/// Every anchor `H::middleware` named that is not in the stack, in one
+/// error.
+pub fn build_stack<H: crate::app::Hooks>(ctx: &AppContext) -> Result<MiddlewareStack> {
+    let mut stack = default_stack(ctx);
+    H::middleware(&mut stack);
+    stack.check()?;
+    Ok(stack)
 }
 
 /// Ergonomic, Rails-style edits to a middleware stack.
@@ -467,5 +527,67 @@ mod stack_ext_tests {
             .replace("b", Box::new(DummyMw("z")))
             .delete("a");
         assert_eq!(names(&s), vec!["x", "z", "c", "y"]);
+    }
+}
+
+#[cfg(test)]
+mod default_stack_tests {
+    use super::*;
+    use crate::tests_cfg::app::get_app_context;
+
+    /// The order the `Vec` this stack replaced had, innermost first.
+    const OLD_VEC_ORDER: &[&str] = &[
+        "limit_payload",
+        "auth_session",
+        "flash",
+        "cors",
+        "catch_panic",
+        "etag",
+        "remote_ip",
+        "compression",
+        "timeout_request",
+        "static",
+        "spa",
+        "secure_headers",
+        "forgery_protection",
+        "logger",
+        "request_id",
+        "error_pages",
+        "fallback",
+        "respond_to",
+        "powered_by",
+    ];
+
+    #[tokio::test]
+    async fn the_typed_stack_keeps_the_old_order() {
+        let ctx = get_app_context().await;
+        let innermost_first: Vec<&str> = default_middleware_stack(&ctx)
+            .iter()
+            .map(|m| m.name())
+            .collect();
+        let want: Vec<&str> = OLD_VEC_ORDER
+            .iter()
+            .copied()
+            .filter(|n| cfg!(feature = "auth") || !matches!(*n, "auth_session" | "flash"))
+            .collect();
+        assert_eq!(innermost_first, want);
+        // and the listing is the reverse: powered_by is outermost.
+        assert_eq!(default_stack(&ctx).names().first(), Some(&"powered_by"));
+    }
+
+    #[tokio::test]
+    async fn edits_by_type_apply_and_bad_anchors_are_reported() {
+        struct Missing;
+        let ctx = get_app_context().await;
+        let mut stack = default_stack(&ctx);
+        stack.remove::<powered_by::PoweredBy>();
+        stack.insert_after::<request_id::RequestId>(request_id::RequestId { enable: true });
+        assert!(!stack.names().contains(&"powered_by"));
+        stack.check().unwrap();
+        stack.insert_before::<Missing>(request_id::RequestId { enable: true });
+        record_stack_error(&ctx, &stack);
+        let err = take_stack_error(&ctx).unwrap_err().to_string();
+        assert!(err.contains("insert_before"), "{err}");
+        take_stack_error(&ctx).unwrap();
     }
 }
