@@ -24,7 +24,7 @@ const fn default_page() -> u64 {
 /// rejects an unauthenticated request with 401 before this body runs, so there
 /// is no "if not logged in" branch to forget.
 #[debug_handler]
-async fn search(
+pub async fn search(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
     Query(params): Query<SearchParams>,
@@ -47,8 +47,4 @@ async fn search(
     let results = users::User::search(&ctx.db, &params.q, &pagination).await?;
 
     format::json(UserSummary::page(results))
-}
-
-pub fn routes() -> Routes {
-    Routes::new().prefix("/api/users").add("/search", get(search))
 }

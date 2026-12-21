@@ -18,7 +18,7 @@ use axum::{
 };
 use http_body::{Frame, SizeHint};
 
-use crate::{clock::Clock, controller::route_table::RouteTable};
+use crate::{clock::Clock, controller::routing::RouteTable};
 
 /// Set on a response whose body is already scoped, so a nested request scope
 /// does not wrap it a second time.

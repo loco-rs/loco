@@ -39,6 +39,7 @@ You now have a `hello_loco/` folder with a runnable app inside it. Here's the pa
 | Path | What's there |
 |---|---|
 | `src/app.rs` | Wires routes, workers, and tasks together — the one file that ties everything to `Hooks`. |
+| `src/routes.rs` | Every route of the app: which path runs which handler. |
 | `src/controllers/` | Request handlers, one file per resource. |
 | `src/models/` | One file per model: a `#[model]` struct plus your own model logic. |
 | `src/migrations/` | One file per schema change, listed in order in `src/migrations/mod.rs`. |
@@ -62,7 +63,7 @@ $ curl localhost:5150/_ping
 {"ok":true}
 ```
 
-`/_ping` is one of three built-in monitoring endpoints (`/_ping`, `/_health`, `/_readiness`) mounted unconditionally by `AppRoutes::with_default_routes()` in `src/app.rs`.
+`/_ping` is one of three built-in monitoring endpoints (`/_ping`, `/_health`, `/_readiness`) that every Loco app serves.
 
 <div class="infobox">
 Because you picked a database (<code>--db sqlite</code>), this app was also generated with a complete, ready-to-use authentication suite mounted at <code>/api/auth/*</code> (register, login, current user, and more) — any Loco app with a database gets one, it isn't specific to a particular starter "template". This lesson doesn't use it; if you want to explore it, see <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
@@ -111,7 +112,7 @@ You should now have:
 
 ```
 src/
-  controllers/posts.rs                 <- CRUD handlers + routes
+  controllers/posts.rs                 <- CRUD handlers
   dtos/posts.rs                        <- request/response types
   models/posts.rs                      <- the `Post` model: its fields, and your logic
   migrations/mYYYYMMDD_HHMMSS_posts.rs <- creates the `posts` table

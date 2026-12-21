@@ -1296,7 +1296,6 @@ async fn dispatch_common<H: Hooks>(
             format,
         } => {
             let routes = show_list_endpoints::<H>(
-                &app_context,
                 &crate::controller::routing::RouteFilter { controller, grep },
                 expanded,
                 format,

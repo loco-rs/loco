@@ -12,13 +12,13 @@ use crate::{
 };
 
 #[debug_handler]
-async fn index(State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn index(State(ctx): State<AppContext>) -> Result<Response> {
     let tags = Tag::query().order(Tag::name).all().on(&ctx.db).await?;
     format::json(tags.iter().map(TagDto::from).collect::<Vec<_>>())
 }
 
 #[debug_handler]
-async fn posts(
+pub async fn posts(
     State(ctx): State<AppContext>,
     Path(slug): Path<String>,
     Query(paging): Query<PaginationQuery>,
@@ -30,11 +30,4 @@ async fn posts(
     };
     let page = Post::published_page(&listing, paging.page, paging.page_size, &ctx.db).await?;
     format::json(Page::<PostDto>::from_orm(page))
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/tags")
-        .add("/", get(index))
-        .add("/{slug}/posts", get(posts))
 }

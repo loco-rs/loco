@@ -25,7 +25,6 @@ use loco_rs::{
         oauth::{self, state::FlowState, Identity, OAuthFailure, OAuthHandler, SignIn},
     },
     config::{Auth, OAuthConfig, OAuthProviderConfig, SessionConfig, SessionStoreKind},
-    controller::AppRoutes,
     prelude::*,
     tests_cfg::db::AppHook,
     TestServer,
@@ -242,11 +241,13 @@ async fn app_full(
         ..Default::default()
     });
 
-    let router = AppRoutes::empty()
-        .add_route(oauth::routes::<Handler>().add("/github/setup", get(setup)))
-        .add_route(Routes::new().add("/me", get(me)).add("/maybe", get(maybe)))
-        .to_router::<AppHook>(ctx.clone(), axum::Router::new())
-        .unwrap();
+    let mut routes = RouteSet::new();
+    routes.get("/auth/github/setup", setup);
+    routes.get("/me", me);
+    routes.get("/maybe", maybe);
+    oauth::routes::<Handler>(&mut routes);
+    let router =
+        loco_rs::boot::build_router::<AppHook>(routes, ctx.clone(), axum::Router::new()).unwrap();
     let server = TestServer::builder().save_cookies().build(router).unwrap();
     App { server, fake, ctx }
 }

@@ -5,7 +5,7 @@ use loco_rs::{
     bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     db,
     environment::Environment,
     task::Tasks,
@@ -13,9 +13,9 @@ use loco_rs::{
 };
 
 use crate::{
-    controllers, migrations,
+    migrations,
     models::{comments::Comment, posts::Post, tags::Tag, users::User},
-    tasks,
+    routes, tasks,
     workers::reading_time::ReadingTimeWorker,
 };
 
@@ -38,13 +38,8 @@ impl Hooks for App {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes()
-            .add_route(controllers::auth::routes())
-            .add_route(controllers::posts::routes())
-            .add_route(controllers::comments::routes())
-            .add_route(controllers::tags::routes())
-            .add_route(controllers::authors::routes())
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
     }
 
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {

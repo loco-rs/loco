@@ -57,8 +57,18 @@ impl RouteCheck {
         if self.errors.is_empty() {
             Ok(self.warnings)
         } else {
-            Err(Error::Message(block("route errors", &self.errors)))
+            Err(Error::Message(self.error_message()))
         }
+    }
+
+    /// The errors as one block of text.
+    pub(crate) fn error_message(&self) -> String {
+        block("route errors", &self.errors)
+    }
+
+    /// The warnings as one block of text.
+    pub(crate) fn warning_message(&self) -> String {
+        block("route warnings", &self.warnings)
     }
 }
 
@@ -66,10 +76,10 @@ impl fmt::Display for RouteCheck {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut parts = Vec::new();
         if !self.errors.is_empty() {
-            parts.push(block("route errors", &self.errors));
+            parts.push(self.error_message());
         }
         if !self.warnings.is_empty() {
-            parts.push(block("route warnings", &self.warnings));
+            parts.push(self.warning_message());
         }
         f.write_str(&parts.join("\n"))
     }
@@ -387,8 +397,9 @@ fn method_router(route: &Route) -> MethodRouter<AppContext> {
     }
     let method = crate::instrumentation::instrument(method);
     let info = matches!(route.endpoint(), Endpoint::Handler(_)).then(|| {
-        let info =
-            RouteInfo::new(route.controller(), route.action()).with_param(route.param_name());
+        let info = RouteInfo::new(route.controller(), route.action())
+            .with_param(route.param_name())
+            .with_defaults(route.default_params().to_vec());
         match route.route_name() {
             Some(name) => info.with_name(name.to_string()),
             None => info,

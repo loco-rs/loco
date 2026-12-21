@@ -1,16 +1,14 @@
 use crate::settings::AppSettings;
 #[allow(unused_imports)]
-use crate::{
-    controllers, initializers, models::users::User, tasks, workers::downloader::DownloadWorker,
-};
+use crate::{initializers, jobs::download_job::DownloadJob, models::users::User, routes, tasks};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     db,
     environment::Environment,
+    jobs::Jobs,
     task::Tasks,
     Result,
 };
@@ -40,28 +38,28 @@ impl Hooks for App {
         create_app::<Self>(mode, environment, config).await
     }
 
-    async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-        Ok(vec![Box::new(
-            initializers::view_engine::ViewEngineInitializer,
-        )])
+    fn initializers(
+        _ctx: &AppContext,
+    ) -> impl std::future::Future<Output = Result<Vec<Box<dyn Initializer>>>> + Send {
+        let initializer: Box<dyn Initializer> =
+            Box::new(initializers::view_engine::ViewEngineInitializer);
+        std::future::ready(Ok(vec![initializer]))
     }
 
-    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    fn after_context(
+        ctx: AppContext,
+    ) -> impl std::future::Future<Output = Result<AppContext>> + Send {
         // Parse the `settings:` block once, so a typo in it fails boot rather
         // than the first request that reads it.
-        ctx.settings::<AppSettings>()?;
-        Ok(ctx)
+        std::future::ready(ctx.settings::<AppSettings>().map(|_| ctx))
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::posts::routes())
-            .add_route(controllers::auth::routes())
-            .add_route(controllers::page::routes())
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
     }
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(DownloadWorker::build(ctx)).await?;
-        Ok(())
+
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
     }
 
     #[allow(unused_variables)]
@@ -73,10 +71,6 @@ impl Hooks for App {
 
     fn migrations() -> loco_rs::orm::migrate::Migrations {
         crate::migrations::all()
-    }
-    async fn truncate(ctx: &AppContext) -> Result<()> {
-        db::truncate::<User>(&ctx.db).await?;
-        Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;

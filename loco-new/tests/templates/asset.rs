@@ -192,13 +192,12 @@ fn serverside_routes_a_page_at_the_root() {
         &controller,
         r#"format::render().view(&v, "home/hello.html""#,
     );
-    assertion::string::assert_contains(&controller, r#"Routes::new().add("/", get(index))"#);
 
     let modules = assertion::string::load(generator.path("src/controllers/mod.rs"));
     assertion::string::assert_contains(&modules, "pub mod page;");
 
-    let app = assertion::string::load(generator.path("src/app.rs"));
-    assertion::string::assert_contains(&app, "controllers::page::routes()");
+    let app = assertion::string::load(generator.path("src/routes.rs"));
+    assertion::string::assert_contains(&app, "routes.root(controllers::page::index);");
 }
 
 #[rstest]

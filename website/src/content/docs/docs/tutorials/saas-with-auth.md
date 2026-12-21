@@ -20,28 +20,26 @@ This is the same combination of flags Loco's own `examples/demo` app in the loco
 
 Confirm the auth routes are already there, with nothing else generated yet:
 
-`routes` prints a tree of path segments, with each endpoint's method and its full path on the right:
+`routes` prints one line per route: its name if it has one, the method, the path, and the controller and action that answer it:
 
 ```sh
 $ cargo loco routes
-/_health GET                              /_health
-/_ping GET                                /_ping
-/_readiness GET                           /_readiness
-/api
-   └─ /auth
-      ├─ /current GET                     /api/auth/current
-      ├─ /forgot POST                     /api/auth/forgot
-      ├─ /login POST                      /api/auth/login
-      ├─ /magic-link
-      │  ├─ POST                          /api/auth/magic-link
-      │  └─ /{token} GET                  /api/auth/magic-link/{token}
-      ├─ /register POST                   /api/auth/register
-      ├─ /resend-verification-mail POST   /api/auth/resend-verification-mail
-      ├─ /reset POST                      /api/auth/reset
-      └─ /verify/{token} GET              /api/auth/verify/{token}
+        Prefix Verb URI Pattern                        Controller#Action
+loco_readiness GET  /_readiness                        monitoring#readiness
+     loco_ping GET  /_ping                             monitoring#ping
+   loco_health GET  /_health                           monitoring#health
+               POST /api/auth/register                 auth#register
+               GET  /api/auth/verify/{token}           auth#verify
+               POST /api/auth/login                    auth#login
+               POST /api/auth/forgot                   auth#forgot
+               POST /api/auth/reset                    auth#reset
+               GET  /api/auth/current                  auth#current
+               POST /api/auth/magic-link               auth#magic_link
+               GET  /api/auth/magic-link/{token}       auth#magic_link_verify
+               POST /api/auth/resend-verification-mail auth#resend_verification_email
 ```
 
-The three `_`-prefixed routes are Loco's built-in monitoring endpoints, added by `AppRoutes::with_default_routes()`; everything under `/api/auth` came with the database.
+The three `_`-prefixed routes are Loco's built-in monitoring endpoints, added to every app; everything under `/api/auth` came with the database and is drawn in `src/routes.rs`.
 
 ## 2. Skip the SMTP dependency
 

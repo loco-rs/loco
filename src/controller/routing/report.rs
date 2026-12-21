@@ -67,28 +67,6 @@ impl RouteRow {
     }
 }
 
-impl RouteRow {
-    /// The row of a route as the route table of the running app records it
-    /// (no name, source or middleware).
-    #[must_use]
-    pub fn of_entry(entry: &crate::controller::RouteEntry) -> Self {
-        let (controller, action) = entry
-            .handler
-            .map(super::route::controller_action)
-            .unwrap_or_default();
-        Self {
-            verb: entry.method.as_str().to_string(),
-            uri: entry.uri.clone(),
-            action: if controller.is_empty() && action.is_empty() {
-                String::new()
-            } else {
-                format!("{controller}#{action}")
-            },
-            ..Self::default()
-        }
-    }
-}
-
 fn describe(constraint: &Constraint) -> String {
     format!("{constraint:?}")
 }

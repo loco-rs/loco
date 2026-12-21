@@ -2,18 +2,20 @@
 //!
 //! # Example
 //!
-//! This example you can adding custom routes into your application by
-//! implementing routes trait from [`crate::app::Hooks`] and adding your
-//! endpoints to your application
+//! An app draws its routes in [`Hooks::routes`](crate::app::Hooks::routes),
+//! on a [`RouteSet`]:
 //!
 //! ```rust
 //! use loco_rs::{
 //!    app::{AppContext, Hooks},
-//!    controller::AppRoutes,
 //!    prelude::*,
 //!    task::Tasks,
 //!    Result,
 //! };
+//!
+//! async fn health() -> Result<Response> {
+//!     format::empty()
+//! }
 //!
 //! pub struct App;
 //!
@@ -22,9 +24,8 @@
 //!         env!("CARGO_CRATE_NAME")
 //!     }
 //!
-//!     fn routes(ctx: &AppContext) -> AppRoutes {
-//!         AppRoutes::with_default_routes()
-//!             // .add_route(controllers::notes::routes())
+//!     fn routes(routes: &mut RouteSet) {
+//!         routes.get("/up", health);
 //!     }
 //!
 //!     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
@@ -39,20 +40,18 @@
 //! }
 //! ```
 
-pub(crate) use app_routes::scope_requests;
-pub use app_routes::{AppRoutes, ListRoutes};
 use axum::{
     extract::FromRequest,
     http::StatusCode,
     response::{IntoResponse, Response},
 };
 use colored::Colorize;
+pub(crate) use request_scope::scope_requests;
 pub use route_info::RouteInfo;
-pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
-pub use routes::Routes;
 pub use routing::{
-    Constraint, Endpoint, Extras, HandlerTarget, IntoResources, LayerFn, MountTarget, PathNames,
-    Pattern, RedirectTarget, Resources, Route, RouteCheck, RouteSet, Segment, Verbs,
+    path, Constraint, Endpoint, Extras, HandlerTarget, IntoResources, LayerFn, MountTarget,
+    PathArgs, PathNames, PathParams, Pattern, RedirectTarget, Resources, Route, RouteCheck,
+    RouteSet, RouteTable, Segment, Verbs,
 };
 use serde::Serialize;
 
@@ -60,17 +59,14 @@ use serde::Serialize;
 use crate::model::ModelError;
 use crate::{config::ValidationResponse, errors::Error, Result};
 
-mod app_routes;
 mod backtrace;
-mod describe;
 pub mod extractor;
 pub mod format;
 pub mod inertia;
 pub mod middleware;
 pub mod monitoring;
+mod request_scope;
 pub(crate) mod route_info;
-pub(crate) mod route_table;
-mod routes;
 pub mod routing;
 pub(crate) mod scope;
 pub(crate) mod scoped_body;

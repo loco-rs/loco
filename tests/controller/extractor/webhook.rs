@@ -3,7 +3,7 @@ use loco_rs::{
     config::Webhook,
     controller::{
         extractor::webhook::{sign, SignedWebhook, WebhookSource},
-        format, AppRoutes,
+        format,
     },
     prelude::*,
     tests_cfg::{self, db::AppHook},
@@ -117,18 +117,14 @@ async fn serve() -> Server {
         webhook(serde_json::json!({ "secret": "" })),
     );
 
-    let router = AppRoutes::empty()
-        .add_route(
-            Routes::new()
-                .prefix("/webhooks")
-                .add("/github", post(github))
-                .add("/stripe", post(stripe))
-                .add("/peer", post(peer))
-                .add("/shopify", post(shopify))
-                .add("/nosecret", post(nosecret))
-                .add("/missing", post(unconfigured)),
-        )
-        .to_router::<AppHook>(ctx.clone(), axum::Router::new())
+    let mut routes = RouteSet::new();
+    routes.post("/webhooks/github", github);
+    routes.post("/webhooks/stripe", stripe);
+    routes.post("/webhooks/peer", peer);
+    routes.post("/webhooks/shopify", shopify);
+    routes.post("/webhooks/nosecret", nosecret);
+    routes.post("/webhooks/missing", unconfigured);
+    let router = loco_rs::boot::build_router::<AppHook>(routes, ctx.clone(), axum::Router::new())
         .expect("to router");
 
     let port = get_available_port().await;
