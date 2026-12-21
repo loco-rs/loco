@@ -12,18 +12,20 @@ since they restate the trait's own API.
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authenticable`, `BackgroundWorker`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `Record`, `RemoteIP`, `RequestId`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `Routes`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Authenticable`, `BackgroundWorker`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `Record`, `RemoteIP`, `RequestId`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `Routes`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
 `use loco_rs::testing::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`app`, `db`, `prelude`, `redaction`, `request`, `select`, `selector`, `sign_in`
+`app`, `db`, `prelude`, `redaction`, `request`, `routing`, `select`, `selector`, `sign_in`
 
 ## `loco_rs`
 
 - `type` **Result** — Application results options list
 - `enum` **VersionCheckError**
+- `macro` **resource** — The singular resource of a controller module: Rails' `resource
+- `macro` **resources** — The resources of a controller module: Rails' `resources :posts`
 - `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database and clock
 
 ### `VersionCheckError`
@@ -639,6 +641,7 @@ since they restate the trait's own API.
 
 - `enum` **DeploymentKind**
 - `struct` **Reply**` { json: Value, text: String }` — What a command reports on success: the JSON fields printed under
+- `enum` **RoutesFormat** — How `cargo loco routes` prints
 - `fn` **format_templates_as_tree**`(paths: Vec<PathBuf>) -> String`
 - `fn` **main**`() -> Result<()>` — # Main CLI Function
 - `fn` **playground**`() -> Result<AppContext>` — run playgroup code
@@ -652,6 +655,11 @@ since they restate the trait's own API.
 ### `Reply`
 
 - `fn` **silent**`() -> Self` — A command whose output is its own
+
+### `RoutesFormat`
+
+- `variant` **Json** — One JSON document, for tooling
+- `variant` **Table** — Rails' columns
 ## `cli::output`
 
 - `struct` **CliError**` { code: String, message: String, hint: Option<String>, exit: ExitCode }` — The one shape every CLI failure takes
@@ -1337,14 +1345,23 @@ since they restate the trait's own API.
 
 - `enum` **Constraint** — A condition a request must meet for the route to run; when none of a
 - `enum` **Endpoint** — What a route runs
+- `struct` **Extras** — Extra routes of a resource, drawn by [`Resources::member`] and
 - `struct` **HandlerTarget** — A handler a route runs, known by its type
+- `trait` **IntoResources** — What [`RouteSet::resources`] and [`Resources::nest`] take: a
 - `struct` **LayerFn** — Middleware for one route or one scope, kept so it can wrap either a
 - `struct` **MountTarget** — A router or service mounted under the route's path
+- `struct` **PathNames**` { new: &str, edit: &str }` — The segments of the `new` and `edit` paths: Rails'
 - `struct` **Pattern** — A route path, normalized and parsed: a leading `/`, no trailing `/`
+- `struct` **Recognized** — A request line the table knows: the route and the values its path holds
 - `struct` **RedirectTarget** — A redirect: the target path, filled from the request's parameters, and
+- `struct` **Resources** — A resource: Rails' `resources :posts`, with its standard actions, extra
 - `struct` **Route** — One route: Rails' `get "/posts/:id", to: "posts#show", as: "post"` as
 - `struct` **RouteCheck** — What checking the routes found: errors stop the boot, warnings are
+- `struct` **RouteFilter**` { controller: Option<String>, grep: Option<String> }` — What to print: Rails' `-c` and `-g`
+- `struct` **RouteReport** — The rows to print
+- `struct` **RouteRow**` { prefix: String, verb: String, uri: String, action: String, source: String, layers: Vec<String>, constraints: Vec<String>, kind: String }` — One printed route
 - `struct` **RouteSet** — The app's routes, as Rails' `RouteSet`: every route is a value that can
+- `struct` **RouteTable** — Every route of the app, with the lookups over them. Cloning shares the
 - `enum` **Segment** — One `/`-separated piece of a [`Pattern`]
 - `struct` **Verbs** — The verbs a route answers: `GET`, `POST|PUT`, or every verb
 
@@ -1359,10 +1376,22 @@ since they restate the trait's own API.
 - `variant` **Mount** — A nested router or tower service, served under the route's path
 - `variant` **Redirect** — A redirect to another path
 
+### `Extras`
+
+- `fn` **delete**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `DELETE path` runs `handler`
+- `fn` **get**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `GET path` runs `handler`
+- `fn` **patch**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `PATCH path` runs `handler`
+- `fn` **post**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `POST path` runs `handler`
+- `fn` **put**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `PUT path` runs `handler`
+
 ### `HandlerTarget`
 
 - `fn` **id**`(self: &Self) -> TypeId` — The handler's type: what `path(posts::show, ..)` finds the route by
 - `fn` **type_name**`(self: &Self) -> &str` — The handler's Rust path: `my_app::controllers::posts::show`
+
+### `IntoResources`
+
+- `fn` **into_resources**`(self: Self) -> Resources` — The resources
 
 ### `LayerFn`
 
@@ -1381,10 +1410,42 @@ since they restate the trait's own API.
 - `fn` **segments**`(self: &Self) -> &[Segment]` — The segments, in order. The root has none
 - `fn` **under**`(self: &Self, prefix: &Self) -> Self` — This path under `prefix`: `/posts` under `/api` is `/api/posts`
 
+### `Recognized`
+
+- `fn` **param**`(self: &Self, name: &str) -> Option<&str>` — One parameter by name
+- `fn` **params**`(self: &Self) -> &[(String, String)]` — The path's parameters, decoded, then the route's defaults, in order
+- `fn` **route**`(self: &Self) -> &Route` — The route that answers
+- `fn` **to_action**`(self: &Self) -> String` — `controller#action`, as `cargo loco routes` prints it
+
 ### `RedirectTarget`
 
 - `fn` **status**`(self: &Self) -> u16` — The status, `301` unless the route said otherwise
 - `fn` **to**`(self: &Self) -> &Pattern` — The target path: `/new/{id}`
+
+### `Resources`
+
+- `fn` **collection**`(self: &mut Self, draw: F) -> &mut Self where F: FnOnce` — Extra routes on the whole collection: `/posts/search`, named
+- `fn` **constraint**`(self: &mut Self, param: impl Trait, regex: impl Trait) -> &mut Self` — Requires the parameter `param` of this resource's routes to match
+- `fn` **constraint_fn**`(self: &mut Self, check: F) -> &mut Self where F: Fn + Send + Sync` — Requires every request to this resource to pass `check`
+- `fn` **create**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `POST /posts`: creates one
+- `fn` **defaults**`(self: &mut Self, defaults: I) -> &mut Self where I: IntoIterator<Item = (&str, &str)>` — Default parameters for every route of this resource
+- `fn` **destroy**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `DELETE /posts/{id}`: removes one
+- `fn` **edit**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `GET /posts/{id}/edit`: the form to change one
+- `fn` **index**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `GET /posts`: the list
+- `fn` **layer**`(self: &mut Self, layer: L) -> &mut Self where L: Layer<Route> + Clone + Send + Sync, L::Service: Service<Request> + Clone + Send + Sync, L::Service::Response: IntoResponse, L::Service::Error: Into<Infallible>, L::Service::Future: Send` — Wraps every route of this resource, nested ones included, in `layer`
+- `fn` **member**`(self: &mut Self, draw: F) -> &mut Self where F: FnOnce` — Extra routes on one record: `/posts/{id}/publish`, named
+- `fn` **name**`(self: &mut Self, name: &str) -> &mut Self` — Names the resource's routes after `name` instead of the module's:
+- `fn` **nest**`(self: &mut Self, child: impl Trait) -> &mut Self` — Draws `child` under this resource's member:
+- `fn` **new**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `GET /posts/new`: the form for a new one
+- `fn` **param**`(self: &mut Self, param: &str) -> &mut Self` — Keys the member routes by `{param}` instead of `{id}`: Rails'
+- `fn` **path**`(self: &mut Self, path: impl Trait) -> &mut Self` — Serves the resource under `/{path}`: Rails' `path: "articles"`
+- `fn` **path_names**`(self: &mut Self, names: PathNames) -> &mut Self` — Renames the `new` and `edit` path segments
+- `fn` **plural**`(name: &str) -> Self` — A plural resource named `name` (`"posts"`; a path such as
+- `fn` **shallow**`(self: &mut Self) -> &mut Self` — Draws nested resources' member routes at the top (`/comments/{id}`)
+- `fn` **show**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `GET /posts/{id}`: shows one
+- `fn` **singular**`(name: &str) -> Self` — A singular resource named `name` (`"profile"`): one per user or per
+- `fn` **update**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `PATCH` and `PUT /posts/{id}`: changes one
+- `fn` **with**`(self: &mut Self, concern: F) -> &mut Self where F: FnOnce` — Applies a reusable set of routes: Rails' `concern`. The concern is a
 
 ### `Route`
 
@@ -1414,6 +1475,22 @@ since they restate the trait's own API.
 - `fn` **into_result**`(self: Self) -> Result<Vec<String>>` — Errors as one `Err`, every one of them listed
 - `fn` **is_ok**`(self: &Self) -> bool` — Whether there is no error (warnings may remain)
 - `fn` **warnings**`(self: &Self) -> &[String]` — The problems that are only logged
+
+### `RouteReport`
+
+- `fn` **expanded**`(self: &Self) -> String` — Rails' `--expanded`: a block per route, with where it was drawn, its
+- `fn` **filtered**`(self: Self, filter: &RouteFilter) -> Self` — Keeps the rows `filter` lets through
+- `fn` **json**`(self: &Self) -> String` — The routes as JSON, for tooling
+- `fn` **new**`(rows: Vec<RouteRow>) -> Self` — A report of rows in drawing order
+- `fn` **of**`(table: &RouteTable) -> Self` — The report of a route table
+- `fn` **rows**`(self: &Self) -> &[RouteRow]` — The rows
+- `fn` **table**`(self: &Self) -> String` — Rails' table. A prefix that repeats the row above is left blank, as
+- `fn` **with_unlisted**`(self: Self, notes: impl Trait) -> Self` — Notes routes the table cannot see, those an app adds to the raw
+
+### `RouteRow`
+
+- `fn` **of**`(route: &Route) -> Self` — The row of one drawn route
+- `fn` **of_entry**`(entry: &RouteEntry) -> Self` — The row of a route as the route table of the running app records it
 
 ### `RouteSet`
 
@@ -1445,8 +1522,27 @@ since they restate the trait's own API.
 - `fn` **redirect**`(self: &mut Self, path: &str, to: &str, status: u16) -> &mut Route` — `GET path` redirects to `to`, with each `{param}` of `to` filled from
 - `fn` **remove**`(self: &mut Self, name: &str) -> Result<Route>` — Removes the route named `name` and returns it
 - `fn` **replace**`(self: &mut Self, name: &str, handler: H) -> Result<&mut Route> where H: Handler<T, AppContext>` — Makes the route named `name` run `handler`, keeping its path, verbs,
+- `fn` **resource**`(self: &mut Self, resource: impl Trait) -> &mut Self` — Draws a singular resource (see [`resource!`](crate::resource))
+- `fn` **resources**`(self: &mut Self, resources: impl Trait) -> &mut Self` — Draws `resources` (see [`resources!`](crate::resources)): the
 - `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
 - `fn` **scope**`(self: &mut Self, path: &str, draw: F) -> &mut Self where F: FnOnce` — Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`
+
+### `RouteTable`
+
+- `fn` **find**`(self: &Self, name: &str) -> Option<&Route>` — The route named `name`
+- `fn` **from_routes**`(routes: &RouteSet) -> Self` — The table of `routes`
+- `fn` **is_empty**`(self: &Self) -> bool` — Whether no route is drawn
+- `fn` **len**`(self: &Self) -> usize` — The number of routes
+- `fn` **new**`(routes: Vec<Route>) -> Self` — The table of `routes`, in drawing order
+- `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — The path of the route `handler` answers, its `{params}` filled:
+- `fn` **path_for**`(self: &Self, record: &M) -> Result<String>` — Where `record` lives: the route linked to its type with
+- `fn` **path_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — The path of the route named `name` (`post`, `new_post_comment`)
+- `fn` **recognize**`(self: &Self, method: &Method, path: &str) -> Option<Recognized>` — The route that answers `method` at `path`, with the values the path
+- `fn` **resolve**`(self: Self, _handler: H) -> Self where H: Handler<T, AppContext>` — Links records of type `M` to `handler`, so
+- `fn` **routes**`(self: &Self) -> &[Route]` — Every route, in drawing order
+- `fn` **url**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — [`path`](Self::path) with the configured host in front
+- `fn` **url_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — [`path_named`](Self::path_named) with the configured host in front
+- `fn` **with_host**`(self: Self, host: impl Trait) -> Self` — The same table with `host` (`http://localhost:5150`) in front of the
 
 ### `Segment`
 
@@ -1782,7 +1878,6 @@ since they restate the trait's own API.
 - `trait` **Job** — A unit of work run outside the request, as Rails' `ApplicationJob`
 - `trait` **JobArgs** — A value a job can take as its argument
 - `struct` **Jobs** — The app's jobs, as `Hooks::jobs` lists them. A job that is not listed
-- `struct` **Json** — A plain argument, queued as its JSON: a count, a string, a struct of ids
 
 ### `Job`
 
@@ -2444,6 +2539,11 @@ since they restate the trait's own API.
 - `fn` **default_scheme**`(self: Self, scheme: S) -> Self` — Sets the default scheme to use for requests
 - `fn` **new**`() -> Self` — Creates a new [`RequestConfigBuilder`] with default values
 - `fn` **save_cookies**`(self: Self, save: bool) -> Self` — Sets whether cookies should be saved for future requests
+## `testing::routing`
+
+- `fn` **assert_generates**`(table: &RouteTable, path: &str, handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext>` — Asserts that `handler` filled with `params` builds `path`
+- `fn` **assert_recognizes**`(table: &RouteTable, (method, path): (Method, &str), handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext>` — Asserts that `method` at `path` runs `handler` with exactly `params` in
+- `fn` **assert_routing**`(table: &RouteTable, (method, path): (Method, &str), handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext> + Clone` — Both directions: `method path` runs `handler` with `params`, and
 ## `testing::selector`
 
 - `fn` **assert_attribute_eq**`(html: &str, selector: &str, attribute: &str, expected_value: &str)` — Asserts that the specified attribute of an element matching the given CSS

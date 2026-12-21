@@ -112,7 +112,7 @@ fn at(route: &Route) -> String {
 
 /// The regex a param constraint compiles to: anchored, so it must match the
 /// whole value, as in Rails.
-fn anchored(regex: &str) -> std::result::Result<Regex, regex::Error> {
+pub(super) fn anchored(regex: &str) -> std::result::Result<Regex, regex::Error> {
     Regex::new(&format!("^(?:{regex})$"))
 }
 

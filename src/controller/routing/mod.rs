@@ -4,14 +4,20 @@
 
 mod compile;
 mod pattern;
+mod report;
+mod resources;
 mod route;
 mod set;
+mod table;
 mod verbs;
 
 pub use compile::RouteCheck;
 pub use pattern::{Pattern, Segment};
+pub use report::{RouteFilter, RouteReport, RouteRow};
+pub use resources::{Extras, IntoResources, PathNames, Resources};
 pub use route::{Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, RedirectTarget, Route};
 pub use set::RouteSet;
+pub use table::{Recognized, RouteTable};
 pub use verbs::Verbs;
 
 #[cfg(test)]

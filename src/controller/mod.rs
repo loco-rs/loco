@@ -51,8 +51,8 @@ pub use route_info::RouteInfo;
 pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
 pub use routing::{
-    Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, Pattern, RedirectTarget, Route,
-    RouteCheck, RouteSet, Segment, Verbs,
+    Constraint, Endpoint, Extras, HandlerTarget, IntoResources, LayerFn, MountTarget, PathNames,
+    Pattern, RedirectTarget, Resources, Route, RouteCheck, RouteSet, Segment, Verbs,
 };
 use serde::Serialize;
 
