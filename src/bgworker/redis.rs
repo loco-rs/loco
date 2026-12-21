@@ -43,6 +43,7 @@ impl Job {
             updated_at: Some(now),
             tags: None,
             priority: 0,
+            attempts: 0,
         }
     }
 
@@ -1398,6 +1399,7 @@ mod tests {
                 updated_at: Some(now - chrono::Duration::days(15)),
                 tags: None,
                 priority: 0,
+                attempts: 0,
             };
 
             let mut conn = get_connection(client).await?;
@@ -2176,6 +2178,7 @@ mod tests {
             updated_at: Some(Utc::now() - chrono::Duration::days(15)),
             tags: None,
             priority: 0,
+            attempts: 0,
         };
 
         // Create an old completed job (older than 10 days)
@@ -2190,6 +2193,7 @@ mod tests {
             updated_at: Some(Utc::now() - chrono::Duration::days(15)),
             tags: None,
             priority: 0,
+            attempts: 0,
         };
 
         // Store both jobs directly
@@ -2457,6 +2461,21 @@ mod tests {
             .expect("dequeue")
             .expect("should have dequeued the untagged job");
         assert_eq!(job.id, "job2", "Should have picked job2");
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_job_queued_with_perform_later_runs_on_redis() {
+        let (redis_url, _container) = setup_redis_container().await;
+        let qcfg = RedisQueueConfig {
+            uri: redis_url,
+            dangerously_flush: false,
+            queues: Some(vec!["mailers".to_string()]),
+            num_workers: 1,
+            reaper: None,
+        };
+        let queue = create_provider(&qcfg).await.unwrap();
+        crate::jobs::record_tests::runs_jobs_on(Arc::new(queue), "on redis", false).await;
     }
 
     // `Client::open` does not eagerly connect, so these wiring tests don't

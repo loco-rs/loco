@@ -223,6 +223,47 @@ impl RenderedMail {
     }
 }
 
+/// Looks a translation up by key (`post_mailer.updated.subject`), given the
+/// mail's locals for interpolation. Returns `None` when there is no such key.
+///
+/// Put one in the app's shared store, for example from `after_context`, to
+/// have mail subjects translated:
+///
+/// ```ignore
+/// ctx.shared_store.insert(SubjectTranslator::new(|key, locals| {
+///     bundle.lookup(key, locals)
+/// }));
+/// ```
+#[derive(Clone)]
+pub struct SubjectTranslator(std::sync::Arc<Lookup>);
+
+type Lookup = dyn Fn(&str, &serde_json::Value) -> Option<String> + Send + Sync;
+
+impl SubjectTranslator {
+    /// Wraps a lookup function.
+    pub fn new(
+        lookup: impl Fn(&str, &serde_json::Value) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
+        Self(std::sync::Arc::new(lookup))
+    }
+}
+
+impl std::fmt::Debug for SubjectTranslator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SubjectTranslator")
+    }
+}
+
+fn translated_subject(
+    ctx: &AppContext,
+    mailer: &str,
+    action: &str,
+    locals: &serde_json::Value,
+) -> Option<String> {
+    let translator = ctx.shared_store.get::<SubjectTranslator>()?;
+    (translator.0)(&format!("{mailer}.{action}.subject"), locals)
+}
+
 /// One mail, built by a mailer method and not yet sent.
 ///
 /// `T` is the locals struct its templates render with. The templates are
@@ -383,6 +424,7 @@ impl<T: Serialize + Send + Sync> Mail<T> {
             subject: self
                 .subject
                 .clone()
+                .or_else(|| translated_subject(ctx, &self.mailer, &self.action, &locals))
                 .unwrap_or_else(|| humanize(&self.action)),
             text: parts.text,
             html: parts.html,
@@ -544,5 +586,32 @@ mod tests {
         assert_eq!(deliveries.count, 1);
         assert!(deliveries.messages[0].contains("X-Tag: welcome"));
         assert!(!deliveries.messages[0].contains("text/html"));
+    }
+
+    #[tokio::test]
+    async fn the_subject_comes_from_the_translator_then_the_action() {
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        assert_eq!(
+            translated_subject(&ctx, "post_mailer", "updated", &serde_json::json!({})),
+            None
+        );
+        ctx.shared_store
+            .insert(SubjectTranslator::new(|key, locals| {
+                (key == "post_mailer.updated.subject")
+                    .then(|| format!("{} changed", locals["title"].as_str().unwrap_or("?")))
+            }));
+        assert_eq!(
+            translated_subject(
+                &ctx,
+                "post_mailer",
+                "updated",
+                &serde_json::json!({"title": "Hi"})
+            ),
+            Some("Hi changed".to_string())
+        );
+        assert_eq!(
+            translated_subject(&ctx, "post_mailer", "other", &serde_json::json!({})),
+            None
+        );
     }
 }

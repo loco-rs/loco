@@ -74,7 +74,7 @@ async fn deactivating_emails_the_user() {
     request::<App, _, _>(|request, ctx| async move {
         // ... do the thing that should send mail ...
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1);
         assert!(deliveries.messages[0].contains("your account is closed"));
     })
@@ -86,9 +86,9 @@ async fn deactivating_emails_the_user() {
 where each message is the full rendered mail including headers. It is available
 under the `testing` feature, which the generated app already enables for tests.
 
-`ctx.mailer` is an `Option` — it is `None` when the config has no `mailer:`
-block, so a bare `.unwrap()` failing here means the block is missing from
-`config/test.yaml`, not that mail was not sent.
+`ctx.mailer` is always present. Without a `mailer:` block it has no transport:
+sending fails and `deliveries()` is empty, so a zero count here can mean the
+block is missing from `config/test.yaml`, not that mail was not sent.
 
 ## Model tests
 

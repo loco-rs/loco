@@ -402,11 +402,11 @@ pub async fn create_context<H: Hooks>(
     db::encryption::install(&db::encryption::MasterKey)?;
 
     #[cfg(feature = "mailer")]
-    let mailer = if let Some(cfg) = config.mailer.as_ref() {
-        create_mailer(cfg)?
-    } else {
-        None
-    };
+    let mailer = match config.mailer.as_ref() {
+        Some(cfg) => create_mailer(cfg)?,
+        None => None,
+    }
+    .unwrap_or_else(EmailSender::unconfigured);
     #[cfg(not(feature = "mailer"))]
     if config
         .mailer
@@ -619,6 +619,9 @@ async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
             #[cfg(feature = "notifications")]
             crate::notifications::register_worker(app_context, queue).await?;
             H::connect_workers(app_context, queue).await?;
+            let mut jobs = crate::jobs::Jobs::new();
+            H::jobs(&mut jobs);
+            jobs.connect(queue, app_context).await?;
         } else {
             return Err(Error::QueueProviderMissing);
         }
