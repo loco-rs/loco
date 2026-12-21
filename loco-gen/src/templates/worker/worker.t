@@ -1,15 +1,15 @@
 {% set module_name = name |  snake_case -%}
 {% set struct_name = module_name | pascal_case -%}
-to: "src/workers/{{module_name}}.rs"
+to: "src/{{dir}}/{{module_name}}.rs"
 skip_exists: true
 message: "A worker `{{struct_name}}` was added successfully.{% if needs_worker_process %} Run with `cargo loco start --worker`.{% endif %}"
 injections:
-- into: "src/workers/mod.rs"
+- into: "src/{{dir}}/mod.rs"
   append: true
   content: "pub mod {{ module_name}};"
 - into: src/app.rs
   after: "fn connect_workers"
-  content: "        queue.register(crate::workers::{{module_name}}::Worker::build(ctx)).await?;"---
+  content: "        queue.register(crate::{{dir}}::{{module_name}}::Worker::build(ctx)).await?;"---
 use serde::{Deserialize, Serialize};
 use loco_rs::prelude::*;
 

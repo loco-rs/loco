@@ -14,6 +14,8 @@ rust-version.workspace = true
 
 [features]
 with-db = []
+# `app update`: renders `loco new`'s templates to compare an app against them.
+app-update = ["dep:loco-new", "dep:toml", "dep:tree-fs", "dep:rand", "dep:tera1"]
 
 [lib]
 path = "src/lib.rs"
@@ -40,8 +42,22 @@ heck = { workspace = true }
 duct = { workspace = true }
 clap = { version = "4.4.7", features = ["derive"] }
 include_dir = { version = "0.7.4" }
+rand = { version = "0.9", optional = true }
+# `loco new`'s templates are Tera 1; the generators' are Tera 2.
+tera1 = { package = "tera", version = "1.20", default-features = false, optional = true }
+toml = { version = "0.8", optional = true }
+tree-fs = { version = "0.3", optional = true }
+
+# The `loco` CLI's library: the app templates and the script that copies them, at
+# exactly this crate's version (`build.rs` reads its internals). A build
+# dependency only: see `build.rs`.
+[build-dependencies]
+loco-new = { package = "loco", path = "../loco-new", version = "=1.4.0", optional = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
+# To check that a replayed rendering is what `loco new` writes.
+loco-new = { package = "loco", path = "../loco-new" }
 tree-fs = { version = "0.3" }
 syn = { version = "2", features = ["full"] }
 serial_test = "3.1.1"

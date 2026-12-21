@@ -16,6 +16,8 @@
 #[cfg(loco_db)]
 use {crate::boot::run_db, crate::db};
 
+#[cfg(debug_assertions)]
+mod app_update;
 pub mod output;
 mod tree;
 
@@ -101,6 +103,12 @@ enum Commands {
         verbose: bool,
         #[command(subcommand)]
         command: DbCommands,
+    },
+    /// Manage the app's own files
+    #[cfg(debug_assertions)]
+    App {
+        #[command(subcommand)]
+        command: app_update::AppCommands,
     },
     /// Describe all application endpoints
     Routes {},
@@ -793,6 +801,12 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
 
 #[cfg(loco_db)]
 async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
+    #[cfg(debug_assertions)]
+    if let Commands::App { command } = &cli.command {
+        run_app_command(command);
+        return Ok(());
+    }
+
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
     // `doctor --production` used to be a filter over which checks ran, while the
@@ -889,6 +903,8 @@ async fn dispatch_common<H: Hooks>(
     app_context: AppContext,
 ) -> crate::Result<()> {
     match command {
+        #[cfg(debug_assertions)]
+        Commands::App { command } => run_app_command(&command),
         Commands::Routes {} => show_list_endpoints::<H>(&app_context),
         Commands::Middleware { show_config } => {
             let middlewares = list_middlewares::<H>(&app_context);
@@ -1020,6 +1036,11 @@ async fn dispatch_common<H: Hooks>(
 #[cfg(not(loco_db))]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
     let cli = Cli::parse();
+    #[cfg(debug_assertions)]
+    if let Commands::App { command } = &cli.command {
+        run_app_command(command);
+        return Ok(());
+    }
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
     let config = H::load_config(&environment).await?;
@@ -1055,6 +1076,16 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
         command => dispatch_common::<H>(command, &environment, app_context).await?,
     }
     Ok(())
+}
+
+/// `cargo loco app ..` needs no configuration and no database, so it runs
+/// first; it exits with the command's own status.
+#[cfg(debug_assertions)]
+fn run_app_command(command: &app_update::AppCommands) {
+    let status = app_update::run(command);
+    if status != 0 {
+        exit(i32::from(status));
+    }
 }
 
 fn create_root_span(environment: &Environment) -> tracing::Span {

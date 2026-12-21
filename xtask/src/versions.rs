@@ -29,6 +29,11 @@ const LOCO_MACROS_DEP: (&str, &str) = ("Cargo.toml", r"(?m)^loco-macros [^,]*,")
 // rejects it outright ("crate version already uploaded"), and the version a
 // user sees from `loco --version` names a release the binary is not.
 const LOCO_NEW_VERSION: (&str, &str) = ("loco-new/Cargo.toml", r"(?m)^version.*$");
+// loco-gen renders `app update` with the CLI crate's templates.
+const LOCO_NEW_DEP: (&str, &str) = (
+    "loco-gen/Cargo.toml",
+    r#"(?m)^(loco-new = \{.*version = )"[^"]*""#,
+);
 const LOCO_VERSION_CONST: (&str, &str) = (
     "loco-new/src/lib.rs",
     r#"(?m)^pub const LOCO_VERSION: &str = "[^"]*";$"#,
@@ -135,6 +140,9 @@ pub fn bump_version(version: &Version) -> Result<()> {
         false,
     )?;
 
+    let loco_new_dep = format!(r#"${{1}}"={version}""#);
+    bump_version_in_file(LOCO_NEW_DEP.0, LOCO_NEW_DEP.1, &loco_new_dep, false)?;
+
     // The `loco-rs` requirement stamped into generated apps. It carries only
     // `major.minor` — a compatibility floor, not the exact release.
     let const_version_replacement = format!(
@@ -152,19 +160,14 @@ pub fn bump_version(version: &Version) -> Result<()> {
         "
     PUBLISHING
 
-    Order matters: `loco-rs` depends on `loco-gen` and `loco-macros` by
-    version, so both have to be on the index before loco-rs will resolve.
-    Publishing out of order fails at the last step, not the first.
+    Order matters: each crate depends on the ones above it by version, so they
+    have to be on the index first. Publishing out of order fails at the last
+    step, not the first.
 
-    = framework =
-
+    $ cd loco-new && cargo publish      # the `loco new` CLI, crate `loco`
     $ cd loco-gen && cargo publish
     $ cd loco-macros && cargo publish
     $ cargo publish
-
-    = loco 'new' CLI =
-
-    $ cd loco-new && cargo publish
 
     = docs =
 
@@ -182,7 +185,7 @@ pub fn bump_version(version: &Version) -> Result<()> {
 mod tests {
     use super::{
         CRATE_VERSION, LOCO_GEN_DEP, LOCO_GEN_VERSION, LOCO_MACROS_DEP, LOCO_MACROS_VERSION,
-        LOCO_NEW_VERSION, LOCO_VERSION_CONST,
+        LOCO_NEW_DEP, LOCO_NEW_VERSION, LOCO_VERSION_CONST,
     };
 
     /// Each bump pattern must still find its target in the tree.
@@ -201,6 +204,7 @@ mod tests {
             CRATE_VERSION,
             LOCO_GEN_VERSION,
             LOCO_NEW_VERSION,
+            LOCO_NEW_DEP,
             LOCO_GEN_DEP,
             LOCO_MACROS_VERSION,
             LOCO_MACROS_DEP,

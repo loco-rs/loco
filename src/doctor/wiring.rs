@@ -81,6 +81,19 @@ impl Kind {
         }
     }
 
+    /// [`Kind::dir`] in the app at `root`: an app may have renamed `workers`
+    /// to `jobs` (`app update --fix`).
+    fn dir_in(self, root: &Path) -> &'static str {
+        if self == Self::Workers
+            && root.join("src/jobs").is_dir()
+            && !root.join("src/workers").exists()
+        {
+            "jobs"
+        } else {
+            self.dir()
+        }
+    }
+
     /// What "all good" means for this kind, for the summary line.
     const fn done(self) -> &'static str {
         match self {
@@ -198,7 +211,7 @@ fn runtime_problem(
     };
     match kind {
         Kind::Workers if !recorded.workers_unknown => {
-            if defined_in(&recorded.workers, "workers") {
+            if defined_in(&recorded.workers, "workers") || defined_in(&recorded.workers, "jobs") {
                 return None;
             }
             let ty = type_in(
@@ -276,9 +289,19 @@ fn plural(n: usize) -> String {
     format!("{n} file{}", if n == 1 { "" } else { "s" })
 }
 
+/// A check worded for `from::` said of the module's new name, `to::`.
+fn renamed(mut check: Check, from: &str, to: &str) -> Check {
+    if from != to {
+        let (from, to) = (format!("{from}::"), format!("{to}::"));
+        check.message = check.message.replace(&from, &to);
+        check.description = check.description.map(|text| text.replace(&from, &to));
+    }
+    check
+}
+
 /// The static pass, and with `recorded` the runtime pass, for one directory.
 fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check> {
-    let dir_name = kind.dir();
+    let dir_name = kind.dir_in(root);
     let src = root.join("src");
     let dir = src.join(dir_name);
     if !dir.is_dir() {
@@ -332,7 +355,10 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
         }
         if let Some(recorded) = recorded {
             let text = fs::read_to_string(path).unwrap_or_default();
-            found.extend(runtime_problem(kind, stem, &text, recorded, &app_rs));
+            found.extend(
+                runtime_problem(kind, stem, &text, recorded, &app_rs)
+                    .map(|check| renamed(check, kind.dir(), dir_name)),
+            );
         }
         if kind == Kind::Mailers && !mailer_is_referenced(&src, path, stem) {
             found.push(make_check(

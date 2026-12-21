@@ -13,6 +13,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(feature = "app-update")]
+pub mod app_update;
 #[cfg(feature = "with-db")]
 mod attachments;
 pub mod column;
@@ -243,6 +245,7 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
                 "name": name,
                 "pkg_name": appinfo.app_name,
                 "needs_worker_process": needs_worker_process(&appinfo.working_dir),
+                "dir": workers_dir(&appinfo.working_dir),
             });
             render_template(rrgen, Path::new("worker"), &vars)?
         }
@@ -377,6 +380,15 @@ fn is_listed(list: &str, module: &str) -> bool {
         code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
             .any(|word| word == module)
     })
+}
+
+/// The app's module for workers: `jobs` once `app update --fix` renamed it.
+fn workers_dir(dir: &Path) -> &'static str {
+    if dir.join("src/jobs").is_dir() && !dir.join("src/workers").exists() {
+        "jobs"
+    } else {
+        "workers"
+    }
 }
 
 /// Whether the app's queue runs workers in a separate process

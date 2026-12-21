@@ -12,7 +12,7 @@ use rhai::{export_module, exported_module, Engine, Scope};
 use crate::wizard::AssetsOption;
 use crate::{settings, OS};
 
-static APP_TEMPLATE: Dir<'_> = include_dir!("base_template");
+static APP_TEMPLATE: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/base_template");
 
 /// Extracts a default template to a temporary directory for use by the
 /// application.
