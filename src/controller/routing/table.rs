@@ -21,9 +21,10 @@ use super::{
     route::{Constraint, Endpoint, HandlerTarget},
     Pattern, Route, RouteSet,
 };
+#[cfg(loco_db)]
+use crate::orm::ToParam;
 use crate::{
     controller::route_table::{fill, PathArgs, PathParams},
-    orm::ToParam,
     Error, Result,
 };
 
@@ -271,6 +272,7 @@ impl RouteTable {
     ///
     /// When the type is not linked to a route, or the route has more than
     /// one parameter.
+    #[cfg(loco_db)]
     pub fn path_for<M: ToParam + 'static>(&self, record: &M) -> Result<String> {
         let handler = self.0.by_type.get(&TypeId::of::<M>()).ok_or_else(|| {
             Error::Message(format!(
@@ -424,12 +426,14 @@ mod tests {
     }
     use controllers::{comments, posts};
 
+    #[cfg(loco_db)]
     #[loco_orm::model(crate = loco_orm, table_name = "table_posts")]
     pub struct Post {
         pub id: loco_orm::Id<Post>,
         pub title: String,
     }
 
+    #[cfg(loco_db)]
     #[allow(non_snake_case)]
     fn Post(id: i64) -> Post {
         Post {
@@ -512,6 +516,7 @@ mod tests {
         assert_eq!(hit.param("format"), Some("bin"));
     }
 
+    #[cfg(loco_db)]
     #[test]
     fn builds_paths_from_handlers_records_and_names() {
         let table = table().resolve::<Post, _, _>(posts::show);
@@ -547,6 +552,7 @@ mod tests {
         assert!(table.path(comments::show, 1).is_err());
         assert!(table.path(controllers::nowhere, ()).is_err());
         assert!(table.path_named("missing", ()).is_err());
+        #[cfg(loco_db)]
         assert!(table.path_for(&Post(1)).is_err());
         assert!(table.path(posts::show, "..").is_err());
     }
