@@ -50,7 +50,6 @@ src/
   models/
     <name>.rs             the `#[model]` struct (fields = columns) + your domain logic
   migrations/             loco-orm migrations (`impl Change`), listed in mod.rs
-  dtos/                   typed JSON DTOs: `common.rs` (Page<T>, ApiError) + one per scaffolded model (db apps)
   views/                  the starter's own response types (auth.rs, or home.rs without a db)
                           — either way, models never go on the wire directly
   workers/                BackgroundWorker impls

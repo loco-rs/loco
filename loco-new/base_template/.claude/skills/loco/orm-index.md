@@ -74,6 +74,7 @@ since they restate the trait's own API.
 - `enum` **LockWait** — What a row lock does when a row is already locked
 - `struct` **Ltree** — An `ltree`: a dot-separated label path such as `1.2.3.4`
 - `trait` **LtreeOps** — Operators of an `ltree` column
+- `const` **MULTIRANGE_MARK** — Marks a `RETURNING` name as a multirange column (D1611)
 - `struct` **MacAddr** — A `macaddr`
 - `trait` **MacOps** — Functions of a `macaddr` expression
 - `trait` **Maintainable** — What the reaper does to a pool (Rails: the methods it calls on `ConnectionPool`)
@@ -137,14 +138,16 @@ since they restate the trait's own API.
 - `fn` **forget_unknown_oids**`()` — Warn about every unknown OID again (Rails `reset_pool`: a new adapter has a new type map)
 - `fn` **parse_blank_as_none**`(s: &str) -> Result<Option<T>, ParseError>` — `parse` that reads a blank string as no value, the way Rails reads `""` for a column
 - `fn` **phraseto_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `phraseto_tsquery(config, text)`: the words of `text` as one phrase (`<->`)
-- `fn` **plainto_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `plainto_tsquery(config, text)`: every word of `text`, ANDed; no operators
+- `fn` **plainto_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `plainto_tsquery(config, text)`: every word of `text`, `ANDed`; no operators
 - `macro` **purpose** — Declares a [`Purpose`] marker: `purpose!(pub V1 = "v1");`
+- `fn` **read_node**`(node: Node, logical: LogicalType) -> Node` — The select node for a column or expression of `logical`: a multirange is wrapped so it reads as an…
+- `fn` **returning_name**`(name: &str, logical: LogicalType) -> &str` — The name a `RETURNING` list uses for a column: marked when it is a multirange
 - `fn` **to_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `to_tsquery(config, text)`: `text` is tsquery syntax (`rust & (db | database)`)
 - `fn` **to_tsvector**`(config: &str, doc: X) -> Expr<X::Scope, Tsvector, X::Null>` — `to_tsvector(config, doc)`: the document as a `tsvector` under a text search configuration…
 - `macro` **token_for** — Declares a [`TokenFor`] marker…
 - `fn` **try_advisory_lock**`(key: X) -> Expr<X::Scope, bool, NotNull>` — `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting; the value…
 - `fn` **ts_headline**`(config: &str, doc: X, query: Q, options: &str) -> Expr<(X::Scope, Q::Scope), String, X::Null>` — `ts_headline(config, doc, query, options)`: the document with the matches marked
-- `fn` **websearch_to_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `websearch_to_tsquery(config, text)`: search-box syntax: words ANDed, `"a phrase"`, `or`, and…
+- `fn` **websearch_to_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `websearch_to_tsquery(config, text)`: search-box syntax: words `ANDed`, `"a phrase"`, `or`, and…
 
 ### `AreaOps`
 
@@ -868,7 +871,7 @@ since they restate the trait's own API.
 ### `XmlOps`
 
 - `fn` **xpath**`(self: Self, path: &str) -> Expr<Self::Scope, Vec<Xml>, Self::Null>` — `xpath(path, self)`: the selected nodes, one `xml` value each
-- `fn` **xpath_exists**`(self: Self, path: &str) -> Cond<Self::Scope>` — `xpath_exists(path, self)`: the XPath expression selects at least one node
+- `fn` **xpath_exists**`(self: Self, path: &str) -> Cond<Self::Scope>` — `xpath_exists(path, self)`: the `XPath` expression selects at least one node
 
 ### `XmlText`
 
@@ -1004,7 +1007,7 @@ since they restate the trait's own API.
 ### `Properties`
 
 - `fn` **add**`(self: &mut Self, name: &str, value: impl Trait) -> Res<()>` — Add one header
-- `fn` **add_all**`(self: &mut Self, other: &Properties) -> Res<()>` — Add every header of `other`
+- `fn` **add_all**`(self: &mut Self, other: &Self) -> Res<()>` — Add every header of `other`
 - `fn` **auth_tag**`(self: &Self) -> Option<&[u8]>` — The authentication tag
 - `fn` **compressed**`(self: &Self) -> bool` — Whether the payload is compressed
 - `fn` **contains**`(self: &Self, name: &str) -> bool` — Whether a header is set
@@ -1154,11 +1157,11 @@ since they restate the trait's own API.
 - `fn` **compress**`(self: &Self) -> bool` — Whether payloads over the threshold are compressed (Rails `encryptor.compress?`)
 - `fn` **content**`(self: &Self) -> &ContentEncryptor<Zlib>` — The content encryptor the scheme encrypts the payload with
 - `fn` **decrypt**`(self: &Self, stored: &str, deterministic: bool) -> Res<String>` — Decrypt a stored message, trying the current key then the retired ones
-- `fn` **decrypt_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Decrypt a MessagePack message
+- `fn` **decrypt_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Decrypt a `MessagePack` message
 - `fn` **decrypt_json_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>, support_unencrypted: Option<bool>) -> Res<Vec<u8>>` — The bytes a stored message holds
 - `fn` **decrypt_via**`(self: &Self, stored: &str, deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<String>` — [`decrypt`](Self::decrypt) with the attribute's own key provider
 - `fn` **encrypt**`(self: &Self, plaintext: &str, deterministic: bool) -> Res<String>` — Encrypt `plaintext`
-- `fn` **encrypt_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt bytes into a MessagePack message
+- `fn` **encrypt_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt bytes into a `MessagePack` message
 - `fn` **encrypt_json_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt raw bytes; the stored value is the message text as bytes (a `bytea`/`blob` column holds…
 - `fn` **encrypt_via**`(self: &Self, plaintext: &str, deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<String>` — [`encrypt`](Self::encrypt) with the attribute's own key provider (`encrypts :x, key_provider: ..`…
 - `fn` **encrypted**`(self: &Self, stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted?`)
@@ -1533,7 +1536,7 @@ since they restate the trait's own API.
 - `struct` **Locking** — [`Run`]'s marker for a row-locking read: only a [`Lockable`](Lockable) executor runs it
 - `const` **MASK** — What a filtered value shows as (Rails `[FILTERED]`)
 - `struct` **MessageVerifier** — Rails' `ActiveSupport::MessageVerifier`: signs a JSON message and checks it again
-- `struct` **MessageVerifiers** — The verifiers a pool signs with (Rails' `ActiveRecord.message_verifiers`, which holds one verifier…
+- `struct` **MessageVerifiers** — The verifiers signed ids and generated tokens use (Rails' `ActiveRecord.message_verifiers`, which…
 - `struct` **NoTouch** — `Model.no_touching { .. }` as a value (D219): `touch`, `touch_later` and the touches a…
 - `struct` **On** — A swap aimed at some bases of a [`Scope`]
 - `enum` **Operation** — The kind of statement an event reports (Rails' `payload[:name]` suffix: `Load`, `Create`, `Update`…
@@ -1750,8 +1753,15 @@ since they restate the trait's own API.
 
 ### `Current`
 
+- `fn` **after_commit**`(self: &Self, f: F)` — [`Transaction::after_commit`] of the transaction statements run in; with none open the work already…
+- `fn` **after_rollback**`(self: &Self, f: F)` — [`Transaction::after_rollback`] of the transaction statements run in; with none open nothing can…
 - `fn` **db**`() -> Option<Db>` — The database [`Current::get`] resolves to; in a transaction scope, the pool behind it
 - `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block, else the default database…
+- `fn` **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>` — [`Transaction::savepoint`] in the transaction statements run in (Rails…
+- `fn` **set_rollback_only**`(self: &Self)` — [`Transaction::set_rollback_only`] of the block statements run in; nothing outside one
+- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — [`Transaction::transaction`]: inside a transaction, `f` runs in a savepoint of it (Rails…
+- `fn` **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>` — [`Transaction::transaction_with`]: [`Current::transaction`] with `options`
+- `fn` **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>` — [`Transaction::with_lock`](crate::exec::Transaction::with_lock) in the transaction statements run…
 
 ### `DatabaseSelector`
 
@@ -1765,6 +1775,7 @@ since they restate the trait's own API.
 ### `Db`
 
 - **acquire**`(self: &Self) -> Result<Connection>`
+- **after_commit**`(self: &Self, f: F)`
 - **begin_with**`(self: &Self, options: TxOptions) -> Result<Transaction>`
 - **clear_schema_cache**`(self: &Self)`
 - **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
@@ -1781,6 +1792,7 @@ since they restate the trait's own API.
 - **on_statement**`(self: &Self, hook: F)`
 - **on_strict_loading_violation**`(self: &Self, hook: F)`
 - **on_transaction**`(self: &Self, hook: F)`
+- **pinned**`(self: &Self) -> Result<Self>`
 - **pool_id**`(self: &Self, role: Role) -> u64`
 - **query_cache**`(self: &Self) -> Cached<Self>`
 - **reset_column_information**`(self: &Self, table: impl Trait)`
@@ -1803,7 +1815,6 @@ since they restate the trait's own API.
 - **action_on_strict_loading_violation**`(self: &Self) -> StrictLoadingAction`
 - **add_all_to_schema_cache**`(self: &Self) -> Result<()>`
 - **advisory_locks_enabled**`(self: &Self) -> bool`
-- **after_commit**`(self: &Self, f: F)`
 - **async_destroyer**`(self: &Self) -> Option<Arc<dyn AsyncDestroyer>>`
 - **begin**`(self: &Self) -> Result<Transaction>`
 - **charset**`(self: &Self) -> Result<String>`
@@ -1825,6 +1836,7 @@ since they restate the trait's own API.
 - **dump_schema**`(self: &Self, options: &DumpOptions) -> Result<SchemaDump>`
 - **dump_schema_versions**`(self: &Self) -> Result<String>`
 - **flush_idle**`(self: &Self, keep: usize) -> usize`
+- **is_pinned**`(self: &Self) -> bool`
 - **lease_slot**`(self: &Self, id: u64) -> Result<()>`
 - **log_statements**`(self: &Self)`
 - **now**`(self: &Self) -> Timestamp`
@@ -1843,7 +1855,8 @@ since they restate the trait's own API.
 - **replica_pool_status**`(self: &Self) -> Option<PoolStatus>`
 - **reset_callbacks**`(self: &Self)`
 - **reset_key_sequence**`(self: &Self) -> Result<()>`
-- **routed_by**`(self: &Self, registry: Registry) -> Db`
+- **routed_by**`(self: &Self, registry: Registry) -> Self`
+- **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>`
 - **schema_cache_loaded**`(self: &Self) -> bool`
 - **schema_cache_size**`(self: &Self) -> usize`
 - **schema_cache_version**`(self: &Self) -> Result<i64>`
@@ -1856,9 +1869,11 @@ since they restate the trait's own API.
 - **skip_callback**`(self: &Self, phase: CallbackPhase, name: &str)`
 - **supports_concurrent_connections**`(self: &Self) -> bool`
 - **supports_extensions**`(self: &Self) -> bool`
+- **sync_scope**`(self: &Self, f: impl Trait) -> R`
+- **unpin**`(self: &Self) -> Result<bool>`
 - **unprepared_statement**`(self: &Self, future: F) -> F::Output`
 - **warnings**`(self: &Self, policy: impl Trait) -> WarningPolicy`
-- **with_default_isolation**`(self: &Self, level: Isolation) -> Result<Db>`
+- **with_default_isolation**`(self: &Self, level: Isolation) -> Result<Self>`
 
 ### `DefaultTimezone`
 
@@ -1950,8 +1965,9 @@ since they restate the trait's own API.
 
 - `fn` **default_signed_id_verifier**`(self: &Self) -> Option<Arc<MessageVerifier>>` — `ActiveRecord::Base.signed_id_verifier`: the verifier every model without its own uses
 - `fn` **for_model**`(self: Self, verifier: MessageVerifier) -> Self` — `Model.signed_id_verifier = v` for one model
+- `fn` **install**`(self: Self)` — `ActiveRecord.message_verifiers = ..`: make these the verifiers of the whole process, used wherever…
 - `fn` **new**`(root: impl Trait) -> Result<Self>` — Verifiers for signed ids and generated tokens, each keyed by HMAC(root, name) so a signed id can…
-- `fn` **none**`() -> Self` — No verifiers: `signed_id` and `generate_token_for` answer `Error::Configuration`
+- `fn` **none**`() -> Self` — No verifiers
 - `fn` **signed_id_for**`(self: &Self) -> Result<Arc<MessageVerifier>>` — `Model.signed_id_verifier`: the model's own verifier, else its base model's, else the default…
 - `fn` **signed_id_verifier**`(self: Self, verifier: MessageVerifier) -> Self` — `ActiveRecord::Base.signed_id_verifier = v`: the verifier signed ids use
 - `fn` **token_verifier**`(self: Self, verifier: MessageVerifier) -> Self` — `ActiveRecord::Base.generated_token_verifier = v`
@@ -2556,6 +2572,7 @@ since they restate the trait's own API.
 
 - `struct` **Chunking**` { max_rows: Option<usize>, max_bytes: Option<usize> }` — How [`Fixtures::load`] groups rows into `INSERT` statements
 - `trait` **CompositeFixtureKey** — A composite key of integer columns, built from the per-column values of a fixture row
+- `trait` **Fixture** — Rails' fixture accessor `authors(:david)`: `Author::fixture(&fx, "david").on(&db)` is…
 - `struct` **FixtureCache** — Rails' `create_fixtures` cache: a fixture set already loaded into this database, and unchanged…
 - `type` **FixtureRow** — One row of [`Fixtures::table_rows`]: `(column, value)` in Rails' key order
 - `struct` **FixtureSets** — Fixture sets per named database (Rails' fixtures for a multi-database app: each connection pool…
@@ -2570,6 +2587,10 @@ since they restate the trait's own API.
 ### `CompositeFixtureKey`
 
 - `fn` **from_parts**`(parts: &[i64]) -> Option<Self>` — The key from one value per key column, `None` when the width differs
+
+### `Fixture`
+
+- `fn` **fixture**`(fixtures: &Fixtures, label: &str) -> Run<impl Trait, AnyExec>` — The row of this model labelled `label` ([`Fixtures::get`])
 
 ### `FixtureCache`
 
@@ -2592,6 +2613,7 @@ since they restate the trait's own API.
 - **encrypted**`(self: Self, column: impl Trait) -> Self`
 - **enum_names**`(self: Self, _column: C, names: &[(&str, E)]) -> Self`
 - **fingerprint**`(self: &Self) -> u64`
+- **get**`(self: &Self, label: &str) -> Run<impl Trait, AnyExec>`
 - **join_source_ref**`(self: Self, relation: R, key: &str) -> Self`
 - **join_table**`(self: Self, relation: R, yaml: &str) -> Result<Self>`
 - **join_target_ref**`(self: Self, relation: R, key: &str) -> Self`
@@ -2614,7 +2636,6 @@ since they restate the trait's own API.
 - **encrypted_document**`(self: Self, _column: impl Trait) -> Self`
 - **enum_names_bool**`(self: Self, _column: C, names: &[(&str, bool)]) -> Self`
 - **enum_names_nullable**`(self: Self, _column: C, names: &[(&str, Option<E>)]) -> Self`
-- **get**`(self: &Self, label: &str) -> Run<impl Trait, AnyExec>`
 - **get_all**`(self: &Self, labels: &[&str]) -> Run<impl Trait, AnyExec>`
 - **get_composite**`(self: &Self, label: &str) -> Run<impl Trait, AnyExec>`
 - **habtm**`(self: Self, relation: R) -> Self`
@@ -2774,7 +2795,7 @@ since they restate the trait's own API.
 ### `Include`
 
 - `fn` **available**`(self: Self, pool: P) -> Self` — Target rows already in hand (Rails `Preloader.new(.., available_records: pool)`): a parent whose…
-- `fn` **with_count**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>` — Also count a has_many of the target rows, next to them (nested `with_count`, D1342)…
+- `fn` **with_count**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>` — Also count a `has_many` of the target rows, next to them (nested `with_count`, D1342)…
 
 ### `Include<R, N>`
 
@@ -2788,7 +2809,7 @@ since they restate the trait's own API.
 - `fn` **strict_loading**`(self: Self) -> Include<R, (StrictMark, N::Out)>` — Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the children, D1326)…
 - `fn` **unscoped**`(self: Self) -> Self` — Load the target rows without the target's default scope (Rails `Target.unscoped { .. }` around a…
 - `fn` **via_loaded**`(self: Self, owner: &R::Source, middle: &T) -> Self` — A middle record of a `through` chain already in hand for `owner` (Rails reuses a loaded through…
-- `fn` **with_count**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>` — Also count a has_many of the target rows, next to them (nested `with_count`, D1342)…
+- `fn` **with_count**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>` — Also count a `has_many` of the target rows, next to them (nested `with_count`, D1342)…
 - `fn` **with_count_as**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel, B>, N)>` — [`with_count`](Self::with_count) under a name of its own (D1348)
 - `fn` **with_deleted**`(self: Self) -> Self` — Load the soft-deleted target rows too (§6.7): the load without `deleted_at IS NULL`
 
@@ -2861,7 +2882,7 @@ since they restate the trait's own API.
 - `fn` **strict_loading**`(self: Self) -> Include<Self, (StrictMark, ())>` — Load the rows strict: their own lazy `related(..)` reads fail (D1326)
 - `fn` **unscoped**`(self: Self) -> Include<Self, ()>` — Load the target rows without the target's default scope (`Include::unscoped`)
 - `fn` **via_loaded**`(self: Self, owner: &Self::Source, middle: &T) -> Include<Self, ()>` — A loaded middle record of a `through` chain, for `owner` (`Include::via_loaded`, D449d)
-- `fn` **with_count**`(self: Self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())>` — Also count a has_many of the target rows (nested `with_count`, D1342)
+- `fn` **with_count**`(self: Self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())>` — Also count a `has_many` of the target rows (nested `with_count`, D1342)
 - `fn` **with_deleted**`(self: Self) -> Include<Self, ()>` — Load the soft-deleted target rows too (§6.7)
 
 ### `Row`
@@ -4319,7 +4340,7 @@ since they restate the trait's own API.
 - `fn` **find_signed_or_fail**`(token: &str) -> Run<impl Trait, AnyExec>` — `Model.find_signed!(token)`: `Error::InvalidSignature` for a token that does not verify…
 - `fn` **find_signed_or_fail_with**`(token: &str, options: Signing) -> Run<impl Trait, AnyExec>` — `Model.find_signed!(token, purpose: .., on_rotation: ..)`
 - `fn` **find_signed_with**`(token: &str, options: Signing) -> Run<impl Trait, AnyExec>` — `Model.find_signed(token, purpose: .., on_rotation: ..)`
-- `fn` **signed_id**`(self: &Self) -> Result<String>` — `record.signed_id`: a token for this record's key, signed with the verifiers of the database in…
+- `fn` **signed_id**`(self: &Self) -> Result<String>` — `record.signed_id`: a token for this record's key, signed with the process-wide verifiers (or those…
 - `fn` **signed_id_with**`(self: &Self, options: Signing) -> Result<String>` — `record.signed_id(purpose: .., expires_in: .., expires_at: ..)`
 
 ### `SoftDelete`
@@ -4339,8 +4360,8 @@ since they restate the trait's own API.
 ## `msgpack`
 
 - `trait` **BinaryScheme** — Which keys a binary attribute uses (see [`Scheme`](crate::Scheme))
-- `struct` **EncryptedBinary** — A `bytea`/`blob` column holding an encrypted binary value, as MessagePack
-- `struct` **MessagePackSerializer** — Serializes a [`Message`] as MessagePack (Rails `MessagePackMessageSerializer`)
+- `struct` **EncryptedBinary** — A `bytea`/`blob` column holding an encrypted binary value, as `MessagePack`
+- `struct` **MessagePackSerializer** — Serializes a [`Message`] as `MessagePack` (Rails `MessagePackMessageSerializer`)
 
 ### `BinaryScheme`
 
@@ -4353,14 +4374,14 @@ since they restate the trait's own API.
 
 ### `MessagePackSerializer`
 
-- `fn` **dump**`(message: &Message) -> Vec<u8>` — The MessagePack bytes of `message`
+- `fn` **dump**`(message: &Message) -> Vec<u8>` — The `MessagePack` bytes of `message`
 - `fn` **load**`(bytes: &[u8]) -> Res<Message>` — Parse a message
 ## `msgpack::wire`
 
 - `const` **EXT_BINARY** — `ActiveModel::Type::Binary::Data`
 - `const` **EXT_RECORD** — `ActiveRecord::Base`
-- `const` **EXT_TIME_OF_DAY** — The MessagePack extension types Rails registers (`ActiveRecord::MessagePack::Extensions`)
-- `struct` **MessagePackRecord** — `ActiveRecord::MessagePack`: a record as MessagePack
+- `const` **EXT_TIME_OF_DAY** — The `MessagePack` extension types Rails registers (`ActiveRecord::MessagePack::Extensions`)
+- `struct` **MessagePackRecord** — `ActiveRecord::MessagePack`: a record as `MessagePack`
 - `struct` **RailsYaml** — Rails' YAML text of a record (`active_record_yaml_version: 2`)
 
 ### `MessagePackRecord`
@@ -5355,8 +5376,8 @@ since they restate the trait's own API.
 - `fn` **compound**`(text: &str) -> RawCompound` — A statement written as text, to be joined with `union` / `union_all`
 - `fn` **condition**`(text: &str) -> RawCond` — Start a raw condition: `Post::filter(raw::condition("views > ?").bind(10_i64))`
 - `fn` **delete_from**`(table: &str) -> RawDelete` — Start a raw `DELETE` from `table`
-- `fn` **exec_query**`(text: &str) -> ExecQuery` — Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run(db)`
-- `fn` **execute**`(text: &str) -> RawExecute` — Start a raw statement that returns no rows: `raw::execute(text).bind(v).run(db)`
+- `fn` **exec_query**`(text: &str) -> ExecQuery` — Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run().on(&db)`
+- `fn` **execute**`(text: &str) -> RawExecute` — Start a raw statement that returns no rows: `raw::execute(text).bind(v).run().on(&db)`
 - `fn` **extract_table_ref_from_insert_sql**`(sql: &str) -> Option<String>` — Rails `extract_table_ref_from_insert_sql`: the table an `INSERT INTO <table> ..` writes to, a…
 - `fn` **insert**`(text: &str) -> RawInsert` — Start a raw `INSERT`…
 - `fn` **insert_values**`(table: &str) -> RawInsertValues` — Start a raw `INSERT .. VALUES` into `table`…
@@ -5984,7 +6005,7 @@ since they restate the trait's own API.
 - `struct` **Attached** — One record attached under a relation of a graph that is being built, read back before the save…
 - `struct` **BelongsToOf** — What `record.assoc(Rel)` answers for a `belongs_to`
 - `struct` **Build** — A new record being built (Rails `Post.new` before `save`): `Post::new()` starts it with the model's…
-- `struct` **Built** — A create shape with the association's key already set: `.create(&db)` inserts it
+- `struct` **Built** — A create shape with the association's key already set: `.create().on(&db)` inserts it
 - `trait` **BulkWrite** — A bulk write [`Collection::write`] can send: `insert_all(..)` and `upsert_all(..).on_conflict(..)..`
 - `trait` **ChangeRow** — The `PostChanges` struct `#[model]` generates: the columns an update sets, for…
 - `trait` **ChangeSet** — A model's changeset type: a [`Changes`] behind a newtype that carries the column setters
@@ -6510,6 +6531,7 @@ since they restate the trait's own API.
 - **push**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 - **push_with**`(self: &Self, target: &R::Target, join: N) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 - **replace**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **replace_over**`(self: &Self, held: &[R::Target], targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 - **set_ids**`(self: &Self, ids: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 - **set_ids_by**`(self: &Self, column: C, ids: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 
@@ -6706,7 +6728,7 @@ since they restate the trait's own API.
 
 ### `Saved<M>`
 
-- `fn` **and_then**`(self: Self, later: Saved<M>) -> Saved<M>` — Two writes of one transaction taken together (Rails keeps one `changes` across `save`s until the…
+- `fn` **and_then**`(self: Self, later: Self) -> Self` — Two writes of one transaction taken together (Rails keeps one `changes` across `save`s until the…
 - `fn` **association_previously_changed**`(self: &Self, _relation: R) -> bool` — Whether the write changed the link of the relation (Rails `parent_previously_changed?` of a…
 - `fn` **association_previously_changed_on**`(self: &Self, relation: R, db: &E) -> Result<bool, Error>` — [`association_previously_changed`](Self::association_previously_changed) as Rails' method call: a…
 - `fn` **attribute_before_last_save**`(self: &Self, column: C) -> Option<C::Type>` — The value the column held before the write (Rails `attribute_before_last_save`)
@@ -6753,7 +6775,7 @@ since they restate the trait's own API.
 - `fn` **into_record**`(self: Self) -> M` — The record, dropping the snapshot
 - `fn` **new**`(record: M) -> Self` — Wrap `record`: its present values are the original ones
 - `fn` **normalize_changed_in_place**`(self: &mut Self)` — Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed…
-- `fn` **original**`(self: &Self) -> &M` — The record as it was when wrapped: `tracked.original().change().set(..).update(db)` writes the…
+- `fn` **original**`(self: &Self) -> &M` — The record as it was when wrapped: `tracked.original().change().set(..).update().on(&db)` writes…
 ## `zone`
 
 - `struct` **TimeWithZone** — `ActiveSupport::TimeWithZone`: an instant shown in a zone

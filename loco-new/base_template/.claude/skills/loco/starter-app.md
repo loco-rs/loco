@@ -66,14 +66,14 @@ With a database (`--db sqlite|postgres`), which is the common case:
 src/
   app.rs                    Hooks impl — routes, workers, tasks, initializers are registered HERE
   controllers/auth.rs       register, login, verify, forgot, reset, magic-link — all working
-  views/auth.rs             the DTOs those handlers render
+  views/auth.rs             the view structs those handlers render
   models/
     users.rs                the `#[model]` User: fields, finders, password handling, validation
   mailers/auth.rs           welcome / forgot / magic_link, with html+text+subject templates
   tasks/user_create.rs      a working Task
   tasks/user_delete.rs      a second working Task
   workers/downloader.rs     a working BackgroundWorker
-  dtos/common.rs            Page<T> and ApiError; `scaffold` adds dtos/<plural>.rs (ts-rs DTOs) beside it
+  views/common.rs            Page<T> and ApiError; `scaffold` adds views/<plural>.rs (a ts-rs `<Model>View`) beside it
   fixtures/users.yaml       seed data
   migrations/mod.rs         `orm::migrations!` — the list of migrations, in order
   migrations/m20220101_000001_users.rs  the users table
@@ -111,7 +111,7 @@ compiles, it is idiomatic by construction, and it is shorter than prose.
 | a model with finders and validation | `src/models/users.rs` |
 | a migration | `src/migrations/m20220101_000001_users.rs` |
 | a controller with routes and params | `src/controllers/auth.rs` |
-| a response DTO | `src/views/auth.rs` |
+| a response view | `src/views/auth.rs` |
 | a `Task` | `src/tasks/user_create.rs` |
 | a `BackgroundWorker` | `src/workers/downloader.rs` |
 | a mailer, with templates | `src/mailers/auth.rs` + `src/mailers/auth/welcome/` |
