@@ -14,7 +14,6 @@ injections:
 use loco_rs::prelude::*;
 
 pub struct {{module_name}};
-#[async_trait]
 impl Task for {{module_name}} {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -22,11 +21,16 @@ impl Task for {{module_name}} {
             detail: "Task generator".to_string(),
         }
     }
-    async fn run(&self, _app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
+    // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
+    fn run(
+        &self,
+        _app_context: &AppContext,
+        _vars: &task::Vars,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
         // `cargo loco task {{name}} key:value file.txt --flag`
         //   vars.cli_arg("key")  -> the `key:value` pairs
         //   vars.args()          -> every argument, verbatim (`&[String]`)
         println!("Task {{module_name}} generated");
-        Ok(())
+        std::future::ready(Ok(()))
     }
 }
