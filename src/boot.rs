@@ -477,6 +477,9 @@ pub async fn create_app<H: Hooks>(
     // Each step is boxed: inline, their futures add up to more than clippy's
     // `large_futures` limit, and every app awaits this one in `app.rs`.
     let app_context = Box::pin(create_context::<H>(environment, config)).await?;
+    // A bad `Hooks::middleware` anchor fails here, before the database is
+    // migrated, not at the first request.
+    crate::controller::middleware::layers_of::<H>(&app_context)?;
     #[cfg(loco_db)]
     Box::pin(db::converge::<H>(
         &app_context,
@@ -684,16 +687,22 @@ pub struct MiddlewareInfo {
     pub detail: String,
 }
 
-#[must_use]
-pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Vec<MiddlewareInfo> {
-    H::middlewares(ctx)
+/// The layers the app serves, outermost first, as `cargo loco middleware`
+/// lists them.
+///
+/// # Errors
+/// When `Hooks::middleware` names a layer that is not in the stack.
+pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Result<Vec<MiddlewareInfo>> {
+    // `Hooks::middlewares` is innermost first; the listing is outermost first.
+    Ok(crate::controller::middleware::layers_of::<H>(ctx)?
         .iter()
+        .rev()
         .map(|m| MiddlewareInfo {
             id: m.name().to_string(),
             enabled: m.is_enabled(),
             detail: m.config().unwrap_or_default().to_string(),
         })
-        .collect::<Vec<_>>()
+        .collect::<Vec<_>>())
 }
 
 #[cfg(feature = "mailer")]
