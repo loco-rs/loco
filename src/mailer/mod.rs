@@ -155,8 +155,25 @@ pub trait Mailer {
         MailDefaults::new()
     }
 
-    /// Sends an email using the provided [`AppContext`] and email details.
-    async fn mail(ctx: &AppContext, email: &Email) -> Result<()> {
+    /// Starts a [`Mail`] for `action`, rendered with `locals` from the
+    /// templates in `<mailer>/<action>`, beginning with [`Mailer::defaults`].
+    /// Set the recipients, then `deliver_later` or `deliver_now`.
+    fn mail<T: serde::Serialize + Send + Sync>(
+        action: impl Into<std::borrow::Cow<'static, str>>,
+        locals: T,
+    ) -> Mail<T>
+    where
+        Self: Sized,
+    {
+        Mail::new::<Self>(action, locals)
+    }
+
+    /// Queues an already-built email through the background worker, filling
+    /// in the mailer's `from` and `reply_to` when it has none.
+    ///
+    /// # Errors
+    /// Returns an error if enqueuing the email fails.
+    async fn deliver_email(ctx: &AppContext, email: &Email) -> Result<()> {
         let opts = Self::opts();
         let mut email = email.clone();
 
@@ -206,7 +223,7 @@ pub trait Mailer {
         args: Args,
     ) -> Result<()> {
         let content = Template::new_with_shared(dir, shared_dirs)?.render(&args.locals)?;
-        Self::mail(
+        Self::deliver_email(
             ctx,
             &Email {
                 from: args.from.clone(),
@@ -249,7 +266,7 @@ pub trait Mailer {
     }
 
     /// Sends an email **synchronously**, bypassing the background worker queue
-    /// (Rails' `deliver_now`). Prefer [`Mailer::mail`] (which enqueues, like
+    /// (Rails' `deliver_now`). Prefer [`Mailer::deliver_email`] (which enqueues, like
     /// `deliver_later`) unless you specifically need the send to complete inline.
     ///
     /// # Errors
@@ -368,6 +385,13 @@ mod tests {
 
     struct TestMailer;
     impl Mailer for TestMailer {}
+
+    #[test]
+    fn mail_starts_a_mail_for_the_action() {
+        let mail = TestMailer::mail("welcome", serde_json::json!({})).to("a@example.com");
+        assert_eq!(mail.action(), "welcome");
+        assert_eq!(mail.recipients(), ["a@example.com"]);
+    }
 
     #[tokio::test]
     async fn deliver_now_sends_synchronously_without_worker() {

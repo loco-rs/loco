@@ -52,6 +52,10 @@ use colored::Colorize;
 pub use route_info::RouteInfo;
 pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
+pub use routing::{
+    Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, Pattern, RedirectTarget, Route,
+    RouteSet, Segment, Verbs,
+};
 use serde::Serialize;
 
 #[cfg(loco_db)]
@@ -63,12 +67,14 @@ mod backtrace;
 mod describe;
 pub mod extractor;
 pub mod format;
+pub mod inertia;
 pub mod middleware;
 pub mod monitoring;
 pub mod rate_limit;
 pub(crate) mod route_info;
 pub(crate) mod route_table;
 mod routes;
+pub mod routing;
 pub(crate) mod scope;
 pub(crate) mod scoped_body;
 pub mod turbo;
