@@ -11,7 +11,7 @@ help: the trait `Task` is not implemented for `NotATask`
   |
 3 | struct NotATask;
   | ^^^^^^^^^^^^^^^
-  = note: generate one with `cargo loco generate task <name>`, then register it in `Hooks::register_tasks`
+  = note: generate one with `cargo loco generate task <name>`, then register it in `Hooks::tasks`
 help: the following other types implement trait `Task`
  --> src/tests_cfg/task.rs
   |
