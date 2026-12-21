@@ -78,6 +78,11 @@ Dump database schema
 
 Describe all application endpoints
 
+- `-c, --controller <CONTROLLER>`: Only the routes of this controller (`-c posts`)
+- `-g, --grep <GREP>`: Only the routes with this in their prefix, verb, path or action
+- `--expanded`: A block per route: where it is drawn, its middleware, constraints
+- `--format <FORMAT>`: How to print them (one of `table`, `json`) (default `table`)
+
 ## `cargo loco middleware`
 
 Describe all application middlewares
@@ -202,7 +207,13 @@ Generate a scheduler jobs configuration template
 
 ## `cargo loco generate worker <NAME>`
 
-Generate worker
+Generate a `BackgroundWorker` (new code: `generate job`)
+
+- `<NAME>`: Name of the thing to generate
+
+## `cargo loco generate job <NAME>`
+
+Generate a background job, queued with `perform_later`
 
 - `<NAME>`: Name of the thing to generate
 

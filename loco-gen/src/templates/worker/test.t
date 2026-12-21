@@ -7,6 +7,10 @@ injections:
 - into: tests/workers/mod.rs
   append: true
   content: "pub mod {{ name |  snake_case }};"
+- into: tests/mod.rs
+  append: true
+  skip_if: "mod workers;"
+  content: "mod workers;"
 ---
 use loco_rs::{bgworker::BackgroundWorker, testing::prelude::*};
 use {{pkg_name}}::{

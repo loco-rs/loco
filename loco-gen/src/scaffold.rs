@@ -13,7 +13,7 @@ use crate::{
 /// Loco 1.0 ships a single scaffold flavor built straight from
 /// `column::Column` (the single source of truth for column type
 /// information) via [`build_api_context`]. It is **adaptive**: the typed
-/// backend (`src/dtos/<plural>.rs` + `src/controllers/<plural>.rs`) is always
+/// backend (`src/views/<plural>.rs` + `src/controllers/<plural>.rs`) is always
 /// emitted, so a headless/REST app gets a typed resource; the React-SPA
 /// frontend (`frontend/src/api/<plural>.ts` + `frontend/src/pages/<plural>/
 /// *.tsx` + the `routes.tsx` injection) is emitted only when `frontend` is
@@ -49,20 +49,20 @@ pub fn generate(
         )));
     }
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
-    ensure_dtos_module(rrgen, appinfo)?;
+    ensure_views_module(rrgen, appinfo)?;
     ensure_requests_module(rrgen, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
     let mut api_vars = build_api_context(name, &api_columns, with_tz, auth, appinfo);
 
-    // The DTOs derive `TS` either way, but `#[ts(export)]` makes `cargo test`
+    // The views derive `TS` either way, but `#[ts(export)]` makes `cargo test`
     // *write* the bindings — into `../frontend/src/bindings/`. In an app with
     // no frontend that conjured a `frontend/` tree out of nothing every time
     // the suite ran, so the attribute has to follow the same condition the
     // frontend templates do.
     api_vars["frontend"] = serde_json::Value::Bool(frontend);
 
-    // Backend (DTO + controller) -- always emitted.
+    // Backend (view + controller) -- always emitted.
     let res = render_template(rrgen, Path::new("scaffold/api"), &api_vars)?;
     gen_result.rrgen.extend(res.rrgen);
     gen_result.local_templates.extend(res.local_templates);
@@ -98,22 +98,22 @@ fn sample_json(col: &Column) -> Value {
     Value::String(lit.to_string())
 }
 
-/// The DTO files are injected into `src/dtos/mod.rs` and reached as
-/// `crate::dtos`. An app that does not have the module yet (the lightweight
-/// starter, or one written before DTOs) gets it here, so the scaffold never
+/// The view files are injected into `src/views/mod.rs` and reached as
+/// `crate::views`. An app that does not have the module yet (the lightweight
+/// starter, or one written before views) gets it here, so the scaffold never
 /// needs a hand-written `mod` line.
-fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
+fn ensure_views_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
     let root = &appinfo.working_dir;
-    if !rrgen.exists("src/dtos/mod.rs") {
-        std::fs::create_dir_all(root.join("src/dtos"))?;
-        std::fs::write(root.join("src/dtos/mod.rs"), "")?;
+    if !rrgen.exists("src/views/mod.rs") {
+        std::fs::create_dir_all(root.join("src/views"))?;
+        std::fs::write(root.join("src/views/mod.rs"), "")?;
     }
     let lib = root.join("src/lib.rs");
     if let Ok(src) = std::fs::read_to_string(&lib)
-        && !src.lines().any(|l| l.trim() == "pub mod dtos;")
+        && !src.lines().any(|l| l.trim() == "pub mod views;")
     {
         let sep = if src.ends_with('\n') { "" } else { "\n" };
-        std::fs::write(&lib, format!("{src}{sep}pub mod dtos;\n"))?;
+        std::fs::write(&lib, format!("{src}{sep}pub mod views;\n"))?;
     }
     Ok(())
 }
@@ -145,7 +145,7 @@ fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
     Ok(())
 }
 
-/// The `loco_rs::prelude` name this column's DTO type (or its conversion)
+/// The `loco_rs::prelude` name this column's view type (or its conversion)
 /// needs imported, or `None` when it maps to a primitive/`String`/enum type.
 const fn prelude_import_for(col: &Column) -> Option<&'static str> {
     let scalar = match &col.kind {
@@ -230,7 +230,7 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
 }
 
 /// Builds the per-column template context for one user column (`fields` in
-/// the DTO/controller/frontend templates), plus the enum definition it
+/// the view/controller/frontend templates), plus the enum definition it
 /// carries when it's an enum column.
 ///
 /// See the module-level docs on the generator rebuild plan for the exact
@@ -250,7 +250,7 @@ fn build_field(
     // the field: `user:references` is `user_id`. When the spec names the
     // column explicitly (`user:references:admin_id`), that name is what the
     // migration writes and therefore what the entity has -- so it has to be
-    // what the DTO and `m.<field>`/`params.<field>` expressions use too.
+    // what the view and `m.<field>`/`params.<field>` expressions use too.
     // Deriving `{target}_id` unconditionally made the scaffold reference a
     // column the entity does not have, and the generated app did not compile.
     let field_name = match &col.kind {
@@ -276,8 +276,8 @@ fn build_field(
         } else {
             enum_type.clone()
         };
-        // The model's enum (`#[db_enum]`) and the DTO's are two types with the
-        // same variants; `From` impls in the DTO file convert between them.
+        // The model's enum (`#[db_enum]`) and the view's are two types with the
+        // same variants; `From` impls in the view file convert between them.
         let from_expr = if col.nullable {
             format!("m.{field_name}.map({enum_type}::from)")
         } else {
@@ -352,7 +352,7 @@ fn build_field(
     };
 
     // A key to the auth model is the caller's, never the client's: the controller sets it from
-    // the JWT's user, and the create/update DTOs do not carry it.
+    // the JWT's user, and the controller's params do not carry it.
     let owner = auth
         && matches!(&col.kind, ColumnKind::Reference { target, .. }
             if matches!(target.as_str(), "user" | "users"));
@@ -375,7 +375,7 @@ fn build_field(
     (field, None)
 }
 
-/// Builds the full Tera context for the API scaffold's `dto.t`/`controller.t`
+/// Builds the full Tera context for the API scaffold's `view.t`/`controller.t`
 /// templates: resource name forms (`cruet` for plural/singular, `heck` for
 /// case -- see `infer.rs`'s inflection note), per-column field data, enum
 /// definitions, and the `loco_rs::prelude` import line.
@@ -515,7 +515,7 @@ fn build_api_context(
         "has_owner": has_owner,
         // rustfmt sorts `use` trees alphabetically, so the template has to
         // emit them in that order or `cargo fmt --check` fails.
-        "dtos_before_common": snake_plural.as_str() < "common",
+        "views_before_common": snake_plural.as_str() < "common",
         "model_after_users": snake_plural.as_str() > "users",
         "crud_test": crud_test,
         "pascal_singular": pascal_singular,

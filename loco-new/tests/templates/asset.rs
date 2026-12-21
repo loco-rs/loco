@@ -16,7 +16,7 @@ pub fn run_generator(asset: AssetsOption) -> TestGenerator {
     TestGenerator::generate(settings)
 }
 
-/// `src/dtos` only ships for a db app, so anything asserting on it needs a
+/// `src/views` only ships for a db app, so anything asserting on it needs a
 /// database as well as an asset choice.
 pub fn run_generator_with_db(asset: AssetsOption) -> TestGenerator {
     let settings = settings::Settings {
@@ -222,16 +222,16 @@ fn no_root_page_controller_without_a_serverside_app(
 /// `#[ts(export)]` writes TypeScript during `cargo test`, so it must only
 /// appear when there is a frontend to write into.
 ///
-/// `src/dtos` ships for every db app — the scaffolded API controller imports
+/// `src/views` ships for every db app — the scaffolded API controller imports
 /// `Page` and `ApiError` regardless of asset choice — but the unconditional
 /// export attribute meant running the test suite in an `--assets none` app
 /// conjured a `frontend/src/bindings/` tree out of nothing.
 #[rstest]
-fn dtos_only_export_typescript_when_there_is_a_frontend(
+fn views_only_export_typescript_when_there_is_a_frontend(
     #[values(AssetsOption::None, AssetsOption::Serverside)] asset: AssetsOption,
 ) {
     let generator = run_generator_with_db(asset);
-    let dtos = assertion::string::load(generator.path("src/dtos/common.rs"));
+    let dtos = assertion::string::load(generator.path("src/views/common.rs"));
 
     assert!(
         !dtos.contains("ts(export"),
@@ -240,9 +240,9 @@ fn dtos_only_export_typescript_when_there_is_a_frontend(
 }
 
 #[test]
-fn clientside_dtos_export_typescript_for_the_spa() {
+fn clientside_views_export_typescript_for_the_spa() {
     let generator = run_generator_with_db(AssetsOption::Clientside);
-    let dtos = assertion::string::load(generator.path("src/dtos/common.rs"));
+    let dtos = assertion::string::load(generator.path("src/views/common.rs"));
 
     assertion::string::assert_contains(
         &dtos,
