@@ -20,6 +20,7 @@ pub use include_dir::{include_dir, Dir};
 // `orm::Result`, `orm::Json` and `orm::Query`.
 #[cfg(loco_db)]
 pub use crate::orm;
+pub use crate::{resource, resources};
 #[cfg(loco_db)]
 pub use loco_orm::prelude::*;
 /// The ORM's query builder (`loco_orm::Query`) under a name that does not clash
@@ -76,7 +77,7 @@ pub use crate::{
         },
         not_found, unauthorized,
         views::{engines::TeraView, ViewEngine, ViewRenderer},
-        Json, RouteInfo, RouteSet, Routes,
+        Json, Resources, RouteInfo, RouteSet, Routes,
     },
     errors::{Error, OrErr},
     jobs::{Job, JobArgs, Jobs},
