@@ -30,6 +30,10 @@ mod driver;
 mod render;
 
 pub mod coded;
+/// Absent from trybuild's probe builds, as the guide below: with Rhai loaded rustc writes
+/// `std::iter::Iterator` where the recorded `.stderr` files have `Iterator`.
+#[cfg(all(feature = "console", not(trybuild)))]
+pub mod console;
 pub mod constraints;
 #[cfg(feature = "encryption")]
 pub mod crypto;

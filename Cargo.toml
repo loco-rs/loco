@@ -139,6 +139,10 @@ compression-full = ["tower-http/compression-full"]
 # The `cargo loco` command line, including `cargo loco generate` (debug builds
 # only) from `loco-gen`. Off only for embedding Loco as a library.
 cli = ["dep:clap", "dep:loco-gen"]
+# `cargo loco console`, `eval` and `runner`: a Rhai prompt over the app's
+# models. Needs a database driver. For development: leave it out of a release
+# build (`--no-default-features` in a generated app).
+console = ["cli", "loco-orm?/console"]
 
 # Test helpers for a dev-dependency: request, mailer and database helpers.
 testing = ["dep:axum-test", "dep:tree-fs"]
