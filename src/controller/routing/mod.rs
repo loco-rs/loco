@@ -3,6 +3,7 @@
 //! what it runs ([`Endpoint`]).
 
 mod compile;
+pub(crate) mod params;
 mod pattern;
 mod report;
 mod resources;
@@ -12,6 +13,7 @@ mod table;
 mod verbs;
 
 pub use compile::RouteCheck;
+pub use params::{path, PathArgs, PathParams};
 pub use pattern::{Pattern, Segment};
 pub use report::{RouteFilter, RouteReport, RouteRow};
 pub use resources::{Extras, IntoResources, PathNames, Resources};

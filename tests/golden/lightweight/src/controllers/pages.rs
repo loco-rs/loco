@@ -17,11 +17,3 @@ pub async fn home(State(_ctx): State<AppContext>) -> Result<Response> {
 pub async fn about(State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("api/pages/")
-        .get("/", index)
-        .get("home", home)
-        .get("about", about)
-}

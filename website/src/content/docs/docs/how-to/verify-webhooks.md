@@ -74,7 +74,7 @@ struct PullRequestEvent {
     action: String,
 }
 
-async fn github(
+pub async fn github(
     State(ctx): State<AppContext>,
     hook: SignedWebhook<GitHub>,
 ) -> Result<Response> {
@@ -85,12 +85,11 @@ async fn github(
     }
     format::empty()
 }
+```
 
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/webhooks")
-        .post("/github", github)
-}
+```rust
+// src/routes.rs, in `draw`
+routes.post("/webhooks/github", controllers::webhooks::github);
 ```
 
 `SignedWebhook` consumes the body, so it must be the **last** extractor, and you cannot also take `Json<T>`: call `hook.json::<T>()` instead (400 on invalid JSON), or `hook.body()` for the raw bytes when the provider signs something that is not JSON. `hook.headers()` and `hook.header(name)` give you the event-type and delivery-id headers.

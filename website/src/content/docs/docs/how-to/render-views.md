@@ -53,13 +53,9 @@ use crate::views;
 pub async fn render_home(ViewEngine(v): ViewEngine<TeraView>) -> Result<impl IntoResponse> {
     views::dashboard::home(v)
 }
-
-pub fn routes() -> Routes {
-    Routes::new().prefix("home").add("/", get(render_home))
-}
 ```
 
-Register the controller's routes as usual — see [Add a controller](/docs/how-to/add-controller).
+Draw its route in `src/routes.rs`, `routes.get("/home", controllers::dashboard::render_home);` — see [Add a controller](/docs/how-to/add-controller).
 
 `ViewEngine<E>` requires a `TeraLayer` `Extension` to be installed on the router; it panics with `"TeraLayer missing. Is the TeraLayer installed?"` if it isn't. This is wired up by the `ViewEngineInitializer` in `src/initializers/view_engine.rs` (present by default in HTML/HTMX starters) — see step 5 if you need to add it.
 

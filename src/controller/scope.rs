@@ -1,7 +1,7 @@
 //! Per-request settings that code without a `ctx` reads.
 //!
 //! [`IntoResponse for Error`](crate::Error) has no `AppContext`, so the
-//! always-on layer in [`AppRoutes::to_router`](super::AppRoutes::to_router)
+//! always-on layer in [`scope_requests`](super::scope_requests)
 //! runs every request with the app's `errors:` config in a task-local, the
 //! same way it scopes the clock.
 
@@ -9,7 +9,7 @@ use std::{future::Future, sync::Arc};
 
 use crate::{
     config::{Errors, ValidationResponse},
-    controller::route_table::RouteTable,
+    controller::routing::RouteTable,
 };
 
 tokio::task_local! {

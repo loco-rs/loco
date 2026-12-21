@@ -1,0 +1,5 @@
+# rust-analyzer builds into target/rust-analyzer instead of target/, so the
+# editor and `cargo loco start` / `cargo test` do not wait on each other's
+# build lock.
+[cargo]
+targetDir = true

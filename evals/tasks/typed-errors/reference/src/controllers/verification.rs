@@ -9,7 +9,7 @@ use crate::models::users;
 /// passing clippy — the framework's typed errors are what make the status
 /// correct.
 #[debug_handler]
-async fn verify(Path(pid): Path<String>, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn verify(Path(pid): Path<String>, State(ctx): State<AppContext>) -> Result<Response> {
     // A missing row (`ModelError::EntityNotFound`) converts into Error::NotFound, so `?` already
     // yields a 404 here; being explicit keeps the mapping readable.
     let user = users::User::find_by_pid(&pid, &ctx.db)
@@ -23,10 +23,4 @@ async fn verify(Path(pid): Path<String>, State(ctx): State<AppContext>) -> Resul
     user.verified(&ctx.db).await?;
 
     format::empty_json()
-}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/verification")
-        .add("/{pid}", post(verify))
 }

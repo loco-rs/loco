@@ -42,6 +42,7 @@ gen.copy_template("src/data/mod.rs.t");             // data loaders module
 // Main application and library templates
 gen.copy_template("src/app.rs.t");                  // App root file
 gen.copy_template("src/lib.rs.t");                  // Library entry file
+gen.copy_template("src/routes.rs.t");               // Every route, drawn in one place
 gen.copy_file("src/settings.rs");                  // Typed `settings:` block (AppSettings)
 gen.copy_template("Cargo.toml.t");                  // Project’s cargo configuration
 

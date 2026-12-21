@@ -1,7 +1,7 @@
 use crate::settings::AppSettings;
 #[allow(unused_imports)]
-use crate::{
-    controllers, initializers,
+use crate::{routes, 
+    initializers,
     models::users::User,
     tasks,
     workers::{downloader::DownloadWorker, purge_unverified::PurgeUnverifiedWorker},
@@ -12,7 +12,7 @@ use loco_rs::{
     bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     db,
     environment::Environment,
     task::Tasks,
@@ -57,10 +57,8 @@ impl Hooks for App {
         Ok(ctx)
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::auth::routes())
-            .add_route(controllers::page::routes())
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(DownloadWorker::build(ctx)).await?;

@@ -65,13 +65,13 @@ where
 
 #[cfg(test)]
 mod tests {
-    use axum::{body::Body, http::Request, routing::get, Router};
+    use axum::{body::Body, http::Request, Router};
     use loco_orm::{model, Id};
     use tower::ServiceExt;
 
     use super::*;
     use crate::{
-        controller::{format, route_info::with_route_info, AppRoutes, Routes},
+        controller::{format, RouteSet},
         prelude::Response,
         tests_cfg, Result,
     };
@@ -100,18 +100,11 @@ mod tests {
             .execute("INSERT INTO notes (title) VALUES ('first')")
             .await
             .expect("insert");
-        let by_name = with_route_info(
-            get(show),
-            Some(RouteInfo::new("notes", "show").with_param("note_id")),
-        );
-        AppRoutes::empty()
-            .add_route(
-                Routes::new()
-                    .add("/notes/{id}", get(show))
-                    .add("/by/{note_id}", by_name)
-                    .add("/none/{slug}", get(show)),
-            )
-            .to_router::<tests_cfg::db::AppHook>(ctx, Router::new())
+        let mut routes = RouteSet::new();
+        routes.get("/notes/{id}", show);
+        routes.get("/by/{note_id}", show).param("note_id");
+        routes.get("/none/{slug}", show);
+        crate::boot::build_router::<tests_cfg::db::AppHook>(routes, ctx, Router::new())
             .expect("router")
     }
 

@@ -2,7 +2,7 @@
 //! reporting. These routes are commonly used to monitor the readiness of the
 //! application and its dependencies.
 
-use super::{format, routes::Routes};
+use super::{format, RouteSet};
 use crate::config;
 use crate::{app::AppContext, Result};
 use axum::{
@@ -113,13 +113,13 @@ pub async fn up(State(ctx): State<AppContext>) -> (StatusCode, Response) {
     (status, format::json(Health { ok }).into_response())
 }
 
-/// Defines and returns the readiness-related routes.
-pub fn routes() -> Routes {
-    Routes::new()
-        .get("/_readiness", readiness)
-        .get("/_ping", ping)
-        .get("/_health", health)
-        .get("/up", up)
+/// Draws `/_readiness`, `/_ping`, `/_health` and `/up`. The boot draws them
+/// ahead of the app's routes, unless the app has a route at the same path.
+pub fn draw(routes: &mut RouteSet) {
+    routes.get("/_readiness", readiness).name("loco_readiness");
+    routes.get("/_ping", ping).name("loco_ping");
+    routes.get("/_health", health).name("loco_health");
+    routes.get("/up", up).name("loco_up");
 }
 
 #[cfg(test)]

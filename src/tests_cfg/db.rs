@@ -9,7 +9,7 @@ use crate::{
     bgworker::Queue,
     boot::{create_app, BootResult, StartMode},
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     environment::Environment,
     task::Tasks,
     Result,
@@ -49,9 +49,7 @@ impl Hooks for AppHook {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes()
-    }
+    fn routes(_routes: &mut RouteSet) {}
 
     async fn boot(
         mode: StartMode,

@@ -54,13 +54,13 @@ async fn can_register() {
         );
         assert_debug_snapshot!((saved_user.email, saved_user.name));
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 
         // with_settings!({
         //     filters => cleanup_email()
         // }, {
-        //     assert_debug_snapshot!(ctx.mailer.unwrap().deliveries());
+        //     assert_debug_snapshot!(ctx.mailer.deliveries());
         // });
     })
     .await;
@@ -295,7 +295,7 @@ async fn can_reset_password() {
             "Login request should succeed"
         );
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 2, "Exactly one email should be sent");
         // with_settings!({
         //     filters => cleanup_email()
@@ -400,7 +400,7 @@ async fn can_auth_with_magic_link() {
             "Magic link request should succeed"
         );
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 
         // let redact_token = format!("[a-zA-Z0-9]{{{}}}", users::MAGIC_LINK_LENGTH);
@@ -509,7 +509,7 @@ async fn can_resend_verification_email() {
             "Resend verification email should succeed"
         );
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
 
         assert_eq!(
             deliveries.count, 2,
@@ -569,7 +569,7 @@ async fn cannot_resend_email_if_already_verified() {
             "Should return 200 even if already verified"
         );
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(
             deliveries.count, 1,
             "Only the original welcome email should be sent"

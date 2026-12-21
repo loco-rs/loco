@@ -10,7 +10,6 @@ use loco_rs::{
         session_store,
     },
     config::{Auth, SessionConfig, SessionStoreKind},
-    controller::AppRoutes,
     prelude::*,
     tests_cfg::db::AppHook,
     TestServer,
@@ -91,21 +90,18 @@ async fn app(configure: impl FnOnce(&mut SessionConfig)) -> App {
         session: Some(session),
         ..Default::default()
     });
-    let router = AppRoutes::empty()
-        .add_route(
-            Routes::new()
-                .add("/login", get(login))
-                .add("/logout", get(logout))
-                .add("/me", get(me))
-                .add("/maybe", get(maybe))
-                .add("/count", get(count))
-                .add("/promote", get(promote))
-                .add("/logout_flash", get(logout_flash))
-                .add("/slow", get(slow))
-                .add("/revoke", get(revoke_all)),
-        )
-        .to_router::<AppHook>(ctx.clone(), axum::Router::new())
-        .unwrap();
+    let mut routes = RouteSet::new();
+    routes.get("/login", login);
+    routes.get("/logout", logout);
+    routes.get("/me", me);
+    routes.get("/maybe", maybe);
+    routes.get("/count", count);
+    routes.get("/promote", promote);
+    routes.get("/logout_flash", logout_flash);
+    routes.get("/slow", slow);
+    routes.get("/revoke", revoke_all);
+    let router =
+        loco_rs::boot::build_router::<AppHook>(routes, ctx.clone(), axum::Router::new()).unwrap();
     let server = TestServer::builder().save_cookies().build(router).unwrap();
     App { server, ctx }
 }

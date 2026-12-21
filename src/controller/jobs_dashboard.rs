@@ -9,7 +9,7 @@ use std::fmt::Write;
 use axum::extract::{Path, Query, State};
 use serde::Deserialize;
 
-use super::{format, routes::Routes};
+use super::{format, RouteSet};
 use crate::{
     app::AppContext,
     bgworker::{inspect::JobView, JobFilter, JobStatus},
@@ -169,11 +169,11 @@ pub async fn show(
     format::html(&page(&job.name, &body))
 }
 
-/// The dashboard's routes.
-pub fn routes() -> Routes {
-    Routes::new()
-        .get("/_loco/jobs", index)
-        .get("/_loco/jobs/{id}", show)
+/// Draws the dashboard; the boot does, unless the app has a route at the same
+/// path.
+pub fn draw(routes: &mut RouteSet) {
+    routes.get("/_loco/jobs", index).name("loco_jobs");
+    routes.get("/_loco/jobs/{id}", show).name("loco_job");
 }
 
 #[cfg(test)]
