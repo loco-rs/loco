@@ -692,6 +692,7 @@ impl<'a> Generator<'a> {
         let context_enum = self.context_enum();
         let params = (self.params && self.writable && self.has_key()).then(|| self.params_struct());
         let scope_key = self.scope_key();
+        let console = self.console();
         Ok(quote! {
             #model_impl
             #scope_key
@@ -704,6 +705,7 @@ impl<'a> Generator<'a> {
             #delegates
             #context_enum
             #params
+            #console
         })
     }
 

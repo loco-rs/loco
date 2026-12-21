@@ -1,0 +1,450 @@
+//! What `#[model]` registers for the console: scripts over real models, on SQLite and Postgres.
+#![cfg(all(feature = "console", feature = "encryption"))]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    reason = "test code"
+)]
+
+#[allow(dead_code, unused_imports)]
+#[path = "w4_support/common.rs"]
+mod common;
+
+use loco_orm::console::{self, ConsoleRegister, ConsoleRuntime};
+use loco_orm::prelude::*;
+use loco_orm::Query as ModelQuery;
+use loco_orm::{raw, AttrFilter, Encrypted, EncryptionConfig, Encryptor, Scheme};
+
+#[model]
+#[has_many(posts: Post)]
+pub struct User {
+    id: Id<User>,
+    name: String,
+    #[column(secure_token)]
+    api_token: String,
+}
+
+#[model(filter_attributes = [AttrFilter::column(Post::secret)])]
+#[belongs_to(user: User)]
+#[has_many(comments: Comment)]
+pub struct Post {
+    id: Id<Post>,
+    user_id: Id<User>,
+    title: String,
+    live: bool,
+    views: i64,
+    secret: Option<String>,
+}
+
+#[model]
+#[belongs_to(post: Post)]
+pub struct Comment {
+    id: Id<Comment>,
+    post_id: Id<Post>,
+    body: String,
+}
+
+fn encryptor() -> &'static Encryptor {
+    static ENCRYPTOR: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+    ENCRYPTOR.get_or_init(|| {
+        let config: EncryptionConfig = serde_json::from_value(serde_json::json!({
+            "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "s",
+        }))
+        .unwrap();
+        Encryptor::new(&config).unwrap()
+    })
+}
+
+pub struct Searchable;
+impl Scheme for Searchable {
+    const DETERMINISTIC: bool = true;
+    fn encryptor() -> &'static Encryptor {
+        encryptor()
+    }
+}
+
+pub struct Sealed;
+impl Scheme for Sealed {
+    fn encryptor() -> &'static Encryptor {
+        encryptor()
+    }
+}
+
+#[db_enum]
+pub enum State {
+    Open,
+    Shut,
+}
+
+#[model]
+pub struct Vault {
+    id: Id<Vault>,
+    email: Encrypted<Searchable>,
+    note: Encrypted<Sealed>,
+    state: State,
+    #[lock_version]
+    lock_version: i64,
+}
+
+#[scopes]
+impl Vault {
+    #[scope]
+    pub fn open(q: ModelQuery<Vault>) -> ModelQuery<Vault> {
+        q.filter(Vault::state.eq(State::Open))
+    }
+}
+
+/// `Debug`, not `Serialize`.
+#[derive(Debug)]
+pub struct Receipt(pub i64);
+
+#[console]
+impl Vault {
+    #[console]
+    pub fn receipt(&self) -> Receipt {
+        Receipt(7)
+    }
+
+    #[console]
+    pub fn open_up(&mut self) {
+        self.state = State::Open;
+    }
+
+    #[console]
+    pub fn recent() -> Query<Vault> {
+        Vault::query().limit(1)
+    }
+}
+
+#[scopes]
+impl Post {
+    #[scope]
+    pub fn published(q: Query<Post>) -> Query<Post> {
+        q.filter(Post::live.eq(true))
+    }
+
+    #[scope]
+    pub fn titled(q: Query<Post>, title: &str) -> Query<Post> {
+        q.filter(Post::title.eq(title))
+    }
+
+    #[scope]
+    pub fn viewed_over(q: Query<Post>, views: i64) -> Query<Post> {
+        q.filter(Post::views.gt(views))
+    }
+}
+
+#[console]
+impl Post {
+    #[console]
+    pub async fn publish(&mut self) -> loco_orm::Result<()> {
+        *self = self.change().set(Post::live, true).update().await?;
+        Ok(())
+    }
+
+    #[console]
+    pub fn headline(&self, prefix: &str) -> String {
+        format!("{prefix}: {}", self.title)
+    }
+
+    #[console]
+    pub async fn drafts() -> loco_orm::Result<Vec<Post>> {
+        Post::query().filter(Post::live.eq(false)).all().await
+    }
+
+    pub fn purge(&self) {}
+}
+
+fn engine() -> console::rhai::Engine {
+    let mut engine = console::engine();
+    User::register(&mut engine);
+    Post::register(&mut engine);
+    Comment::register(&mut engine);
+    Vault::register(&mut engine);
+    engine
+}
+
+async fn seed(db: &Db, id: &str) {
+    for sql in [
+        format!("CREATE TABLE users (id {id}, name TEXT NOT NULL, api_token TEXT NOT NULL)"),
+        format!(
+            "CREATE TABLE posts (id {id}, user_id BIGINT NOT NULL, title TEXT NOT NULL, \
+             live BOOLEAN NOT NULL, views BIGINT NOT NULL, secret TEXT)"
+        ),
+        format!("CREATE TABLE comments (id {id}, post_id BIGINT NOT NULL, body TEXT NOT NULL)"),
+        format!(
+            "CREATE TABLE vaults (id {id}, email TEXT NOT NULL, note TEXT NOT NULL, \
+             state TEXT NOT NULL, lock_version BIGINT NOT NULL DEFAULT 0)"
+        ),
+    ] {
+        raw::execute(&sql).run().on(db).await.unwrap();
+    }
+}
+
+#[track_caller]
+fn check(engine: &console::rhai::Engine, script: &str) {
+    match engine.eval::<bool>(script) {
+        Ok(true) => {}
+        Ok(false) => panic!("false: {script}"),
+        Err(e) => panic!("{e}: {script}"),
+    }
+}
+
+#[track_caller]
+fn refused(engine: &console::rhai::Engine, script: &str, message: &str) {
+    let error = engine.eval::<console::rhai::Dynamic>(script).unwrap_err();
+    let text = console::explain(&error).unwrap_or_else(|| error.to_string());
+    assert!(text.contains(message), "{script}: {text}");
+}
+
+fn script(engine: &console::rhai::Engine) {
+    // Create, find, find_by.
+    check(
+        engine,
+        r#"let ann = User::create(#{ name: "ann" }); ann.name == "ann""#,
+    );
+    check(
+        engine,
+        r#"User::find_by(#{ name: "ann" }).api_token.len() > 0"#,
+    );
+    check(engine, r#"User::find_by(#{ name: "nobody" }) == ()"#);
+    check(
+        engine,
+        r#"let ann = User::find_by(#{ name: "ann" });
+           let p = Post::create(#{ user: ann, title: "one", live: false, views: 5 });
+           p.user().name == "ann""#,
+    );
+    check(
+        engine,
+        r#"let ann = User::find_by(#{ name: "ann" });
+           Post::create(#{ user: ann, title: "two", live: true, views: 50,
+                           secret: "hush" });
+           ann.posts().count() == 2"#,
+    );
+    refused(
+        engine,
+        "Post::find(999)",
+        "Couldn't find Post with 'id'=999",
+    );
+    refused(
+        engine,
+        r#"Post::find_by(#{ nope: 1 })"#,
+        "Post has no column `nope`",
+    );
+
+    // The query value.
+    check(
+        engine,
+        r#"let ann = User::find_by(#{ name: "ann" });
+           Post::query().filter(#{ user: ann }).order("views desc").limit(1).first().title == "two""#,
+    );
+    check(
+        engine,
+        r#"Post::query().filter(#{ title: ["one", "two"] }).count() == 2"#,
+    );
+    check(
+        engine,
+        r#"Post::query().filter(#{ secret: () }).count() == 1"#,
+    );
+    check(
+        engine,
+        r#"Post::order(#{ title: "desc" }).all()[0].title == "two""#,
+    );
+    check(
+        engine,
+        r#"Post::first().title == "one" && Post::last().title == "two""#,
+    );
+    check(engine, r#"Post::count() == 2 && Post::all().len() == 2"#);
+    check(
+        engine,
+        r#"Post::query().offset(1).order("id").all().len() == 1"#,
+    );
+    check(engine, r#"!Post::query().is_empty()"#);
+
+    // Scopes, on the model and on a query.
+    check(engine, r#"Post::published().count() == 1"#);
+    check(
+        engine,
+        r#"Post::query().published().titled("two").count() == 1"#,
+    );
+    check(engine, r#"Post::viewed_over(10).all()[0].title == "two""#);
+
+    // Associations iterate.
+    check(
+        engine,
+        r#"let p = Post::find_by(#{ title: "one" });
+           Comment::create(#{ post: p, body: "a" });
+           Comment::create(#{ post: p, body: "b" });
+           let seen = "";
+           for c in p.comments().order("id") { seen += c.body; }
+           seen == "ab" && p.comments().count() == 2"#,
+    );
+
+    // Setters, save, update, destroy.
+    check(
+        engine,
+        r#"let p = Post::find_by(#{ title: "one" });
+           p.title = "uno"; p.save();
+           Post::find(p.id).title == "uno""#,
+    );
+    check(
+        engine,
+        r#"let p = Post::find_by(#{ title: "uno" });
+           p.update(#{ views: 7 }); Post::find(p.id).views == 7"#,
+    );
+    refused(
+        engine,
+        r#"let p = Post::first(); p.id = 9"#,
+        "`id` of Post cannot be assigned",
+    );
+    check(
+        engine,
+        r#"Comment::find_by(#{ body: "b" }).destroy(); Comment::count() == 1"#,
+    );
+
+    // Marked methods, and the others.
+    check(
+        engine,
+        r#"let p = Post::find_by(#{ title: "uno" }); p.publish(); p.live"#,
+    );
+    check(
+        engine,
+        r#"Post::published().count() == 2 && Post::drafts().len() == 0"#,
+    );
+    check(engine, r#"Post::first().headline("now") == "now: uno""#);
+    refused(
+        engine,
+        "Post::first().purge()",
+        "`purge` is not callable from the console; mark it #[console]",
+    );
+    refused(
+        engine,
+        "Post::first().shred()",
+        "`shred` is not callable from the console; mark it #[console]",
+    );
+    refused(
+        engine,
+        "Post::shred()",
+        "`shred` is not callable from the console; mark it #[console]",
+    );
+
+    // What the prompt and `eval --json` print hides filtered attributes.
+    let inspected = console::inspect(
+        engine,
+        &engine.eval("Post::find_by(#{ title: \"two\" })").unwrap(),
+    )
+    .unwrap();
+    assert!(
+        inspected.contains("two") && !inspected.contains("hush"),
+        "{inspected}"
+    );
+    let json = console::json(
+        engine,
+        &engine
+            .eval("Post::query().filter(#{ title: \"two\" })")
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(json[0]["title"], "two");
+    assert_eq!(json[0]["secret"], "[FILTERED]");
+}
+
+fn vault(engine: &console::rhai::Engine) {
+    check(
+        engine,
+        r#"Vault::create(#{ email: "a@x.io", note: "n", state: "open" });
+           let v = Vault::find_by(#{ email: "a@x.io" });
+           v.email == "a@x.io" && v.note == "n""#,
+    );
+    // Assignments are sealed, and `save` writes what a method changed in memory.
+    check(
+        engine,
+        r#"let v = Vault::first(); v.note = "secret"; v.save();
+           Vault::find(v.id).note == "secret""#,
+    );
+    check(
+        engine,
+        r#"let v = Vault::first(); v.state = "shut"; v.save(); v.open_up(); v.save();
+           Vault::open().count() == 1"#,
+    );
+    refused(
+        engine,
+        r#"Vault::filter(#{ note: "secret" })"#,
+        "cannot be queried",
+    );
+    let json = console::json(engine, &engine.eval("Vault::first()").unwrap()).unwrap();
+    assert_eq!(json["email"], "[FILTERED]");
+
+    // A value the field cannot hold is refused, and nothing is stored.
+    refused(
+        engine,
+        r#"let v = Vault::first(); v.state = "bogus""#,
+        "cannot hold",
+    );
+    let bogus = engine.eval::<console::rhai::Dynamic>(
+        r#"Vault::create(#{ email: "b@x.io", note: "n", state: "bogus" })"#,
+    );
+    assert!(bogus.is_err());
+    check(engine, "Vault::count() == 1");
+
+    // A stale record does not overwrite a newer write, and the version is not assignable.
+    refused(
+        engine,
+        r#"let a = Vault::first(); let b = Vault::first();
+           a.note = "one"; a.save(); b.note = "two"; b.save()"#,
+        "stale",
+    );
+    refused(
+        engine,
+        "let v = Vault::first(); v.lock_version = 0",
+        "cannot be assigned",
+    );
+
+    // An empty list matches nothing, however the result is read.
+    check(engine, "Vault::find_by(#{ id: [] }) == ()");
+    check(engine, "Vault::filter(#{ id: [] }).first() == ()");
+    check(engine, "Vault::filter(#{ id: [1, 2, 3] }).count() == 1");
+    check(
+        engine,
+        r#"Vault::create(#{ email: "c@x.io", note: "n", state: "shut" });
+           Vault::order("id").limit(1).last().email == "a@x.io""#,
+    );
+    check(engine, r#"Vault::recent().count() >= 1"#);
+    check(engine, r#"Vault::first().receipt() == "Receipt(7)""#);
+    refused(engine, "Vault::find()", "wrong arguments for `find`");
+}
+
+fn run(db: impl FnOnce(&tokio::runtime::Runtime) -> Option<(Db, &'static str)>) {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let Some((db, id)) = db(&runtime) else {
+        return;
+    };
+    runtime.block_on(seed(&db, id));
+    let console = ConsoleRuntime::new(runtime.handle().clone(), db);
+    let engine = engine();
+    console.enter(|| {
+        script(&engine);
+        vault(&engine);
+    });
+}
+
+#[test]
+fn a_console_over_sqlite() {
+    run(|runtime| {
+        Some((
+            runtime.block_on(common::sqlite()),
+            "INTEGER PRIMARY KEY AUTOINCREMENT",
+        ))
+    });
+}
+
+#[test]
+fn a_console_over_postgres() {
+    run(|runtime| {
+        runtime
+            .block_on(common::pg("console_models"))
+            .map(|db| (db, "BIGSERIAL PRIMARY KEY"))
+    });
+}
