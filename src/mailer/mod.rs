@@ -348,10 +348,25 @@ async fn send_multi_now(ctx: &AppContext, email: &MultiEmail) -> Result<()> {
     })
 }
 
-/// Queues a prepared multi-recipient email for the mailer worker.
-async fn enqueue_multi(ctx: &AppContext, email: MultiEmail) -> Result<()> {
-    MultiMailerWorker::perform_later(ctx, email).await?;
-    Ok(())
+/// Queues a prepared multi-recipient email as a [`DeliverMailJob`].
+pub(crate) async fn enqueue_multi(ctx: &AppContext, email: MultiEmail) -> Result<()> {
+    <DeliverMailJob as crate::jobs::Job>::perform_later(ctx, &crate::jobs::Json(email)).await
+}
+
+/// The job behind `deliver_later`: sends one rendered mail. The framework
+/// registers it at boot; an app does not list it in `Hooks::jobs`.
+pub struct DeliverMailJob;
+
+impl crate::jobs::Job for DeliverMailJob {
+    type Args = crate::jobs::Json<MultiEmail>;
+
+    fn queue() -> Option<&'static str> {
+        Some("mailer")
+    }
+
+    async fn perform(ctx: &AppContext, crate::jobs::Json(email): Self::Args) -> Result<()> {
+        send_multi_now(ctx, &email).await
+    }
 }
 
 /// The [`MultiMailerWorker`] struct represents a worker responsible for

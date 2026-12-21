@@ -611,7 +611,12 @@ async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);
             #[cfg(feature = "mailer")]
-            queue.register(MailerWorker::build(app_context)).await?;
+            {
+                queue.register(MailerWorker::build(app_context)).await?;
+                queue
+                    .register_job::<crate::mailer::DeliverMailJob>(app_context)
+                    .await?;
+            }
             #[cfg(feature = "notifications")]
             crate::notifications::register_worker(app_context, queue).await?;
             H::connect_workers(app_context, queue).await?;
