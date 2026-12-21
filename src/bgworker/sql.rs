@@ -61,6 +61,7 @@ where
         sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
     for<'r> Option<i64>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
     for<'r> i32: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
+    for<'r> i64: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
 {
     let tags_json: Option<serde_json::Value> = row.try_get("tags").unwrap_or_default();
     let tags = tags_json.and_then(|json_val| {
@@ -92,6 +93,12 @@ where
         updated_at: row.try_get("updated_at").unwrap_or_default(),
         tags,
         priority: row.get("priority"),
+        attempts: row
+            .try_get::<i64, _>("attempts")
+            .ok()
+            .or_else(|| row.try_get::<i32, _>("attempts").ok().map(i64::from))
+            .and_then(|n| u32::try_from(n).ok())
+            .unwrap_or_default(),
     })
 }
 
@@ -220,21 +227,23 @@ async fn handle_failure<D: Driver>(
     policy: Option<&RetryPolicy>,
     err: &Error,
 ) -> Result<()> {
-    if let Some(policy) = policy {
-        let attempts = D::record_attempt(pool, &job.id).await?;
-        if attempts <= policy.max_retries {
-            let delay = chrono::Duration::from_std(policy.delay(attempts))
-                .unwrap_or_else(|_| chrono::Duration::hours(1));
-            debug!(
-                job_id = %job.id,
-                job_name = %job.name,
-                attempt = attempts,
-                max_retries = policy.max_retries,
-                error = %err,
-                "Job failed, retrying"
-            );
-            return D::retry_job(pool, &job.id, Utc::now() + delay).await;
-        }
+    // Every failed run counts, retried or not, so a failed job shows how many
+    // runs it took (`jobs show`).
+    let attempts = D::record_attempt(pool, &job.id).await?;
+    if let Some(policy) = policy
+        && attempts <= policy.max_retries
+    {
+        let delay = chrono::Duration::from_std(policy.delay(attempts))
+            .unwrap_or_else(|_| chrono::Duration::hours(1));
+        debug!(
+            job_id = %job.id,
+            job_name = %job.name,
+            attempt = attempts,
+            max_retries = policy.max_retries,
+            error = %err,
+            "Job failed, retrying"
+        );
+        return D::retry_job(pool, &job.id, Utc::now() + delay).await;
     }
     D::fail_job(pool, &job.id, err).await
 }
