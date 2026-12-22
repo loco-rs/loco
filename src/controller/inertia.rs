@@ -435,10 +435,10 @@ fn omit(props: &mut Map<String, Value>, path: &str) {
     if props.remove(path).is_some() {
         return;
     }
-    if let Some((head, rest)) = path.split_once('.') {
-        if let Some(Value::Object(inner)) = props.get_mut(head) {
-            omit(inner, rest);
-        }
+    if let Some((head, rest)) = path.split_once('.')
+        && let Some(Value::Object(inner)) = props.get_mut(head)
+    {
+        omit(inner, rest);
     }
 }
 
