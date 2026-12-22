@@ -394,6 +394,7 @@ fn method_router(route: &Route) -> MethodRouter<AppContext> {
     for layer in route.layers().iter().rev() {
         method = layer.wrap_method(method);
     }
+    let method = crate::instrumentation::instrument(method);
     let info = matches!(route.endpoint(), Endpoint::Handler(_)).then(|| {
         let info = RouteInfo::new(route.controller(), route.action())
             .with_param(route.param_name())

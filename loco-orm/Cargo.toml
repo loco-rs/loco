@@ -30,6 +30,8 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(trybuild)'] }
 
 [dependencies]
 tracing = { workspace = true }
+# Pins the call-site wrapper without `unsafe`; in the lock through tokio.
+pin-project-lite = "0.2"
 loco-orm-macros = { path = "../loco-orm-macros", version = "0.1.0" }
 loco-orm-sqlite-ffi = { path = "../loco-orm-sqlite-ffi", version = "0.1.0", optional = true }
 sqlx = { version = "0.9.1", default-features = false, features = [

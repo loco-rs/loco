@@ -33,5 +33,6 @@ pub async fn get_app_context() -> AppContext {
         shared_store: std::sync::Arc::new(SharedStore::default()),
         clock,
         routes: crate::controller::RouteTable::default(),
+        errors: crate::error_reporter::ErrorReporter::default(),
     }
 }

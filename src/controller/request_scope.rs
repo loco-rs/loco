@@ -15,7 +15,12 @@ use super::{
     scope,
     scoped_body::{self, BodyScope},
 };
-use crate::{app::AppContext, clock::Clock, config::Errors};
+use crate::{
+    app::AppContext,
+    clock::Clock,
+    config::Errors,
+    instrumentation::{self, Observe},
+};
 
 /// Runs every request `router` serves (so far) inside [`scope_request`]
 /// with `ctx`'s clock, `errors:` config and route table. Nesting is harmless:
@@ -27,6 +32,7 @@ where
     router.layer(from_fn_with_state(
         RequestScope {
             clock: ctx.clock.clone(),
+            observe: Observe::new(&ctx.config, &ctx.environment, ctx.errors.clone()),
             errors: Arc::new(ctx.config.errors.clone()),
             routes: ctx.routes.clone(),
             #[cfg(loco_db)]
@@ -43,6 +49,7 @@ where
 #[derive(Clone)]
 struct RequestScope {
     clock: Clock,
+    observe: Observe,
     errors: Arc<Errors>,
     routes: RouteTable,
     #[cfg(loco_db)]
@@ -63,6 +70,11 @@ struct RequestScope {
 /// [`scoped_body::scope_body`] keeps the clock, route table and database in
 /// scope for it.
 async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Next) -> Response {
+    let observe = scope.observe.clone();
+    instrumentation::observe(observe, req, |req| serve_scoped(scope, req, next)).await
+}
+
+async fn serve_scoped(scope: RequestScope, req: Request, next: Next) -> Response {
     let errors = scope.errors;
     let run = || {
         let routes = scope.routes.clone();

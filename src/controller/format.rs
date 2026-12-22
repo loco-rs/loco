@@ -450,7 +450,9 @@ impl RenderBuilder {
         V: ViewRenderer,
         S: Serialize,
     {
+        let started = std::time::Instant::now();
         let content = v.render(key, data)?;
+        crate::instrumentation::view_rendered(started);
         self.html(&content)
     }
 

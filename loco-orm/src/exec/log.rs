@@ -318,6 +318,13 @@ impl StatementEvent<'_> {
     /// their size, never their bytes. Empty when the statement has no binds.
     #[must_use]
     pub fn loggable_binds(&self) -> String {
+        self.loggable_binds_hiding(|_| false)
+    }
+
+    /// [`loggable_binds`](Self::loggable_binds), also showing `[FILTERED]` for each bind
+    /// `hide` answers `true` for; `None` is a bind whose column the SQL does not say.
+    #[must_use]
+    pub fn loggable_binds_hiding(&self, hide: impl Fn(Option<&str>) -> bool) -> String {
         if self.binds().is_empty() {
             return String::new();
         }
@@ -332,11 +339,13 @@ impl StatementEvent<'_> {
                     .cloned()
                     .flatten()
                     .map_or_else(|| "nil".to_string(), |n| format!("{n:?}"));
-                let shown = match names.get(i).and_then(Option::as_deref) {
-                    Some(column) if !matches!(value, Value::Null) && masks_bind(column) => {
-                        format!("{MASK:?}")
-                    }
-                    _ => show(value, self.dialect()),
+                let column = names.get(i).and_then(Option::as_deref);
+                let shown = if !matches!(value, Value::Null)
+                    && (column.is_some_and(masks_bind) || hide(column))
+                {
+                    format!("{MASK:?}")
+                } else {
+                    show(value, self.dialect())
                 };
                 format!("[{name}, {shown}]")
             })

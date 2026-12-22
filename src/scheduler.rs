@@ -195,14 +195,29 @@ impl Job {
         })
     }
 
-    fn prepare_process(&self, binary_path: &Path) -> io::Result<duct::Expression> {
+    fn prepare_process(
+        &self,
+        binary_path: &Path,
+        environment: &Environment,
+    ) -> io::Result<duct::Expression> {
         if self.shell {
             Ok(shell_process(&self.run))
         } else {
-            Ok(duct::cmd(
+            // `--write`: a configured task is meant to run, in production too;
+            // the audit line names the scheduler unless `LOCO_ACTOR` does.
+            let write = (*environment == Environment::Production).then(|| "--write".to_string());
+            let task = duct::cmd(
                 binary_path,
-                std::iter::once("task".to_string()).chain(self.task_arguments()?),
-            ))
+                write
+                    .into_iter()
+                    .chain(std::iter::once("task".to_string()))
+                    .chain(self.task_arguments()?),
+            );
+            Ok(if std::env::var_os(crate::env_vars::ACTOR).is_none() {
+                task.env(crate::env_vars::ACTOR, "scheduler")
+            } else {
+                task
+            })
         }
     }
 }
@@ -334,7 +349,9 @@ impl Scheduler {
             let job_description =
                 job.prepare_command(&self.binary_path, &self.default_output, &self.environment);
             // Report exit statuses without including task arguments in process errors.
-            let process = job.prepare_process(&self.binary_path)?.unchecked();
+            let process = job
+                .prepare_process(&self.binary_path, &self.environment)?
+                .unchecked();
             // What the logs may say about this job: a shell command as written,
             // but only the binary for a native task, whose arguments may carry
             // secrets.
@@ -700,7 +717,7 @@ jobs:
             };
             let description = job.prepare_command(Path::new("unused"), &output, &Environment::Test);
             let process = job
-                .prepare_process(Path::new("unused"))
+                .prepare_process(Path::new("unused"), &Environment::Test)
                 .unwrap()
                 .unchecked();
             let process = if matches!(output, Output::STDOUT) {

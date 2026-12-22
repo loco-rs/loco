@@ -1,0 +1,209 @@
+//! What one request did, and how it prints.
+
+use std::fmt::Write as _;
+
+use serde::{Deserialize, Serialize};
+
+/// One statement a request sent.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(crate) struct SqlEntry {
+    /// `Post Load`; `SQL` when no model owns the statement.
+    pub name: String,
+    pub sql: String,
+    /// The bound values as Rails prints them, filtered ones masked.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub binds: String,
+    pub ms: f64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cached: bool,
+    /// `src/controllers/posts.rs:31`: where the program asked for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+impl SqlEntry {
+    /// `Post Load (0.4ms) SELECT .. [["id", 1]] ↳ src/..:31`
+    pub(crate) fn line(&self) -> String {
+        let mut line = String::new();
+        if self.cached {
+            line.push_str("CACHE ");
+        }
+        let _ = write!(line, "{} ({:.1}ms) {}", self.name, self.ms, self.sql);
+        if !self.binds.is_empty() {
+            let _ = write!(line, "  {}", self.binds);
+        }
+        if let Some(source) = &self.source {
+            let _ = write!(line, " \u{21b3} {source}");
+        }
+        if let Some(error) = &self.error {
+            let _ = write!(line, " failed: {error}");
+        }
+        line
+    }
+}
+
+/// Everything one request did: the object `format: json` writes on one line
+/// and the block `format: rails` prints.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(crate) struct RequestRecord {
+    pub timestamp: String,
+    pub level: String,
+    pub event: String,
+    pub method: String,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_ip: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controller: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    /// `HTML`, `JSON` or `*/*`.
+    pub format: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub params: Option<serde_json::Value>,
+    pub status: u16,
+    pub duration_ms: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub views_ms: Option<f64>,
+    pub db_ms: f64,
+    pub queries: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sql: Vec<SqlEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jobs: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mails: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// Where the error was raised.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_source: Option<String>,
+}
+
+impl RequestRecord {
+    /// The Rails-style block.
+    pub(crate) fn block(&self) -> String {
+        let mut out = format!("Started {} {}", self.method, self.path);
+        if let Some(ip) = &self.remote_ip {
+            let _ = write!(out, " for {ip}");
+        }
+        if let Some(id) = &self.request_id {
+            let _ = write!(out, " [req {id}]");
+        }
+        out.push('\n');
+        let processing = self.controller.as_ref().zip(self.action.as_ref());
+        if processing.is_some() || self.params.is_some() {
+            out.push_str("  Processing");
+            if let Some((controller, action)) = processing {
+                let _ = write!(out, " by {controller}#{action}");
+            }
+            let _ = write!(out, " as {}", self.format);
+            if let Some(params) = &self.params {
+                let _ = write!(out, " params={params}");
+            }
+            out.push('\n');
+        }
+        for entry in &self.sql {
+            let _ = writeln!(out, "  {}", entry.line());
+        }
+        let shown = u32::try_from(self.sql.len()).unwrap_or(u32::MAX);
+        if self.queries > shown {
+            let _ = writeln!(out, "  .. {} more statements", self.queries - shown);
+        }
+        for job in &self.jobs {
+            let _ = writeln!(out, "  Enqueued {job}");
+        }
+        for mail in &self.mails {
+            let _ = writeln!(out, "  {mail}");
+        }
+        if let Some(error) = &self.error {
+            let _ = write!(out, "  Error: {error}");
+            if let Some(source) = &self.error_source {
+                let _ = write!(out, " \u{21b3} {source}");
+            }
+            out.push('\n');
+        }
+        let reason = axum::http::StatusCode::from_u16(self.status)
+            .ok()
+            .and_then(|s| s.canonical_reason())
+            .unwrap_or("");
+        let _ = write!(
+            out,
+            "Completed {} {reason} in {:.0}ms (",
+            self.status, self.duration_ms
+        );
+        if let Some(views) = self.views_ms {
+            let _ = write!(out, "Views: {views:.1}ms | ");
+        }
+        let _ = write!(
+            out,
+            "DB: {:.1}ms, {} {}",
+            self.db_ms,
+            self.queries,
+            if self.queries == 1 {
+                "query"
+            } else {
+                "queries"
+            }
+        );
+        if !self.jobs.is_empty() {
+            let _ = write!(out, " | Jobs: {}", self.jobs.len());
+        }
+        out.push(')');
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prints_a_rails_block() {
+        let record = RequestRecord {
+            method: "PATCH".into(),
+            path: "/api/posts/7".into(),
+            remote_ip: Some("10.0.0.4".into()),
+            request_id: Some("4f1c".into()),
+            controller: Some("api/posts".into()),
+            action: Some("update".into()),
+            format: "JSON".into(),
+            params: Some(serde_json::json!({"body": "[FILTERED]"})),
+            status: 200,
+            duration_ms: 6.2,
+            views_ms: Some(0.2),
+            db_ms: 1.3,
+            queries: 2,
+            sql: vec![
+                SqlEntry {
+                    name: "Post Load".into(),
+                    sql: "SELECT ..".into(),
+                    ms: 0.4,
+                    source: Some("src/controllers/api/posts.rs:31".into()),
+                    ..SqlEntry::default()
+                },
+                SqlEntry {
+                    name: "Post Update".into(),
+                    sql: "UPDATE ..".into(),
+                    ms: 0.9,
+                    ..SqlEntry::default()
+                },
+            ],
+            jobs: vec!["NotifyCommentersJob (post 7)".into()],
+            ..RequestRecord::default()
+        };
+        assert_eq!(
+            record.block(),
+            "Started PATCH /api/posts/7 for 10.0.0.4 [req 4f1c]\n  \
+             Processing by api/posts#update as JSON params={\"body\":\"[FILTERED]\"}\n  \
+             Post Load (0.4ms) SELECT .. \u{21b3} src/controllers/api/posts.rs:31\n  \
+             Post Update (0.9ms) UPDATE ..\n  \
+             Enqueued NotifyCommentersJob (post 7)\n\
+             Completed 200 OK in 6ms (Views: 0.2ms | DB: 1.3ms, 2 queries | Jobs: 1)"
+        );
+    }
+}

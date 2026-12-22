@@ -19,10 +19,14 @@ use {crate::boot::run_db, crate::db};
 #[cfg(debug_assertions)]
 mod app_update;
 mod credentials;
+mod logs;
 pub mod output;
 pub mod schema;
 mod skills;
 mod tree;
+mod write_gate;
+
+pub use write_gate::{require_write, Audit};
 
 #[cfg(all(feature = "console", loco_db))]
 pub use crate::console::run_script;
@@ -76,10 +80,23 @@ struct Cli {
     /// Specify the environment
     #[arg(short, long, global = true, help = &format!("Specify the environment [default: {}]", DEFAULT_ENVIRONMENT))]
     environment: Option<String>,
+
+    /// Allow a command that writes to run in production.
+    #[arg(long, global = true)]
+    write: bool,
 }
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Show the development log
+    Logs {
+        /// Only entries from the last 90s, 5m, 2h or 1d
+        #[arg(long, value_parser = logs::parse_since)]
+        since: Option<chrono::Duration>,
+        /// Only entries at least this severe
+        #[arg(long, value_enum)]
+        level: Option<logs::Level>,
+    },
     /// Start an app
     #[command(group(ArgGroup::new("start_mode").args(&["worker", "server_and_worker", "all"])))]
     #[clap(alias("s"))]
@@ -783,6 +800,104 @@ impl From<DbCommands> for RunDbCommand {
     }
 }
 
+impl Commands {
+    /// The name of the command when it writes to the app's data.
+    fn write_name(&self) -> Option<String> {
+        let name = match self {
+            Self::Task {
+                name: Some(name), ..
+            } => return Some(format!("task {name}")),
+            // Read-only unless `--write` is given.
+            #[cfg(all(feature = "console", loco_db))]
+            Self::Console { write: true, .. } => "console",
+            #[cfg(all(feature = "console", loco_db))]
+            Self::Eval { write: true, .. } => "eval",
+            // Runs any code against the app.
+            #[cfg(all(feature = "console", loco_db))]
+            Self::Runner { .. } => "runner",
+            #[cfg(loco_db)]
+            Self::Db { command, .. } => match command {
+                DbCommands::Create => "db create",
+                DbCommands::Prepare => "db prepare",
+                DbCommands::Drop => "db drop",
+                DbCommands::Migrate => "db migrate",
+                DbCommands::Rollback { .. } => "db rollback",
+                DbCommands::Redo { .. } => "db redo",
+                DbCommands::Reset => "db reset",
+                DbCommands::Truncate => "db truncate",
+                // `--dump` writes files, not the database.
+                DbCommands::Seed { dump: false, .. } => "db seed",
+                DbCommands::Schema {
+                    command: Some(SchemaCommands::Load),
+                } => "db schema load",
+                DbCommands::Fixtures { .. } => "db fixtures load",
+                // A schema dump writes a file too.
+                DbCommands::Seed { .. } | DbCommands::Status | DbCommands::Schema { .. } => {
+                    return None
+                }
+            },
+            Self::Jobs { command } => match command {
+                JobsCommands::Cancel { .. } => "jobs cancel",
+                JobsCommands::Tidy {} => "jobs tidy",
+                JobsCommands::Purge { .. } => "jobs purge",
+                JobsCommands::Import { .. } => "jobs import",
+                JobsCommands::Retry { .. } => "jobs retry",
+                JobsCommands::Requeue { .. } => "jobs requeue",
+                JobsCommands::Dump { .. }
+                | JobsCommands::List { .. }
+                | JobsCommands::Show { .. } => return None,
+            },
+            _ => return None,
+        };
+        Some(name.to_string())
+    }
+}
+
+/// Stop a production write that lacks `--write`, before anything connects.
+fn gate(cli: &mut Cli, environment: &Environment) -> Result<Option<Audit>, CliError> {
+    let mut write = cli.write;
+    // A task's or a script's arguments are passed through, so `--write` after
+    // its name arrives among them.
+    if *environment == Environment::Production {
+        let passed = match &mut cli.command {
+            Commands::Task { params, .. } => Some(params),
+            #[cfg(all(feature = "console", loco_db))]
+            Commands::Runner { args, .. } => Some(args),
+            _ => None,
+        };
+        if let Some(passed) = passed {
+            let count = passed.len();
+            passed.retain(|param| param != "--write");
+            write |= passed.len() != count;
+        }
+    }
+    // `console` and `eval` declare a `--write` of their own.
+    #[cfg(all(feature = "console", loco_db))]
+    if matches!(
+        cli.command,
+        Commands::Console { write: true, .. } | Commands::Eval { write: true, .. }
+    ) {
+        write = true;
+    }
+    match cli.command.write_name() {
+        Some(name) => require_write(&name, write, environment),
+        None => Ok(None),
+    }
+}
+
+/// `cargo loco logs`, which reads a file and needs no app.
+fn show_logs(command: &Commands, environment: &Environment, output: &output::OutputArgs) {
+    if let Commands::Logs { since, level } = command {
+        let code = logs::run(
+            &logger::dev_log_path(environment),
+            *since,
+            *level,
+            output.format(),
+        );
+        exit(i32::from(code.code()));
+    }
+}
+
 #[derive(clap::ValueEnum, Clone)]
 pub enum DeploymentKind {
     Docker,
@@ -1151,8 +1266,12 @@ fn help_reply<H: Hooks>(path: &[String]) -> Result<Reply, CliError> {
 }
 
 #[cfg(loco_db)]
-async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
-    let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
+async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
+    let environment: Environment = cli
+        .environment
+        .clone()
+        .unwrap_or_else(resolve_from_env)
+        .into();
     // `doctor --production` used to be a filter over which checks ran, while the
     // config it checked stayed whatever the ambient environment resolved to —
     // `development` unless LOCO_ENV said otherwise. On a server that had not set
@@ -1172,11 +1291,14 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
         _ => environment,
     };
 
+    show_logs(&cli.command, &environment, &cli.output);
+
     if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
         return Ok(reply);
     }
 
     let config = H::load_config(&environment).await?;
+    let audit = gate(&mut cli, &environment)?;
 
     // `db create` runs before the context exists: the context connects to the database,
     // which is the thing being created (PostgreSQL: the database is missing, so the
@@ -1187,6 +1309,7 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
     } = &cli.command
     {
         logger::init::<H>(&config.logger)?;
+        audit.iter().for_each(Audit::record);
         db::create(&config.database.uri).await?;
         return Ok(Reply {
             json: serde_json::json!({ "created": true }),
@@ -1198,6 +1321,7 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
         match command {
             DbCommands::Drop => {
                 logger::init::<H>(&config.logger)?;
+                audit.iter().for_each(Audit::record);
                 let dropped = db::drop(&config.database.uri, &environment).await?;
                 return Ok(Reply {
                     json: serde_json::json!({ "dropped": true }),
@@ -1216,6 +1340,7 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
     // `runner` compiles a program that boots the app itself.
     #[cfg(feature = "console")]
     if let Commands::Runner { source, args } = &cli.command {
+        audit.iter().for_each(Audit::record);
         exit(crate::console::runner::<H>(&environment, source, args)?);
     }
 
@@ -1241,9 +1366,10 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
 
     #[cfg(feature = "console")]
     let format = cli.output.format();
-    // `--json` prints one object on stdout and nothing else.
-    let quiet = cli.output.json || prints_only_its_result(&cli.command);
-    if !quiet && !H::init_logger(&app_context)? {
+    // Under `--json` the app's own logger is skipped, and ours writes its
+    // console lines to stderr: stdout holds the one object.
+    let quiet = prints_only_its_result(&cli.command);
+    if !quiet && (cli.output.json || !H::init_logger(&app_context)?) {
         match &cli.command {
             #[cfg(feature = "console")]
             Commands::Console { .. } => logger::init_for_console::<H>(&app_context.config.logger)?,
@@ -1251,9 +1377,13 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
             Commands::Db { verbose, .. } => {
                 logger::init_for_db_command::<H>(&app_context.config.logger, *verbose)?;
             }
-            _ => logger::init::<H>(&app_context.config.logger)?,
+            command => logger::init_for_command::<H>(
+                &app_context,
+                matches!(command, Commands::Start { .. }),
+            )?,
         }
     }
+    audit.iter().for_each(Audit::record);
 
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();
@@ -1465,7 +1595,7 @@ async fn dispatch_common<H: Hooks>(
         // delegating here. Map them to an explicit error instead of a
         // wildcard arm so the match stays exhaustive against future
         // `Commands` variants.
-        Commands::Start { .. } => {
+        Commands::Logs { .. } | Commands::Start { .. } => {
             return Err(Error::string(
                 "internal error: `Start` command must be handled by the caller, not \
                  `dispatch_common`",
@@ -1566,21 +1696,30 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
 }
 
 #[cfg(not(loco_db))]
-async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
-    let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
+async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
+    let environment: Environment = cli
+        .environment
+        .clone()
+        .unwrap_or_else(resolve_from_env)
+        .into();
+
+    show_logs(&cli.command, &environment, &cli.output);
 
     if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
         return Ok(reply);
     }
 
     let config = H::load_config(&environment).await?;
+    let audit = gate(&mut cli, &environment)?;
     let app_context = create_context::<H>(&environment, config).await?;
 
-    // `--json` prints one object on stdout and nothing else.
-    let quiet = cli.output.json || prints_only_its_result(&cli.command);
-    if !quiet && !H::init_logger(&app_context)? {
-        logger::init::<H>(&app_context.config.logger)?;
+    // Under `--json` the app's own logger is skipped, and ours writes its
+    // console lines to stderr: stdout holds the one object.
+    let quiet = prints_only_its_result(&cli.command);
+    if !quiet && (cli.output.json || !H::init_logger(&app_context)?) {
+        logger::init_for_command::<H>(&app_context, matches!(cli.command, Commands::Start { .. }))?;
     }
+    audit.iter().for_each(Audit::record);
 
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();
@@ -1999,6 +2138,34 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[cfg(all(feature = "console", loco_db))]
+    #[rstest]
+    #[case::eval(&["loco", "eval", "1"], false)]
+    #[case::eval_write(&["loco", "eval", "1", "--write"], true)]
+    #[case::console(&["loco", "console"], false)]
+    #[case::console_write(&["loco", "console", "--write"], true)]
+    #[case::runner(&["loco", "runner", "script.rs"], true)]
+    fn console_writes_need_the_flag(#[case] args: &[&str], #[case] writes: bool) {
+        let cli = Cli::try_parse_from(args).expect("parses");
+        assert_eq!(cli.command.write_name().is_some(), writes);
+    }
+
+    #[cfg(loco_db)]
+    #[rstest]
+    #[case::create("create", true)]
+    #[case::prepare("prepare", true)]
+    #[case::drop("drop", true)]
+    #[case::rollback("rollback", true)]
+    #[case::schema_load("schema load", true)]
+    #[case::fixtures("fixtures load", true)]
+    #[case::schema_dump("schema dump", false)]
+    #[case::status("status", false)]
+    fn database_writes_need_the_flag(#[case] command: &str, #[case] writes: bool) {
+        let args = ["loco", "db"].into_iter().chain(command.split(' '));
+        let cli = Cli::try_parse_from(args).expect("parses");
+        assert_eq!(cli.command.write_name().is_some(), writes);
     }
 
     #[cfg(loco_db)]

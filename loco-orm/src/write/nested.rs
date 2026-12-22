@@ -1213,6 +1213,7 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     /// The first row matching `condition`, else the row `new` creates with the nested entries;
     /// `true` when created (Rails `create_with(..).find_or_create_by!(..)`). The nested entries
     /// are written only for a created row.
+    #[track_caller]
     pub fn find_or_create_by<N, C, I>(
         self,
         condition: C,
@@ -1229,11 +1230,22 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
         N: super::PartialRow<M>,
     {
         let scoped = self.filter(condition);
+        let at = std::panic::Location::caller();
         crate::exec::Run::__new(async move {
-            if let Some(found) = scoped.query.clone().first().await? {
-                return Ok((found, false));
+            if crate::exec::__listening() {
+                Box::pin(crate::exec::__source(at, async move {
+                    if let Some(found) = scoped.query.clone().first().await? {
+                        return Ok((found, false));
+                    }
+                    scoped.create(new).await.map(|made| (made, true))
+                }))
+                .await
+            } else {
+                if let Some(found) = scoped.query.clone().first().await? {
+                    return Ok((found, false));
+                }
+                scoped.create(new).await.map(|made| (made, true))
             }
-            scoped.create(new).await.map(|made| (made, true))
         })
     }
 }

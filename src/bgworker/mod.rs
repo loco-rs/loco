@@ -23,10 +23,13 @@ pub(crate) mod sql;
 #[cfg(feature = "sqlite")]
 pub mod sqlt;
 
+use tracing::Instrument as _;
+
 #[cfg(feature = "postgres")]
 use crate::config::PostgresQueueConfig;
 #[cfg(feature = "sqlite")]
 use crate::config::SqliteQueueConfig;
+use crate::instrumentation;
 use crate::{
     app::AppContext,
     config::{self, Config, QueueConfig, RedisQueueConfig, WorkerMode},
@@ -243,12 +246,13 @@ where
     W: BackgroundWorker<Args> + 'static,
 {
     let worker = Arc::new(worker);
-    Box::new(move |_job_id: JobId, job_data: JobData| {
+    let name = job_name::<W>();
+    Box::new(move |job_id: JobId, job_data: JobData| {
         let w = worker.clone();
         let scope = scope.clone();
         Box::pin(async move {
             let args = serde_json::from_value::<Args>(job_data)?;
-            run_guarded(&scope, || w.perform(args)).await
+            run_guarded(&scope, || performing(name, &job_id, w.perform(args))).await
         })
             as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
     })
@@ -259,11 +263,18 @@ where
 /// runs `perform` with `ctx`.
 pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -> JobHandler {
     let ctx = Arc::new(ctx);
-    Box::new(move |_job_id: JobId, job_data: JobData| {
+    Box::new(move |job_id: JobId, job_data: JobData| {
         let ctx = ctx.clone();
         let scope = scope.clone();
         Box::pin(async move {
-            run_guarded(&scope, || crate::jobs::run_queued::<J>(&ctx, job_data)).await
+            run_guarded(&scope, || {
+                performing(
+                    J::job_name(),
+                    &job_id,
+                    crate::jobs::run_queued::<J>(&ctx, job_data),
+                )
+            })
+            .await
         })
             as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
     })
@@ -299,6 +310,31 @@ where
             })
         }
     }
+}
+
+/// The worker's type name, without its module.
+fn job_name<W: ?Sized>() -> &'static str {
+    let name = std::any::type_name::<W>();
+    name.rsplit("::").next().unwrap_or(name)
+}
+
+/// Run a job inside its `perform.job` span, with its statements tagged.
+pub(crate) async fn performing<F: std::future::Future>(
+    name: &'static str,
+    id: &str,
+    job: F,
+) -> F::Output {
+    let span = tracing::info_span!(
+        target: "loco_rs::span",
+        "perform.job",
+        job = name,
+        job.id = id,
+        otel.kind = "consumer"
+    );
+    #[cfg(loco_db)]
+    let job =
+        crate::instrumentation::sql::tagged(crate::instrumentation::sql::Tagged::Job(name), job);
+    job.instrument(span).await
 }
 
 /// What a queued job runs inside of: the app's clock as the one
@@ -1317,21 +1353,24 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
         if !matches!(ctx.config.workers.mode, WorkerMode::BackgroundQueue) {
             return Self::perform_later(ctx, args).await;
         }
+        let described = instrumentation::describe_job(&Self::class_name(), &args);
         let Some(p) = &ctx.queue_provider else {
             return Err(Error::QueueProviderMissing);
         };
         let tags = Self::tags();
         let tags_option = if tags.is_empty() { None } else { Some(tags) };
-        Ok(p.enqueue_unique(
-            Self::class_name(),
-            Self::queue(),
-            args,
-            tags_option,
-            None,
-            key,
-        )
-        .await?
-        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
+        let id = p
+            .enqueue_unique(
+                Self::class_name(),
+                Self::queue(),
+                args,
+                tags_option,
+                None,
+                key,
+            )
+            .await?;
+        instrumentation::job_enqueued(described);
+        Ok(id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
     }
 
     /// Enqueue the job to run after `delay` and return its ID.
@@ -1378,6 +1417,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
     where
         Self: Sized,
     {
+        let described = instrumentation::describe_job(&Self::class_name(), &args);
         let job_id = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 let Some(p) = &ctx.queue_provider else {
@@ -1402,7 +1442,9 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     %run_at,
                     "delay_ignored: running delayed job immediately in foreground mode"
                 );
-                let run = || async move { Self::build(ctx).perform(args).await };
+                let run = || async move {
+                    performing(job_name::<Self>(), "inline", Self::build(ctx).perform(args)).await
+                };
                 ctx.db_scope_if_unscoped(run).await?;
                 uuid::Uuid::new_v4().to_string()
             }
@@ -1412,7 +1454,10 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     if let Ok(wait) = (run_at - Utc::now()).to_std() {
                         tokio::time::sleep(wait).await;
                     }
-                    let run = || async { Self::build(&dx).perform(args).await };
+                    let run = || async {
+                        performing(job_name::<Self>(), "async", Self::build(&dx).perform(args))
+                            .await
+                    };
                     if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
@@ -1420,6 +1465,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 uuid::Uuid::new_v4().to_string()
             }
         };
+        instrumentation::job_enqueued(described);
         Ok(job_id)
     }
 
@@ -1445,6 +1491,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
     where
         Self: Sized,
     {
+        let described = instrumentation::describe_job(&Self::class_name(), &args);
         let job_id = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 if let Some(p) = &ctx.queue_provider {
@@ -1464,14 +1511,19 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 }
             }
             WorkerMode::ForegroundBlocking => {
-                let run = || async move { Self::build(ctx).perform(args).await };
+                let run = || async move {
+                    performing(job_name::<Self>(), "inline", Self::build(ctx).perform(args)).await
+                };
                 ctx.db_scope_if_unscoped(run).await?;
                 uuid::Uuid::new_v4().to_string()
             }
             WorkerMode::BackgroundAsync => {
                 let dx = ctx.clone();
                 tokio::spawn(async move {
-                    let run = || async { Self::build(&dx).perform(args).await };
+                    let run = || async {
+                        performing(job_name::<Self>(), "async", Self::build(&dx).perform(args))
+                            .await
+                    };
                     if let Err(err) = dx.db_scope(run).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
@@ -1479,6 +1531,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 uuid::Uuid::new_v4().to_string()
             }
         };
+        instrumentation::job_enqueued(described);
         Ok(job_id)
     }
 
@@ -1531,6 +1584,10 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
         if jobs.is_empty() {
             return Ok(Vec::new());
         }
+        let described: Vec<_> = jobs
+            .iter()
+            .map(|(args, _)| instrumentation::describe_job(&Self::class_name(), args))
+            .collect();
         let job_ids = match &ctx.config.workers.mode {
             WorkerMode::BackgroundQueue => {
                 if let Some(p) = &ctx.queue_provider {
@@ -1547,7 +1604,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                 let run = || async {
                     let mut ids = Vec::with_capacity(jobs.len());
                     for (args, _priority) in jobs {
-                        worker.perform(args).await?;
+                        performing(job_name::<Self>(), "inline", worker.perform(args)).await?;
                         ids.push(uuid::Uuid::new_v4().to_string());
                     }
                     Ok::<_, Error>(ids)
@@ -1561,7 +1618,14 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     .map(|(args, _priority)| {
                         let dx = ctx.clone();
                         tokio::spawn(async move {
-                            let run = || async { Self::build(&dx).perform(args).await };
+                            let run = || async {
+                                performing(
+                                    job_name::<Self>(),
+                                    "async",
+                                    Self::build(&dx).perform(args),
+                                )
+                                .await
+                            };
                             if let Err(err) = dx.db_scope(run).await {
                                 tracing::error!(
                                     err = err.to_string(),
@@ -1574,6 +1638,9 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     .collect()
             }
         };
+        described
+            .into_iter()
+            .for_each(instrumentation::job_enqueued);
         Ok(job_ids)
     }
 

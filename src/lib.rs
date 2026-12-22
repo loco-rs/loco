@@ -55,8 +55,10 @@ pub mod credentials;
 pub mod describe;
 mod env_vars;
 pub mod environment;
+pub mod error_reporter;
 pub mod errors;
 pub mod hash;
+mod instrumentation;
 pub mod jobs;
 pub mod logger;
 #[cfg(feature = "mailer")]

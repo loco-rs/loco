@@ -64,6 +64,7 @@ pub const SPECS: &[Spec] = &[
     streaming("start"),
     streaming("watch"),
     streaming("scheduler"),
+    spec("logs", &[("logs", "array")]),
     mutating("db create", &[("created", "boolean")]),
     spec("db status", OUTPUT),
     mutating("db *", OUTPUT),

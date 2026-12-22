@@ -1,0 +1,588 @@
+//! What the app is doing, in one Rails-style block per request.
+//!
+//! Each request gets one [`State`], held in a task-local while it runs. The
+//! route it matched, its parameters, the SQL it sent, the jobs it enqueued and
+//! the error it answered with are collected into it, and one event on the
+//! [`REQUEST_TARGET`] target is written when it completes. `logger.format`
+//! decides how that event prints (see [`crate::logger`]).
+//!
+//! The work shows as tracing spans an exporter can read:
+//! `process_action.controller`, `sql.orm`, `perform.job` and `deliver.mailer`.
+
+mod debug_page;
+mod filter;
+pub(crate) mod format;
+mod record;
+#[cfg(loco_db)]
+pub(crate) mod sql;
+#[cfg(all(test, feature = "testing", loco_db))]
+mod tests;
+
+use std::{
+    future::Future,
+    panic::Location,
+    sync::{atomic::Ordering, Arc, Mutex, Once},
+    time::Instant,
+};
+
+use axum::{
+    body::{Body, HttpBody as _},
+    extract::{RawPathParams, Request},
+    http::{header, HeaderMap, Method},
+    middleware::Next,
+    response::{IntoResponse, Response},
+    routing::MethodRouter,
+    RequestExt as _,
+};
+use serde::Serialize;
+use serde_json::{Map, Value};
+use tracing::Instrument as _;
+
+pub(crate) use record::RequestRecord;
+#[cfg(loco_db)]
+pub(crate) use record::SqlEntry;
+
+use crate::{
+    config::Config,
+    controller::{
+        middleware::{format::RespondTo, remote_ip::RemoteIP, request_id::LocoRequestId},
+        RouteInfo,
+    },
+    environment::Environment,
+    error_reporter::ErrorReporter,
+    logger::Format,
+};
+
+/// The tracing target of the one event each request writes.
+pub(crate) const REQUEST_TARGET: &str = "loco_rs::request";
+
+/// The statements kept in one request's record; more are only counted.
+#[cfg(loco_db)]
+const MAX_SQL: usize = 200;
+/// The largest request body read to log its parameters.
+const MAX_PARAMS_BODY: u64 = 64 * 1024;
+
+/// One request (or nothing, outside a request).
+struct State {
+    /// Whether SQL, jobs and parameters are recorded, or only the error.
+    collect: bool,
+    record: Mutex<RequestRecord>,
+    /// The app already called `errors.report` while handling the request.
+    reported: std::sync::atomic::AtomicBool,
+}
+
+impl State {
+    fn record(&self) -> std::sync::MutexGuard<'_, RequestRecord> {
+        self.record
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+tokio::task_local! {
+    static CURRENT: Arc<State>;
+}
+
+/// Run `f` on the current request's record, if this is a request that is being
+/// recorded.
+fn collecting<R>(f: impl FnOnce(&mut RequestRecord) -> R) -> Option<R> {
+    CURRENT
+        .try_with(|state| state.collect.then(|| f(&mut state.record())))
+        .ok()
+        .flatten()
+}
+
+/// Whether statements, jobs and mail are being recorded for a request.
+pub(crate) fn is_collecting() -> bool {
+    CURRENT.try_with(|state| state.collect).unwrap_or(false)
+}
+
+/// Whether `config` asks for the request log: `format: rails` or `json`, or
+/// development (whose log file and error page read it).
+pub(crate) fn wants_request_log(config: &Config, environment: &Environment) -> bool {
+    let structured = |format: &Format| matches!(format, Format::Rails | Format::Json);
+    *environment == Environment::Development
+        || (config.logger.enable && structured(&config.logger.format))
+        || config
+            .logger
+            .file_appender
+            .as_ref()
+            .is_some_and(|file| file.enable && structured(&file.format))
+}
+
+#[cfg(loco_db)]
+fn add_sql(entry: SqlEntry) {
+    collecting(|record| {
+        record.queries += 1;
+        record.db_ms += entry.ms;
+        if record.sql.len() < MAX_SQL {
+            record.sql.push(entry);
+        }
+    });
+}
+
+/// The line a job is logged as when queued, `NotifyJob (post 7)`: built only
+/// while a request is being recorded.
+pub(crate) fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Option<String> {
+    if !is_collecting() {
+        return None;
+    }
+    let type_name = std::any::type_name::<A>();
+    let subject = type_name
+        .rsplit("::")
+        .next()
+        .unwrap_or(type_name)
+        .to_ascii_lowercase();
+    // A plain JSON value has no name worth printing.
+    let subject = if subject == "value" {
+        String::new()
+    } else {
+        format!("{subject} ")
+    };
+    // Only an id is shown: any other argument may hold what the log must not
+    // (a mail job's argument is the whole message).
+    Some(match serde_json::to_value(args).ok()? {
+        Value::Number(id) => format!("{name} ({id})"),
+        // A record, queued as `gid://<app>/<Model>/<key>`.
+        Value::Object(fields) if fields.contains_key("_aj_globalid") => {
+            let mut parts = fields["_aj_globalid"]
+                .as_str()
+                .unwrap_or_default()
+                .rsplit('/');
+            match (parts.next(), parts.next()) {
+                (Some(key), Some(model)) => {
+                    format!("{name} ({} {key})", model.to_ascii_lowercase())
+                }
+                _ => name.to_string(),
+            }
+        }
+        Value::Object(fields) => match fields.get("id") {
+            Some(Value::Number(id)) => format!("{name} ({subject}{id})"),
+            Some(Value::String(id)) => format!("{name} ({subject}{id})"),
+            _ => name.to_string(),
+        },
+        _ => name.to_string(),
+    })
+}
+
+/// A job was queued (or run in place) by the current request.
+pub(crate) fn job_enqueued(description: Option<String>) {
+    if let Some(description) = description {
+        collecting(|record| record.jobs.push(description));
+    }
+}
+
+/// The current request delivered mail.
+#[cfg(feature = "mailer")]
+pub(crate) fn mail_delivered(subject: &str, started: Instant) {
+    collecting(|record| {
+        record.mails.push(format!(
+            "Delivered mail: {subject} ({:.1}ms)",
+            millis(started)
+        ));
+    });
+}
+
+/// Count `started.elapsed()` as time spent rendering views.
+pub(crate) fn view_rendered(started: Instant) {
+    collecting(|record| *record.views_ms.get_or_insert(0.0) += millis(started));
+}
+
+/// Remember where the error being raised comes from.
+pub(crate) fn error_raised(at: &'static Location<'static>) {
+    // An absolute path is a dependency or the standard library (`map_err(Into::into)`
+    // reports a line of `core`), not the app.
+    if std::path::Path::new(at.file()).is_absolute() {
+        return;
+    }
+    let _ = CURRENT.try_with(|state| {
+        state.record().error_source = Some(format!("{}:{}", at.file(), at.line()));
+    });
+}
+
+/// Remember the error the request answers with.
+pub(crate) fn error_answered(message: &str) {
+    let _ = CURRENT.try_with(|state| {
+        let mut record = state.record();
+        // `catch_panic` answers a panic with a bare internal server error.
+        if !record
+            .error
+            .as_deref()
+            .is_some_and(|e| e.starts_with("panic: "))
+        {
+            record.error = Some(message.to_string());
+        }
+    });
+}
+
+/// An error report's context with filtered names masked.
+pub(crate) fn filtered_context(context: Map<String, Value>) -> Map<String, Value> {
+    match filter::filtered(Value::Object(context)) {
+        Value::Object(context) => context,
+        _ => Map::new(),
+    }
+}
+
+/// The app reported an error while handling the current request.
+pub(crate) fn mark_reported() {
+    let _ = CURRENT.try_with(|state| state.reported.store(true, Ordering::Relaxed));
+}
+
+/// The request's id, route and path, for an error report made while it runs.
+pub(crate) fn request_context() -> Option<Map<String, Value>> {
+    CURRENT
+        .try_with(|state| {
+            let record = state.record();
+            let mut context = Map::new();
+            let mut set = |name: &str, value: Option<&String>| {
+                if let Some(value) = value {
+                    context.insert(name.to_string(), Value::String(value.clone()));
+                }
+            };
+            set("request_id", record.request_id.as_ref());
+            set("controller", record.controller.as_ref());
+            set("action", record.action.as_ref());
+            set("method", Some(&record.method));
+            set("path", Some(&record.path));
+            context
+        })
+        .ok()
+}
+
+fn millis(started: Instant) -> f64 {
+    started.elapsed().as_secs_f64() * 1000.0
+}
+
+/// What the outermost layer needs to observe requests.
+#[derive(Clone)]
+pub(crate) struct Observe {
+    pub(crate) collect: bool,
+    pub(crate) debug_page: bool,
+    pub(crate) reporter: ErrorReporter,
+}
+
+impl Observe {
+    pub(crate) fn new(config: &Config, environment: &Environment, reporter: ErrorReporter) -> Self {
+        let debug_page =
+            *environment == Environment::Development && config.errors.debug_page.unwrap_or(true);
+        if debug_page {
+            record_panic_locations();
+        }
+        Self {
+            collect: wants_request_log(config, environment),
+            debug_page,
+            reporter,
+        }
+    }
+}
+
+/// In development, a panic in a handler leaves its location for the error
+/// page. Chains to the hook already installed.
+fn record_panic_locations() {
+    static HOOK: Once = Once::new();
+    HOOK.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if let Some(at) = info.location() {
+                let source = format!("{}:{}", at.file(), at.line());
+                let message = info
+                    .payload()
+                    .downcast_ref::<&str>()
+                    .map(|s| (*s).to_string())
+                    .or_else(|| info.payload().downcast_ref::<String>().cloned());
+                let _ = CURRENT.try_with(|state| {
+                    // The hook may run while the record is locked.
+                    if let Ok(mut record) = state.record.try_lock() {
+                        record.error_source = Some(source);
+                        record.error = Some(format!(
+                            "panic: {}",
+                            message.unwrap_or_else(|| "unknown".to_string())
+                        ));
+                    }
+                });
+            }
+            previous(info);
+        }));
+    });
+}
+
+/// Writes the request's event once, also when the request future is dropped
+/// (the client went away).
+struct Finish {
+    state: Arc<State>,
+    started: Instant,
+    done: bool,
+}
+
+impl Finish {
+    fn finish(&mut self, status: u16, request_id: Option<String>) -> Option<RequestRecord> {
+        self.done = true;
+        let enabled = self.state.collect
+            && tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR);
+        let mut record = self.state.record().clone();
+        record.status = status;
+        record.duration_ms = millis(self.started);
+        if record.request_id.is_none() {
+            record.request_id = request_id;
+        }
+        record.timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
+        record.event = "request".to_string();
+        record.level = if status >= 500 { "ERROR" } else { "INFO" }.to_string();
+        if enabled {
+            emit(status, &record);
+        }
+        Some(record)
+    }
+}
+
+impl Drop for Finish {
+    fn drop(&mut self) {
+        if !self.done {
+            // nginx's "client closed request"
+            self.finish(499, None);
+        }
+    }
+}
+
+fn emit(status: u16, record: &RequestRecord) {
+    let Ok(json) = serde_json::to_string(record) else {
+        return;
+    };
+    if status >= 500 {
+        tracing::error!(target: "loco_rs::request", record = json.as_str());
+    } else {
+        tracing::info!(target: "loco_rs::request", record = json.as_str());
+    }
+}
+
+/// Run one request with its [`State`], then write its event, report a server
+/// error and, in development, answer it with the debug page.
+pub(crate) async fn observe<F>(
+    observe: Observe,
+    req: Request,
+    serve: impl FnOnce(Request) -> F,
+) -> Response
+where
+    F: Future<Output = Response>,
+{
+    // `scope_requests` is applied again after `after_routes`: the outer
+    // application already observes this request.
+    if CURRENT.try_with(|_| ()).is_ok() {
+        return serve(req).await;
+    }
+    let collect = observe.collect
+        && (observe.debug_page
+            || tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR));
+    let wants_json = observe.debug_page && debug_page::wants_json(&req);
+    let record = RequestRecord {
+        method: req.method().to_string(),
+        path: masked_uri(&req),
+        format: request_format(&req).to_string(),
+        remote_ip: req
+            .extensions()
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|info| info.0.ip().to_string()),
+        ..RequestRecord::default()
+    };
+    let state = Arc::new(State {
+        collect,
+        record: Mutex::new(record),
+        reported: std::sync::atomic::AtomicBool::new(false),
+    });
+    let mut finish = Finish {
+        state: state.clone(),
+        started: Instant::now(),
+        done: false,
+    };
+    let response = CURRENT.scope(state.clone(), serve(req)).await;
+    let status = response.status();
+    let request_id = response
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let record = finish.finish(status.as_u16(), request_id);
+    let Some(record) = record else {
+        return response;
+    };
+    if status.is_server_error() {
+        if let Some(error) = &record.error
+            && !state.reported.load(Ordering::Relaxed)
+        {
+            let mut context = Map::new();
+            for (name, value) in [
+                ("request_id", record.request_id.as_ref()),
+                ("controller", record.controller.as_ref()),
+                ("action", record.action.as_ref()),
+                ("method", Some(&record.method)),
+                ("path", Some(&record.path)),
+            ] {
+                if let Some(value) = value {
+                    context.insert(name.to_string(), Value::String(value.clone()));
+                }
+            }
+            observe.reporter.report_unhandled(error, context);
+        }
+        if observe.debug_page {
+            return debug_page::render(&record, wants_json, response).await;
+        }
+    }
+    response
+}
+
+/// The request's path and query, safe to log.
+pub(crate) fn masked_uri<B>(req: &axum::http::Request<B>) -> String {
+    filter::uri_parts(req.uri(), req.extensions())
+}
+
+/// Records which route a request took and what it sent, inside the route's
+/// [`RouteInfo`] extension.
+pub(crate) fn instrument<S>(method: MethodRouter<S>) -> MethodRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    method.layer(axum::middleware::from_fn(process_action))
+}
+
+async fn process_action(mut req: Request, next: Next) -> Response {
+    let info = req.extensions().get::<RouteInfo>().cloned();
+    let path = masked_uri(&req);
+    let span = tracing::info_span!(
+        target: "loco_rs::span",
+        "process_action.controller",
+        otel.kind = "server",
+        controller = info.as_ref().map(RouteInfo::controller),
+        action = info.as_ref().map(RouteInfo::action),
+        http.request.method = %req.method(),
+        url.path = path.split('?').next(),
+        http.response.status_code = tracing::field::Empty,
+    );
+    let _ = CURRENT.try_with(|state| state.record().path = path.clone());
+    if is_collecting() {
+        match record_request(req, info.as_ref()).await {
+            Ok(recorded) => req = recorded,
+            Err(response) => return response,
+        }
+    } else if let Some(info) = &info {
+        let _ = CURRENT.try_with(|state| {
+            let mut record = state.record();
+            record.controller = Some(info.controller().to_string());
+            record.action = Some(info.action().to_string());
+        });
+    }
+    let run = next.run(req).instrument(span.clone());
+    #[cfg(loco_db)]
+    let response = match info {
+        Some(info) => sql::tagged(sql::Tagged::Route(info), run).await,
+        None => run.await,
+    };
+    #[cfg(not(loco_db))]
+    let response = run.await;
+    span.record("http.response.status_code", response.status().as_u16());
+    response
+}
+
+/// Put the route, client and parameters in the request's record.
+async fn record_request(mut req: Request, info: Option<&RouteInfo>) -> Result<Request, Response> {
+    let mut params = Map::new();
+    if let Ok(path) = req.extract_parts::<RawPathParams>().await {
+        for (name, value) in &path {
+            params.insert(name.to_string(), Value::String(value.to_string()));
+        }
+    }
+    let ip = match req.extract_parts::<RemoteIP>().await {
+        Ok(RemoteIP::Forwarded(ip) | RemoteIP::Socket(ip)) => Some(ip.to_string()),
+        _ => None,
+    };
+    if let Some(query) = req.uri().query() {
+        add_pairs(&mut params, query.as_bytes());
+    }
+    let req = body_params(req, &mut params).await?;
+    let request_id = req
+        .extensions()
+        .get::<LocoRequestId>()
+        .map(|id| id.get().to_string());
+    collecting(|record| {
+        if let Some(info) = info {
+            record.controller = Some(info.controller().to_string());
+            record.action = Some(info.action().to_string());
+        }
+        if ip.is_some() {
+            record.remote_ip = ip;
+        }
+        record.request_id = request_id;
+        record.format = request_format(&req).to_string();
+        if !params.is_empty() {
+            record.params = Some(filter::filtered(Value::Object(params)));
+        }
+    });
+    Ok(req)
+}
+
+fn add_pairs(params: &mut Map<String, Value>, encoded: &[u8]) {
+    for (name, value) in url::form_urlencoded::parse(encoded) {
+        params.insert(name.into_owned(), Value::String(value.into_owned()));
+    }
+}
+
+/// Read a small JSON or form body into `params` and put it back.
+async fn body_params(req: Request, params: &mut Map<String, Value>) -> Result<Request, Response> {
+    let content_type = req
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    let mime = content_type.split(';').next().unwrap_or_default().trim();
+    let json = mime == "application/json" || mime.ends_with("+json");
+    let form = mime == "application/x-www-form-urlencoded";
+    let small = req
+        .body()
+        .size_hint()
+        .exact()
+        .is_some_and(|size| size > 0 && size <= MAX_PARAMS_BODY);
+    if !(json || form) || !small || req.method() == Method::GET {
+        return Ok(req);
+    }
+    let (parts, body) = req.into_parts();
+    let bytes = axum::body::to_bytes(body, usize::try_from(MAX_PARAMS_BODY).unwrap_or(usize::MAX))
+        .await
+        .map_err(|err| crate::Error::BadRequest(err.to_string()).into_response())?;
+    if form {
+        add_pairs(params, &bytes);
+    } else if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
+        match value {
+            Value::Object(fields) => params.extend(fields),
+            other => {
+                params.insert("_json".to_string(), other);
+            }
+        }
+    }
+    Ok(Request::from_parts(parts, Body::from(bytes)))
+}
+
+/// Rails' "as HTML" / "as JSON" / "as */*".
+fn request_format(req: &Request) -> &'static str {
+    let json_path = req
+        .uri()
+        .path()
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("json"));
+    if json_path || matches!(req.extensions().get::<RespondTo>(), Some(RespondTo::Json)) {
+        return "JSON";
+    }
+    let headers: &HeaderMap = req.headers();
+    let header = |name| {
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+    };
+    let accept = header(header::ACCEPT);
+    if accept.contains("text/html") {
+        "HTML"
+    } else if accept.contains("json") || header(header::CONTENT_TYPE).contains("json") {
+        "JSON"
+    } else {
+        "*/*"
+    }
+}

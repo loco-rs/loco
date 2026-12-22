@@ -157,11 +157,11 @@ fn value_after(line: &[u8], start: usize, end: usize, listed: bool) -> Option<Fo
             .take_while(|b| **b == b'\\')
             .count()
     });
+    // A quote that does not close after the name opens a string holding it
+    // (`Some("token=..")`), so the name is a bare one.
+    let quote = quote.filter(|len| line.get(end..end + len) == Some(&line[start - len..start]));
     let mut at = end;
     if let Some(len) = quote {
-        if line.get(at..at + len) != Some(&line[start - len..start]) {
-            return None;
-        }
         at += len;
     } else {
         // `user[password]=..`
@@ -300,20 +300,20 @@ fn balanced_end(line: &[u8], at: usize) -> usize {
 
 /// The end of an unquoted value: a query parameter's, a number's, a word's.
 fn bare_end(line: &[u8], at: usize) -> usize {
-    line[at..]
-        .iter()
-        .position(|b| {
+    (at..line.len())
+        .find(|&i| {
+            let b = line[i];
             b.is_ascii_whitespace()
                 || matches!(
                     b,
                     b'&' | b',' | b';' | b'}' | b']' | b')' | b'"' | b'\'' | b'<' | b'>' | b'\x1b'
                 )
+                // The backslash of an escaped quote belongs to the string around.
+                || (b == b'\\' && matches!(line.get(i + 1), Some(b'"' | b'\\')))
         })
-        .map_or(line.len(), |n| at + n)
+        .unwrap_or(line.len())
 }
 
-/// The end of a bare value in `a: some words, b: 1`: before the next
-/// `, name:`, or the end of the line.
 fn listed_end(line: &[u8], at: usize) -> usize {
     let mut i = at;
     while i < line.len() && line[i] != b'\n' {
