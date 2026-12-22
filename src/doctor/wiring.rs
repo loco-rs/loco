@@ -24,7 +24,6 @@ use crate::{
     app::{AppContext, Hooks},
     jobs::Jobs,
     task::Tasks,
-    Result,
 };
 
 /// What the hooks registered while the recorder was installed.
@@ -331,24 +330,23 @@ fn record_hooks<H: Hooks>() -> Recorded {
     })
 }
 
-pub async fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Result<Vec<Check>> {
+pub fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Vec<Check> {
     if !root.join("src").is_dir() {
-        return Ok(vec![make_check(
+        return vec![make_check(
             CheckStatus::NotConfigure,
             "Wiring: no src/ directory here".to_string(),
             Some("run `cargo loco doctor --wiring` from the app root".to_string()),
-        )]);
+        )];
     }
     let mut recorded = record_hooks::<H>();
     recorded.jobs_optional = !matches!(
         ctx.config.workers.mode,
         crate::config::WorkerMode::BackgroundQueue
     );
-    let checks: Vec<Check> = Kind::ALL
+    Kind::ALL
         .iter()
         .flat_map(|kind| check_kind(*kind, root, Some(&recorded)))
-        .collect();
-    Ok(checks)
+        .collect()
 }
 
 #[cfg(test)]
@@ -600,7 +598,7 @@ mod tests {
         struct ProbeJob;
         impl crate::jobs::Job for ProbeJob {
             type Args = crate::jobs::Json<i32>;
-            async fn perform(_ctx: &AppContext, _args: Self::Args) -> Result<()> {
+            async fn perform(_ctx: &AppContext, _args: Self::Args) -> crate::Result<()> {
                 Ok(())
             }
         }
@@ -613,7 +611,7 @@ mod tests {
                     detail: String::new(),
                 }
             }
-            async fn run(&self, _ctx: &AppContext, _vars: &Vars) -> Result<()> {
+            async fn run(&self, _ctx: &AppContext, _vars: &Vars) -> crate::Result<()> {
                 Ok(())
             }
         }
@@ -661,9 +659,7 @@ mod tests {
     async fn without_a_src_directory_it_asks_for_the_app_root() {
         let ctx = crate::tests_cfg::app::get_app_context().await;
         let tree = app(&[("README.md", "")]);
-        let checks = check::<crate::tests_cfg::db::AppHook>(&ctx, &tree.root)
-            .await
-            .unwrap();
+        let checks = check::<crate::tests_cfg::db::AppHook>(&ctx, &tree.root);
         assert_eq!(statuses(&checks), [&CheckStatus::NotConfigure]);
         assert!(checks[0].valid());
     }

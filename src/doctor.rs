@@ -284,11 +284,12 @@ pub async fn run_all<H: crate::app::Hooks>(
 /// # Errors
 /// Reserved for failures that stop the checks from running at all; problems
 /// found in the app are returned as [`Check`]s.
+#[allow(clippy::unused_async)] // public signature
 pub async fn check_wiring<H: crate::app::Hooks>(
     ctx: &crate::app::AppContext,
     root: &std::path::Path,
 ) -> Result<Vec<Check>> {
-    wiring::check::<H>(ctx, root).await
+    Ok(wiring::check::<H>(ctx, root))
 }
 
 /// Records that a job was registered in `Hooks::jobs`. Does nothing outside

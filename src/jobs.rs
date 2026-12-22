@@ -436,6 +436,7 @@ impl<J: Job> ConfiguredJob<J> {
             }
             let run_at = self.run_at(ctx)?;
             if run_at.is_none() && ctx.config.workers.mode == WorkerMode::BackgroundQueue {
+                #[allow(clippy::needless_collect)] // `jobs` moves into the batch
                 let described: Vec<_> = jobs.iter().map(|(data, _)| describe::<J>(data)).collect();
                 let ids = provider(ctx)?
                     .enqueue_batch(
