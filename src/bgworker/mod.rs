@@ -13,6 +13,7 @@ use futures_util::FutureExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use serde_variant::to_variant_name;
+pub mod inspect;
 #[cfg(feature = "postgres")]
 pub mod pg;
 #[cfg(feature = "redis")]
@@ -92,6 +93,48 @@ pub struct Job {
     /// providers count them; on Redis it stays `0`.
     #[serde(default)]
     pub attempts: u32,
+    /// Why the last failed run failed, kept across retries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_message: Option<String>,
+    /// Where the last failure was raised. Only recorded when the error or
+    /// panic carried a backtrace (run the worker with `RUST_BACKTRACE=1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backtrace: Option<String>,
+}
+
+/// The message and, when it has one, the backtrace of a job's failure.
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+pub(crate) fn error_parts(error: &Error) -> (String, Option<String>) {
+    // Postgres stores no NUL byte, in text or JSON.
+    let clean = |text: String| text.replace('\0', "\u{fffd}");
+    match error {
+        Error::WithBacktrace { inner, backtrace } => {
+            (clean(inner.to_string()), Some(clean(backtrace.to_string())))
+        }
+        other => (clean(other.to_string()), None),
+    }
+}
+
+thread_local! {
+    /// The backtrace of the last panic on this thread, for [`run_guarded`].
+    static PANIC_BACKTRACE: std::cell::Cell<Option<std::backtrace::Backtrace>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Makes panics keep their backtrace (when `RUST_BACKTRACE` asks for one), so
+/// a job that panics records where. The panic hook already set still runs.
+fn keep_panic_backtraces() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let backtrace = std::backtrace::Backtrace::capture();
+            if backtrace.status() == std::backtrace::BacktraceStatus::Captured {
+                PANIC_BACKTRACE.set(Some(backtrace));
+            }
+            previous(info);
+        }));
+    });
 }
 
 impl Job {
@@ -120,11 +163,13 @@ impl Job {
         }
     }
 
-    /// The message of the error the last failed run ended with, if the job
+    /// The message of the error the last failed run ended with, if a run
     /// failed.
     #[must_use]
     pub fn last_error(&self) -> Option<&str> {
-        self.data.get("error").and_then(JsonValue::as_str)
+        self.error_message
+            .as_deref()
+            .or_else(|| self.data.get("error").and_then(JsonValue::as_str))
     }
 
     /// The queue the job was sent to (Rails' `queue_name`): the one a
@@ -230,6 +275,8 @@ async fn run_guarded<F>(scope: &JobScope, make: impl FnOnce() -> F) -> Result<()
 where
     F: std::future::Future<Output = Result<()>>,
 {
+    keep_panic_backtraces();
+    PANIC_BACKTRACE.set(None);
     match std::panic::AssertUnwindSafe(scope.run(make))
         .catch_unwind()
         .await
@@ -242,7 +289,14 @@ where
                 .or_else(|| panic.downcast_ref::<&str>().copied())
                 .unwrap_or("Unknown panic occurred");
             tracing::error!(err = panic_msg, "worker panicked");
-            Err(Error::string(panic_msg))
+            let error = Error::string(panic_msg);
+            Err(match PANIC_BACKTRACE.take() {
+                Some(backtrace) => Error::WithBacktrace {
+                    inner: Box::new(error),
+                    backtrace: Box::new(backtrace),
+                },
+                None => error,
+            })
         }
     }
 }

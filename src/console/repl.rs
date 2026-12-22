@@ -125,7 +125,7 @@ pub(super) fn read_lines(
             Ok(None) => {}
             Err(e) if matches!(*e, EvalAltResult::Exit(..)) => return Ok(End::Exit),
             Err(e) => {
-                writeln!(out, "{}", format!("error: {e}").red())?;
+                writeln!(out, "{}", format!("error: {}", super::message(&e)).red())?;
                 if let Some(hint) = super::hint(&e) {
                     writeln!(out, "hint: {hint}")?;
                 }

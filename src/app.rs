@@ -759,7 +759,8 @@ pub trait Hooks: Send + 'static {
     /// }
     /// ```
     ///
-    /// Loco adds its own `/_ping`, `/_health` and `/_readiness`, except at a
+    /// Loco adds its own `/_ping`, `/_health`, `/_readiness`, `/up` and the
+    /// development jobs dashboard under `/_loco/jobs`, except at a
     /// path drawn here.
     fn routes(routes: &mut RouteSet);
 

@@ -229,4 +229,40 @@ expression: table_info
             "YES",
         ),
     },
+    TableInfo {
+        table_schema: Some(
+            "public",
+        ),
+        column_name: Some(
+            "last_error",
+        ),
+        column_default: None,
+        is_nullable: Some(
+            "YES",
+        ),
+        data_type: Some(
+            "text",
+        ),
+        is_updatable: Some(
+            "YES",
+        ),
+    },
+    TableInfo {
+        table_schema: Some(
+            "public",
+        ),
+        column_name: Some(
+            "backtrace",
+        ),
+        column_default: None,
+        is_nullable: Some(
+            "YES",
+        ),
+        data_type: Some(
+            "text",
+        ),
+        is_updatable: Some(
+            "YES",
+        ),
+    },
 ]

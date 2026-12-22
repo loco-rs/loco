@@ -106,16 +106,11 @@ impl Prepared {
 
     /// The session, on the thread that will run it.
     pub(super) fn session<H: Hooks>(self) -> Session {
-        self.session_with::<H>(|engine| crate::describe::models::<H>().register_on(engine))
-    }
-
-    /// [`Self::session`] with the models `register` adds.
-    pub(super) fn session_with<H: Hooks>(self, register: impl FnOnce(&mut Engine)) -> Session {
         let runtime = ConsoleRuntime::new(self.handle, self.ctx.db.clone());
         let mut engine = console::engine();
         let protected = self.mode != Mode::ReadWrite;
         engine.register_fn("sql", move |text: &str| run_sql(text, protected));
-        register(&mut engine);
+        crate::describe::models::<H>().register_on(&mut engine);
         http::register(&mut engine);
 
         let reload = Rc::new(Cell::new(false));

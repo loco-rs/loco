@@ -9,7 +9,7 @@ Goal: look at data, try a query or run a one-off script against your app, withou
 
 ## 1. Turn it on
 
-The commands are behind the `console` cargo feature, so a release build can leave them out. In your app's `Cargo.toml`:
+A new app with a database has this already. The commands are behind the `console` cargo feature, so a release build can leave them out. In your app's `Cargo.toml`:
 
 ```toml
 [features]
@@ -19,10 +19,11 @@ console = ["loco-rs/console"]
 
 `cargo build --release --no-default-features` builds without it. It needs a database driver (`sqlite` or `postgres`).
 
-List the models the console can name in `src/app.rs`:
+List the models the console can name in `src/app.rs`. `cargo loco generate model` adds a line at the marker:
 
 ```rust
 fn models(models: &mut Models) {
+    // models-inject (do not remove)
     models.register::<Post>().register::<Comment>();
 }
 ```
@@ -46,12 +47,26 @@ The syntax is [Rhai](https://rhai.rs): close to Rust, but not compiled. There is
 | Write | For |
 |---|---|
 | `let post = Post::find(1);` | keep a value; `last` is the last one shown |
+| `Post::filter(#{title: "Hello"}).order("id desc").limit(5)` | a query; the prompt loads and prints it |
+| `Post::create(#{title: "Hello"})`, `post.update(#{title: "Bye"})` | writes, with validations and callbacks |
 | `sql("SELECT 1 AS one")` | rows as maps, or the number of rows a write changed |
 | `app.get(path)`, `app.post(path, #{title: "x"})` | a request to the app in this process: `.status`, `.headers`, `.body`, `.json()`. Cookies are kept between requests |
 | `reload()` | rebuild the app and start again. History is kept, variables are not |
 | `exit` | leave |
 
-What you type is kept in `tmp/console_history`. Add `tmp/` to your `.gitignore`: it holds whatever you typed.
+Columns, associations and `#[scope]` functions work without more setup. To call your own methods, mark them:
+
+```rust
+#[console(crate = loco_rs::orm)]
+impl Post {
+    #[console]
+    pub fn word_count(&self) -> i64 {
+        self.body.split_whitespace().count() as i64
+    }
+}
+```
+
+What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.gitignore`; add it to yours: the file holds whatever you typed.
 
 ## 3. Choose what it may change
 

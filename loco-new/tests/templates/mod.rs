@@ -15,6 +15,7 @@ mod auth;
 mod background;
 mod config;
 mod db;
+mod deploy;
 mod features;
 mod frontend;
 mod initializers;

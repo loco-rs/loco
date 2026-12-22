@@ -2,11 +2,7 @@
 //! PostgreSQL.
 
 use loco_orm::{
-    console::{
-        self,
-        rhai::{Array, Dynamic, Engine, Module},
-        ConsoleRegister,
-    },
+    console::{self},
     prelude::*,
 };
 use serde_json::{json, Value};
@@ -30,26 +26,23 @@ pub struct ConsolePost {
     pub title: String,
 }
 
-impl ConsoleRegister for ConsolePost {
-    fn register(engine: &mut Engine) {
-        engine
-            .register_type_with_name::<Self>("ConsolePost")
-            .register_get("title", |p: &mut Self| p.title.clone())
-            .register_fn("inspect", |p: &mut Self| p.inspect())
-            .register_fn("to_json", |p: &mut Self| -> Dynamic {
-                console::rhai::serde::to_dynamic(json!({"id": p.id.get(), "title": p.title}))
-                    .unwrap_or_default()
-            });
-        let mut module = Module::new();
-        module.set_native_fn("count", || console::wait(Self::count()));
-        module.set_native_fn("all", || {
-            let posts = console::wait(Self::query().order(Self::id).all())?;
-            Ok(posts.into_iter().map(Dynamic::from).collect::<Array>())
-        });
-        module.set_native_fn("create", |title: &str| {
-            console::wait(Self::new().set(Self::title, title).create().into_future())
-        });
-        engine.register_static_module("Post", module.into());
+#[scopes]
+impl ConsolePost {
+    #[scope]
+    pub fn titled(q: Query<Self>) -> Query<Self> {
+        q.filter(Self::title.ne(""))
+    }
+}
+
+#[console]
+impl ConsolePost {
+    #[console]
+    pub fn shout(&self) -> String {
+        self.title.to_uppercase()
+    }
+
+    pub fn whisper(&self) -> String {
+        self.title.to_lowercase()
     }
 }
 
@@ -95,6 +88,10 @@ impl Hooks for App {
         routes.post("/posts", handlers::create);
         routes.get("/login", handlers::login);
         routes.get("/whoami", handlers::whoami);
+    }
+
+    fn models(models: &mut Models) {
+        models.register::<ConsolePost>();
     }
 
     fn migrations() -> loco_orm::migrate::Migrations {
@@ -157,7 +154,7 @@ async fn with_session<T: Send + 'static>(
 ) -> T {
     let prepared = Prepared::new(ctx.clone(), mode).await.expect("prepares");
     on_console_thread(move || {
-        let mut session = prepared.session_with::<App>(ConsolePost::register);
+        let mut session = prepared.session::<App>();
         let out = f(&mut session);
         session.close();
         out
@@ -172,19 +169,22 @@ fn eval(session: &mut Session, source: &str) -> Result<Value, String> {
 }
 
 fn posts(session: &mut Session) -> i64 {
-    eval(session, "Post::count()").unwrap().as_i64().unwrap()
+    eval(session, "ConsolePost::count()")
+        .unwrap()
+        .as_i64()
+        .unwrap()
 }
 
 #[tokio::test]
 async fn a_line_gives_its_value_its_sql_and_its_time() {
     for ctx in databases("value").await {
         with_session(&ctx, Mode::ReadWrite, |s| {
-            let done = s.eval("Post::count()", console::json);
+            let done = s.eval("ConsolePost::count()", console::json);
             assert_eq!(done.value.unwrap(), json!(1));
             assert_eq!(done.sql.len(), 1, "{:?}", done.sql);
             assert!(done.sql[0].sql.contains("COUNT(*)"), "{:?}", done.sql);
             assert_eq!(
-                eval(s, "Post::all()").unwrap(),
+                eval(s, "ConsolePost::all()").unwrap(),
                 json!([{"id": 1, "title": "first"}])
             );
         })
@@ -196,11 +196,36 @@ async fn a_line_gives_its_value_its_sql_and_its_time() {
 async fn variables_functions_and_the_last_value_live_on() {
     for ctx in databases("variables").await {
         with_session(&ctx, Mode::ReadWrite, |s| {
-            eval(s, "let posts = Post::all();").unwrap();
+            eval(s, "let posts = ConsolePost::all();").unwrap();
             eval(s, "fn twice(x) { x * 2 }").unwrap();
             assert_eq!(eval(s, "twice(posts.len())").unwrap(), json!(2));
             assert_eq!(eval(s, "last + 1").unwrap(), json!(3));
             assert_eq!(eval(s, "posts[0].title").unwrap(), json!("first"));
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn scopes_queries_and_marked_methods_are_callable() {
+    for ctx in databases("scopes").await {
+        with_session(&ctx, Mode::ReadWrite, |s| {
+            assert_eq!(eval(s, "ConsolePost::titled().count()").unwrap(), json!(1));
+            assert_eq!(
+                eval(s, "ConsolePost::titled().limit(1)").unwrap(),
+                json!([{"id": 1, "title": "first"}])
+            );
+            assert_eq!(
+                eval(s, "ConsolePost::find(1).title").unwrap(),
+                json!("first")
+            );
+            assert_eq!(
+                eval(s, "ConsolePost::first().shout()").unwrap(),
+                json!("FIRST")
+            );
+            let e = s.eval("ConsolePost::first().whisper()", console::json);
+            let shown = super::message(&e.value.unwrap_err());
+            assert!(shown.contains("mark it #[console]"), "{shown}");
         })
         .await;
     }
@@ -228,7 +253,7 @@ async fn a_failed_line_reports_and_the_next_one_runs() {
     for ctx in databases("failed").await {
         with_session(&ctx, Mode::ReadWrite, |s| {
             assert!(eval(s, r#"sql("SELECT * FROM missing")"#).is_err());
-            assert!(eval(s, "Post::nope()").is_err());
+            assert!(eval(s, "ConsolePost::nope()").is_err());
             let unlisted = s.eval("Tag::count()", console::json).value.unwrap_err();
             let hint = super::hint(&unlisted).unwrap();
             assert!(hint.contains("models.register::<Tag>()"), "{hint}");
@@ -273,11 +298,15 @@ async fn app_answers_requests_and_keeps_cookies() {
 async fn a_sandbox_rolls_back_on_exit() {
     for ctx in databases("sandbox").await {
         with_session(&ctx, Mode::Sandbox, |s| {
-            eval(s, r#"Post::create("a")"#).unwrap();
+            eval(s, r#"ConsolePost::create(#{title: "a"})"#).unwrap();
             eval(s, r#"app.post("/posts", #{title: "b"})"#).unwrap();
             assert_eq!(posts(s), 3);
             // A failed statement undoes its own line, not the session.
-            assert!(eval(s, r#"Post::create("c"); sql("SELECT * FROM missing")"#).is_err());
+            assert!(eval(
+                s,
+                r#"ConsolePost::create(#{title: "c"}); sql("SELECT * FROM missing")"#
+            )
+            .is_err());
             assert_eq!(posts(s), 3);
             let ended = eval(s, r#"sql("COMMIT")"#).unwrap_err();
             assert!(ended.contains("one transaction"), "{ended}");
@@ -292,7 +321,7 @@ async fn a_read_only_session_refuses_every_write() {
     for ctx in databases("read_only").await {
         with_session(&ctx, Mode::ReadOnly, |s| {
             for write in [
-                r#"Post::create("a")"#,
+                r#"ConsolePost::create(#{title: "a"})"#,
                 r#"sql("INSERT INTO console_posts (title) VALUES ('a')")"#,
             ] {
                 let e = eval(s, write).unwrap_err();
@@ -307,7 +336,7 @@ async fn a_read_only_session_refuses_every_write() {
         .await;
         // The connection takes writes again once the session is closed.
         with_session(&ctx, Mode::ReadWrite, |s| {
-            eval(s, r#"Post::create("a")"#).unwrap();
+            eval(s, r#"ConsolePost::create(#{title: "a"})"#).unwrap();
             assert_eq!(posts(s), 2);
         })
         .await;
@@ -353,4 +382,5 @@ fn a_registered_model_is_described_once() {
     let columns: Vec<_> = post.columns.iter().map(|c| (c.name, &*c.ty)).collect();
     assert_eq!(columns, [("id", "bigint"), ("title", "text")]);
     assert!(post.columns[0].primary_key);
+    assert_eq!(post.scopes, ["titled"]);
 }

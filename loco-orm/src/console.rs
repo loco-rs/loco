@@ -44,6 +44,9 @@ use std::cell::RefCell;
 use std::fmt::Display;
 use std::future::Future;
 
+pub mod model;
+
+pub use model::explain;
 pub use rhai;
 use rhai::{Dynamic, Engine, EvalAltResult, Position};
 

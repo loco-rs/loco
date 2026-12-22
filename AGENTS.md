@@ -144,7 +144,8 @@ cargo loco version
 compiled app, so they cannot be out of date; a grep can. `console`, `eval` and
 `runner` need the `console` cargo feature, and see the models listed in
 `Hooks::models`. Console syntax is Rhai, close to Rust: `Post::find(1).title`,
-`app.get("/api/posts/7").status`, `sql("SELECT 1")`.
+`app.get("/api/posts/7").status`, `sql("SELECT 1")`. `#[scope]` functions are
+callable as they are; mark other methods `#[console]`.
 
 ## Before you call it done
 

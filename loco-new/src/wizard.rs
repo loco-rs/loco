@@ -317,30 +317,27 @@ pub fn start(args: &ArgsPlaceholder) -> crate::Result<Selections> {
             background: BackgroundOption::Async,
             asset: AssetsOption::None,
         }),
-        Template::RestApi => Ok(Selections {
-            db: select_db(args)?,
-            background: select_background(args, None)?,
-            asset: AssetsOption::None,
-        }),
-        Template::SaasServerSideRendering => Ok(Selections {
-            db: select_db(args)?,
-            background: select_background(args, None)?,
-            asset: AssetsOption::Serverside,
-        }),
-        Template::SaasClientSideRendering => Ok(Selections {
-            db: select_db(args)?,
-            background: select_background(args, None)?,
-            asset: AssetsOption::Clientside,
-        }),
+        Template::RestApi => with_database(args, AssetsOption::None),
+        Template::SaasServerSideRendering => with_database(args, AssetsOption::Serverside),
+        Template::SaasClientSideRendering => with_database(args, AssetsOption::Clientside),
         Template::Advanced => {
             let db = select_db(args)?;
             Ok(Selections {
+                background: select_background(args, &db)?,
                 db,
-                background: select_background(args, None)?,
                 asset: select_asset(args)?,
             })
         }
     }
+}
+
+fn with_database(args: &ArgsPlaceholder, asset: AssetsOption) -> crate::Result<Selections> {
+    let db = select_db(args)?;
+    Ok(Selections {
+        background: select_background(args, &db)?,
+        db,
+        asset,
+    })
 }
 
 /// Prompts the user to select a database option if none is provided in the
@@ -357,20 +354,28 @@ fn select_db(args: &ArgsPlaceholder) -> crate::Result<DBOption> {
     Ok(dboption)
 }
 
+/// The background options for an app on `db`, the default first: a queue in
+/// the app database, or in-process tasks without one.
+fn background_options(db: &DBOption) -> Vec<BackgroundOption> {
+    let first = match db {
+        DBOption::Sqlite => BackgroundOption::QueueSqlite,
+        DBOption::Postgres => BackgroundOption::QueuePostgres,
+        DBOption::None => BackgroundOption::Async,
+    };
+    let rest = BackgroundOption::iter().filter(|option| *option != first);
+    std::iter::once(first.clone()).chain(rest).collect()
+}
+
 /// Prompts the user to select a background worker option if none is provided in
 /// the arguments.
-fn select_background(
-    args: &ArgsPlaceholder,
-    filters: Option<&Vec<BackgroundOption>>,
-) -> crate::Result<BackgroundOption> {
+fn select_background(args: &ArgsPlaceholder, db: &DBOption) -> crate::Result<BackgroundOption> {
     let bgopt = if let Some(bgopt) = args.bg.clone() {
         bgopt
     } else {
-        let available_options = BackgroundOption::iter()
-            .filter(|opt| filters.as_ref().is_none_or(|f| !f.contains(opt)))
-            .collect::<Vec<_>>();
-
-        select_option("❯ Select your background worker type", &available_options)?
+        select_option(
+            "❯ Select your background worker type",
+            &background_options(db),
+        )?
     };
     Ok(bgopt)
 }
@@ -414,4 +419,18 @@ pub fn select_embedded_assets(args: &ArgsPlaceholder, asset: &AssetsOption) -> c
         .default(false)
         .interact()?;
     Ok(answer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_queue_is_in_the_app_database() {
+        let first = |db| background_options(&db)[0].clone();
+        assert_eq!(first(DBOption::Sqlite), BackgroundOption::QueueSqlite);
+        assert_eq!(first(DBOption::Postgres), BackgroundOption::QueuePostgres);
+        assert_eq!(first(DBOption::None), BackgroundOption::Async);
+        assert_eq!(background_options(&DBOption::Sqlite).len(), 5);
+    }
 }

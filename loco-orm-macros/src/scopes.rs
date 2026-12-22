@@ -8,6 +8,7 @@
 
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote};
+use syn::ext::IdentExt;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
@@ -16,8 +17,8 @@ use syn::{
     Visibility,
 };
 
-/// `#[scopes]` / `#[scopes(crate = loco_rs::orm)]`.
-pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
+/// The ORM crate the arguments of `#[attribute(crate = path)]` name, `::loco_orm` when none.
+pub(crate) fn orm_crate(args: Tokens, attribute: &str) -> Result<Tokens> {
     let mut krate = None;
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(args)?;
     for meta in metas {
@@ -28,12 +29,17 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[scopes]` option; expected `crate = path`",
+                    format!("unknown `#[{attribute}]` option; expected `crate = path`"),
                 ))
             }
         }
     }
-    let krate = krate.map_or_else(|| quote!(::loco_orm), |path| quote!(#path));
+    Ok(krate.map_or_else(|| quote!(::loco_orm), |path| quote!(#path)))
+}
+
+/// `#[scopes]` / `#[scopes(crate = loco_rs::orm)]`.
+pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let krate = orm_crate(args, "scopes")?;
 
     let mut block: ItemImpl = syn::parse2(input)?;
     if block.trait_.is_some() {
@@ -58,6 +64,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
     let trait_name = format_ident!("{}Scopes", model_name);
 
     let mut scope_names = Vec::new();
+    let mut console = Vec::new();
     let mut statics = Vec::new();
     let mut decls = Vec::new();
     let mut defs = Vec::new();
@@ -111,6 +118,12 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         let tys = &parts.arg_types;
         let t_tys: Vec<_> = tys.iter().map(|t| unself(t, model)).collect();
 
+        if cfg!(feature = "console") {
+            console.extend(console_scope(
+                &krate, model, model_name, &parts, func, &hidden,
+            ));
+        }
+
         statics.push(quote! {
             #(#docs)*
             #[must_use]
@@ -154,8 +167,25 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
             pub const __SCOPES: &'static [&'static str] = &[#(#scope_names),*];
         }
     });
+    let console = (!console.is_empty()).then(|| {
+        let traits = crate::gen_console::argument_traits(&krate);
+        quote! {
+            #krate::__console_items! {
+                impl #model {
+                    #[doc(hidden)]
+                    pub fn __console_scopes(
+                        __console: &mut #krate::console::model::Registration<'_, Self>,
+                    ) {
+                        #traits
+                        #(#console)*
+                    }
+                }
+            }
+        }
+    });
     Ok(quote! {
         #block
+        #console
         impl #model {
             #names_const
             #(#statics)*
@@ -175,6 +205,60 @@ fn parse_query(query: &Tokens) -> Result<Option<Vec<syn::GenericArgument>>> {
     Ok(match path.path.segments.last().map(|s| &s.arguments) {
         Some(syn::PathArguments::AngleBracketed(a)) => Some(a.args.iter().cloned().collect()),
         _ => None,
+    })
+}
+
+/// The console registration of one scope, when it is over the model's own query and a script can
+/// pass its arguments.
+fn console_scope(
+    krate: &Tokens,
+    model: &Type,
+    model_name: &Ident,
+    parts: &ScopeParts,
+    func: &ImplItemFn,
+    hidden: &Ident,
+) -> Option<Tokens> {
+    let over_model = |ty: &Type| {
+        let Type::Path(path) = ty else { return false };
+        let Some(last) = path.path.segments.last() else {
+            return false;
+        };
+        let syn::PathArguments::AngleBracketed(generics) = &last.arguments else {
+            return false;
+        };
+        // `ModelQuery` is Loco's name for it.
+        (last.ident == "Query" || last.ident == "ModelQuery")
+            && generics.args.len() == 1
+            && matches!(
+                generics.args.first(),
+                Some(syn::GenericArgument::Type(Type::Path(arg)))
+                    if arg.path.is_ident("Self") || arg.path.is_ident(model_name)
+            )
+    };
+    let syn::ReturnType::Type(_, output) = &func.sig.output else {
+        return None;
+    };
+    let count = parts.arg_types.len();
+    if !func.sig.generics.params.is_empty()
+        || count > crate::gen_console::MAX_ARGUMENTS
+        || !over_model(&parts.query)
+        || !over_model(output)
+    {
+        return None;
+    }
+    let script_name = func.sig.ident.unraw().to_string();
+    let method = Ident::new(&format!("scope{count}"), Span::call_site());
+    if count == 0 {
+        return Some(quote!(__console.#method(#script_name, <#model>::#hidden);));
+    }
+    let types: Vec<&Type> = parts.arg_types.iter().collect();
+    let (idents, reads, passed) = crate::gen_console::arguments(krate, &types)?;
+    let dynamic = quote!(#krate::console::rhai::Dynamic);
+    Some(quote! {
+        __console.#method(#script_name, |__query, #(#idents: #dynamic),*| {
+            #(#reads)*
+            ::core::result::Result::Ok(<#model>::#hidden(__query, #(#passed),*))
+        });
     })
 }
 

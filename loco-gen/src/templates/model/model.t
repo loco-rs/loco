@@ -8,6 +8,12 @@ injections:
   append: true
   skip_if: "pub mod {{plural_snake}};"
   content: "pub mod {{plural_snake}};"
+{% if lists_models -%}
+- into: "src/app.rs"
+  before: "// models-inject"
+  skip_if: "models::{{plural_snake}}::{{model}}>"
+  content: "        models.register::<crate::models::{{plural_snake}}::{{model}}>();"
+{% endif -%}
 {% for t in has_many_targets -%}
 - into: "src/models/{{t.module}}.rs"
   before: "^pub struct {{t.model}} \\{"

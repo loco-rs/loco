@@ -34,10 +34,18 @@
 
 # Redis connection URI for the background queue.
 # REDIS_URL=
-{%- elif settings.background.queue_kind == "Postgres" or settings.background.queue_kind == "Sqlite" %}
+{%- elif settings.background.queue_kind == "Postgres" %}
+{%- if settings.db and settings.db.kind == "pg" %}{% else %}
 
 # Connection URI for the background queue.
 # QUEUE_URL=
+{%- endif %}
+{%- elif settings.background.queue_kind == "Sqlite" %}
+{%- if settings.db and settings.db.kind == "sqlite" %}{% else %}
+
+# Connection URI for the background queue.
+# QUEUE_URL=
+{%- endif %}
 {%- endif %}
 {%- endif %}
 {%- endif %}

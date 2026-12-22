@@ -91,6 +91,12 @@ pub async fn eval<H: Hooks>(
     })
 }
 
+/// The error as the prompt prints it: what to change, when a method exists but
+/// is not callable from a script.
+fn message(e: &EvalAltResult) -> String {
+    loco_orm::console::explain(e).unwrap_or_else(|| e.to_string())
+}
+
 /// The next step for an error whose message does not name it.
 fn hint(e: &EvalAltResult) -> Option<String> {
     match e {
@@ -103,7 +109,7 @@ fn hint(e: &EvalAltResult) -> Option<String> {
 }
 
 fn eval_error(e: &EvalAltResult, mode: Mode) -> CliError {
-    let message = e.to_string();
+    let message = message(e);
     if let Some(hint) = hint(e) {
         return CliError::not_found("model_not_found", message).hint(hint);
     }

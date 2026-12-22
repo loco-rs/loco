@@ -162,6 +162,24 @@ With `--json`: `output` (array)
 
 Managing jobs queue
 
+## `cargo loco jobs list`
+
+Lists jobs, newest first
+
+- `--queue <QUEUE>`: Only jobs on this queue
+- `--status <STATUS>`: Only jobs in these statuses, comma separated (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
+- `--limit <LIMIT>`: At most this many jobs (default `100`)
+
+With `--json`: `output` (array)
+
+## `cargo loco jobs show <ID>`
+
+Shows one job: its arguments, attempts and last error
+
+- `<ID>`: The job's id
+
+With `--json`: `output` (array)
+
 ## `cargo loco jobs cancel`
 
 Cancels jobs with the specified names, setting their status to `cancelled`
