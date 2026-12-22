@@ -31,6 +31,9 @@ env:
 {%- if settings.auth %}
     - JWT_SECRET
 {%- endif %}
+{%- if settings.auth or settings.asset and settings.asset.kind == "inertia" %}
+    - SESSION_SECRET
+{%- endif %}
 {%- if settings.db.kind == "pg" %}
     - DATABASE_URL
 {%- endif %}
@@ -43,6 +46,14 @@ env:
     - MAILER_HOST
     - MAILER_USER
     - MAILER_PASSWORD
+{%- endif %}
+{%- elif settings.asset and settings.asset.kind == "inertia" %}
+  secret:
+    - SESSION_SECRET
+{%- if settings.background and settings.background.queue_kind == "Redis" %}
+    - REDIS_URL
+{%- elif settings.background and settings.background.queue_kind == "Postgres" %}
+    - QUEUE_URL
 {%- endif %}
 {%- elif settings.background and settings.background.queue_kind == "Redis" %}
   secret:

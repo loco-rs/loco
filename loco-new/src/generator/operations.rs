@@ -37,6 +37,7 @@ pub fn key(settings: &Settings) -> String {
     let asset = settings.asset.as_ref().map_or("none", |a| match a.kind {
         AssetsOption::Serverside => "server",
         AssetsOption::Clientside => "client",
+        AssetsOption::Inertia => "inertia",
         AssetsOption::None => "none",
     });
     format!(
@@ -120,6 +121,7 @@ pub fn record() -> crate::Result<Operations> {
             for asset in [
                 AssetsOption::Serverside,
                 AssetsOption::Clientside,
+                AssetsOption::Inertia,
                 AssetsOption::None,
             ] {
                 // auth, mailer, view engine, windows, kamal

@@ -53,9 +53,11 @@ fn the_password_pages_are_reachable() {
         .exists());
 }
 
-#[test]
-fn the_dev_proxy_follows_the_port_the_backend_actually_uses() {
-    let generator = run_generator(AssetsOption::Clientside);
+#[rstest]
+fn the_dev_proxy_follows_the_port_the_backend_actually_uses(
+    #[values(AssetsOption::Clientside, AssetsOption::Inertia)] asset: AssetsOption,
+) {
+    let generator = run_generator(asset);
     let content = assertion::string::load(generator.path("frontend/vite.config.ts"));
 
     // `config/development.yaml` renders `port: get_env(name="PORT", ...)`, so
@@ -65,9 +67,11 @@ fn the_dev_proxy_follows_the_port_the_backend_actually_uses() {
     assertion::string::assert_contains(&content, "PORT");
 }
 
-#[test]
-fn the_home_page_can_link_to_scaffolded_resources() {
-    let generator = run_generator(AssetsOption::Clientside);
+#[rstest]
+fn the_home_page_can_link_to_scaffolded_resources(
+    #[values(AssetsOption::Clientside, AssetsOption::Inertia)] asset: AssetsOption,
+) {
+    let generator = run_generator(asset);
     let content = assertion::string::load(generator.path("frontend/src/pages/Home.tsx"));
 
     // The scaffold injects nav entries here. Without the anchor the generated
@@ -93,9 +97,11 @@ fn no_frontend_tree_without_the_clientside_choice(
     }
 }
 
-#[test]
-fn the_frontend_build_typechecks_before_it_bundles() {
-    let generator = run_generator(AssetsOption::Clientside);
+#[rstest]
+fn the_frontend_build_typechecks_before_it_bundles(
+    #[values(AssetsOption::Clientside, AssetsOption::Inertia)] asset: AssetsOption,
+) {
+    let generator = run_generator(asset);
     let content = assertion::string::load(generator.path("frontend/package.json"));
 
     // `vite build` transpiles with esbuild, which strips types without checking
@@ -104,4 +110,31 @@ fn the_frontend_build_typechecks_before_it_bundles() {
     // at all. Verified by hand: a deliberate `42 as string` fails the build at
     // `tsc` and never reaches vite.
     assertion::string::assert_contains(&content, "tsc -b && vite build");
+}
+
+/// One page from controller to component: the file the controller names has to
+/// be the file that ships, and the two frontends must not mix.
+#[test]
+fn an_inertia_app_ships_a_worked_page() {
+    let generator = run_generator(AssetsOption::Inertia);
+
+    let controller = assertion::string::load(generator.path("src/controllers/greetings.rs"));
+    let page = assertion::string::load(generator.path("frontend/src/pages/Home.tsx"));
+    let routes = assertion::string::load(generator.path("src/routes.rs"));
+    let tests = assertion::string::load(generator.path("tests/requests/greetings.rs"));
+    assertion::string::assert_contains(&controller, r#""Home""#);
+    assertion::string::assert_contains(&controller, "flash_errors");
+    assertion::string::assert_contains(&page, "useForm");
+    assertion::string::assert_contains(&page, "errors.");
+    assertion::string::assert_contains(&routes, "greetings");
+    assertion::string::assert_contains(&tests, "errors");
+
+    for spa_only in ["frontend/src/routes.tsx", "frontend/src/auth/Login.tsx"] {
+        assert!(!generator.path(spa_only).exists(), "{spa_only}");
+    }
+    for asset in [AssetsOption::Clientside, AssetsOption::Serverside] {
+        let generator = run_generator(asset);
+        assert!(!generator.path("src/controllers/greetings.rs").exists());
+        assert!(!generator.path("tests/requests/greetings.rs").exists());
+    }
 }

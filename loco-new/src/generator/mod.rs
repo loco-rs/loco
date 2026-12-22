@@ -281,6 +281,12 @@ mod rhai_settings_extensions {
         matches!(rendering_method.kind, AssetsOption::Clientside)
     }
 
+    /// Checks if the rendering method is set to Inertia.
+    #[rhai_fn(global, get = "is_inertia", pure)]
+    pub const fn is_inertia(rendering_method: &mut settings::Asset) -> bool {
+        matches!(rendering_method.kind, AssetsOption::Inertia)
+    }
+
     /// Checks if the rendering method is set to server-side rendering.
     #[rhai_fn(global, get = "is_server_side", pure)]
     pub const fn is_server_side(rendering_method: &mut settings::Asset) -> bool {

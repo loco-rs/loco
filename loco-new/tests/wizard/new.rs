@@ -57,6 +57,9 @@ use loco::{
     AssetsOption::Clientside,
     BackgroundOption::QueueSqlite
 )]
+// Inertia pages, without and with a database
+#[case(DBOption::None, AssetsOption::Inertia, BackgroundOption::Async)]
+#[case(DBOption::Sqlite, AssetsOption::Inertia, BackgroundOption::Async)]
 fn test_starter_combinations(
     #[case] db: DBOption,
     #[case] asset: AssetsOption,
@@ -319,10 +322,23 @@ fn test_combination(
             // returned 401 while claiming 200), and a paginated page envelope
             // (the tutorial showed a bare array).
             if asset != AssetsOption::Clientside {
-                tester.run_boot(
-                    "development",
-                    &[],
-                    &[
+                let routes = if asset == AssetsOption::Inertia {
+                    // A visitor is sent to sign in; the public pages answer
+                    // with the page object in the HTML.
+                    [
+                        RouteCheck {
+                            path: "/movies_apis",
+                            status: 302,
+                            body_contains: &[],
+                        },
+                        RouteCheck {
+                            path: "/public_notes",
+                            status: 200,
+                            body_contains: &["public_notes/Index", "\"items\"", "\"total_items\""],
+                        },
+                    ]
+                } else {
+                    [
                         RouteCheck {
                             path: "/api/movies_apis",
                             status: 401,
@@ -339,21 +355,24 @@ fn test_combination(
                                 "\"total_items\"",
                             ],
                         },
-                    ],
-                );
+                    ]
+                };
+                tester.run_boot("development", &[], &routes);
             }
         }
     }
 }
 
-#[test]
-fn embedded_assets_with_clientside_is_rejected() {
+#[rstest::rstest]
+fn embedded_assets_with_a_frontend_is_rejected(
+    #[values(AssetsOption::Clientside, AssetsOption::Inertia)] asset: AssetsOption,
+) {
     let sel = wizard::Selections {
         db: DBOption::None,
         background: BackgroundOption::Async,
-        asset: AssetsOption::Clientside,
+        asset,
     };
-    // embedded requested with clientside must be an error
+    // embedded requested with a frontend must be an error
     assert!(settings::Settings::from_wizard_checked(
         "x",
         &sel,

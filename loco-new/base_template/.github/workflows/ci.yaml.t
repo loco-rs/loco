@@ -93,7 +93,7 @@ jobs:
           toolchain: ${% raw %}{{ env.RUST_TOOLCHAIN }}{% endraw %}
     
       {%- if settings.asset %}
-      {%- if settings.asset.kind == "client" %}
+      {%- if settings.asset.kind in ["client", "inertia"] %}
       - name: Setup node
         uses: actions/setup-node@v4
         with:
