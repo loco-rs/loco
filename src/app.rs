@@ -423,6 +423,9 @@ impl AppContext {
         &self,
         make: impl FnOnce() -> F,
     ) -> F::Output {
+        // Boxed: each scope below would otherwise hold the whole body again,
+        // on the stack of a task, a job or a test.
+        let make = || Box::pin(make());
         #[cfg(loco_db)]
         let run = crate::attachments::Service::of(self)
             .into_arc()

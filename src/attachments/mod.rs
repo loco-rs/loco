@@ -45,10 +45,11 @@ mod service;
 #[cfg(test)]
 mod tests;
 
-use std::{collections::HashSet, fmt::Display, path::Path, time::Duration};
+use std::{collections::HashSet, fmt::Display, future::Future, path::Path, time::Duration};
 
 use axum::extract::multipart::Field;
 use bytes::Bytes;
+use futures_util::future::BoxFuture;
 use md5::{Digest, Md5};
 
 pub use routes::{direct_upload_routes, routes};
@@ -245,6 +246,10 @@ impl Blob {
     ///
     /// When the storage service or the database refuses.
     pub async fn create_and_upload(upload: Upload) -> Result<Self> {
+        boxed(Self::store(upload)).await
+    }
+
+    async fn store(upload: Upload) -> Result<Self> {
         let service = current()?;
         let key = new_key();
         let content_type = content_type_for(&upload);
@@ -305,7 +310,7 @@ impl Blob {
         let Some(id) = current()?.verify_blob(signed_id)? else {
             return Ok(None);
         };
-        Ok(Self::filter(Self::id.eq(Id::new(id))).first().await?)
+        Ok(boxed(async move { Self::filter(Self::id.eq(Id::new(id))).first().await }).await?)
     }
 
     /// The path that serves this file, through [`routes`].
@@ -337,6 +342,10 @@ impl Blob {
     ///
     /// When the database refuses.
     pub async fn purge(self) -> Result<()> {
+        boxed(self.remove()).await
+    }
+
+    async fn remove(self) -> Result<()> {
         let service = current()?;
         let id = self.id;
         let key = self.storage_key;
@@ -360,6 +369,10 @@ impl Blob {
 ///
 /// When the database refuses.
 pub async fn purge_unattached(older_than: Duration) -> Result<u64> {
+    boxed(purge_older(older_than)).await
+}
+
+async fn purge_older(older_than: Duration) -> Result<u64> {
     let older_than = chrono::Duration::from_std(older_than)
         .map_err(|_| Error::string("the age is too large"))?;
     let before = orm::now()? - older_than;
@@ -404,6 +417,13 @@ pub async fn purge_unattached(older_than: Duration) -> Result<u64> {
     Ok(purged)
 }
 
+/// The work of one call behind a box. Unboxed, every query of it would be laid
+/// out in the future of the handler that awaits it: large on the stack, and deep
+/// enough that an app would need a higher `recursion_limit`.
+fn boxed<'a, T>(work: impl Future<Output = T> + Send + 'a) -> BoxFuture<'a, T> {
+    Box::pin(work)
+}
+
 /// The attachments of one name on one record.
 struct Slot {
     record_type: &'static str,
@@ -427,6 +447,10 @@ impl Slot {
         Attachment::filter(Attachment::record_type.eq(self.record_type))
             .filter(Attachment::record_id.eq(self.record_id.clone()))
             .filter(Attachment::name.eq(self.name))
+    }
+
+    async fn any(&self) -> Result<bool> {
+        Ok(self.query().exists().await?)
     }
 
     async fn blobs(&self) -> Result<Vec<Blob>> {
@@ -563,14 +587,22 @@ pub async fn __purge_record<M: Keyed, E: Executor>(record: &M, db: &E) -> orm::R
 where
     M::Key: Display,
 {
+    boxed(purge_record(M::TABLE, record.key().to_string(), db)).await
+}
+
+async fn purge_record<E: Executor>(
+    record_type: &'static str,
+    record_id: String,
+    db: &E,
+) -> orm::Result<()> {
     // A savepoint of the delete's transaction: an executor this can write on.
     let Some(savepoint) = db.__savepoint().await? else {
         return Err(orm::Error::Configuration(
             "attachments are purged inside the delete's transaction".to_string(),
         ));
     };
-    let attachments = Attachment::filter(Attachment::record_type.eq(M::TABLE))
-        .filter(Attachment::record_id.eq(record.key().to_string()))
+    let attachments = Attachment::filter(Attachment::record_type.eq(record_type))
+        .filter(Attachment::record_id.eq(record_id))
         .all()
         .on(&savepoint)
         .await?;
@@ -621,7 +653,7 @@ where
     /// When the storage service or the database refuses, or the signed id is
     /// not a finished upload.
     pub async fn attach(&self, attachable: impl Into<Attachable>) -> Result<Blob> {
-        self.slot().attach_new(attachable.into(), true).await
+        boxed(self.slot().attach_new(attachable.into(), true)).await
     }
 
     /// Whether a file is attached.
@@ -630,7 +662,7 @@ where
     ///
     /// When the database refuses.
     pub async fn attached(&self) -> Result<bool> {
-        Ok(self.slot().query().exists().await?)
+        boxed(self.slot().any()).await
     }
 
     /// The attached blob.
@@ -639,7 +671,7 @@ where
     ///
     /// When the database refuses.
     pub async fn blob(&self) -> Result<Option<Blob>> {
-        Ok(self.slot().blobs().await?.pop())
+        Ok(boxed(self.slot().blobs()).await?.pop())
     }
 
     /// The attached file's bytes.
@@ -672,7 +704,7 @@ where
     ///
     /// When the database refuses.
     pub async fn detach(&self) -> Result<()> {
-        self.slot().clear(false).await
+        boxed(self.slot().clear(false)).await
     }
 
     /// Detaches the file and removes it.
@@ -681,7 +713,7 @@ where
     ///
     /// When the database refuses.
     pub async fn purge(&self) -> Result<()> {
-        self.slot().clear(true).await
+        boxed(self.slot().clear(true)).await
     }
 }
 
@@ -705,7 +737,7 @@ where
     /// When the storage service or the database refuses, or the signed id is
     /// not a finished upload.
     pub async fn attach(&self, attachable: impl Into<Attachable>) -> Result<Blob> {
-        self.slot().attach_new(attachable.into(), false).await
+        boxed(self.slot().attach_new(attachable.into(), false)).await
     }
 
     /// Whether any file is attached.
@@ -714,7 +746,7 @@ where
     ///
     /// When the database refuses.
     pub async fn attached(&self) -> Result<bool> {
-        Ok(self.slot().query().exists().await?)
+        boxed(self.slot().any()).await
     }
 
     /// The attached blobs, oldest first.
@@ -723,7 +755,7 @@ where
     ///
     /// When the database refuses.
     pub async fn blobs(&self) -> Result<Vec<Blob>> {
-        self.slot().blobs().await
+        boxed(self.slot().blobs()).await
     }
 
     /// Detaches every file, keeping the blobs.
@@ -732,7 +764,7 @@ where
     ///
     /// When the database refuses.
     pub async fn detach(&self) -> Result<()> {
-        self.slot().clear(false).await
+        boxed(self.slot().clear(false)).await
     }
 
     /// Detaches every file and removes them.
@@ -741,6 +773,6 @@ where
     ///
     /// When the database refuses.
     pub async fn purge(&self) -> Result<()> {
-        self.slot().clear(true).await
+        boxed(self.slot().clear(true)).await
     }
 }

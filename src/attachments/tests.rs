@@ -501,6 +501,27 @@ macro_rules! on_both {
     };
 }
 
+/// An app's test runs on a thread with the default stack, not this repository's.
+#[cfg(feature = "sqlite")]
+#[test]
+#[serial_test::serial(attachments)]
+fn a_default_thread_stack_is_enough() {
+    let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let url = format!("sqlite://{}/db.sqlite?mode=rwc", dir.root.display());
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(with_app(url, many_and_destroy));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
 on_both!(
     one_lifecycle,
     many_and_destroy,
