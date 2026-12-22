@@ -59,6 +59,7 @@ pub mod mailer;
 pub mod net;
 #[cfg(feature = "notifications")]
 pub mod notifications;
+mod say;
 pub mod scheduler;
 mod spawn;
 pub use spawn::spawn;

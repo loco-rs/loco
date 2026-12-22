@@ -119,7 +119,7 @@ pub fn init<H: Hooks>(config: &config::Logger) -> Result<()> {
 ///
 /// # Errors
 /// As [`init`].
-#[cfg(loco_db)]
+#[cfg(all(loco_db, feature = "cli"))]
 pub(crate) fn init_for_db_command<H: Hooks>(config: &config::Logger, verbose: bool) -> Result<()> {
     init_for_app(H::app_name(), config, !verbose)
 }
@@ -187,7 +187,7 @@ fn init_for_app(app_name: &str, config: &config::Logger, quiet_sql: bool) -> Res
 
     if config.enable {
         // Under `--json` stdout holds the one JSON object: logs go to stderr.
-        let console_layer = if crate::cli::output::json_mode() {
+        let console_layer = if crate::say::json_mode() {
             init_layer(std::io::stderr, &config.format, true)
         } else {
             init_layer(std::io::stdout, &config.format, true)

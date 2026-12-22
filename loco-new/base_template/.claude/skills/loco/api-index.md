@@ -690,9 +690,9 @@ since they restate the trait's own API.
 - `fn` **emit_error**`(format: OutputFormat, err: &CliError) -> ExitCode` — Prints a failure in `format`: the JSON object on stdout, or the message
 - `fn` **is_interactive**`(yes: bool) -> bool` — Whether a command may prompt: only when `--yes` was not given and both
 - `fn` **json_mode**`() -> bool` — Whether the command runs under `--json`
-- `fn` **said**`() -> Vec<String>` — The lines [`say!`] has printed so far
+- `fn` **said**`() -> Vec<String>` — The lines `say!` has printed so far
 - `fn` **say_args**`(args: Arguments)` — Human-readable progress or tables a command prints while it works:
-- `fn` **set_json_mode**`(json: bool)` — Called once by the CLI entry point: under `--json`, [`say!`] writes to
+- `fn` **set_json_mode**`(json: bool)` — Called once by the CLI entry point: under `--json`, `say!` writes to
 - `fn` **success_json**`(value: &T) -> Value` — The JSON object printed for a success: `{"ok":true}` plus the fields of
 
 ### `CliError`

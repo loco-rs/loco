@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, fmt::Write, path::PathBuf};
 
-use crate::cli::output::say;
+use crate::say::say;
 use colored::Colorize;
 
 use crate::{
