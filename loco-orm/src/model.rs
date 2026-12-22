@@ -546,6 +546,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         values
     }
 
+    /// Turn a virtual `password` among the values of a write into its digest
+    /// (`#[has_secure_password]`).
+    #[doc(hidden)]
+    fn __assigned<V: crate::password::AssignedValues>(_values: &mut V) {}
+
     /// The columns a new row must be given (NOT NULL, no default, not generated): `create`
     /// is `Error::Validation` (`Blank`) for one left unset.
     #[doc(hidden)]

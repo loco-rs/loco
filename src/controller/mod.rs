@@ -66,6 +66,7 @@ pub mod inertia;
 pub mod jobs_dashboard;
 pub mod middleware;
 pub mod monitoring;
+pub mod rate_limit;
 mod request_scope;
 pub(crate) mod route_info;
 pub mod routing;

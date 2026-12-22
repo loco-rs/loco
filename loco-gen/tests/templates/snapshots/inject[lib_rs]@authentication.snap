@@ -1,0 +1,8 @@
+---
+source: loco-gen/tests/templates/authentication.rs
+expression: "read(&tree, \"src/lib.rs\")"
+---
+pub mod app;
+pub mod controllers;
+pub mod models;
+pub mod mailers;

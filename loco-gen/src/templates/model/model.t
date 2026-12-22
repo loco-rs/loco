@@ -41,13 +41,10 @@ pub enum {{e.enum_name}} {
 #[derive(serde::Deserialize)]
 {%- endif %}
 {%- for r in references %}
-#[belongs_to({{r.relation}}: {{r.model}}{% if r.custom_fk %}, foreign_key = {{r.fk}}{% endif %})]
+#[belongs_to({{r.relation}}: {{r.model}}{% if r.custom_fk %}, foreign_key = {{r.fk}}{% endif %}{% if r.nullable %}, optional{% endif %})]
 {%- endfor %}
 pub struct {{model}} {
     pub id: Id<{{model}}>,
-    {%- for r in references %}
-    pub {{r.fk}}: {% if r.nullable %}Option<Id<{{r.model}}>>{% else %}Id<{{r.model}}>{% endif %},
-    {%- endfor %}
     {%- for c in columns %}
     {%- if c.validate %}
     {{c.validate}}

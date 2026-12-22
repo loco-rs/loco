@@ -3574,6 +3574,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         {
             return Err(stale(&record, "update"));
         }
+        M::__assigned(&mut sets);
         if M::NORMALIZES {
             for (name, node) in &mut sets {
                 if let Node::Bind(bind) = node {

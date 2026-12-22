@@ -41,6 +41,7 @@ fn main() {
             with_tz,
             fields: fields(),
         },
+        "authentication" => Component::Authentication {},
         "migration" => Component::Migration {
             name,
             with_tz,

@@ -20,14 +20,11 @@ src/
 ```
 
 ```yaml
-# examples/demo/src/fixtures/users.yaml
+# src/fixtures/users.yaml — everyone's password is `12341234`
 ---
 - id: 1
-  pid: 11111111-1111-1111-1111-111111111111
   email: user1@example.com
-  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
-  api_key: lo-95ec80d7-cb60-4b70-9b4b-9ef74cb88758
-  name: user1
+  password_digest: "$2a$12$RGQsSZglckodZ4k.uc7CguGOX3WM.kPnpismgof/tda23tZE.lPke"
   created_at: "2023-11-12T12:34:56.789Z"
   updated_at: "2023-11-12T12:34:56.789Z"
 ```
@@ -42,7 +39,7 @@ Add a call to `db::seed::<Model>` in your app's `Hooks::seed` implementation, on
 use std::path::Path;
 use loco_rs::{app::{AppContext, Hooks}, db, Result};
 
-use crate::models::users::User;
+use crate::models::user::User;
 
 impl Hooks for App {
     // ...

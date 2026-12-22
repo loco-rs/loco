@@ -7,7 +7,7 @@
 # secret or a localhost database is worse than one that refuses to boot.
 #
 # The variables this file requires:
-#   DATABASE_URL, JWT_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
+#   DATABASE_URL, JWT_SECRET, SESSION_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
 #   depending on which features you generated.
 
 # Application logging configuration
@@ -37,6 +37,9 @@ server:
   # The UI hostname or IP address that mailers will point to.
   # Required: links in outgoing mail have to name the real host.
   host: <%= get_env(name="HOST") %>
+  # The hosts this app answers for; any other gets a 403. Without a list it is
+  # the one in `host`. `.example.com` includes the subdomains.
+  # hosts: [example.com, .example.com]
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
   {%- if settings.asset %}

@@ -50,6 +50,10 @@ impl Generator<'_> {
             })
         });
         let generated: Vec<Tokens> = generated.chain(tokens).chain(nil_left_out).collect();
+        let secure_assigned = self.secure_assigned();
+        let assigned = secure_assigned
+            .is_some()
+            .then(|| quote! { <Self as #p::Model>::__assigned(&mut values); });
         let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
         let normalized_values =
             normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
@@ -58,10 +62,13 @@ impl Generator<'_> {
             fn __generated(
                 mut values: ::std::vec::Vec<(&'static str, #p::Bind)>,
             ) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                #assigned
                 #(#generated)*
                 #normalized_values
                 values
             }
+
+            #secure_assigned
         }
     }
 

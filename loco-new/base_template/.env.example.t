@@ -27,6 +27,9 @@
 
 # Secret for signing JWTs. Generate one with `openssl rand -base64 64`.
 # JWT_SECRET=
+
+# Secret for signing cookies and password reset links. Generate one the same way.
+# SESSION_SECRET=
 {%- endif %}
 {%- if settings.background %}
 {%- if settings.background.mode == "BackgroundQueue" %}

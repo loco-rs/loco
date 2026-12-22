@@ -41,10 +41,7 @@ The `Task` trait has two parts: `task()` describes the task (its name and a help
 ```rust
 use loco_rs::prelude::*;
 
-use crate::{
-    mailers::auth::AuthMailer,
-    models::users::{RegisterParams, User},
-};
+use crate::models::user::User;
 
 pub struct UserCreate;
 #[async_trait]
@@ -52,25 +49,19 @@ impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:create".to_string(),
-            detail: "Create a new user with email, name, and password.\n\
-                     Usage: cargo loco task user:create email:user@example.com name:\"John Doe\" password:\"secret\""
+            detail: "Create a user who can sign in.\n\
+                     Usage: cargo loco task user:create email:user@example.com password:securepassword"
                 .to_string(),
         }
     }
 
-    async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _app_context: &AppContext, vars: &task::Vars) -> Result<()> {
         let email = vars.cli_arg("email").map_err(|_| Error::string("email is mandatory"))?;
-        let name = vars.cli_arg("name").map_err(|_| Error::string("name is mandatory"))?;
         let password = vars.cli_arg("password").map_err(|_| Error::string("password is mandatory"))?;
 
-        let register_params = RegisterParams {
-            email: email.to_string(),
-            password: password.to_string(),
-            name: name.to_string(),
-        };
-        let user = User::create_with_password(&register_params, &app_context.db).await?;
-
-        AuthMailer::send_welcome(app_context, &user).await?;
+        let user = User::register(email, password)
+            .await
+            .map_err(|err| Error::string(&format!("could not create the user: {err}")))?;
 
         println!("user created: {}", user.email);
         Ok(())
@@ -78,7 +69,7 @@ impl Task for UserCreate {
 }
 ```
 
-(Adapted from the SaaS starter's `src/tasks/user_create.rs`.)
+(Adapted from the starter's `src/tasks/user_create.rs`.)
 
 `vars.cli_arg("key")` reads a `key:value` pair passed on the command line; it returns a `Result<&str>`, so missing required arguments become a clear task error rather than a panic (and you own no allocation â€” call `.to_string()` when you need one).
 
@@ -104,7 +95,7 @@ Registering a task under a name that's already taken replaces the previous one â
 ## 4. Run it
 
 ```sh
-cargo loco task user:create email:user@example.com name:"John Doe" password:secret
+cargo loco task user:create email:user@example.com password:securepassword
 ```
 
 General form:

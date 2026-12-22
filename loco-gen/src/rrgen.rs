@@ -290,6 +290,8 @@ fn template_engine() -> Tera {
 
 pub struct RRgen {
     working_dir: Option<PathBuf>,
+    /// Do not print the files written.
+    quiet: bool,
     template_engine: Tera,
 }
 
@@ -297,6 +299,7 @@ impl Default for RRgen {
     fn default() -> Self {
         Self {
             working_dir: None,
+            quiet: false,
             template_engine: template_engine(),
         }
     }
@@ -308,6 +311,19 @@ impl RRgen {
         Self {
             working_dir: Some(path.as_ref().to_path_buf()),
             ..Default::default()
+        }
+    }
+
+    /// Writes files without printing their names.
+    #[must_use]
+    pub const fn quiet(mut self) -> Self {
+        self.quiet = true;
+        self
+    }
+
+    fn say(&self, what: &str, path: &Path) {
+        if !self.quiet {
+            say!("{what}: {}", path.display());
         }
     }
 
@@ -331,7 +347,7 @@ impl RRgen {
         };
 
         if frontmatter.skip_exists && path_to.exists() {
-            say!("skipped (exists): {}", path_to.display());
+            self.say("skipped (exists)", &path_to);
             return Ok(GenResult::Skipped);
         }
         if let Some(skip_glob) = frontmatter.skip_glob {
@@ -343,7 +359,7 @@ impl RRgen {
                 |dir| dir.join(&skip_glob).to_string_lossy().into_owned(),
             );
             if glob::glob(&skip_glob)?.count() > 0 {
-                say!("skipped (exists): {}", path_to.display());
+                self.say("skipped (exists)", &path_to);
                 return Ok(GenResult::Skipped);
             }
         }
@@ -358,15 +374,15 @@ impl RRgen {
         let pending = self.plan_injections(frontmatter.injections.as_deref())?;
 
         if path_to.exists() {
-            say!("overwritten: {}", path_to.display());
+            self.say("overwritten", &path_to);
         } else {
-            say!("added: {}", path_to.display());
+            self.say("added", &path_to);
         }
         write_file(&path_to, &body)?;
 
         for (path, content) in pending {
             write_file(&path, &content)?;
-            say!("injected: {}", path.display());
+            self.say("injected", &path);
         }
 
         Ok(GenResult::Generated {

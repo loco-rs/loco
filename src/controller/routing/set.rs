@@ -326,6 +326,35 @@ impl RouteSet {
         self
     }
 
+    /// Draws `draw` with its routes open to signed-out requests, under a
+    /// scope that has [`RequireAuthentication`](crate::auth::RequireAuthentication):
+    /// Rails' `allow_unauthenticated_access`.
+    ///
+    /// ```rust
+    /// # use loco_rs::{auth::RequireAuthentication, controller::RouteSet};
+    /// # async fn index() -> &'static str { "" }
+    /// # let mut routes = RouteSet::new();
+    /// routes.scope("/", |routes| {
+    ///     routes.layer(RequireAuthentication);
+    ///     routes.get("/posts", index);
+    ///     routes.allow_unauthenticated(|routes| {
+    ///         routes.get("/session/new", index);
+    ///     });
+    /// });
+    /// ```
+    #[cfg(feature = "auth")]
+    pub fn allow_unauthenticated<F>(&mut self, draw: F) -> &mut Self
+    where
+        F: FnOnce(&mut Self),
+    {
+        let start = self.routes.len();
+        draw(self);
+        for route in self.routes.iter_mut().skip(start) {
+            route.allow_unauthenticated();
+        }
+        self
+    }
+
     /// Requires every request to the current scope to pass `check`: Rails'
     /// `constraints(lambda) do .. end`.
     pub fn constraint_fn<F>(&mut self, check: F) -> &mut Self

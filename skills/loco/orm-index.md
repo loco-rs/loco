@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::orm::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`
+`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`
 
 ## `loco_rs::orm`
 
@@ -1097,6 +1097,7 @@ since they restate the trait's own API.
 - `fn` **create_and_load_schema**`(configs: &mut DatabaseConfigs, i: usize, env_name: &str, reconstruct: impl Trait) -> Result<()>` — Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name`…
 ## `encryption`
 
+- `struct` **Configured** — The scheme of a `#[encrypts]` column: the application's keys ([`Encryptor::install`])
 - `struct` **Encrypted** — A `text` column holding an encrypted string
 - `struct` **EncryptedBytes** — A `bytea`/`blob` column holding encrypted bytes (Rails `encrypts :logo` on a binary column)
 - `struct` **EncryptedDocument** — A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T` is…
@@ -1165,6 +1166,8 @@ since they restate the trait's own API.
 - `fn` **encrypt_json_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt raw bytes; the stored value is the message text as bytes (a `bytea`/`blob` column holds…
 - `fn` **encrypt_via**`(self: &Self, plaintext: &str, deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<String>` — [`encrypt`](Self::encrypt) with the attribute's own key provider (`encrypts :x, key_provider: ..`…
 - `fn` **encrypted**`(self: &Self, stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted?`)
+- `fn` **install**`(self: Self) -> bool` — Make these the application's keys, the ones `#[encrypts]` columns use (Rails…
+- `fn` **installed**`() -> Option<&Self>` — The application's keys ([`install`](Self::install)); `None` when none are set
 - `fn` **new**`(config: &EncryptionConfig) -> Res<Self>` — Derive the keys from the config
 - `fn` **supports_unencrypted**`(self: &Self) -> bool` — Whether plain text in the column is read as is (`support_unencrypted_data`)
 - `fn` **try_with_compressor**`(self: Self, compress: bool) -> Res<Self>` — [`Encryptor::with_compressor`] that reports the refused combination: a custom compressor with…
@@ -1364,6 +1367,7 @@ since they restate the trait's own API.
 
 - `variant` **Accepted** — `acceptance`: the value is not an accepted one (Rails `:accepted`)
 - `variant` **Blank** — `presence`: nil, empty or blank
+- `variant` **Confirmation** — `#[has_secure_password]`: a confirmation that differs from the attribute it confirms
 - `variant` **Custom** — A message of the caller's own (`errors.add(column, "text")`, a `custom` rule)
 - `variant` **EqualTo** — `numericality(equal_to)`: not the value (Rails `:equal_to`)
 - `variant` **Even** — `numericality(even)`: the number is odd
@@ -1592,6 +1596,7 @@ since they restate the trait's own API.
 - `fn` **is_read_statement**`(sql: &str) -> bool` — Whether a statement only reads (Rails `write_query?` is its negation): `SELECT`, `WITH`, `EXPLAIN`…
 - `fn` **now**`() -> Result<Timestamp>` — The clock time of the database statements run on when none is named ([`Current`]), as `db.now()`…
 - `fn` **pretty_plan**`(header: &str, lines: &[String]) -> String` — PostgreSQL's plan as Rails' `ExplainPrettyPrinter` writes it: the header centred over a dash rule…
+- `fn` **set_bind_mask**`(mask: Option<Arc<dyn Fn + Send + Sync>>)` — Install (or clear) the predicate saying which bind names the log hides: `filter` sets it from the…
 - `fn` **set_disable_prepared_statements**`(on: bool)` — Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends…
 - `fn` **set_strict_strings_by_default**`(on: bool)` — The process-wide default for [`ConnectOptions::strict_strings`] (Rails…
 - `fn` **set_verbose_query_logs**`(value: bool)` — `ActiveRecord.verbose_query_logs = value`: follow each statement's line with the caller's source…
@@ -1756,7 +1761,7 @@ since they restate the trait's own API.
 - `fn` **after_commit**`(self: &Self, f: F)` — [`Transaction::after_commit`] of the transaction statements run in; with none open the work already…
 - `fn` **after_rollback**`(self: &Self, f: F)` — [`Transaction::after_rollback`] of the transaction statements run in; with none open nothing can…
 - `fn` **db**`() -> Option<Db>` — The database [`Current::get`] resolves to; in a transaction scope, the pool behind it
-- `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block, else the default database…
+- `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block
 - `fn` **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>` — [`Transaction::savepoint`] in the transaction statements run in (Rails…
 - `fn` **set_rollback_only**`(self: &Self)` — [`Transaction::set_rollback_only`] of the block statements run in; nothing outside one
 - `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — [`Transaction::transaction`]: inside a transaction, `f` runs in a savepoint of it (Rails…
@@ -1780,7 +1785,6 @@ since they restate the trait's own API.
 - **clear_schema_cache**`(self: &Self)`
 - **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
 - **columns_hash**`(self: &Self, table: impl Trait) -> Result<Arc<Vec<CachedColumn>>>`
-- **connect**`(url: &str) -> Result<Self>`
 - **connect_with**`(options: ConnectOptions) -> Result<Self>`
 - **connected_to**`(self: &Self, role: Role) -> RoleDb`
 - **create_database**`(url: &str, options: Option<&str>) -> Result<bool>`
@@ -1798,7 +1802,6 @@ since they restate the trait's own API.
 - **reset_column_information**`(self: &Self, table: impl Trait)`
 - **scope**`(self: &Self, fut: F) -> impl Trait`
 - **set_callback**`(self: &Self, phase: CallbackPhase, name: &str, on: Option<Op>, run: impl Trait)`
-- **set_default**`(self: &Self)`
 - **set_deprecated_associations**`(self: &Self, config: DeprecatedAssociations)`
 - **set_query_logs**`(self: &Self, logs: QueryLogs)`
 - **shared_cache**`(self: &Self) -> bool`
@@ -1825,6 +1828,7 @@ since they restate the trait's own API.
 - **collation**`(self: &Self) -> Result<Option<String>>`
 - **column_names**`(self: &Self, table: impl Trait) -> Result<Vec<String>>`
 - **columns_hash_cached**`(self: &Self, table: impl Trait) -> bool`
+- **connect**`(url: &str) -> Result<Self>`
 - **connection_pool**`(self: &Self) -> PoolHandle`
 - **database_exists**`(url: &str) -> Result<bool>`
 - **default_isolation**`(self: &Self) -> Option<Isolation>`

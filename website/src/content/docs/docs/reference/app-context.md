@@ -116,9 +116,10 @@ To read a stashed value from inside a handler, use the extractor of the same nam
 - `controller::extractor::valid::{Valid, Invalid}` and, with a database, `{ValidWith, ValidateWith, Rules}` — validating extractors
 - `controller::extractor::validate::{JsonValidate, JsonValidateWithMessage}` — the deprecated 1.x validating extractors
 - `controller::views::{engines::TeraView, ViewEngine, ViewRenderer}`
-- `controller::{Json, Routes}`
+- `controller::{Json, Resources, RouteInfo, RouteSet, RouteTable}` and `controller::rate_limit::RateLimit`
 
 **Feature-gated**
+- `#[cfg(feature = "auth")] auth::{Authentication, RequireAuthentication}`, `auth::session::{Session, CurrentUser, MaybeCurrentUser, SessionUser, Flash}`, `auth::cookies::{SignedCookies, EncryptedCookies}`
 - `#[cfg(feature = "auth")] controller::extractor::auth` (the whole `auth` extractor module: `JWT`, `JWTWithUser`, `ApiToken`, `UserClaims`, token-extraction helpers)
 - `#[cfg(feature = "with-db")]`:
   - `orm` — the ORM crate itself (`loco_rs::orm`, i.e. loco-orm), for names the prelude does not carry: `orm::Page`, `orm::LikePattern`, `orm::sanitize_like`, `orm::migrate`, and the ORM's own `orm::Error` / `orm::Result` / `orm::Json` / `orm::Query`

@@ -1,0 +1,9 @@
+---
+source: loco-gen/tests/templates/authentication.rs
+expression: "read(&tree, \"Cargo.toml\")"
+---
+[package]
+name = "tester"
+
+[dependencies]
+loco-rs = { version = "1.4", default-features = false, features = ["mailer", "auth", "sqlite"] }

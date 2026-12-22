@@ -16,7 +16,7 @@ This assumes the models from [Add a model](/docs/how-to/add-model). The many-to-
 ```rust
 // src/models/posts.rs
 use super::comments::Comment;
-use super::users::User;
+use super::user::User;
 use loco_rs::prelude::*;
 
 #[model(crate = loco_rs::orm, timestamps)]
@@ -25,13 +25,12 @@ use loco_rs::prelude::*;
 #[has_many(comments: Comment)]
 pub struct Post {
     pub id: Id<Post>,
-    pub user_id: Id<User>,
     pub title: String,
 }
 ```
 
 ```rust
-// src/models/users.rs
+// src/models/user.rs
 use super::{comments::Comment, posts::Post};
 
 #[model(crate = loco_rs::orm)]

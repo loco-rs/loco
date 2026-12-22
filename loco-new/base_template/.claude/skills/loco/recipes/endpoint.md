@@ -210,7 +210,7 @@ let href = path(comments::show, [("post_id", 7), ("id", 3)])?;
 
 // anywhere there is a ctx (a mailer, a worker, a task): no request needed
 let href = ctx.path(posts::show, post.id.into_inner())?;   // "/api/posts/7"
-let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:5150/api/auth/verify/…"
+let link = ctx.url_for(passwords::edit, &token)?;          // "http://localhost:5150/passwords/…/edit"
 ```
 
 ```html
@@ -227,16 +227,16 @@ let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:
   keeps its `/`. A value of `.` or `..` (or such a segment, or an empty one,
   inside a `{*rest}` value) is an `Err`: a browser would resolve it to
   another route.
-- `url_for` prefixes `ctx.config.server.full_url()`, which is
-  `{server.host}:{server.port}`: the port is always written. Set
-  `server.host` and `server.port` per environment; behind a proxy on the
-  default port, join your own base URL with `ctx.path(..)` instead.
+- `url_for` prefixes `ctx.config.server.full_url()`: `server.host` as
+  written, so set it to the public URL (`https://example.com`) per
+  environment. Only a plain-HTTP loopback host with no port
+  (`http://localhost`) gets `server.port` added.
 - In Tera, `to` is the handler's name or any `::`-suffix of its full path
   (`posts::show`); every other argument fills the `{param}` of that name, and
   must be a string, an integer or a bool.
   `path(..)` works while a request is being rendered. A mailer template is
   rendered outside one: build the URL in Rust with `ctx.url_for` and pass it
-  in as a local (see `src/mailers/auth.rs`).
+  in as a local (see `src/mailers/passwords_mailer.rs`).
 - A handler routed at two paths is ambiguous: `path` returns an error naming
   both. Name one with `.name("api_post")` and use
   `ctx.routes.path_named("api_post", id)`.
@@ -250,8 +250,9 @@ let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:
 
 `format::json(user)` on a `User` would put the password hash and API key on the
 wire (`#[model]` does not derive `Serialize`, so it does not compile until
-someone adds the derive — do not). Render a response type from `src/views/` (where `scaffold` puts them) or
-`src/views/` (where the starter keeps its auth responses):
+someone adds the derive — do not). Render a response type from `src/views/`,
+where `scaffold` puts them (the generated `controllers/sessions.rs` keeps its
+`UserView` beside the handlers):
 
 ```rust
 // src/views/post.rs
@@ -462,7 +463,7 @@ is 404, a validation failure is the validation response, `UniqueViolation` and
 
 ```rust
 // The 404 is already correct — there is nothing to add.
-let user = User::find_by_pid(&pid, &ctx.db).await?;
+let user = User::find(id).await?;
 ```
 
 **409, not 400, is the default for a duplicate** that reaches the unique index
@@ -470,8 +471,8 @@ let user = User::find_by_pid(&pid, &ctx.db).await?;
 your API contract says a conflict must be 400, say so explicitly — `?` will not:
 
 ```rust
-let user = match User::create_with_password(&params, &ctx.db).await {
-    Err(ModelError::EntityAlreadyExists) => return bad_request("that email is taken"),
+let item = match Item::create_from(&params, &ctx.db).await {
+    Err(ModelError::EntityAlreadyExists) => return bad_request("that name is taken"),
     other => other?,
 };
 ```

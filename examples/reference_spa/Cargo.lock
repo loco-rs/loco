@@ -1855,6 +1855,7 @@ dependencies = [
 name = "loco-rs"
 version = "1.4.0"
 dependencies = [
+ "aes-gcm",
  "argon2",
  "async-trait",
  "axum",

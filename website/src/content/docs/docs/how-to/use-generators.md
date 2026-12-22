@@ -56,7 +56,7 @@ Every generator writes files relative to your project root and prints what it cr
 
 `scaffold` and `controller` are **adaptive** — no kind flag. They generate a JSON API by default, and a scaffold additionally emits typed React hooks/pages when the app has a `frontend/`. (The old `--api`/`--html`/`--htmx` flags were removed in 1.0: `--api` is still accepted as a no-op so existing commands keep working; server-rendered HTML/HTMX views were replaced by the React SPA frontend.)
 
-Scaffolded routes require a JWT by default, so `curl`-ing one without a bearer token answers `401` — pass `--no-auth` for a public resource. A generated `controller` is public by default; `--auth` is its opt-in mirror. See [Authentication on generated routes](/docs/reference/generators#authentication-on-generated-routes).
+Scaffolded routes need a signed-in user by default, so `curl`-ing one without a token answers `401` — pass `--no-auth` for a public resource. In an app with `generate authentication` a generated `controller` is protected too; elsewhere it is public unless you pass `--auth`. See [Authentication on generated routes](/docs/reference/generators#authentication-on-generated-routes).
 
 This is a summary for orientation only — the exhaustive, verified dictionary of every kind, every flag, and migration-name inference rules is the [Generators & field types reference](/docs/reference/generators); the raw CLI flag shapes are also in the [CLI reference](/docs/reference/cli#2-4-generate-subcommands).
 

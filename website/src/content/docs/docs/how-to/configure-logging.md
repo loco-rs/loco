@@ -82,7 +82,18 @@ logger:
 
 With `rotation: daily` and the settings above, you'll get files like `./logs/myapp.<date>.log`, rotated once a day, with only the newest 7 kept around.
 
-## 5. Verify
+## 5. Filter secrets out of the log
+
+Every log line is filtered, as Rails' `config.filter_parameters` but for all of the log: a value whose name contains one of the filter's parts is written as `[FILTERED]`. That covers `?token=..` in a URL, a `tracing` field, a JSON body, a `Debug` dump and the values in the SQL log. Without configuration the list is Rails':
+
+```yaml
+logger:
+  filter_parameters: [passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc]
+```
+
+A list you set replaces the default, so keep the parts you still want. The names of `#[encrypts]` columns are added to it. A layer you add in `Hooks::init_logger` is filtered when it is built with `loco_rs::logger::init_layer` or writes through `loco_rs::logger::filter::Filtered`.
+
+## 6. Verify
 
 Start the app and confirm the shape you expect shows up:
 

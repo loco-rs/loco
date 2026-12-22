@@ -51,6 +51,14 @@ pub trait Executer: Send + Sync {
     /// invalid or if a file system error occurs.
     fn create_file(&self, path: &Path, content: String) -> Result<PathBuf>;
 
+    /// Runs `generate authentication` on the target app, whose crate is
+    /// `app_name`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the generator fails.
+    fn authentication(&self, app_name: &str) -> Result<()>;
+
     /// Copies an entire directory from the specified path.
     ///
     /// # Errors

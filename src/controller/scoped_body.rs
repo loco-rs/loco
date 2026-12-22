@@ -3,7 +3,7 @@
 //! The router's request scope (see `scope_request`) covers the future that
 //! produces the response. A streaming body (`Body::from_stream`, SSE) is
 //! polled after that future returns, by hyper, so without help its ORM calls
-//! would fall back to the process default database and [`crate::clock::now`]
+//! would find no database in scope and [`crate::clock::now`]
 //! would read the wall clock. [`ScopedBody`] re-enters the request's clock,
 //! route table and database around every poll of the body it wraps.
 

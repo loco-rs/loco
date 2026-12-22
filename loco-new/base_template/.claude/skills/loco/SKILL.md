@@ -51,7 +51,7 @@ src/
   models/
     <name>.rs             the `#[model]` struct (fields = columns) + your domain logic
   migrations/             loco-orm migrations (`impl Change`), listed in mod.rs
-  views/                  the starter's own response types (auth.rs, or home.rs without a db)
+  views/                  your own response types: `common.rs` (Page<T>, ApiError) + one per scaffolded model
                           — either way, models never go on the wire directly
   jobs/                   Job impls (`perform_later`), registered in Hooks::jobs
   mailers/                mailer structs + templates/
@@ -88,7 +88,7 @@ Then, by subject:
 | `recipes/cache.md` | Caching anything. **Read before using `ctx.cache`** — a `Null` cache (no `cache:` block) stores nothing and its writes error |
 | `recipes/config.md` | Settings, environments, secrets, and anything that differs between dev and production |
 | `recipes/middleware.md` | Middleware composition, ordering, config |
-| `recipes/auth.md` | JWT, API keys, protecting handlers |
+| `recipes/auth.md` | Sign-in, protecting routes, JWT, API keys, OAuth, rate limits |
 | `recipes/testing.md` | Request tests, model tests, fixtures, snapshots |
 
 ## Do not guess API names
