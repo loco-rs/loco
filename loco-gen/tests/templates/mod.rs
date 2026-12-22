@@ -1,6 +1,7 @@
 mod anchors;
 #[cfg(feature = "with-db")]
 mod attachments;
+#[cfg(feature = "with-db")]
 mod authentication;
 mod controller;
 mod deployment;
@@ -14,6 +15,7 @@ mod migration;
 #[cfg(feature = "with-db")]
 mod model;
 mod notifier;
+#[cfg(feature = "with-db")]
 mod oauth;
 #[cfg(feature = "with-db")]
 mod scaffold;

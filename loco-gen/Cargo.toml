@@ -51,9 +51,6 @@ toml = { version = "0.8", optional = true }
 tree-fs = { version = "0.3", optional = true }
 
 [dev-dependencies]
-# To check that a replayed rendering is what `loco new` writes. A cycle cargo
-# allows: `loco` depends on this crate.
-loco-new = { package = "loco", path = "../loco-new" }
 tree-fs = { version = "0.3" }
 syn = { version = "2", features = ["full"] }
 serial_test = "3.1.1"

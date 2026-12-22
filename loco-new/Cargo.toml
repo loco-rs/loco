@@ -52,6 +52,7 @@ rand = { version = "0.9" }
 tree-fs = { version = "0.3" }
 
 [dev-dependencies]
+loco-gen = { path = "../loco-gen", version = "2.0.0", features = ["app-update"] }
 uuid = { version = "1.11.0", features = ["v4", "fast-rng"] }
 semver = { version = "1" }
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }

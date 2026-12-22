@@ -55,13 +55,13 @@ with_settings!({
 
 Both combine a base table with the shared date filter (`get_cleanup_date()`); `cleanup_user_model()` additionally folds in `get_cleanup_model()` (the `id: N` → `id: ID` rule). If you need a custom combination, the individual tables (`get_cleanup_user_model()`, `get_cleanup_date()`, `get_cleanup_model()`, `get_cleanup_mail()`) are public too — build your own `Vec<(&str, &str)>` filter list from them.
 
-Use `cleanup_email()` the same way when snapshotting mailer deliveries (`ctx.mailer.unwrap().deliveries()`):
+Use `cleanup_email()` the same way when snapshotting mailer deliveries (`ctx.mailer.deliveries()`):
 
 ```rust
 with_settings!({
     filters => cleanup_email()
 }, {
-    assert_debug_snapshot!(ctx.mailer.unwrap().deliveries());
+    assert_debug_snapshot!(ctx.mailer.deliveries());
 });
 ```
 
