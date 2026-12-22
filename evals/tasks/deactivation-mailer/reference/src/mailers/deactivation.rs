@@ -3,7 +3,7 @@
 use loco_rs::prelude::*;
 use serde_json::json;
 
-use crate::models::users;
+use crate::models::user::User;
 
 static notice: Dir<'_> = include_dir!("src/mailers/deactivation/notice");
 
@@ -24,7 +24,7 @@ impl DeactivationMailer {
     /// When sending fails.
     pub async fn send_notice(
         ctx: &AppContext,
-        user: &users::User,
+        user: &User,
         retention_days: i64,
     ) -> Result<()> {
         Self::mail_template(
@@ -33,7 +33,7 @@ impl DeactivationMailer {
             mailer::Args {
                 to: user.email.clone(),
                 locals: json!({
-                    "name": user.name,
+                    "name": user.name.as_deref().unwrap_or(&user.email),
                     "retentionDays": retention_days,
                 }),
                 ..Default::default()

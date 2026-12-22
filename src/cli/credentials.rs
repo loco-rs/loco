@@ -131,12 +131,15 @@ impl PrivateDir {
                 s
             });
         let dir = std::env::temp_dir().join(name);
-        let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
-        {
+        let builder = {
             use std::os::unix::fs::DirBuilderExt;
+            let mut builder = std::fs::DirBuilder::new();
             builder.mode(0o700);
-        }
+            builder
+        };
+        #[cfg(not(unix))]
+        let builder = std::fs::DirBuilder::new();
         builder.create(&dir)?;
         // Ctrl-C ends the process without running `Drop`: remove the
         // decrypted file first.

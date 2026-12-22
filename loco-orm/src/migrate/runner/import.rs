@@ -1,4 +1,4 @@
-//! Carrying over the migrations SeaORM recorded in `seaql_migrations`, and refusing to run
+//! Carrying over the migrations `SeaORM` recorded in `seaql_migrations`, and refusing to run
 //! on a database whose records were not carried over.
 
 use std::collections::BTreeMap;
@@ -8,19 +8,19 @@ use crate::error::{Dialect, Error, Result};
 use crate::render::ddl::quote;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
-/// The table SeaORM records applied migrations in.
+/// The table `SeaORM` records applied migrations in.
 const SEAORM_LEDGER: &str = "seaql_migrations";
 
 /// One row of `seaql_migrations` and the migration in the code it stands for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportedMigration {
-    /// The name SeaORM recorded (`m20220101_000001_users`).
+    /// The name `SeaORM` recorded (`m20220101_000001_users`).
     pub source: String,
     /// The version of the migration in the code.
     pub version: i64,
     /// The name of the migration in the code (`users`).
     pub name: String,
-    /// When SeaORM applied it.
+    /// When `SeaORM` applied it.
     pub applied_at: Timestamp,
 }
 
@@ -98,7 +98,7 @@ fn parse_name(text: &str) -> Option<(i64, String)> {
 /// The migration in the code that `source` recorded.
 ///
 /// Version and name have to agree. A name alone is enough in two cases, when one migration has
-/// it: SeaORM recorded a name without a version, or several migrations under one version, which
+/// it: `SeaORM` recorded a name without a version, or several migrations under one version, which
 /// loco-orm does not accept, so all but one had to be given a new version.
 fn matching<'e>(source: &str, sources: &[Source], entries: &[&'e Entry]) -> Option<&'e Entry> {
     let parsed = parse_name(source);
@@ -212,7 +212,7 @@ impl Session {
         }
     }
 
-    /// `Error::UnimportedMigrations` when SeaORM migrated this database and the ledger records
+    /// `Error::UnimportedMigrations` when `SeaORM` migrated this database and the ledger records
     /// none of what it applied. Only reads.
     pub(super) async fn refuse_unimported(&self) -> Result<()> {
         let sources = self.seaorm_rows().await?;
@@ -236,7 +236,7 @@ impl Session {
 }
 
 impl Migrator<'_> {
-    /// Fail with `Error::UnimportedMigrations` when SeaORM migrated this database (Loco 1.x) and
+    /// Fail with `Error::UnimportedMigrations` when `SeaORM` migrated this database (Loco 1.x) and
     /// `schema_migrations` records none of what it applied. Every other method that opens the
     /// database checks this first, before it changes anything; this one changes nothing at all.
     pub async fn check_imported(&self) -> Result<()> {
@@ -251,8 +251,8 @@ impl Migrator<'_> {
             .await
     }
 
-    /// Record the migrations SeaORM applied (`seaql_migrations`) in `schema_migrations`, in one
-    /// transaction, with the time SeaORM applied each. No other table is written, and
+    /// Record the migrations `SeaORM` applied (`seaql_migrations`) in `schema_migrations`, in one
+    /// transaction, with the time `SeaORM` applied each. No other table is written, and
     /// `seaql_migrations` stays. A migration already recorded is left as it is, so running it
     /// again changes nothing.
     ///

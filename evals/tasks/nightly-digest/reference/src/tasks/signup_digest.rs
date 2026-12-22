@@ -1,7 +1,7 @@
 use chrono::Duration;
 use loco_rs::prelude::*;
 
-use crate::models::users;
+use crate::models::user::User;
 
 /// Reports how many users signed up in a recent window.
 ///
@@ -30,7 +30,7 @@ impl Task for SignupDigest {
             .unwrap_or(24);
 
         let since = ctx.clock.now() - Duration::hours(hours);
-        let count = users::User::count_registered_since(&ctx.db, since).await?;
+        let count = User::count_registered_since(since).await?;
 
         tracing::info!(hours, count, "signup digest");
         Ok(())

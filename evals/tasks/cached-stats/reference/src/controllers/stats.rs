@@ -3,7 +3,7 @@ use std::time::Duration;
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::users;
+use crate::models::user::User;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct UserStats {
@@ -21,7 +21,7 @@ pub async fn users_total(State(ctx): State<AppContext>) -> Result<Response> {
     let total = ctx
         .cache
         .get_or_insert_with_expiry("stats:users:total", Duration::from_secs(60), async {
-            users::User::count_all(&ctx.db).await.map_err(Into::into)
+            User::count_all().await.map_err(Into::into)
         })
         .await?;
 

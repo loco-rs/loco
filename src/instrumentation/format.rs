@@ -11,7 +11,7 @@ use tracing_subscriber::{
 use super::{record::RequestRecord, REQUEST_TARGET};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Style {
+pub enum Style {
     /// `compact` and `pretty`: request records are for other layers.
     Plain,
     /// `json`: a request record is its own object on one line.
@@ -22,7 +22,7 @@ pub(crate) enum Style {
 
 /// `inner`, with request records (and, for `rails`, everything) printed as
 /// `style` says.
-pub(crate) struct LocoFormat<F> {
+pub struct LocoFormat<F> {
     pub(crate) inner: F,
     pub(crate) style: Style,
 }

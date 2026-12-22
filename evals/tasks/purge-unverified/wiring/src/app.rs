@@ -1,18 +1,13 @@
 use crate::settings::AppSettings;
 #[allow(unused_imports)]
-use crate::{routes, 
-    initializers,
-    jobs::{download_job::DownloadJob, purge_unverified_job::PurgeUnverifiedJob},
-    models::users::User,
-    tasks,
-};
-use async_trait::async_trait;
+use crate::{initializers, jobs::download_job::DownloadJob, models::user::User, routes, tasks};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
     db,
+    describe::Models,
     environment::Environment,
     jobs::Jobs,
     task::Tasks,
@@ -22,6 +17,10 @@ use std::path::Path;
 
 pub struct App;
 impl Hooks for App {
+    fn authentication() -> loco_rs::auth::Authentication {
+        loco_rs::auth::Authentication::by::<crate::models::user::User>()
+    }
+
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
     }
@@ -44,25 +43,36 @@ impl Hooks for App {
         create_app::<Self>(mode, environment, config).await
     }
 
-    async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-        Ok(vec![Box::new(
-            initializers::view_engine::ViewEngineInitializer,
-        )])
+    fn initializers(
+        _ctx: &AppContext,
+    ) -> impl std::future::Future<Output = Result<Vec<Box<dyn Initializer>>>> + Send {
+        let initializer: Box<dyn Initializer> =
+            Box::new(initializers::view_engine::ViewEngineInitializer);
+        std::future::ready(Ok(vec![initializer]))
     }
 
-    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    fn after_context(
+        ctx: AppContext,
+    ) -> impl std::future::Future<Output = Result<AppContext>> + Send {
         // Parse the `settings:` block once, so a typo in it fails boot rather
         // than the first request that reads it.
-        ctx.settings::<AppSettings>()?;
-        Ok(ctx)
+        std::future::ready(ctx.settings::<AppSettings>().map(|_| ctx))
     }
 
     fn routes(routes: &mut RouteSet) {
         routes::draw(routes);
     }
+
     fn jobs(jobs: &mut Jobs) {
         jobs.register::<DownloadJob>();
-        jobs.register::<PurgeUnverifiedJob>();
+        jobs.register::<crate::jobs::purge_unverified_job::PurgeUnverifiedJob>();
+    }
+
+    #[allow(unused_variables)]
+    fn models(models: &mut Models) {
+        models.register::<crate::models::session::Session>();
+        // models-inject (do not remove)
+        models.register::<User>();
     }
 
     #[allow(unused_variables)]
@@ -74,10 +84,6 @@ impl Hooks for App {
 
     fn migrations() -> loco_rs::orm::migrate::Migrations {
         crate::migrations::all()
-    }
-    async fn truncate(ctx: &AppContext) -> Result<()> {
-        db::truncate::<User>(&ctx.db).await?;
-        Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;

@@ -15,7 +15,7 @@
     "src/jobs/purge_unverified_job.rs"
   ],
   "append": [
-    "src/models/users.rs"
+    "src/models/user.rs"
   ],
   "app_flags": [
     "--db",

@@ -898,14 +898,13 @@ fn gate(cli: &mut Cli, environment: &Environment) -> Result<Option<Audit>, CliEr
     ) {
         write = true;
     }
-    match cli.command.write_name() {
-        Some(name) => require_write(&name, write, environment),
-        None => Ok(None),
-    }
+    cli.command
+        .write_name()
+        .map_or(Ok(None), |name| require_write(&name, write, environment))
 }
 
 /// `cargo loco logs`, which reads a file and needs no app.
-fn show_logs(command: &Commands, environment: &Environment, output: &output::OutputArgs) {
+fn show_logs(command: &Commands, environment: &Environment, output: output::OutputArgs) {
     if let Commands::Logs { since, level } = command {
         let code = logs::run(
             &logger::dev_log_path(environment),
@@ -1291,6 +1290,74 @@ fn help_reply<H: Hooks>(path: &[String]) -> Result<Reply, CliError> {
     })
 }
 
+/// The `db` commands that act before the app context exists, because the context
+/// connects to the database. `Some` when the command is then done.
+#[cfg(loco_db)]
+async fn database_before_boot<H: Hooks>(
+    command: &Commands,
+    environment: &Environment,
+    config: &Config,
+    audit: Option<&Audit>,
+) -> Result<Option<Reply>, CliError> {
+    let Commands::Db { command, .. } = command else {
+        return Ok(None);
+    };
+    match command {
+        // PostgreSQL: the database is missing, so `db::create` connects to the
+        // maintenance database.
+        DbCommands::Create => {
+            logger::init::<H>(&config.logger)?;
+            audit.into_iter().for_each(Audit::record);
+            db::create(&config.database.uri).await?;
+            Ok(Some(Reply {
+                json: serde_json::json!({ "created": true }),
+                text: String::new(),
+            }))
+        }
+        // `db drop` never connects to the database it drops.
+        DbCommands::Drop => {
+            logger::init::<H>(&config.logger)?;
+            audit.into_iter().for_each(Audit::record);
+            let dropped = db::drop(&config.database.uri, environment).await?;
+            Ok(Some(Reply {
+                json: serde_json::json!({ "dropped": true }),
+                text: format!("{dropped}\n"),
+            }))
+        }
+        // `db prepare` creates the database first.
+        DbCommands::Prepare => {
+            if let Some(created) = db::create_if_missing(&config.database.uri).await? {
+                println!("{created}");
+            }
+            Ok(None)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// The logger the command runs with.
+#[cfg(loco_db)]
+fn init_command_logger<H: Hooks>(cli: &Cli, app_context: &AppContext) -> Result<(), CliError> {
+    // Under `--json` the app's own logger is skipped, and ours writes its
+    // console lines to stderr: stdout holds the one object.
+    let quiet = prints_only_its_result(&cli.command);
+    if quiet || (!cli.output.json && H::init_logger(app_context)?) {
+        return Ok(());
+    }
+    match &cli.command {
+        #[cfg(feature = "console")]
+        Commands::Console { .. } => logger::init_for_console::<H>(&app_context.config.logger)?,
+        // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
+        Commands::Db { verbose, .. } => {
+            logger::init_for_db_command::<H>(&app_context.config.logger, *verbose)?;
+        }
+        command => {
+            logger::init_for_command::<H>(app_context, matches!(command, Commands::Start { .. }))?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(loco_db)]
 async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli
@@ -1317,7 +1384,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         _ => environment,
     };
 
-    show_logs(&cli.command, &environment, &cli.output);
+    show_logs(&cli.command, &environment, cli.output);
 
     if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
         return Ok(reply);
@@ -1326,41 +1393,10 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     let config = H::load_config(&environment).await?;
     let audit = gate(&mut cli, &environment)?;
 
-    // `db create` runs before the context exists: the context connects to the database,
-    // which is the thing being created (PostgreSQL: the database is missing, so the
-    // connection goes to the maintenance database inside `db::create`).
-    if let Commands::Db {
-        command: DbCommands::Create,
-        ..
-    } = &cli.command
+    if let Some(reply) =
+        database_before_boot::<H>(&cli.command, &environment, &config, audit.as_ref()).await?
     {
-        logger::init::<H>(&config.logger)?;
-        audit.iter().for_each(Audit::record);
-        db::create(&config.database.uri).await?;
-        return Ok(Reply {
-            json: serde_json::json!({ "created": true }),
-            text: String::new(),
-        });
-    }
-    // `db drop` never connects to the database it drops; `db prepare` creates it first.
-    if let Commands::Db { command, .. } = &cli.command {
-        match command {
-            DbCommands::Drop => {
-                logger::init::<H>(&config.logger)?;
-                audit.iter().for_each(Audit::record);
-                let dropped = db::drop(&config.database.uri, &environment).await?;
-                return Ok(Reply {
-                    json: serde_json::json!({ "dropped": true }),
-                    text: format!("{dropped}\n"),
-                });
-            }
-            DbCommands::Prepare => {
-                if let Some(created) = db::create_if_missing(&config.database.uri).await? {
-                    println!("{created}");
-                }
-            }
-            _ => {}
-        }
+        return Ok(reply);
     }
 
     // `runner` compiles a program that boots the app itself.
@@ -1392,23 +1428,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
 
     #[cfg(feature = "console")]
     let format = cli.output.format();
-    // Under `--json` the app's own logger is skipped, and ours writes its
-    // console lines to stderr: stdout holds the one object.
-    let quiet = prints_only_its_result(&cli.command);
-    if !quiet && (cli.output.json || !H::init_logger(&app_context)?) {
-        match &cli.command {
-            #[cfg(feature = "console")]
-            Commands::Console { .. } => logger::init_for_console::<H>(&app_context.config.logger)?,
-            // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
-            Commands::Db { verbose, .. } => {
-                logger::init_for_db_command::<H>(&app_context.config.logger, *verbose)?;
-            }
-            command => logger::init_for_command::<H>(
-                &app_context,
-                matches!(command, Commands::Start { .. }),
-            )?,
-        }
-    }
+    init_command_logger::<H>(&cli, &app_context)?;
     audit.iter().for_each(Audit::record);
 
     let task_span = create_root_span(&environment);
@@ -1729,7 +1749,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         .unwrap_or_else(resolve_from_env)
         .into();
 
-    show_logs(&cli.command, &environment, &cli.output);
+    show_logs(&cli.command, &environment, cli.output);
 
     if let Some(reply) = before_boot::<H>(&cli.command, &environment, &cli.output).await? {
         return Ok(reply);

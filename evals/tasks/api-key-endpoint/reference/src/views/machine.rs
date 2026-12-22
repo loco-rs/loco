@@ -1,21 +1,21 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::users::User;
+use crate::models::user::User;
 
 /// What a machine client is allowed to see about itself.
 ///
-/// The model also carries `password` and `api_key`; rendering the entity
-/// directly would put both on the wire and would still compile.
+/// The model also carries `password_digest` and `api_key`; neither belongs on
+/// the wire.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct MachineIdentity {
-    pub pid: String,
-    pub name: String,
+    pub id: i64,
+    pub name: Option<String>,
 }
 
 impl From<&User> for MachineIdentity {
     fn from(user: &User) -> Self {
         Self {
-            pid: user.pid.to_string(),
+            id: user.id.into_inner(),
             name: user.name.clone(),
         }
     }

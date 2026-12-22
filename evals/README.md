@@ -162,8 +162,8 @@ Two rules for a good task:
   Because every score is measured against the reference, a broken one corrupts
   the series silently rather than failing loudly.
 - **Prefer a task with a trap the gates cannot see.** `user-search` exists
-  because the `User` model carries `password` and `api_key`, so the obvious
-  wrong answer is fully green. That is the signal worth paying a judge for.
+  because the `User` model carries `password_digest`, so serialising it whole
+  is the obvious wrong answer. That is the signal worth paying a judge for.
 
 Write the reference by developing it against a real scaffolded app, not by hand.
 

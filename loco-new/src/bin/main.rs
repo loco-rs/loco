@@ -87,6 +87,24 @@ fn make_executable(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Copy the generated app from its temporary directory to `to`, and tidy it up.
+fn move_into_place(from: &Path, to: &Path) -> Result<()> {
+    std::fs::create_dir_all(to)?;
+    let copy_options = fs_extra::dir::CopyOptions::new().content_only(true);
+    fs_extra::dir::copy(from, to, &copy_options)?;
+    make_executable(&to.join("bin").join("docker-entrypoint"))?;
+    tracing::debug!("loco template app generated successfully",);
+    if let Err(err) = cmd!("cargo", "fmt")
+        .dir(to)
+        .stdout_null()
+        .stderr_null()
+        .run()
+    {
+        tracing::debug!(dir = %to.display(), err = %err,"failed to run 'cargo fmt'");
+    }
+    Ok(())
+}
+
 #[allow(clippy::cognitive_complexity)]
 fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -160,20 +178,7 @@ fn main() -> Result<()> {
 
                 let res = match Generator::new(Arc::new(executor), settings).run() {
                     Ok(()) => {
-                        std::fs::create_dir_all(&to)?;
-                        let copy_options = fs_extra::dir::CopyOptions::new().content_only(true);
-                        fs_extra::dir::copy(&temp_to.root, &to, &copy_options)?;
-                        make_executable(&to.join("bin").join("docker-entrypoint"))?;
-                        tracing::debug!("loco template app generated successfully",);
-                        if let Err(err) = cmd!("cargo", "fmt")
-                            .dir(&to)
-                            .stdout_null()
-                            .stderr_null()
-                            .run()
-                        {
-                            tracing::debug!(dir = %to.display(), err = %err,"failed to run 'cargo fmt'");
-                        }
-
+                        move_into_place(&temp_to.root, &to)?;
                         CmdExit::ok_with_message(format!(
                             "\n🚂 Loco app generated successfully in:\n{}\n\n{}",
                             to.display(),

@@ -760,7 +760,7 @@ impl<'a> Migrator<'a> {
         }
     }
 
-    /// The session every run works in: locked, on a database SeaORM's records were carried over
+    /// The session every run works in: locked, on a database `SeaORM`'s records were carried over
     /// from, with the ledger table in place.
     async fn open(&self) -> Result<Session> {
         let session = self.connect().await?;
@@ -863,7 +863,7 @@ impl<'a> Migrator<'a> {
         Self::finish(self.open().await?, f).await
     }
 
-    /// [`with_session`](Self::with_session) without the ledger table or the check for SeaORM's
+    /// [`with_session`](Self::with_session) without the ledger table or the check for `SeaORM`'s
     /// records.
     async fn with_unchecked_session<T, F>(&self, f: F) -> Result<T>
     where

@@ -1,6 +1,7 @@
 //! `cargo loco logs`: the development log (`log/<environment>.jsonl`), filtered.
 
 use std::{
+    fmt::Write as _,
     io::{BufRead, BufReader},
     path::Path,
 };
@@ -31,7 +32,7 @@ impl Level {
 ///
 /// # Errors
 /// When `text` is not a number followed by one of those units.
-pub(crate) fn parse_since(text: &str) -> Result<Duration, String> {
+pub fn parse_since(text: &str) -> Result<Duration, String> {
     let expected = || format!("`{text}` is not a duration such as 90s, 5m, 2h or 1d");
     let (number, unit) = text.split_at(text.len().saturating_sub(1));
     let number: u32 = number.parse().map_err(|_| expected())?;
@@ -89,9 +90,9 @@ fn text(entry: &Value) -> String {
                 .as_str()
                 .map_or_else(|| value.to_string(), str::to_string);
             if name == "message" {
-                line.push_str(&format!(" {value}"));
+                let _ = write!(line, " {value}");
             } else {
-                line.push_str(&format!(" {name}={value}"));
+                let _ = write!(line, " {name}={value}");
             }
         }
     }
@@ -99,7 +100,7 @@ fn text(entry: &Value) -> String {
 }
 
 /// Print the log at `path`.
-pub(crate) fn run(
+pub fn run(
     path: &Path,
     since: Option<Duration>,
     level: Option<Level>,

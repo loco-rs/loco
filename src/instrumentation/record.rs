@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// One statement a request sent.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub(crate) struct SqlEntry {
+pub struct SqlEntry {
     /// `Post Load`; `SQL` when no model owns the statement.
     pub name: String,
     pub sql: String,
@@ -47,7 +47,7 @@ impl SqlEntry {
 /// Everything one request did: the object `format: json` writes on one line
 /// and the block `format: rails` prints.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub(crate) struct RequestRecord {
+pub struct RequestRecord {
     pub timestamp: String,
     pub level: String,
     pub event: String,

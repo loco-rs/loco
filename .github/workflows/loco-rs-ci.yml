@@ -140,6 +140,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
       - name: Check the loco-orm build
@@ -223,7 +224,7 @@ jobs:
       - name: Run cargo test (on-disk view engine)
         run: >-
           cargo test --lib --no-default-features
-          --features auth,cli,postgres,compression-full,testing,testing-html,storage-s3,storage-azure,storage-gcs,redis
+          --features auth,cli,sqlite,postgres,compression-full,testing,testing-html,storage-s3,storage-azure,storage-gcs,redis
 
   # Vulnerabilities, unmaintained crates, licenses and registry sources — see
   # `deny.toml`, which carries a written reason for every exemption.
