@@ -37,6 +37,9 @@
 
 ### Changed
 
+- **`boot_test` ends its transaction when the test ends.** On PostgreSQL it stayed
+  open until the test process ended, so two tests that wrote the same unique value
+  failed with a lock timeout. Now the second one waits for the first.
 - **Breaking:** `Routes`, `AppRoutes`, `ListRoutes` and the `routes()` function of each controller are gone. To upgrade, add `src/routes.rs` with `pub fn draw(routes: &mut RouteSet)` (the generators write into it), declare it in `lib.rs`, make the handlers `pub`, and change `Hooks::routes`:
 
   | Before | After |

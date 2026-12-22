@@ -43,13 +43,17 @@ Before you start:
   [Extensions that do not work with 2.0](#extensions-that-do-not-work-with-20).
 - Back up the production database, and try steps 13 to 15 on a restored copy
   first.
+- Save the route list, for step 6: `cargo loco routes > routes-1.x.txt`. The app
+  has to compile for that, so do it now.
+- `cargo loco generate` works again only when the app compiles, so write the
+  files of steps 2 to 11 by hand.
 
 ### Step 1: `Cargo.toml`
 
 ```toml
 # before
 [workspace]
-members = [".", "migration"]
+members = [".", "migration"]   # some starters have a bare [workspace]
 
 [workspace.dependencies]
 loco-rs = { version = "1.4", default-features = false }
@@ -177,7 +181,7 @@ rules that production does not have.
 | `PkAuto`, `PkUuid` | `t.id()`, `t.uuid_id()` |
 | `String`, `StringLen(n)`, `Text` | `t.string(..)`, `t.string(..).limit(n)`, `t.text(..)` |
 | `SmallInteger`, `Integer`, `BigInteger` | `t.small_integer(..)`, `t.integer(..)`, `t.bigint(..)` |
-| `Float`, `Double`, `DecimalLen(p, s)`, `Money` | `t.float(..)`, `t.double(..)`, `t.decimal(.., p, s)`, `t.money(..)` |
+| `Float`, `Double`, `DecimalLen(p, s)`, `Money` | `t.float(..)`, `t.double(..)`, `t.decimal(.., p, s)`, `t.money(..)` (PostgreSQL only; `t.decimal(.., 19, 4)` elsewhere) |
 | `Boolean`, `Uuid`, `Blob`, `Binary` | `t.boolean(..)`, `t.uuid(..)`, `t.binary(..)` |
 | `Date`, `Time` | `t.date(..)`, `t.time(..)` |
 | `TimestampWithTimeZone`, `DateTime` | `t.timestamp(..)`, `t.datetime(..)` |
@@ -339,12 +343,12 @@ pub struct User {
     pub id: Id<User>,
     #[column(generate = Uuid::new_v4)]
     pub pid: Uuid,
-    #[validate(email, uniqueness)]
+    #[validate(email(message = "invalid email"))]
     pub email: String,
     pub password: String,
     #[column(generate = new_api_key)]
     pub api_key: String,
-    #[validate(length(minimum = 2))]
+    #[validate(length(minimum = 2, message = "Name must be at least 2 characters long."))]
     pub name: String,
     pub reset_token: Option<String>,
     pub reset_sent_at: Option<Timestamp>,
@@ -357,9 +361,11 @@ pub struct User {
 - `created_at` and `updated_at` are set for you; delete the `before_save` that
   did it. Other callbacks are described in
   [Validations and callbacks](/docs/how-to/model-validations-callbacks).
-- The default validation messages differ (`is invalid`, `is too short (minimum
-  is 2 characters)`), so an API client or snapshot that matches on the text
-  needs updating.
+- `min`/`max` are now `minimum`/`maximum`, and a message goes inside the rule's
+  own parentheses, as above. Without one the text differs from 1.x (`is
+  invalid`, `is too short (minimum is 2 characters)`).
+- A `NOT NULL` text column left unset now fails validation with `can't be
+  blank`; in 1.x the database refused it.
 - A table whose name is not the plural of the struct's needs
   `#[model(crate = loco_rs::orm, table_name = "..")]`.
 - `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `Date` →
@@ -402,6 +408,46 @@ impl User {
 let user = ctx.db.transaction(async |_tx| {
     user.change().set(User::name, name).update().await
 }).await?;
+```
+
+The methods of `impl ActiveModel` move to `impl User`, and their callers drop
+`.into_active_model()`:
+
+```rust no-syntax-check="before and after in one block"
+// before
+impl ActiveModel {
+    pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+        self.email_verified_at = ActiveValue::set(Some(Local::now().into()));
+        self.update(db).await.map_err(ModelError::from)
+    }
+}
+user.into_active_model().verified(&ctx.db).await?;
+
+// after
+impl User {
+    pub async fn verified(self) -> ModelResult<Self> {
+        Ok(self.change().set(Self::email_verified_at, Some(Utc::now())).update().await?)
+    }
+}
+user.verified().await?;
+```
+
+A model method that needs a transaction has no `ctx`: it calls the prelude's
+`transaction(async |_tx| { .. }).await`.
+
+If the model signs users in, `Authenticable` keeps its `#[async_trait]` and
+takes the database last:
+
+```rust no-syntax-check="before and after in one block"
+// before
+async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
+    Self::find_by_api_key(db, api_key).await
+}
+
+// after
+async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
+    db.scope(Self::find_by_api_key(api_key)).await
+}
 ```
 
 `find_by` gives an `Option`; `.required()` turns `None` into the not-found
@@ -466,9 +512,9 @@ fn routes(routes: &mut RouteSet) {
 | `boot::list_endpoints::<App>(&ctx)` | `boot::drawn_routes::<App>()` |
 | `AppRoutes::to_router(..)` | `boot::build_router::<App>(routes, ctx, Router::new())` |
 
-`resources!` answers updates on both `PATCH` and `PUT`. Compare the paths with
-`cargo loco routes` before and after: nothing else checks that you drew them
-all.
+When the app compiles again, compare `cargo loco routes` with the list you
+saved: nothing else checks that you drew them all. 2.0 also lists `PATCH` beside
+each `PUT` of `resources!`, `/up` and `/_loco/jobs`.
 
 ### Step 7: controllers
 
@@ -496,12 +542,16 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
         .order(Post::id)
         .paginate(pagination.page, pagination.page_size)
         .await?;
-    Ok(Json(Page::from_orm(page)))
+    Ok(Json(Page::from_query(page)))
 }
 ```
 
 - `loco_rs::orm::Page<T>` replaces `query::PageResponse<T>`. It has `items`,
-  `page`, `page_size`, `total_pages` and `total_items`.
+  `page`, `page_size`, `total_pages` and `total_items`. In the starter's own
+  `Page::from_query` (`src/dtos/common.rs`), `res.page` becomes `res.items` and
+  `res.meta.page` becomes `res.page`, and so on for the other three.
+- A handler that only used `ctx` for `&ctx.db` can drop `State(ctx)`; the
+  compiler warns about each one.
 - `#[debug_handler]` needs `(state = AppContext)` in a handler that no longer
   takes `State(ctx)`.
 - An `i64` from a request becomes a key with `Id::new(params.user_id)`.
@@ -537,9 +587,9 @@ impl From<Post> for PostDto {
 }
 ```
 
-`Timestamp` is in UTC and is written to JSON as `2024-03-05T06:07:08Z`, where
-1.x wrote `2024-03-05T06:07:08+00:00`. Both are RFC 3339; a client that compares
-the text sees a difference. Tera templates need no change.
+`Timestamp` is in UTC and its JSON is the same as before,
+`2024-03-05T06:07:08Z`. Only a value that 1.x stored on SQLite with another
+offset (`+03:00`) is now written in UTC. Tera templates need no change.
 
 ### Step 9: mailers
 
@@ -596,6 +646,9 @@ impl Job for Report {
 
 Report::perform_later(&ctx, &Json(ReportArgs {})).await?;
 ```
+
+Move `src/workers/` to `src/jobs/`, with a `mod.rs` that lists the files, and
+`tests/workers/` to `tests/jobs/`.
 
 A job's name is its struct's name. `cargo loco generate worker` wrote
 `struct Worker` with `class_name()` `"Report"`: call the struct `Report`, or
@@ -671,10 +724,18 @@ impl Hooks for App {
 
 - Remove `#[async_trait]` from `impl Hooks`. `Initializer` and `Mailer` keep
   it.
+- Imports in `app.rs`: add `loco_rs::prelude::{Jobs, RouteSet}`; remove
+  `async_trait`, `AppRoutes`, `BackgroundWorker`, `Queue`, `truncate_table` and
+  `migration::Migrator`.
 - `src/bin/main.rs`: `cli::main::<App, Migrator>()` → `cli::main::<App>()`, and
   drop `use migration::Migrator`.
 - `src/lib.rs`: add `pub mod jobs;`, `pub mod migrations;` and
   `pub mod routes;`, remove `pub mod workers;`.
+- `src/models/mod.rs`: remove `pub mod _entities;`, but keep its
+  `#[allow(unknown_lints, clippy::empty_enums)]`, as `#![allow(..)]` at the top,
+  if CI runs clippy with `-W clippy::pedantic`.
+- `examples/playground.rs` compiles as it is; only its commented-out queries
+  show SeaORM.
 
 ### Step 12: tests and fixtures
 
@@ -712,6 +773,15 @@ async fn can_find_by_email() {
 | `request_with_create_db`, `request_config_with_create_db` | `request`, `request_with_config` |
 | `ctx.mailer.unwrap().deliveries()` | `ctx.mailer.deliveries()` |
 | `Worker::perform_later(..)` | `Report::perform_later(..)`, then `app.perform_enqueued_jobs()` |
+
+- `loco_rs::testing::prelude::*` covers model and request tests; a job test that
+  already imports `loco_rs::prelude::*` needs no second import for `Json`.
+- A snapshot of a validation error changes from `Err(Custom("{..}"))` to
+  `Err(Validation(ValidationErrors { .. }))`. Review it and accept it
+  (`cargo insta review`).
+- On PostgreSQL, tests run in parallel on one database. Two that insert the
+  same unique value wait for each other, so they pass but take longer; give each
+  its own email to avoid that.
 
 Test data moves from `src/fixtures/users.yaml`, a list, to
 `tests/fixtures/users.yml`, where each row has a name. Every test starts with
@@ -751,7 +821,7 @@ SeaORM recorded applied migrations in `seaql_migrations`; loco-orm uses
 `schema_migrations`. Until the records are carried over, `cargo loco db
 migrate`, the other `db` commands that change the schema or empty tables, and
 `auto_migrate` at boot stop with an error that names this command, before they
-change anything.
+change anything. `cargo loco db status` stops with it too.
 
 ```sh
 cargo loco db migrations import --dry-run   # shows what it would record
@@ -789,7 +859,18 @@ changed:
 
 Commands that write in production need `--write`, in deploy scripts, cron and
 CI too ([details](#production-writes-need---write)). `cargo loco app update
---pretend` shows the optional differences with a new app's files.
+--pretend` shows the optional differences with a new app's files; the list is
+long.
+
+Outside `config/`:
+
+- Add `/log/` to `.gitignore`: development now writes its request log to
+  `log/development.jsonl`.
+- Replace `.claude/skills/loco/`, `.agents/skills/loco/` and `AGENTS.md`, if the
+  app has them, with those of a new app. The old ones teach coding agents
+  SeaORM.
+- Look through the README and CI files for `migration/`, `src/workers` and
+  commands that need `--write`.
 
 ### Step 15: deploy
 
@@ -849,13 +930,16 @@ The starters are part of `loco new`, which writes 2.0 apps.
 |---|---|
 | `unresolved import migration`, `loco_rs::schema` | 2 |
 | `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior`, `ConnectionTrait`; `cannot find type DbErr` | 4 |
+| `unknown #[validate] rule`, or `min` / `max` refused in `length` | 4 |
 | `unresolved import loco_rs::model::query`; `cannot find type DatabaseConnection` | 5 |
+| `method find_by_api_key has an incompatible type for trait` (E0053) | 5 |
 | `cannot find type Routes`; `unresolved import loco_rs::controller::AppRoutes` | 6 |
 | `cannot find module or crate query`; `cannot find function Set` | 7 |
 | `column .. is Id<..> and NOT NULL; it cannot take i64` | 7 |
 | `lifetime parameters or bounds on associated function .. do not match the trait declaration` (E0195) | 10 for a task, 11 for `Hooks` |
 | `not all trait items implemented, missing: migrations`; `method register_tasks is not a member of trait Hooks` | 11 |
 | `cannot find function seed`; `unresolved import serial_test`; `fixture is not a hash` | 12 |
+| `Run<..> is not a future` at `app.scope` | 12: `app.scope(async { .. })` |
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
 | the same at boot or from a `db` command | 13 |
 | `cannot decode User.pid: invalid utf-8 sequence` | 3 |
@@ -1011,6 +1095,9 @@ gone: `db seed --dump` calls `Hooks::dump`, which you override.
 | `.all(db)` | `.all()` |
 | `.order_by_desc(Column::CreatedAt)` | `.order(Post::created_at.desc())` |
 | `.count(db)` (`PaginatorTrait`) | `.count()` |
+| `Column::Views.gte(v)` / `.lte(v)` / `.is_in(vs)` | `Post::views.ge(v)` / `.le(v)` / `.in_list(vs)` |
+| `.select_only().column(Column::Id).into_tuple()` | `.ids()` |
+| `Local::now().into()`, `DateTime<FixedOffset>` | `Utc::now()`, `Timestamp` |
 | `.paginate(db, per_page).fetch_page(n)` | `.paginate(page, per_page)` → `orm::Page<T>` |
 | `Condition::all().add(a).add(b)` / `Condition::any()` | `a & b` / `a \| b`, or `Cond::all_of([..])` / `Cond::any_of([..])` |
 | `.find_also_related(..)` / `.find_with_related(..)` | `.with(Post::user)` on the query (eager loading) |
@@ -1036,7 +1123,7 @@ Other API changes that come with it:
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
   and validation errors → `Validation`.
 - **Tests**: use `boot_test::<App>()` instead of hand-written truncate/seed, and
-  `app.scope(Post::count())` instead of SeaORM assertions.
+  `app.scope(async { Post::count().await })` instead of SeaORM assertions.
 
 ### `sea-orm-cli` is no longer needed
 

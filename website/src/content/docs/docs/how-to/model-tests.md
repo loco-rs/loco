@@ -62,7 +62,7 @@ let app = boot_test::<App>()
 
 - `isolated()` is Rails' `use_transactional_tests = false`: for `after_commit` work, or a test that reads from a second connection.
 - `config(config)` boots with a configuration you built instead of `config/test.yaml`.
-- On PostgreSQL all tests share the configured database, and each holds its row locks until it ends. A test that updates or destroys a row should create its own rather than change a fixture every other test reads, or it fails with a lock timeout.
+- On PostgreSQL all tests share the configured database, and each holds its row locks until it ends. A test that updates or destroys a row should create its own rather than change a fixture other tests change too, or it waits until they end.
 - The same goes for unique values: two tests inserting `ann@example.com` wait on each other. Give each test its own values, or boot `isolated()`.
 
 Outside `boot_test`, loco-orm's [fixtures](https://github.com/loco-rs/loco/blob/master/loco-orm/docs/guide/fixtures.md) can be built from strings and loaded into any transaction.

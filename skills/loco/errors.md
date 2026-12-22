@@ -299,6 +299,9 @@ order; most of these disappear a step at a time.
 |---|---|
 | `unresolved import migration` / `loco_rs::schema` (E0432) | The `migration` crate is gone. Port each file to `src/migrations/` with the same name, as `impl Change for Migration`. |
 | `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior` / `ConnectionTrait`; `cannot find type DbErr` / `DatabaseConnection`; `undeclared type ActiveValue` / `Condition` | SeaORM is gone. One `#[model]` struct per table, no `db` argument on finders: `User::find_by(User::email.eq(email)).await.required()?`. |
+| ``unknown `#[validate]` rule`` with a `message` | The message goes inside the rule: `email(message = "..")`, `length(minimum = 2, message = "..")`. An E0599 on `!` beside it goes with it. |
+| `method find_by_api_key has an incompatible type for trait` (E0053) | `Authenticable` takes the database last: `find_by_api_key(api_key: &str, db: &Db)`, with the body `db.scope(Self::find_by_api_key(api_key)).await`. |
+| `Run<..> is not a future` at `app.scope(..)` (E0277) | Await inside it: `app.scope(async { Post::count().await }).await`. |
 | `cannot find Model in users` (E0433), `users::ActiveModel`, `users::Entity` | They are all `User`. |
 | `unresolved import loco_rs::model::query`; `cannot find module or crate query` | `Post::query()`, with `PaginationQuery` from the prelude and `.paginate(page, page_size)`. |
 | `cannot find function Set` (E0425) | `Post::new().set(Post::title, title)` or `post.change().set(..).update()`. |
@@ -316,7 +319,7 @@ At run time:
 
 | Message | Fix |
 |---|---|
-| ``no matching record in `schema_migrations` .. cargo loco db migrations import`` / `UnimportedMigrations` | The database was migrated by 1.x. Run `cargo loco db migrations import --dry-run`, then without `--dry-run`. For a test database, delete it instead. |
+| `this database was migrated by Loco 1.x .. Nothing was changed` / `UnimportedMigrations` | The database was migrated by 1.x. Run `cargo loco db migrations import --dry-run`, then without `--dry-run`. For a test database, delete it instead. |
 | `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
 | `No handler registered for job` / `no handler found for job` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
