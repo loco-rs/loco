@@ -12,12 +12,13 @@ is exact.
 
 ## Setting up a new app
 
-Five templates. Picking one answers between one and three follow-up questions:
+Six templates. Picking one answers between one and three follow-up questions:
 
 | Template | DB | Background | Assets |
 |---|---|---|---|
 | Saas App with server side rendering | asks | asks | **serverside** (pinned) |
 | Saas App with client side rendering | asks | asks | **clientside** (pinned) |
+| Saas App with Inertia | asks | asks | **inertia** (pinned) |
 | Rest API (with DB and user auth) | asks | asks | **none** (pinned) |
 | lightweight-service | **none** (pinned) | **async** (pinned) | **none** (pinned) |
 | Advanced | asks | asks | asks |
@@ -28,7 +29,7 @@ The three answers, with their CLI flag values:
 |---|---|---|
 | `--db` | `sqlite` (default), `postgres`, `none` | SQLite is a file, zero setup. Postgres needs a reachable instance. |
 | `--bg` | `async` (default), `queue-redis`, `queue-postgres`, `queue-sqlite`, `blocking` | `async` runs jobs in-process — no separate worker process. `queue-*` needs that backend reachable and a `cargo loco start --worker`. `blocking` **blocks the request** until the job finishes; it is for tests. |
-| `--assets` | `serverside` (default), `clientside`, `none` | `serverside` = Tera templates in `assets/`. `clientside` = a React SPA in `frontend/`. `none` = pure JSON API. |
+| `--assets` | `serverside` (default), `clientside`, `inertia`, `none` | `serverside` = Tera templates in `assets/`. `clientside` = a React SPA in `frontend/` over a JSON API. `inertia` = React pages in `frontend/` that controllers render, no JSON API. `none` = pure JSON API. |
 
 **Supplying all three flags skips every prompt.** Add `--name` and the run is
 fully non-interactive, which is how you should always invoke it:
@@ -38,14 +39,15 @@ loco new --name blog --db sqlite --bg async --assets none
 ```
 
 `--embedded-assets` bakes static files into the binary. Serverside only — it is
-**silently ignored** for clientside and none.
+**silently ignored** for the others.
 
 ### What to ask the user before running it
 
 You need exactly three facts, and there are good defaults for all of them. Ask
 in this order, and stop asking as soon as the answers are determined:
 
-1. **What kind of app** — JSON API, server-rendered pages, or a React frontend?
+1. **What kind of app** — JSON API, server-rendered pages, React pages rendered by
+   controllers (Inertia), or a React SPA over a JSON API?
    That picks the template and pins `--assets`.
 2. **Which database** — SQLite unless they say otherwise, or they mention
    deploying somewhere with a managed Postgres. `none` only if they explicitly
@@ -94,6 +96,7 @@ Conditional pieces:
 |---|---|
 | `--assets serverside` | `assets/` (Tera views, i18n, static files) and `src/initializers/view_engine.rs`; sign-in is HTML forms and a cookie |
 | `--assets clientside` | `frontend/` — a Vite + React + react-router SPA with a typed API client, login and password reset pages, and auth guard |
+| `--assets inertia` | `frontend/` — Vite + React pages rendered by controllers, with a worked page and form (`src/controllers/greetings.rs`, `frontend/src/pages/Home.tsx`, `tests/requests/greetings.rs`); sign-in is React pages and a cookie. See `recipes/endpoint.md` |
 | `--db none` | **no** models, migration, mailers, fixtures, or auth. You get `src/controllers/home.rs` + `src/views/home.rs` instead. |
 
 Auth and mailers are tied to the database: a db app always has both, a `--db
