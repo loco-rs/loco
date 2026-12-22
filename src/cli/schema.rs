@@ -105,6 +105,13 @@ pub const SPECS: &[Spec] = &[
     // The script's output is its own.
     #[cfg(all(feature = "console", loco_db))]
     streaming("runner"),
+    // `--fix` answers with `fixes`, the file comparison with `files`.
+    Spec {
+        interactive: true,
+        non_interactive: Some("--yes"),
+        mutates: true,
+        ..spec("app update", &[("files", "array"), ("fixes", "array")])
+    },
     Spec {
         interactive: true,
         non_interactive: Some("--from-file"),

@@ -32,12 +32,20 @@ where
     let clock = crate::clock::current();
     #[cfg(loco_db)]
     let db = loco_orm::Current::db();
+    #[cfg(loco_db)]
+    let attachments = crate::attachments::scoped();
     tokio::spawn(async move {
         #[cfg(loco_db)]
         let run = async move {
-            match db {
-                Some(db) => db.scope_with(|| fut).await,
-                None => fut.await,
+            let run = async move {
+                match db {
+                    Some(db) => db.scope_with(|| fut).await,
+                    None => fut.await,
+                }
+            };
+            match attachments {
+                Some(service) => service.scope(run).await,
+                None => run.await,
             }
         };
         #[cfg(not(loco_db))]

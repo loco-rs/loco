@@ -310,15 +310,23 @@ pub(crate) struct JobScope {
     clock: Option<crate::clock::Clock>,
     #[cfg(loco_db)]
     db: Option<loco_orm::Db>,
+    #[cfg(loco_db)]
+    attachments: Option<Arc<crate::attachments::Service>>,
 }
 
 impl JobScope {
     async fn run<F: std::future::Future>(&self, make: impl FnOnce() -> F) -> F::Output {
         #[cfg(loco_db)]
         let run = async {
-            match &self.db {
-                Some(db) => db.scope_with(make).await,
-                None => make().await,
+            let run = async {
+                match &self.db {
+                    Some(db) => db.scope_with(make).await,
+                    None => make().await,
+                }
+            };
+            match &self.attachments {
+                Some(service) => service.clone().scope(run).await,
+                None => run.await,
             }
         };
         #[cfg(not(loco_db))]
@@ -750,6 +758,8 @@ impl Queue {
             clock: Some(ctx.clock.clone()),
             #[cfg(loco_db)]
             db: Some(ctx.db.clone()),
+            #[cfg(loco_db)]
+            attachments: Some(Arc::new(crate::attachments::Service::of(ctx))),
         });
     }
 

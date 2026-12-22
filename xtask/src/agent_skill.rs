@@ -150,7 +150,13 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
     } in CRATES
     {
         let json = rustdoc_json(project_dir, package, stem, *all_features)?;
-        let doc: Value = serde_json::from_str(&json)?;
+        // Nested generic types in rustdoc's output pass serde_json's 128 levels.
+        let mut parser = serde_json::Deserializer::from_str(&json);
+        parser.disable_recursion_limit();
+        let doc: Value = parser
+            .into_iter()
+            .next()
+            .ok_or_else(|| eyre::eyre!("rustdoc wrote no JSON for {package}"))??;
         let rendered = render(&doc, package, root, *style)?;
 
         let target = project_dir.join(out);

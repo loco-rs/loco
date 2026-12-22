@@ -416,7 +416,9 @@ impl AppContext {
         make: impl FnOnce() -> F,
     ) -> F::Output {
         #[cfg(loco_db)]
-        let run = self.db.scope_with(make);
+        let run = crate::attachments::Service::of(self)
+            .into_arc()
+            .scope(self.db.scope_with(make));
         #[cfg(not(loco_db))]
         let run = make();
         self.clock

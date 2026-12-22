@@ -128,6 +128,20 @@ Replace the rows of every table that has a fixture file
 
 With `--json`: `output` (array)
 
+## `cargo loco app`
+
+Manage the app's own files
+
+## `cargo loco app update`
+
+Compare the app with what `loco new` of this version writes, file by file, and apply what you accept
+
+- `--all`: Compare every file of the template, not only the framework's own (config, bin, CI and tooling files). Asks about each: not with `--yes`
+- `--fix`: Apply mechanical code changes instead of comparing files
+- `--pretend`: Report what would change and change nothing
+
+With `--json`: `files` (array), `fixes` (array)
+
 ## `cargo loco routes`
 
 Describe all application endpoints
@@ -306,6 +320,12 @@ With `--json`: `output` (array)
 ## `cargo loco generate scheduler`
 
 Generate a scheduler jobs configuration template
+
+With `--json`: `output` (array)
+
+## `cargo loco generate attachments`
+
+Set up file attachments: the migration for their two tables and the route that serves them
 
 With `--json`: `output` (array)
 

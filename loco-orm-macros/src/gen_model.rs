@@ -527,6 +527,14 @@ impl Generator<'_> {
                     },
                 })
             })
+            .chain(self.framework.as_ref().map(|root| {
+                // Rails `dependent: :purge_later`: a soft delete keeps the files.
+                quote! {
+                    if __force || <Self as #p::Model>::SOFT_DELETE.is_none() {
+                        #root::attachments::__purge_record::<Self, E>(self, db).await?;
+                    }
+                }
+            }))
             .collect::<Vec<_>>();
         let dependents_after = self
             .relations

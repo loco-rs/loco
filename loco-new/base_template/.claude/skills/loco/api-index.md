@@ -105,6 +105,138 @@ since they restate the trait's own API.
 - `fn` **get_ref**`(self: &Self) -> Option<RefGuard<T>>` — Get a reference to a value of type T from the shared store
 - `fn` **insert**`(self: &Self, val: T)` — Insert a value of type T into the shared store
 - `fn` **remove**`(self: &Self) -> Option<T>` — Remove a value of type T from the shared store
+## `attachments`
+
+- `enum` **Attachable** — What `attach` takes: a new file, a stored blob, or the signed id a direct
+- `struct` **Attachment**` { id: Id<Attachment>, name: String, record_type: String, record_id: String, created_at: Timestamp, blob_id: Id<Blob> }` — What a [`Blob`] is attached to: Rails' `ActiveStorage::Attachment`
+- `struct` **AttachmentChanges**` { name: Option<String>, record_type: Option<String>, record_id: Option<String>, created_at: Option<Timestamp>, blob_id: Option<Id<Blob>> }` — The columns an update sets (Rails `post.update(title: ..)`): `post.update(PostChanges { .. }).on(&db)`,
+- `struct` **AttachmentChangeset** — The changeset of this model: one setter per column
+- `struct` **Blob**` { id: Id<Blob>, storage_key: String, filename: String, content_type: Option<String>, metadata: Option<String>, byte_size: i64, checksum: Option<String>, created_at: Timestamp }` — A stored file: Rails' `ActiveStorage::Blob`
+- `struct` **BlobChanges**` { storage_key: Option<String>, filename: Option<String>, content_type: Option<Option<String>>, metadata: Option<Option<String>>, byte_size: Option<i64>, checksum: Option<Option<String>>, created_at: Option<Timestamp> }` — The columns an update sets (Rails `post.update(title: ..)`): `post.update(PostChanges { .. }).on(&db)`,
+- `struct` **BlobChangeset** — The changeset of this model: one setter per column
+- `struct` **Many** — A `has_many_attached`: `user.photos()`
+- `struct` **NewAttachment**` { name: String, record_type: String, record_id: String, blob_id: Id<Blob> }` — The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(NewPost { .. }).on(&db)`,
+- `struct` **NewBlob**` { storage_key: String, filename: String, content_type: Option<String>, metadata: Option<String>, byte_size: i64, checksum: Option<String> }` — The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(NewPost { .. }).on(&db)`,
+- `struct` **One** — A `has_one_attached`: `user.avatar()`
+- `struct` **Upload** — A file to attach
+- `fn` **direct_upload_routes**`(routes: &mut RouteSet)` — Draws the routes that let a browser upload before the form is submitted:
+- `fn` **purge_unattached**`(older_than: Duration) -> Result<u64>` — Deletes the blobs no attachment refers to and created more than
+- `fn` **routes**`(routes: &mut RouteSet)` — Draws the routes that serve attached files:
+
+### `Attachable`
+
+- `variant` **Blob** — An already stored blob
+- `variant` **SignedId** — [`Blob::signed_id`], as a form posts it after a direct upload
+- `variant` **Upload** — A file to store
+
+### `Attachment`
+
+- `fn` **column_defaults**`() -> Vec<(&str, Bind)>` — What `new()` holds already (`#[column(initial = f)]`): the attribute defaults, each
+- `fn` **insert_all**`(rows: R) -> InsertMany<Attachment> where R: IntoIterator, R::Item: NewRow<Attachment>` — A bulk insert of finished create shapes: `.run()` sends them in
+- `fn` **new**`() -> Build<Attachment>` — A new record: `.set(column, value)` each column, then `.create()`
+- `fn` **new_from**`(record: &Attachment) -> Build<Attachment>` — A new record that starts from another record's attributes (Rails `dup` /
+- `fn` **relation_infos**`() -> Vec<RelationInfo>` — Every relation declared on this model, described (Rails'
+- `fn` **stored_attributes**`() -> Vec<(&str, &[&str])>` — The keys of every store column, by column field in declaration order (Rails
+- `fn` **upsert**`(row: N) -> Upsert<Attachment, Single> where N: NewRow<Attachment>` — Insert one row, or on a unique-key conflict do something else:
+- `fn` **upsert_all**`(rows: R) -> Upsert<Attachment, Bulk> where R: IntoIterator, R::Item: NewRow<Attachment>` — `upsert` for many rows, in a transaction
+
+### `AttachmentChangeset`
+
+- `fn` **compose_from**`(self: Self, input: In) -> Self` — Assign what the aggregate's converter makes of `input` (Rails `converter:` on
+
+### `AttachmentChangeset<T>`
+
+- `fn` **compose**`(self: Self, value: &V) -> Self` — Assign a value object to every column it maps (Rails `customer.address = value`)
+- `fn` **compose_from**`(self: Self, input: In) -> Self` — Assign what the aggregate's converter makes of `input` (Rails `converter:` on
+- `fn` **compose_from_nil**`(self: Self, input: In) -> Self` — [`compose_from`](Self::compose_from) for an `allow_nil` aggregate whose
+- `fn` **compose_none**`(self: Self) -> Self` — Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
+- `fn` **set**`(self: Self, key: K, value: V) -> Self where K: ChangeKey<Attachment, V, W>` — Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
+- `fn` **set_some**`(self: Self, _column: C, value: Option<V>) -> Self where C: Column<Model = Attachment> + Settable, V: Into<C::Type>` — Set the column when the value is `Some`; `None` leaves it untouched (the
+
+### `Blob`
+
+- `fn` **column_defaults**`() -> Vec<(&str, Bind)>` — What `new()` holds already (`#[column(initial = f)]`): the attribute defaults, each
+- `fn` **create_and_upload**`(upload: Upload) -> Result<Self>` — Stores `upload` and records it, attached to nothing yet. Inside a
+- `fn` **download**`(self: &Self) -> Result<Bytes>` — The file's bytes
+- `fn` **find_signed**`(signed_id: &str) -> Result<Option<Self>>` — The blob `signed_id` names, `None` when the token is not one of ours or
+- `fn` **insert_all**`(rows: R) -> InsertMany<Blob> where R: IntoIterator, R::Item: NewRow<Blob>` — A bulk insert of finished create shapes: `.run()` sends them in
+- `fn` **new**`() -> Build<Blob>` — A new record: `.set(column, value)` each column, then `.create()`
+- `fn` **new_from**`(record: &Blob) -> Build<Blob>` — A new record that starts from another record's attributes (Rails `dup` /
+- `fn` **purge**`(self: Self) -> Result<()>` — Detaches the blob from everything, and removes it and its file
+- `fn` **relation_infos**`() -> Vec<RelationInfo>` — Every relation declared on this model, described (Rails'
+- `fn` **service_url**`(self: &Self, ctx: &AppContext, expires_in: Duration) -> Result<String>` — The file's URL on the storage service itself, valid for `expires_in`
+- `fn` **signed_id**`(self: &Self) -> Result<String>` — The signed reference a form posts to attach this blob
+- `fn` **stored_attributes**`() -> Vec<(&str, &[&str])>` — The keys of every store column, by column field in declaration order (Rails
+- `fn` **upsert**`(row: N) -> Upsert<Blob, Single> where N: NewRow<Blob>` — Insert one row, or on a unique-key conflict do something else:
+- `fn` **upsert_all**`(rows: R) -> Upsert<Blob, Bulk> where R: IntoIterator, R::Item: NewRow<Blob>` — `upsert` for many rows, in a transaction
+- `fn` **url**`(self: &Self, ctx: &AppContext) -> Result<String>` — The path that serves this file, through [`routes`]
+
+### `BlobChangeset`
+
+- `fn` **compose_from**`(self: Self, input: In) -> Self` — Assign what the aggregate's converter makes of `input` (Rails `converter:` on
+
+### `BlobChangeset<T>`
+
+- `fn` **compose**`(self: Self, value: &V) -> Self` — Assign a value object to every column it maps (Rails `customer.address = value`)
+- `fn` **compose_from**`(self: Self, input: In) -> Self` — Assign what the aggregate's converter makes of `input` (Rails `converter:` on
+- `fn` **compose_from_nil**`(self: Self, input: In) -> Self` — [`compose_from`](Self::compose_from) for an `allow_nil` aggregate whose
+- `fn` **compose_none**`(self: Self) -> Self` — Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
+- `fn` **set**`(self: Self, key: K, value: V) -> Self where K: ChangeKey<Blob, V, W>` — Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
+- `fn` **set_some**`(self: Self, _column: C, value: Option<V>) -> Self where C: Column<Model = Blob> + Settable, V: Into<C::Type>` — Set the column when the value is `Some`; `None` leaves it untouched (the
+
+### `Many<M>`
+
+- `fn` **attach**`(self: &Self, attachable: impl Trait) -> Result<Blob>` — Attaches one more file
+- `fn` **attached**`(self: &Self) -> Result<bool>` — Whether any file is attached
+- `fn` **blobs**`(self: &Self) -> Result<Vec<Blob>>` — The attached blobs, oldest first
+- `fn` **detach**`(self: &Self) -> Result<()>` — Detaches every file, keeping the blobs
+- `fn` **purge**`(self: &Self) -> Result<()>` — Detaches every file and removes them
+
+### `NewAttachment`
+
+- `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Whether the row passes the model's `#[validate]` rules, without writing
+
+### `NewBlob`
+
+- `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Whether the row passes the model's `#[validate]` rules, without writing
+
+### `One<M>`
+
+- `fn` **attach**`(self: &Self, attachable: impl Trait) -> Result<Blob>` — Attaches a file in place of the current one, which is purged
+- `fn` **attached**`(self: &Self) -> Result<bool>` — Whether a file is attached
+- `fn` **blob**`(self: &Self) -> Result<Option<Blob>>` — The attached blob
+- `fn` **detach**`(self: &Self) -> Result<()>` — Detaches the file, keeping the blob
+- `fn` **download**`(self: &Self) -> Result<Option<Bytes>>` — The attached file's bytes
+- `fn` **purge**`(self: &Self) -> Result<()>` — Detaches the file and removes it
+- `fn` **url**`(self: &Self, ctx: &AppContext) -> Result<String>` — The path that serves whatever is attached when it is requested, through
+
+### `Upload`
+
+- `fn` **content_type**`(self: Self, content_type: impl Trait) -> Self` — Sets the content type
+- `fn` **from_field**`(field: Field) -> Result<Self>` — The file field of a multipart form
+- `fn` **from_path**`(path: impl Trait) -> Result<Self>` — A file on disk, named after it
+- `fn` **new**`(filename: impl Trait, data: impl Trait) -> Self` — `data` named `filename`. The content type is guessed from the name
+## `attachments::attachment`
+
+- `type` **With** — The row type of a query with the relations `R` loaded, in the order of
+- `struct` **blob**
+- `type` **blob_id**
+- `type` **created_at**
+- `type` **id**
+- `type` **name**
+- `type` **record_id**
+- `type` **record_type**
+## `attachments::blob`
+
+- `type` **With** — The row type of a query with the relations `R` loaded, in the order of
+- `type` **byte_size**
+- `type` **checksum**
+- `type` **content_type**
+- `type` **created_at**
+- `type` **filename**
+- `type` **id**
+- `type` **metadata**
+- `type` **storage_key**
 ## `auth`
 
 - `struct` **AllowUnauthenticated** — Put in a request's extensions, outside [`RequireAuthentication`], it opens
@@ -2604,7 +2736,7 @@ since they restate the trait's own API.
 - `fn` **performed_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job run so far, oldest first
 - `field` **request** — Requests to the app's routes, served in process
 - `fn` **run_task**`(self: &Self, name: &str, vars: &[(&str, &str)]) -> Result<()>` — Runs the task `name` with `vars` (`[("dry_run", "true")]`) as
-- `fn` **scope**`(self: &Self, fut: F) -> F::Output` — Run `fut` with this test's database as the one statements use when
+- `fn` **scope**`(self: &Self, fut: F) -> F::Output` — Run `fut` as app code runs: this test's database is the one statements
 ## `testing::db`
 
 - `struct` **Any**
