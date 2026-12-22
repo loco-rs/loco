@@ -6,7 +6,7 @@ pub struct Book {
     pub id: i64,
 }
 
-// A relation to a composite-key model is not built yet (D187): it would need two columns.
+// A relation to a composite-key model is not built yet: it would need two columns.
 #[model]
 #[belongs_to(book: Book)]
 pub struct Page {

@@ -158,7 +158,7 @@ impl Generator<'_> {
                     let first = &morph.targets[0].ty;
                     let id_logical = morph.logical(&p, first);
                     let id_columns = morph.key_columns(column);
-                    // An alias reads the pair its primary stores and owns no column (D447).
+                    // An alias reads the pair its primary stores and owns no column.
                     let alias = field.alias_of.is_some();
                     let offset = field.alias_of.map_or(offset, |primary| offsets[primary]);
                     if !alias {
@@ -190,7 +190,7 @@ impl Generator<'_> {
                     }
                     let id_offset = offset + 1;
                     let mask = morph.shared_mask();
-                    // Key columns that are ordinary fields are read at the field's position (D447).
+                    // Key columns that are ordinary fields are read at the field's position.
                     let key_at: Option<Tokens> = mask.iter().any(|s| *s).then(|| {
                         let mut owned = 0usize;
                         let parts: Vec<Tokens> = mask
@@ -433,7 +433,7 @@ impl Generator<'_> {
         let composite_keyed = (!self.composite.is_empty()).then(|| {
             let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
             // A nullable component is an `Option<T>` in the key: a NULL is a value, matched
-            // with `IS NULL` (Rails reads and writes `[nil, 5]`), D251.
+            // with `IS NULL` (Rails reads and writes `[nil, 5]`).
             let tys: Vec<Tokens> = self
                 .composite
                 .iter()
@@ -447,7 +447,7 @@ impl Generator<'_> {
                 impl #p::Keyed for #model {
                     type Key = #p::CompositeKey<(#(#tys,)*)>;
                     const KEY_COLUMN: &'static str = ::core::panic!(
-                        "a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key, D243)"
+                        "a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key)"
                     );
                     const KEY_COLUMNS: &'static [&'static str] = &[#(#columns),*];
                     fn key(&self) -> Self::Key {
@@ -625,7 +625,7 @@ impl Generator<'_> {
             .flatten()
             .collect();
         // `has_many(.., counter_cache = col)` (active): the count columns this model keeps for its
-        // children (Rails `_counter_cache_columns`, D450).
+        // children (Rails `_counter_cache_columns`).
         let kept_columns: Vec<_> = self
             .relations
             .iter()
@@ -705,7 +705,7 @@ impl Generator<'_> {
                 }
             }
         });
-        // `belongs_to .. default = f` (D403): before validation, a NULL key takes what `f` names.
+        // `belongs_to .. default = f`: before validation, a NULL key takes what `f` names.
         let defaults = {
             let blocks: Vec<Tokens> = self
                 .relations
@@ -1013,7 +1013,7 @@ impl Generator<'_> {
             .map(|f| f.column.as_str())
             .collect();
         let filters = self.filter.as_ref().map(|list| {
-            // `..expr` splices an iterable of `AttrFilter`s (a parent trait's defaults, D1253).
+            // `..expr` splices an iterable of `AttrFilter`s (a parent trait's defaults).
             let pushes = list.iter().map(|item| match item {
                 Expr::Range(range)
                     if range.start.is_none()
@@ -1107,7 +1107,7 @@ impl Generator<'_> {
             }
             (ty, val)
         };
-        // D1348: `query()` is over the tables the eager relations joined (up to three; more
+        // `query()` is over the tables the eager relations joined (up to three; more
         // keep the model's own scope).
         let query_scope_ty = if (1..=3).contains(&self.default_eager.len()) {
             let module = &self.module;

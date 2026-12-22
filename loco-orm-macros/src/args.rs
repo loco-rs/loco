@@ -15,11 +15,11 @@ pub struct ModelArgs {
     /// `primary_key = (a, b)`: the fields of a composite primary key, in key order.
     pub(crate) composite: Vec<Ident>,
     /// `query_constraints = (a, b)`: the fields a row is addressed by for `update`, `reload`,
-    /// `delete` and `destroy` when that is not its key (D251).
+    /// `delete` and `destroy` when that is not its key.
     pub(crate) constraints: Vec<Ident>,
     /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
     pub(crate) callbacks: bool,
-    /// `#[model(inspect)]`: the application provides `impl Inspect for Model` (D3601).
+    /// `#[model(inspect)]`: the application provides `impl Inspect for Model`.
     pub(crate) inspect: bool,
     /// `#[model(wire)]`: the record can be rebuilt from named column values (`Model::__from_named`), as the wire
     /// formats (`MessagePack`, Rails' YAML) need.
@@ -41,22 +41,22 @@ pub struct ModelArgs {
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
     pub(crate) krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
-    /// written; the flag is `all_queries` (D109).
+    /// written; the flag is `all_queries`.
     pub(crate) scopes: Vec<(Expr, bool)>,
-    /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads (D246).
+    /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads.
     pub(crate) default_load: Vec<Ident>,
     /// `#[model(default_eager_load = [a, b])]`: relations every `Model::query()` reads from its own
-    /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`, D1340).
+    /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`).
     pub(crate) default_eager: Vec<Ident>,
-    /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`, D1345).
+    /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`).
     pub(crate) strict_by_default: bool,
-    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`, D2114).
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`).
     pub(crate) n_plus_one: bool,
-    /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
+    /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take.
     pub(crate) params: bool,
-    /// `#[model(join_hooks)]`: a keyless join model runs `JoinHooks::after_destroy` on each row an association removes (D2808).
+    /// `#[model(join_hooks)]`: a keyless join model runs `JoinHooks::after_destroy` on each row an association removes.
     pub(crate) join_hooks: bool,
-    /// `#[model(implicit_order_column = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
+    /// `#[model(implicit_order_column = [a, b])]` / `[a, none]`: the columns `first` and `last`
     /// order by before the key; a trailing `none` leaves the key out.
     pub(crate) implicit: Vec<Ident>,
     pub(crate) implicit_only: bool,
@@ -64,25 +64,25 @@ pub struct ModelArgs {
     pub(crate) no_record_timestamps: bool,
     /// `#[model(database = "name")]`: the base (database) this model's queries route to.
     pub(crate) database: Option<String>,
-    /// `#[model(timestamps)]` (D1971): injects `created_at` / `updated_at` unless listed.
+    /// `#[model(timestamps)]`: injects `created_at` / `updated_at` unless listed.
     pub(crate) timestamps: bool,
-    /// `#[model(validate = f)]` / `validate(with = f, on = ..)` (D221): model-level validators in
+    /// `#[model(validate = f)]` / `validate(with = f, on = ..)`: model-level validators in
     /// the order written, each with the contexts it runs in (empty: every context).
     pub(crate) validators: Vec<(syn::Path, Vec<Ident>)>,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
-    /// subtype (D116).
+    /// subtype.
     pub(crate) sti: Option<StiArgs>,
-    /// `#[model(filter_attributes = [..])]` (D254): the model's own `filter_attributes`.
+    /// `#[model(filter_attributes = [..])]`: the model's own `filter_attributes`.
     pub(crate) filter: Option<Vec<Expr>>,
     /// `#[model(filter_attributes)]` or `filter_attributes = [..]`: `Debug` is generated to redact
-    /// (D254, opt-in: any other model keeps the derived `Debug`).
+    /// (opt-in: any other model keeps the derived `Debug`).
     pub(crate) filter_debug: bool,
-    /// Cache keys, `to_param` and the param delimiter (D255).
+    /// Cache keys, `to_param` and the param delimiter.
     pub(crate) extras: Extras,
 }
 
 /// `#[model(cache_versioning, collection_cache_versioning, cache_timestamp_format = f, cache_key = "..",
-/// to_param = field, param_delimiter = "..")]` (D255): Rails' class attributes of
+/// to_param = field, param_delimiter = "..")]`: Rails' class attributes of
 /// `ActiveRecord::Integration`, fixed per model.
 #[derive(Default, Clone)]
 pub struct Extras {
@@ -111,7 +111,7 @@ pub struct StiArgs {
     /// asks for `reviewable_type = 'Product'`).
     pub(crate) base: Option<syn::Path>,
     /// `default = Kind::A` on the base: the kind a new row starts with when the create names no
-    /// discriminator (Rails' `inheritance_column` default, D455).
+    /// discriminator (Rails' `inheritance_column` default).
     pub(crate) default: Option<Expr>,
 }
 
@@ -259,7 +259,7 @@ pub fn string_value(expr: &Expr) -> Result<String> {
     }
 }
 
-/// `validate(with = f, on = create)`, `validate(with = f, on = [create, special])` (D221).
+/// `validate(with = f, on = create)`, `validate(with = f, on = [create, special])`.
 pub fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)> {
     let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut with = None;
@@ -438,7 +438,7 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 if !matches!(&pair.value, Expr::Path(_) | Expr::Closure(_)) {
                     return Err(Error::new(
                         pair.value.span(),
-                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.joins(..)` (a scope that joins, D1337)",
+                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.joins(..)` (a scope that joins)",
                     ));
                 }
                 out.scopes

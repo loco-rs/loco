@@ -1,4 +1,4 @@
-// A statement-cache parameter has one of the supported types (D230): a `bool` has no stand-in
+// A statement-cache parameter has one of the supported types: a `bool` has no stand-in
 // value the renderer's output can be searched for, so it is refused where it is declared.
 
 use loco_orm::prelude::*;

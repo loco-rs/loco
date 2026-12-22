@@ -1,4 +1,4 @@
-// The query-log context is a `QueryContext` value, not a string map (D230).
+// The query-log context is a `QueryContext` value, not a string map.
 
 use loco_orm::prelude::*;
 use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};

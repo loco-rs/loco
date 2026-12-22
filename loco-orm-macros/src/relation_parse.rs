@@ -10,7 +10,7 @@ pub enum RelationKind {
     BelongsTo,
     HasMany,
     HasOne,
-    /// `has_and_belongs_to_many` over a join table with no model (D101).
+    /// `has_and_belongs_to_many` over a join table with no model.
     Habtm,
 }
 
@@ -50,27 +50,27 @@ pub struct RelationDecl {
     pub(crate) name: Ident,
     pub(crate) target: Type,
     pub(crate) foreign_key: Option<Ident>,
-    /// The further fields of `foreign_key = (a, b)` (D206): the composite link's columns after
+    /// The further fields of `foreign_key = (a, b)`: the composite link's columns after
     /// the first, in key order.
     pub(crate) foreign_key_rest: Vec<Ident>,
-    /// `primary_key = col`: the column the link compares on the other side (D170): a target
+    /// `primary_key = col`: the column the link compares on the other side: a target
     /// column of a `belongs_to`, an own column of a `has_one`/`has_many`.
     pub(crate) primary_key: Option<Ident>,
-    /// The further fields of `primary_key = (a, b)` (D206).
+    /// The further fields of `primary_key = (a, b)`.
     pub(crate) primary_key_rest: Vec<Ident>,
     /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
     pub(crate) touch: bool,
-    /// `touch = col` (Rails `belongs_to :x, touch: :col`): the parent's `col` moves too (D219).
+    /// `touch = col` (Rails `belongs_to :x, touch: :col`): the parent's `col` moves too.
     pub(crate) touch_column: Option<Ident>,
-    /// `deprecated`: using the association is reported (D131).
+    /// `deprecated`: using the association is reported.
     pub(crate) deprecated: bool,
-    /// `disable_joins` (DJ, D231): a `through` read one statement per link, no JOIN.
+    /// `disable_joins`: a `through` read one statement per link, no JOIN.
     pub(crate) disable_joins: bool,
-    /// `readonly` (Rails `-> { readonly }`): the rows the relation loads are `Readonly<T>` (D219).
+    /// `readonly` (Rails `-> { readonly }`): the rows the relation loads are `Readonly<T>`.
     pub(crate) readonly: bool,
-    /// `strict_loading` (Rails `has_many :x, strict_loading: true`): the rows it loads are strict (D1345).
+    /// `strict_loading` (Rails `has_many :x, strict_loading: true`): the rows it loads are strict.
     pub(crate) strict_loading: bool,
-    /// `strict_loading = false` (Rails `strict_loading: false`): the relation reads lazily on a strict row (D2807).
+    /// `strict_loading = false` (Rails `strict_loading: false`): the relation reads lazily on a strict row.
     pub(crate) strict_loading_off: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
     pub(crate) through: Option<Ident>,
@@ -80,52 +80,52 @@ pub struct RelationDecl {
     pub(crate) source_type: Option<Type>,
     /// `as = field`: the target's `#[polymorphic]` field that points back here (§5.5).
     pub(crate) morph_as: Option<Ident>,
-    /// `as = field, foreign_type = col`: the field's kind column, checked at compile time (D223).
+    /// `as = field, foreign_type = col`: the field's kind column, checked at compile time.
     pub(crate) morph_type: Option<Ident>,
-    /// `as = field, foreign_key = col`: the field's key column, checked at compile time (D223).
+    /// `as = field, foreign_key = col`: the field's key column, checked at compile time.
     pub(crate) morph_key: Option<Ident>,
-    /// `inverse_of = relation`: the target's relation that points back here (D110).
+    /// `inverse_of = relation`: the target's relation that points back here.
     pub(crate) inverse_of: Option<Ident>,
     /// `dependent = delete | delete_all | nullify | restrict` (§6.6).
     pub(crate) dependent: Option<Ident>,
     /// `ensuring_owner_was = path` (with `dependent = destroy_async`): the key it was written with and the
     /// predicate the job asks of the owner (when it still exists) before it destroys the children.
     pub(crate) ensuring_owner_was: Option<(Ident, syn::Path)>,
-    /// `autosave` / `autosave = false` (D114).
+    /// `autosave` / `autosave = false`.
     pub(crate) autosave: Option<bool>,
-    /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
+    /// `validate` / `validate = false`: whether the graph validates the associated records.
     pub(crate) validate: Option<bool>,
-    /// `presence` on a `has_many` / `has_one` (Rails `validates :players, presence: true`, D1850).
+    /// `presence` on a `has_many` / `has_one` (Rails `validates :players, presence: true`).
     pub(crate) presence: bool,
     /// `required` on a `has_one` (Rails `has_one :x, required: true`): a new owner with none attached
     /// is `must exist`.
     pub(crate) required_one: bool,
-    /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
+    /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to`:
     /// a save checks the parent exists; `always` also when the key did not change.
     pub(crate) required: Option<bool>,
-    /// `optional` on a `belongs_to` (D1971): the injected foreign key is `Option<Id<Parent>>`.
+    /// `optional` on a `belongs_to`: the injected foreign key is `Option<Id<Parent>>`.
     pub(crate) optional: bool,
-    /// `default = path` on a `belongs_to` (D403, Rails `belongs_to :x, default: -> { .. }`): an
+    /// `default = path` on a `belongs_to` (Rails `belongs_to :x, default: -> { .. }`): an
     /// async fn that names the parent when the key is NULL before validation.
     pub(crate) default: Option<syn::Path>,
-    /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
+    /// `size(min = n, max = m)`: `validates_size_of` over the association; checked by
     /// `valid_with(Relation.holding(..))`.
     pub(crate) size: Option<(Option<Expr>, Option<Expr>)>,
     /// `before_add` / `after_add` / `before_remove` / `after_remove = f`: a typed
-    /// `fn(&Owner, Member<Target>) -> Result<()>` run around a collection's writes (D209).
+    /// `fn(&Owner, Member<Target>) -> Result<()>` run around a collection's writes.
     pub(crate) callbacks: Vec<(&'static str, Expr)>,
-    /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)` (D124).
+    /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)`.
     pub(crate) nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column (§6.6).
     pub(crate) counter_cache: Option<Ident>,
     /// `counter_cache(active = false)`: the column is named but not read or kept by the
-    /// association (Rails `counter_cache: { active: false }`, D223).
+    /// association (Rails `counter_cache: { active: false }`).
     pub(crate) counter_inactive: bool,
     /// `scope = |q| ..` or `scope = Model::named_scope`: a typed `fn(Query<Target>) -> Query<Target>`
-    /// applied wherever the relation is read (D101).
+    /// applied wherever the relation is read.
     pub(crate) scope: Option<Expr>,
     /// `scope_with = |q, owner| ..`: a scope that reads the owner, `fn(Query<Target>, &Source)
-    /// -> Query<Target>` (Rails `->(owner) { .. }`, K1). Applied by `record.related(..)` only.
+    /// -> Query<Target>` (Rails `->(owner) { .. }`). Applied by `record.related(..)` only.
     pub(crate) scope_with: Option<Expr>,
     /// `scope_on = |q: Query<Link>| ..` on a `through` relation: a scope on the intermediate link
     /// that reaches `Link` (Rails `where(posts: { .. })` in the through relation's own scope).
@@ -370,7 +370,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                 }
             },
             // Rails raises `ConfigurationError` when a `has_many` / `has_one` names
-            // `query_constraints:` (D240): the same rows are `foreign_key = (a, b)`.
+            // `query_constraints:`: the same rows are `foreign_key = (a, b)`.
             "query_constraints" if matches!(kind, RelationKind::HasMany | RelationKind::HasOne) => {
                 let shape = if kind == RelationKind::HasMany { "has_many" } else { "has_one" };
                 return Err(Error::new(
@@ -600,7 +600,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
             }
             "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
                 // a bare `counter_cache` on a `has_many` is `counter_cache: true`: the owner's
-                // `<assoc>_count` column (HB, D218)
+                // `<assoc>_count` column
                 // the hash form: `counter_cache(column = books_total, active = false)`
                 if let (Expr::Tuple(args), RelationKind::HasMany) = (&value, kind) {
                     let mut column = format_ident!("{}_count", decl.name.unraw());
@@ -653,7 +653,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                 ));
             }
             "query_constraints" => {
-                // Rails raises `ConfigurationError` from `Reflection.create` (D235).
+                // Rails raises `ConfigurationError` from `Reflection.create`.
                 return Err(Error::new(
                     key.span(),
                     "setting `query_constraints` on a relation is not allowed. \
@@ -703,7 +703,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
     if decl.morph_as.is_some() {
         // `as` names the polymorphic field, which fixes both columns; `foreign_type` and
         // `foreign_key` here only state them (Rails spells them out on both sides), and a
-        // mismatch with the field is a compile error (D223).
+        // mismatch with the field is a compile error.
         decl.morph_key = decl.foreign_key.take();
     } else if decl.morph_type.is_some() {
         return Err(Error::new(

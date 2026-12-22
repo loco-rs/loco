@@ -307,7 +307,7 @@ impl Generator<'_> {
 
     // -- PostParams ------------------------------------------------------------
 
-    /// `<Model>Params`: the serde shape one nested record arrives in (D124).
+    /// `<Model>Params`: the serde shape one nested record arrives in.
     pub(crate) fn params_struct(&self) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);

@@ -144,7 +144,7 @@ impl Generator<'_> {
                     .collect()
             };
             // Every rule of a field in declaration order, the sync ones gated by `__applies` and the query ones
-            // gating themselves: the order Rails lists errors in (D1850).
+            // gating themselves: the order Rails lists errors in.
             let ordered_field_blocks: Vec<Tokens> = self
                 .fields
                 .iter()
@@ -187,7 +187,7 @@ impl Generator<'_> {
                 .collect();
             let mut sync_blocks = blocks_of(false);
             let sync_field_blocks = sync_blocks.len();
-            // Model-level validators (D221): after the field rules, in the order written.
+            // Model-level validators: after the field rules, in the order written.
             for (path, contexts) in &self.validators {
                 let call_validator = quote_spanned! { path.span() =>
                     #p::ModelValidator::<Self>::run(&#path, &__v);
@@ -211,7 +211,7 @@ impl Generator<'_> {
             sync_blocks.extend(self.secure_rules());
             let mut query_blocks = blocks_of(true);
             let query_field_blocks = query_blocks.len();
-            // `belongs_to .. required` (D260): the parent exists, checked with the other query rules.
+            // `belongs_to .. required`: the parent exists, checked with the other query rules.
             for r in self.relations.iter().filter(|r| r.required.is_some()) {
                 let always = r.required == Some(true);
                 let target = &r.target;
@@ -246,7 +246,7 @@ impl Generator<'_> {
                     }
                 });
             }
-            // `#[polymorphic(.., required)]` (D260): the row the reference names exists.
+            // `#[polymorphic(.., required)]`: the row the reference names exists.
             for field in self.fields {
                 let FieldKind::Morph(morph) = &field.kind else {
                     continue;
@@ -535,7 +535,7 @@ impl Generator<'_> {
             .iter()
             .filter(|r| r.touch)
             .map(|relation| {
-                // A relation with `touch` and `counter_cache` (D262): the counter `UPDATE` carries
+                // A relation with `touch` and `counter_cache`: the counter `UPDATE` carries
                 // the stamp, so this touch runs only for a write that moves no counter.
                 let merged = relation.kind == RelationKind::BelongsTo
                     && relation.counter_cache.is_some()
@@ -735,7 +735,7 @@ impl Generator<'_> {
                 __value: &<Self as #p::Load<#model>>::Value,
                 map: &mut S,
             ) -> ::core::result::Result<(), S::Error> {
-                // An alias (`with_count_as`, D1348) names its own key; the default is the
+                // An alias (`with_count_as`) names its own key; the default is the
                 // relation's `<name>_count`, unless a column of that name is there already.
                 if !<A as #p::CountName>::ALIASED && #taken {
                     return ::core::result::Result::Ok(());
@@ -880,7 +880,7 @@ impl Generator<'_> {
                 }
             }
         };
-        // The same relation joined into a parent's `eager_load` (EP, D248) reads like an include.
+        // The same relation joined into a parent's `eager_load` reads like an include.
         let nested_impls = is_include.then(|| {
             let ser = ser_include(quote!(#p::JoinedNested<#head>));
             let here = has_here(quote!(#p::JoinedNested<#head>));

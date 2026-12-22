@@ -374,7 +374,7 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate = Some(crate_path(&pair.value)?);
                 }
-                // `native = "mood"`: a PostgreSQL `CREATE TYPE mood AS ENUM` column (D782).
+                // `native = "mood"`: a PostgreSQL `CREATE TYPE mood AS ENUM` column.
                 Meta::NameValue(pair) if pair.path.is_ident("native") => {
                     native = Some(syn::parse2(pair.value.to_token_stream())?);
                 }
@@ -417,7 +417,7 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut variants = Vec::new();
     let mut stored = Vec::new();
     // `#[also("Legacy")]`: another text that reads as this variant (Rails' `find_sti_class` override mapping a stored name to a
-    // class); it is never written (D1872).
+    // class); it is never written.
     let mut also_text: Vec<String> = Vec::new();
     let mut also_variant: Vec<syn::Ident> = Vec::new();
     for variant in &mut item.variants {
@@ -428,7 +428,7 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             ));
         }
         // `#[stored("Firm")]` names the text of a variant that is not its `snake_case`
-        // name: a Rails STI class name, say (D116).
+        // name: a Rails STI class name, say.
         let mut text = None;
         let mut kept = Vec::new();
         for attr in std::mem::take(&mut variant.attrs) {
@@ -468,7 +468,7 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             )
         },
     );
-    // A native enum is also an array element: `Vec<Mood>` is `mood[]` (D783).
+    // A native enum is also an array element: `Vec<Mood>` is `mood[]`.
     let array_item = native.as_ref().map(|ty| {
         quote! {
             impl #p::ArrayItem for #name {

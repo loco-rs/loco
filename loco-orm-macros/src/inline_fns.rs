@@ -1,4 +1,4 @@
-//! Mark every generated function that has a body `#[inline]` (D3790).
+//! Mark every generated function that has a body `#[inline]`.
 //!
 //! A non-generic function is a codegen root of the crate that defines it: rustc compiles it to
 //! machine code even when nothing calls it, together with every generic loco-orm function it

@@ -1,5 +1,5 @@
 // `Pending::build` takes a has_many relation of the model whose hook it is; a has_one, a
-// belongs_to or another model's relation is a compile error (D416).
+// belongs_to or another model's relation is a compile error.
 use loco_orm::prelude::*;
 
 #[model(table_name = "bk_owners", callbacks)]

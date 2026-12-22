@@ -14,7 +14,7 @@ pub struct Book {
 }
 
 async fn old_argument_order(db: &Db, author: &Author) -> Result<()> {
-    // `db` first is the order before D156: it no longer compiles.
+    // `db` first is the old order: it no longer compiles.
     author.assoc(Author::books).delete_all(db, Dependent::Nullify).await?;
     Ok(())
 }

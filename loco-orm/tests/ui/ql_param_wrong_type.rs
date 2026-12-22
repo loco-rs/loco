@@ -1,4 +1,4 @@
-// A cached statement is called with the types it was declared with (D230).
+// A cached statement is called with the types it was declared with.
 
 use loco_orm::prelude::*;
 use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};
