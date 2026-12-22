@@ -47,9 +47,10 @@ Options go before the `.await`: `.fixture_path("tests/fixtures")`,
 `.config(config)` and `.request_config(..)`.
 
 On Postgres all tests share one database, and two that change the same row, or
-insert the same unique value (an email), wait on each other until the lock
-times out. So a test that updates or destroys a row creates its own, with its
-own unique values; where that is awkward, boot `.isolated()`.
+insert the same unique value (an email), run one after the other: the second
+waits until the first test ends. So a test that updates or destroys a row
+creates its own, with its own unique values; where that is awkward, boot
+`.isolated()`.
 
 (An app with server-rendered pages signs in with a form at `/session`; its
 `tests/requests/sessions.rs` shows that.)

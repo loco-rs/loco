@@ -76,14 +76,11 @@ $ cargo loco db seed -e test
 The same command can go the other direction: export live table contents to YAML files, e.g. to capture a snapshot of production-like data for local fixtures.
 
 ```sh
-# dump every table to --from's folder (default: src/fixtures)
+# call Hooks::dump with --from's folder (default: src/fixtures)
 $ cargo loco db seed --dump
-
-# dump only specific tables
-$ cargo loco db seed --dump-tables users,posts
 ```
 
-`--dump`/`--dump-tables` and seeding are mutually exclusive for a single invocation — passing either one dumps instead of seeding.
+`--dump` dumps instead of seeding. There is no default dump: override `Hooks::dump` to write the models you want.
 
 ## 5. Tests use their own fixtures
 

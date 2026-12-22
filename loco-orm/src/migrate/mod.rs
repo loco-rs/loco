@@ -61,7 +61,8 @@ pub use recorded::{
 };
 pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{
-    advisory_lock_id, AdvisoryLock, Applied, Event, Mark, MigrationState, Migrator, Status,
+    advisory_lock_id, AdvisoryLock, Applied, Event, ImportedMigration, Mark, MigrationImport,
+    MigrationState, Migrator, Status,
 };
 pub use schema::{
     create_unlogged_tables, datetime_type, exclusion_constraint_name, set_create_unlogged_tables,

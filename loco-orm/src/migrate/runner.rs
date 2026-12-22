@@ -14,6 +14,9 @@ use crate::exec::{Connection, Db, Executor};
 use crate::render::ddl::quote;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
+mod import;
+pub use import::{ImportedMigration, MigrationImport};
+
 /// Rails' `Migrator::MIGRATOR_SALT`.
 const MIGRATOR_SALT: i64 = 2_053_462_845;
 
@@ -757,7 +760,32 @@ impl<'a> Migrator<'a> {
         }
     }
 
+    /// The session every run works in: locked, on a database SeaORM's records were carried over
+    /// from, with the ledger table in place.
     async fn open(&self) -> Result<Session> {
+        let session = self.connect().await?;
+        if let Err(e) = session.refuse_unimported().await {
+            session.release().await;
+            return Err(e);
+        }
+        let created = session
+            .execute(ledger_ddl(&self.ledger, session.dialect))
+            .await;
+        match created {
+            Ok(_) => Ok(session),
+            Err(Error::LockTimeout | Error::StatementTimeout { .. }) => {
+                session.release().await;
+                Err(Error::MigrationLocked)
+            }
+            Err(e) => {
+                session.release().await;
+                Err(e)
+            }
+        }
+    }
+
+    /// A connection of its own that holds the lock; nothing in the database has changed.
+    async fn connect(&self) -> Result<Session> {
         let conn = self.db.acquire().await?;
         let dialect = conn.dialect();
         let cancel = conn.cancel_key().await;
@@ -775,18 +803,7 @@ impl<'a> Migrator<'a> {
         } else {
             self.set_busy_timeout(&mut session).await?;
         }
-        let created = session.execute(ledger_ddl(&self.ledger, dialect)).await;
-        match created {
-            Ok(_) => Ok(session),
-            Err(Error::LockTimeout | Error::StatementTimeout { .. }) => {
-                session.release().await;
-                Err(Error::MigrationLocked)
-            }
-            Err(e) => {
-                session.release().await;
-                Err(e)
-            }
-        }
+        Ok(session)
     }
 
     /// `open` on PostgreSQL: wait for the database's advisory lock, up to the lock timeout.
@@ -843,7 +860,22 @@ impl<'a> Migrator<'a> {
     where
         F: AsyncFnOnce(&Session) -> Result<T>,
     {
-        let session = self.open().await?;
+        Self::finish(self.open().await?, f).await
+    }
+
+    /// [`with_session`](Self::with_session) without the ledger table or the check for SeaORM's
+    /// records.
+    async fn with_unchecked_session<T, F>(&self, f: F) -> Result<T>
+    where
+        F: AsyncFnOnce(&Session) -> Result<T>,
+    {
+        Self::finish(self.connect().await?, f).await
+    }
+
+    async fn finish<T, F>(session: Session, f: F) -> Result<T>
+    where
+        F: AsyncFnOnce(&Session) -> Result<T>,
+    {
         let result = f(&session).await;
         let released = session.release_checked().await;
         let value = result?;

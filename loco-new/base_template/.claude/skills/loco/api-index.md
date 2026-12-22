@@ -675,6 +675,7 @@ since they restate the trait's own API.
 - `variant` **Down** — Run one or more down migrations
 - `variant` **FixturesLoad** — Replace the rows of every table that has a fixture file in the folder (Rails
 - `variant` **Migrate** — Apply pending migrations
+- `variant` **MigrationsImport** — Record in `schema_migrations` the migrations Loco 1.x applied, or only print them
 - `variant` **Prepare** — Load the schema (or migrate) and seed a database nothing has run on yet;
 - `variant` **Redo** — Roll back the last `n` migrations and apply them again
 - `variant` **Reset** — Drop all tables, then reapply all migrations
@@ -1920,6 +1921,7 @@ since they restate the trait's own API.
 
 - `struct` **MultiDb**` { db: HashMap<String, Db> }` — Several named databases, opened from a `name: database-config` map (the
 - `struct` **OrmClock** — `ctx.clock` as the ORM's clock, so `created_at`/`updated_at` and `db.now()` follow
+- `fn` **check_imported**`(db: &Db) -> Result<()>` — Refuse a database Loco 1.x migrated whose records `cargo loco db migrations import` has not
 - `fn` **connect**`(config: &Database, clock: &Clock) -> Result<Db>` — Open the pool described by `config`, with the app's clock
 - `fn` **converge**`(ctx: &AppContext, config: &Database) -> Result<()>` — Boot-time convergence, with the config switches Loco has always had:
 - `fn` **create**`(db_uri: &str) -> Result<()>` — `CREATE DATABASE` for the URI's database on PostgreSQL (through the `postgres` admin

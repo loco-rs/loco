@@ -86,6 +86,13 @@ impl TestQueue {
         state.pending.clear();
     }
 
+    /// Forgets the registered handlers, and with them the context they hold.
+    pub(crate) fn release_handlers(&self) {
+        let handlers =
+            std::mem::take(&mut *self.handlers.lock().unwrap_or_else(PoisonError::into_inner));
+        drop(handlers);
+    }
+
     /// Runs the jobs waiting to run, and those they queue in turn, until none
     /// is left; how many ran.
     pub(crate) async fn perform_enqueued(&self) -> Result<usize> {

@@ -6,6 +6,9 @@
 #![cfg(loco_db)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod convert_sqlite_values;
+mod loco_1;
+
 use std::path::Path as FsPath;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -748,6 +751,131 @@ async fn db_prepare_fixtures_load_and_drop() {
     .await;
 }
 
+/// Gives the database the tables of `SeamApp` with a note in them, recorded the way Loco 1.x did.
+async fn migrated_by_loco_1(db: &Db, second: &str) {
+    db::migrate::<SeamApp>(db).await.unwrap();
+    for sql in [
+        "INSERT INTO seam_notes (slug, title, created_at, updated_at) VALUES \
+         ('old', 'Old', '2025-01-02 03:04:05', '2025-01-02 03:04:05')",
+        "DROP TABLE schema_migrations",
+        "DROP TABLE IF EXISTS ar_internal_metadata",
+        "CREATE TABLE seaql_migrations (version varchar NOT NULL PRIMARY KEY, \
+         applied_at bigint NOT NULL)",
+        "INSERT INTO seaql_migrations VALUES ('m20240101_000001_create_notes', 1700000000)",
+        &format!("INSERT INTO seaql_migrations VALUES ('{second}', 1700000001)"),
+    ] {
+        loco_orm::raw::execute(sql).run().on(db).await.unwrap();
+    }
+}
+
+/// Every table, and the rows that were there before the upgrade.
+async fn tables_and_rows(db: &Db) -> (Vec<String>, String) {
+    let master = if db.dialect() == loco_orm::Dialect::Sqlite {
+        "SELECT name FROM sqlite_master ORDER BY name"
+    } else {
+        "SELECT tablename::text FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
+    };
+    let tables: Vec<(String,)> = loco_orm::raw::query(master).all().on(db).await.unwrap();
+    let tables = tables.into_iter().map(|(name,)| name).collect();
+    let notes = Note::query().order(Note::id).all().on(db).await.unwrap();
+    let recorded: Vec<(String, i64)> =
+        loco_orm::raw::query("SELECT version, applied_at FROM seaql_migrations ORDER BY 1")
+            .all()
+            .on(db)
+            .await
+            .unwrap();
+    (tables, format!("{notes:?} {recorded:?}"))
+}
+
+#[tokio::test]
+async fn a_loco_1_database_is_refused_until_its_records_are_imported() {
+    use loco_rs::boot::{create_context, run_db, RunDbCommand};
+
+    on_each_dialect(|test_db| async move {
+        let mut config = test_db.config();
+        config.database.auto_migrate = false;
+        let ctx = create_context::<SeamApp>(&Environment::Test, config.clone())
+            .await
+            .unwrap();
+        migrated_by_loco_1(&ctx.db, "m20240101_000002_create_users").await;
+        let before = tables_and_rows(&ctx.db).await;
+        let refused = |what: &str, err: &loco_rs::Error| {
+            assert!(
+                err.to_string().contains("cargo loco db migrations import"),
+                "{what}: {err}"
+            );
+        };
+
+        for command in [
+            RunDbCommand::Migrate,
+            RunDbCommand::Prepare,
+            RunDbCommand::Reset,
+            RunDbCommand::Truncate,
+            RunDbCommand::FixturesLoad("tests".into()),
+        ] {
+            let what = format!("{command:?}");
+            let err = run_db::<SeamApp>(&ctx, command).await.expect_err(&what);
+            refused(&what, &err);
+            assert_eq!(tables_and_rows(&ctx.db).await, before, "{what}");
+        }
+
+        // The same at boot, whichever switch is on.
+        for switch in ["migrate", "truncate", "recreate"] {
+            let mut config = config.clone();
+            config.database.auto_migrate = switch == "migrate";
+            config.database.dangerously_truncate = switch == "truncate";
+            config.database.dangerously_recreate = switch == "recreate";
+            let booted = SeamApp::boot(StartMode::ServerOnly, &Environment::Test, config).await;
+            refused(switch, &booted.err().expect(switch));
+            assert_eq!(tables_and_rows(&ctx.db).await, before, "{switch}");
+        }
+
+        run_db::<SeamApp>(&ctx, RunDbCommand::MigrationsImport { dry_run: true })
+            .await
+            .unwrap();
+        assert_eq!(tables_and_rows(&ctx.db).await, before);
+
+        for _ in 0..2 {
+            run_db::<SeamApp>(&ctx, RunDbCommand::MigrationsImport { dry_run: false })
+                .await
+                .unwrap();
+            let status = db::status::<SeamApp>(&ctx.db).await.unwrap();
+            assert!(status.iter().all(|s| s.state == MigrationState::Applied));
+        }
+        run_db::<SeamApp>(&ctx, RunDbCommand::Migrate)
+            .await
+            .unwrap();
+        assert_eq!(tables_and_rows(&ctx.db).await.1, before.1);
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_unmatched_loco_1_migration_changes_nothing() {
+    use loco_rs::boot::{create_context, run_db, RunDbCommand};
+
+    on_each_dialect(|test_db| async move {
+        let mut config = test_db.config();
+        config.database.auto_migrate = false;
+        let ctx = create_context::<SeamApp>(&Environment::Test, config)
+            .await
+            .unwrap();
+        migrated_by_loco_1(&ctx.db, "m20240101_000002_gone").await;
+        let before = tables_and_rows(&ctx.db).await;
+        let err = run_db::<SeamApp>(&ctx, RunDbCommand::MigrationsImport { dry_run: false })
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("m20240101_000002_gone"), "{err}");
+        assert_eq!(tables_and_rows(&ctx.db).await, before);
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
 /// Boots a test app with `mode` and an empty fixture folder.
 async fn boot_test_with_mode(
     test_db: &TestDb,
@@ -1140,13 +1268,29 @@ async fn boot_test_runs_each_test_in_a_transaction_rolled_back_at_the_end() {
         assert_eq!(Note::query().count().on(&other).await.unwrap(), 0);
         other.close().await;
 
-        // The next test starts from the same empty tables.
+        // The next test starts from the same empty tables. The context goes
+        // with the app, so its transaction holds no lock the next one waits for.
+        let queue = std::sync::Arc::downgrade(app.ctx.queue_provider.as_ref().unwrap());
         drop(app);
+        // The test server's own task lets go of its share a moment later.
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while queue.strong_count() > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the context outlived its test");
         let next = boot_test::<SeamApp>()
             .config(config.clone())
             .await
             .expect("boot");
         assert_eq!(Note::query().count().on(&next.ctx.db).await.unwrap(), 0);
+        let same = next
+            .request
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "pinned", "title": "Pinned"}))
+            .await;
+        assert_eq!(same.status_code(), StatusCode::CREATED);
         drop(next);
 
         // An isolated test commits, to a database of its own.

@@ -35,6 +35,8 @@ use crate::{
 /// out of `cargo loco db schema` and never truncated as app data.
 pub(crate) const IGNORED_TABLES: &[&str] = &[
     "schema_migrations",
+    // Where Loco 1.x recorded migrations.
+    "seaql_migrations",
     "ar_internal_metadata",
     "loco_cache",
     "loco_sessions",
@@ -406,9 +408,48 @@ pub async fn status_table<H: Hooks>(db: &Db) -> Result<String> {
     Ok(migrator::<H>(db).status_table().await?)
 }
 
+/// Refuse a database Loco 1.x migrated whose records `cargo loco db migrations import` has not
+/// carried over. The migrator checks this itself; what empties tables without it calls this.
+///
+/// # Errors
+///
+/// [`loco_orm::Error::UnimportedMigrations`], or when the database cannot be read.
+pub async fn check_imported<H: Hooks>(db: &Db) -> Result<()> {
+    Ok(migrator::<H>(db).check_imported().await?)
+}
+
+/// `cargo loco db migrations import`: print what carrying the records of `seaql_migrations`
+/// over to `schema_migrations` does, then do it unless `dry_run` is set.
+///
+/// # Errors
+///
+/// When `seaql_migrations` names a migration the app does not have; nothing is changed then.
+pub(crate) async fn import_migrations<H: Hooks>(db: &Db, dry_run: bool) -> Result<()> {
+    let migrator = migrator::<H>(db);
+    let plan = migrator.import_plan().await?;
+    crate::say::say_args(format_args!("{plan}"));
+    if !plan.unmatched.is_empty() {
+        return Err(loco_orm::Error::UnmatchedMigrations {
+            names: plan.unmatched,
+        }
+        .into());
+    }
+    if dry_run {
+        crate::say::say_args(format_args!("Dry run: nothing was changed"));
+    } else {
+        let count = migrator.import().await?.imported.len();
+        crate::say::say_args(format_args!(
+            "Recorded {count} migration{} in schema_migrations",
+            if count == 1 { "" } else { "s" }
+        ));
+    }
+    Ok(())
+}
+
 /// Boot-time convergence, with the config switches Loco has always had:
 /// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
-/// `dangerously_truncate` calls [`Hooks::truncate`].
+/// `dangerously_truncate` calls [`Hooks::truncate`]. Each of them first refuses a database
+/// Loco 1.x migrated whose records were not carried over ([`check_imported`]).
 ///
 /// # Errors
 ///
@@ -427,6 +468,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 
     if config.dangerously_truncate {
         tracing::info!("truncating tables");
+        check_imported::<H>(&ctx.db).await?;
         ctx.db_scope(|| H::truncate(ctx)).await?;
     }
     Ok(())

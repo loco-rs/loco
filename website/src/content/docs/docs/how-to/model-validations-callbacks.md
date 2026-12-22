@@ -44,7 +44,7 @@ The generator writes `#[validate(presence)]` for a required text column (`name:s
 | `format(with = "^[a-z]+$")`, `email`, `url` | a regex or a built-in format |
 | `inclusion = [..]`, `exclusion = [..]` | allowed or reserved values |
 
-Add `on = create` or `on = update` to run a rule for one operation only, and `message = ".."` to change its text. The complete table, custom rules and rules that compare two columns are in `loco-orm/docs/guide/basics.md` §18 and `callbacks-and-validations.md`.
+Add `on = create` or `on = update` to run a rule for one operation only, and `message = ".."` to change its text. A rule with options takes it inside its parentheses: `length(minimum = 2, message = "..")`, `email(message = "..")`. The complete table, custom rules and rules that compare two columns are in `loco-orm/docs/guide/basics.md` §18 and `callbacks-and-validations.md`.
 
 <div class="infobox">
 <code>uniqueness</code> is a <code>SELECT</code>, so two simultaneous writes can both pass it. Keep a unique index on the column too (<code>name:string^</code> in the generator does) and treat <code>orm::Error::UniqueViolation</code> as the race losing.

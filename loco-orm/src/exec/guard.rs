@@ -182,14 +182,16 @@ guard!(
     /// `Model.no_touching { .. }` as a value (D219): `touch`, `touch_later` and the touches a
     /// `belongs_to(.., touch)` makes leave the named tables alone while a write goes through
     /// this executor. Made by `Executor::no_touching` / `Executor::no_touching_all`.
-    NoTouch, no_touch
+    NoTouch,
+    no_touch
 );
 
 guard!(
     /// `Model.suppress { .. }` as a value (D219): a `create` or `update` of the named tables
     /// through this executor writes nothing and answers `Error::Suppressed`. Reads, deletes and
     /// every other table go through. Made by `Executor::suppress`.
-    Suppressed, suppress
+    Suppressed,
+    suppress
 );
 
 /// The executor a `load_async` handle runs its query on (D235): every statement it sends is

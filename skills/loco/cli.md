@@ -138,6 +138,18 @@ Replace the rows of every table that has a fixture file
 
 With `--json`: `output` (array)
 
+## `cargo loco db migrations`
+
+Carry over the migration records of a database Loco 1.x migrated
+
+## `cargo loco db migrations import`
+
+Record in `schema_migrations` the migrations `seaql_migrations` lists as applied, once every one of them is in the app
+
+- `--dry-run`: Print what would be recorded and change nothing
+
+With `--json`: `output` (array)
+
 ## `cargo loco app`
 
 Manage the app's own files
