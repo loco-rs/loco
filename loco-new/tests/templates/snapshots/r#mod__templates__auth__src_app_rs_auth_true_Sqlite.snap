@@ -61,6 +61,7 @@ impl Hooks for App {
 
     #[allow(unused_variables)]
     fn models(models: &mut Models) {
+        models.register::<crate::models::session::Session>();
         // models-inject (do not remove)
         models.register::<User>();
     }

@@ -195,7 +195,7 @@ fn require_reference_targets(rrgen: &RRgen, self_module: &str, references: &[Val
 
 /// Whether the app's `Hooks::models` has the marker new models are listed at.
 /// An app made before that hook has none, and still gets its model.
-fn lists_models(app: &Path) -> bool {
+pub(crate) fn lists_models(app: &Path) -> bool {
     std::fs::read_to_string(app.join("src/app.rs"))
         .is_ok_and(|source| source.contains("// models-inject"))
 }
