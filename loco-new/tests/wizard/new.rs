@@ -168,7 +168,12 @@ fn test_combination(
             shared_target.to_string_lossy().into_owned(),
         );
     } else {
-        env_map.remove("CARGO_TARGET_DIR");
+        // Set, not just unset: a `target-dir` in the developer's own cargo
+        // config would relocate it too.
+        env_map.insert(
+            "CARGO_TARGET_DIR".into(),
+            test_dir.root.join("target").to_string_lossy().into_owned(),
+        );
     }
 
     let test_dir_root = test_dir.root.clone();
