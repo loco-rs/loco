@@ -281,15 +281,7 @@ fn resolve(ctx: &AppContext, name: &str) -> Result<Provider> {
 fn base_url(ctx: &AppContext) -> String {
     oauth_config(ctx)
         .and_then(|c| c.base_url.clone())
-        .unwrap_or_else(|| {
-            let server = &ctx.config.server;
-            // An https host is assumed to sit behind a proxy on 443.
-            if server.host.starts_with("https://") {
-                server.host.clone()
-            } else {
-                server.full_url()
-            }
-        })
+        .unwrap_or_else(|| ctx.config.server.full_url())
         .trim_end_matches('/')
         .to_string()
 }

@@ -80,8 +80,13 @@ queue:
   # Dangerously flush all data in the queue table on startup. dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_flush: false
   {% elif settings.background.queue_kind == "Sqlite" %}
+  {%- if settings.db and settings.db.kind == "sqlite" %}
+  # The queue lives in the app database.
+  uri: <%= get_env(name="DATABASE_URL", default="{{settings.db.endpoint | replace(from='NAME', to=settings.package_name) | replace(from='ENV', to='development')}}") %>
+  {%- else %}
   # SQLite connection URI
   uri: <%= get_env(name="QUEUE_URL", default="sqlite://loco_development.sqlite?mode=rwc") %>
+  {%- endif %}
   # Dangerously flush all data in the queue table on startup. dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_flush: false
   {% endif %}

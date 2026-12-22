@@ -20,6 +20,9 @@ encryption = ["dep:aes-gcm"]
 # The guide's bookstore models and its doctests (`cargo test -p loco-orm --doc --features guide`).
 guide = []
 sqlite = ["sqlx/sqlite", "dep:loco-orm-sqlite-ffi"]
+# The console's scripting boundary (`loco_orm::console`): the Rhai engine, the runtime its functions
+# block on, and the trait a model registers itself through.
+console = ["dep:rhai", "loco-orm-macros/console"]
 postgres = ["sqlx/postgres", "sqlx/bigdecimal", "dep:bigdecimal"]
 
 [lints.rust]
@@ -63,6 +66,10 @@ base64 = "0.22.1"
 # `#[validate(format(with = "regex"))]`; in the lock through loco-rs and the macros.
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 flate2 = "1.1.11"
+# `console` only. `decimal` is the `rust_decimal` above; `serde` converts JSON columns.
+# `compact_str` keeps `smartstring` out of the build: its `impl Add<SmartString> for String` breaks
+# `string + &other_string` in every crate of the app.
+rhai = { version = "1.27", features = ["serde", "decimal", "compact_str"], optional = true }
 loco-inflector = { path = "../loco-inflector" }
 
 [dev-dependencies]

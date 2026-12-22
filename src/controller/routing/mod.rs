@@ -183,6 +183,113 @@ mod tests {
         assert!(names[2].ends_with("Outer"));
     }
 
+    #[cfg(feature = "auth")]
+    #[test]
+    fn the_mark_of_an_open_route_stays_outside_every_scope() {
+        use crate::auth::RequireAuthentication;
+
+        let mut routes = RouteSet::new();
+        routes.layer(timeout());
+        routes.scope("/", |s| {
+            s.layer(RequireAuthentication);
+            s.get("/mine", posts::index);
+            s.allow_unauthenticated(|open| {
+                open.scope("/nested", |n| {
+                    n.layer(timeout());
+                    n.post("/session", posts::show)
+                        .rate_limit(10, std::time::Duration::from_secs(180));
+                });
+            });
+        });
+        let routes = routes.into_routes();
+        let names = |at: usize| -> Vec<&str> {
+            let layers = routes[at].layers().iter();
+            layers
+                .map(|l| l.name().split('<').next().unwrap())
+                .map(|name| name.rsplit("::").next().unwrap())
+                .collect()
+        };
+        assert_eq!(names(0), ["TimeoutLayer", "RequireAuthentication"]);
+        assert_eq!(
+            names(1),
+            [
+                "Extension",
+                "TimeoutLayer",
+                "RequireAuthentication",
+                "TimeoutLayer",
+                "RateLimit"
+            ]
+        );
+    }
+
+    /// What `generate authentication` writes in `src/routes.rs`.
+    #[cfg(all(feature = "auth", loco_db))]
+    #[tokio::test]
+    async fn sign_in_routes_are_open_limited_and_the_rest_closed() {
+        use std::time::Duration;
+
+        use axum::{
+            body::Body,
+            http::{Request, StatusCode},
+        };
+        use tower::ServiceExt;
+
+        use crate::{auth::RequireAuthentication, controller::scope_requests, resource, resources};
+
+        pub mod sessions {
+            pub async fn new() -> &'static str {
+                "form"
+            }
+            pub async fn create() -> &'static str {
+                "in"
+            }
+            pub async fn destroy() -> &'static str {
+                "out"
+            }
+        }
+        pub mod passwords {
+            use axum::extract::Path;
+            pub async fn update(Path(token): Path<String>) -> String {
+                token
+            }
+        }
+
+        let mut routes = RouteSet::new();
+        routes.layer(RequireAuthentication);
+        routes.allow_unauthenticated(|routes| {
+            routes
+                .post("/session", sessions::create)
+                .rate_limit(2, Duration::from_secs(180));
+            routes.resource(
+                resource!(sessions, only: [new, destroy])
+                    .name("session")
+                    .path("session"),
+            );
+            routes.resources(resources!(passwords, only: [update]).param("token"));
+        });
+        routes.get("/posts", posts::index);
+
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        let routes = routes.into_routes();
+        let router = compile::compile(&routes, &ctx).unwrap();
+        let app = scope_requests(router, &ctx).with_state(ctx);
+        for (method, path, want) in [
+            ("GET", "/session/new", StatusCode::OK),
+            ("DELETE", "/session", StatusCode::OK),
+            ("PATCH", "/passwords/abc", StatusCode::OK),
+            ("GET", "/posts", StatusCode::UNAUTHORIZED),
+            ("POST", "/session", StatusCode::OK),
+            ("POST", "/session", StatusCode::OK),
+            ("POST", "/session", StatusCode::TOO_MANY_REQUESTS),
+            // Only signing in is limited.
+            ("DELETE", "/session", StatusCode::OK),
+        ] {
+            let req = Request::builder().method(method).uri(path);
+            let res = app.clone().oneshot(req.body(Body::empty()).unwrap());
+            assert_eq!(res.await.unwrap().status(), want, "{method} {path}");
+        }
+    }
+
     #[test]
     fn route_options() {
         let mut routes = RouteSet::new();

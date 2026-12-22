@@ -54,6 +54,7 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 
 ```yaml
 auth:
+  strategies: [session]     # optional, default [session]
   jwt:
     location:              # optional, default: Bearer
       from: Bearer          # or: {from: Query, name: <string>} / {from: Cookie, name: <string>}
@@ -63,6 +64,7 @@ auth:
 
 | Key | Type | Required? | Notes |
 |---|---|---|---|
+| `auth.strategies` | `Option<Vec<AuthStrategy>>` | optional, default `[session]` | How a request may say who it is, tried in order: `session` (the cookie), `jwt` (a token at `auth.jwt.location`), `api_key` (`Authorization: Bearer`). `CurrentUser` and `RequireAuthentication` read it |
 | `auth.jwt` | `Option<JWT>` | optional | `auth.rs:30` |
 | `auth.jwt.location` | `Option<JWTLocationConfig>` | optional, default: `Bearer` (resolved by `get_jwt_locations`, `src/controller/extractor/auth.rs:181-189`) | `auth.rs:203` |
 | `auth.jwt.secret` | `String` | required | `auth.rs:205`. **Must be valid base64** — the JWT signer/verifier call `EncodingKey`/`DecodingKey::from_base64_secret` (`src/auth/jwt.rs:83,108`); a non-base64 string fails at token generation/validation time, not at config load time |
@@ -86,7 +88,7 @@ Related, not YAML-configurable: default signing algorithm is **HS512** (`JWT_ALG
 
 ### `auth.session` and `auth.oauth`
 
-Read only with the `auth_session` / `auth_oauth` features (`SessionConfig`, `OAuthConfig`, `OAuthProviderConfig` in `src/config/auth.rs`). See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in).
+Read with the `auth` (`session`) and `oauth` features (`SessionConfig`, `OAuthConfig`, `OAuthProviderConfig` in `src/config/auth.rs`). See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in).
 
 ```yaml
 auth:
@@ -146,6 +148,9 @@ server:
   port: 5150             # required
   host: http://localhost # required
   ident: <string>        # optional — overrides the `Server` response header
+  hosts: [example.com]   # optional — the hosts the app answers for
+  csp:                   # optional — Content-Security-Policy
+    default_src: [self, https]
   middlewares: {}        # optional, default {} — see the middleware catalog reference
 ```
 
@@ -155,6 +160,8 @@ server:
 | `server.port` | `i32` | required | `server.rs:36` |
 | `server.host` | `String` | required | `server.rs:38` |
 | `server.ident` | `Option<String>` | optional | `server.rs:40`. When set, replaces the `Server` header value |
+| `server.hosts` | `Option<Vec<String>>` | optional | Rails' `config.hosts`: `example.com`, `.example.com` (with subdomains), an address or range such as `10.0.0.0/8`, or `*`. Another host gets `403`. Without it, production allows the host in `server.host` (unless that is this machine) and other environments allow any; `[]` turns the check off. See [`host_authorization`](/docs/reference/middleware#host_authorization) |
+| `server.csp` | `Option<ContentSecurityPolicy>` | optional | No header without it. See [`content_security_policy`](/docs/reference/middleware#content_security_policy) for the directives |
 | `server.middlewares` | `middleware::Config` | optional — `#[serde(default)]` | `server.rs:44`. Struct is owned by the middleware area; see the middleware catalog reference for every middleware's keys |
 | `server.middlewares.respond_to` | `Option<respond_to::Config>` | optional, disabled by default | `enable`, `extension` (default `false`), `prefix`, `sign_in_path`. Serves routes as JSON at `<path>.json` and under `prefix`; see [Respond in multiple formats](/docs/how-to/respond-formats) |
 
@@ -172,7 +179,7 @@ server:
 
 See the middleware catalog (`forgery_protection`) for the token-mode keys.
 
-`Server::full_url() -> String` returns `"{host}:{port}"` (`server.rs:52-55`).
+`Server::full_url() -> String` returns `server.host`, the app's public URL, as written (without a trailing slash). Only a plain-HTTP loopback host that names no port (`http://localhost`) gets `:{port}` added.
 
 ## `workers`
 
@@ -245,6 +252,7 @@ logger:
   level: debug            # required — off|trace|debug|info|warn|error
   format: compact         # required — compact|pretty|json
   override_filter: <str>  # optional — EnvFilter directive string
+  filter_parameters: [passw, token] # optional — see below
   file_appender:          # optional
     enable: true           # required within block
     non_blocking: false    # optional, default false, within block
@@ -264,6 +272,7 @@ logger:
 | `logger.level` | `logger::LogLevel` | required | `logger.rs:34`. Variants: `off`, `trace`, `debug`, `info` (enum's own `#[default]`, but the field itself has no `#[serde(default)]` so it must be present in YAML), `warn`, `error` (`src/logger.rs:15-36`) |
 | `logger.format` | `logger::Format` | required | `logger.rs:39`. Variants: `compact` (`#[default]`), `pretty`, `json` (`src/logger.rs:39-48`) |
 | `logger.override_filter` | `Option<String>` | optional | `logger.rs:45`. A `tracing-subscriber` `EnvFilter` directive string |
+| `logger.filter_parameters` | `Option<Vec<String>>` | optional | A value whose name contains one of these parts is logged as `[FILTERED]`. Replaces the default: `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`. `#[encrypts]` column names are added. See [Configure logging](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log) |
 | `logger.file_appender` | `Option<LoggerFileAppender>` | optional | `logger.rs:48` |
 | `logger.file_appender.enable` | `bool` | required within block | `logger.rs:54` |
 | `logger.file_appender.non_blocking` | `bool` | optional — `#[serde(default)]` | `logger.rs:57-58` |

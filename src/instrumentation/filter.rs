@@ -7,28 +7,11 @@ use axum::{
 };
 use serde_json::Value;
 
-pub(crate) const FILTERED: &str = "[FILTERED]";
+pub(crate) use crate::logger::filter::FILTERED;
 
-/// Parts of a name that hide its value, matched without regard to case
-/// anywhere in the name: Rails' `filter_parameters` defaults.
-const PARTS: [&str; 12] = [
-    "passw",
-    "email",
-    "secret",
-    "token",
-    "_key",
-    "crypt",
-    "salt",
-    "certificate",
-    "otp",
-    "ssn",
-    "cvv",
-    "cvc",
-];
-
+/// Whether `logger.filter_parameters` hides the value of `name`.
 pub(crate) fn is_filtered(name: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    PARTS.iter().any(|part| name.contains(part))
+    crate::logger::filter::current().matches(name)
 }
 
 /// `value` with every filtered member replaced, at any depth.

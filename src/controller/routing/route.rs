@@ -25,7 +25,7 @@ use crate::app::AppContext;
 type MakeFn = Arc<dyn Fn(Verbs) -> MethodRouter<AppContext> + Send + Sync>;
 type WrapMethod = Arc<dyn Fn(MethodRouter<AppContext>) -> MethodRouter<AppContext> + Send + Sync>;
 type WrapRouter = Arc<dyn Fn(Router) -> Router + Send + Sync>;
-pub(crate) type RequestPredicate = Arc<dyn Fn(&Parts) -> bool + Send + Sync>;
+pub type RequestPredicate = Arc<dyn Fn(&Parts) -> bool + Send + Sync>;
 
 /// What a route runs.
 #[derive(Clone)]
@@ -55,9 +55,11 @@ impl HandlerTarget {
         Self {
             id: TypeId::of::<H>(),
             type_name: std::any::type_name::<H>(),
-            make: Arc::new(move |verbs: Verbs| match verbs.filter() {
-                Some(filter) => axum::routing::on(filter, handler.clone()),
-                None => axum::routing::any(handler.clone()),
+            make: Arc::new(move |verbs: Verbs| {
+                verbs.filter().map_or_else(
+                    || axum::routing::any(handler.clone()),
+                    |filter| axum::routing::on(filter, handler.clone()),
+                )
             }),
         }
     }
@@ -211,6 +213,9 @@ pub struct Route {
     constraints: Vec<Constraint>,
     defaults: Vec<(&'static str, &'static str)>,
     layers: Vec<LayerFn>,
+    /// Its first layer opens it to signed-out requests.
+    #[cfg(feature = "auth")]
+    open: bool,
     source: &'static Location<'static>,
 }
 
@@ -267,6 +272,8 @@ impl Route {
             constraints: Vec::new(),
             defaults: Vec::new(),
             layers: Vec::new(),
+            #[cfg(feature = "auth")]
+            open: false,
             source: Location::caller(),
         }
     }
@@ -424,6 +431,43 @@ impl Route {
         self
     }
 
+    /// Answers `429` to the requests over `to` from one address in `within`:
+    /// Rails' `rate_limit to: 10, within: 3.minutes`. For another key or
+    /// answer, use [`layer`](Self::layer) with a
+    /// [`RateLimit`](crate::controller::rate_limit::RateLimit).
+    ///
+    /// ```rust
+    /// # use loco_rs::controller::RouteSet;
+    /// # use std::time::Duration;
+    /// # async fn create() -> &'static str { "" }
+    /// # let mut routes = RouteSet::new();
+    /// routes.post("/session", create).rate_limit(10, Duration::from_secs(180));
+    /// ```
+    pub fn rate_limit(&mut self, to: u32, within: std::time::Duration) -> &mut Self {
+        self.layer(crate::controller::rate_limit::RateLimit::new(to, within))
+    }
+
+    /// Opens the route to signed-out requests, whatever scope it is in. The
+    /// mark has to be seen by the layers around the route, so it stays the
+    /// outermost one.
+    #[cfg(feature = "auth")]
+    pub(crate) fn allow_unauthenticated(&mut self) {
+        if !self.open {
+            self.open = true;
+            let mark = axum::Extension(crate::auth::AllowUnauthenticated);
+            self.layers.insert(0, LayerFn::new(mark));
+        }
+    }
+
+    /// How many of `layers`, from the front, no scope may wrap.
+    const fn pinned(&self) -> usize {
+        #[cfg(feature = "auth")]
+        if self.open {
+            return 1;
+        }
+        0
+    }
+
     // ---- for the set and the resource builder ----
 
     #[allow(dead_code)]
@@ -469,9 +513,8 @@ impl Route {
             self.name = Some(Cow::Owned(format!("{prefix}_{own}")));
         }
         if !layers.is_empty() {
-            let mut all = layers.to_vec();
-            all.append(&mut self.layers);
-            self.layers = all;
+            let at = self.pinned();
+            self.layers.splice(at..at, layers.iter().cloned());
         }
         let mut scoped = constraints.to_vec();
         scoped.append(&mut self.constraints);
@@ -511,7 +554,7 @@ impl fmt::Debug for Route {
 /// a `controllers` module the controller is the parent module
 /// (`loco_rs::controller::monitoring::ping` is `monitoring#ping`). A closure
 /// has neither.
-pub(crate) fn controller_action(type_name: &'static str) -> (&'static str, &'static str) {
+pub fn controller_action(type_name: &'static str) -> (&'static str, &'static str) {
     let path = type_name.split('<').next().unwrap_or(type_name);
     if path.contains('{') {
         return ("", "");

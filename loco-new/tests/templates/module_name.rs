@@ -46,7 +46,7 @@ fn test_use_name(#[values("src/bin/main.rs", "tests/requests/home.rs")] file: &s
 
 #[rstest]
 fn test_use_name_with_db(
-    #[values("tests/models/users.rs", "tests/requests/prepare_data.rs")] file: &str,
+    #[values("tests/requests/sessions.rs", "tests/requests/prepare_data.rs")] file: &str,
 ) {
     let settings = settings::Settings {
         package_name: "loco-app-test".to_string(),
@@ -65,8 +65,8 @@ fn test_use_name_with_db(
 }
 
 #[rstest]
-fn test_use_name_with_auth(#[values("tests/requests/auth.rs")] file: &str) {
-    let generator = super::auth::run_generator(true, DBOption::None);
+fn test_use_name_with_auth(#[values("tests/requests/passwords.rs")] file: &str) {
+    let generator = super::auth::run_generator(true, DBOption::Sqlite);
 
     let content = std::fs::read_to_string(generator.path(file)).expect("could not open file");
 

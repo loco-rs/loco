@@ -435,6 +435,20 @@ impl AppContext {
             .await
     }
 
+    /// [`Self::db_scope`] unless a database is already in scope, in which case
+    /// `make`'s future runs in that one: a foreground job run from a request
+    /// (or a test transaction) stays in the caller's database.
+    pub(crate) async fn db_scope_if_unscoped<F: std::future::Future>(
+        &self,
+        make: impl FnOnce() -> F,
+    ) -> F::Output {
+        #[cfg(loco_db)]
+        if crate::orm::Current::get().is_ok() {
+            return make().await;
+        }
+        self.db_scope(make).await
+    }
+
     /// A credential by dotted name (`ctx.credential("smtp.password")`) from
     /// the environment's encrypted credentials, or `None`. See
     /// [`crate::credentials`].
@@ -512,17 +526,14 @@ impl AppContext {
         self.routes.path(handler, params)
     }
 
-    /// The absolute URL of the route `handler` answers: `server.host`, `:`,
-    /// `server.port` from the config, then [`AppContext::path`].
+    /// The absolute URL of the route `handler` answers: the app's public URL
+    /// ([`Server::full_url`](crate::config::Server::full_url), from
+    /// `server.host`), then [`AppContext::path`].
     ///
     /// ```rust,ignore
-    /// // server: { host: http://localhost, port: 5150 }
-    /// let link = ctx.url_for(auth::verify, token)?; // "http://localhost:5150/verify/abc"
+    /// // server: { host: https://example.com }
+    /// let link = ctx.url_for(auth::verify, token)?; // "https://example.com/verify/abc"
     /// ```
-    ///
-    /// The port is always written, even 80 or 443. Behind a proxy that serves
-    /// the app on its default port, build the URL from your own setting
-    /// instead: `format!("{base}{}", ctx.path(auth::verify, token)?)`.
     ///
     /// # Errors
     ///
@@ -683,7 +694,7 @@ pub trait Hooks: Send + 'static {
                 app,
                 serve_params,
                 Box::pin(async move {
-                    Self::on_shutdown(&ctx).await;
+                    ctx.db_scope(|| Self::on_shutdown(&ctx)).await;
                     crate::controller::turbo::Broadcaster::shutdown_in(&ctx.shared_store);
                 }),
             )
@@ -775,6 +786,16 @@ pub trait Hooks: Send + 'static {
         async { Ok(()) }
     }
 
+    /// The user model behind
+    /// [`RequireAuthentication`](crate::auth::RequireAuthentication):
+    /// `Authentication::by::<User>()`. The default takes the id in the
+    /// session as it is.
+    #[cfg(feature = "auth")]
+    #[must_use]
+    fn authentication() -> crate::auth::Authentication {
+        crate::auth::Authentication::default()
+    }
+
     /// Draws the app's routes.
     ///
     /// ```rust,ignore
@@ -784,7 +805,8 @@ pub trait Hooks: Send + 'static {
     /// }
     /// ```
     ///
-    /// Loco adds its own `/_ping`, `/_health` and `/_readiness`, except at a
+    /// Loco adds its own `/_ping`, `/_health`, `/_readiness`, `/up` and the
+    /// development jobs dashboard under `/_loco/jobs`, except at a
     /// path drawn here.
     fn routes(routes: &mut RouteSet);
 

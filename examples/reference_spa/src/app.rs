@@ -1,11 +1,11 @@
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
     db,
     environment::Environment,
+    jobs::Jobs,
     task::Tasks,
     Result,
 };
@@ -13,9 +13,9 @@ use std::path::Path;
 
 use crate::settings::AppSettings;
 use crate::{
+    jobs::download_job::DownloadJob,
     models::{posts::Post, users::User},
     routes, tasks,
-    workers::downloader::DownloadWorker,
 };
 
 pub struct App;
@@ -56,9 +56,8 @@ impl Hooks for App {
     fn routes(routes: &mut RouteSet) {
         routes::draw(routes);
     }
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(DownloadWorker::build(ctx)).await?;
-        Ok(())
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
     }
 
     #[allow(unused_variables)]

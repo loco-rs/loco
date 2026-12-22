@@ -28,7 +28,7 @@ use crate::{
     , initializers
     {%- endif %} 
     {%- if settings.auth %}
-    , models::users::User
+    , models::user::User
     {%- endif %}
     {%- if settings.background %}
     , jobs::download_job::DownloadJob

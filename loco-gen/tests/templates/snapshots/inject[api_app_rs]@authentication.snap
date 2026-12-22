@@ -1,0 +1,14 @@
+---
+source: loco-gen/tests/templates/authentication.rs
+expression: "read(&tree, \"src/app.rs\")"
+---
+pub struct App;
+impl Hooks for App {
+    fn authentication() -> loco_rs::auth::Authentication {
+        loco_rs::auth::Authentication::by::<crate::models::user::User>()
+    }
+
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
+    }
+}

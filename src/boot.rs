@@ -164,7 +164,7 @@ async fn await_shutdown_then_run_hook<H: Hooks>(
     shutdown: impl std::future::Future<Output = ()>,
 ) {
     shutdown.await;
-    H::on_shutdown(app_context).await;
+    app_context.db_scope(|| H::on_shutdown(app_context)).await;
 }
 
 fn start_queue_worker(app_context: &AppContext, tags: Vec<String>) -> Result<JoinHandle<()>> {
@@ -225,6 +225,16 @@ pub async fn run_task<H: Hooks>(
         }
     }
     Ok(())
+}
+
+/// Whether there is anything to schedule, in the config or by the environment.
+fn has_schedule(app_context: &AppContext) -> bool {
+    app_context
+        .config
+        .scheduler
+        .as_ref()
+        .is_some_and(|scheduler| !scheduler.jobs.is_empty())
+        || env::var_os(env_vars::SCHEDULER_CONFIG).is_some()
 }
 
 /// Initializes a new scheduler instance based on the provided configuration and context.
@@ -326,6 +336,19 @@ pub enum RunDbCommand {
 #[cfg(loco_db)]
 pub const SCHEMA_DUMP_FILE: &str = "db/schema.rs";
 
+/// A deployed app has no seed directory (`src/fixtures` holds development
+/// data): a seed that only missed its files had nothing to load.
+#[cfg(loco_db)]
+fn unless_no_seeds(seeded: Result<()>, seeds: &Path) -> Result<()> {
+    match seeded {
+        Err(Error::IO(err)) if err.kind() == std::io::ErrorKind::NotFound && !seeds.is_dir() => {
+            info!(dir = %seeds.display(), "no seed directory: nothing to seed");
+            Ok(())
+        }
+        other => other,
+    }
+}
+
 /// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
 #[cfg(loco_db)]
 const SEED_DIR: &str = "src/fixtures";
@@ -336,8 +359,17 @@ const SEED_DIR: &str = "src/fixtures";
 /// # Errors
 ///
 /// Return an error when the given command fails.
-#[allow(clippy::cognitive_complexity)]
 pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
+    // Migrations, seeds and the rest run with the app's database in scope, so
+    // model code inside them finds it as a request would.
+    app_context
+        .db_scope(|| Box::pin(run_db_scoped::<H>(app_context, cmd)))
+        .await
+}
+
+#[cfg(loco_db)]
+#[allow(clippy::cognitive_complexity)]
+async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
     match cmd {
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
@@ -358,18 +390,18 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
-            app_context.db_scope(|| H::truncate(app_context)).await?;
+            H::truncate(app_context).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
             tracing::warn!(reset = reset, from = %from.display(), "seed:");
 
             if dump {
-                app_context.db_scope(|| H::dump(app_context, &from)).await?;
+                H::dump(app_context, &from).await?;
             } else {
                 if reset {
                     db::cli_migrator::<H>(&app_context.db).reset().await?;
                 }
-                app_context.db_scope(|| H::seed(app_context, &from)).await?;
+                H::seed(app_context, &from).await?;
             }
         }
         RunDbCommand::Schema => {
@@ -399,9 +431,9 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
                     migrator.load_schema(schema).await?;
                 }
                 migrator.up().await?;
-                app_context
-                    .db_scope(|| H::seed(app_context, Path::new(SEED_DIR)))
-                    .await?;
+                let seeds = Path::new(SEED_DIR);
+                let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
+                unless_no_seeds(seeded, seeds)?;
             } else {
                 migrator.up().await?;
             }
@@ -448,13 +480,11 @@ pub(crate) async fn create_context_on<H: Hooks>(
     let clock = crate::clock::Clock::system();
     #[cfg(loco_db)]
     let db = db::connect(&config.database, &clock).await?;
-    // The app's database is the one loco-orm statements use when none is
-    // named and no request, task or job scope is open.
-    #[cfg(loco_db)]
-    db.set_default();
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
+    #[cfg(loco_db)]
+    db::encryption::install(&[&config.credentials, &db::encryption::MasterKey])?;
     // Everything built from here on (the cache, the hooks, the router) holds
     // the pinned handle, so all of it runs inside the test's transaction.
     #[cfg(loco_db)]
@@ -514,11 +544,12 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // (migrations, tasks) need neither its table nor Redis.
     #[cfg(feature = "auth")]
     crate::auth::session_store::validate(&ctx.config)?;
+    #[cfg(feature = "auth")]
+    ctx.shared_store.insert(H::authentication());
     #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 
-    // Scoped to this app's database: the process default belongs to the most
-    // recent boot, which may be another app's.
+    // Scoped to this app's database: there is no process default.
     #[cfg(loco_db)]
     let scope_db = ctx.db.clone();
     #[cfg(loco_db)]
@@ -547,13 +578,14 @@ pub async fn create_app<H: Hooks>(
     // migrated, not at the first request.
     crate::controller::middleware::layers_of::<H>(&app_context)?;
     #[cfg(loco_db)]
-    Box::pin(db::converge::<H>(
-        &app_context,
-        &app_context.config.database,
-    ))
-    .await?;
-    #[cfg(loco_db)]
-    Box::pin(cache::converge(&app_context)).await?;
+    app_context
+        .db_scope(|| {
+            Box::pin(async {
+                db::converge::<H>(&app_context, &app_context.config.database).await?;
+                cache::converge(&app_context).await
+            })
+        })
+        .await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
         Box::pin(bgworker::converge(queue, config)).await?;
@@ -590,7 +622,7 @@ pub async fn run_app<H: Hooks>(
             .await?;
     }
 
-    match mode {
+    let result: Result<BootResult> = match mode {
         StartMode::ServerOnly => {
             let router = setup_routes::<H>(&app_context, &initializers).await?;
             Ok(BootResult {
@@ -622,11 +654,14 @@ pub async fn run_app<H: Hooks>(
         StartMode::All => {
             register_workers::<H>(&app_context).await?;
             let router = setup_routes::<H>(&app_context, &initializers).await?;
+            // `--all` is everything the app has: with nothing scheduled, there
+            // is no scheduler to start. `--scheduler` still insists on one.
+            let run_scheduler = has_schedule(&app_context);
             Ok(BootResult {
                 app_context,
                 router: Some(router),
                 worker: Some(vec![]),
-                run_scheduler: true,
+                run_scheduler,
             })
         }
         StartMode::WorkerOnly { tags } => {
@@ -647,7 +682,14 @@ pub async fn run_app<H: Hooks>(
                 run_scheduler: true,
             })
         }
-    }
+    };
+    let result = result?;
+    // `/up` answers 200 from here on.
+    result
+        .app_context
+        .shared_store
+        .insert(crate::controller::monitoring::Booted);
+    Ok(result)
 }
 
 /// Sets up the application's routes based on the provided initializers and hooks.
@@ -690,10 +732,14 @@ pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Resu
             }
             #[cfg(feature = "notifications")]
             crate::notifications::register_worker(app_context, queue).await?;
-            H::connect_workers(app_context, queue).await?;
-            let mut jobs = crate::jobs::Jobs::new();
-            H::jobs(&mut jobs);
-            jobs.connect(queue, app_context).await?;
+            app_context
+                .db_scope(|| async {
+                    H::connect_workers(app_context, queue).await?;
+                    let mut jobs = crate::jobs::Jobs::new();
+                    H::jobs(&mut jobs);
+                    jobs.connect(queue, app_context).await
+                })
+                .await?;
         } else {
             return Err(Error::QueueProviderMissing);
         }
@@ -848,6 +894,20 @@ fn create_mailer(config: &config::Mailer) -> Result<Option<EmailSender>> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(loco_db)]
+    #[test]
+    fn a_missing_seed_directory_is_nothing_to_seed() {
+        let missing = || {
+            Err(crate::Error::IO(std::io::Error::from(
+                std::io::ErrorKind::NotFound,
+            )))
+        };
+        let here = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        assert!(super::unless_no_seeds(missing(), &here.root.join("fixtures")).is_ok());
+        // With the directory there, a missing file is a mistake.
+        assert!(super::unless_no_seeds(missing(), &here.root).is_err());
+    }
+
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
@@ -1007,13 +1067,14 @@ mod tests {
             routes.layer(tower::layer::util::Identity::new());
             routes.get("/mine", verify);
         });
-        assert_eq!(paths.len(), 4, "{paths:?}");
+        // Loco's own: three health checks, `/up` and the two dashboard pages.
+        assert_eq!(paths.len(), 7, "{paths:?}");
         assert!(
             paths.contains(&"/_ping loco_ping 0".to_string()),
             "{paths:?}"
         );
         assert!(
-            paths[3].starts_with("/mine ") && paths[3].ends_with(" 1"),
+            paths[6].starts_with("/mine ") && paths[6].ends_with(" 1"),
             "{paths:?}"
         );
 

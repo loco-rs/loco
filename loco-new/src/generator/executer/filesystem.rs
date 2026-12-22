@@ -64,6 +64,17 @@ impl FileSystem {
 }
 
 impl Executer for FileSystem {
+    fn authentication(&self, app_name: &str) -> super::Result<()> {
+        let app = loco_gen::AppInfo {
+            app_name: app_name.to_string(),
+            working_dir: self.target_dir.clone(),
+        };
+        let rrgen = loco_gen::RRgen::with_working_dir(&self.target_dir).quiet();
+        loco_gen::generate(&rrgen, loco_gen::Component::Authentication {}, &app)
+            .map(|_| ())
+            .map_err(|err| super::Error::msg(format!("generate authentication: {err}")))
+    }
+
     fn copy_file(&self, path: &Path) -> super::Result<PathBuf> {
         let source_path = self.source_dir.join(path);
         let target_path = self.target_dir.join(path);

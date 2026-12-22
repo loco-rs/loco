@@ -100,7 +100,7 @@ A provider named `github` or `google` uses that preset. Any other name needs `st
 | `pkce` | `true` (S256). Providers without PKCE support ignore it. |
 | `token_auth` | `post` (credentials in the form); `basic` for HTTP Basic |
 
-Without `auth.oauth.base_url`, callback URLs are built from `server.host` (and `server.port`, unless the host is `https://`). Set `base_url` in production so the callback matches what you registered.
+Without `auth.oauth.base_url`, callback URLs are built from `server.host` as written (a plain-HTTP loopback host with no port, such as `http://localhost`, gets `server.port` added). Set `base_url` in production so the callback matches what you registered.
 
 ## 3. Handle the sign-in
 
@@ -209,6 +209,35 @@ impl OAuthHandler for OAuth {
 }
 ```
 
+## With `generate authentication`
+
+In an app that has the generated [authentication](/docs/how-to/jwt-auth) (a new app with a database does), the user is signed in by a row in `sessions`, so `on_sign_in` returns the token of `Session::start`. `generate oauth` leaves a `TODO` there that refuses the sign-in until you write it:
+
+```rust
+use loco_rs::prelude::*;
+
+use crate::models::{session::Session, user::User};
+
+async fn on_sign_in(_ctx: &AppContext, identity: &Identity) -> Result<SignIn> {
+    let Some(email) = identity.email.as_deref().filter(|_| identity.email_verified == Some(true))
+    else {
+        return Err(Error::Unauthorized("no verified email".to_string()));
+    };
+    let user = match User::find_by_email(email).await? {
+        Some(user) => user,
+        // A password nobody knows; the reset mail sets a real one.
+        None => User::register(email, &loco_rs::hash::random_string(32)).await?,
+    };
+    let session = Session::start(&user, RemoteIP::None, None).await?;
+    Ok(SignIn::new(session.token))
+}
+```
+
+Two settings matter:
+
+- OAuth signs in with the session cookie, so `auth.strategies` must list `session`. An API app has `[jwt]`; use `[session, jwt]`.
+- The `/auth/{provider}` routes must be open: `generate oauth` mounts them in `allow_unauthenticated`.
+
 ## 4. Read the signed-in user
 
 `CurrentUser<String>` gives you the id `on_sign_in` returned:
@@ -225,26 +254,23 @@ async fn home(MaybeCurrentUser(user_id): MaybeCurrentUser<String>) -> Result<Res
 }
 ```
 
-To get a model instead, implement `SessionUser` for it:
+To get a model instead, implement `SessionUser` for it. The generated `User` does, looking up the user of a session token:
 
 ```rust
 use loco_rs::{auth::session::SessionUser, prelude::*};
 
-use crate::models::users::User;
+use crate::models::{session::Session, user::User};
 
 #[async_trait]
 impl SessionUser for User {
-    async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-        // Not a UUID: no such user.
-        let Ok(pid) = Uuid::parse_str(id) else {
-            return Ok(None);
-        };
-        Ok(Self::find_by(Self::pid.eq(pid)).on(&ctx.db).await?)
+    async fn find_by_session_id(_ctx: &AppContext, token: &str) -> Result<Option<Self>> {
+        let owner = Self::query().joins(Self::sessions).filter(Session::token.eq(token));
+        Ok(owner.first().await?)
     }
 }
 
 async fn profile(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
-    format::json(user.name)
+    format::text(&user.email)
 }
 ```
 
@@ -261,7 +287,8 @@ use loco_rs::{auth::session::{self, SessionUser}, prelude::*};
 #[async_trait]
 impl SessionUser for User {
     async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-        Ok(User::find_by_pid(id, &ctx.db).await.ok())
+        let owner = User::query().joins(User::sessions).filter(Session::token.eq(id));
+        Ok(owner.first().on(&ctx.db).await?)
     }
 
     async fn on_signed_out(ctx: &AppContext, parts: &Parts) -> Response {

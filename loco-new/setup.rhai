@@ -19,6 +19,17 @@ gen.copy_dir_to(".claude/skills", ".agents/skills");
 gen.copy_template_dir(".cargo");
 
 // =====================
+// Deployment
+// =====================
+gen.copy_template("Dockerfile.t");                  // Production image
+gen.copy_file(".dockerignore");
+gen.copy_template("bin/docker-entrypoint.t");       // Prepares the database, starts the app
+if settings.kamal {
+  gen.copy_template("config/deploy.yml.t");         // Kamal deployment
+  gen.copy_template(".kamal/secrets.t");
+}
+
+// =====================
 // Core Source Files
 // =====================
 gen.copy_template("src/controllers/mod.rs.t");      // Main controller module template
@@ -79,9 +90,7 @@ if db {
     gen.copy_template("tests/models/mod.rs.t");                   // Models tests root module
 
     if (settings.auth) {
-        // Authentication-related models and migrations
-        gen.copy_file("src/migrations/m20220101_000001_users.rs"); // Users migration file
-        gen.copy_file("src/models/users.rs");                      // Users model logic
+        // Tasks that manage the users `gen.authentication()` adds
         gen.copy_file("src/tasks/user_create.rs");
         gen.copy_file("src/tasks/user_delete.rs");
 
@@ -89,9 +98,6 @@ if db {
         gen.copy_dir("src/fixtures");                              // Database fixtures directory
 
         // Test modules related to user models
-        gen.copy_dir("tests/models/snapshots");                    // Test snapshots for models
-        gen.copy_template("tests/models/users.rs.t");              // User model test template
-        gen.copy_template("tests/requests/prepare_data.rs.t");     // Data preparation template for tests
         gen.copy_template("tests/tasks/user_create.rs.t");
         gen.copy_template("tests/tasks/user_delete.rs.t");
 
@@ -107,15 +113,16 @@ if settings.initializers?.view_engine ?? false {
    gen.copy_file("src/initializers/view_engine.rs"); // Template for view engine initializer
 }
 
+let run_authentication = false;
+
 // =====================
 // Authentication Setup
 // =====================
 if settings.auth {
-   gen.copy_file("src/controllers/auth.rs");        // Auth controller
-   gen.copy_file("src/views/auth.rs");              // Auth views
-
-   gen.copy_template("tests/requests/auth.rs.t");   // Auth tests template
-   gen.copy_dir("tests/requests/snapshots");        // Snapshots directory for auth tests
+   // What `cargo loco generate authentication` writes: models, migration,
+   // controllers, mailer, tests, and their wiring in `app.rs`. It reads the
+   // files above to find out what kind of app this is, so it runs last.
+   run_authentication = true;
 } 
 else {
    gen.copy_file("src/controllers/home.rs");        // Home controller if auth not enabled
@@ -163,4 +170,8 @@ if settings.asset?.is_server_side ?? false {
 if settings.asset?.is_client_side ?? false {
    gen.copy_dir("frontend");
    gen.create_file("frontend/dist/index.html", "this is a placeholder. please run your frontend build (npm build)");
+}
+
+if run_authentication {
+   gen.authentication(settings.module_name);
 }

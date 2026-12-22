@@ -1,0 +1,409 @@
+//! Refuses requests for a host the app does not serve: Rails' `config.hosts`.
+//!
+//! A `Host` header is whatever the client sends. An app that builds a link
+//! from it, or a browser tricked by DNS rebinding, needs it checked. A host
+//! that is not listed gets `403`.
+//!
+//! ```yaml
+//! server:
+//!   hosts:
+//!     - example.com       # exactly this host, any port
+//!     - .example.org      # example.org and every subdomain
+//!     - 10.0.0.0/8        # an address range
+//! ```
+//!
+//! In production it is on without a list too, for the host in `server.host`.
+//! `hosts: []` turns it off. The health checks (`/_ping`, `/_health`,
+//! `/_readiness`) answer whatever the host is, since a load balancer calls
+//! them by address.
+
+use std::{net::IpAddr, sync::Arc};
+
+use axum::{
+    extract::Request,
+    http::{header, StatusCode, Uri},
+    middleware::{from_fn, Next},
+    response::{IntoResponse, Response},
+    Router as AXRouter,
+};
+use serde::Serialize;
+
+use crate::{
+    app::AppContext, controller::middleware::MiddlewareLayer, environment::Environment, Result,
+};
+
+/// Paths a load balancer calls, by address.
+const HEALTH_CHECKS: [&str; 3] = ["/_ping", "/_health", "/_readiness"];
+
+/// The `host_authorization` middleware.
+#[derive(Debug, Clone, Serialize)]
+pub struct HostAuthorization {
+    hosts: Vec<String>,
+    /// Name the refused host in the answer; not in production.
+    #[serde(skip)]
+    verbose: bool,
+}
+
+impl HostAuthorization {
+    /// Allows the hosts in `server.hosts`; in production, without a list, the
+    /// one in `server.host`.
+    #[must_use]
+    pub fn new(ctx: &AppContext) -> Self {
+        let server = &ctx.config.server;
+        let production = ctx.environment == Environment::Production;
+        let hosts = match &server.hosts {
+            Some(hosts) => hosts.clone(),
+            None if production => own_host(&server.host).map_or_else(
+                || {
+                    tracing::warn!(
+                        "every Host header is accepted: `server.host` names no public host. \
+                         List the app's hosts in `server.hosts`"
+                    );
+                    Vec::new()
+                },
+                |host| vec![host],
+            ),
+            None => Vec::new(),
+        };
+        Self {
+            hosts,
+            verbose: !production,
+        }
+    }
+
+    /// Allows exactly `hosts`, written as in `server.hosts`.
+    pub fn allowing<S: Into<String>>(hosts: impl IntoIterator<Item = S>) -> Self {
+        Self {
+            hosts: hosts.into_iter().map(Into::into).collect(),
+            verbose: false,
+        }
+    }
+}
+
+/// The host in `server.host` (`https://example.com`), unless it is this
+/// machine's.
+fn own_host(url: &str) -> Option<String> {
+    let host = url
+        .parse::<Uri>()
+        .ok()
+        .and_then(|uri| uri.host().map(str::to_ascii_lowercase))?;
+    let local = host == "localhost"
+        || unbracketed(&host)
+            .parse::<IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified());
+    (!local).then_some(host)
+}
+
+fn unbracketed(host: &str) -> &str {
+    host.strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host)
+}
+
+/// One entry of `server.hosts`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Permission {
+    Any,
+    /// `example.com`, `example.com:8443`.
+    Host(String, Option<u16>),
+    /// `.example.com`.
+    Domain(String, Option<u16>),
+    /// `10.0.0.0/8`: the address and how many leading bits count.
+    Range(IpAddr, u8),
+}
+
+impl Permission {
+    fn parse(entry: &str) -> Result<Self> {
+        let entry = entry.trim().to_ascii_lowercase();
+        let invalid = || {
+            crate::Error::Message(format!(
+                "server.hosts: `{entry}` is not a host. Use `example.com`, `.example.com` for \
+                 its subdomains too, an address or range, or `*`; no scheme and no path"
+            ))
+        };
+        if entry == "*" {
+            return Ok(Self::Any);
+        }
+        if let Ok(ip) = unbracketed(&entry).parse::<IpAddr>() {
+            return Ok(Self::Range(ip, bits(&ip)));
+        }
+        if let Some((ip, prefix)) = entry.split_once('/') {
+            let ip = ip.parse::<IpAddr>().map_err(|_| invalid())?;
+            let prefix = prefix.parse::<u8>().map_err(|_| invalid())?;
+            if prefix > bits(&ip) {
+                return Err(invalid());
+            }
+            return Ok(Self::Range(ip, prefix));
+        }
+        let (domain, rest) = entry
+            .strip_prefix('.')
+            .map_or((false, entry.as_str()), |rest| (true, rest));
+        let (host, port) = split(rest).ok_or_else(invalid)?;
+        if !host.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'[' | b']' | b':')
+        }) {
+            return Err(invalid());
+        }
+        Ok(if domain {
+            Self::Domain(host, port)
+        } else {
+            Self::Host(host, port)
+        })
+    }
+
+    fn allows(&self, host: &str, port: Option<u16>) -> bool {
+        let on_port = |wanted: &Option<u16>| wanted.is_none() || *wanted == port;
+        match self {
+            Self::Any => true,
+            Self::Host(name, wanted) => host == name && on_port(wanted),
+            Self::Domain(name, wanted) => {
+                let subdomain = host
+                    .strip_suffix(name.as_str())
+                    .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'));
+                subdomain && on_port(wanted)
+            }
+            Self::Range(range, prefix) => unbracketed(host)
+                .parse::<IpAddr>()
+                .is_ok_and(|ip| in_range(&ip, range, *prefix)),
+        }
+    }
+}
+
+const fn bits(ip: &IpAddr) -> u8 {
+    match ip {
+        IpAddr::V4(_) => 32,
+        IpAddr::V6(_) => 128,
+    }
+}
+
+fn in_range(ip: &IpAddr, range: &IpAddr, prefix: u8) -> bool {
+    let shift = |len: u8| u32::from(len - prefix);
+    match (ip, range) {
+        (IpAddr::V4(ip), IpAddr::V4(range)) => {
+            (ip.to_bits() ^ range.to_bits())
+                .checked_shr(shift(32))
+                .unwrap_or(0)
+                == 0
+        }
+        (IpAddr::V6(ip), IpAddr::V6(range)) => {
+            (ip.to_bits() ^ range.to_bits())
+                .checked_shr(shift(128))
+                .unwrap_or(0)
+                == 0
+        }
+        _ => false,
+    }
+}
+
+/// `example.com:3000` as host and port; `None` when it is neither.
+fn split(authority: &str) -> Option<(String, Option<u16>)> {
+    let port_at = match authority.rfind(':') {
+        // The colons of `[::1]` are not a port's.
+        Some(at) if !authority[at..].contains(']') => Some(at),
+        _ => None,
+    };
+    let (host, port) = match port_at {
+        Some(at) => (
+            &authority[..at],
+            Some(authority[at + 1..].parse::<u16>().ok()?),
+        ),
+        None => (authority, None),
+    };
+    // `example.com.` is the same host.
+    let host = host.strip_suffix('.').unwrap_or(host);
+    (!host.is_empty()).then(|| (host.to_ascii_lowercase(), port))
+}
+
+fn allowed(permissions: &[Permission], authority: &str) -> bool {
+    split(authority).is_some_and(|(host, port)| permissions.iter().any(|p| p.allows(&host, port)))
+}
+
+impl MiddlewareLayer for HostAuthorization {
+    fn name(&self) -> &'static str {
+        "host_authorization"
+    }
+
+    fn is_enabled(&self) -> bool {
+        !self.hosts.is_empty()
+    }
+
+    fn config(&self) -> serde_json::Result<serde_json::Value> {
+        serde_json::to_value(self)
+    }
+
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        let permissions: Arc<[Permission]> = self
+            .hosts
+            .iter()
+            .map(|entry| Permission::parse(entry))
+            .collect::<Result<Vec<_>>>()?
+            .into();
+        let verbose = self.verbose;
+        Ok(app.layer(from_fn(move |req: Request, next: Next| {
+            let permissions = permissions.clone();
+            async move { run(&permissions, verbose, req, next).await }
+        })))
+    }
+}
+
+async fn run(permissions: &[Permission], verbose: bool, req: Request, next: Next) -> Response {
+    let Some(refused) = refused_host(permissions, &req) else {
+        return next.run(req).await;
+    };
+    tracing::error!(host = %refused, "blocked host");
+    let body = if verbose {
+        format!(
+            "Blocked host: {refused}\nTo allow requests to it, add it to `server.hosts` in \
+             config/<environment>.yaml.\n"
+        )
+    } else {
+        "Forbidden".to_string()
+    };
+    (StatusCode::FORBIDDEN, body).into_response()
+}
+
+/// The host this request may not be served for, if it names one.
+fn refused_host(permissions: &[Permission], req: &Request) -> Option<String> {
+    if HEALTH_CHECKS.contains(&req.uri().path()) {
+        return None;
+    }
+    let header = |name| {
+        req.headers()
+            .get(name)
+            .map(|v| String::from_utf8_lossy(v.as_bytes()).trim().to_string())
+    };
+    // HTTP/2 sends the host in the URI (`:authority`).
+    let host = header(header::HOST)
+        .or_else(|| req.uri().authority().map(|a| a.as_str().to_string()))
+        .unwrap_or_default();
+    if !allowed(permissions, &host) {
+        return Some(host);
+    }
+    // The nearest proxy's entry, the last one, as Rails reads it.
+    let forwarded = header(header::HeaderName::from_static("x-forwarded-host"))
+        .and_then(|list| list.rsplit(',').next().map(|h| h.trim().to_string()))
+        .filter(|host| !host.is_empty())?;
+    (!allowed(permissions, &forwarded)).then_some(forwarded)
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::Body, routing::get};
+    use tower::ServiceExt;
+
+    use super::*;
+    use crate::tests_cfg;
+
+    async fn status(hosts: &[&str], headers: &[(&str, &str)], path: &str) -> StatusCode {
+        let layer = HostAuthorization::allowing(hosts.iter().copied());
+        let ctx = tests_cfg::app::get_app_context().await;
+        let app = layer
+            .apply(
+                AXRouter::new()
+                    .route("/", get(|| async { "ok" }))
+                    .route("/_ping", get(|| async { "ok" })),
+            )
+            .unwrap()
+            .with_state(ctx);
+        let mut req = Request::builder().uri(path);
+        for (name, value) in headers {
+            req = req.header(*name, *value);
+        }
+        app.oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .status()
+    }
+
+    #[test]
+    fn entries_match_hosts() {
+        for (entry, yes, no) in [
+            (
+                "example.com",
+                vec!["example.com", "EXAMPLE.com:3000", "example.com."],
+                vec![
+                    "www.example.com",
+                    "example.com.evil.net",
+                    "",
+                    ":80",
+                    "example.com:x",
+                ],
+            ),
+            (
+                ".example.com",
+                vec!["example.com", "a.b.example.com:1"],
+                vec!["badexample.com", "example.com.evil.net"],
+            ),
+            (
+                "example.com:8443",
+                vec!["example.com:8443"],
+                vec!["example.com"],
+            ),
+            ("10.0.0.0/8", vec!["10.1.2.3:80"], vec!["11.0.0.1", "[::1]"]),
+            ("0.0.0.0/0", vec!["8.8.8.8"], vec!["example.com"]),
+            ("::1", vec!["[::1]:3000", "[::1]"], vec!["[::2]"]),
+            ("*", vec!["anything"], vec![""]),
+        ] {
+            let permissions = [Permission::parse(entry).unwrap()];
+            for host in yes {
+                assert!(allowed(&permissions, host), "{entry} allows {host}");
+            }
+            for host in no {
+                assert!(!allowed(&permissions, host), "{entry} refuses {host}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_url_is_not_a_host() {
+        for entry in ["https://example.com", "example.com/path", "", "10.0.0.0/40"] {
+            assert!(Permission::parse(entry).is_err(), "{entry}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unlisted_host_is_refused() {
+        let hosts = ["example.com"];
+        let ok = |headers| status(&hosts, headers, "/");
+        assert_eq!(ok(&[("host", "example.com")]).await, StatusCode::OK);
+        assert_eq!(ok(&[("host", "evil.net")]).await, StatusCode::FORBIDDEN);
+        assert_eq!(ok(&[]).await, StatusCode::FORBIDDEN);
+        assert_eq!(
+            ok(&[("host", "example.com"), ("x-forwarded-host", "evil.net")]).await,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            ok(&[
+                ("host", "example.com"),
+                ("x-forwarded-host", "evil.net, example.com")
+            ])
+            .await,
+            StatusCode::OK
+        );
+        assert_eq!(status(&hosts, &[], "/_ping").await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn production_serves_its_own_host() {
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        assert!(!HostAuthorization::new(&ctx).is_enabled());
+
+        ctx.environment = Environment::Production;
+        let mut config = ctx.config.clone();
+        for (host, hosts, want) in [
+            ("https://app.example.com", None, vec!["app.example.com"]),
+            ("http://localhost", None, vec![]),
+            ("https://a.example.com", Some(vec![]), vec![]),
+            (
+                "https://a.example.com",
+                Some(vec!["b.example.com".to_string()]),
+                vec!["b.example.com"],
+            ),
+        ] {
+            config.server.host = host.to_string();
+            config.server.hosts = hosts;
+            ctx.config = config.clone();
+            assert_eq!(HostAuthorization::new(&ctx).hosts, want, "{host}");
+        }
+    }
+}

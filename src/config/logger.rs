@@ -59,6 +59,15 @@ pub struct Logger {
     #[serde(default)]
     pub spans: bool,
 
+    /// The parts of a name that keep its value out of the log, Rails'
+    /// `config.filter_parameters`: `passw` filters `password=..` in a URL, a
+    /// `password` field, and `"password": ".."` in JSON.
+    ///
+    /// A list set here is the whole list. Default:
+    /// [`DEFAULT_PARAMETERS`](crate::logger::filter::DEFAULT_PARAMETERS).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter_parameters: Option<Vec<String>>,
+
     /// Set this if you want to write log to file
     #[serde(default)]
     pub file_appender: Option<LoggerFileAppender>,

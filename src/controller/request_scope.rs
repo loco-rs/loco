@@ -37,6 +37,7 @@ where
             routes: ctx.routes.clone(),
             #[cfg(loco_db)]
             db: ctx.db.clone(),
+            ctx: Arc::new(ctx.clone()),
         },
         scope_request,
     ))
@@ -51,11 +52,13 @@ struct RequestScope {
     routes: RouteTable,
     #[cfg(loco_db)]
     db: loco_orm::Db,
+    ctx: Arc<AppContext>,
 }
 
 /// Runs the request with the app's clock as the one [`crate::clock::now`]
 /// reads, the app's `errors:` config as the one error responses follow, the
-/// app's route table as the one [`path`](super::path) reads, and the
+/// app's route table as the one [`path`](super::path) reads, its context as the
+/// one a route's layers read, and the
 /// app's database as the one loco-orm statements use when none is named
 /// (`loco_orm::Current`).
 ///
@@ -71,7 +74,8 @@ async fn serve_scoped(scope: RequestScope, req: Request, next: Next) -> Response
     let errors = scope.errors;
     let run = || {
         let routes = scope.routes.clone();
-        scope::with_routes(routes, scope::with_errors(errors, next.run(req)))
+        let run = scope::with_errors(errors, next.run(req));
+        scope::with_context(scope.ctx, scope::with_routes(routes, run))
     };
     // The handler's future is built inside the database scope, not moved into it.
     #[cfg(loco_db)]

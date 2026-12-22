@@ -47,6 +47,14 @@ Have a default implementation; override to change behavior.
 
 The methods below are the least-documented parts of `Hooks`. Each entry states exactly what overriding changes.
 
+### `authentication` — name the user model
+
+```rust no-syntax-check="signature listing — no body, by design"
+fn authentication() -> loco_rs::auth::Authentication
+```
+
+Used by `RequireAuthentication`; only with the `auth` feature. Return `Authentication::by::<User>()`, so signed in means that the user loads, and a deleted user or ended session is signed out. The default takes the id in the session as it is. `generate authentication` adds this method.
+
 ### `init_logger` — own your tracing stack
 
 ```rust no-syntax-check="signature listing, no body by design"

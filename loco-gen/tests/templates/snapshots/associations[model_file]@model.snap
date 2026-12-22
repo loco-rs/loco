@@ -18,8 +18,6 @@ pub enum PostStatus {
 #[belongs_to(editor: User, foreign_key = editor_id)]
 pub struct Post {
     pub id: Id<Post>,
-    pub user_id: Id<User>,
-    pub editor_id: Id<User>,
     #[validate(presence, uniqueness)]
     pub title: String,
     #[validate(presence)]

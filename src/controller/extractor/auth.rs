@@ -165,7 +165,10 @@ where
 /// # Errors
 /// Return an error when JWT token not configured, the token cannot be found in any of the
 /// configured locations, or when the token is not valid
-fn validate_jwt(ctx: &AppContext, parts: &Parts) -> Result<auth::jwt::UserClaims, Error> {
+pub(crate) fn validate_jwt(
+    ctx: &AppContext,
+    parts: &Parts,
+) -> Result<auth::jwt::UserClaims, Error> {
     let token = extract_token(get_jwt_from_config(ctx)?, parts)?;
 
     let jwt_secret = ctx.config.get_jwt_config()?;
@@ -174,7 +177,7 @@ fn validate_jwt(ctx: &AppContext, parts: &Parts) -> Result<auth::jwt::UserClaims
         .validate(&token)
         .map(|claims| claims.claims)
         .map_err(|err| {
-            tracing::error!("JWT validation error: {}", err);
+            tracing::debug!("JWT validation error: {}", err);
             Error::Unauthorized("token is not valid".to_string())
         })
 }
