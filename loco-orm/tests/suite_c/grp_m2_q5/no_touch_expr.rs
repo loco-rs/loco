@@ -1,4 +1,4 @@
-//! `change().<col>(expression).update_all` (D941, D1835): Rails `update_all("n = n + 1")`
+//! `change().<col>(expression).update_all`: Rails `update_all("n = n + 1")`
 //! is a bare UPDATE (`relation.rb:602`): it leaves `updated_at` alone; `touch_all` stamps it.
 //! SQLite always; Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §173.
 

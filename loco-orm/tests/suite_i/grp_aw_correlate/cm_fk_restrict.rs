@@ -1,4 +1,4 @@
-//! D901: refusing a delete under `ON DELETE RESTRICT` is a `ForeignKeyViolation` on both
+//! Refusing a delete under `ON DELETE RESTRICT` is a `ForeignKeyViolation` on both
 //! dialects. SQLite reports it with the constraint-trigger code (1811), which the driver
 //! once left as `Error::Database`. Postgres runs when `ORM_PG_URL` is set.
 

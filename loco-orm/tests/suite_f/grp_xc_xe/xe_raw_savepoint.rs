@@ -1,4 +1,4 @@
-//! A named savepoint rolled back to is invisible to the transaction manager (unit XE, D1836), as Rails'
+//! A named savepoint rolled back to is invisible to the transaction manager, as Rails'
 //! `create_savepoint` / `rollback_to_savepoint`: the rows are undone, a record written inside still gets `after_commit`
 //! when the transaction commits and no `after_rollback`; a block opened with `transaction(..)` does track its writes.
 //! Records of one class and id are folded into one commit (Rails `prepare_instances_to_run_callbacks_on`), and SQLite hands

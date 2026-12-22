@@ -1,4 +1,4 @@
-//! Writes of unit B7-W (D157): bulk insert and bulk upsert run on the pool (a run that needs
+//! Writes: bulk insert and bulk upsert run on the pool (a run that needs
 //! several statements opens a transaction of its own), a whole record is a row, and an
 //! upsert has `update_all_columns` and one `set` that takes NULL. SQL snapshots and behaviour
 //! on SQLite always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §67 is
@@ -84,7 +84,7 @@ fn row(code: &str) -> Row {
     Part::new().set(Part::code, code).set(Part::hits, 0)
 }
 
-/// Rows that name the same keys (Rails `insert_all`, D1838), so a run only splits at the bind
+/// Rows that name the same keys (Rails `insert_all`), so a run only splits at the bind
 /// limit: 20 000 rows are two statements on PostgreSQL and four on SQLite.
 fn three_chunks() -> Vec<Row> {
     (0..20_000)
@@ -353,7 +353,7 @@ async fn upsert_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     .await?;
     assert_eq!(rows.len(), 2);
     let seen = take(log);
-    // Rows of one shape are one statement (D1838); the chunked run is `chunks_at_the_bind_limit`.
+    // Rows of one shape are one statement; the chunked run is `chunks_at_the_bind_limit`.
     assert_eq!((writes(&seen), controls(&seen).len()), (1, 0), "{seen:?}");
     assert_eq!(
         Part::filter(Part::code.eq("u1")).sole().on(db).await?.hits,

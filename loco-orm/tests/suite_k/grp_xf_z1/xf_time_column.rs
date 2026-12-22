@@ -1,6 +1,6 @@
 //! A `time` column on SQLite is spelled the way Rails writes it, `2000-01-01 HH:MM:SS.ffffff`
 //! (`ActiveModel::Type::Time` serialises onto 2000-01-01), so rows written by Rails and rows written here
-//! sort and compare together, and a bare `HH:MM:SS` written by hand still reads (XF, D1844; corpus timekeeper TK08).
+//! sort and compare together, and a bare `HH:MM:SS` written by hand still reads.
 //! SQLite always; Postgres when `ORM_PG_URL` is set.
 
 // Tests fail by panicking.

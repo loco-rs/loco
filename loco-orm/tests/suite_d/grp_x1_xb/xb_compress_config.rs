@@ -1,4 +1,4 @@
-//! Rails `encrypts :name, compress: false, compressor: C` is `Errors::Configuration` (D2132).
+//! Rails `encrypts :name, compress: false, compressor: C` is `Errors::Configuration`.
 #![allow(clippy::unwrap_used, clippy::panic)]
 use loco_orm::crypto::{Compressor, ErrorKind, Res, Zlib};
 use loco_orm::{EncryptionConfig, Encryptor};

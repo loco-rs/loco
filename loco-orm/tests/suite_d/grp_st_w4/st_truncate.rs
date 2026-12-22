@@ -1,4 +1,4 @@
-//! `adapter_test#test_truncate`, `test_truncate_tables`, `test_reset_table_with_non_integer_pk` (ST, D1418).
+//! `adapter_test#test_truncate`, `test_truncate_tables`, `test_reset_table_with_non_integer_pk`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use super::scratch;

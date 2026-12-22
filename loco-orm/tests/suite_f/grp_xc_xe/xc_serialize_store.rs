@@ -1,4 +1,4 @@
-//! `serialize` and `store` (D1924): a NULL `serialize :prefs, type: Hash` column is `{}` for `attribute_was` too
+//! `serialize` and `store`: a NULL `serialize :prefs, type: Hash` column is `{}` for `attribute_was` too
 //! (`ActiveModel::Type::Serialized#deserialize` of nil is `coder.load(nil)`), and `Key::text_json` is
 //! `store :settings, coder: JSON` over a `text` column with per-key dirty tracking
 //! (`color_changed?`, `color_was`, `saved_change_to_color`). SQLite always, PostgreSQL when `ORM_PG_URL` is set.

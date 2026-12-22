@@ -1,4 +1,4 @@
-//! Unit XA (D2005): `upsert_all` with a partial unique index named by its SQL predicate, and a `created_at` the
+//! `upsert_all` with a partial unique index named by its SQL predicate, and a `created_at` the
 //! caller gives is updated like any other given column (Rails `updatable_columns = keys - readonly - unique_by`).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

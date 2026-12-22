@@ -1,4 +1,4 @@
-//! Unit BE (D395): table names shaped at the macro (`table_prefix`, `table_suffix`, `singular`:
+//! Table names shaped at the macro (`table_prefix`, `table_suffix`, `singular`:
 //! Rails `table_name_prefix`, `table_name_suffix`, `pluralize_table_names = false`) and a draft
 //! built from a stored record (`Model::new_from`, Rails `dup`) or cloned (Rails `clone` of a new
 //! record). SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and
@@ -491,7 +491,7 @@ async fn postgres() -> Result<()> {
     Ok(())
 }
 
-/// D404: `rails_time` writes RFC 3339 with milliseconds and `Z`, a naive time as UTC.
+/// `rails_time` writes RFC 3339 with milliseconds and `Z`, a naive time as UTC.
 #[test]
 fn rails_time_writes_millis_and_z() {
     #[derive(serde::Serialize)]
@@ -508,7 +508,7 @@ fn rails_time_writes_millis_and_z() {
     assert_eq!(json, r#"{"at":"2006-08-01T00:00:00.000Z","maybe":null}"#);
 }
 
-/// D411: `ignored_columns = [..]` reflects the names; `from_table` reads another table under
+/// `ignored_columns = [..]` reflects the names; `from_table` reads another table under
 /// the model's name and an ignored-columns model lists its columns.
 #[test]
 fn ignored_columns_names_and_from_table() {

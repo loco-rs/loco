@@ -1,4 +1,4 @@
-//! A text enum whose Rails key is not its stored text (D2801, corpus app `enumprefix`): `enum :tag, { red: "r", blue: "b" }`.
+//! A text enum whose Rails key is not its stored text: `enum :tag, { red: "r", blue: "b" }`.
 //! `#[label("red")]` names the key; `#[stored("r")]` is what the column holds. `where`, the mapping and a bulk write
 //! use the stored text, `from_label` and `label()` the key. SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

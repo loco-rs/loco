@@ -1,4 +1,4 @@
-//! Reflection round trip (RF, D978, SPEC §10.9): a table holding every column type is
+//! Reflection round trip (SPEC §10.9): a table holding every column type is
 //! built with the migration DSL, dumped (`Db::dump_schema`), and the dump's source is
 //! loaded into an empty database; dumping that gives the same `SchemaDump`, the same
 //! text, and the same `DbTable`s. The dump source of each dialect is committed as
@@ -161,7 +161,7 @@ async fn round_trip(
     .await?;
     let mut second = db2.dump_schema(&opts()).await?;
     second.extensions.clear();
-    // Rails' sqlite3 adapter reads `smallint` as a plain `integer` and dumps it so (D2616): the
+    // Rails' sqlite3 adapter reads `smallint` as a plain `integer` and dumps it so: the
     // reloaded table has no smallint.
     if url.starts_with("sqlite") {
         for table in &mut first.tables {

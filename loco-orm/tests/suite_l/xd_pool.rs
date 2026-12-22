@@ -1,4 +1,4 @@
-//! Pool parity (D1887): the checkout timeout carries Rails' `ConnectionTimeoutError` message,
+//! Pool parity: the checkout timeout carries Rails' `ConnectionTimeoutError` message,
 //! `flush_idle` (Rails `disconnect!`) is done when it returns, `Connection::verify` is `verify!`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

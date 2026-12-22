@@ -1,4 +1,4 @@
-//! Multiparameter attribute assignment (D2214): Rails `AttributeAssignment#assign_multiparameter_attributes`.
+//! Multiparameter attribute assignment: Rails `AttributeAssignment#assign_multiparameter_attributes`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 use chrono::{Datelike, Timelike};
 use loco_orm::multiparameter::Tz;

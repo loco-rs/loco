@@ -1,4 +1,4 @@
-//! Unit AB (D200): deleting the join rows of a `has_many … through` moves the counter the join
+//! Deleting the join rows of a `has_many … through` moves the counter the join
 //! model keeps (`#[polymorphic(.., counter_cache = col)]` or `belongs_to(.., counter_cache)`), and
 //! `#[validate(numericality)]`. Statement snapshots for SQLite and Postgres; the behaviour runs
 //! against SQLite always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §102 is

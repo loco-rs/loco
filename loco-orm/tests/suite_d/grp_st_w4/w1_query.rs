@@ -1,4 +1,4 @@
-//! W1 (query core and rendering, D71): SQL snapshots for SQLite and Postgres, the
+//! Query core and rendering: SQL snapshots for SQLite and Postgres, the
 //! dialect capability table (SPEC §13), and the same constructs run against SQLite
 //! always and Postgres when `ORM_PG_URL` is set. The compile-time halves are
 //! `tests/ui/w1_*.rs`.
@@ -58,7 +58,7 @@ pub struct Subtree {
     pub depth: i32,
 }
 
-// D71.1: a scope typed `-> Cond<Book>` can combine conditions with `&` and `|`.
+// A scope typed `-> Cond<Book>` can combine conditions with `&` and `|`.
 fn recent() -> Cond<Book> {
     Book::year.ge(2000) & Book::views.gt(0)
 }
@@ -157,7 +157,7 @@ fn snapshots() {
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_authors"."id" = "w1_books"."author_id" WHERE "w1_authors"."name" = $1"#,
     );
     snap(
-        "RIGHT OUTER JOIN written as the swapped LEFT OUTER JOIN (D66)",
+        "RIGHT OUTER JOIN written as the swapped LEFT OUTER JOIN",
         |d| {
             Author::query()
                 .left_joins(Author::books)

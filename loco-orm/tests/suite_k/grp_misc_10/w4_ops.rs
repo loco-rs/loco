@@ -1,4 +1,4 @@
-//! W4: every operation of SPEC §10.2 is inverted by `down`: up then down leaves the
+//! Every operation of SPEC §10.2 is inverted by `down`: up then down leaves the
 //! schema as it was, on SQLite and (with `ORM_PG_URL`) on Postgres, each in its own
 //! schema.
 

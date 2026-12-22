@@ -1,5 +1,5 @@
-//! Rails `adapters/{postgresql,sqlite3}/virtual_column_test.rb` rows (bucket generated-columns,
-//! D1059): a generated column is read, never written, reflects as virtual or stored, can be
+//! Rails `adapters/{postgresql,sqlite3}/virtual_column_test.rb` rows:
+//! a generated column is read, never written, reflects as virtual or stored, can be
 //! added by `change_table`, and does not make a regular column of another table skip inserts.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case, reason = "test names mirror the Rails test ids")]
@@ -364,7 +364,7 @@ async fn adapters__virtual_column_test__test_virtual_column_does_not_deduplicate
     }
 }
 
-// ---- manifest ids (unit AR, D2023) -----------------------------------------------------
+// ---- manifest ids -----------------------------------------------------
 // One shared body per Rails pair runs on SQLite always and PostgreSQL with `ORM_PG_URL`; each
 // manifest id (the dialect-qualified Rails test) is a test that runs that body.
 

@@ -1,4 +1,4 @@
-//! `Model::count_for(rel, &parents, db)` and `RelationOps::count_for` (D1341): the per-parent count
+//! `Model::count_for(rel, &parents, db)` and `RelationOps::count_for`: the per-parent count
 //! of parents already in hand, one grouped statement, aligned to the parents. Composite-key
 //! parents included. SQLite always, Postgres when `ORM_PG_URL` is set. Guide §357.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

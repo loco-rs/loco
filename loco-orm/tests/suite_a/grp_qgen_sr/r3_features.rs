@@ -1,4 +1,4 @@
-//! Relation composition of unit R3 (D173): `abs(..)`, a merged query's `unscope`, `or` over
+//! Relation composition: `abs(..)`, a merged query's `unscope`, `or` over
 //! grouped queries, a lock that survives `merge`, and the query-cache switch that survives
 //! `merge`. SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §77 is `guide_composition`.
@@ -165,7 +165,7 @@ async fn sqlite() -> Result<()> {
 }
 
 /// `starts_with` / `ends_with` compare bytes on SQLite: a NUL inside the value or the pattern
-/// does not cut either short (D3833), and a multi-byte character still matches whole.
+/// does not cut either short, and a multi-byte character still matches whole.
 #[tokio::test]
 async fn sqlite_affix_with_nul() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;

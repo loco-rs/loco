@@ -1,4 +1,4 @@
-//! R2: `Event::OperationFinished` reports how many statements each operation sent
+//! `Event::OperationFinished` reports how many statements each operation sent
 //! and how long they took, on SQLite and (with `ORM_PG_URL`) Postgres. Bookkeeping
 //! of `schema_migrations` is not counted.
 

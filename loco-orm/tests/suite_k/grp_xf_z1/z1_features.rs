@@ -1,4 +1,4 @@
-//! Unit Z1 (D131): deprecated associations, `Scoped` and the typed transaction and explain
+//! Deprecated associations, `Scoped` and the typed transaction and explain
 //! events. SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §66 is `guide_section_66`.
 

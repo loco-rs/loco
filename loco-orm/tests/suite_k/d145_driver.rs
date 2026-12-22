@@ -1,4 +1,4 @@
-//! D145: how loco-orm drives sqlx. SQLite file-database pragmas, the pool options, `close`,
+//! How loco-orm drives sqlx. SQLite file-database pragmas, the pool options, `close`,
 //! `COPY` for large `insert_all`, and migrations serialised by the advisory lock.
 //! SQLite always, Postgres with `ORM_PG_URL`.
 
@@ -290,7 +290,7 @@ async fn copy_runs_only_above_the_threshold() {
     db.close().await;
 }
 
-/// The column types a `COPY` reads are kept per table (D767) and forgotten by
+/// The column types a `COPY` reads are kept per table and forgotten by
 /// `clear_schema_cache`: a column retyped outside a migration is read again, and a rows
 /// that no longer match fall back to the `INSERT`.
 #[tokio::test]

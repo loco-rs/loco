@@ -1,4 +1,4 @@
-//! D2010: the `change_table` block's reversible removals, `t.remove_timestamps` and
+//! The `change_table` block's reversible removals, `t.remove_timestamps` and
 //! `t.remove_references` / `t.remove_belongs_to` (Rails `Table#remove_timestamps`,
 //! `Table#remove_references`). They run, and revert, on SQLite and PostgreSQL.
 
@@ -112,7 +112,7 @@ async fn conditional_clause_guards_a_change_table_block() {
     }
     for db in dbs("ar_change_table_strict").await {
         // SQLite rebuilds the table, which does not look at what it drops (Rails:
-        // `assert_nothing_raised` on SQLite3Adapter, migration_test L283; D1829).
+        // `assert_nothing_raised` on SQLite3Adapter, migration_test L283).
         if db.dialect() != loco_orm::Dialect::Postgres {
             continue;
         }
@@ -208,7 +208,7 @@ fn drop_b(s: &mut Schema) {
 /// SQLite `remove_column` rebuilds the table; Rails' `copy_table_indexes`
 /// (sqlite3_adapter.rb:683-705) keeps an index on the columns that are left, under its
 /// old name and still unique, and drops one with none left. A partial or expression index
-/// that reads the dropped column cannot survive the rebuild and goes too (D1835).
+/// that reads the dropped column cannot survive the rebuild and goes too.
 #[tokio::test]
 async fn sqlite_remove_column_narrows_indexes_like_rails() {
     for db in dbs("ar_change_table_narrow").await {

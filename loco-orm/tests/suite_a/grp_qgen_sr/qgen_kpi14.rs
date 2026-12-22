@@ -1,5 +1,5 @@
-//! KPI 14 (D762): a seeded round of random read queries over one table, checked two ways that
-//! need no `ActiveRecord`: the metamorphic identities of PLAN §5A.6 (`count` = length of the
+//! A seeded round of random read queries over one table, checked two ways that
+//! need no `ActiveRecord`: the metamorphic identities of queries (`count` = length of the
 //! result, `exists` = `count > 0`, `p` / `not p` / `p is null` partition the table, pages
 //! concatenate to the whole, a reversed total order reverses the result) and cross-dialect
 //! agreement (SQLite and, when `ORM_PG_URL` is set, Postgres return the same ids).
@@ -489,7 +489,7 @@ async fn random_aggregates_agree() {
     );
 }
 
-// ---- ActiveRecord leg (D763): dump seeded trees plus loco's answers as JSON --------------------
+// ---- ActiveRecord leg: dump seeded trees plus loco's answers as JSON --------------------
 // `tests/qgen/ar_check.rb` rebuilds every tree with ActiveRecord/Arel on the same rows (SQLite
 // in memory, and Postgres when ORM_PG_URL is set) and `tests/qgen/ar_diff.py` compares the rows.
 

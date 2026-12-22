@@ -1,4 +1,4 @@
-//! Saved changes in after callbacks and inherited / skipped callbacks (D1925). `SavedChanges` is Rails'
+//! Saved changes in after callbacks and inherited / skipped callbacks. `SavedChanges` is Rails'
 //! `saved_change_to_<attr>?`, `saved_change_to_<attr>`, `attribute_before_last_save` and `saved_changes.keys`;
 //! `Chain::inherit::<Base>()` takes a base model's callbacks into a single-table-inheritance subtype and
 //! `skip_callback` switches one off by name. SQLite always, Postgres when `ORM_PG_URL` is set (one test:

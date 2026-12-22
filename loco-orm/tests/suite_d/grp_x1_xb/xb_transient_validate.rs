@@ -1,5 +1,5 @@
 //! A `#[transient]` attribute's rules run on a changeset's `validate()` (Rails `valid?` after
-//! `pet.nickname = ""`), and the failure is filed under the attribute's own name (D2102).
+//! `pet.nickname = ""`), and the failure is filed under the attribute's own name.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;

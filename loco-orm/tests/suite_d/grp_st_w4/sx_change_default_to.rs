@@ -1,5 +1,5 @@
-//! `change_column_default_to` (Rails' one-value `change_column_default(table, column, value)`,
-//! D1126): sets the default without saying what it was, so it is irreversible. SQLite
+//! `change_column_default_to` (Rails' one-value `change_column_default(table, column, value)`):
+//! sets the default without saying what it was, so it is irreversible. SQLite
 //! rebuilds the table, PostgreSQL runs `ALTER COLUMN .. SET/DROP DEFAULT`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

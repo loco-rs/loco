@@ -1,4 +1,4 @@
-//! Feature `savepoints` (KPI 7): transactions nest as savepoints. An inner block that
+//! Feature `savepoints`: transactions nest as savepoints. An inner block that
 //! fails undoes only itself, an inner block that succeeds is kept until the outer
 //! transaction ends, a named savepoint can be rolled back to and reused. Runs on SQLite
 //! always and PostgreSQL when `ORM_PG_URL` is set. Guide: `basics.md` §10.

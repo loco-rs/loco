@@ -1,4 +1,4 @@
-//! D1838: the errors of a shard route carry Rails' messages: `prohibit_shard_swapping`
+//! The errors of a shard route carry Rails' messages: `prohibit_shard_swapping`
 //! (`connection_handling.rb:412`) and `ConnectionNotDefined` (`connection_handler.rb:216-229`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -8,7 +8,7 @@ use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 fn message(e: Error) -> String {
     match e {
         Error::Configuration(m) => m,
-        // D2712: Rails' `ConnectionNotDefined` is its own error, carrying the selector.
+        // Rails' `ConnectionNotDefined` is its own error, carrying the selector.
         Error::ConnectionNotDefined {
             connection_name,
             shard,

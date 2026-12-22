@@ -1,4 +1,4 @@
-//! Singular association writers (unit W2, D122): `reload` and `build` on the singular proxies
+//! Singular association writers: `reload` and `build` on the singular proxies
 //! and `reattach` / `reattach_ids` over a `has_and_belongs_to_many`. SQL snapshots for SQLite
 //! and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is
 //! set. `docs/guide/querying.md` §58 is `guide_example`.

@@ -1,4 +1,4 @@
-//! W2b: model hooks (halting, rollback on a failed hook, `after_commit` and
+//! Model hooks (halting, rollback on a failed hook, `after_commit` and
 //! `after_rollback` ordering, discard on a savepoint rollback). Behaviour on SQLite
 //! always and on Postgres when `ORM_PG_URL` is set, and the statement log of an aborted
 //! write on both.
@@ -184,7 +184,7 @@ async fn halting(db: &Db) -> Result<()> {
         .transaction(async |tx| row.clone().destroy().on(tx).await)
         .await
         .expect_err("delete halted");
-    // Rails' `RecordNotDestroyed`: "Failed to destroy Note with id=N" (D1917)
+    // Rails' `RecordNotDestroyed`: "Failed to destroy Note with id=N"
     assert!(
         matches!(err, Error::NotDestroyed { model: "Note", .. }),
         "{err:?}"
@@ -236,7 +236,7 @@ async fn failing_after_write(db: &Db) -> Result<()> {
 
 async fn ordering(db: &Db) -> Result<()> {
     events();
-    // after_commit runs after COMMIT, in write order, once per record (D252 round 3): the
+    // after_commit runs after COMMIT, in write order, once per record: the
     // create and the update of `a` merge into one Create carrying the last write's state.
     db.transaction(async |tx| {
         let a = Note::new().set(Note::title, "a").create().on(tx).await?;
@@ -398,7 +398,7 @@ async fn named_savepoints(db: &Db) -> Result<()> {
             "RELEASE SAVEPOINT first"
         ]
     );
-    // Rails' raw `rollback_to_savepoint` is invisible to the transaction manager (D1836): "two" still
+    // Rails' raw `rollback_to_savepoint` is invisible to the transaction manager: "two" still
     // commits and does not roll back. SQLite gives its id to "three", and records of one class and id
     // are folded into one commit; PostgreSQL does not reuse it.
     let expected: &[&str] = if db.dialect() == loco_orm::Dialect::Sqlite {
@@ -438,7 +438,7 @@ async fn named_savepoints(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// D87: a hooked write on the pool opens its own transaction and commits it.
+/// A hooked write on the pool opens its own transaction and commits it.
 async fn on_the_pool(db: &Db) -> Result<()> {
     events();
     let log: Log = Arc::default();

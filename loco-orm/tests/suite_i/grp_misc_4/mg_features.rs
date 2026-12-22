@@ -1,4 +1,4 @@
-//! Unit MG (D229): conditional DDL, unique and exclusion constraints, comments, foreign key
+//! Conditional DDL, unique and exclusion constraints, comments, foreign key
 //! validation, bulk `change_table`, the internal metadata table and table-name affixes.
 //! SQL snapshots are the text `Migrator::plan` gives per dialect (no database needed);
 //! behaviour runs on SQLite always and PostgreSQL when `ORM_PG_URL` is set.
@@ -179,7 +179,7 @@ async fn remove_missing_column_without_if_exists_is_an_error_but_with_it_is_not(
         .up()
         .await;
         // PostgreSQL raises; SQLite rebuilds the table and drops nothing, as Rails does
-        // (migration_test L283 `assert_nothing_raised` on SQLite3Adapter, D1829).
+        // (migration_test L283 `assert_nothing_raised` on SQLite3Adapter).
         assert_eq!(
             r.is_err(),
             db.dialect() == Dialect::Postgres,
@@ -366,7 +366,7 @@ async fn guide_constraints() {
 #[tokio::test]
 async fn guide_comments() {
     use loco_orm::reflect::Reflect;
-    // SQLite has no comments: changing one raises, as Rails' NotImplementedError does (D2206).
+    // SQLite has no comments: changing one raises, as Rails' NotImplementedError does.
     let db = sqlite().await;
     let err = Migrator::new(
         &db,

@@ -1,6 +1,6 @@
 //! `has_many .., autosave: true, validate: false` inserts a new child without its rules (Rails
 //! `association.insert_record(record, false)` in `save_collection_association`); without `autosave` a new invalid
-//! child is left unsaved (D2205). SQLite always, PostgreSQL when `ORM_PG_URL` is set.
+//! child is left unsaved. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;

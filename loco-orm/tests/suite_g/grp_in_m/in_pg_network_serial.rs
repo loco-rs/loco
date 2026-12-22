@@ -1,4 +1,4 @@
-//! D791: network values and dirty tracking (`network_test.rb`), serial reflection with long table
+//! Network values and dirty tracking (`network_test.rb`), serial reflection with long table
 //! names (`serial_test.rb`).
 #![allow(clippy::unwrap_used, clippy::panic)]
 

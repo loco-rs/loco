@@ -1,4 +1,4 @@
-//! Two operators the `fleet` corpus app needed (D1617): array `contains`/`overlaps` on a `varchar[]`
+//! Two operators the `fleet` corpus app needed: array `contains`/`overlaps` on a `varchar[]`
 //! column (PostgreSQL has no `varchar[] @> text[]`, so the column is cast to `text[]`), and
 //! `RangeOps` on a column of a user-defined range type (`contains_value`, `lower_bound`). The SQL is
 //! checked on both dialects (SQLite is `Unsupported`); the live run needs `ORM_PG_URL`.

@@ -1,4 +1,4 @@
-//! `adapters/postgresql/optimizer_hints_test.rb` (unit QR, D1054). The statement shape is checked
+//! `adapters/postgresql/optimizer_hints_test.rb`. The statement shape is checked
 //! on every dialect; `explain` needs the `pg_hint_plan` extension, which the test server lacks.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case)]

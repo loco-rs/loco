@@ -1,4 +1,4 @@
-//! Extension DDL and reflection (SA, D953): Rails `enable_extension` / `disable_extension` with
+//! Extension DDL and reflection: Rails `enable_extension` / `disable_extension` with
 //! and without a schema, `force: :cascade`, `extensions` and `extension_enabled?`
 //! (`adapters/postgresql/extension_migration_test.rb`, `postgresql_adapter_test.rb`).
 //! PostgreSQL runs when `ORM_PG_URL` is set; SQLite answers `Error::Unsupported` and no extensions.

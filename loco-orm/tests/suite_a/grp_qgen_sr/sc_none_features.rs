@@ -1,4 +1,4 @@
-//! Unit SC (D246, D279): `none` is a flag on the query (Rails `@none`), not a filter term, so
+//! `none` is a flag on the query (Rails `@none`), not a filter term, so
 //! `invert_where`, `unscope(Where)`, `merge` and `or` cannot turn it into "every row", and a
 //! bulk write on it sends nothing and answers `0` before the statement is even built.
 #![allow(

@@ -1,4 +1,4 @@
-//! D1918: `unique` records the refused value, as Rails' `errors.details[:email]` does
+//! `unique` records the refused value, as Rails' `errors.details[:email]` does
 //! (`{error: :taken, value: "ann@example.com"}`).
 use loco_orm::prelude::*;
 use loco_orm::raw;

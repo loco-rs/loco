@@ -1,4 +1,4 @@
-//! D1838 (over D1424): time-zone-aware attributes. `Zone` is Rails' `Time.zone` as a value:
+//! Time-zone-aware attributes. `Zone` is Rails' `Time.zone` as a value:
 //! `parse`/`at` read a wall-clock time in the zone (assignment), `local` shows a stored instant
 //! in the zone (read). Mirrors `attributes_test#test_time_zone_aware_attribute` and
 //! `array_test#test_datetime_with_timezone_awareness` (a `Time.zone.parse` string assigned, saved,

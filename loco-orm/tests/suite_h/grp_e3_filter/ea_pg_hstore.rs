@@ -1,8 +1,8 @@
-//! PostgreSQL `hstore` (unit EA, D706): Rails `adapters/postgresql/hstore_test.rb`.
+//! PostgreSQL `hstore`: Rails `adapters/postgresql/hstore_test.rb`.
 //!
 //! A store is a typed `Hstore`; an `hstore[]` column is an `HstoreArray`. `store_accessor` over an
 //! `hstore` is a typed `Key::hstore` projection. PostgreSQL runs when `ORM_PG_URL` is set;
-//! SQLite refuses the value (D1030).
+//! SQLite refuses the value.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,

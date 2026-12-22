@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1859d): `dependent = destroy_async` (Rails `DestroyAssociationAsyncJob`). The
+//! `dependent = destroy_async` (Rails `DestroyAssociationAsyncJob`). The
 //! children are destroyed after the owner's transaction commits, by a job the pool's `AsyncDestroyer`
 //! takes; a rolled back owner enqueues nothing; with no destroyer the job runs at once after the commit.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.

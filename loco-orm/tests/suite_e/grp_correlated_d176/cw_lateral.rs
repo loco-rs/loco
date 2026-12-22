@@ -1,4 +1,4 @@
-//! `Query::join_lateral` / `left_join_lateral` (unit CW, D562): `JOIN LATERAL (select) AS alias`.
+//! `Query::join_lateral` / `left_join_lateral`: `JOIN LATERAL (select) AS alias`.
 //! SQLite always (it rejects the statement); Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §167 is `guide_lateral`.
 

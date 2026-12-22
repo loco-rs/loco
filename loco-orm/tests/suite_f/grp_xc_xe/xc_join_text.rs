@@ -1,4 +1,4 @@
-//! Joins and `FROM` written as SQL text (Rails `joins("LEFT JOIN ..")`, `from("(..) alias")`, D2220).
+//! Joins and `FROM` written as SQL text (Rails `joins("LEFT JOIN ..")`, `from("(..) alias")`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;

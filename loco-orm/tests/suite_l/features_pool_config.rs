@@ -1,4 +1,4 @@
-//! Feature `pool_config` (KPI 7): `ConnectOptions` sizes the pool. With a pool of two
+//! Feature `pool_config`: `ConnectOptions` sizes the pool. With a pool of two
 //! connections and a short acquire timeout, the third borrower is refused instead of
 //! waiting forever, and gets in once a connection comes back. Guide: `basics.md` §11.
 

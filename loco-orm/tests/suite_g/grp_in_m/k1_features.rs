@@ -1,8 +1,8 @@
-//! Association scopes of unit K1 (D121): a relation scope may `limit` and `offset` the rows
+//! Association scopes: a relation scope may `limit` and `offset` the rows
 //! one owner reaches, and `scope_with = |q, owner| ..` reads the owner (Rails
 //! `has_many :x, -> { limit(1) }` and `->(owner) { .. }`). Both are read through
 //! `record.related(..)`; a join, `includes` or `exists` over such a relation is `Unsupported` (a scope
-//! that only joins is read by every consumer since D214).
+//! that only joins is read by every consumer).
 //! SQL snapshots for SQLite and Postgres; the behaviour runs on SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §57 is `guide_scopes`.
 
@@ -104,7 +104,7 @@ fn join_scope_sql() {
     );
 }
 
-/// A scope that joins the table the statement reads (D214): Rails' alias `shops_k1_items`.
+/// A scope that joins the table the statement reads: Rails' alias `shops_k1_items`.
 #[test]
 fn a_scope_join_over_the_source_table_is_aliased() {
     snap(

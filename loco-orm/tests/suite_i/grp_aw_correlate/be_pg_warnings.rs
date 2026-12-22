@@ -1,4 +1,4 @@
-//! Rails `PostgresqlAdapterTest` warning rows (D1987), lines 709-843: `warnings_behavior`
+//! Rails `PostgresqlAdapterTest` warning rows, lines 709-843: `warnings_behavior`
 //! ignore/log/raise/report/custom, clearing after non-execute queries, allowlists by message and
 //! by code, and notice-level exemption. Expectations are Rails'.
 
@@ -239,7 +239,7 @@ pub struct Copied {
 /// `Error::Warning` once the rows are all delivered; with `Ignore` the stream is unchanged.
 #[tokio::test]
 async fn stream_path() {
-    // Its own function: `clearing_and_errors` runs in parallel and drops `bpw_warn()` (D1831).
+    // Its own function: `clearing_and_errors` runs in parallel and drops `bpw_warn()`.
     let Some(db) = connect().await else { return };
     raw::execute(
         "create or replace function bpw_warn_stream() returns bigint language plpgsql as \

@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/datatype_test.rb` oid rows (D915): an `oid` column reads back and
+//! Rails `adapters/postgresql/datatype_test.rb` oid rows: an `oid` column reads back and
 //! takes a value past `i32::MAX` (it is unsigned 32-bit). PostgreSQL only: skipped when
 //! `ORM_PG_URL` is not set.
 

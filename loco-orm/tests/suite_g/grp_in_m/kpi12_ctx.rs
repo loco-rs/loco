@@ -1,5 +1,5 @@
-//! KPI 12 (D918): the find and write features executed under the contexts of the maturity
-//! space (`loco-orm-corpus/maturity`): on the pool, in a transaction, at savepoint depths 1, 2
+//! The find and write features executed under each execution
+//! context: on the pool, in a transaction, at savepoint depths 1, 2
 //! and 5, under repeatable-read and serializable isolation, on a one-connection pool, on a
 //! current-thread runtime, with a statement timeout, through a reader, in a non-default
 //! schema, in-memory and WAL SQLite. One battery of operations runs in every context on both
@@ -200,7 +200,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
     battery_more(ex, owner).await
 }
 
-/// More features, one pass each, on the rows of `owner` (D2025). Every row it makes it removes.
+/// More features, one pass each, on the rows of `owner`. Every row it makes it removes.
 async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) -> Result<()> {
     use loco_orm::sql::{count, count_distinct};
     let own = format!("{owner}-more");

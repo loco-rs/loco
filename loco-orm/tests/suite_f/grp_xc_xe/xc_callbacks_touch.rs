@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1848): `touch` runs in a transaction, so a hooked model's `before_commit` and
+//! `touch` runs in a transaction, so a hooked model's `before_commit` and
 //! `after_commit` run at its commit, after `after_touch` (Rails `transactions.rb` `touch` wraps
 //! `super` in `with_transaction_returning_status`; `after_touch` runs inside it). SQLite always,
 //! PostgreSQL when `ORM_PG_URL` is set.

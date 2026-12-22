@@ -1,4 +1,4 @@
-//! Structure dump/load options (unit AG, D1369): Rails `sqlite_rake_test` / `postgresql_rake_test`
+//! Structure dump/load options: Rails `sqlite_rake_test` / `postgresql_rake_test`
 //! `structure_dump` and `structure_load` rows — exact-name and prefix ignores, schemas, extra
 //! flags, environment, failures and paths with spaces — against real SQLite and Postgres.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

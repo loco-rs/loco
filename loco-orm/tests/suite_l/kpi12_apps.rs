@@ -1,11 +1,11 @@
-//! KPI 12 app axis (A): every corpus app that has a `SPEC.md`, its whole step set run through
+//! App runs: every corpus app that has a `SPEC.md`, its whole step set run through
 //! `corpus_diff.py` (the Loco binary against the recorded `ActiveRecord` side), on SQLite and, when
 //! the PostgreSQL server is reachable, on PostgreSQL. A run passes when the diff exits 0 and reports
 //! no differences. A run in `KNOWN_FAILING` must still differ; when it starts to pass the test fails
 //! (XPASS) so the entry is removed in the same change as the fix.
 //!
-//! The axis builds every corpus binary into the shared target directory, so it runs only when
-//! `LOCO_ORM_KPI_APPS=1` (the KPI step at the end of a full verify); otherwise each test returns at
+//! It builds every corpus binary into the shared target directory, so it runs only when
+//! `LOCO_ORM_KPI_APPS=1`; otherwise each test returns at
 //! once. One `cargo build -p loco-orm-corpus --bins` builds all the apps before the first diff.
 
 // Tests fail by panicking.
@@ -19,7 +19,7 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-/// Whether the app axis runs in this process (`LOCO_ORM_KPI_APPS=1`).
+/// Whether the app runs happen in this process (`LOCO_ORM_KPI_APPS=1`).
 fn enabled() -> bool {
     std::env::var("LOCO_ORM_KPI_APPS").is_ok_and(|v| v == "1")
 }
@@ -83,7 +83,7 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
     }
 }
 
-/// Runs that differ from `ActiveRecord` today, each with the reason (verify 163). `dialect` is
+/// Runs that differ from `ActiveRecord` today, each with the reason. `dialect` is
 /// `sqlite` or `pg`. The test fails when one of these passes, so the entry goes with the fix.
 const KNOWN_FAILING: &[(&str, &str, &str)] = &[];
 

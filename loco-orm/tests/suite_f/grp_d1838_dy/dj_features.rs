@@ -1,4 +1,4 @@
-//! `disable_joins` (unit DJ, D231): a `through` relation read one statement per link.
+//! `disable_joins`: a `through` relation read one statement per link.
 //! SQL snapshots and behaviour on SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §127 is `guide_page`.
 

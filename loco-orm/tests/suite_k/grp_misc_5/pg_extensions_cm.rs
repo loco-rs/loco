@@ -1,4 +1,4 @@
-//! Rails' extension rows (D913): `extension_migration_test.rb` and the extension tests of
+//! Rails' extension rows: `extension_migration_test.rb` and the extension tests of
 //! `postgresql_adapter_test.rb`. PostgreSQL only: skipped when `ORM_PG_URL` is not set.
 //! Extensions are database-wide, so the tests run one at a time.
 

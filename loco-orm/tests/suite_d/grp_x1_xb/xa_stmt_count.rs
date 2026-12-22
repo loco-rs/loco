@@ -1,4 +1,4 @@
-//! Unit XA (D1858): statement counts the benchmark (`loco-orm-corpus/scripts/stmt_bench.py`) relies on.
+//! Statement counts the benchmark (`loco-orm-corpus/scripts/stmt_bench.py`) relies on.
 //! A lookup of several rows by an `IN` list is one statement, and an upsert reflects its conflict target
 //! once per pool (Rails' schema cache) and then sends one statement each. SQLite always, PostgreSQL when
 //! `ORM_PG_URL` is set.

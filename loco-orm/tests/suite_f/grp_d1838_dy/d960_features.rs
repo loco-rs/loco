@@ -1,4 +1,4 @@
-//! PostgreSQL value types (D960): ranges, geometric types, `money`, network addresses and
+//! PostgreSQL value types: ranges, geometric types, `money`, network addresses and
 //! infinite dates round-trip through a model; every one is `Unsupported` on SQLite.
 //! Behaviour runs on Postgres when `ORM_PG_URL` is set.
 

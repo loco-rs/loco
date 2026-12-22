@@ -1,4 +1,4 @@
-//! Unit TX (D192): commit and rollback callbacks that can fail, and `BEGIN IMMEDIATE` on
+//! Commit and rollback callbacks that can fail, and `BEGIN IMMEDIATE` on
 //! SQLite. The behaviour runs against SQLite always and PostgreSQL when `ORM_PG_URL` is
 //! set. `docs/guide/querying.md` §94 is `guide_failing_callbacks`.
 
@@ -49,7 +49,7 @@ pub struct Note {
 
 impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
-        // ActiveRecord's own order: a later `after_commit` runs first (D2108).
+        // ActiveRecord's own order: a later `after_commit` runs first.
         chain
             .commit_in_reverse_order()
             .try_before_commit(|_, _| {

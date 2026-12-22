@@ -1,4 +1,4 @@
-//! Unit XA (D1832): `SchemaMigration`, a ledger of text versions that a caller creates and
+//! `SchemaMigration`, a ledger of text versions that a caller creates and
 //! writes on any executor (a transaction included). Behaviour on SQLite always
 //! and PostgreSQL when `ORM_PG_URL` is set; `docs/guide/querying.md` §514 is `guide_xa_page`.
 

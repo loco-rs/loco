@@ -1,4 +1,4 @@
-//! PostgreSQL array columns, second pass (unit AG, D1372): multi-dimensional values, uniqueness
+//! PostgreSQL array columns, second pass: multi-dimensional values, uniqueness
 //! over an array column, and a fixture row with an array (Rails `postgresql/array_test`).
 #![allow(clippy::unwrap_used, clippy::panic)]
 

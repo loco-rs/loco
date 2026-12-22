@@ -1,4 +1,4 @@
-//! Unit B7-M (D158): `Callbacks` (was `Hooks`), generated columns, `set_some`, the
+//! `Callbacks` (was `Hooks`), generated columns, `set_some`, the
 //! email/url/uuid rules, `message = ".."` on every rule, `find_many` with raw keys, and the
 //! serialized loaded wrapper. SQL snapshots and behaviour run on SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/basics.md` §"Generated columns" and

@@ -1,4 +1,4 @@
-//! W2a: upsert, optimistic locking, touch and timestamp columns under other names.
+//! Upsert, optimistic locking, touch and timestamp columns under other names.
 //! SQL snapshots for SQLite and Postgres (the statements the database saw), and the
 //! same behaviour run on SQLite always and Postgres when `ORM_PG_URL` is set. The
 //! examples of `docs/guide/basics.md` are the `guide_*` functions, verbatim.
@@ -307,7 +307,7 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
 
     // The write checks and bumps the version. The clock has moved since the create, so the
     // stamp is a change and is written; with the clock still at the create's instant Rails (and
-    // Loco since D1885) leave `updated_at` out of the SET, as it is unchanged.
+    // Loco) leave `updated_at` out of the SET, as it is unchanged.
     clock.set(1);
     let log = record(db);
     let first = doc
@@ -362,7 +362,7 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     let touched = again.touch().on(db).await?;
     assert_eq!((touched.lock_version, touched.updated_at), (3, at(5)));
 
-    // `update_all` moves the version up by one, as Rails' does (D175).
+    // `update_all` moves the version up by one, as Rails' does.
     Doc::filter(Doc::id.eq(first.id))
         .change()
         .set(Doc::hits, Doc::hits + 1)

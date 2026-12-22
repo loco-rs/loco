@@ -1,4 +1,4 @@
-//! D951: virtual and stored generated columns in the migration DSL (Rails `t.virtual`),
+//! Virtual and stored generated columns in the migration DSL (Rails `t.virtual`),
 //! read-only on write, reflected and dumped. SQLite always; PostgreSQL when `ORM_PG_URL` is
 //! set (stored only below PostgreSQL 18, which added `VIRTUAL`).
 
@@ -93,7 +93,7 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     // The model has no setter for a generated column; a copy leaves it for the database.
     let copy = VirtualColumn::new_from(&read).create().on(db).await?;
     // Rails' SQLite adapter does not read a generated column back after an insert (nil until a
-    // reload); PostgreSQL returns it (D1904).
+    // reload); PostgreSQL returns it.
     let created = if db.dialect() == Dialect::Sqlite {
         None
     } else {

@@ -1,4 +1,4 @@
-//! CM (D905): `bool_at` reads a JSON boolean: `true`/`false` only, never the string `"true"`
+//! `bool_at` reads a JSON boolean: `true`/`false` only, never the string `"true"`
 //! or the number 1. SQLite always; Postgres when `ORM_PG_URL` is set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

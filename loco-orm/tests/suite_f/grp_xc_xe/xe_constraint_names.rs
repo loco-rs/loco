@@ -1,4 +1,4 @@
-//! Constraint names as Rails 8.1 computes them (unit XE, D1854). A check keeps the name it is given; an unnamed one is
+//! Constraint names as Rails 8.1 computes them. A check keeps the name it is given; an unnamed one is
 //! `chk_rails_<first 10 hex of SHA-256("<table>_<expression>_chk")>` (abstract/schema_statements.rb:1855-1863); an
 //! unnamed foreign key is `fk_rails_<first 10 hex of SHA-256("<table>_<columns joined by _and_>_fk")>` (:1810-1818).
 //! SQLite always, Postgres when `ORM_PG_URL` is set.
@@ -54,7 +54,7 @@ async fn run(db: &Db) -> Result<()> {
             .check_constraint_name_exists("xe_cn_posts", "chk_rails_adeab6bb4d")
             .await?
     );
-    // SQLite does not name an inline foreign key yet (D1854 step 3).
+    // SQLite does not name an inline foreign key yet.
     if db.dialect() != loco_orm::Dialect::Postgres {
         return Ok(());
     }

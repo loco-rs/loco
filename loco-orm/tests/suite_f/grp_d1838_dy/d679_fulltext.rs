@@ -1,4 +1,4 @@
-//! Typed full-text search (D679): `to_tsvector`/`websearch_to_tsquery`, `@@`, `ts_rank`, `setweight`.
+//! Typed full-text search: `to_tsvector`/`websearch_to_tsquery`, `@@`, `ts_rank`, `setweight`.
 //! PG renders them; SQLite answers `Unsupported`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

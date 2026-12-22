@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/network_test.rb` and `cidr_test.rb` (bucket pg-network, D1166).
+//! Rails `adapters/postgresql/network_test.rb` and `cidr_test.rb`.
 //! `Inet`, `Cidr` and `MacAddr` are typed values, so the Rails casting rows become: the column
 //! reflects as that type, the value round-trips, an invalid address does not parse (it never
 //! reaches the database), and a changeset that sets an equal value is not a change.

@@ -42,7 +42,7 @@ sqlx = { version = "0.9.1", default-features = false, features = [
     "json",
 ] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
-# D927: `stream(db)` polls the driver cursor; in the lock already through sqlx.
+# `stream(db)` polls the driver cursor; in the lock already through sqlx.
 futures-core = "0.3"
 chrono-tz = "0.10.4"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
@@ -51,15 +51,15 @@ rust_decimal = { version = "1.43.0", default-features = false, features = ["std"
 uuid = { version = "1.29.3", features = ["serde", "v4", "v5"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
-# D802: fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).
+# Fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).
 serde_yaml = { package = "serde_yaml_ng", version = "0.10", optional = true }
-# D241: signed ids. Both are in the lock already through sqlx.
+# Signed ids. Both are in the lock already through sqlx.
 hmac = "0.13.0"
 sha1 = "0.11.0"
 sha2 = "0.11.3"
-# D255: the MD5 digest of a query in a collection cache key (Rails `ActiveSupport::Digest`); in the lock through sqlx.
+# The MD5 digest of a query in a collection cache key (Rails `ActiveSupport::Digest`); in the lock through sqlx.
 md-5 = "0.11.0"
-# D255: has_secure_password digests are bcrypt, as Rails.
+# has_secure_password digests are bcrypt, as Rails.
 bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
 aes-gcm = { version = "0.10.3", optional = true }
 base64 = "0.22.1"

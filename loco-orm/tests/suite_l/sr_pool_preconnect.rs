@@ -1,4 +1,4 @@
-//! Pool `preconnect` and `max_age` jitter (unit SR, D1651): Rails `connection_pool_test`
+//! Pool `preconnect` and `max_age` jitter: Rails `connection_pool_test`
 //! preconnect / jitter, on SQLite and (with `ORM_PG_URL`) Postgres.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

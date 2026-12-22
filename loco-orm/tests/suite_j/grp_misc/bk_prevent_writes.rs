@@ -1,4 +1,4 @@
-//! `preventing_writes()` beyond the ST basics (unit BK, D891): Rails
+//! `preventing_writes()` beyond the basics: Rails
 //! `adapter_prevent_writes_test` / `base_prevent_writes_test` behaviours: the verb list per
 //! dialect, EXPLAIN, an empty transaction, the guard over a transaction, the predicate, and
 //! `Error::ReadOnly` never reaching the database. SQLite always; PG with `ORM_PG_URL`.

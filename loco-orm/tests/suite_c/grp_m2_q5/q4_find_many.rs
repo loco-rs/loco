@@ -1,4 +1,4 @@
-//! `Query::find_many` (D169): Rails `find([ids])`. Behaviour on SQLite always and Postgres
+//! `Query::find_many`: Rails `find([ids])`. Behaviour on SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §73 is `guide_find_many_page`.
 
 // Tests fail by panicking.

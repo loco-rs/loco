@@ -1,5 +1,5 @@
 //! `FixtureSet.identify(label, :uuid)`: a fixture in a table with a uuid primary key gets the
-//! label's version-5 uuid, and a label reference into it writes the same uuid (D651).
+//! label's version-5 uuid, and a label reference into it writes the same uuid.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::fixtures::{identify_uuid, Fixtures};

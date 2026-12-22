@@ -1,4 +1,4 @@
-//! Rails `adapter_prevent_writes_test` rows not pinned elsewhere (unit EA, D1961): comments in
+//! Rails `adapter_prevent_writes_test` rows not pinned elsewhere: comments in
 //! front of a statement do not change whether it reads or writes, a read-only comment keyword
 //! inside a comment does not make an insert a read, a CTE read passes, and a SQLite file opened
 //! with `read_only(true)` refuses writes as a database error (`SQLite3::ReadOnlyException`) while the default opens writable.

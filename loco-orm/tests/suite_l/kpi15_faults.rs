@@ -1,7 +1,7 @@
-//! KPI 15, faults and concurrency (D626). Scripted failures on PostgreSQL: a dropped
+//! Faults and concurrency. Scripted failures on PostgreSQL: a dropped
 //! connection, a deadlock, a serialization failure, a statement timeout, an exhausted pool,
 //! a cancelled future and concurrent writers. Each scenario asserts the four pass criteria of
-//! PLAN §5A.5: no panic, bounded time (no hang), no wrong data, a typed error with the right
+//! Pass criteria: no panic, bounded time (no hang), no wrong data, a typed error with the right
 //! `is_retryable`; and afterwards the pool serves a fresh query and no session is left
 //! idle in a transaction.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -456,7 +456,7 @@ async fn cancelled_transaction_future_rolls_back_at_every_poll_point() {
             raw::execute("SELECT pg_sleep(0.01)").run().on(tx).await?;
             Ok(())
         }));
-        // Poll k times, then drop: the cancellation wrapper of PLAN §5A.5.
+        // Poll k times, then drop: the cancellation wrapper.
         let mut polls = 0u32;
         let finished = std::future::poll_fn(|cx| {
             use std::future::Future;

@@ -1,4 +1,4 @@
-//! Unit EA (D711): `counter_cache` over a composite foreign key is kept by create, re-parent and destroy.
+//! `counter_cache` over a composite foreign key is kept by create, re-parent and destroy.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

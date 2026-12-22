@@ -1,4 +1,4 @@
-//! KPI 12 aggregate cells (D926): `agg.count_distinct`, `sum`, `avg`, `min`, `max`, `group`
+//! Aggregate cells: `agg.count_distinct`, `sum`, `avg`, `min`, `max`, `group`
 //! and `having`, run over the pool, a transaction, savepoints, a pool of one connection and a
 //! current-thread runtime. Rows are scoped by `owner`, so the batteries do not interfere.
 

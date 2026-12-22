@@ -1,4 +1,4 @@
-//! Unit NA (D194): the through writers read the link with its scope. Runs on SQLite always and on
+//! The through writers read the link with its scope. Runs on SQLite always and on
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §96 is `guide_na_page`.
 
 #![allow(

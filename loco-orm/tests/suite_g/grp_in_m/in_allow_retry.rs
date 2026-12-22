@@ -1,4 +1,4 @@
-//! D787: `StatementEvent::allow_retry` (Rails `payload[:allow_retry]`): reads true, writes false.
+//! `StatementEvent::allow_retry` (Rails `payload[:allow_retry]`): reads true, writes false.
 use loco_orm::{raw, Db};
 use std::sync::{Arc, Mutex};
 

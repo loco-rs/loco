@@ -1,4 +1,4 @@
-//! KPI 15, network faults through the in-process fault proxy (D628). Cut during COMMIT (the
+//! Network faults through the in-process fault proxy. Cut during COMMIT (the
 //! server applies it or not; the error says the outcome is unknown), cut mid statement, a
 //! server restart, and a delayed network. Same pass criteria as `kpi15_faults`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -470,7 +470,7 @@ async fn deadline_does_not_fire_below_its_value() {
         .unwrap();
 }
 
-// -- the remaining blackhole rows (D630) ---------------------------------------------------
+// -- the remaining blackhole rows ---------------------------------------------------
 
 #[model(table_name = "kp_shops")]
 #[has_many(items: Item)]
@@ -542,7 +542,7 @@ async fn blackhole_streamed_read_ends_by_the_deadline() {
         started.elapsed()
     );
     // Between two batches the pool's release ping meets the blackhole and drops the connection;
-    // the reconnect is bounded by the same deadline (D631), so it is `ConnectionLost` too.
+    // the reconnect is bounded by the same deadline, so it is `ConnectionLost` too.
     assert!(
         matches!(
             err,

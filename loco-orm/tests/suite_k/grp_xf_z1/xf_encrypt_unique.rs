@@ -1,5 +1,5 @@
-//! Uniqueness on a deterministic encrypted attribute with previous schemes, as Rails runs it (XF, D1863; corpus app
-//! `encrypt`): `extended_deterministic_uniqueness_validator.rb` queries once for the value and once per previous type
+//! Uniqueness on a deterministic encrypted attribute with previous schemes, as Rails runs it (see
+//! `extended_deterministic_uniqueness_validator.rb` queries once for the value and once per previous type
 //! and files one `taken` per query that finds a row. A previous deterministic scheme that serializes to the current
 //! ciphertext therefore reports the same row twice, a clear-text row once, and on a downcased attribute the previous
 //! query (run under `without_encryption`, ciphertext text lowercased) finds nothing. SQLite always; Postgres when

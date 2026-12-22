@@ -1,4 +1,4 @@
-//! R2: the migrator gaps — `down` records only `down` (it does not replay `up`),
+//! The migrator gaps — `down` records only `down` (it does not replay `up`),
 //! unknown target versions, `Migrator::run`, `check_pending`, and the statement
 //! hook. SQLite always, Postgres with `ORM_PG_URL`.
 

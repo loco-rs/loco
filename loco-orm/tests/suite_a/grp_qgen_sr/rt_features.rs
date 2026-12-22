@@ -1,4 +1,4 @@
-//! Unit RT (D199): `Query::build`, `build_many`, `first_or_initialize` and
+//! `Query::build`, `build_many`, `first_or_initialize` and
 //! `find_or_initialize_by`: the unsaved row a relation starts (Rails `relation.new` /
 //! `first_or_initialize`). SQLite always, Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §101 is `guide_build_page`.

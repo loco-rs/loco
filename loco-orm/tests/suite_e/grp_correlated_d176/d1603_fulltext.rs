@@ -1,4 +1,4 @@
-//! Full-text search (D1603): `to_tsvector`, the `to_tsquery` family, `@@`, `ts_rank`,
+//! Full-text search: `to_tsvector`, the `to_tsquery` family, `@@`, `ts_rank`,
 //! `setweight`, tsvector and tsquery columns. PostgreSQL only; SQLite reports `Unsupported`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

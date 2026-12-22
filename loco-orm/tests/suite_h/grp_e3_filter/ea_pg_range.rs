@@ -1,6 +1,6 @@
-//! PostgreSQL range columns (unit EA, D709): Rails `adapters/postgresql/range_test.rb`.
+//! PostgreSQL range columns: Rails `adapters/postgresql/range_test.rb`.
 //!
-//! Native tests like `ea_pg_hstore`: no oracle trace is recorded for ranges. The columns are
+//! Native tests like `ea_pg_hstore`: no Rails SQL trace is recorded for ranges. The columns are
 //! typed `PgRange<T>`; PostgreSQL runs when `ORM_PG_URL` is set. Rails' empty range reads back as
 //! `nil`; here it is `Some(PgRange::Empty)`, and `a...a` writes as that empty range.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

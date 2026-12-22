@@ -1,4 +1,4 @@
-//! `db-error-classes` (D932): the database's failure classes arrive as typed errors, also inside a
+//! `db-error-classes`: the database's failure classes arrive as typed errors, also inside a
 //! nested savepoint block, and the savepoint can be recovered from. Rails
 //! `adapters/postgresql/transaction_test.rb` and `transaction_nested_test.rb`; SQLite checks the
 //! recoverable nested block.

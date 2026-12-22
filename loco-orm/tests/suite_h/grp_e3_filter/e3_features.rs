@@ -1,4 +1,4 @@
-//! Unit E3 (D170): a `belongs_to` with `dependent` (the target goes after the owner's own
+//! A `belongs_to` with `dependent` (the target goes after the owner's own
 //! `DELETE`), and a preload over more keys than one statement binds (chunked). Behaviour runs
 //! on SQLite always and on Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md`
 //! §74 is `guide_dependent_page`.

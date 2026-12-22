@@ -1,4 +1,4 @@
-//! Unit HT (D202): a `has_many … through` that keeps a count, writes a polymorphic source and
+//! A `has_many … through` that keeps a count, writes a polymorphic source and
 //! reads past the target's default scope; `distinct.sum`. Runs on SQLite always and on Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §105 is `guide_ht_page`.
 

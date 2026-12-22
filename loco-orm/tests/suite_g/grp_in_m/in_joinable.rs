@@ -1,4 +1,4 @@
-//! Unit IN (D770): `TxOptions::joinable(false)` and `is_joinable()`, Rails
+//! `TxOptions::joinable(false)` and `is_joinable()`, Rails
 //! `with_lock(requires_new: true, joinable: false)` and `current_transaction.joinable?`.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` (Transactions).
 

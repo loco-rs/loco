@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1834), `pg-schema-qualified`: the rows of Rails'
+//! `pg-schema-qualified`: the rows of Rails'
 //! `adapters/postgresql/schema_test.rb` that no other test pins by behaviour:
 //! `test_with_schema_prefixed_table_name`, `..._capitalized_table_name`, `test_with_schema_search_path`,
 //! `test_without_schema_search_path`, `test_ignore_nil_schema_search_path`,

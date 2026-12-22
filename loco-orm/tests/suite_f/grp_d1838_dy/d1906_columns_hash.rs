@@ -1,4 +1,4 @@
-//! D1906: `Db::columns_hash` / `column_names` / `reset_column_information` (Rails
+//! `Db::columns_hash` / `column_names` / `reset_column_information` (Rails
 //! `schema_cache.columns_hash`, `Model.reset_column_information`): the columns are read once and
 //! kept until reset; a column added behind the cache's back does not show; a dump holds them.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

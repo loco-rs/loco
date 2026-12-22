@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step B, pass 2 (D3822): model helpers lose their `db` parameter and their callers drop it.
+"""Codemod, pass 2: model helpers lose their `db` parameter and their callers drop it.
 
     pub async fn find_by_email(email: &str, db: &Db) -> Result<Self> { Self::filter(..).first(db).await }
     User::find_by_email(&e, &ctx.db)
@@ -31,12 +31,12 @@ import terminals as T
 FN = re.compile(r'\bfn\s+(\w+)\s*(?:<[^()]*?>)?\s*\(')
 
 
-# `db.now()` -> `now()`, `db.transaction(..)` -> `transaction(..)` (loco_orm::{now, transaction}, D3822)
+# `db.now()` -> `now()`, `db.transaction(..)` -> `transaction(..)` (loco_orm::{now, transaction})
 RECV = re.compile(r'(?<![\w.])(\w+)\s*\.\s*(now|transaction)\s*\(')
 AMB_RECV = re.compile(r'(?<![\w])((?:[A-Za-z_]\w*\.)*(?:ctx|app_context|context|app_ctx|state)\.db)\s*\.\s*(now|transaction)\s*\(')
 
 
-# loco-rs `Authenticable` (D3822: drops `db` in B) and the finder every impl delegates to
+# loco-rs `Authenticable` (drops `db` in pass 2) and the finder every impl delegates to
 TRAIT_FNS = {'find_by_api_key', 'find_by_claims_key'}
 KNOWN = {'find_by_pid'}
 

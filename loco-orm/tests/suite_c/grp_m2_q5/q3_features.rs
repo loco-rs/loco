@@ -1,4 +1,4 @@
-//! Query features of unit Q3: `sum_distinct` / `avg_distinct`, and the scalar
+//! Query features: `sum_distinct` / `avg_distinct`, and the scalar
 //! aggregate that is sent without a `LIMIT`. SQL snapshots for both dialects, and
 //! the same constructs run against SQLite always and Postgres when `ORM_PG_URL` is
 //! set. The example of `docs/guide/querying.md` §36 is `guide_distinct_aggregates`.

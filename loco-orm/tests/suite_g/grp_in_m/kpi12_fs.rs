@@ -1,4 +1,4 @@
-//! KPI 12 pairs F x S: one table per value shape (four distinct values drawn from the shape's
+//! Feature by data-shape pairs: one table per value shape (four distinct values drawn from the shape's
 //! members, ascending), and the same typed feature sweep over each. A test is one shape; the
 //! features it ran are in its tags. SQLite and, with `ORM_PG_URL`, PostgreSQL.
 

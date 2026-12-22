@@ -1,4 +1,4 @@
-//! D2011: `column_exists` / `index_exists` inside `change_table` (Rails
+//! `column_exists` / `index_exists` inside `change_table` (Rails
 //! `Table#column_exists?`, `Table#index_exists?`) and on `Schema`. The answers are the
 //! live schema's, read before the migration body is recorded the second time.
 
@@ -174,7 +174,7 @@ async fn a_block_sees_its_own_timestamps_references_and_morphs() {
 }
 
 /// A later probe sees what earlier operations of the same migration did, as in Rails
-/// where each runs at once (D2013).
+/// where each runs at once.
 fn sequence(s: &mut Schema) {
     note("tags before", s.column_exists("tags", "name"));
     s.create_table("tags", |t| {

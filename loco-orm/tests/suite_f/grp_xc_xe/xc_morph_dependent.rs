@@ -1,5 +1,5 @@
 //! `#[polymorphic(.., dependent = delete)]` is Rails' `belongs_to :x, polymorphic: true, dependent: :destroy` and
-//! `delegated_type .., dependent: :destroy` (D2202): the target row goes through its own delete after this record,
+//! `delegated_type .., dependent: :destroy`: the target row goes through its own delete after this record,
 //! as itself (not `destroyed_by_association`), whichever class the key names. SQLite always, PostgreSQL when
 //! `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

@@ -1,4 +1,4 @@
-//! D1405 / D1406: `change_column` with a default rolls back on PostgreSQL, and a derived check
+//! `change_column` with a default rolls back on PostgreSQL, and a derived check
 //! or foreign key name follows a renamed table or column. Both dialects.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -33,7 +33,7 @@ impl Change for M2 {
             c.default(5);
         })
         // PostgreSQL has no automatic text to integer cast, and Rails sends no `USING` unless one is
-        // given (D2201): the revert says how.
+        // given: the revert says how.
         .using_back("CAST(n AS integer)");
     }
 }

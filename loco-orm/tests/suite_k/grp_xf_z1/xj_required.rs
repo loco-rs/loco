@@ -1,4 +1,4 @@
-//! D1928: `belongs_to(parent: P, required)` with no `foreign_key` checks `<parent>_id`, the key
+//! `belongs_to(parent: P, required)` with no `foreign_key` checks `<parent>_id`, the key
 //! Rails derives. A save that leaves the key NULL (or omits it) is "Parent must exist".
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

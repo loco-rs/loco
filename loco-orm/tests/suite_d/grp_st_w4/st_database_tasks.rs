@@ -1,4 +1,4 @@
-//! `db:create` / `db:drop` options (unit ST, D1005): Rails `postgresql_rake_test` /
+//! `db:create` / `db:drop` options: Rails `postgresql_rake_test` /
 //! `sqlite_rake_test`. SQLite always; Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

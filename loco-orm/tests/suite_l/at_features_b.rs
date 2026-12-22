@@ -1,4 +1,4 @@
-//! Unit AT (D254-F2): per-key dirty tracking of a `Json<T>` document (`Key`) and `filter_attributes`
+//! Per-key dirty tracking of a `Json<T>` document (`Key`) and `filter_attributes`
 //! (`AttrFilter`, `#[model(filter_attributes = [..])]`, `filter::set_default`). Behaviour runs on SQLite
 //! always and on PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §141.
 
@@ -421,7 +421,7 @@ fn a_value_that_spells_the_mask_is_not_a_masked_value() {
     assert!(shown.contains("name: Some(\"[FILTERED]\")"), "{shown}");
 }
 
-/// Rails `color_was` / `color_before_last_save` are `nil` when the store column is unchanged (D321).
+/// Rails `color_was` / `color_before_last_save` are `nil` when the store column is unchanged.
 #[tokio::test]
 async fn key_was_is_none_when_the_store_column_is_unchanged() {
     for db in databases("at_key_was_none").await {

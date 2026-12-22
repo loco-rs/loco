@@ -1,4 +1,4 @@
-//! Unit IJ (D195): a relation scope joined under an alias, a relation joined twice, a target
+//! A relation scope joined under an alias, a relation joined twice, a target
 //! the query already joined, and a `has_one` whose nested loads read the picked row only.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §97 is `guide_join_page`.

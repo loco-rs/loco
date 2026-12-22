@@ -1,5 +1,5 @@
-//! KPI 12 (D1700): the join features (inner, left, along a declared relation, self-join) executed
-//! under the contexts of the maturity space on SQLite and PostgreSQL (when `ORM_PG_URL` is set).
+//! The join features (inner, left, along a declared relation, self-join) executed
+//! under each execution context on SQLite and PostgreSQL (when `ORM_PG_URL` is set).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

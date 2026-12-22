@@ -1,4 +1,4 @@
-//! Proof PE (PLAN §3): one executor path. A function generic over the executor runs
+//! One executor path. A function generic over the executor runs
 //! unchanged on the pool, a dedicated connection, a transaction and a savepoint, and
 //! every future involved is `Send`.
 //!

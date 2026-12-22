@@ -1,4 +1,4 @@
-//! What `callbacksx3` found (D2207). An `around_*_or_skip` that does not yield (`Yield::Skip`) leaves the rest of the chain
+//! What `callbacksx3` found. An `around_*_or_skip` that does not yield (`Yield::Skip`) leaves the rest of the chain
 //! and the statement out, runs its own after half (and the outer ones) with no row, and ends the write as a halt does. A
 //! `belongs_to .. touch` runs after the model's own `after_create|update|destroy|touch` callbacks (Rails declares it
 //! first, and its `touch_later` is sent at the commit), and not for a parent the delete in progress is destroying.

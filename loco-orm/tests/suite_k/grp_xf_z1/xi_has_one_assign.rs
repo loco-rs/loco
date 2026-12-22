@@ -1,4 +1,4 @@
-//! `has_one` assignment of a new record (D1841): Rails `owner.badge = Badge.new(..)` removes the old
+//! `has_one` assignment of a new record: Rails `owner.badge = Badge.new(..)` removes the old
 //! target as `dependent` says *before* it saves the new one (`has_one_association.rb` `replace`), so a
 //! unique index on the key does not refuse the swap. `set_new` is that form; `create` (save first,
 //! Rails `create_badge`) refuses it. SQLite always, Postgres when `ORM_PG_URL` is set.

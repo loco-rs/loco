@@ -1,4 +1,4 @@
-//! Rails `multiple_db_test.rb` rows (D662). Rails binds each model class to a connection
+//! Rails `multiple_db_test.rb` rows. Rails binds each model class to a connection
 //! pool; here every call names its `Db` (see `features_multiple_databases.rs`), so the
 //! rows become "courses live in one handle, entrants in another, colleges in a third",
 //! associations load across handles by naming the handle that holds the other side, and

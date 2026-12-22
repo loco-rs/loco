@@ -1,9 +1,9 @@
-//! KPI 15, faults on SQLite, and the sixteen-task pool on both dialects (D775). The
+//! Faults on SQLite, and the sixteen-task pool on both dialects. The
 //! PostgreSQL scenarios of `kpi15_faults.rs` have no connection to drop on SQLite, so this
 //! file injects what a file database can suffer: a write lock held by another connection
 //! (`LockTimeout`), an exhausted pool, a constraint failure half way through a transaction, a
 //! cancelled transaction future and a closed pool (`PoolClosed`). Each asserts the four pass
-//! criteria of PLAN §5A.5: no panic, bounded time, no wrong data, a typed error with the right
+//! criteria: no panic, bounded time, no wrong data, a typed error with the right
 //! `is_retryable`; and afterwards the pool serves a fresh query.
 //!
 //! The SQLite scenarios always run. The PostgreSQL ones run when `ORM_PG_URL` is set.
@@ -375,7 +375,7 @@ async fn sqlite_cancelled_transaction_future_rolls_back_at_every_poll_point() {
         let rows = count(&db, "kfs_cancel").await;
         // A drop that lands while COMMIT is in flight (sent to SQLite's worker thread, reply
         // not yet read) leaves the outcome undecided for the caller, as on any database; the
-        // block is then applied whole. What must never happen is part of it (D1831).
+        // block is then applied whole. What must never happen is part of it.
         let applied_whole = !finished && (n, rows) == (1, 2);
         if finished || applied_whole {
             assert_eq!((n, rows), (1, 2), "a finished block applied wrongly");

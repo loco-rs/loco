@@ -1,4 +1,4 @@
-//! Query features of unit Q4: `avg_decimal`, `first_n` / `last_n` and `nth` / `nth_last`. SQL snapshots for both dialects, and
+//! Query features: `avg_decimal`, `first_n` / `last_n` and `nth` / `nth_last`. SQL snapshots for both dialects, and
 //! the same constructs run against SQLite always and Postgres when `ORM_PG_URL` is
 //! set. The example of `docs/guide/querying.md` §37 is `guide_avg_decimal`, §38 is `guide_nth`.
 

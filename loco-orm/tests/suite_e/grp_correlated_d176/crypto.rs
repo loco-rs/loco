@@ -1,5 +1,5 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
-//! The encryption primitives (D910).
+//! The encryption primitives.
 use loco_orm::crypto::*;
 
 fn key() -> Key {
@@ -86,7 +86,7 @@ fn serializer_round_trip_and_rejections() {
         );
     }
     // Rails `MessageSerializer#load`: text that is not JSON, or a payload that is not base64, is
-    // `Errors::Encoding` (the encryptor turns it into Decryption, D2121).
+    // `Errors::Encoding` (the encryptor turns it into Decryption).
     for bad in ["not json", r#"{"p":"!!"}"#] {
         assert_eq!(
             JsonSerializer::load(bad).unwrap_err().kind(),

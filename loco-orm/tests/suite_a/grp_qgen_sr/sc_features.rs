@@ -1,4 +1,4 @@
-//! Unit SC (D193): `Clause::Annotate` (Rails `unscope(:annotate)`), `Query::having` over a query
+//! `Clause::Annotate` (Rails `unscope(:annotate)`), `Query::having` over a query
 //! that is not grouped, and `Grouped::unscope_group` (Rails `unscope(:group)`). SQL snapshots for
 //! SQLite and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL`
 //! is set. `docs/guide/querying.md` §95 is `guide_unscope`.

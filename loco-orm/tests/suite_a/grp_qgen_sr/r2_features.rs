@@ -1,4 +1,4 @@
-//! Relation state of unit R2 (D171): `Query::size`, `is_empty`, `many`, `has_none`,
+//! Relation state: `Query::size`, `is_empty`, `many`, `has_none`,
 //! `exactly_one`, `take` and the `Loaded` handle; `update_all` with nothing to set is an error.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §75 is `guide_relation_state`.

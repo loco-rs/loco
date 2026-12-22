@@ -1,4 +1,4 @@
-//! KPI 14, fourth generator (D1404): random migration sequences applied to identical SQLite
+//! Fourth generator: random migration sequences applied to identical SQLite
 //! and PostgreSQL databases (the latter when `ORM_PG_URL` is set), with data seeded between
 //! steps. Steps: create / drop / rename table; add / remove / rename column; change a
 //! column's type, default and nullability; add / remove an index (unique, partial,

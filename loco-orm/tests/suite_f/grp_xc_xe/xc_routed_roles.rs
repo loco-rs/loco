@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1853): the Rails multi-database pieces Loco lacked. `Routed::transaction`
+//! The Rails multi-database pieces Loco lacked. `Routed::transaction`
 //! (`connected_to(role: :reading) { Model.transaction { .. } }`: a transaction on the role's pool whose
 //! writes raise `ReadOnlyError`), one write-refusal rule for `RoleDb` and `Routed`, and
 //! `DatabaseSelector` (Rails `ActiveRecord::Middleware::DatabaseSelector`: reads go to the replica

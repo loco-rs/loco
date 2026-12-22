@@ -1,4 +1,4 @@
-//! `has_many :through` as Rails (unit XE, D1929): `create` through a scoped relation fills the new target from the scope
+//! `has_many :through` as Rails: `create` through a scoped relation fills the new target from the scope
 //! (`has_many :vips, -> { where(vip: true) }, through: ..` builds a vip), `delete` / `clear` of join rows nothing watches is one
 //! `DELETE` and no read of the rows first (`delete_all`), and the `source_type` test sits in the `ON` of the join to the through
 //! table, so `where.missing` over it does not see the other types' rows (`LEFT JOIN taggings ON taggings.taggable_type = 'Video'

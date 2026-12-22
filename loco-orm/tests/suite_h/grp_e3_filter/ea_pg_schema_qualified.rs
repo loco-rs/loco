@@ -1,4 +1,4 @@
-//! Schema-qualified rows of Rails' `postgresql/schema_test.rb` (D723): a model on a
+//! Schema-qualified rows of Rails' `postgresql/schema_test.rb`: a model on a
 //! schema-qualified table with a capitalised name and a dotted name, create/update/destroy
 //! through it, one unqualified model run under two search paths, and a statement prepared
 //! before and after a schema change. The index/foreign-key/rename/join-table operations are

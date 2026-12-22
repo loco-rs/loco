@@ -1,7 +1,7 @@
-//! PostgreSQL geometric types (unit EA, D707): Rails `adapters/postgresql/geometric_test.rb`.
+//! PostgreSQL geometric types: Rails `adapters/postgresql/geometric_test.rb`.
 //!
 //! The typed values (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`) are native
-//! tests like `py_pg_xml`: no oracle trace is recorded for them. PostgreSQL runs when `ORM_PG_URL`
+//! tests like `py_pg_xml`: no Rails SQL trace is recorded for them. PostgreSQL runs when `ORM_PG_URL`
 //! is set; the text forms and the SQLite refusal are in `sr_pg_shapes`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

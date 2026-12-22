@@ -1,4 +1,4 @@
-//! D1971: declarations imply columns (Rails style). `belongs_to` adds its key, `timestamps`
+//! Declarations imply columns (Rails style). `belongs_to` adds its key, `timestamps`
 //! adds the managed pair, a `has_many` `counter_cache` adds its count column.
 use loco_orm::prelude::*;
 

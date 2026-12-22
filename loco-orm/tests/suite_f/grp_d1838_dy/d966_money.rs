@@ -1,4 +1,4 @@
-//! `money` (D966): `SUM`, reading a column on its own, `update_all`, and a typed column default.
+//! `money`: `SUM`, reading a column on its own, `update_all`, and a typed column default.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1834), `pg-deferred-constraints`: Rails `deferred_constraints_test.rb`.
+//! `pg-deferred-constraints`: Rails `deferred_constraints_test.rb`.
 //! Rails asserts *where* the violation surfaces: the insert under `set_constraints(:deferred)` is
 //! accepted (`assert_nothing_raised`), the error is raised by `set_constraints(:immediate)`. The
 //! earlier ports (`qr_pg_connection`) `?`-chain the whole block, so a no-op `SET CONSTRAINTS

@@ -1,4 +1,4 @@
-//! Callback chains (unit A3, D127): several callbacks per point, in Rails' order, on both
+//! Callback chains: several callbacks per point, in Rails' order, on both
 //! dialects. `docs/guide/querying.md` §62 is `guide_example`.
 
 #![allow(
@@ -35,7 +35,7 @@ pub struct Note {
 
 impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
-        // ActiveRecord's own order for commit callbacks, as this test was written (D2108).
+        // ActiveRecord's own order for commit callbacks, as this test was written.
         chain
             .commit_in_reverse_order()
             .after_initialize(|row| {

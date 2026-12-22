@@ -1,4 +1,4 @@
-//! CM (D904): `update_all` with a column expression (`hits = hits + 1`) on a model with a
+//! `update_all` with a column expression (`hits = hits + 1`) on a model with a
 //! `#[lock_version]`. The typed form moves the version once, as Rails' hash form does; `keep_version()` keeps it where it is, which is what
 //! Rails' string form (`update_all("hits = hits + 1")`) leaves. Behaviour on SQLite always and
 //! on Postgres when `ORM_PG_URL` is set.

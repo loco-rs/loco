@@ -1,4 +1,4 @@
-//! Postgres `create_unlogged_tables_test.rb` rows (D1055), against `ORM_PG_URL`.
+//! Postgres `create_unlogged_tables_test.rb` rows, against `ORM_PG_URL`.
 #![allow(
     non_snake_case,
     clippy::panic,

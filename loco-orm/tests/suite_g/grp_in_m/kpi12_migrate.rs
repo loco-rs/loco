@@ -1,4 +1,4 @@
-//! KPI 12 migration coverage (D930): every `migrate.*` operation and runner verb once, on a
+//! Migration coverage: every `migrate.*` operation and runner verb once, on a
 //! table that already holds rows, in the contexts that matter for the runner's own connection:
 //! the pool, a pool of one connection, a current-thread runtime and two runners at once, plus
 //! the faults a migration meets (a failed statement, a violated constraint, a held lock).

@@ -1,4 +1,4 @@
-//! Unit XA (D1878): fixtures as Rails reads and loads them. `DEFAULTS` is ignored as a row and only
+//! Fixtures as Rails reads and loads them. `DEFAULTS` is ignored as a row and only
 //! merges through `<<: *DEFAULTS`; `_fixture: ignore: base` takes one label; a file may load before the
 //! rows it references (referential integrity is off for the load), then the keys are checked.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.

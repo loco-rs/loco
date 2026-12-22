@@ -1,4 +1,4 @@
-//! Unit SC (D246): a model's default load list (`#[model(default_load = [rel, ..])]`, Rails
+//! A model's default load list (`#[model(default_load = [rel, ..])]`, Rails
 //! `default_scope { includes(..) }`) and a default scope that joins (`requery`). SQL snapshots
 //! for SQLite and Postgres; the behaviour runs against SQLite always and Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §134 is `guide_sc_page`.
@@ -127,7 +127,7 @@ fn a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key() {
 }
 
 /// The same rule for a read from a create shape and for a preload, which build their statements
-/// by other paths than `related(&record)` (D246).
+/// by other paths than `related(&record)`.
 #[tokio::test]
 #[allow(clippy::await_holding_lock)]
 async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> Result<()> {

@@ -887,7 +887,7 @@ async fn encryption__encryptable_record__test_deterministic_attributes_can_be_cr
     .await;
 }
 
-/// `Dune` under this suite's deterministic key, as Rails produces it (D1838): Ruby 3.3.6,
+/// `Dune` under this suite's deterministic key, as Rails produces it: Ruby 3.3.6,
 /// Rails 8.1.4.1, `primary_key "p"`, `deterministic_key "d"`, salt `"s"`, SHA-256,
 /// `Encryptor.new.encrypt("Dune", key_provider: DerivedSecretKeyProvider.new("d", key_generator:
 /// KeyGenerator.new(hash_digest_class: OpenSSL::Digest::SHA256)), cipher_options: {deterministic:
@@ -1553,8 +1553,8 @@ async fn encryption__encryptable_record__test_encrypts_attribute_data() {
 }
 
 /// Rails `Marshal.load(Marshal.dump(book)) == book`: here the record's encrypted attributes go
-/// through serde, stay ciphertext in the dump, and decrypt again on load (coordinator ruling,
-/// D980).
+/// through serde, stay ciphertext in the dump, and decrypt again on
+/// load.
 #[test]
 fn encryption__encryptable_record__test_can_dump_and_load_records_that_use_encryption() {
     #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]

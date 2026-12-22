@@ -1,4 +1,4 @@
-//! `through` writers over a composite hop, the two writers `ck_features.rs` leaves out (D1314):
+//! `through` writers over a composite hop, the two writers `ck_features.rs` leaves out:
 //! `dependent = nullify` (every non-shared component of the link goes NULL, the owner's columns
 //! stay) and `set` / `clear` of a singular `has_one … through` (the join row is re-pointed by all
 //! the link's columns). SQLite always, Postgres when `ORM_PG_URL` is set. Guide §350.

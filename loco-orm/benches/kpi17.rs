@@ -1,4 +1,4 @@
-//! KPI 17 (D765): loco-orm against hand-written sqlx on the six operations an app runs all day.
+//! Benchmark: loco-orm against hand-written sqlx on the six operations an app runs all day.
 //! A plain timed bench (no criterion): `harness = false`, release build, SQLite always and Postgres
 //! when `ORM_PG_URL` is set. Each operation is timed in `RUNS` passes, loco and raw interleaved pass
 //! by pass so machine noise is shared; the figure is the median in microseconds per call, and the
@@ -488,7 +488,7 @@ async fn run(
         {
             use sqlx::sqlite::SqliteConnectOptions;
             use std::str::FromStr;
-            // Same connection settings loco-orm applies, as in loco-orm-bench/raw_sqlx.rs (D226).
+            // Same connection settings loco-orm applies, as in loco-orm-bench/raw_sqlx.rs.
             let o = SqliteConnectOptions::from_str(url)
                 .unwrap()
                 .foreign_keys(true)

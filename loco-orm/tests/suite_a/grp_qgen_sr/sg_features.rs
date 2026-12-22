@@ -1,4 +1,4 @@
-//! Unit SG (D241): signed ids and `generates_token_for`. Behaviour runs on SQLite always and on
+//! Signed ids and `generates_token_for`. Behaviour runs on SQLite always and on
 //! Postgres when `ORM_PG_URL` is set. The compile-time half is `tests/ui/sg_*.rs`.
 //! `docs/guide/querying.md` §132.
 

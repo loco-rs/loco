@@ -1,4 +1,4 @@
-//! KPI 12 preload coverage (D929): nested, filtered and counted preloads, with soft-deleted,
+//! Preload coverage: nested, filtered and counted preloads, with soft-deleted,
 //! missing (null) and empty (zero-row) inputs, in the contexts that matter for connection
 //! handling. SQLite always; PostgreSQL when `ORM_PG_URL` is set.
 
@@ -344,7 +344,7 @@ async fn pre_rt_current_thread() {
     }
 }
 
-// ---- the remaining contexts of the maturity space (D2026)
+// ---- the remaining execution contexts
 
 async fn at_isolation(name: &str, level: Isolation) {
     for (d, db) in each_db(name, |o| o).await {
@@ -495,7 +495,7 @@ async fn pre_conc_32() {
     concurrent(32, "c32").await;
 }
 
-// ---- D2027: the preload battery after a failed statement, and under a cancelled transaction
+// ---- The preload battery after a failed statement, and under a cancelled transaction
 
 #[tokio::test]
 async fn pre_tx_failed() {

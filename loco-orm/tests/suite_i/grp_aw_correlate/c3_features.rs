@@ -1,4 +1,4 @@
-//! Unit C3 (D183): a query that eager-loads a `has_many` counts and lists each parent once,
+//! A query that eager-loads a `has_many` counts and lists each parent once,
 //! and a distinct count is `COUNT(DISTINCT key)`. SQL snapshots for SQLite and Postgres; the
 //! behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §85 is `guide_eager_counts`.

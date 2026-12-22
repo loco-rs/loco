@@ -1,4 +1,4 @@
-//! D782: `#[db_enum(native = "type")]` over a PostgreSQL `CREATE TYPE .. AS ENUM`: writes cast to
+//! `#[db_enum(native = "type")]` over a PostgreSQL `CREATE TYPE .. AS ENUM`: writes cast to
 //! the type, reads decode the label, and `where`/`in` filters bind it; SQLite stores text.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
@@ -148,7 +148,7 @@ async fn postgres_native_enum_arrays() {
         .unwrap()
         .moods
         .is_empty());
-    // D784: the array operators bind the values under the enum array cast.
+    // The array operators bind the values under the enum array cast.
     let sad_only = MoodSet::new()
         .set(MoodSet::moods, vec![SetMood::Sad])
         .set(MoodSet::gaps, vec![])

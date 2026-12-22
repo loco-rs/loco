@@ -1,4 +1,4 @@
-//! D777: `UuidAttr` (PostgreSQL's lenient uuid cast) and `ArrayAttr<T>` (array literal cast).
+//! `UuidAttr` (PostgreSQL's lenient uuid cast) and `ArrayAttr<T>` (array literal cast).
 //! The cast is dialect-free; the round trip runs on SQLite (text storage via json) and PG.
 
 use loco_orm::types::{

@@ -1,4 +1,4 @@
-//! Bulk-write features of unit I3 (D186): `record_timestamps` on bulk writes and on the model,
+//! Bulk-write features: `record_timestamps` on bulk writes and on the model,
 //! `greatest` / `least`, `has_many` proxy `insert_all` / `upsert_all`, and
 //! `Query::create_with(..).insert_all`. SQL snapshots and behaviour on SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §88 is `guide_88`.

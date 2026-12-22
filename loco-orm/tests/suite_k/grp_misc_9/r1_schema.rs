@@ -1,4 +1,4 @@
-//! Unit R1 (D77): Rails index names and identifier limits, column precision and
+//! Rails index names and identifier limits, column precision and
 //! `timestamps()` options, foreign key options (deferrable immediate, `validate`,
 //! `if_not_exists` / `if_exists`, inferred columns), removals inside `change_table`,
 //! `morph` options, and the errors for a missing object. SQLite always, Postgres

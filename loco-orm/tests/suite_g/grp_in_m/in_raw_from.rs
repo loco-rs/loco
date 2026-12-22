@@ -1,4 +1,4 @@
-//! Unit IN (D768): `Query::from_raw`, Rails `Model.from("edges /*! USE INDEX (..) */")`. The text
+//! `Query::from_raw`, Rails `Model.from("edges /*! USE INDEX (..) */")`. The text
 //! follows `FROM` as it is; a `DELETE`/`UPDATE` has no `FROM` to hint and leaves it out. Runs on
 //! SQLite always and PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §182.
 

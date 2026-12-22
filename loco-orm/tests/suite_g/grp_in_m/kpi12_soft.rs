@@ -1,6 +1,6 @@
-//! KPI 12 (D1700): soft delete (`delete`, `restore`, `force_destroy`, `only_deleted`,
+//! Soft delete (`delete`, `restore`, `force_destroy`, `only_deleted`,
 //! `with_deleted`) and the write hooks (`before_save_in`, `after_write`, `after_commit`)
-//! executed under the contexts of the maturity space on SQLite and PostgreSQL (when
+//! executed under each execution context on SQLite and PostgreSQL (when
 //! `ORM_PG_URL` is set).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -425,7 +425,7 @@ async fn s_pg_schema() {
     battery(&db).await.unwrap();
 }
 
-// ---- the remaining contexts of the maturity space (D2026)
+// ---- the remaining execution contexts
 
 #[tokio::test]
 async fn s_savepoint_d2() {
@@ -571,7 +571,7 @@ async fn s_stmt_cache_evict() {
     check_commits(&tag);
 }
 
-// ---- D2027: after a failed statement (isolated by a savepoint), and a cancelled transaction
+// ---- After a failed statement (isolated by a savepoint), and a cancelled transaction
 
 #[tokio::test]
 async fn s_tx_failed() {

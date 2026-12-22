@@ -1,7 +1,7 @@
-//! KPI 12: polymorphic, self-referential and `touch` relations; rollback, savepoints,
+//! Polymorphic, self-referential and `touch` relations; rollback, savepoints,
 //! isolation; acquire, raw execute, statement timeout; column comparison, subquery, tuple,
 //! raw, JSON path and array filters; schema check. Executed under the contexts of the
-//! maturity space on SQLite and PostgreSQL (when `ORM_PG_URL` is set).
+//! execution context on SQLite and PostgreSQL (when `ORM_PG_URL` is set).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -737,7 +737,7 @@ async fn m_pg_schema() {
     db_only(&db).await.unwrap();
 }
 
-// ---- the remaining contexts of the maturity space (D2026)
+// ---- the remaining execution contexts
 
 async fn full(d: &str, db: &Db) {
     battery(db).await.unwrap();

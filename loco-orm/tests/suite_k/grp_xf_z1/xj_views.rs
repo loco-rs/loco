@@ -1,4 +1,4 @@
-//! Views (D1880): the schema dump lists views, a PostgreSQL materialized view is a view to
+//! Views: the schema dump lists views, a PostgreSQL materialized view is a view to
 //! `views()` / `view_exists`, it is stale until `refresh_materialized_view`, and SQLite refuses.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set. Guide: migrations.md §3.9, `## 518.`.
 

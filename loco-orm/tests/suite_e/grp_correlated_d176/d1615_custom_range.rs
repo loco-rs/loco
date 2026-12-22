@@ -1,4 +1,4 @@
-//! Ranges over a user-defined subtype (D1615): `CREATE TYPE floatrange AS RANGE (subtype = float8)`
+//! Ranges over a user-defined subtype: `CREATE TYPE floatrange AS RANGE (subtype = float8)`
 //! and `stringrange` (`subtype = varchar, collation = "C"`), Rails' `test_custom_range_values`
 //! and the `string_range` parse rows: inclusive and exclusive bounds, quoting, the empty string,
 //! endless, beginless, unbounded and empty ranges, and the migration DDL. PostgreSQL only; the

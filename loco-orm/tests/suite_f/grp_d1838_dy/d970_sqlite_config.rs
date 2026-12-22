@@ -1,4 +1,4 @@
-//! SQLite shared-cache mode and `read_uncommitted` transactions (D970, Rails
+//! SQLite shared-cache mode and `read_uncommitted` transactions (Rails
 //! `sqlite3/transaction_test`): the level is accepted only with shared cache, the pragma holds
 //! for the transaction and goes back at commit and rollback.
 

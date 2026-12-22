@@ -1,4 +1,4 @@
-//! D1111: a relation read of an owner that is not stored yet. A post built with no key set reads no
+//! A relation read of an owner that is not stored yet. A post built with no key set reads no
 //! author, and the read sends no statement (Rails: `Preloader` over unpersisted records is a no-op).
 use loco_orm::prelude::*;
 

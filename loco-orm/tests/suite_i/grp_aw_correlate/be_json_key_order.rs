@@ -1,5 +1,5 @@
-//! BE (D1036): a `Json<serde_json::Value>` column keeps the insertion order of an object's keys,
-//! as a Rails `json` attribute does (a Ruby Hash is ordered). Found by the telemetry corpus app.
+//! A `Json<serde_json::Value>` column keeps the insertion order of an object's keys,
+//! as a Rails `json` attribute does (a Ruby Hash is ordered).
 //! SQLite always (TEXT, order kept); Postgres `jsonb` (values only) when `ORM_PG_URL` is set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

@@ -1,4 +1,4 @@
-//! D786: typed `DISTINCT ON` (PostgreSQL), `Unsupported` on SQLite.
+//! Typed `DISTINCT ON` (PostgreSQL), `Unsupported` on SQLite.
 #![allow(dead_code)]
 use loco_orm::prelude::*;
 use loco_orm::{raw, Db};

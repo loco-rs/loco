@@ -1,4 +1,4 @@
-//! Counter updates of unit I2 (D165): `Model::counters(keys)` with `add`, `reset`, `touch` and
+//! Counter updates: `Model::counters(keys)` with `add`, `reset`, `touch` and
 //! `touch_columns`, and `has_many(.., counter_cache = column)`. Statement snapshots for SQLite
 //! and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §71 is `guide_counters_page`.

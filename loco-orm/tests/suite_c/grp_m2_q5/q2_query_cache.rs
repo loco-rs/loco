@@ -1,4 +1,4 @@
-//! The query cache of unit Q2 (D119): `db.cached(..)` / `Cached::new(&db)`.
+//! The query cache: `db.cached(..)` / `Cached::new(&db)`.
 //! SQL snapshots of the statement stream for SQLite and Postgres; the behaviour runs
 //! against SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §55 is `guide_cache_block`.

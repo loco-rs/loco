@@ -1,4 +1,4 @@
-//! D2609: the catalog's `full_messages` uses its attribute names, `%{value}` is filled by
+//! The catalog's `full_messages` uses its attribute names, `%{value}` is filled by
 //! `translate_with_values`, and `record_invalid_message_of` fills `%{errors}`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

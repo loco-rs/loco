@@ -1,5 +1,5 @@
-//! `record.strict_loading_n_plus_one()` (Rails `strict_loading!(mode: :n_plus_one_only)`, D1907) and the propagation of
-//! a query's strict mark into the includes it holds (D1343). SQLite always, Postgres when
+//! `record.strict_loading_n_plus_one()` (Rails `strict_loading!(mode: :n_plus_one_only)`) and the propagation of
+//! a query's strict mark into the includes it holds. SQLite always, Postgres when
 //! `ORM_PG_URL` is set. Guide `querying.md` §358.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -139,7 +139,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .unwrap_err();
     assert!(is_violation(&error, "Review", "book"), "{error:?}");
 
-    // The mark called before the `includes` reaches it too (D1346: call order no longer matters).
+    // The mark called before the `includes` reaches it too (call order no longer matters).
     let authors = Author::query()
         .strict_loading()
         .includes(Author::books)

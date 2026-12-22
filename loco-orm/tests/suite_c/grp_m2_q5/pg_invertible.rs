@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/invertible_migration_test.rb` rows (D914): an expression index,
+//! Rails `adapters/postgresql/invertible_migration_test.rb` rows: an expression index,
 //! and a check constraint / foreign key added unvalidated then validated, each migrated up and
 //! back down. PostgreSQL only: skipped when `ORM_PG_URL` is not set.
 

@@ -1,5 +1,5 @@
 //! `with_raw_connection` (a lost connection is retried within `Retry`'s budget), `advisory_locks_enabled` and the invalidation of
-//! a PostgreSQL transaction by a rollback error (D2213). SQLite always, PostgreSQL when `ORM_PG_URL` is set.
+//! a PostgreSQL transaction by a rollback error. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::atomic::{AtomicU32, Ordering};

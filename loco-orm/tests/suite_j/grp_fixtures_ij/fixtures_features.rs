@@ -1,4 +1,4 @@
-//! The fixtures loader (D802): YAML per table, label references, `DEFAULTS`, `$LABEL`, ids from
+//! The fixtures loader: YAML per table, label references, `DEFAULTS`, `$LABEL`, ids from
 //! labels, typed values, the accessor by label and rollback with the transaction. SQLite
 //! always, PostgreSQL when `ORM_PG_URL` is set.
 

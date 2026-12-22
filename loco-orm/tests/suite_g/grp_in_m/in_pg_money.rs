@@ -1,4 +1,4 @@
-//! D1826: Rails' money string cast (`money_test.rb`): separators, signs, parentheses, linear time.
+//! Rails' money string cast (`money_test.rb`): separators, signs, parentheses, linear time.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use loco_orm::pg::Money;

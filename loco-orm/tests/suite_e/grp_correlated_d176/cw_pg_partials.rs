@@ -1,4 +1,4 @@
-//! D1507: PARTIAL oracle rows of ST's audit, first half by file path, completed with tests.
+//! Rails rows the oracle traces cover only in part, completed with tests.
 //! PostgreSQL runs when `ORM_PG_URL` is set. The rows: `reset_table_with_non_integer_pk`,
 //! the cursor read under `preventing_writes`, `cidr` `changed_with_nil_values`, citext's
 //! `change_table` with a json column, the reflected `tsvector`/`ltree` column types, and the

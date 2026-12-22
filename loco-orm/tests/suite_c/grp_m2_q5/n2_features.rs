@@ -1,4 +1,4 @@
-//! Nested attributes (unit N2, D124): `Graph::of(&captain).nested(Captain::birds, params)`.
+//! Nested attributes: `Graph::of(&captain).nested(Captain::birds, params)`.
 //! SQL snapshots for SQLite and Postgres; behaviour on SQLite always and Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §60 is `guide_example`.
 

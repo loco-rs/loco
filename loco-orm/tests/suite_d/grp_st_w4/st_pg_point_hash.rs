@@ -1,4 +1,4 @@
-//! `geometric_test.rb#test_hash_assignment` (unit ST, D1415): Rails builds a point from
+//! `geometric_test.rb#test_hash_assignment`: Rails builds a point from
 //! `{x: 1, y: 2}` / `{"x" => 3, "y" => 4}`. The typed form of a hash is the field-named
 //! struct literal (no string keys), and it equals the array and string forms.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

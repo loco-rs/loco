@@ -1,4 +1,4 @@
-//! Unit AT (D254-F3): `Serialized<T>` / `SerializedBlob<T>`, Rails' `serialize :content, type: Hash`:
+//! `Serialized<T>` / `SerializedBlob<T>`, Rails' `serialize :content, type: Hash`:
 //! a typed document whose NULL reads as the type's default. Behaviour runs on SQLite always and on
 //! PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §143.
 
@@ -117,7 +117,7 @@ async fn guide_a_document_is_written_as_the_document() {
         assert_eq!(found.blob, Some(SerializedBlob(vec!["b".to_owned()])));
         assert_eq!(nulls(&db, "settings").await, 0);
 
-        // `None` is NULL, and so is the empty document (D396, as in Rails).
+        // `None` is NULL, and so is the empty document (as in Rails).
         let cleared = found
             .change()
             .set(Topic::settings, None::<Serialized<Hash>>)

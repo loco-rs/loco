@@ -1,4 +1,4 @@
-//! `preventing_writes()` (unit ST, D1000): Rails `while_preventing_writes` as a value. A write
+//! `preventing_writes()`: Rails `while_preventing_writes` as a value. A write
 //! through the guard is `Error::ReadOnly` and never reaches the database; reads, CTEs and
 //! comment-prefixed selects go through. SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

@@ -1,4 +1,4 @@
-//! `clear_changes()` is Rails' `clear_changes_information` (D2802, corpus app `dirtyx2`): every value the changeset holds stays the one
+//! `clear_changes()` is Rails' `clear_changes_information`: every value the changeset holds stays the one
 //! in memory, nothing is pending, and an update writes nothing. `clear_change(col)` does it for one column; `will_change(col)` still forces a write.
 //! SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

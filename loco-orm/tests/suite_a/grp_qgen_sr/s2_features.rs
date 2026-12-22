@@ -1,4 +1,4 @@
-//! Schema reflection (D120): `db.schema()` reads tables, columns, indexes, foreign keys,
+//! Schema reflection: `db.schema()` reads tables, columns, indexes, foreign keys,
 //! check and unique constraints back as typed values. SQL snapshots of the catalog
 //! statements for both dialects; behaviour on SQLite always and Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §56 is `guide_reflection`.

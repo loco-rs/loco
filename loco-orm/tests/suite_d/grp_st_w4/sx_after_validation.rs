@@ -1,4 +1,4 @@
-//! D1118: Rails runs `after_validation` whether or not the rules passed (`valid?` yields, then the
+//! Rails runs `after_validation` whether or not the rules passed (`valid?` yields, then the
 //! after callbacks run), so an invalid create still logs it and still fails with `Validation`.
 use std::sync::Mutex;
 

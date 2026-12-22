@@ -1,4 +1,4 @@
-//! D2702: Rails' `assert_queries_count`, `assert_no_queries`, `assert_queries_match` as `loco_orm::query_assertions`.
+//! Rails' `assert_queries_count`, `assert_no_queries`, `assert_queries_match` as `loco_orm::query_assertions`.
 use loco_orm::prelude::*;
 use loco_orm::query_assertions::*;
 use loco_orm::raw;

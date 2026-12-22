@@ -1,5 +1,5 @@
 //! `disable_referential_integrity` and `check_all_foreign_keys_valid` on SQLite
-//! (the Postgres rows are in `qr_pg_integrity.rs`; D661).
+//! (the Postgres rows are in `qr_pg_integrity.rs`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::integrity::{check_all_foreign_keys_valid, disable_referential_integrity};

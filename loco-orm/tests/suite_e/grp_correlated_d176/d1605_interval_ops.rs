@@ -1,4 +1,4 @@
-//! Interval arithmetic and functions (D1605): `+`, `-`, `*`, `/`, negation, `justify_*`,
+//! Interval arithmetic and functions: `+`, `-`, `*`, `/`, negation, `justify_*`,
 //! epoch seconds, and `timestamp ± interval`. PostgreSQL only; SQLite reports `Unsupported`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

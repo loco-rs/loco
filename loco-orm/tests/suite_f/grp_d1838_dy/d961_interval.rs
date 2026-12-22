@@ -1,4 +1,4 @@
-//! `interval` columns (D961): the three-part `PgInterval` round-trips, orders and refuses SQLite.
+//! `interval` columns: the three-part `PgInterval` round-trips, orders and refuses SQLite.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

@@ -1,4 +1,4 @@
-//! SQLite `Isolation::ReadUncommitted` (unit PY, D666): Rails `sqlite3_adapter_test` /
+//! SQLite `Isolation::ReadUncommitted`: Rails `sqlite3_adapter_test` /
 //! `transaction_isolation_test`. Only `read_uncommitted` exists on SQLite, and only on a
 //! shared-cache connection; the setting is reset when the transaction ends.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

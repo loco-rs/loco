@@ -1,4 +1,4 @@
-//! SQLite connection configuration (unit PY, D677): Rails `sqlite3_adapter_test` and
+//! SQLite connection configuration: Rails `sqlite3_adapter_test` and
 //! `sqlite3_create_folder_test` rows as typed `ConnectOptions`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -171,7 +171,7 @@ async fn strict_strings_reject_double_quoted_literals() {
             .0,
         "nosuchcolumn"
     );
-    // strict: true, on every connection of the pool (D668).
+    // strict: true, on every connection of the pool.
     let (db, _) = file_db("dqs_on", |o| o.strict_strings(true).max_connections(3)).await;
     for _ in 0..6 {
         let e = raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#)

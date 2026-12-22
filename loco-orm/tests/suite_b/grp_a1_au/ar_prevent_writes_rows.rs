@@ -1,6 +1,6 @@
 //! `base_prevent_writes_test`, `sqlite3_adapter_prevent_writes_test`,
-//! `postgresql_adapter_prevent_writes_test` and the `sqlite3_adapter_test` readonly rows (unit AR,
-//! D2022): each test is named after its manifest id. A Rails `while_preventing_writes` block is a
+//! `postgresql_adapter_prevent_writes_test` and the `sqlite3_adapter_test` readonly rows:
+//! each test is named after its manifest id. A Rails `while_preventing_writes` block is a
 //! `db.preventing_writes()` guard, and `ActiveRecord::ReadOnlyError` is the typed `Error::ReadOnly`
 //! (no SQL in its text). SQLite always; the PostgreSQL rows run when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

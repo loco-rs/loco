@@ -1,4 +1,4 @@
-//! Uniqueness validation on encrypted columns and fixtures that encrypt on load (D1303).
+//! Uniqueness validation on encrypted columns and fixtures that encrypt on load.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::error::ErrorKind;

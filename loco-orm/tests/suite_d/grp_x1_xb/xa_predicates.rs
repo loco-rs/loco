@@ -1,4 +1,4 @@
-//! Unit XA (D1905): Rails' `where(col: range)` (endless, beginless, exclusive) and `where(col: [1, nil])`,
+//! Rails' `where(col: range)` (endless, beginless, exclusive) and `where(col: [1, nil])`,
 //! on SQLite and, with `ORM_PG_URL`, PostgreSQL. Rails: `range_handler.rb`, `array_handler.rb`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

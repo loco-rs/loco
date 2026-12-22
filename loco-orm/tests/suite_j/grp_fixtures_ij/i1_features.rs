@@ -1,4 +1,4 @@
-//! `inverse_of` (D110, unit I1): rows loaded through a relation carry the row they were
+//! `inverse_of`: rows loaded through a relation carry the row they were
 //! loaded through in the other side's slot, with no statement of their own. SQL snapshots
 //! for SQLite and Postgres; the behaviour runs against SQLite always and Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §48 is `guide_inverse_of`.

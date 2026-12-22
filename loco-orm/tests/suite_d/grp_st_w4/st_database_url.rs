@@ -1,4 +1,4 @@
-//! `DatabaseUrl` / `DatabaseConfigs` (unit ST, D1001): Rails `resolver_test` and
+//! `DatabaseUrl` / `DatabaseConfigs`: Rails `resolver_test` and
 //! `merge_and_resolve_default_url_config_test` as typed values. Pure, so no database runs.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

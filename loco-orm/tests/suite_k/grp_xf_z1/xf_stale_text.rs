@@ -1,4 +1,4 @@
-//! `StaleObjectError` text (Rails `locking/optimistic.rb`: `Attempted to #{action} a stale object: #{class}.`), D2512.
+//! `StaleObjectError` text (Rails `locking/optimistic.rb`: `Attempted to #{action} a stale object: #{class}.`).
 
 use loco_orm::Error;
 

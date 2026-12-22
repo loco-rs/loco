@@ -1,4 +1,4 @@
-# KPI 14 ActiveRecord leg (D763). usage: ruby ar_check.rb dump.json out.json
+# ActiveRecord leg of the random query tests. usage: ruby ar_check.rb dump.json out.json
 # Rebuilds each dumped predicate tree with Arel on the dumped rows and records AR's answers.
 require "active_record"
 require "json"

@@ -1,4 +1,4 @@
-//! KPI 12 relation coverage (D924): every relation feature once, on one executor, run in the
+//! Relation coverage: every relation feature once, on one executor, run in the
 //! contexts that matter for connection handling: the pool, a transaction, savepoints, a pool
 //! of one connection and a current-thread runtime. SQLite always; PostgreSQL when
 //! `ORM_PG_URL` is set.
@@ -335,7 +335,7 @@ async fn each_db(
 
 macro_rules! nest {
     // Boxed: an unoptimized build lays the whole battery future out in every enclosing
-    // poll frame, and five nested transactions outgrow a test thread's 2 MiB stack (D1831).
+    // poll frame, and five nested transactions outgrow a test thread's 2 MiB stack.
     ($ex:expr, $owner:expr;) => { Box::pin(battery($ex, $owner)).await };
     ($ex:expr, $owner:expr; $x:ident $($rest:ident)*) => {
         $ex.transaction(async |$x| -> Result<()> { nest!($x, $owner; $($rest)*) }).await
@@ -393,7 +393,7 @@ async fn rel_rt_current_thread() {
     }
 }
 
-// ---- the remaining contexts of the maturity space (D2026)
+// ---- the remaining execution contexts
 
 async fn at_isolation(name: &str, level: Isolation) {
     for (d, db) in each_db(name, |o| o).await {
@@ -545,7 +545,7 @@ async fn rel_conc_32() {
     concurrent(32, "c32").await;
 }
 
-// ---- D2027: the relation battery after a failed statement, and under a cancelled transaction
+// ---- The relation battery after a failed statement, and under a cancelled transaction
 
 #[tokio::test]
 async fn rel_tx_failed() {

@@ -1,4 +1,4 @@
-//! Numeric pairs without `cast` (D1157): an integer times a decimal, `eq`/`ne` across integer
+//! Numeric pairs without `cast`: an integer times a decimal, `eq`/`ne` across integer
 //! widths, a decimal against a `f64`. SQLite always; Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §412 is `guide_pairs`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

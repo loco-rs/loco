@@ -1,4 +1,4 @@
-//! Typed role/shard registry (unit ST, D1413): Rails `connects_to`, `connected_to(role:, shard:)`,
+//! Typed role/shard registry: Rails `connects_to`, `connected_to(role:, shard:)`,
 //! `connected_to_many`, nested and per-base swaps, `prevent_writes` (the
 //! `connection_swapping_nested_test` rows) as values. SQLite always, Postgres when `ORM_PG_URL`
 //! is set (one schema per database).

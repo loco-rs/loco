@@ -1,5 +1,5 @@
-//! Rails `adapters/sqlite3/sqlite3_adapter_test.rb`, the 24 `deferred(oracle-trace)` rows (D1175-D1178).
-//! One function per manifest id. The oracle has no trace for them, so none is flipped (D960).
+//! Rails `adapters/sqlite3/sqlite3_adapter_test.rb`, 24 cases.
+//! One function per Rails test. No recorded SQL trace exists for them.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,
@@ -34,7 +34,7 @@ const EX: &str = "id integer PRIMARY KEY AUTOINCREMENT, number integer";
 type Step = fn(&mut loco_orm::migrate::Schema);
 
 /// Migrations 1..n. A SQLite rebuild reads the catalog the earlier migrations recorded
-/// (SPEC 10.6, D72.5), where Rails reflects the live table, so a table that a rebuild
+/// (SPEC 10.6), where Rails reflects the live table, so a table that a rebuild
 /// changes is created by an earlier step and not by raw SQL.
 struct Steps(Vec<Step>);
 

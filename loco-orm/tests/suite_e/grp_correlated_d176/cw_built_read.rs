@@ -1,4 +1,4 @@
-//! `Built::read` (unit CW, D459): an unsaved row reads an attribute as a record from `new`
+//! `Built::read`: an unsaved row reads an attribute as a record from `new`
 //! does. Behaviour only, no SQL is rendered. SQLite always; Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §159 is `guide_built_read`.
 

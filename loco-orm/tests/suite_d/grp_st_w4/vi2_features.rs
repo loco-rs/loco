@@ -1,4 +1,4 @@
-//! Unit VI (D266): `#[column(precision = n)]` and the attributes API (`Attr`, `#[column(initial = f)]`).
+//! `#[column(precision = n)]` and the attributes API (`Attr`, `#[column(initial = f)]`).
 //! SQLite always, Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §146 is
 //! `guide_precision` and `guide_attributes`.
 

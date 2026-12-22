@@ -1,4 +1,4 @@
-//! Autosave graphs (unit A2, D114): `Graph::create(captain).has_one(Captain::ship, ship).save(&db)`.
+//! Autosave graphs: `Graph::create(captain).has_one(Captain::ship, ship).save(&db)`.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §51 is `guide_example`.
 

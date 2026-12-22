@@ -1,5 +1,5 @@
-//! Unit HC (D223): what HB left. Nested attributes over a `has_and_belongs_to_many`, and the
-//! framework items that follow it. SQL snapshots for SQLite and Postgres; behaviour on SQLite
+//! Nested attributes over a `has_and_belongs_to_many`, and the
+//! related framework items. SQL snapshots for SQLite and Postgres; behaviour on SQLite
 //! always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §122 is
 //! `guide_*`.
 

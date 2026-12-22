@@ -1,5 +1,5 @@
 //! `postgresql_adapter_prevent_writes_test#test_doesnt_error_when_a_read_query_with_cursors_is_called_while_preventing_writes`
-//! (ST, D1425): DECLARE, MOVE, FETCH and CLOSE pass the write guard; an INSERT in the same
+//! DECLARE, MOVE, FETCH and CLOSE pass the write guard; an INSERT in the same
 //! guarded transaction is refused.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

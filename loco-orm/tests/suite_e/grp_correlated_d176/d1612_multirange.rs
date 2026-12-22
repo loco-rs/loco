@@ -1,4 +1,4 @@
-//! Multirange columns and operators (D1612). sqlx cannot describe a multirange type, so the
+//! Multirange columns and operators. sqlx cannot describe a multirange type, so the
 //! renderer binds text under a cast and reads a multirange as an array of ranges. PostgreSQL
 //! only; SQLite reports `Unsupported`.
 

@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1845): when an upsert touches `updated_at`. Rails' `InsertAll` moves it only
+//! When an upsert touches `updated_at`. Rails' `InsertAll` moves it only
 //! when a value the conflict writes changes (`insert_all.rb:284-292`), and not at all when the update
 //! is custom SQL (`on_duplicate: Arel.sql(..)`, `postgresql_adapter.rb:672-675`,
 //! `sqlite3_adapter.rb:488`). SQLite always, PostgreSQL when `ORM_PG_URL` is set.

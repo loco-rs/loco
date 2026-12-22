@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/money_test.rb` (bucket pg-money, D1164): the seven rows whose
+//! Rails `adapters/postgresql/money_test.rb`: the seven rows whose
 //! behaviour is a typed one in Rust. The string-cast rows (`money_type_cast`, the regex
 //! backtracking one, the `update_all` string and `BigDecimal` variants) are Rails mechanics
 //! around loose casting; `Money(Decimal)` is already exact.

@@ -1,4 +1,4 @@
-//! D781: two-dimensional array columns (`Vec<Vec<T>>`) on PostgreSQL; SQLite has no arrays.
+//! Two-dimensional array columns (`Vec<Vec<T>>`) on PostgreSQL; SQLite has no arrays.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use loco_orm::prelude::*;

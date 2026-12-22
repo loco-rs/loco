@@ -1,6 +1,6 @@
-//! Rails `adapters/{postgresql,sqlite3}/bind_parameter_test.rb` (D1173, D1174): a value spliced
-//! into `title = ?` is quoted by its type and the statement runs. One function per manifest id;
-//! no oracle trace exists, so no row is flipped (D960).
+//! Rails `adapters/{postgresql,sqlite3}/bind_parameter_test.rb`: a value spliced
+//! into `title = ?` is quoted by its type and the statement runs. One function per Rails test;
+//! no recorded SQL trace exists for them.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,

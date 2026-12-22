@@ -1,4 +1,4 @@
-//! Rails `finder_test#test_exists_with_polymorphic_relation` (unit XB, D1833): on a relation
+//! Rails `finder_test#test_exists_with_polymorphic_relation`: on a relation
 //! that joins a polymorphic `has_many` and filters on the joined table
 //! (`Post.tagged_with_comment("tagging comment")`), `exists` answers for the relation as it
 //! stands and for the relation narrowed by a column list, a `LIKE`, and the post's own key. The

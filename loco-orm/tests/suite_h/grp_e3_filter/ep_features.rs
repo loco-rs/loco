@@ -1,4 +1,4 @@
-//! Eager loading and preload statement shape (EP, D248): a preload of a relation whose scope
+//! Eager loading and preload statement shape: a preload of a relation whose scope
 //! reads the owner (`scope_with = |q, owner| ..`, Rails `->(author) { .. }`) sends one
 //! statement per owner; `eager_load` of it is a `Configuration` error (Rails `ArgumentError`).
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set. Guide §136 is `guide_owner_scope_preload`.
@@ -394,7 +394,7 @@ async fn hop_by_hop(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// The statements of one owner's `through` preload (D542): the middle table is read as
+/// The statements of one owner's `through` preload: the middle table is read as
 /// `ep_items.*` for `= <key>`, the target for the keys that table holds; SQL snapshot.
 async fn hop_sql(db: &Db) -> Result<()> {
     let log: Arc<Mutex<Vec<String>>> = Arc::default();

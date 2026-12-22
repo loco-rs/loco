@@ -1,4 +1,4 @@
-//! KPI 12 (D1706): `page.distinct_on` (PostgreSQL; `Unsupported` on SQLite) in the pool,
+//! `page.distinct_on` (PostgreSQL; `Unsupported` on SQLite) in the pool,
 //! transaction, savepoint and pool-size-1 contexts, with a join-free typed query.
 #![allow(clippy::unwrap_used, clippy::panic)]
 

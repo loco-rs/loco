@@ -1,4 +1,4 @@
-//! D643: typed JSON path reads (`number_at`, `text_at`) on `Json<T>` columns. SQLite
+//! Typed JSON path reads (`number_at`, `text_at`) on `Json<T>` columns. SQLite
 //! `json_extract`, PostgreSQL `jsonb_extract_path`. The same checks run on SQLite always and
 //! on PostgreSQL when `ORM_PG_URL` is set.
 

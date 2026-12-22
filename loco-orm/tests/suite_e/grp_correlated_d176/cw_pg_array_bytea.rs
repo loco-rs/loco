@@ -1,5 +1,5 @@
-//! PostgreSQL array and bytea rows whose oracle trace had no native Rust test (ST's
-//! deferred audit): `PostgresqlArrayTest` and `PostgresqlByteaTest`. PostgreSQL only when
+//! PostgreSQL array and bytea rows whose oracle trace had no native Rust test:
+//! `PostgresqlArrayTest` and `PostgresqlByteaTest`. PostgreSQL only when
 //! `ORM_PG_URL` is set (arrays do not exist on SQLite); the bytea rows also run on SQLite.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -270,7 +270,7 @@ async fn limitless_1gb() {
     assert!(pg_sql.contains("\"payload\" bytea"), "{pg_sql}");
     assert!(!pg_sql.to_lowercase().contains("bytea("), "{pg_sql}");
 
-    // A limit on a binary column is either refused or rendered as plain `bytea` (IN D788); it is
+    // A limit on a binary column is either refused or rendered as plain `bytea`; it is
     // never a `bytea(n)` cap.
     struct Limited;
     impl Change for Limited {

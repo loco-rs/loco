@@ -1,4 +1,4 @@
-//! Unit DT (D235): delegated types, typed instrumentation events and composite-link reflection.
+//! Delegated types, typed instrumentation events and composite-link reflection.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §128 is `guide_delegated_page`.
 

@@ -1,4 +1,4 @@
-//! Unit AR (D1340): `default_eager_load = [rel]`, Rails `default_scope { includes(:author).references(:author) }`:
+//! `default_eager_load = [rel]`, Rails `default_scope { includes(:author).references(:author) }`:
 //! every `Model::query()` reads the association from its own `LEFT JOIN`, so the rows carry the
 //! accessor with no second statement. SQL per dialect and rows on SQLite and (with `ORM_PG_URL`)
 //! Postgres. `docs/guide/querying.md` §356 is `guide_default_eager`.

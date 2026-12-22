@@ -1,4 +1,4 @@
-//! `strict_loading` (D1326): a mark on the query (`Query::strict_loading`) and on each row
+//! `strict_loading`: a mark on the query (`Query::strict_loading`) and on each row
 //! (`Record::strict_loading` / `is_strict_loading`, Rails `strict_loading!` / `strict_loading?`).
 //! A lazy `related(..)` of a strict row is `Error::StrictLoading` and sends no statement; what
 //! was preloaded reads as before. SQLite always, Postgres when `ORM_PG_URL` is set. Guide

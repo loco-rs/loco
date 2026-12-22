@@ -1,4 +1,4 @@
-//! `Error` is returned from nearly every async fn, so its size is in every future's frame. Growing it by 24 bytes (D2805) made deep
+//! `Error` is returned from nearly every async fn, so its size is in every future's frame. Growing it by 24 bytes made deep
 //! call chains overflow the 2 MiB stack of a test thread (`b7e_features`, `so_features`). Boxing a variant's payload keeps it flat: this
 //! guard fails when `Error` or `ValidationErrors` grows, so the growth is a decision and not an accident.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

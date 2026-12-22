@@ -1,4 +1,4 @@
-//! Row-value ordering comparison (D1155): `(a, b).gt(..)` / `ge` / `lt` / `le`, the keyset
+//! Row-value ordering comparison: `(a, b).gt(..)` / `ge` / `lt` / `le`, the keyset
 //! predicate. Rails shape: `where("(created_at, id) > (?, ?)", ..)`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

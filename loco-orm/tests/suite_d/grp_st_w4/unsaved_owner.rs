@@ -1,4 +1,4 @@
-//! Unsaved owners (Rails `Firm.new.clients`, D949): a draft owner holds its collection in the
+//! Unsaved owners (Rails `Firm.new.clients`): a draft owner holds its collection in the
 //! graph and reads nothing; a draft that holds its key reads by that key; a blank key reads
 //! nothing and sends no statement. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 

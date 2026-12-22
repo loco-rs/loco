@@ -1,4 +1,4 @@
-//! Unit CO (D924, D925): `insert_select(..).on_conflict_ignore()` and `delete_all` on a query
+//! `insert_select(..).on_conflict_ignore()` and `delete_all` on a query
 //! that carries a CTE. SQL snapshots on both dialects; behaviour on SQLite always and on
 //! Postgres when `ORM_PG_URL` is set.
 

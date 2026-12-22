@@ -1,4 +1,4 @@
-//! `support_unencrypted_data` on and off (D973; Rails `unencrypted_attributes_test`).
+//! `support_unencrypted_data` on and off (Rails `unencrypted_attributes_test`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;

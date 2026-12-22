@@ -1,4 +1,4 @@
-//! `Loading::then` (Rails `Promise#then`, D2110): a mapped handle, chains, and the error that skips the
+//! `Loading::then` (Rails `Promise#then`): a mapped handle, chains, and the error that skips the
 //! block.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 

@@ -1,4 +1,4 @@
-//! `#[db_enum(float)]` (unit AT, D322): a unit enum stored in a float column, each variant naming
+//! `#[db_enum(float)]`: a unit enum stored in a float column, each variant naming
 //! its stored value with `#[stored(0.5)]`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 

@@ -1,4 +1,4 @@
-//! Unit AT (D254): attribute predicates (`present`, `predicate`) and `composed_of` assignment
+//! Attribute predicates (`present`, `predicate`) and `composed_of` assignment
 //! (`compose`, `compose_none`, `compose_from`, `compose_from_nil`, `composed`). Behaviour runs on
 //! SQLite always and on PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §141.
 

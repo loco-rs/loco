@@ -1,4 +1,4 @@
-//! Unit VA (D221): model-level validation (`#[model(validate = f)]`), the single-row `update`
+//! Model-level validation (`#[model(validate = f)]`), the single-row `update`
 //! path, association validation, a generated `Uuid` key. SQLite always, Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §121 is `guide_model_validate`, `associated_validation` and `generated_uuid_key`.
 
@@ -201,7 +201,7 @@ async fn associated_validation(db: &Db) -> Result<()> {
         .create()
         .on(db)
         .await?;
-    // Rails validates the whole record on every save (D1850): a changeset checks the stored values it leaves
+    // Rails validates the whole record on every save: a changeset checks the stored values it leaves
     // alone too, so the short note fails an update of another column.
     let changed = bad.change().set(Booking::shop, "s").validate().unwrap_err();
     assert_eq!(

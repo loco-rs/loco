@@ -1,5 +1,5 @@
-//! Rails `adapters/postgresql/bytea_test.rb`, the `deferred(oracle-trace)` rows (D1170). One
-//! function per manifest id; the oracle has no trace for them yet, so none is flipped (D960).
+//! Rails `adapters/postgresql/bytea_test.rb`, the cases without a recorded SQL trace. One
+//! function per Rails test.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,

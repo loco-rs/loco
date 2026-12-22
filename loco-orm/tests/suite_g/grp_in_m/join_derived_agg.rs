@@ -1,4 +1,4 @@
-//! A `LEFT JOIN` against an aggregated subquery with an ON condition (D942, commerce.02): the
+//! A `LEFT JOIN` against an aggregated subquery with an ON condition: the
 //! variants with their available stock `Σ(on_hand − reserved)` over the levels of active
 //! warehouses, 0 when none. SQLite always; Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` "Left join a subquery" is `guide_left_join_subquery`.

@@ -1,4 +1,4 @@
-//! KPI 12: the S axis (data shape) of the maturity space. Each test is one cell, or a tight
+//! Data shapes. Each test is one cell, or a tight
 //! cluster of cells, named `s_<cell>`: the shape is written, found, filtered and ordered through
 //! the typed API on SQLite and, when `ORM_PG_URL` is set, on PostgreSQL. The tables are created
 //! with DDL (and, where the typed API cannot write the poison value, a labelled fixture INSERT
@@ -216,7 +216,7 @@ async fn int_overflow(d: &str, db: &Db) -> Result<()> {
             "{down:?}"
         );
     } else {
-        // Documented (D1712): SQLite promotes `i64::MAX + 1` to a REAL and the write reports
+        // Documented: SQLite promotes `i64::MAX + 1` to a REAL and the write reports
         // success, as Rails' identical SQL does; the row reads back clamped to i64::MAX.
         assert!(matches!(up, Ok(1)), "{up:?}");
         assert!(matches!(down, Ok(1)), "{down:?}");
@@ -235,7 +235,7 @@ async fn int_overflow(d: &str, db: &Db) -> Result<()> {
     if d == "postgres" {
         assert!(total.is_err(), "{d}: sum wrapped to {total:?}");
     } else {
-        // Documented (D1712): the rows are REALs after the promotion above, so SQLite sums
+        // Documented: the rows are REALs after the promotion above, so SQLite sums
         // them in floating point and the result reads back clamped to i64::MAX.
         assert_eq!(total.unwrap(), Some(i64::MAX), "{d}");
     }
@@ -3318,7 +3318,7 @@ async fn db_default(d: &str, db: &Db) -> Result<()> {
         row.made
     );
     assert_eq!(row.note.as_deref(), Some("dflt"), "{d}");
-    // Rails' SQLite adapter does not read a generated column back after an insert (D1904).
+    // Rails' SQLite adapter does not read a generated column back after an insert.
     let shout = if d == "sqlite" { None } else { Some("ABC") };
     assert_eq!(row.shout.as_deref(), shout, "{d}");
     let back = Dd::find(row.id).on(db).await?;

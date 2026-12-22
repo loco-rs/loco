@@ -1,4 +1,4 @@
-//! Postgres `referential_integrity_test.rb` rows (D1054), against `ORM_PG_URL`.
+//! Postgres `referential_integrity_test.rb` rows, against `ORM_PG_URL`.
 #![allow(
     non_snake_case,
     clippy::panic,

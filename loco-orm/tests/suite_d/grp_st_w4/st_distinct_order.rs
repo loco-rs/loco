@@ -1,5 +1,5 @@
 //! `SELECT DISTINCT` with an `ORDER BY` outside the select list. Rails sends the statement as written, so PostgreSQL rejects it
-//! (`ORDER BY expressions must appear in select list`) and SQLite answers (D1947, queue 197; was a PG rewrite, D1416).
+//! (`ORDER BY expressions must appear in select list`) and SQLite answers.
 //! The limited-ids select of an eager load keeps the `alias_N` columns (`render::mut_tests`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

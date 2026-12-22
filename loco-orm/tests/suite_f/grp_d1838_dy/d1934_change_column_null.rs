@@ -1,7 +1,7 @@
-//! D1934 (queue 114): PostgreSQL `change_column` without `null()` keeps the column's nullability, as Rails'
+//! PostgreSQL `change_column` without `null()` keeps the column's nullability, as Rails'
 //! `change_column` changes it only when `null:` is given; `null()` and `not_null()` set it. On SQLite Rails
 //! redefines the column from the given options alone (`sqlite3/schema_definitions.rb` `change_column`), so a bare
-//! call makes it nullable (D2204): the SQLite half below.
+//! call makes it nullable: the SQLite half below.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::migrate::prelude::*;
@@ -24,7 +24,7 @@ impl Change for Create {
 struct Change1;
 impl Change for Change1 {
     fn change(&self, s: &mut Schema) {
-        // no `null:`: PostgreSQL keeps what they have; SQLite rebuilds the column nullable (D2204)
+        // no `null:`: PostgreSQL keeps what they have; SQLite rebuilds the column nullable
         s.change_column("d1934_t", "a", |c| {
             c.text();
         });

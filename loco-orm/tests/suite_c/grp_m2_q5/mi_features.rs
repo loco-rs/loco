@@ -1,4 +1,4 @@
-//! Unit MI (D250): migration files on disk. File listing and copying need no database;
+//! Migration files on disk. File listing and copying need no database;
 //! `status` over the listed files runs on SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §138 is `guide_migration_files`.
 

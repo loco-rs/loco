@@ -1,5 +1,5 @@
-//! Unit NQ (D264): a graph being built is readable before the save. `Graph::targets(rel)`
-//! answers the records attached under a relation as typed drafts (never a model value, D93):
+//! A graph being built is readable before the save. `Graph::targets(rel)`
+//! answers the records attached under a relation as typed drafts (never a model value):
 //! the columns a new record will be written with, or a stored record queued for destruction.
 //! The behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set;
 //! `docs/guide/querying.md` §145 is `guide_targets_page`.

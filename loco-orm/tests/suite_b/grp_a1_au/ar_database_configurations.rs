@@ -1,5 +1,5 @@
 //! `database_configurations/resolver_test.rb` and
-//! `connection_adapters/merge_and_resolve_default_url_config_test.rb` url rows (unit AR, D2020):
+//! `connection_adapters/merge_and_resolve_default_url_config_test.rb` url rows:
 //! each test is named after its manifest id and asks `DatabaseUrl` / `DatabaseConfigs` the
 //! question the Rails test asked. A Rails config hash is typed parts here; an adapter that is not
 //! one of ours is an `Error::Configuration`, not a late `AdapterNotFound`.
@@ -178,7 +178,7 @@ row!(
 );
 // `establish_connection(Object.new)` raising TypeError: a non-string, non-config value cannot be
 // passed to `DatabaseUrl::parse(&str)` or `DatabaseConfigs::env_url(&str, &str)` at all, so the
-// rejection is the type checker's. Proposed to the coordinator as a compile-fail case.
+// rejection is the type checker's.
 row!(
     database_configurations__resolver__test_pool_config_with_invalid_type,
     || {

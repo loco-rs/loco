@@ -1,4 +1,4 @@
-//! Unit AR (D1348): a typed filter on the eager-joined table after `query()`. A model with
+//! A typed filter on the eager-joined table after `query()`. A model with
 //! `default_eager_load = [author]` has `Model::query()` over the scope that includes the joined
 //! `Author`, so `Post::query().filter(Author::active.eq(true))` type-checks (no `.joins(..)`
 //! needed) and sends the statement's one `LEFT JOIN` with the `WHERE`. SQLite and (with

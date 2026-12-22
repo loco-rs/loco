@@ -1,4 +1,4 @@
-//! Unit DY (D240): dirty-tracking remainders (`rekey`, cloneable changesets, create-shape
+//! Dirty-tracking remainders (`rekey`, cloneable changesets, create-shape
 //! changes, association changes, `touch_saved`) and the small query features. Behaviour runs on
 //! SQLite always and on PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §131.
 

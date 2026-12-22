@@ -1,4 +1,4 @@
-//! Unit EA (D704): a relation scope that groups (`-> { group(..).having(..) }`), read through
+//! A relation scope that groups (`-> { group(..).having(..) }`), read through
 //! `related`; a join refuses it. SQL snapshots for both dialects and a run on SQLite and
 //! Postgres (`ORM_PG_URL`). `docs/guide/querying.md` §420.
 

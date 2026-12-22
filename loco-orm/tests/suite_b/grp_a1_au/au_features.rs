@@ -1,4 +1,4 @@
-//! Unit AU (D209): `Graph::through`, the position of a `has_one/has_many` autosave in a model's
+//! `Graph::through`, the position of a `has_one/has_many` autosave in a model's
 //! callback chain, and association callbacks. SQL snapshots for SQLite and Postgres; the
 //! behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §110 is `guide_example`.
@@ -231,7 +231,7 @@ pub struct StrictPost {
     pub title: Option<String>,
 }
 
-// ---- the position of an autosave in the chain (D209) -------------------------------------------
+// ---- the position of an autosave in the chain -------------------------------------------
 
 static TRACE: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 /// One run at a time: both dialects share the trace.
@@ -543,7 +543,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     association_callbacks(db).await
 }
 
-/// `before_add`, `after_add`, `before_remove` and `after_remove` of a collection (D209).
+/// `before_add`, `after_add`, `before_remove` and `after_remove` of a collection.
 async fn association_callbacks(db: &Db) -> Result<()> {
     trace_taken();
     // A graph: the callbacks run around the child's write, `before_add` has no row to show.
@@ -814,7 +814,7 @@ async fn association_callbacks(db: &Db) -> Result<()> {
 }
 
 /// The checks are one long async fn, whose future is larger than a test thread's default stack
-/// in a debug build (D771): run each on a thread with room for it.
+/// in a debug build: run each on a thread with room for it.
 fn on_big_stack<F, Fut>(make: F) -> Result<()>
 where
     F: FnOnce() -> Fut + Send + 'static,

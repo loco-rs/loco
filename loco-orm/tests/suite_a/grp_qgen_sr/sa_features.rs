@@ -1,4 +1,4 @@
-//! Unit SA (D220): loco-orm rejects what Rails rejects. The rejections that must not compile
+//! Loco-orm rejects what Rails rejects. The rejections that must not compile
 //! are probes in `tests/ui/sa_*.rs`; this file runs what stays valid next to them, on SQLite
 //! and (with `ORM_PG_URL`) Postgres: a keyless model read in an order it names, a through
 //! writer over a `belongs_to` source, an upsert that copies or sets (never both), a

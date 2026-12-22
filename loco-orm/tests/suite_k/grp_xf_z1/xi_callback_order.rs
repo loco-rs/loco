@@ -1,4 +1,4 @@
-//! Callback order and reads (D1925): `dependent: :destroy` children go before the owner's own
+//! Callback order and reads: `dependent: :destroy` children go before the owner's own
 //! `before_destroy` callbacks (Rails declares the association first), a halt takes them back,
 //! `destroy_hooks_before_dependents` puts the hooks first, `Draft::current` reads the value a write leaves
 //! (set, else stored) and `first_or_initialize_with` builds the new row only when nothing matched.

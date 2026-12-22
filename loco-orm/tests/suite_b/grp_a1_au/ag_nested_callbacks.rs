@@ -1,4 +1,4 @@
-//! Association callbacks on nested entries (unit AG, D392): `before_add` / `after_add` run for
+//! Association callbacks on nested entries: `before_add` / `after_add` run for
 //! each new entry of a nested relation, in order, an `Err` aborts the whole save, and an
 //! update or a destroy entry fires neither. Runs against SQLite always and Postgres when
 //! `ORM_PG_URL` is set.

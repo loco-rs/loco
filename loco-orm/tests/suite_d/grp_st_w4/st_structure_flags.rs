@@ -1,4 +1,4 @@
-//! Structure dump/load: schema selection and per-driver flags (unit ST, D1414), the
+//! Structure dump/load: schema selection and per-driver flags, the
 //! `postgresql_rake_test` rows on `schema_search_path`, `dump_schemas` and hash-valued flags.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

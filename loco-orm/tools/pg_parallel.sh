@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # pg_parallel.sh [JOBS]: run every loco-orm test binary on PostgreSQL, JOBS at a time (default nproc),
-# each binary in its own database via pg_isolate.sh (D1421). Reads the binaries from
+# each binary in its own database via pg_isolate.sh. Reads the binaries from
 # `cargo test -p loco-orm --all-targets --no-run --message-format=json`. Prints failing binaries; exit 1 if any.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; pkg="$(dirname "$here")"
-export ORM_UI_SKIP="${ORM_UI_SKIP:-1}"  # trybuild probes are compile-time, as in verify.sh
+export ORM_UI_SKIP="${ORM_UI_SKIP:-1}"  # trybuild probes are compile-time
 jobs="${1:-$(nproc)}"; log="${ORM_ISO_LOG:-/tmp/pg_parallel}"; mkdir -p "$log"
 cargo test -p loco-orm --all-targets --no-run --message-format=json 2>/dev/null \
   | python3 -c '

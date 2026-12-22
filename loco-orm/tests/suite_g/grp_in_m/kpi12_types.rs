@@ -1,4 +1,4 @@
-//! KPI 12 (D932): the column types of the maturity space, each written and read back through
+//! The column types, each written and read back through
 //! the typed API in the pool, a transaction, a savepoint and on a one-connection pool, on both
 //! dialects (PostgreSQL when `ORM_PG_URL` is set): integers of every width, floats, bool,
 //! strings, bytes, date, time, instant, decimal, uuid, json, enum, arrays (PostgreSQL), and a

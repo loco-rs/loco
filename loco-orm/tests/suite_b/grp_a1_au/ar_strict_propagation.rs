@@ -1,5 +1,5 @@
 //! The strict mark reaches includes added after the call and the loads under a polymorphic
-//! reference (D1346). SQLite always, Postgres when `ORM_PG_URL` is set. Guide `querying.md` §358.
+//! reference. SQLite always, Postgres when `ORM_PG_URL` is set. Guide `querying.md` §358.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::{Arc, Mutex};

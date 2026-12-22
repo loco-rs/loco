@@ -1,4 +1,4 @@
-//! Newcomer trial XJ (D1842). A soft `delete` is an `UPDATE`, so the record's
+//! A soft `delete` is an `UPDATE`, so the record's
 //! `has_and_belongs_to_many` join rows stay and `restore` gives its labels back; only
 //! `force_destroy` (and the delete of a model that is not soft) takes the join rows
 //! (Rails: a soft delete written as `update` never runs the habtm `destroy` callback).

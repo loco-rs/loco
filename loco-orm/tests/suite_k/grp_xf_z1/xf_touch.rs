@@ -1,4 +1,4 @@
-//! Unit XF (corpus app `touch`, D1874): a `no_touching` guard holds inside the transaction a write
+//! A `no_touching` guard holds inside the transaction a write
 //! opens on the pool for its own parent touches (Rails' `no_touching` is class state), and repeated
 //! `touch_later`s are one `UPDATE` with the union of their columns, followed by the parents'.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.

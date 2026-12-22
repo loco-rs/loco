@@ -1,4 +1,4 @@
-//! Fixtures follow-ups to D802 (D650): the foreign-key check after a load,
+//! More fixture behaviour: the foreign-key check after a load,
 //! `record_timestamps = false` models, and `!omap` files. SQLite always, PostgreSQL when
 //! `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

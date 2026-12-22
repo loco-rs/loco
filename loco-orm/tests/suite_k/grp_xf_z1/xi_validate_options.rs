@@ -1,4 +1,4 @@
-//! `allow_nil`, `allow_blank` and `strict` beside the rules of a field (D2805, corpus app `validatesx3`): Rails'
+//! `allow_nil`, `allow_blank` and `strict` beside the rules of a field: Rails'
 //! `validates :a, length: { minimum: 3 }, allow_blank: true, strict: true`. SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

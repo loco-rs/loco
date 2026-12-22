@@ -1,4 +1,4 @@
-//! D1838: the `ActiveModel::Errors` surface that was missing: `delete`, `full_messages_for`,
+//! The `ActiveModel::Errors` surface that was missing: `delete`, `full_messages_for`,
 //! `of_kind?`, `added?` with a message, `import`, `merge!` (the corpus app `errors` compares them
 //! with Rails on both dialects).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

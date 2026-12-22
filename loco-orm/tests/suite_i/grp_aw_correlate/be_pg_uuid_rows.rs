@@ -1,4 +1,4 @@
-//! Rails `uuid_test` rows no other test pins (D1989): the invalid input kinds that cast to nil,
+//! Rails `uuid_test` rows no other test pins: the invalid input kinds that cast to nil,
 //! the formats PostgreSQL itself normalises, a uuid primary key and column default made by the
 //! database, and a missing uuid key. The live run needs `ORM_PG_URL`.
 

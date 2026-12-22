@@ -1,4 +1,4 @@
-//! The schema dumper's `type_cast_for_schema` for ranges and uuids (D1990): a range default dumps
+//! The schema dumper's `type_cast_for_schema` for ranges and uuids: a range default dumps
 //! as the `PgRange` that builds it, not as raw SQL, and a uuid key or default keeps its
 //! database-made default. The live run needs `ORM_PG_URL`.
 

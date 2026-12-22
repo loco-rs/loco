@@ -1,4 +1,4 @@
-//! D1903: a `has_many(as = ..)` on an STI subtype reads the polymorphic reference by the base
+//! A `has_many(as = ..)` on an STI subtype reads the polymorphic reference by the base
 //! class name (Rails `polymorphic_name` is `base_class.name`): `Dog.toys` asks `owner_type = 'Animal'`.
 use loco_orm::prelude::*;
 use loco_orm::raw;

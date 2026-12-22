@@ -1,4 +1,4 @@
-//! Unit XA (D1862): a batch walk over a custom cursor (`cursor((dept_id, id))`) reads each batch with
+//! A batch walk over a custom cursor (`cursor((dept_id, id))`) reads each batch with
 //! one statement, as Rails does: the next cursor value comes from the loaded rows, not from a second
 //! `LIMIT 1 OFFSET n` read. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 

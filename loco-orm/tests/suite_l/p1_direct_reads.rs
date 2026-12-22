@@ -1,4 +1,4 @@
-//! P1: reads on loco-orm's own SQLite connections. A pool read of a file database in WAL mode runs on a read
+//! Reads on loco-orm's own SQLite connections. A pool read of a file database in WAL mode runs on a read
 //! connection of its own (`loco-orm-sqlite-ffi`); these tests pin what must stay the same as on sqlx and what
 //! must stay on sqlx. Whether a read took the direct path is seen from the open file descriptors of the
 //! database file: a read connection is one more. Linux only (`/proc/self/fd`).

@@ -1,4 +1,4 @@
-//! Unit MU (D227): tests written for the defect classes the hand-written mutants of KPI 8 got
+//! Tests written for the defect classes the hand-written mutants got
 //! past the suite: a decimal rounded on its way into SQLite, a paginated query that already
 //! has a limit, a relation scope merged with the target's default scope, and an RFC 3339
 //! timestamp with an offset. Behaviour runs against SQLite always and PostgreSQL when

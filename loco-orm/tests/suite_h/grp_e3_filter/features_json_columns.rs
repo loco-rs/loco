@@ -1,4 +1,4 @@
-//! Feature `json_columns` (KPI 7): a `Json<T>` column holds a typed document. It
+//! Feature `json_columns`: a `Json<T>` column holds a typed document. It
 //! round-trips through create, find and update on both databases; PostgreSQL also
 //! filters by containment and SQLite says it cannot. Guide: `basics.md` §15.
 

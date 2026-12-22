@@ -1,4 +1,4 @@
-//! `Query::all_with` (AR, D567): an extra projection read beside each record of an
+//! `Query::all_with`: an extra projection read beside each record of an
 //! `eager_load` query. SQL snapshots are in the first test; the behaviour runs against
 //! SQLite always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §168 is
 //! `guide_page`.

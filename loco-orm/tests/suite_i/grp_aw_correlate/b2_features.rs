@@ -1,4 +1,4 @@
-//! Unit B2 (D184): a delete that runs dependents inside an open transaction is atomic: a
+//! A delete that runs dependents inside an open transaction is atomic: a
 //! halted or failed dependent takes the owner's own `DELETE` back (Rails' `destroy` returns
 //! false and leaves every row as it was). Runs on SQLite always and on Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §86 is `guide_halting_dependent_page`.

@@ -1,4 +1,4 @@
-//! D1552: a fixture file for a join table that has no model (Rails' `categories_posts.yml`).
+//! A fixture file for a join table that has no model (Rails' `categories_posts.yml`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use super::scratch;

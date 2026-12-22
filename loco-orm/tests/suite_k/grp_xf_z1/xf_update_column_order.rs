@@ -1,5 +1,5 @@
 //! The column lists of INSERT and UPDATE follow the table's column order, not the order the setters were called in
-//! (Rails `_insert_record` / `_update_record` over the attribute names; XF, D1865, corpus app `dirty`).
+//! (Rails `_insert_record` / `_update_record` over the attribute names).
 //! SQLite always; Postgres when `ORM_PG_URL` is set.
 
 // Tests fail by panicking.

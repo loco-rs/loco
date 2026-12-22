@@ -1,4 +1,4 @@
-//! Model-level encryption API (D1034): listing encrypted attributes.
+//! Model-level encryption API: listing encrypted attributes.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;

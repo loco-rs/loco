@@ -1,4 +1,4 @@
-//! One schema catalog reader (D160, SPEC §10.7, §10.9): `db.schema().table(t)` is the
+//! One schema catalog reader (SPEC §10.7, §10.9): `db.schema().table(t)` is the
 //! dump's table, whole-schema reads send one statement per kind of object, and migration
 //! status has a name (`MigrationState`) and a table. The behaviour runs against SQLite always
 //! and PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §56 is `guide_table`,

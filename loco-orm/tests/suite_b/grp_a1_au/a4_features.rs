@@ -1,4 +1,4 @@
-//! Features of D83/D84: `insert_select` and jsonb containment (`Json<T>` columns,
+//! `insert_select` and jsonb containment (`Json<T>` columns,
 //! `.contains(doc)`). SQL snapshots for SQLite and Postgres, and the same statements
 //! run against SQLite always and Postgres when `ORM_PG_URL` is set. The examples of
 //! `docs/guide/querying.md` are `guide_*`. The compile-time half is `tests/ui/a4_*.rs`.

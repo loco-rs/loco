@@ -1,4 +1,4 @@
-//! Unit Y1 (D123): dirty tracking on a changeset, `saved_changes` after a write, and
+//! Dirty tracking on a changeset, `saved_changes` after a write, and
 //! `create_with` / equality defaults on a query. The statement text is snapshotted for
 //! SQLite and PostgreSQL; the behaviour runs on SQLite always and PostgreSQL when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §59 is `guide_dirty` and `guide_create_with`.

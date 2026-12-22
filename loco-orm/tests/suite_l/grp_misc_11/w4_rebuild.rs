@@ -1,4 +1,4 @@
-//! W4: the SQLite table rebuild (SPEC §10.6) — data, indexes and views survive,
+//! The SQLite table rebuild (SPEC §10.6) — data, indexes and views survive,
 //! foreign keys are checked before commit, tables changed by `execute` are refused,
 //! and the generated range/length checks map to typed errors.
 
@@ -185,7 +185,7 @@ async fn tables_changed_by_execute_are_reflected_live() {
                 s.change_column_null("posts", "title", true);
             }),
         );
-    // D1178: the catalog no longer describes `posts`, so the rebuild reads the live table
+    // The catalog no longer describes `posts`, so the rebuild reads the live table
     // (and so keeps the column `execute` added).
     Migrator::new(&db, migrations).up().await.unwrap();
     let (sql,): (String,) = raw::query("SELECT sql FROM sqlite_master WHERE name = 'posts'")
@@ -198,7 +198,7 @@ async fn tables_changed_by_execute_are_reflected_live() {
 
 #[tokio::test]
 async fn sqlite_has_no_range_or_length_checks() {
-    // Rails' SQLite3 adapter emits no length or integer-range CHECK, and SQLite accepts the write (D1861): the
+    // Rails' SQLite3 adapter emits no length or integer-range CHECK, and SQLite accepts the write: the
     // column holds what it is given. PostgreSQL raises (`ValueTooLong` / `ValueOutOfRange`), see kpi12_sval.
     let db = seeded().await;
     let n = raw::execute("INSERT INTO authors (name) VALUES ('abcdefghijk')")

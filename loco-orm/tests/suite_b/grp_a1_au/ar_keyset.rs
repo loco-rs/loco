@@ -1,4 +1,4 @@
-//! Keyset pagination (unit AR, D1307): SQL snapshots for both dialects, and the behaviour
+//! Keyset pagination: SQL snapshots for both dialects, and the behaviour
 //! against SQLite and (when `ORM_PG_URL` is set) Postgres: every page walk equals the
 //! full ordered list cut into pages, for ascending and descending terms, nullable terms
 //! with both NULL placements, three-term keysets and a cursor in the middle of a tie.

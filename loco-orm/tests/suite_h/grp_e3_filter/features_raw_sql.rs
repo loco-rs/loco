@@ -1,4 +1,4 @@
-//! Feature `raw_sql` (KPI 7): `raw::query` runs SQL you wrote, binds parameters, and decodes
+//! Feature `raw_sql`: `raw::query` runs SQL you wrote, binds parameters, and decodes
 //! each row by position into a model or a tuple of column types; `raw::execute` returns the
 //! rows affected. Guide: `querying.md` §20. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 

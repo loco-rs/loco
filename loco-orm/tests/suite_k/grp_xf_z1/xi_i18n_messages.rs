@@ -1,4 +1,4 @@
-//! Message catalogs the way Rails' I18n reads them (D2800, corpus app `i18nerr`): `%{value}` and `%{model}` in a
+//! Message catalogs the way Rails' I18n reads them: `%{value}` and `%{model}` in a
 //! message, interpolation of a rule's own `message`, `errors.format` and (with `customize_full_message`) the model and
 //! attribute formats, plural model names, `lookup_ancestors` for messages, `errors.attributes.<attr>.<kind>`,
 //! `%{errors}` in `record_invalid`, and a list of string literals for `inclusion`. SQLite always, Postgres when

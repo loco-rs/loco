@@ -1,6 +1,6 @@
-//! PostgreSQL range text and time zones (unit EA, D712): Rails `range_test.rb`'s string
-//! coercion, time zone awareness and `type_cast_for_schema` rows, on top of CO's `PgRange`
-//! (D1613/D1614).
+//! PostgreSQL range text and time zones: Rails `range_test.rb`'s string
+//! coercion, time zone awareness and `type_cast_for_schema` rows, on top of `PgRange`.
+//!
 //!
 //! The parse tests need no database. The column tests run when `ORM_PG_URL` is set.
 //! `PgRange<T>` has `FromStr`/`TryFrom<&str>`/`Display`: an empty string is the empty range, a
@@ -477,7 +477,7 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
         .await
         .unwrap()
         .render();
-    // Every default is a typed range value in the dump, as Rails dumps a Ruby Range (D1990).
+    // Every default is a typed range value in the dump, as Rails dumps a Ruby Range.
     for line in [
         r#"t.int4range("ints").default(loco_orm::pg::PgRange::<i32>::from(1_i32..10_i32));"#,
         r#"t.int4range("endless").default(loco_orm::pg::PgRange::<i32>::from(1_i32..));"#,
@@ -560,7 +560,7 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
 #[allow(dead_code)]
 const fn unused(_: Bound<i32>, _: Decimal) {}
 
-// ----- numrange infinity (D715) ----------------------------------------------------------------
+// ----- numrange infinity ----------------------------------------------------------------
 
 #[model(table_name = "ea_range_numinf")]
 pub struct NumInf {

@@ -1,5 +1,5 @@
 //! `Array::all` (`value = ALL(array)`) and `ArrayFuncs` (`array_append`, `array_prepend`,
-//! `array_remove`, `array_cat`, `cardinality`), D1881. Rails writes these in SQL (`where("? = ALL(scores)")`,
+//! `array_remove`, `array_cat`, `cardinality`). Rails writes these in SQL (`where("? = ALL(scores)")`,
 //! `update_all("tags = array_append(tags, 'x')")`); PostgreSQL only, `Unsupported` on SQLite.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -109,7 +109,7 @@ async fn postgres_behaviour() -> Result<()> {
     Ok(())
 }
 
-/// Rails sets `intervalstyle = iso_8601` on every PostgreSQL connection (D1881): an interval cast
+/// Rails sets `intervalstyle = iso_8601` on every PostgreSQL connection: an interval cast
 /// to text is ISO 8601, and typed reads (binary) are unchanged.
 #[tokio::test]
 async fn postgres_intervalstyle_is_iso_8601() -> Result<()> {

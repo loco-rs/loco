@@ -1,4 +1,4 @@
-//! Dependent cascades that come back to their start (unit G2, D188): a `has_one` with
+//! Dependent cascades that come back to their start: a `has_one` with
 //! `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
 //! the owner (`User` -> `Room` -> `User`), and a `has_one` that points at itself both ways.
 //! A delete in progress is remembered per call chain: a cascade that reaches the same

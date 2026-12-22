@@ -1,4 +1,4 @@
-//! D1857: Rails' `as_json` shapes: a `Json<T>` column embeds its document, a time has three
+//! Rails' `as_json` shapes: a `Json<T>` column embeds its document, a time has three
 //! fraction digits, a decimal drops trailing zeros, and an included relation that is nil has no key.
 use loco_orm::prelude::*;
 use loco_orm::{Serializable, Spec};

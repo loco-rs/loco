@@ -1,4 +1,4 @@
-//! Feature `multiple_databases` (KPI 7): every call names its database, so two `Db`
+//! Feature `multiple_databases`: every call names its database, so two `Db`
 //! handles hold two databases with the same model in each, and neither sees the
 //! other's rows or transactions. Guide: `basics.md` §14.
 

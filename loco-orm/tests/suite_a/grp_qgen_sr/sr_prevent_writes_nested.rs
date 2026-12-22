@@ -1,4 +1,4 @@
-//! `while_preventing_writes(false)` nested in `while_preventing_writes` (unit SR, D1650):
+//! `while_preventing_writes(false)` nested in `while_preventing_writes`:
 //! `PreventWrites::allowing_writes()` is the executor under the guard, so a write through it
 //! lands while the guard still refuses. SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

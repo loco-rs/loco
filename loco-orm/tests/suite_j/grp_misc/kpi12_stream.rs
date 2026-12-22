@@ -1,4 +1,4 @@
-//! KPI 12 `stream.interleaved` (D925): another operation is issued while a row iteration is
+//! `stream.interleaved`: another operation is issued while a row iteration is
 //! open. The batch iterators (`find_each`, `find_in_batches`, `in_batches`) are the only
 //! row-at-a-time reads, and each hands over a batch it already holds, so an inner operation on
 //! the same executor, or on the pool, must work; with a pool of one connection and a
@@ -170,7 +170,7 @@ async fn stream_interleaved_pool_size_1() {
     }
 }
 
-// -- `stream(db)`: one statement, rows read from a cursor as they are asked for (D927) --------
+// -- `stream(db)`: one statement, rows read from a cursor as they are asked for --------
 
 /// Walk `mine().stream(outer)`, running one inner operation per class on `inner` for each row.
 async fn interleave_cursor(

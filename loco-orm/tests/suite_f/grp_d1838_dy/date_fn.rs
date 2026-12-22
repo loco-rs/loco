@@ -1,4 +1,4 @@
-//! `loco_orm::sql::date` (D941): the calendar date of a timestamp, `date(x)` on SQLite and
+//! `loco_orm::sql::date`: the calendar date of a timestamp, `date(x)` on SQLite and
 //! `CAST(x AS DATE)` on PostgreSQL. SQLite always; Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §172 is `guide_date`.
 

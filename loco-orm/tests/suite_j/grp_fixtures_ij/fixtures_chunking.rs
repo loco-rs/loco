@@ -1,4 +1,4 @@
-//! Insert chunking (D655, D3500): rows of one table share a multi-row INSERT (Rails' bulk insert), up to a
+//! Insert chunking: rows of one table share a multi-row INSERT (Rails' bulk insert), up to a
 //! row or byte limit.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

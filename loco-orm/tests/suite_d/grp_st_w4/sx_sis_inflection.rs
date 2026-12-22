@@ -1,4 +1,4 @@
-//! D1118: Rails inflects `-sis` as `-ses` (`diagnosis` -> `diagnoses`), so a model named
+//! Rails inflects `-sis` as `-ses` (`diagnosis` -> `diagnoses`), so a model named
 //! `Diagnosis` reads the `diagnoses` table without a `table =` override.
 use loco_orm::prelude::*;
 

@@ -1,4 +1,4 @@
-//! `loco_orm::zone` (XK, D3024): `Time.zone`, `TimeWithZone` and the zone-aware attribute types.
+//! `loco_orm::zone`: `Time.zone`, `TimeWithZone` and the zone-aware attribute types.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::types::Attr;

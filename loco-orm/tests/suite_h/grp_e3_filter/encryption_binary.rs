@@ -1,4 +1,4 @@
-//! Encrypted binary columns (D1035): `EncryptedBytes` and `EncryptedJson` on `bytea`/`blob`.
+//! Encrypted binary columns: `EncryptedBytes` and `EncryptedJson` on `bytea`/`blob`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;

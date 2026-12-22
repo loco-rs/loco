@@ -1,5 +1,5 @@
 //! Rails `calculate` keeps a limit and an offset on the statement, where they bound the single
-//! aggregate row (unit XB, D1921): `limit(0)` and any offset leave no row, a larger limit all rows
+//! aggregate row: `limit(0)` and any offset leave no row, a larger limit all rows
 //! (`calculations.rb` `execute_simple_calculation`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

@@ -1,4 +1,4 @@
-//! W2c: a nullable `#[lock_version]` (NULL counts as 0, Rails' lock type), and the
+//! A nullable `#[lock_version]` (NULL counts as 0, Rails' lock type), and the
 //! record key in `Error::Stale`. Behaviour on SQLite always and on Postgres when
 //! `ORM_PG_URL` is set.
 

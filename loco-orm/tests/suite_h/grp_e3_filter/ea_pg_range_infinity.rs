@@ -1,4 +1,4 @@
-//! Rails `range_test` infinity and endless rows (unit EA, D717): `test_infinity_values`,
+//! Rails `range_test` infinity and endless rows: `test_infinity_values`,
 //! `test_endless_range_values`, and the string parse of custom-subtype ranges. Rails spells an
 //! endless range with `Float::INFINITY`; here it is an `Unbounded` bound, and a float subtype keeps
 //! a real infinite bound. PostgreSQL only; the live run needs `ORM_PG_URL`.

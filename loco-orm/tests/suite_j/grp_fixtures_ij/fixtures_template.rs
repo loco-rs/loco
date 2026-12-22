@@ -1,4 +1,4 @@
-//! Fixture rows beyond the five groups (D663): the template pass (ERB), database defaults and
+//! Fixture rows beyond the five groups: the template pass (ERB), database defaults and
 //! datetimes, binary and serialized values, and the `_fixture: ignore` key. SQLite always,
 //! PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

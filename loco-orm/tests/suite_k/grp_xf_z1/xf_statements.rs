@@ -1,6 +1,6 @@
-//! Unit XF (corpus app `statements`, D1901, D3780): `prepared_statements(false)` writes the values into the SQL
+//! `prepared_statements(false)` writes the values into the SQL
 //! (Rails); the Rails-visible statement registry holds reads only (Rails prepares and caches `SELECT`s; writes go
-//! through `exec_no_cache`); the driver also keeps a write that carries bound values prepared on the server (D3780:
+//! through `exec_no_cache`); the driver also keeps a write that carries bound values prepared on the server (
 //! one `INSERT` and one `UPDATE` shape here); and `clear_statement_cache` takes effect at once even for the
 //! connection that has just finished a statement. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 
@@ -138,7 +138,7 @@ async fn only_reads_are_in_the_registry_and_bound_writes_are_prepared_by_the_dri
             db.prepared_statements().is_empty(),
             "writes are not in the registry"
         );
-        // D3780: the driver prepares a write that has bound values, once per shape (an INSERT and an UPDATE).
+        // The driver prepares a write that has bound values, once per shape (an INSERT and an UPDATE).
         let pg = i64::from(db.dialect() == Dialect::Postgres);
         assert_eq!(
             server_side(&db).await,

@@ -1,4 +1,4 @@
-//! Unit M2 (D239): index and enum renames, migration timestamp validation, extensions and
+//! Index and enum renames, migration timestamp validation, extensions and
 //! schemas, validated checks in `change_table`, virtual tables, `INCLUDE` indexes, typed
 //! reference keys, `create_table_as`, `force: :cascade`, `xml`, `primary_key_prefix` and the
 //! migration filter. SQL snapshots are the text `Migrator::plan` gives per dialect (no
@@ -436,7 +436,7 @@ async fn guide_extensions_and_schemas() {
     .up()
     .await
     .unwrap();
-    // Installed in a schema other than the test's own, so it is named `schema.citext` (D953).
+    // Installed in a schema other than the test's own, so it is named `schema.citext`.
     assert!(db.schema().extension_enabled("citext").await.unwrap());
     // The dump names the extension in the DSL.
     let dump = db

@@ -1,4 +1,4 @@
-//! Features of unit S1 (D101): relation scopes, `has_and_belongs_to_many`, `dependent` on a
+//! Relation scopes, `has_and_belongs_to_many`, `dependent` on a
 //! `through` relation, nested `through`. SQL snapshots for SQLite and Postgres; the
 //! behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set.
 

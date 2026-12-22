@@ -1,4 +1,4 @@
-//! Foreign tables (SA, D954): Rails' `ForeignTableTest` (`adapters/postgresql/foreign_table_test.rb`).
+//! Foreign tables: Rails' `ForeignTableTest` (`adapters/postgresql/foreign_table_test.rb`).
 //! A `postgres_fdw` foreign table over a table of the same database reads as a data source but
 //! not as a table; a model over it reads, inserts, updates and deletes (it declares its own key,
 //! as the remote side has none). PostgreSQL runs when `ORM_PG_URL` is set; SQLite has no foreign

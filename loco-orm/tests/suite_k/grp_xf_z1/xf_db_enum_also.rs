@@ -1,5 +1,5 @@
 //! `#[also("Legacy")]` on a `#[db_enum]` variant: another stored text that reads as the variant and is never written (Rails'
-//! `find_sti_class` override mapping a stored name to a class; XF, D1872, corpus app `sti`). SQLite always; Postgres when
+//! `find_sti_class` override mapping a stored name to a class). SQLite always; Postgres when
 //! `ORM_PG_URL` is set.
 
 // Tests fail by panicking.

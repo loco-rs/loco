@@ -1,4 +1,4 @@
-//! `Preloader` (PL, D207): relations loaded for rows already in hand, target rows reused from
+//! `Preloader`: relations loaded for rows already in hand, target rows reused from
 //! a pool (`available`), and rows of several models loaded together. Guide §109.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -98,7 +98,7 @@ fn take(log: &Log) -> Vec<String> {
 
 /// The number of bound keys in the `IN (..)` list of a statement: `?` or `$n`.
 fn keys_in(sql: &str) -> usize {
-    // One owner reads `= ?` (D542), several read `IN (..)`.
+    // One owner reads `= ?`, several read `IN (..)`.
     if !sql.contains(" IN (") {
         return usize::from(
             sql.contains(".\"id\" = ") || sql.contains(" = ?") || sql.contains(" = $1"),

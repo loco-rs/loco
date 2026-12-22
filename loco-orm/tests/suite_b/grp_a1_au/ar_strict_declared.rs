@@ -1,4 +1,4 @@
-//! Declaration-level `strict_loading` (D1345): `#[has_many(x: T, strict_loading)]` and
+//! Declaration-level `strict_loading`: `#[has_many(x: T, strict_loading)]` and
 //! `#[model(strict_loading_by_default)]`. SQLite always, Postgres when `ORM_PG_URL` is set.
 //! Guide `querying.md` §353.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -38,7 +38,7 @@ pub struct Tag {
     pub label: String,
 }
 
-/// Strict by default, with an association that opts out (Rails `belongs_to :x, strict_loading: false`, D2807).
+/// Strict by default, with an association that opts out (Rails `belongs_to :x, strict_loading: false`).
 #[model(table_name = "sd_memos", strict_loading_by_default)]
 #[belongs_to(author: Author, strict_loading = false)]
 pub struct Memo {
@@ -97,7 +97,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(note.related(Note::author).sole().on(db).await.is_ok());
 
     // An `eager_load` joins the rows and marks them (Rails `join_dependency.rb`: `model.strict_loading! if
-    // node.strict_loading?`, D2807); the owner and the undeclared `notes` stay plain.
+    // node.strict_loading?`); the owner and the undeclared `notes` stay plain.
     let authors = Author::query()
         .eager_load(Author::books)
         .eager_load(Author::notes)
@@ -124,7 +124,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(!notes[0].is_strict_loading());
     assert_eq!(seen.lock().unwrap().len(), 1);
 
-    // `strict_loading = false` on the association wins over the model's default (D2807).
+    // `strict_loading = false` on the association wins over the model's default.
     let memo = Memo::new()
         .set(Memo::author_id, ann.id)
         .create()
@@ -132,11 +132,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert!(memo.is_strict_loading());
     assert!(memo.related(Memo::author).sole().on(db).await.is_ok());
-    // The mode predicates: `all` is the default, `n_plus_one_only` is a form of the record (D2807).
+    // The mode predicates: `all` is the default, `n_plus_one_only` is a form of the record.
     assert!(memo.is_strict_loading_all() && !memo.is_strict_loading_n_plus_one_only());
     let np = ann_row.clone().strict_loading_n_plus_one();
     assert!(np.is_strict_loading_n_plus_one_only() && !np.is_strict_loading_all());
-    // The log action reports the text Rails writes (D2807).
+    // The log action reports the text Rails writes.
     let logged = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = logged.clone();
     db.on_strict_loading_violation(move |e| sink.lock().unwrap().push(e.message()));

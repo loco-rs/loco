@@ -1,4 +1,4 @@
-//! PostgreSQL domains (D1152): `create_domain` / `drop_domain`, and a column of the domain
+//! PostgreSQL domains: `create_domain` / `drop_domain`, and a column of the domain
 //! type reading and writing the base type's Rust value (Rails `domain_test.rb` shape).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

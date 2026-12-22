@@ -1,4 +1,4 @@
-//! `CUBE`, `ROLLUP` and `GROUPING SETS` (unit AR, D566). SQL snapshots for both dialects
+//! `CUBE`, `ROLLUP` and `GROUPING SETS`. SQL snapshots for both dialects
 //! (SQLite answers `Unsupported`), and the behaviour against Postgres when `ORM_PG_URL` is
 //! set. `docs/guide/querying.md` §167 is `guide_page`.
 

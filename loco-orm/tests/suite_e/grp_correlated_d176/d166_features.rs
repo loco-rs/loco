@@ -1,4 +1,4 @@
-//! Unit H3 (D166): `Query::annotate` (Rails `annotate`, also as a relation scope) and
+//! `Query::annotate` (Rails `annotate`, also as a relation scope) and
 //! `Query::create_all` (Rails `relation.create([{..}, {..}])`). SQL snapshots for both
 //! dialects; the behaviour runs on SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §72.

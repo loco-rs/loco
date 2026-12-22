@@ -1,4 +1,4 @@
-//! Rails `PostgresqlTimestampTest` (D1985): `load_infinity_and_beyond`, `save_infinity_and_beyond`,
+//! Rails `PostgresqlTimestampTest`: `load_infinity_and_beyond`, `save_infinity_and_beyond`,
 //! `bc_timestamp`, `bc_timestamp_leap_year`, `bc_timestamp_year_zero`. Expectations are Rails'.
 //! `d965_infinity` covers dates and floats; this covers `timestamp` and `timestamptz` columns.
 

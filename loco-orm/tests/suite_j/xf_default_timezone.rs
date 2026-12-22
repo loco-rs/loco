@@ -1,4 +1,4 @@
-//! Unit XF (D1849): `ConnectOptions::default_timezone(DefaultTimezone::Local)`, per connection: SQLite writes
+//! `ConnectOptions::default_timezone(DefaultTimezone::Local)`, per connection: SQLite writes
 //! and reads `timestamp` text as local wall time (the process zone, here `America/New_York`), a literal written
 //! into the SQL is local wall time, PostgreSQL keeps the server's session `TimeZone` instead of forcing UTC.
 //! `Timestamp` stays a UTC instant in Rust. The default is UTC. SQLite always, PostgreSQL when `ORM_PG_URL`

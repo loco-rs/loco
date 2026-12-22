@@ -1,4 +1,4 @@
-//! Deferred-audit rows with no native Rust test (unit CW/TS): PostgreSQL timestamp infinity and
+//! Rows with no other native Rust test: PostgreSQL timestamp infinity and
 //! BC round trips, SQLite quoting, and the `ar/adapter_test` rows (table alias, select methods
 //! over a relation, retry, invalidated transactions). SQLite always; PostgreSQL when
 //! `ORM_PG_URL` is set, else the PostgreSQL run is skipped.

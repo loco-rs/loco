@@ -1,5 +1,5 @@
-//! KPI 12 (D931): the filter, order and page features executed under the contexts of the
-//! maturity space. One read battery (comparison, set, null, pattern and boolean filters,
+//! The filter, order and page features executed under the contexts of the
+//! execution contexts. One read battery (comparison, set, null, pattern and boolean filters,
 //! ordering with null placement and reversal, limit, offset, `paginate` and `distinct`)
 //! runs on the pool, in a transaction, at savepoint depths 1, 2 and 5, on a one-connection
 //! pool, on a current-thread runtime, through a reader, in-memory and WAL SQLite and a

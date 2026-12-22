@@ -1,4 +1,4 @@
-//! Integer-backed enums (unit EN, D191): `#[db_enum(int)]`, SPEC §2.4. A unit enum whose
+//! Integer-backed enums: `#[db_enum(int)]`, SPEC §2.4. A unit enum whose
 //! discriminants are the stored integers (Rails `enum :last_read, { unread: 0, reading: 2, read: 3 }`)
 //! encodes and decodes on both dialects, an unknown stored integer is `Error::Decode` naming the
 //! value, filters, order and select type-check against the enum, and it can be an STI
@@ -278,7 +278,7 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
         2
     );
     // An `Option` field reads a stored value that names no variant as `None`, as Rails reads
-    // `nil` (D1876, superseding D191 for `Option` fields); the required field above keeps the
+    // `nil` (for `Option` fields only); the required field above keeps the
     // decode error because Rust has no nil to give it.
     raw::execute("INSERT INTO d191_books (title, last_read, \"before\") VALUES ('opt', 0, 9)")
         .run()
@@ -335,7 +335,7 @@ async fn guide_int_sti(db: &Db) -> Result<()> {
         .on(db)
         .await?;
     // The discriminator of an STI family stays strict even as an `Option` field: an unknown class
-    // name is Rails' `SubclassNotFound`, not nil (D1876 reads other `Option` enums as `None`).
+    // name is Rails' `SubclassNotFound`, not nil (other `Option` enums read it as `None`).
     match Member::query().order(Member::id).all().on(db).await {
         Err(Error::Decode { message, .. }) => {
             assert_eq!(message, "`9` is not a value of `Kind`");

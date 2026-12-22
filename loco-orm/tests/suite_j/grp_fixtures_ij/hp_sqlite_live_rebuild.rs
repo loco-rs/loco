@@ -1,4 +1,4 @@
-//! D1178: a SQLite rebuild of a table the migration catalog does not know (created by raw
+//! A SQLite rebuild of a table the migration catalog does not know (created by raw
 //! SQL, or changed by `execute`) reflects the live table and rebuilds from that (SPEC 10.6).
 #![allow(
     clippy::panic,

@@ -1,4 +1,4 @@
-//! BE (D1037): KPI 15 faults against the telemetry shapes. A chunked `insert_all` aborted midway
+//! Faults against the telemetry shapes. A chunked `insert_all` aborted midway
 //! (a unique violation in a later chunk, a dropped connection, a dropped future), an `upsert_all`
 //! cancelled by a statement timeout or `pg_cancel_backend` while it waits on a row lock, and an
 //! exhausted pool. Every fault leaves no partial rows, the error is typed, and the pool recovers.
