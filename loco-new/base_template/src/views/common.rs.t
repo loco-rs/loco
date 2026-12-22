@@ -10,7 +10,7 @@ use ts_rs::TS;
 /// own `Pager`. Build it with [`Page::from_orm`] rather than by hand — that
 /// is what keeps the two in step.
 #[derive(serde::Serialize, serde::Deserialize, TS)]
-{%- if settings.asset and settings.asset.kind == "client" %}
+{%- if settings.asset and settings.asset.kind in ["client", "inertia"] %}
 #[ts(export, export_to = "../frontend/src/bindings/")]
 {%- endif %}
 pub struct Page<T: TS> {
@@ -44,7 +44,7 @@ impl<T: TS> Page<T> {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
-{%- if settings.asset and settings.asset.kind == "client" %}
+{%- if settings.asset and settings.asset.kind in ["client", "inertia"] %}
 #[ts(export, export_to = "../frontend/src/bindings/")]
 {%- endif %}
 pub struct ApiError {

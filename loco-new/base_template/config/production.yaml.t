@@ -66,6 +66,22 @@ server:
       must_exist: true
       uri: "/"
       path: "frontend/dist"
+  {%- elif settings.asset.kind == "inertia" %}
+    fallback:
+      enable: false
+    # Serves the files the frontend build writes. Their names carry a hash, so
+    # they are cached for a year. The page itself comes from the controllers.
+    static:
+      enable: true
+      must_exist: false
+      precompressed: false
+      cache_control: "public, max-age=31536000, immutable"
+      folder:
+        uri: "/assets"
+        path: "frontend/dist/assets"
+    # Refuses cross-site form posts (Rails' protect_from_forgery).
+    forgery_protection:
+      enable: true
   {%- endif -%}
 
   {%- endif -%}
@@ -198,6 +214,14 @@ auth:
     secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds
     expiration: 604800 # 7 days
+{%- endif %}
+{%- if settings.asset and settings.asset.kind == "inertia" and not settings.auth %}
+
+auth:
+  # Signs the session cookie, which carries flash messages and validation
+  # errors to the next page. Generate one with `openssl rand -base64 64`.
+  session:
+    secret: <%= get_env(name="SESSION_SECRET") %>
 {%- endif %}
 
 # The app's own settings, read as `AppSettings` (src/settings.rs). A block

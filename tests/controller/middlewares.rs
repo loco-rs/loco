@@ -389,7 +389,7 @@ async fn static_assets() {
         },
         fallback: base_static_path.join("404.html"),
         precompressed: false,
-        cache_control: None,
+        cache_control: Some("max-age=60".to_string()),
     });
 
     let port = get_available_port().await;
@@ -399,6 +399,7 @@ async fn static_assets() {
         .await
         .expect("valid response");
 
+    assert_eq!(get_static_html.headers()["cache-control"], "max-age=60");
     assert_eq!(
         get_static_html.text().await.expect("text response"),
         "<h1>static content</h1>".to_string()
@@ -408,6 +409,8 @@ async fn static_assets() {
         .await
         .expect("valid response");
 
+    // The file may exist after the next deploy.
+    assert!(!get_fallback.headers().contains_key("cache-control"));
     assert_eq!(
         get_fallback.text().await.expect("text response"),
         "<h1>404 not found</h1>".to_string()

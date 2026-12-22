@@ -51,6 +51,22 @@ server:
       must_exist: true
       uri: "/"
       path: "frontend/dist"
+  {%- elif settings.asset.kind == "inertia" %}
+    fallback:
+      enable: false
+    # Serves the files the frontend build writes. Their names carry a hash, so
+    # they are cached for a year. The page itself comes from the controllers.
+    static:
+      enable: true
+      must_exist: false
+      precompressed: false
+      cache_control: "public, max-age=31536000, immutable"
+      folder:
+        uri: "/assets"
+        path: "frontend/dist/assets"
+    # Refuses cross-site form posts (Rails' protect_from_forgery).
+    forgery_protection:
+      enable: true
   {%- endif -%}
 
   {%- endif -%}
@@ -195,6 +211,14 @@ auth:
     # `from:` is one of Bearer, Cookie, Query. Cookie and Query also take a
     # `name:`. A YAML list of these tries each in order and uses the first
     # that yields a token. See https://loco.rs/docs/how-to/jwt-locations
+{%- endif %}
+{%- if settings.asset and settings.asset.kind == "inertia" and not settings.auth %}
+
+auth:
+  # Signs the session cookie, which carries flash messages and validation
+  # errors to the next page. Production reads it from SESSION_SECRET.
+  session:
+    secret: development-session-secret-change-me-0123456789abcdef
 {%- endif %}
 
 # The app's own settings, read as `AppSettings` (src/settings.rs): validated at

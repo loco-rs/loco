@@ -57,6 +57,9 @@ use loco::{
     AssetsOption::Clientside,
     BackgroundOption::QueueSqlite
 )]
+// Inertia pages, without and with a database
+#[case(DBOption::None, AssetsOption::Inertia, BackgroundOption::Async)]
+#[case(DBOption::Sqlite, AssetsOption::Inertia, BackgroundOption::Async)]
 fn test_starter_combinations(
     #[case] db: DBOption,
     #[case] asset: AssetsOption,
@@ -318,17 +321,39 @@ fn test_combination(
             // returned 401 while claiming 200), and a paginated page envelope
             // (the tutorial showed a bare array).
             if asset != AssetsOption::Clientside {
-                tester.run_boot(
-                    "development",
-                    &[],
-                    &[
+                let routes = if asset == AssetsOption::Inertia {
+                    // A visitor is sent to sign in; the public pages answer
+                    // with the page object in the HTML.
+                    [
+                        RouteCheck {
+                            path: "/movies_apis",
+                            accept: "text/html",
+                            status: 303,
+                            body_contains: &[],
+                        },
+                        RouteCheck {
+                            path: "/public_notes",
+                            accept: "text/html",
+                            status: 200,
+                            // `/` is escaped in the page object.
+                            body_contains: &[
+                                r#""component":"public_notes\/Index""#,
+                                "\"items\"",
+                                "\"total_items\"",
+                            ],
+                        },
+                    ]
+                } else {
+                    [
                         RouteCheck {
                             path: "/api/movies_apis",
+                            accept: "*/*",
                             status: 401,
                             body_contains: &[],
                         },
                         RouteCheck {
                             path: "/api/public_notes",
+                            accept: "*/*",
                             status: 200,
                             body_contains: &[
                                 "\"items\"",
@@ -338,21 +363,24 @@ fn test_combination(
                                 "\"total_items\"",
                             ],
                         },
-                    ],
-                );
+                    ]
+                };
+                tester.run_boot("development", &[], &routes);
             }
         }
     }
 }
 
-#[test]
-fn embedded_assets_with_clientside_is_rejected() {
+#[rstest::rstest]
+fn embedded_assets_with_a_frontend_is_rejected(
+    #[values(AssetsOption::Clientside, AssetsOption::Inertia)] asset: AssetsOption,
+) {
     let sel = wizard::Selections {
         db: DBOption::None,
         background: BackgroundOption::Async,
-        asset: AssetsOption::Clientside,
+        asset,
     };
-    // embedded requested with clientside must be an error
+    // embedded requested with a frontend must be an error
     assert!(settings::Settings::from_wizard_checked(
         "x",
         &sel,
@@ -499,12 +527,12 @@ fn process_is_alive(pid: u32) -> bool {
 /// client and TLS stack; "did this return 200 over loopback" needs neither.
 /// The body comes back raw — callers only ever substring-match it, so response
 /// framing (`content-length` or chunked) does not have to be interpreted.
-fn http_get(port: u16, path: &str) -> std::io::Result<(u16, String)> {
+fn http_get(port: u16, path: &str, accept: &str) -> std::io::Result<(u16, String)> {
     let mut stream = TcpStream::connect(("127.0.0.1", port))?;
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: {accept}\r\nConnection: close\r\n\r\n"
     )?;
 
     let mut response = Vec::new();
@@ -528,13 +556,15 @@ fn http_get(port: u16, path: &str) -> std::io::Result<(u16, String)> {
 }
 
 fn http_status(port: u16, path: &str) -> std::io::Result<u16> {
-    http_get(port, path).map(|(status, _)| status)
+    http_get(port, path, "*/*").map(|(status, _)| status)
 }
 
-/// One assertion about a booted app's HTTP surface: the path to request, the
+/// One assertion about a booted app's HTTP surface: the request, the
 /// status it must answer, and substrings its body must contain.
 struct RouteCheck<'a> {
     path: &'a str,
+    /// The `Accept` header: a browser asks for `text/html`.
+    accept: &'a str,
     status: u16,
     body_contains: &'a [&'a str],
 }
@@ -684,7 +714,7 @@ impl Tester {
 
         let route_results: Vec<_> = routes
             .iter()
-            .map(|check| (check, http_get(port, check.path)))
+            .map(|check| (check, http_get(port, check.path, check.accept)))
             .collect();
 
         let _ = server.kill();

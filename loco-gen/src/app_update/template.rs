@@ -71,7 +71,7 @@ pub struct Background {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Asset {
-    /// `server` or `client`.
+    /// `server`, `client` or `inertia`.
     pub kind: &'static str,
 }
 

@@ -10,7 +10,7 @@
 //! it once a page has had the chance to show it.
 //!
 //! A flash is consumed by the first response that is not a redirect and is
-//! `text/html`. It therefore survives a redirect chain, and a JSON, image or
+//! `text/html`, or an [Inertia](crate::controller::inertia) page. It therefore survives a redirect chain, and a JSON, image or
 //! asset request that happens in between, and is shown exactly once (Phoenix's
 //! rule; Rails' "the very next request" loses flashes to a favicon hit).
 //! `HEAD` requests and prefetches (`Sec-Purpose: prefetch` and its
@@ -43,7 +43,7 @@ use crate::{
             add_flash_cookie, flash_cookie_name, read_flash, FlashData, FreshFlash, Session,
         },
     },
-    controller::middleware::MiddlewareLayer,
+    controller::{inertia::X_INERTIA, middleware::MiddlewareLayer},
     Result,
 };
 
@@ -198,14 +198,16 @@ fn replace_flash(
     }
 }
 
-/// Whether `res` is a page that could have shown the flash.
+/// Whether `res` is a page that could have shown the flash: HTML, or the JSON
+/// of a page for the Inertia client.
 fn is_page(res: &Response) -> bool {
-    !res.status().is_redirection()
-        && res
-            .headers()
+    let is_html = || {
+        res.headers()
             .get(header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
             .is_some_and(|v| v.trim_start().to_ascii_lowercase().starts_with("text/html"))
+    };
+    !res.status().is_redirection() && (res.headers().contains_key(X_INERTIA) || is_html())
 }
 
 async fn run(
@@ -403,6 +405,15 @@ mod tests {
             Some("application/json")
         )));
         assert!(!is_page(&response(StatusCode::OK, None)));
+    }
+
+    #[test]
+    fn a_page_for_the_inertia_client_consumes_the_flash() {
+        let mut res = response(StatusCode::OK, Some("application/json"));
+        res.headers_mut().insert(X_INERTIA, "true".parse().unwrap());
+        assert!(is_page(&res));
+        *res.status_mut() = StatusCode::SEE_OTHER;
+        assert!(!is_page(&res));
     }
 
     #[test]

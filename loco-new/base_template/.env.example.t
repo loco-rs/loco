@@ -30,6 +30,10 @@
 
 # Secret for signing cookies and password reset links. Generate one the same way.
 # SESSION_SECRET=
+{%- elif settings.asset and settings.asset.kind == "inertia" %}
+
+# Secret for signing cookies. Generate one with `openssl rand -base64 64`.
+# SESSION_SECRET=
 {%- endif %}
 {%- if settings.background %}
 {%- if settings.background.mode == "BackgroundQueue" %}

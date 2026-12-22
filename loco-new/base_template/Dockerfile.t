@@ -2,7 +2,7 @@
 # The production image, a static binary on a small runtime:
 #   docker build -t {{settings.package_name}} .
 
-{% if settings.asset and settings.asset.kind == "client" -%}
+{% if settings.asset and settings.asset.kind in ["client", "inertia"] -%}
 FROM node:22-alpine AS frontend
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
@@ -43,7 +43,7 @@ COPY config config
 # Translations are read from disk.
 COPY assets/i18n assets/i18n
 COPY assets/shared.ftl assets/shared.ftl
-{%- elif settings.asset and settings.asset.kind == "client" %}
+{%- elif settings.asset and settings.asset.kind in ["client", "inertia"] %}
 COPY --from=frontend /app/frontend/dist frontend/dist
 {%- endif %}
 RUN mkdir -p storage && chown app:app storage

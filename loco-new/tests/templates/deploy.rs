@@ -21,13 +21,18 @@ fn deploy_files(
         BackgroundOption::QueueSqlite
     )]
     background: BackgroundOption,
-    #[values(AssetsOption::Serverside, AssetsOption::Clientside, AssetsOption::None)]
+    #[values(
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia,
+        AssetsOption::None
+    )]
     asset: AssetsOption,
 ) {
     let selections = Selections {
         db: db.clone(),
         background: background.clone(),
-        asset,
+        asset: asset.clone(),
     };
     let mut settings = Settings::from_wizard("my_app", &selections, OS::Linux);
     settings.kamal = true;
@@ -35,6 +40,10 @@ fn deploy_files(
 
     let dockerfile = read(&generator, "Dockerfile");
     assert!(dockerfile.contains("/app/bin/docker-entrypoint"));
+    assert_eq!(
+        dockerfile.contains("COPY --from=frontend /app/frontend/dist frontend/dist"),
+        matches!(asset, AssetsOption::Clientside | AssetsOption::Inertia)
+    );
     let entrypoint = read(&generator, "bin/docker-entrypoint");
     assert!(entrypoint.contains("my_app-cli start --all"));
     assert_eq!(

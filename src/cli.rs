@@ -963,8 +963,15 @@ impl DeploymentKind {
             if asset_folder.exists() {
                 paths.push(asset_folder.clone());
             }
-            if !static_assets.folder.path.starts_with(&asset_folder) {
-                paths.push(PathBuf::from(&static_assets.folder.path));
+            if loco_gen::is_inertia(std::path::Path::new(".")) {
+                // `index.html`, beside the assets, is the HTML around every page.
+                paths.push(PathBuf::from("frontend/dist"));
+            }
+            if !paths
+                .iter()
+                .any(|p| static_assets.folder.path.starts_with(p))
+            {
+                paths.push(static_assets.folder.path.clone());
             }
             if !static_assets.fallback.starts_with(asset_folder) {
                 paths.push(PathBuf::from(&static_assets.fallback));

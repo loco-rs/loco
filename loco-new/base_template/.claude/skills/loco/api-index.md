@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::testing::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`EnqueuedJob`, `Method`, `RouteTable`, `app`, `db`, `prelude`, `redaction`, `request`, `routing`, `select`, `selector`, `sign_in`
+`EnqueuedJob`, `Method`, `RouteTable`, `app`, `db`, `inertia`, `prelude`, `redaction`, `request`, `routing`, `select`, `selector`, `sign_in`
 
 ## `loco_rs`
 
@@ -1118,6 +1118,7 @@ since they restate the trait's own API.
 - `variant` **Fields** — The input parsed, and one or more rules failed
 - `fn` **errors**`(self: &Self) -> Option<&ModelValidationErrors>` — The failed rules, when the input parsed and failed them
 - `fn` **flash**`(self: Self, session: Session) -> Result<Session>` — Flashes the errors and the submitted input for the next page, where
+- `fn` **flash_errors**`(self: Self, session: Session) -> Result<Session>` — [`Invalid::flash`] without the submitted input, for a client that
 
 ### `Rules`
 
@@ -1212,24 +1213,28 @@ since they restate the trait's own API.
 - `struct` **InertiaConfig** — The app's Inertia settings, registered in
 - `const` **PLACEHOLDER** — The placeholder in the HTML shell that becomes the page element
 - `const` **X_INERTIA** — Request header: the request comes from the Inertia client
+- `const` **X_INERTIA_ERROR_BAG** — Request header: the name the page wants its validation errors under
 - `const` **X_INERTIA_LOCATION** — Response header: a client-side visit to an address the client must load
 - `const` **X_INERTIA_PARTIAL_COMPONENT** — Request header: the component a partial reload is for
 - `const` **X_INERTIA_PARTIAL_DATA** — Request header: the props a partial reload asks for
 - `const` **X_INERTIA_PARTIAL_EXCEPT** — Request header: the props a partial reload leaves out
-- `const` **X_INERTIA_VERSION** — Request header: the asset version the client has
+- `const` **X_INERTIA_REDIRECT** — Response header: a page of this app the client must visit, when a plain
+- `const` **X_INERTIA_VERSION** — Request header: the asset version the client has. Also on the `409` that
 
 ### `Inertia`
 
 - `fn` **is_inertia**`(self: &Self) -> bool` — Whether the request comes from the Inertia client rather than a
 - `fn` **location**`(self: &Self, to: &str) -> Result<Response>` — Send the client to an address it must load itself, such as another
-- `fn` **page**`(self: &Self, component: &str, props: impl Trait) -> Result<Value>` — The page object of the protocol: `component`, `props`, `url` and
+- `fn` **page**`(self: &Self, component: &str, props: impl Trait) -> Result<Value>` — The page object of the protocol: `component`, `props`, `url`,
 - `fn` **redirect**`(self: &Self, to: &str) -> Result<Response>` — Send the client to `to`, inside the app: `303` after a `PUT`, `PATCH`
 - `fn` **render**`(self: &Self, component: &str, props: impl Trait) -> Result<Response>` — The page `component` with `props`, which must serialize to a JSON
 - `fn` **share**`(self: Self, key: &str, value: impl Trait) -> Self` — Props every page of this request carries, besides its own (Rails'
 
 ### `InertiaConfig`
 
+- `fn` **from_file**`(path: impl Trait) -> Self` — Takes the shell from the HTML file the frontend build writes, and a
 - `fn` **new**`(version: impl Trait) -> Self` — A config whose asset version is `version`, with the default shell
+- `fn` **share**`(self: Self, key: &str, value: impl Trait) -> Self` — A prop every page of the app carries, such as the app's name
 - `fn` **shell**`(self: Self, shell: impl Trait) -> Self` — The HTML a browser visit gets. [`PLACEHOLDER`] (`@inertia`) is replaced
 ## `controller::jobs_dashboard`
 
@@ -2780,6 +2785,9 @@ since they restate the trait's own API.
 - `fn` **cleanup_db**`(self: &Self)` — Cleans up the database
 - `fn` **get_connection_str**`(self: &Self) -> &str` — Returns the connection string
 - `fn` **init_db**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Initializes the database
+## `testing::inertia`
+
+- `fn` **inertia_page**`(res: &TestResponse) -> Value` — The page object of an [Inertia](crate::controller::inertia) response: its
 ## `testing::jobs`
 
 - `struct` **EnqueuedJob**` { id: String, name: String, queue: String, args: Value, run_at: Option<DateTime<Utc>> }` — A job a test queued

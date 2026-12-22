@@ -7,3 +7,6 @@ pub mod home;
 {%- if settings.asset and settings.asset.kind == "server" %}
 pub mod page;
 {%- endif -%}
+{%- if settings.asset and settings.asset.kind == "inertia" %}
+pub mod greetings;
+{%- endif -%}

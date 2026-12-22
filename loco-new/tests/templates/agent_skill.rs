@@ -50,7 +50,12 @@ fn run_generator(asset: AssetsOption) -> TestGenerator {
 
 #[rstest]
 fn every_app_ships_the_whole_loco_skill(
-    #[values(AssetsOption::None, AssetsOption::Serverside, AssetsOption::Clientside)]
+    #[values(
+        AssetsOption::None,
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia
+    )]
     asset: AssetsOption,
 ) {
     let generator = run_generator(asset);
@@ -82,7 +87,12 @@ fn every_app_ships_the_whole_loco_skill(
 
 #[rstest]
 fn every_app_ships_agents_md(
-    #[values(AssetsOption::None, AssetsOption::Serverside, AssetsOption::Clientside)]
+    #[values(
+        AssetsOption::None,
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia
+    )]
     asset: AssetsOption,
 ) {
     let generator = run_generator(asset);

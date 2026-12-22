@@ -79,6 +79,16 @@ fn a_new_app_is_up_to_date() {
         (
             DBOption::Sqlite,
             BackgroundOption::Async,
+            AssetsOption::Inertia,
+        ),
+        (
+            DBOption::None,
+            BackgroundOption::Async,
+            AssetsOption::Inertia,
+        ),
+        (
+            DBOption::Sqlite,
+            BackgroundOption::Async,
             AssetsOption::None,
         ),
         (
@@ -141,6 +151,13 @@ fn a_replay_is_what_loco_new_writes() {
             AssetsOption::Clientside,
             true,
         ),
+        (
+            DBOption::Sqlite,
+            Some(BackgroundOption::Async),
+            AssetsOption::Inertia,
+            true,
+        ),
+        (DBOption::None, None, AssetsOption::Inertia, false),
         (DBOption::None, None, AssetsOption::None, false),
     ] {
         let theirs = settings::Settings {
@@ -170,10 +187,10 @@ fn a_replay_is_what_loco_new_writes() {
                 queue_kind: b.queue_kind.clone(),
             }),
             asset: theirs.asset.as_ref().map(|a| template::Asset {
-                kind: if a.kind == AssetsOption::Clientside {
-                    "client"
-                } else {
-                    "server"
+                kind: match a.kind {
+                    AssetsOption::Clientside => "client",
+                    AssetsOption::Inertia => "inertia",
+                    _ => "server",
                 },
             }),
             auth,

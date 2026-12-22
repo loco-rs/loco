@@ -110,7 +110,12 @@ fn each_config_file_is_valid_yaml_unrendered(
         BackgroundOption::QueuePostgres
     )]
     background: BackgroundOption,
-    #[values(AssetsOption::None, AssetsOption::Serverside, AssetsOption::Clientside)]
+    #[values(
+        AssetsOption::None,
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia
+    )]
     asset: AssetsOption,
 ) {
     let generator = run_generator(db, background, asset);

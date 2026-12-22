@@ -18,7 +18,9 @@
 //!   `auth.session.secret`, named `__Host-loco_csrf` when cookies are
 //!   `Secure` so a sibling subdomain cannot set it. Token mode runs the
 //!   `header` check first, like Rails, so a cross-site request is refused
-//!   even when it carries a token.
+//!   even when it carries a token. An [Inertia](crate::controller::inertia)
+//!   page sets the readable `XSRF-TOKEN` cookie, and the `X-XSRF-TOKEN` header
+//!   its client copies it to is accepted too.
 //!
 //! The `Origin`/`Host` comparison needs the `Host` header the browser sent:
 //! a reverse proxy must pass it through (or list the public origin in
@@ -56,6 +58,13 @@ use crate::{
 pub const DEFAULT_FIELD: &str = "authenticity_token";
 /// Default name of the request header that carries the token.
 pub const DEFAULT_HEADER: &str = "x-csrf-token";
+/// The header the Inertia client (and axios) copies [`XSRF_COOKIE`] to.
+#[cfg(feature = "auth")]
+const XSRF_HEADER: &str = "x-xsrf-token";
+/// The cookie, readable by scripts, that an Inertia page leaves a masked token
+/// in.
+#[cfg(feature = "auth")]
+const XSRF_COOKIE: &str = "XSRF-TOKEN";
 /// Default name of the cookie that holds the token.
 pub const DEFAULT_COOKIE: &str = "loco_csrf";
 
@@ -299,7 +308,7 @@ mod token {
     use axum::{
         body::{Body, Bytes},
         extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Multipart, Request},
-        http::{header, request::Parts, StatusCode},
+        http::{header, request::Parts, HeaderValue, StatusCode},
         middleware::Next,
         response::{IntoResponse, Response},
     };
@@ -307,7 +316,9 @@ mod token {
     use rand::RngCore;
     use tower::{Layer, ServiceExt};
 
-    use super::{is_unsafe, refuse, refuse_cross_site, ForgeryProtection};
+    use super::{
+        is_unsafe, refuse, refuse_cross_site, ForgeryProtection, XSRF_COOKIE, XSRF_HEADER,
+    };
     use crate::{
         app::AppContext,
         auth::cookies::{self, CookieOptions, Key, SignedCookies},
@@ -364,6 +375,8 @@ mod token {
         raw: [u8; TOKEN_LEN],
         field: String,
         header: String,
+        /// Whether cookies are `Secure`.
+        secure: bool,
         /// Set once a page used the token, so the cookie is only sent then.
         used: AtomicBool,
     }
@@ -392,11 +405,12 @@ mod token {
     }
 
     impl CsrfToken {
-        pub(super) fn new(raw: [u8; TOKEN_LEN], config: &ForgeryProtection) -> Self {
+        pub(super) fn new(raw: [u8; TOKEN_LEN], config: &ForgeryProtection, secure: bool) -> Self {
             Self(Arc::new(Inner {
                 raw,
                 field: config.field.clone(),
                 header: config.header.clone(),
+                secure,
                 used: AtomicBool::new(false),
             }))
         }
@@ -423,6 +437,18 @@ mod token {
         #[must_use]
         pub fn header(&self) -> &str {
             &self.0.header
+        }
+
+        /// `Set-Cookie` with a masked token for a client that reads it from a
+        /// cookie.
+        pub(crate) fn xsrf_cookie(&self) -> Option<HeaderValue> {
+            let options = CookieOptions {
+                secure: self.0.secure,
+                max_age: None,
+            };
+            let mut cookie = options.cookie(XSRF_COOKIE, self.masked());
+            cookie.set_http_only(false);
+            HeaderValue::from_str(&cookie.to_string()).ok()
         }
 
         /// Whether `candidate` (a value from [`masked`](Self::masked)) matches
@@ -470,15 +496,15 @@ mod token {
             .unwrap_or_default()
     }
 
-    /// The token the request carries: the header, else the form field.
+    /// The token the request carries: a header, else the form field.
     /// Returns the request rebuilt around its (possibly buffered) body.
     async fn submitted(
         settings: &Settings,
         req: Request,
     ) -> std::result::Result<(Option<String>, Request), Box<Response>> {
-        if let Some(value) = req
-            .headers()
-            .get(settings.config.header.as_str())
+        if let Some(value) = [settings.config.header.as_str(), XSRF_HEADER]
+            .iter()
+            .find_map(|name| req.headers().get(*name))
             .and_then(|v| v.to_str().ok())
         {
             return Ok((Some(value.to_string()), req));
@@ -571,7 +597,7 @@ mod token {
             rand::rng().fill_bytes(&mut raw);
             raw
         });
-        let token = CsrfToken::new(raw, &settings.config);
+        let token = CsrfToken::new(raw, &settings.config, settings.options.secure);
 
         let mut req = req;
         if is_unsafe(req.method()) && !settings.config.is_exempt(req.uri().path()) {
@@ -784,14 +810,14 @@ mod tests {
     #[cfg(feature = "auth")]
     #[test]
     fn masked_tokens_differ_and_verify() {
-        let token = token::CsrfToken::new([7u8; 32], &ForgeryProtection::default());
+        let token = token::CsrfToken::new([7u8; 32], &ForgeryProtection::default(), false);
         let a = token.masked();
         let b = token.masked();
         assert_ne!(a, b);
         assert!(token.verify(&a));
         assert!(token.verify(&b));
         assert!(!token.verify("nope"));
-        let other = token::CsrfToken::new([8u8; 32], &ForgeryProtection::default());
+        let other = token::CsrfToken::new([8u8; 32], &ForgeryProtection::default(), false);
         assert!(!other.verify(&a));
     }
 }

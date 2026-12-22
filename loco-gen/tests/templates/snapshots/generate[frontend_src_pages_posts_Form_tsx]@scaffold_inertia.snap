@@ -1,0 +1,121 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+import { useForm } from '@inertiajs/react'
+import type { FormEvent } from 'react'
+import type { PostStatus } from '../../bindings/PostStatus'
+import type { PostView } from '../../bindings/PostView'
+
+const STATUS_OPTIONS: PostStatus[] = ['draft', 'published']
+
+// What `Params` in `src/controllers/posts.rs` reads.
+type Fields = Omit<PostView, 'id' | 'created_at' | 'updated_at' | 'meta' | 'user_id'> & {
+  meta: any
+}
+
+/** Creates a Post, or updates the one it is given. */
+export default function Form({ item }: { item?: PostView }) {
+  const form = useForm<Fields>({
+    title: item?.title ?? '',
+    status: item?.status ?? 'draft',
+    views: item ? item.views : null,
+    live: item?.live ?? false,
+    published_at: item ? item.published_at : null,
+    meta: item?.meta ?? {},
+  })
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (item) {
+      form.put(`/posts/${item.id}`)
+    } else {
+      form.post('/posts')
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <div>
+        <label htmlFor="title">Title</label>{' '}
+        <input
+          id="title"
+          type="text"
+          value={form.data.title}
+          onChange={(event) => form.setData('title', event.target.value)}
+          required
+        />
+        {form.errors.title && <p role="alert">{form.errors.title}</p>}
+      </div>
+      <div>
+        <label htmlFor="status">Status</label>{' '}
+        <select
+          id="status"
+          value={form.data.status}
+          onChange={(event) =>
+            form.setData('status', event.target.value as PostStatus)
+          }
+        >
+          {STATUS_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+        {form.errors.status && <p role="alert">{form.errors.status}</p>}
+      </div>
+      <div>
+        <label htmlFor="views">Views</label>{' '}
+        <input
+          id="views"
+          type="number"
+          value={form.data.views ?? ''}
+          onChange={(event) =>
+            form.setData('views', event.target.value === '' ? null : Number(event.target.value))
+          }
+        />
+        {form.errors.views && <p role="alert">{form.errors.views}</p>}
+      </div>
+      <div>
+        <label htmlFor="live">Live</label>{' '}
+        <input
+          id="live"
+          type="checkbox"
+          checked={form.data.live}
+          onChange={(event) => form.setData('live', event.target.checked)}
+        />
+        {form.errors.live && <p role="alert">{form.errors.live}</p>}
+      </div>
+      <div>
+        <label htmlFor="published_at">Published at</label>{' '}
+        <input
+          id="published_at"
+          type="datetime-local"
+          value={form.data.published_at?.slice(0, 16) ?? ''}
+          onChange={(event) =>
+            form.setData('published_at', event.target.value ? `${event.target.value}:00Z` : null)
+          }
+        />
+        {form.errors.published_at && <p role="alert">{form.errors.published_at}</p>}
+      </div>
+      <div>
+        <label htmlFor="meta">Meta</label>{' '}
+        <textarea
+          id="meta"
+          defaultValue={JSON.stringify(form.data.meta)}
+          onChange={({ target }) => {
+            try {
+              form.setData('meta', JSON.parse(target.value))
+              target.setCustomValidity('')
+            } catch {
+              target.setCustomValidity('Enter valid JSON.')
+            }
+          }}
+          required
+        />
+        {form.errors.meta && <p role="alert">{form.errors.meta}</p>}
+      </div>
+      <button disabled={form.processing}>{item ? 'Save' : 'Create'}</button>
+    </form>
+  )
+}

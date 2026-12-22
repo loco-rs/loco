@@ -4,8 +4,8 @@
 //! Renders the `User` and `Session` models, their migration, the `sessions`
 //! and `passwords` controllers, the mailer and request tests, then edits the
 //! config (`auth.session`, `auth.strategies`) and the `loco-rs` features. An
-//! app that renders views gets forms and a cookie; any other app a JSON API
-//! that answers a token.
+//! app that renders views or Inertia pages gets forms and a cookie; any other
+//! app a JSON API that answers a token.
 
 use std::{
     fs,
@@ -55,9 +55,10 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
         )));
     }
 
-    // Templates are rendered by the view engine initializer; without it
-    // there is nothing to show a form with.
-    let html = rrgen.exists("src/initializers/view_engine.rs");
+    // Forms are Inertia pages, or templates the view engine initializer
+    // renders; without either there is nothing to show a form with.
+    let inertia = crate::is_inertia(root);
+    let html = inertia || rrgen.exists("src/initializers/view_engine.rs");
     let mut writes = plan_config(root, html)?;
     let mut messages = Vec::new();
     plan_features(root, &mut writes, &mut messages);
@@ -74,7 +75,13 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
         "lists_models": crate::model::lists_models(root),
     });
     let mut results = crate::render_template(rrgen, Path::new("authentication/common"), &vars)?;
-    let kind = if html { "html" } else { "api" };
+    let kind = if inertia {
+        "inertia"
+    } else if html {
+        "html"
+    } else {
+        "api"
+    };
     let shaped = crate::render_template(rrgen, &Path::new("authentication").join(kind), &vars)?;
     results.rrgen.extend(shaped.rrgen);
     results.local_templates.extend(shaped.local_templates);

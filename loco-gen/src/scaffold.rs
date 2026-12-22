@@ -18,7 +18,8 @@ use crate::{
 /// frontend (`frontend/src/api/<plural>.ts` + `frontend/src/pages/<plural>/
 /// *.tsx` + the `routes.tsx` injection) is emitted only when `frontend` is
 /// `true` -- i.e. the app has a clientside `frontend/` -- so non-SPA apps get
-/// no orphan frontend files.
+/// no orphan frontend files. An app whose frontend is Inertia gets pages for
+/// all seven actions instead of the JSON API.
 ///
 /// `auth` controls whether the generated handlers take an `auth::JWT`
 /// extractor. It defaults to `true` at the CLI (secure by default) — `--no-auth`
@@ -48,6 +49,14 @@ pub fn generate(
              generate the model (`generate model`) and write the controller by hand"
         )));
     }
+    let inertia = crate::is_inertia(&appinfo.working_dir);
+    if inertia && auth && !crate::has_authentication(rrgen) {
+        return Err(crate::Error::Message(
+            "this app has no sign-in to put the pages behind: run `cargo loco generate \
+             authentication` first, or pass `--no-auth` for pages anyone can open"
+                .to_string(),
+        ));
+    }
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
     ensure_views_module(rrgen, appinfo)?;
     ensure_requests_module(rrgen, appinfo)?;
@@ -60,7 +69,7 @@ pub fn generate(
     // no frontend that conjured a `frontend/` tree out of nothing every time
     // the suite ran, so the attribute has to follow the same condition the
     // frontend templates do.
-    api_vars["frontend"] = serde_json::Value::Bool(frontend);
+    api_vars["frontend"] = serde_json::Value::Bool(frontend || inertia);
 
     // Behind the app's own sign-in the handlers take `CurrentUser`; an app
     // written before that has JWT extractors on each.
@@ -77,6 +86,16 @@ pub fn generate(
         "auth: auth::JWTWithUser<User>"
     });
     api_vars["owner_id"] = json!(if protected { "user.id" } else { "auth.user.id" });
+
+    if inertia {
+        // The view is the same; the controller renders pages with it.
+        for templates in ["scaffold/api/view.t", "scaffold/inertia"] {
+            let res = render_template(rrgen, Path::new(templates), &api_vars)?;
+            gen_result.rrgen.extend(res.rrgen);
+            gen_result.local_templates.extend(res.local_templates);
+        }
+        return Ok(gen_result);
+    }
 
     // Backend (view + controller) -- always emitted.
     let res = render_template(rrgen, Path::new("scaffold/api"), &api_vars)?;
@@ -228,6 +247,22 @@ const fn frontend_input_kind(col: &Column) -> &'static str {
     }
 }
 
+/// Whether the column is an object or an array on the wire, which an Inertia
+/// form edits as JSON text.
+const fn is_json_text(col: &Column) -> bool {
+    matches!(
+        &col.kind,
+        ColumnKind::Array(_)
+            | ColumnKind::Scalar(
+                ScalarType::Json
+                    | ScalarType::Jsonb
+                    | ScalarType::Blob
+                    | ScalarType::VarBinary { .. }
+                    | ScalarType::BinaryLen { .. }
+            )
+    )
+}
+
 /// The `New.tsx` initial-state JS literal for a non-enum column: `bool` gets
 /// `false`, any nullable column gets `null`, numeric-input columns get `0`,
 /// everything else (`text/textarea/text_number/date/datetime`) gets `""`. Enum
@@ -240,6 +275,11 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
         "null".to_string()
     } else if input_kind == "number" {
         "0".to_string()
+    } else if is_json_text(col) {
+        match &col.kind {
+            ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) => "{}".to_string(),
+            _ => "[]".to_string(),
+        }
     } else {
         "\"\"".to_string()
     }
@@ -341,10 +381,15 @@ fn build_field(
         "owner": owner,
         "sample": sample_json(col),
         "is_enum": false,
+        "is_json": matches!(
+            &col.kind,
+            ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb)
+        ),
         "enum_type": Value::Null,
         "options_const": Value::Null,
         "input_kind": input_kind,
         "initial_value": initial_value,
+        "json_text": is_json_text(col),
     });
     (field, None)
 }
@@ -456,15 +501,6 @@ fn build_api_context(
     if with_tz {
         prelude_imports.insert("Timestamp");
     }
-    if columns.iter().any(|c| {
-        matches!(
-            &c.kind,
-            ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb)
-        )
-    }) {
-        prelude_imports.insert("orm");
-    }
-
     let prelude_use = if prelude_imports.is_empty() {
         Value::Null
     } else {
@@ -486,7 +522,12 @@ fn build_api_context(
         .iter()
         .find(|c| matches!(c.kind, ColumnKind::Scalar(ScalarType::String)))
         .or_else(|| columns.first())
-        .map(|c| c.name.clone());
+        .map(|c| match &c.kind {
+            ColumnKind::Reference { fk_field, .. } => {
+                fk_field.clone().unwrap_or_else(|| format!("{}_id", c.name))
+            }
+            _ => c.name.clone(),
+        });
 
     // Route-injection payloads for `frontend/src/routes.tsx` (see
     // `frontend_list.t`'s `injections`): built here, rather than looped in
@@ -541,6 +582,9 @@ fn build_api_context(
     let frontend_nav_injection =
         format!("          <li><Link to=\\\"/{snake_plural}\\\">{pascal_plural}</Link></li>");
 
+    let inertia_nav_injection =
+        format!("          <li><Link href=\\\"/{snake_plural}\\\">{pascal_plural}</Link></li>");
+
     let has_owner = fields.iter().any(|f| f["owner"] == true);
     // The generated request test creates a row only when every field the client
     // sends has a value it can invent; a key to another table has none.
@@ -549,6 +593,7 @@ fn build_api_context(
         .all(|f| f["owner"] == true || !f["sample"].is_null());
     json!({
         "has_owner": has_owner,
+        "has_json": fields.iter().any(|f| f["is_json"] == true),
         // rustfmt sorts `use` trees alphabetically, so the template has to
         // emit them in that order or `cargo fmt --check` fails.
         "views_before_common": snake_plural.as_str() < "common",
@@ -568,5 +613,6 @@ fn build_api_context(
         "frontend_imports_injection": frontend_imports_injection,
         "frontend_routes_injection": frontend_routes_injection,
         "frontend_nav_injection": frontend_nav_injection,
+        "inertia_nav_injection": inertia_nav_injection,
     })
 }
