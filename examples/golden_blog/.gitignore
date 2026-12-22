@@ -4,3 +4,4 @@
 *.sqlite-wal
 Cargo.lock
 /bindings
+/tmp

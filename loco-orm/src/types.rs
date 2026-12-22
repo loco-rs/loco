@@ -53,6 +53,48 @@ pub enum LogicalType {
     Enum(&'static str),
 }
 
+impl LogicalType {
+    /// The type's name as a migration writes it (`bigint`, `text`, `timestamp`); an array is its
+    /// element's name and `[]`.
+    #[must_use]
+    pub fn name(self) -> std::borrow::Cow<'static, str> {
+        match self {
+            Self::Bool => "boolean".into(),
+            Self::SmallInt => "smallint".into(),
+            Self::Integer => "integer".into(),
+            Self::BigInt => "bigint".into(),
+            Self::Real => "real".into(),
+            Self::Double => "double".into(),
+            Self::Decimal => "decimal".into(),
+            Self::Text => "text".into(),
+            Self::Bytes => "binary".into(),
+            Self::Timestamp => "timestamptz".into(),
+            Self::NaiveDateTime => "timestamp".into(),
+            Self::Date => "date".into(),
+            Self::Time => "time".into(),
+            Self::Uuid => "uuid".into(),
+            Self::Json => "json".into(),
+            Self::Array(element) => match element {
+                Element::Bool => "boolean[]",
+                Element::SmallInt => "smallint[]",
+                Element::Integer => "integer[]",
+                Element::BigInt => "bigint[]",
+                Element::Double => "double[]",
+                Element::Text => "text[]",
+                Element::Uuid => "uuid[]",
+                Element::NaiveDateTime => "timestamp[]",
+                Element::Timestamp => "timestamptz[]",
+                Element::Decimal => "decimal[]",
+                Element::Json => "json[]",
+                Element::Enum(_, array) => array,
+            }
+            .into(),
+            Self::Pg(kind) => format!("{kind:?}").to_ascii_lowercase().into(),
+            Self::Enum(name) => name.into(),
+        }
+    }
+}
+
 /// The element type of an array column (`Vec<T>`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]

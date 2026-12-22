@@ -30,8 +30,8 @@ mod driver;
 mod render;
 
 pub mod coded;
-/// Absent from trybuild's probe builds, as the guide below: with Rhai loaded rustc writes
-/// `std::iter::Iterator` where the recorded `.stderr` files have `Iterator`.
+// Absent from trybuild's probe builds, as the guide below: with Rhai loaded rustc writes
+// `std::iter::Iterator` where the recorded `.stderr` files have `Iterator`.
 #[cfg(all(feature = "console", not(trybuild)))]
 pub mod console;
 /// What the macros generate for the console goes through this, so that it is there exactly when
@@ -384,8 +384,8 @@ pub mod __private {
     };
     pub use crate::model::{
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow,
-        Instantiable, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete,
-        Writable,
+        Instantiable, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, ScopeNames,
+        SoftDelete, Writable,
     };
     pub use crate::password::{
         assign_password, check_password, password, AssignedValues, ResetsPassword, SecurePassword,

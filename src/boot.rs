@@ -11,9 +11,9 @@ use axum::Router;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
-use crate::cli::output::say;
 #[cfg(loco_db)]
 use crate::db;
+use crate::say::say;
 use crate::{
     app::{AppContext, Hooks, Initializer},
     banner::print_banner,
@@ -759,8 +759,9 @@ fn route_table<H: Hooks>(config: &Config) -> RouteTable {
     RouteTable::from_routes(&drawn_routes::<H>()).with_host(config.server.full_url())
 }
 
-/// Serves `routes` alone the way boot serves an app's: mounted on `app`,
-/// behind the middleware of `H`, with `ctx` as the state. `ctx.routes` is the
+/// Serves `routes` alone the way boot serves an app's.
+///
+/// They are mounted on `app`, behind the middleware of `H`, with `ctx` as the state. `ctx.routes` is the
 /// table of `routes`, so `path()` finds them. For a test that needs a router
 /// without booting an app.
 ///

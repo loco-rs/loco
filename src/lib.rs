@@ -5,6 +5,10 @@
 // to without churn. Suppressed on Linux CI but not on macOS, so it also made
 // the lint gate platform-dependent.
 #![allow(clippy::must_use_candidate)]
+// Extractors, tasks and hooks implement `async fn` trait methods whose shape is
+// axum's or the app's; many read a header or a map and never await. Spelling
+// the returned future by hand would be noisier and no faster.
+#![allow(clippy::unused_async_trait_impl)]
 #![doc = include_str!("../README.md")]
 
 pub use self::errors::Error;
@@ -42,8 +46,11 @@ pub mod cache;
 pub mod cli;
 pub mod clock;
 pub mod config;
+#[cfg(all(feature = "console", loco_db))]
+mod console;
 pub mod controller;
 pub mod credentials;
+pub mod describe;
 mod env_vars;
 pub mod environment;
 pub mod errors;
@@ -55,6 +62,7 @@ pub mod mailer;
 pub mod net;
 #[cfg(feature = "notifications")]
 pub mod notifications;
+mod say;
 pub mod scheduler;
 mod spawn;
 pub use spawn::spawn;

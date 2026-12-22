@@ -198,7 +198,7 @@ fn value_after(line: &[u8], start: usize, end: usize, listed: bool) -> Option<Fo
     }
     let next = *line.get(at)?;
     let value_end = if next == b'"' || next == b'\\' {
-        string_end(line, at)?
+        string_end(line, at)
     } else if matches!(next, b'[' | b'{' | b'(') {
         balanced_end(line, at)
     } else {
@@ -247,11 +247,11 @@ fn skip_ansi(line: &[u8], mut at: usize) -> usize {
 }
 
 /// The end of the string whose opening quote, plain or escaped, is at `at`.
-fn string_end(line: &[u8], at: usize) -> Option<usize> {
+fn string_end(line: &[u8], at: usize) -> usize {
     let depth = line[at..].iter().take_while(|b| **b == b'\\').count();
     let mut i = at + depth;
     if line.get(i) != Some(&b'"') {
-        return Some(bare_end(line, at));
+        return bare_end(line, at);
     }
     i += 1;
     let mut slashes = 0;
@@ -261,7 +261,7 @@ fn string_end(line: &[u8], at: usize) -> Option<usize> {
             // An escaped quote inside the string has more backslashes before
             // it than the ones that open and close it.
             b'"' if (depth == 0 && slashes % 2 == 0) || (depth > 0 && slashes <= depth) => {
-                return Some(i + 1);
+                return i + 1;
             }
             _ => slashes = 0,
         }
@@ -271,7 +271,7 @@ fn string_end(line: &[u8], at: usize) -> Option<usize> {
         i += 1;
     }
     // Cut short: everything left is the value.
-    Some(line.len())
+    line.len()
 }
 
 /// The end of the bracketed value that opens at `at`.
@@ -281,7 +281,7 @@ fn balanced_end(line: &[u8], at: usize) -> usize {
     while i < line.len() {
         match line[i] {
             b'"' => {
-                i = string_end(line, i).unwrap_or(line.len());
+                i = string_end(line, i);
                 continue;
             }
             b'[' | b'{' | b'(' => depth += 1,

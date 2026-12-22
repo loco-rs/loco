@@ -14,6 +14,9 @@ use loco_rs::{
     {%- if settings.auth %}
     db,
     {%- endif %}
+    {%- if settings.db %}
+    describe::Models,
+    {%- endif %}
     environment::Environment,
     {%- if settings.background %}
     jobs::Jobs,
@@ -83,6 +86,17 @@ impl Hooks for App {
 
     fn jobs(jobs: &mut Jobs) {
         jobs.register::<DownloadJob>();
+    }
+    {%- endif %}
+
+    {%- if settings.db %}
+
+    #[allow(unused_variables)]
+    fn models(models: &mut Models) {
+        // models-inject (do not remove)
+        {%- if settings.auth %}
+        models.register::<User>();
+        {%- endif %}
     }
     {%- endif %}
 

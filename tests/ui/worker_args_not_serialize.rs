@@ -1,6 +1,8 @@
 use loco_rs::{app::AppContext, bgworker::BackgroundWorker, Result};
+use serde::Deserialize;
 
 // Does not derive `Serialize`.
+#[derive(Deserialize)]
 struct Args;
 
 struct Worker;

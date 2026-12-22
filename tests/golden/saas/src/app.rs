@@ -7,6 +7,7 @@ use loco_rs::{
     config::Config,
     controller::RouteSet,
     db,
+    describe::Models,
     environment::Environment,
     jobs::Jobs,
     task::Tasks,
@@ -64,6 +65,14 @@ impl Hooks for App {
 
     fn jobs(jobs: &mut Jobs) {
         jobs.register::<DownloadJob>();
+    }
+
+    #[allow(unused_variables)]
+    fn models(models: &mut Models) {
+        models.register::<crate::models::session::Session>();
+        models.register::<crate::models::posts::Post>();
+        // models-inject (do not remove)
+        models.register::<User>();
     }
 
     #[allow(unused_variables)]

@@ -167,6 +167,7 @@ where
 ///     let response = request.get("/endpoint").await;
 /// });
 /// ```
+#[allow(clippy::future_not_send)]
 pub async fn request_with_config<H: Hooks, F, Fut>(config: RequestConfig, callback: F)
 where
     F: FnOnce(TestServer, AppContext) -> Fut,

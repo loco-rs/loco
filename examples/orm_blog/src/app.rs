@@ -7,6 +7,7 @@ use loco_rs::{
     config::Config,
     controller::RouteSet,
     db,
+    describe::Models,
     environment::Environment,
     task::Tasks,
     Result,
@@ -50,6 +51,14 @@ impl Hooks for App {
     fn tasks(tasks: &mut Tasks) {
         tasks.register(tasks::prune_drafts::PruneDrafts);
         tasks.register(tasks::seed_blog::SeedBlog);
+    }
+
+    fn models(models: &mut Models) {
+        models
+            .register::<User>()
+            .register::<Post>()
+            .register::<Comment>()
+            .register::<Tag>();
     }
 
     fn migrations() -> loco_rs::orm::migrate::Migrations {

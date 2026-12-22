@@ -8,7 +8,8 @@
 //! "does this symbol exist and what is it called?".
 //!
 //! `skills/loco/` answers both, and this command owns the two parts of it that
-//! a human cannot be trusted to maintain:
+//! a human cannot be trusted to maintain (with `cli.md`, the command
+//! reference, read from the command line parser):
 //!
 //! 1. **`api-index.md`** — the crate's public surface, derived from rustdoc
 //!    JSON. A hand-written API list would rot within one release.
@@ -174,8 +175,34 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
         }
     }
 
+    cli_reference(project_dir, check)?;
     mirror(project_dir, check)?;
     root_agents_md(project_dir, check)?;
+    Ok(())
+}
+
+/// Regenerate `cli.md`, the command reference, from the command line parser.
+///
+/// The parser is private to loco-rs, so its own test writes (or checks) the
+/// file.
+fn cli_reference(project_dir: &Path, check: bool) -> eyre::Result<()> {
+    let mut test = duct::cmd!(
+        "cargo",
+        "test",
+        "-q",
+        "-p",
+        "loco-rs",
+        "--all-features",
+        "--lib",
+        "the_skill_describes_this_command_line"
+    )
+    .dir(project_dir)
+    .stdout_null();
+    if !check {
+        test = test.env("LOCO_UPDATE_SKILLS", "1");
+    }
+    test.run()
+        .map_err(|e| eyre::eyre!("skills/loco/cli.md is stale or could not be written: {e}"))?;
     Ok(())
 }
 

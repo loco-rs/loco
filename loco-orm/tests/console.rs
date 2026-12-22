@@ -8,7 +8,7 @@
     reason = "test code"
 )]
 
-#[allow(dead_code, unused_imports)]
+#[allow(unused_imports)]
 #[path = "w4_support/common.rs"]
 mod common;
 

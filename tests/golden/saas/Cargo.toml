@@ -9,6 +9,12 @@ default-run = "saas-cli"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[features]
+default = ["console"]
+# `cargo loco console`, `eval` and `runner`. To leave them out of a release:
+# `cargo build --release --no-default-features`.
+console = ["loco-rs/console"]
+
 [workspace.dependencies]
 loco-rs = { version="*", path = "../../..", default-features = false }
 

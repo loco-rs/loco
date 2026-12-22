@@ -130,7 +130,7 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: OEOYscce6bPMqloOHDn0
+    secret: lz2I6fHCRYv2eLD6xGFD
     # Token expiration time in seconds
     expiration: 604800 # 7 days
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.

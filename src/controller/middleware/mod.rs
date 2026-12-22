@@ -106,6 +106,8 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
 /// layer configured from `config/<env>.yaml`. The app edits it in
 /// [`Hooks::middleware`](crate::app::Hooks::middleware).
 #[allow(clippy::unnecessary_lazy_evaluations)]
+// One flat list, a layer per entry: splitting it would hide the order.
+#[allow(clippy::too_many_lines)]
 #[must_use]
 pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     // Shortened reference to middlewares

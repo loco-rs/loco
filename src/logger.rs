@@ -119,9 +119,27 @@ pub fn init<H: Hooks>(config: &config::Logger) -> Result<()> {
 ///
 /// # Errors
 /// As [`init`].
-#[cfg(loco_db)]
+#[cfg(all(loco_db, feature = "cli"))]
 pub(crate) fn init_for_db_command<H: Hooks>(config: &config::Logger, verbose: bool) -> Result<()> {
     init_for_app(H::app_name(), config, !verbose)
+}
+
+/// [`init`] for `cargo loco console`: warnings and errors only, unless the level is `trace`.
+/// The prompt prints each line's SQL itself, and the first `app.get(..)` boots the router, which
+/// logs every route. `RUST_LOG` and `override_filter` still show it all.
+///
+/// # Errors
+/// As [`init`].
+#[cfg(all(feature = "console", loco_db))]
+pub(crate) fn init_for_console<H: Hooks>(config: &config::Logger) -> Result<()> {
+    let mut config = config.clone();
+    if !matches!(
+        config.level,
+        LogLevel::Trace | LogLevel::Error | LogLevel::Off
+    ) {
+        config.level = LogLevel::Warn;
+    }
+    init::<H>(&config)
 }
 
 // The body lives outside the generic so each app does not compile its own
@@ -187,7 +205,7 @@ fn init_for_app(app_name: &str, config: &config::Logger, quiet_sql: bool) -> Res
 
     if config.enable {
         // Under `--json` stdout holds the one JSON object: logs go to stderr.
-        let console_layer = if crate::cli::output::json_mode() {
+        let console_layer = if crate::say::json_mode() {
             init_layer(std::io::stderr, &config.format, true)
         } else {
             init_layer(std::io::stdout, &config.format, true)

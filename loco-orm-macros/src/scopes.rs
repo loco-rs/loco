@@ -18,7 +18,7 @@ use syn::{
 };
 
 /// The ORM crate the arguments of `#[attribute(crate = path)]` name, `::loco_orm` when none.
-pub(crate) fn orm_crate(args: Tokens, attribute: &str) -> Result<Tokens> {
+pub fn orm_crate(args: Tokens, attribute: &str) -> Result<Tokens> {
     let mut krate = None;
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(args)?;
     for meta in metas {
@@ -63,6 +63,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
     };
     let trait_name = format_ident!("{}Scopes", model_name);
 
+    let mut scope_names = Vec::new();
     let mut console = Vec::new();
     let mut statics = Vec::new();
     let mut decls = Vec::new();
@@ -97,6 +98,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
 
         let name = func.sig.ident.clone();
+        scope_names.push(name.to_string());
         let hidden = format_ident!("__scope_{}", name);
         let vis = func.vis.clone();
         let (generics, where_clause) = (&func.sig.generics, &func.sig.generics.where_clause);
@@ -156,6 +158,15 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         "The `#[scope]` functions of [`{model_name}`] as methods of its query, so scopes chain: \
          `{model_name}::a().b()`."
     );
+    // Only the block over the model's own query names the model's scopes: a second block, over
+    // another query type, must not declare the constant again.
+    let own = matches!(&parse_query(&query_ty)?, Some(args) if args.len() == 1);
+    let names_const = own.then(|| {
+        quote! {
+            #[doc(hidden)]
+            pub const __SCOPES: &'static [&'static str] = &[#(#scope_names),*];
+        }
+    });
     let console = (!console.is_empty()).then(|| {
         let traits = crate::gen_console::argument_traits(&krate);
         quote! {
@@ -175,11 +186,25 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
     Ok(quote! {
         #block
         #console
-        impl #model { #(#statics)* }
+        impl #model {
+            #names_const
+            #(#statics)*
+        }
         #[doc = #doc]
         #[allow(dead_code)]
         #trait_vis trait #trait_name { #(#decls)* }
         impl #trait_name for #query_ty { #(#defs)* }
+    })
+}
+
+/// The type arguments of a query type (`Query<Post>`: one), `None` when it has none.
+fn parse_query(query: &Tokens) -> Result<Option<Vec<syn::GenericArgument>>> {
+    let Type::Path(path) = syn::parse2::<Type>(query.clone())? else {
+        return Ok(None);
+    };
+    Ok(match path.path.segments.last().map(|s| &s.arguments) {
+        Some(syn::PathArguments::AngleBracketed(a)) => Some(a.args.iter().cloned().collect()),
+        _ => None,
     })
 }
 

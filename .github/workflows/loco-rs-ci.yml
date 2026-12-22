@@ -47,12 +47,14 @@ jobs:
       # `--workspace` is not decoration: this repo has a root package, so a
       # bare `cargo clippy` lints `loco-rs` and nothing else. `xtask` and
       # `loco-gen` are workspace members and had never been linted once.
+      # The ORM's test and benchmark crates are left out here and in the doc
+      # step: nobody depends on them and they are not published.
       - name: Run cargo clippy
-        run: cargo clippy --workspace --all-features -- -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
+        run: cargo clippy --workspace --exclude 'loco-orm-bench*' --exclude 'loco-orm-conformance*' --exclude loco-orm-corpus --exclude loco-orm-fault --all-features -- -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
       # A `[Type]` that no longer resolves is a dead link on docs.rs, and
       # nothing was checking: twelve had accumulated from renames.
       - name: Run cargo doc
-        run: cargo doc --no-deps --all-features --workspace
+        run: cargo doc --no-deps --all-features --workspace --exclude 'loco-orm-bench*' --exclude 'loco-orm-conformance*' --exclude loco-orm-corpus --exclude loco-orm-fault
         env:
           RUSTDOCFLAGS: >-
             -D rustdoc::broken_intra_doc_links
@@ -79,6 +81,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
@@ -92,6 +95,14 @@ jobs:
       - run: |
           for f in sqlite,redis postgres,testing auth,redis; do
             cargo check --lib --no-default-features --features "$f"
+          done
+      # Loco embedded as a library, without the `cli` feature: it compiles,
+      # and nothing only the command line uses is left behind.
+      - name: Check and clippy without the cli feature
+        run: |
+          for f in "" sqlite postgres,auth,mailer sqlite,postgres,auth,mailer,oauth,redis,notifications,testing; do
+            cargo check -p loco-rs --no-default-features --features "$f"
+            cargo clippy -p loco-rs --lib --no-default-features --features "$f" -- -D warnings
           done
 
   # loco-rs on loco-orm (features `sqlite`/`postgres`): the seam compiles on its own, and

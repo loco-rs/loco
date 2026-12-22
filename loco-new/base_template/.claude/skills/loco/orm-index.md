@@ -1504,7 +1504,7 @@ since they restate the trait's own API.
 - `trait` **AsDbError** — The error type of a [`Db::transaction_with`](crate::Db::transaction_with) block can say whether it…
 - `trait` **AsyncDestroyer** — Where a `destroy_async` job goes (Rails' Active Job queue adapter)
 - `struct` **Base** — A family of models that share one `connects_to` (a Rails abstract class such as `PrimaryBase`)
-- `struct` **CacheGroup** — The caches whose writes empty each other: every cache over one pool is in the pool's group, and…
+- `struct` **CacheGroup** — The caches whose writes empty each other: every cache over one pool is in the pool's group (Rails…
 - `struct` **CacheHit** — A read answered from the cache, as [`Cached::on_hit`] reports it
 - `struct` **CacheStats**` { hits: u64, misses: u64, clears: u64, size: usize }` — Counters of one cache, shared by every view of it
 - `struct` **Cached** — An executor with a query cache over it
@@ -4309,6 +4309,7 @@ since they restate the trait's own API.
 - **toggle**`(self: &Self, column: C) -> Self::Changes`
 - **touch**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **touch_columns**`(self: &Self, columns: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **update**`(self: &Self, changes: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **valid**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **valid_in**`(self: &Self, context: impl Trait) -> Result<(), ValidationErrors>`
 - **valid_without_queries**`(self: &Self) -> Result<(), ValidationErrors>`
@@ -4339,7 +4340,6 @@ since they restate the trait's own API.
 - **touch_later**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **touch_saved**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **try_destroy**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
-- **update**`(self: &Self, changes: C) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **valid_in_with**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors>`
 - **valid_with**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
 - **with_lock**`(self: &Self, f: F) -> Run<impl Trait, PrimaryOnly>`

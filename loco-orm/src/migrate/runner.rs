@@ -1019,7 +1019,7 @@ impl<'a> Migrator<'a> {
         let entries = self.entries()?;
         let (version, name) = entries
             .last()
-            .map_or((0, "schema".to_owned()), |e| (e.version, e.name.clone()));
+            .map_or_else(|| (0, "schema".to_owned()), |e| (e.version, e.name.clone()));
         let body = Migrations::new().table_names(&self.migrations.names).add(
             version,
             &name,

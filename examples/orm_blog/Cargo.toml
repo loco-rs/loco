@@ -7,6 +7,10 @@ edition = "2024"
 publish = false
 default-run = "orm_blog-cli"
 
+[features]
+default = ["console"]
+console = ["loco-rs/console"]
+
 [dependencies]
 loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "db-sqlite", "db-postgres", "cache_inmem"] }
 serde = { version = "1", features = ["derive"] }
