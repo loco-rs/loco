@@ -1,5 +1,6 @@
+use loco_rs::testing::prelude::*;
 use loco_rs::TestServer;
-use serial_test::serial;
+use reference_spa::app::App;
 
 use super::prepare_data;
 
@@ -34,10 +35,9 @@ async fn seed_posts(request: &TestServer, token: &str, count: usize) {
 /// so an app has one pagination vocabulary -- pin all four names, not just the
 /// items.
 #[tokio::test]
-#[serial]
 async fn list_answers_with_the_page_envelope() {
-    crate::support::request(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
+    request::<App, _, _>(|request, _ctx| async move {
+        let user = prepare_data::init_user_login(&request).await;
         seed_posts(&request, &user.token, 3).await;
 
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
@@ -67,10 +67,9 @@ async fn list_answers_with_the_page_envelope() {
 /// `total_pages` -- which the scaffold's own envelope did not even carry --
 /// reports 2.
 #[tokio::test]
-#[serial]
 async fn list_paginates() {
-    crate::support::request(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
+    request::<App, _, _>(|request, _ctx| async move {
+        let user = prepare_data::init_user_login(&request).await;
         seed_posts(&request, &user.token, 3).await;
 
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
@@ -98,10 +97,9 @@ async fn list_paginates() {
 /// `#[serde(flatten)]` together -- the filter is useless if supplying it resets
 /// pagination to defaults, and vice versa.
 #[tokio::test]
-#[serial]
 async fn list_filters_and_paginates_together() {
-    crate::support::request(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
+    request::<App, _, _>(|request, _ctx| async move {
+        let user = prepare_data::init_user_login(&request).await;
         seed_posts(&request, &user.token, 3).await;
 
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
@@ -141,9 +139,8 @@ async fn list_filters_and_paginates_together() {
 /// caller gets nothing. Worth pinning next to the tests that do send a token:
 /// they would all still pass if the extractor were dropped.
 #[tokio::test]
-#[serial]
 async fn list_rejects_an_anonymous_caller() {
-    crate::support::request(|request, _ctx| async move {
+    request::<App, _, _>(|request, _ctx| async move {
         let response = request.get("/api/posts").await;
         assert_eq!(response.status_code(), 401);
     })

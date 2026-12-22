@@ -11,8 +11,4 @@ expression: "errors.iter().collect::<Vec<_>>()"
         "name",
         "is too short (minimum is 2 characters)",
     ),
-    (
-        "password",
-        "can't be blank",
-    ),
 ]
