@@ -40,8 +40,9 @@ const ROUTE_TABLES: [&str; 2] = [
 /// The scaffold also injects a nav entry, so a generated resource is reachable
 /// from somewhere other than the address bar. Same rrgen 0.6 rule applies: lose
 /// the anchor and `loco g scaffold` fails outright.
-const HOME_PAGES: [&str; 2] = [
+const HOME_PAGES: [&str; 3] = [
     "loco-new/base_template/frontend/src/pages/Home.tsx",
+    "loco-new/base_template/frontend_inertia/src/pages/Home.tsx",
     "examples/reference_spa/frontend/src/pages/Home.tsx",
 ];
 

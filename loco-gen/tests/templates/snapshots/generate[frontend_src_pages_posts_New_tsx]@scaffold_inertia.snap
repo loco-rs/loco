@@ -1,0 +1,19 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+import { Head, Link } from '@inertiajs/react'
+import Form from './Form'
+
+export default function New() {
+  return (
+    <main>
+      <Head title="New Post" />
+      <h1>New Post</h1>
+      <Form />
+      <p>
+        <Link href="/posts">Back to the list</Link>
+      </p>
+    </main>
+  )
+}

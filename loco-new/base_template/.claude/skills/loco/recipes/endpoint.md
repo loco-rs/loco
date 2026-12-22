@@ -3,7 +3,8 @@
 ```sh
 cargo loco generate controller posts index show        # JSON controller + request test
 cargo loco generate scaffold posts title:string!       # model + migration + view + CRUD controller
-                                                       # (+ React pages when the app has frontend/)
+                                                       # (+ React pages when the app has frontend/;
+                                                       # Inertia pages in an Inertia app)
 ```
 
 Handlers carry the Rails action names — `index`, `show`, `new`, `create`, `edit`,
@@ -105,6 +106,42 @@ pub async fn create(
   `Hooks::middlewares`. The `flash()`, `old()` and `field_errors()` functions
   exist in view templates, not in mailer templates.
 - Not included: `flash.now` (render-only, no redirect) and `flash.keep`.
+
+## Inertia pages (React)
+
+In an app created with `--assets inertia`, a handler renders a component of
+`frontend/src/pages/` and hands it props. `scaffold` writes the controller and
+the pages. By hand, copy `src/controllers/greetings.rs` and `Home.tsx`:
+
+```rust no-syntax-check="handler fragments"
+pub async fn index(inertia: Inertia) -> Result<Response> {
+    inertia.render("posts/Index", data!({ "posts": posts }))   // view structs, never models
+}
+
+pub async fn create(
+    inertia: Inertia,
+    session: Session,
+    form: Result<Valid<Json<PostParams>>, Invalid>,            // the client sends JSON
+) -> Result<Response> {
+    let session = match form {
+        Ok(Valid(Json(params))) => { /* create */ session.flash("notice", "Post created")? }
+        Err(invalid) => invalid.flash_errors(session)?,        // the page's `errors` prop
+    };
+    Ok((session, inertia.redirect("/posts")?).into_response())
+}
+```
+
+- Answer a form with a redirect, not a page or a `422`. `inertia.redirect(to)`
+  is a `303` after `PUT`/`PATCH`/`DELETE`; `inertia.location(url)` leaves the app.
+- Errors of the model: `session.flash_errors(&errors.into())?` for an
+  `orm::Error::Validation(errors)`. No `flash_input`: the form keeps its input.
+- Shared props: `InertiaConfig::share(key, value)` in `Hooks::after_context`,
+  `inertia.share(key, value)` when the value depends on the request.
+- `router.reload({ only: ['posts'] })` gets fewer props; the handler runs in full.
+- `cargo test` writes the view types to `frontend/src/bindings/`; run it before
+  `npm run build`.
+
+Guide: <https://loco.rs/docs/how-to/build-an-inertia-app>.
 
 ## Shape of a controller
 

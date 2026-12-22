@@ -99,8 +99,33 @@ spa:
 }
 
 #[rstest]
+fn test_config_file_middleware_asset_inertia(
+    #[values("config/development.yaml", "config/test.yaml")] config_file: &str,
+) {
+    let generator: TestGenerator = run_generator(AssetsOption::Inertia);
+    let content = assertion::yaml::load(generator.path(config_file));
+
+    // The app renders every page itself; only the built assets are files.
+    assertion::yaml::assert_path_value_eq(
+        &content,
+        &["server", "middlewares", "static", "folder"],
+        &serde_yaml::from_str(r"{ uri: /assets, path: frontend/dist/assets }").unwrap(),
+    );
+    assertion::yaml::assert_path_value_eq(
+        &content,
+        &["server", "middlewares", "forgery_protection"],
+        &serde_yaml::from_str("enable: true").unwrap(),
+    );
+}
+
+#[rstest]
 fn test_cargo_toml(
-    #[values(AssetsOption::None, AssetsOption::Serverside, AssetsOption::Clientside)]
+    #[values(
+        AssetsOption::None,
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia
+    )]
     asset: AssetsOption,
 ) {
     let generator = run_generator(asset.clone());
@@ -114,7 +139,12 @@ fn test_cargo_toml(
 
 #[rstest]
 fn test_github_ci_yaml(
-    #[values(AssetsOption::None, AssetsOption::Serverside, AssetsOption::Clientside)]
+    #[values(
+        AssetsOption::None,
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia
+    )]
     asset: AssetsOption,
 ) {
     let generator: TestGenerator = run_generator(asset.clone());
@@ -135,7 +165,7 @@ fn test_github_ci_yaml(
         AssetsOption::Serverside | AssetsOption::None => {
             assertion::string::assert_not_contains(&content, frontend_section);
         }
-        AssetsOption::Clientside => {
+        AssetsOption::Clientside | AssetsOption::Inertia => {
             assertion::string::assert_contains(&content, frontend_section);
         }
     }
@@ -167,7 +197,8 @@ fn serverside_ships_the_assets_the_config_points_at() {
 
 #[rstest]
 fn no_asset_tree_without_a_serverside_app(
-    #[values(AssetsOption::None, AssetsOption::Clientside)] asset: AssetsOption,
+    #[values(AssetsOption::None, AssetsOption::Clientside, AssetsOption::Inertia)]
+    asset: AssetsOption,
 ) {
     let generator = run_generator(asset);
 
@@ -202,7 +233,8 @@ fn serverside_routes_a_page_at_the_root() {
 
 #[rstest]
 fn no_root_page_controller_without_a_serverside_app(
-    #[values(AssetsOption::None, AssetsOption::Clientside)] asset: AssetsOption,
+    #[values(AssetsOption::None, AssetsOption::Clientside, AssetsOption::Inertia)]
+    asset: AssetsOption,
 ) {
     let generator = run_generator(asset);
 
@@ -238,9 +270,11 @@ fn views_only_export_typescript_when_there_is_a_frontend(
     );
 }
 
-#[test]
-fn clientside_views_export_typescript_for_the_spa() {
-    let generator = run_generator_with_db(AssetsOption::Clientside);
+#[rstest]
+fn views_export_typescript_for_the_frontend(
+    #[values(AssetsOption::Clientside, AssetsOption::Inertia)] asset: AssetsOption,
+) {
+    let generator = run_generator_with_db(asset);
     let dtos = assertion::string::load(generator.path("src/views/common.rs"));
 
     assertion::string::assert_contains(

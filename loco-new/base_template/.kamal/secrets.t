@@ -4,6 +4,9 @@ KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD
 {%- if settings.auth %}
 JWT_SECRET=$JWT_SECRET
 {%- endif %}
+{%- if settings.auth or settings.asset and settings.asset.kind == "inertia" %}
+SESSION_SECRET=$SESSION_SECRET
+{%- endif %}
 {%- if settings.db and settings.db.kind == "pg" %}
 DATABASE_URL=$DATABASE_URL
 {%- endif %}

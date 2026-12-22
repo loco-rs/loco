@@ -319,6 +319,14 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
     Ok(get_result)
 }
 
+/// Whether the app at `root` renders its pages with Inertia: its frontend
+/// depends on an `@inertiajs` package.
+#[must_use]
+pub fn is_inertia(root: &Path) -> bool {
+    fs::read_to_string(root.join("frontend/package.json"))
+        .is_ok_and(|package| package.contains("\"@inertiajs/"))
+}
+
 /// Whether the app has what [`Component::Authentication`] writes: every route
 /// is behind a sign-in there, so a generated handler does not ask for one.
 pub(crate) fn has_authentication(rrgen: &RRgen) -> bool {

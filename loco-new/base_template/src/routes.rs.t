@@ -13,6 +13,17 @@ pub fn draw(routes: &mut RouteSet) {
     routes.root(controllers::page::index);
     {%- endif %}
     {%- endif %}
+    {%- if settings.asset and settings.asset.kind == "inertia" %}
+    {%- if settings.auth %}
+    routes.allow_unauthenticated(|routes| {
+        routes.root(controllers::greetings::index);
+        routes.post("/greetings", controllers::greetings::create);
+    });
+    {%- else %}
+    routes.root(controllers::greetings::index);
+    routes.post("/greetings", controllers::greetings::create);
+    {%- endif %}
+    {%- endif %}
     {%- if not settings.auth %}
     routes.get("/api", controllers::home::current);
     {%- endif %}

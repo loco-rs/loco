@@ -5,6 +5,8 @@ mod extractor;
 mod flash;
 mod forgery_protection;
 mod from_ref;
+#[cfg(all(feature = "auth", loco_db))]
+mod inertia;
 mod into_response;
 mod middlewares;
 #[cfg(feature = "oauth")]

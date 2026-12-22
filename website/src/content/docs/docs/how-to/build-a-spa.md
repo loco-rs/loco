@@ -195,6 +195,7 @@ The generated token store uses `localStorage`. That is the simplest thing that w
 
 ## Related
 
+- [Build an Inertia app](/docs/how-to/build-an-inertia-app) — React pages without a JSON API
 - [Serve static & SPA assets](/docs/how-to/serve-assets) — the static middleware in full
 - [Add a controller](/docs/how-to/add-controller) — the API the SPA calls
 - [Use the generators](/docs/how-to/use-generators) — every generator and flag

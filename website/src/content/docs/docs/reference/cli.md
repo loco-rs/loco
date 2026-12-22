@@ -34,8 +34,8 @@ Source: `loco-new/src/bin/main.rs:30-62`.
 | `-n, --name <NAME>` | `Option<String>` | none — prompts | App name (`main.rs:38-40`) |
 | `--db <DB>` | `wizard::DBOption` | none — prompts | DB provider: `sqlite` \| `postgres` \| `none` (`main.rs:42-44`) |
 | `--bg <BG>` | `wizard::BackgroundOption` | none — prompts | Background-worker mode: `async` \| `queue-redis` \| `queue-postgres` \| `queue-sqlite` \| `blocking` (`main.rs:46-48`) |
-| `--assets <ASSETS>` | `wizard::AssetsOption` | none — prompts | Asset serving: `serverside` \| `clientside` \| `none` (`main.rs:50-52`) |
-| `--embedded-assets` | `bool` | `false` — prompts (interactive, serverside only) | Embed static assets into the binary (`embedded_assets` feature). Serverside only: with `--assets clientside` or `--assets none` the flag is **silently ignored**, because `select_embedded_assets` returns `false` for any non-serverside choice before the guard that would reject the combination is ever reached (`wizard.rs:401-403`, `main.rs:121`, `settings.rs:118-123`). Supplying it (or running fully flag-driven) skips the interactive prompt |
+| `--assets <ASSETS>` | `wizard::AssetsOption` | none — prompts | Asset serving: `serverside` \| `clientside` \| `inertia` \| `none` (`main.rs:50-52`) |
+| `--embedded-assets` | `bool` | `false` — prompts (interactive, serverside only) | Embed static assets into the binary (`embedded_assets` feature). Serverside only: with any other `--assets` value the flag is **silently ignored**, because `select_embedded_assets` returns `false` for any non-serverside choice before the guard that would reject the combination is ever reached (`wizard.rs:401-403`, `main.rs:121`, `settings.rs:118-123`). Supplying it (or running fully flag-driven) skips the interactive prompt |
 | `-a, --allow-in-git-repo` | `bool` | `false` | Skip the "you're inside a git repo, continue?" abort prompt (`main.rs:54-56`) |
 | `--os <OS>` | `wizard::OS` | `linux` on Unix, `windows` otherwise | Generate a Unix- or Windows-optimized starter: `windows` \| `linux` \| `macos` (`main.rs:58-60`, `DEFAULT_OS` `main.rs:64-67`) |
 
@@ -60,6 +60,7 @@ Source: `wizard.rs:12-27`, branch logic `wizard.rs:304-333`.
 |---|---|---|---|---|
 | `SaasServerSideRendering` (default) | "Saas App with server side rendering" | yes | yes | forced `Serverside` |
 | `SaasClientSideRendering` | "Saas App with client side rendering" | yes | yes | forced `Clientside` |
+| `SaasInertia` | "Saas App with Inertia (React pages, server side routing)" | yes | yes | forced `Inertia` |
 | `RestApi` | "Rest API (with DB and user auth)" | yes | yes | forced `None` |
 | `Lightweight` | "lightweight-service (minimal, only controllers and views)" | no — forced `None` | no — forced `Async` | forced `None` |
 | `Advanced` | "Advanced" | yes | yes | **asks** (only template that prompts for asset config) |
@@ -82,11 +83,12 @@ Source: `wizard.rs:12-27`, branch logic `wizard.rs:304-333`.
 | `queue-sqlite` | "Queue: SQLite (standalone workers)" | warns the selected queue backend must be reachable; generates with the `worker` feature |
 | `blocking` | "Blocking (run tasks in foreground)" | warns it **blocks requests** until the task completes |
 
-**`AssetsOption`** — `wizard.rs:127-162` — clap `--assets` values: `serverside` (default), `clientside`, `none`.
+**`AssetsOption`** — `wizard.rs:127-162` — clap `--assets` values: `serverside` (default), `clientside`, `inertia`, `none`.
 | Value | Menu label | Notes |
 |---|---|---|
 | `serverside` | "Server (configures server-rendered views)" | default |
 | `clientside` | "Client (configures assets for frontend serving)" | prints follow-up: `cd frontend/ && npm install && npm run build` |
+| `inertia` | "Inertia (React pages rendered by controllers)" | see [Build an Inertia app](/docs/how-to/build-an-inertia-app) |
 | `none` | "None" | — |
 
 **`OS`** — `loco-new/src/lib.rs:41-51` — clap `--os` values: `windows`, `linux`, `macos`. `windows` adds a second `tool` bin target to the generated `Cargo.toml` (`Cargo.toml.t:65-70`).

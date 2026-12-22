@@ -1,0 +1,50 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+use super::prepare_data;
+use tester::app::App;
+use loco_rs::testing::prelude::*;
+
+#[tokio::test]
+async fn the_pages_render() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
+    prepare_data::sign_in_ann(&mut app).await?;
+
+    for (path, component) in [
+        ("/posts", "posts/Index"),
+        ("/posts/new", "posts/New"),
+    ] {
+        let res = app.request.get(path).await;
+        res.assert_status_ok();
+        assert_eq!(inertia_page(&res)["component"], component);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn requires_a_sign_in() -> Result<()> {
+    let app = boot_test::<App>().await?;
+
+    let res = app
+        .request
+        .get("/posts")
+        .add_header("accept", "text/html")
+        .await;
+
+    res.assert_status_see_other();
+    let to = res.header("location").to_str().unwrap().to_string();
+    assert!(to.starts_with("/session/new"), "{to}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn missing_row_is_not_found() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
+    prepare_data::sign_in_ann(&mut app).await?;
+
+    let res = app.request.get("/posts/999999").await;
+
+    res.assert_status_not_found();
+    Ok(())
+}

@@ -59,8 +59,8 @@ impl PathArgs {
 /// What [`path`] accepts as a route's parameters:
 ///
 /// - `()` for a route without `{params}`;
-/// - a single id (an integer, `&str`, `String`, `&String`, `Uuid`, `&Uuid`)
-///   for a route with exactly one;
+/// - a single id (an integer, `&str`, `String`, `&String`, `Uuid`, `&Uuid`, a
+///   model's `Id`) for a route with exactly one;
 /// - `[("post_id", 1), ("comment_id", 9)]` (or a slice of such pairs, or a
 ///   `BTreeMap<String, String>`) by name.
 #[diagnostic::on_unimplemented(
@@ -110,6 +110,13 @@ positional_path_params!(
     String,
     uuid::Uuid,
 );
+
+#[cfg(loco_db)]
+impl<M, K: Display> PathParams for crate::orm::Id<M, K> {
+    fn into_path_args(self) -> PathArgs {
+        PathArgs::positional(self)
+    }
+}
 
 /// A record fills its route's single `{param}` with its `to_param` (the key
 /// unless the model says otherwise): `path(posts::show, &post)`.
@@ -451,6 +458,11 @@ mod tests {
         );
         assert_eq!(table.path(show, 7usize).unwrap(), "/api/posts/7");
         assert_eq!(table.path(show, 7i16).unwrap(), "/api/posts/7");
+        #[cfg(loco_db)]
+        assert_eq!(
+            table.path(show, crate::orm::Id::<()>::new(7)).unwrap(),
+            "/api/posts/7"
+        );
     }
 
     #[test]

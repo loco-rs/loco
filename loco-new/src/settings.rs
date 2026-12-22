@@ -88,6 +88,12 @@ impl Settings {
             BackgroundOption::Async | BackgroundOption::Blocking => {}
         }
 
+        // Validation errors and flash messages reach an Inertia page through
+        // the session.
+        if prompt_selection.asset == AssetsOption::Inertia {
+            features.add("auth");
+        }
+
         Self {
             package_name: package_name.to_string(),
             module_name: package_name.to_snake_case(),
@@ -110,22 +116,29 @@ impl Settings {
 
     /// Creates a new [`Settings`] instance based on prompt selections, with a
     /// guard against invalid combinations (e.g. embedding assets into the
-    /// binary for a clientside app, which has no `assets/` dir to embed).
+    /// binary for a clientside or Inertia app, which has no `assets/` dir to
+    /// embed).
     ///
     /// # Errors
-    /// when `embedded` is requested together with a clientside asset
-    /// configuration.
+    /// when `embedded` is requested together with a clientside or Inertia
+    /// asset configuration.
     pub fn from_wizard_checked(
         name: &str,
         sel: &wizard::Selections,
         os: OS,
         embedded: bool,
     ) -> crate::Result<Self> {
-        if embedded && sel.asset == AssetsOption::Clientside {
-            return Err(crate::Error::msg(
-                "embedded_assets cannot be combined with a clientside app (no assets/ dir to \
-                 embed)",
-            ));
+        if embedded {
+            let app = match sel.asset {
+                AssetsOption::Clientside => Some("a clientside"),
+                AssetsOption::Inertia => Some("an inertia"),
+                AssetsOption::Serverside | AssetsOption::None => None,
+            };
+            if let Some(app) = app {
+                return Err(crate::Error::msg(format!(
+                    "embedded_assets cannot be combined with {app} app (no assets/ dir to embed)"
+                )));
+            }
         }
         let mut s = Self::from_wizard(name, sel, os);
         if embedded {

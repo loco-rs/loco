@@ -987,3 +987,112 @@ fn scaffold_declares_the_requests_module_in_an_older_app() {
     let tests_mod = fs::read_to_string(root.join("tests/mod.rs")).unwrap();
     assert_eq!(tests_mod.matches("mod requests;").count(), 1, "{tests_mod}");
 }
+
+/// Scaffold `posts` into an app whose frontend is Inertia.
+fn scaffold_inertia(signed_in: bool, auth: bool) -> (tree_fs::Tree, loco_gen::Result<()>) {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let mut tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("src/views/mod.rs")
+        .add_empty("tests/models/mod.rs")
+        .add("tests/requests/mod.rs", "mod greetings;\n")
+        .add_empty("src/models/mod.rs")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/routes.rs", ROUTES_RS)
+        .add(
+            "frontend/package.json",
+            r#"{ "dependencies": { "@inertiajs/react": "^3" } }"#,
+        )
+        .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE);
+    if signed_in {
+        tree = tree
+            .add("src/models/user.rs", "pub struct User {\n}\n")
+            .add("src/models/session.rs", "pub struct Session {\n}\n");
+    }
+    let tree = tree.create().unwrap();
+    let mut fields = vec![
+        ("title", "string!"),
+        ("status", "enum:draft,published!"),
+        ("views", "int"),
+        ("live", "bool!"),
+        ("published_at", "tstz"),
+        ("meta", "json!"),
+    ];
+    if signed_in {
+        fields.push(("user", "references"));
+    }
+    let result = generate(
+        &RRgen::with_working_dir(&tree.root),
+        Component::Scaffold {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: fields
+                .iter()
+                .map(|(n, s)| ((*n).to_string(), (*s).to_string()))
+                .collect(),
+            frontend: false,
+            auth,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree.root.clone(),
+        },
+    );
+    (tree, result.map(|_| ()))
+}
+
+#[test]
+fn an_inertia_app_gets_pages() {
+    let mut settings = insta::Settings::clone_current();
+    settings.set_prepend_module_to_snapshot(false);
+    settings.set_snapshot_suffix("scaffold_inertia");
+    let _guard = settings.bind_to_scope();
+
+    let (tree, result) = scaffold_inertia(true, true);
+    result.unwrap();
+    let read = |path: &str| {
+        fs::read_to_string(tree.root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+    };
+    for file in [
+        "src/controllers/posts.rs",
+        "tests/requests/posts.rs",
+        "frontend/src/pages/posts/Index.tsx",
+        "frontend/src/pages/posts/Show.tsx",
+        "frontend/src/pages/posts/New.tsx",
+        "frontend/src/pages/posts/Edit.tsx",
+        "frontend/src/pages/posts/Form.tsx",
+    ] {
+        assert_snapshot!(
+            format!("generate[{}]", file.replace(['/', '.'], "_")),
+            read(file)
+        );
+    }
+    assert!(read("src/views/posts.rs").contains("#[ts(export"));
+    assert!(read("src/routes.rs").contains("routes.resources(resources!(controllers::posts));"));
+    assert!(read("tests/requests/mod.rs").contains("mod posts;"));
+    let home = read("frontend/src/pages/Home.tsx");
+    assert!(
+        home.contains(r#"<Link href="/posts">Posts</Link>"#),
+        "{home}"
+    );
+    assert!(!tree.root.join("frontend/src/api").exists());
+}
+
+#[test]
+fn an_inertia_app_without_a_sign_in_is_told_and_left_alone() {
+    let (tree, result) = scaffold_inertia(false, true);
+    let err = result.unwrap_err().to_string();
+    assert!(err.contains("generate authentication"), "{err}");
+    assert!(err.contains("--no-auth"), "{err}");
+    assert!(!tree.root.join("src/models/posts.rs").exists());
+
+    let (tree, result) = scaffold_inertia(false, false);
+    result.unwrap();
+    let routes = fs::read_to_string(tree.root.join("src/routes.rs")).unwrap();
+    assert!(
+        routes.contains("resources!(controllers::posts)"),
+        "{routes}"
+    );
+}

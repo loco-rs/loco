@@ -10,7 +10,11 @@ use loco_rs::{
     },
     boot::{create_app, BootResult, StartMode},
     config::Config,
+    {%- if settings.asset and settings.asset.kind == "inertia" %}
+    controller::{inertia::InertiaConfig, RouteSet},
+    {%- else %}
     controller::RouteSet,
+    {%- endif %}
     {%- if settings.auth %}
     db,
     {%- endif %}
@@ -73,6 +77,12 @@ impl Hooks for App {
     fn after_context(
         ctx: AppContext,
     ) -> impl std::future::Future<Output = Result<AppContext>> + Send {
+        {%- if settings.asset and settings.asset.kind == "inertia" %}
+        // The page every browser visit gets, from the frontend build. Chain
+        // `.share(key, value)` for a prop every page carries.
+        ctx.shared_store
+            .insert(InertiaConfig::from_file("frontend/dist/index.html"));
+        {%- endif %}
         // Parse the `settings:` block once, so a typo in it fails boot rather
         // than the first request that reads it.
         std::future::ready(ctx.settings::<AppSettings>().map(|_| ctx))

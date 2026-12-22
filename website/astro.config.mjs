@@ -122,6 +122,7 @@ export default defineConfig({
                 { slug: 'docs/how-to/add-middleware' },
                 { slug: 'docs/how-to/serve-assets' },
                 { slug: 'docs/how-to/build-a-spa' },
+                { slug: 'docs/how-to/build-an-inertia-app' },
                 { slug: 'docs/how-to/websockets' },
               ],
             },

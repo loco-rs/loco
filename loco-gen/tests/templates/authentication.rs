@@ -37,7 +37,8 @@ name = \"tester\"
 loco-rs = { version = \"1.4\", default-features = false, features = [\"sqlite\"] }
 ";
 
-fn app(html: bool) -> tree_fs::Tree {
+/// An app whose pages are `html`, `inertia` or, for `api`, none.
+fn app(kind: &str) -> tree_fs::Tree {
     let mut tree = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/lib.rs", "pub mod app;\npub mod controllers;\n")
@@ -51,8 +52,15 @@ fn app(html: bool) -> tree_fs::Tree {
         .add_empty("tests/models/mod.rs")
         .add("src/views/mod.rs", "pub mod common;\n")
         .add("Cargo.toml", CARGO_TOML);
-    if html {
-        tree = tree.add_empty("src/initializers/view_engine.rs");
+    match kind {
+        "html" => tree = tree.add_empty("src/initializers/view_engine.rs"),
+        "inertia" => {
+            tree = tree.add(
+                "frontend/package.json",
+                r#"{ "dependencies": { "@inertiajs/react": "^3" } }"#,
+            );
+        }
+        _ => {}
     }
     tree.create().unwrap()
 }
@@ -89,8 +97,9 @@ fn writes_the_files_and_wires_them() {
     settings.set_snapshot_suffix("authentication");
     let _guard = settings.bind_to_scope();
 
-    for (kind, html) in [("html", true), ("api", false)] {
-        let tree = app(html);
+    for kind in ["html", "inertia", "api"] {
+        let html = kind == "html";
+        let tree = app(kind);
         run(&tree).unwrap();
         for file in [
             "src/controllers/sessions.rs",
@@ -127,13 +136,17 @@ fn writes_the_files_and_wires_them() {
             tree.root.join("assets/views/sessions/new.html").exists(),
             html
         );
+        for page in ["sessions/New", "passwords/New", "passwords/Edit"] {
+            let page = tree.root.join(format!("frontend/src/pages/{page}.tsx"));
+            assert_eq!(page.exists(), kind == "inertia", "{}", page.display());
+        }
         assert!(read(&tree, "tests/mod.rs").contains("mod requests;"));
     }
 }
 
 #[test]
 fn an_app_without_a_routes_file_is_told_and_left_alone() {
-    let tree = app(true);
+    let tree = app("html");
     fs::remove_file(tree.root.join("src/routes.rs")).unwrap();
     let err = run(&tree).unwrap_err().to_string();
     assert!(err.contains("src/routes.rs"), "{err}");
@@ -144,7 +157,7 @@ fn an_app_without_a_routes_file_is_told_and_left_alone() {
 #[test]
 fn an_app_that_has_users_is_left_alone() {
     for taken in ["user", "users", "session"] {
-        let tree = app(true);
+        let tree = app("html");
         fs::create_dir_all(tree.root.join("src/models")).unwrap();
         fs::write(
             tree.root.join(format!("src/models/{taken}.rs")),
@@ -162,7 +175,7 @@ fn an_app_that_has_users_is_left_alone() {
 
 #[test]
 fn other_generators_follow_the_app_sign_in() {
-    let tree = app(false);
+    let tree = app("api");
     run(&tree).unwrap();
     let generate = |component| {
         generate(
@@ -213,7 +226,7 @@ fn lists_the_models_in_an_app_with_the_hook() {
         ("", "register::<crate::models::user::User>"),
         ("        models.register::<User>();\n", "register::<User>"),
     ] {
-        let tree = app(false);
+        let tree = app("api");
         fs::write(tree.root.join("src/app.rs"), hook(listed)).unwrap();
         run(&tree).unwrap();
         let app = read(&tree, "src/app.rs");

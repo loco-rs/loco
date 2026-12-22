@@ -12,6 +12,7 @@
 use std::path::PathBuf;
 
 use axum::http::header::{HeaderValue, CACHE_CONTROL};
+use axum::response::Response;
 use axum::Router as AXRouter;
 use serde::{Deserialize, Serialize};
 use tower_http::services::{ServeDir, ServeFile};
@@ -112,11 +113,14 @@ impl MiddlewareLayer for StaticAssets {
 
         // Create static service with cache control if configured
         let static_service = if let Some(cache_control) = &self.cache_control {
-            let cache_header_layer = SetResponseHeaderLayer::overriding(
-                CACHE_CONTROL,
-                HeaderValue::from_str(cache_control)
-                    .unwrap_or_else(|_| HeaderValue::from_static("max-age=31536000")),
-            );
+            let cache_control = HeaderValue::from_str(cache_control)
+                .unwrap_or_else(|_| HeaderValue::from_static("max-age=31536000"));
+            // A missing file is not cached: it may exist after the next deploy.
+            let cache_header_layer =
+                SetResponseHeaderLayer::overriding(CACHE_CONTROL, move |res: &Response| {
+                    (!res.status().is_client_error() && !res.status().is_server_error())
+                        .then(|| cache_control.clone())
+                });
 
             let base_service = if self.precompressed {
                 serve_dir.precompressed_gzip()

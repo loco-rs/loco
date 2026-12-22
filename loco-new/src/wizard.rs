@@ -18,6 +18,8 @@ pub enum Template {
     SaasServerSideRendering,
     #[strum(to_string = "Saas App with client side rendering")]
     SaasClientSideRendering,
+    #[strum(to_string = "Saas App with Inertia (React pages, server side routing)")]
+    SaasInertia,
     #[strum(to_string = "Rest API (with DB and user auth)")]
     RestApi,
     #[strum(to_string = "lightweight-service (minimal, only controllers and views)")]
@@ -143,6 +145,9 @@ pub enum AssetsOption {
     #[strum(to_string = "Client (configures assets for frontend serving)")]
     #[serde(rename = "client")]
     Clientside,
+    #[strum(to_string = "Inertia (React pages rendered by controllers)")]
+    #[serde(rename = "inertia")]
+    Inertia,
     #[strum(to_string = "None")]
     #[serde(rename = "none")]
     None,
@@ -156,16 +161,18 @@ impl AssetsOption {
 
     #[must_use]
     pub fn user_message(&self) -> Option<String> {
-        match self {
-            Self::Clientside => Some(format!(
-                "{}: You've selected `{}` for your asset serving configuration.\n\nNext step, \
-                 build your frontend:\n  $ cd {}\n  $ npm install && npm run build\n",
-                "assets".underline(),
-                "clientside".yellow(),
-                "frontend/".yellow()
-            )),
-            Self::Serverside | Self::None => None,
-        }
+        let name = match self {
+            Self::Clientside => "clientside",
+            Self::Inertia => "inertia",
+            Self::Serverside | Self::None => return None,
+        };
+        Some(format!(
+            "{}: You've selected `{}` for your asset serving configuration.\n\nNext step, build \
+             your frontend:\n  $ cd {}\n  $ npm install && npm run build\n",
+            "assets".underline(),
+            name.yellow(),
+            "frontend/".yellow()
+        ))
     }
 }
 
@@ -320,6 +327,7 @@ pub fn start(args: &ArgsPlaceholder) -> crate::Result<Selections> {
         Template::RestApi => with_database(args, AssetsOption::None),
         Template::SaasServerSideRendering => with_database(args, AssetsOption::Serverside),
         Template::SaasClientSideRendering => with_database(args, AssetsOption::Clientside),
+        Template::SaasInertia => with_database(args, AssetsOption::Inertia),
         Template::Advanced => {
             let db = select_db(args)?;
             Ok(Selections {

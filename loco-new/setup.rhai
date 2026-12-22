@@ -171,6 +171,15 @@ if settings.asset?.is_client_side ?? false {
    gen.create_file("frontend/dist/index.html", "this is a placeholder. please run your frontend build (npm build)");
 }
 
+// =====================
+// Inertia
+// =====================
+if settings.asset?.is_inertia ?? false {
+   gen.copy_dir_to("frontend_inertia", "frontend");    // React pages, one per `inertia.render(..)`
+   gen.copy_file("src/controllers/greetings.rs");      // Root page: an Inertia page with a form
+   gen.copy_template("tests/requests/greetings.rs.t"); // Request tests for the root page
+}
+
 if run_authentication {
    gen.authentication(settings.module_name);
 }
