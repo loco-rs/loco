@@ -40,8 +40,8 @@ use crate::bgworker::JobStatus;
 use crate::{
     app::{AppContext, Hooks},
     boot::{
-        self, create_app, create_context, create_context_on, list_middlewares, run_scheduler,
-        run_task, start, RunDbCommand, ServeParams, StartMode,
+        self, create_app, create_context, list_middlewares, run_scheduler, run_task, start,
+        RunDbCommand, ServeParams, StartMode,
     },
     doctor,
     environment::{resolve_from_env, Environment, DEFAULT_ENVIRONMENT},
@@ -1197,7 +1197,7 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
     let pinned = console_mode != crate::console::Mode::ReadWrite;
     #[cfg(not(feature = "console"))]
     let pinned = false;
-    let app_context = Box::pin(create_context_on::<H>(&environment, config, pinned)).await?;
+    let app_context = Box::pin(boot::create_context_on::<H>(&environment, config, pinned)).await?;
 
     #[cfg(feature = "console")]
     let format = cli.output.format();
