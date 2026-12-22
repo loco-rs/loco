@@ -349,6 +349,12 @@ Generate data loader
 
 With `--json`: `output` (array)
 
+## `cargo loco generate authentication`
+
+Generate sign-in with an email address and a password: the `User` and `Session` models, their migration, controllers and mailer
+
+With `--json`: `output` (array)
+
 ## `cargo loco generate oauth <PROVIDER>`
 
 Generate OAuth sign-in for a provider (github, google, or a generic OAuth2/OIDC provider): a controller, its config and the `oauth` feature
