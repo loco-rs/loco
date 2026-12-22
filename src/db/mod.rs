@@ -446,7 +446,8 @@ pub(crate) async fn import_migrations<H: Hooks>(db: &Db, dry_run: bool) -> Resul
     Ok(())
 }
 
-/// Boot-time convergence, with the config switches Loco has always had:
+/// Boot-time convergence, with the config switches Loco has always had.
+///
 /// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
 /// `dangerously_truncate` calls [`Hooks::truncate`]. Each of them first refuses a database
 /// Loco 1.x migrated whose records were not carried over ([`check_imported`]).

@@ -864,7 +864,7 @@ pub enum Error {
         /// The versions that are not applied, in the order they would run.
         versions: Vec<i64>,
     },
-    /// SeaORM migrated this database (Loco 1.x) and `schema_migrations` records none of the
+    /// `SeaORM` migrated this database (Loco 1.x) and `schema_migrations` records none of the
     /// migrations it applied, so they would run again. Nothing was changed;
     /// [`Migrator::import`](crate::migrate::Migrator::import) records them.
     UnimportedMigrations {
