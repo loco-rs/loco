@@ -164,7 +164,7 @@ async fn await_shutdown_then_run_hook<H: Hooks>(
     shutdown: impl std::future::Future<Output = ()>,
 ) {
     shutdown.await;
-    H::on_shutdown(app_context).await;
+    app_context.db_scope(|| H::on_shutdown(app_context)).await;
 }
 
 fn start_queue_worker(app_context: &AppContext, tags: Vec<String>) -> Result<JoinHandle<()>> {
@@ -359,8 +359,17 @@ const SEED_DIR: &str = "src/fixtures";
 /// # Errors
 ///
 /// Return an error when the given command fails.
-#[allow(clippy::cognitive_complexity)]
 pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
+    // Migrations, seeds and the rest run with the app's database in scope, so
+    // model code inside them finds it as a request would.
+    app_context
+        .db_scope(|| Box::pin(run_db_scoped::<H>(app_context, cmd)))
+        .await
+}
+
+#[cfg(loco_db)]
+#[allow(clippy::cognitive_complexity)]
+async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
     match cmd {
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
@@ -381,18 +390,18 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
-            app_context.db_scope(|| H::truncate(app_context)).await?;
+            H::truncate(app_context).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
             tracing::warn!(reset = reset, from = %from.display(), "seed:");
 
             if dump {
-                app_context.db_scope(|| H::dump(app_context, &from)).await?;
+                H::dump(app_context, &from).await?;
             } else {
                 if reset {
                     db::cli_migrator::<H>(&app_context.db).reset().await?;
                 }
-                app_context.db_scope(|| H::seed(app_context, &from)).await?;
+                H::seed(app_context, &from).await?;
             }
         }
         RunDbCommand::Schema => {
@@ -471,10 +480,6 @@ pub(crate) async fn create_context_on<H: Hooks>(
     let clock = crate::clock::Clock::system();
     #[cfg(loco_db)]
     let db = db::connect(&config.database, &clock).await?;
-    // The app's database is the one loco-orm statements use when none is
-    // named and no request, task or job scope is open.
-    #[cfg(loco_db)]
-    db.set_default();
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
@@ -540,8 +545,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
     #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 
-    // Scoped to this app's database: the process default belongs to the most
-    // recent boot, which may be another app's.
+    // Scoped to this app's database: there is no process default.
     #[cfg(loco_db)]
     let scope_db = ctx.db.clone();
     #[cfg(loco_db)]
@@ -570,13 +574,14 @@ pub async fn create_app<H: Hooks>(
     // migrated, not at the first request.
     crate::controller::middleware::layers_of::<H>(&app_context)?;
     #[cfg(loco_db)]
-    Box::pin(db::converge::<H>(
-        &app_context,
-        &app_context.config.database,
-    ))
-    .await?;
-    #[cfg(loco_db)]
-    Box::pin(cache::converge(&app_context)).await?;
+    app_context
+        .db_scope(|| {
+            Box::pin(async {
+                db::converge::<H>(&app_context, &app_context.config.database).await?;
+                cache::converge(&app_context).await
+            })
+        })
+        .await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
         Box::pin(bgworker::converge(queue, config)).await?;
@@ -723,10 +728,14 @@ pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Resu
             }
             #[cfg(feature = "notifications")]
             crate::notifications::register_worker(app_context, queue).await?;
-            H::connect_workers(app_context, queue).await?;
-            let mut jobs = crate::jobs::Jobs::new();
-            H::jobs(&mut jobs);
-            jobs.connect(queue, app_context).await?;
+            app_context
+                .db_scope(|| async {
+                    H::connect_workers(app_context, queue).await?;
+                    let mut jobs = crate::jobs::Jobs::new();
+                    H::jobs(&mut jobs);
+                    jobs.connect(queue, app_context).await
+                })
+                .await?;
         } else {
             return Err(Error::QueueProviderMissing);
         }

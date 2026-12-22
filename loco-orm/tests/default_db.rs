@@ -1,5 +1,5 @@
-//! The process default database (D3822), in a process of its own: no other test opens a pool
-//! here, so the first-connect default is this file's alone.
+//! There is no process default database: a statement outside every scope names its database
+//! with `.on(&db)`, and a scope is the only implicit way in.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -38,25 +38,25 @@ async fn tagged(t: &str) -> Db {
 }
 
 #[tokio::test]
-async fn default_is_weak_and_a_scope_overrides_it() {
+async fn no_default_a_scope_is_the_way_in() {
     // No pool yet: nothing resolves, and that is an error, not a panic.
     assert!(matches!(Current::get(), Err(Error::Configuration(_))));
     assert!(matches!(loco_orm::now(), Err(Error::Configuration(_))));
 
-    // The one pool open is the default.
+    // One pool open is not a default either: outside a scope nothing resolves, and the
+    // error names both ways out.
     let first = tagged("first").await;
-    assert_eq!(tag().await.unwrap(), "first");
-
-    // Two open and none set: no default, the same error as none at all.
-    let second = tagged("second").await;
     let none = Current::get().err().unwrap().to_string();
     assert!(none.contains("no database in scope"), "{none}");
-    drop(second);
-    assert_eq!(tag().await.unwrap(), "first");
-    let second = tagged("second").await;
-    assert!(matches!(Current::get(), Err(Error::Configuration(_))));
+    assert!(
+        none.contains("db.scope(..)") && none.contains(".on(&db)"),
+        "{none}"
+    );
+    let out: Result<(), Error> = loco_orm::transaction(async |_| Ok(())).await;
+    assert!(matches!(out, Err(Error::Configuration(_))), "{out:?}");
 
-    // An explicit scope always wins over the default, nested scopes included.
+    // A scope resolves, nested scopes included; leaving it leaves nothing behind.
+    let second = tagged("second").await;
     second
         .scope(async {
             assert_eq!(tag().await.unwrap(), "second");
@@ -66,18 +66,15 @@ async fn default_is_weak_and_a_scope_overrides_it() {
             assert_eq!(tag().await.unwrap(), "second");
         })
         .await;
-    second.set_default();
-    first
-        .scope(async { assert_eq!(tag().await.unwrap(), "first") })
-        .await;
-    assert_eq!(tag().await.unwrap(), "second");
-
-    // The default holds the pool weakly: once its last handle is dropped, nothing resolves,
-    // although another pool is still open.
-    drop(second);
     assert!(matches!(Current::get(), Err(Error::Configuration(_))));
-    let out: Result<(), Error> = loco_orm::transaction(async |_| Ok(())).await;
-    assert!(matches!(out, Err(Error::Configuration(_))), "{out:?}");
+
+    // `.on(&db)` works outside every scope.
+    let (t,): (String,) = raw::query("SELECT tag FROM def_t")
+        .one()
+        .on(&first)
+        .await
+        .unwrap();
+    assert_eq!(t, "first");
 
     // A scoped future cancelled mid-flight drops without panicking, inside its scope, and
     // leaves no scope behind (D3837, D3838).
@@ -95,5 +92,5 @@ async fn default_is_weak_and_a_scope_overrides_it() {
     assert!(futures::poll!(cancelled.as_mut()).is_pending());
     drop(cancelled);
     assert!(matches!(Current::get(), Err(Error::Configuration(_))));
-    drop(first);
+    drop((first, second));
 }

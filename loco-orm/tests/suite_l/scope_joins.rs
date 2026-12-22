@@ -259,15 +259,16 @@ async fn writes_keep_their_guarantees_pg() {
     writes_keep_their_guarantees(db).await;
 }
 
-/// With several databases open and none set as the default, a statement that names no executor
-/// says so and points at `Db::set_default`.
+/// Outside every scope a statement that names no executor fails, and says how to name one.
 #[tokio::test]
-async fn several_open_pools_name_set_default() {
+async fn outside_a_scope_names_the_way_out() {
     let (_a, _b, _paths) = sqlite_pair("df").await;
     let outside = tokio::spawn(async { Current::get().err().map(|e| e.to_string()) });
-    if let Some(message) = outside.await.unwrap() {
-        assert!(message.contains("set_default"), "{message}");
-    }
+    let message = outside.await.unwrap().expect("no database in scope");
+    assert!(
+        message.contains("db.scope(..)") && message.contains(".on(&db)"),
+        "{message}"
+    );
 }
 
 #[model(table_name = "sj_committed", callbacks)]

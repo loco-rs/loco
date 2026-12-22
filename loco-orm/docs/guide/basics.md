@@ -1173,12 +1173,12 @@ on the bare pool is a compile error that says to open a transaction.
 A terminal (`first`, `all`, `create`, `update`, `with_lock`, `save`, ..) takes no executor.
 Awaited as is, it runs on the executor in scope, in this order: `.on(&e)` on the call, else the
 transaction or database of the enclosing block (`db.scope(..)`, or a `db.transaction(..)`
-block, which scopes its own transaction), else the default database (`db.set_default()`'s,
-or the pool `Db::connect` opened while it is the only one open), else it fails with
-`Error::Configuration("no database in scope: call .on(&db), or run inside Db::scope / a request")`.
+block, which scopes its own transaction), else it fails with
+`Error::Configuration("no database in scope: run this inside db.scope(..) or name the database with .on(&db)")`.
+There is no process-wide default database, even with a single pool open.
 A Loco app runs every request, task and worker job inside `ctx.db`'s scope, so a handler,
 and any helper it calls, needs no `.on` at all. A `tokio::spawn`ed task leaves the scope and
-falls back to the default: spawn `db.scope_with(|| async { .. })` to keep it. `.on(&db)`
+fails: spawn `db.scope_with(|| async { .. })` to keep it. `.on(&db)`
 inside an open transaction on that same `db` joins the transaction, and so does a guard or a
 cache over it (`.on(&db.preventing_writes())`, `db.cached(..)`'s handle); `.on` with another
 `Db`, or a replica, runs outside it.

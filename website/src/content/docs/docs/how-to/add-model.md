@@ -51,10 +51,9 @@ use loco_rs::prelude::*;
 
 #[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
-#[belongs_to(user: User)]
+#[belongs_to(user: User)] // adds `pub user_id: Id<User>`
 pub struct Post {
     pub id: Id<Post>,
-    pub user_id: Id<User>,
     #[validate(presence)]
     pub title: String,
     pub content: Option<String>,
