@@ -179,7 +179,7 @@ async fn list(Query(p): Query<PaginationQuery>) -> Result<Response> {
 }
 ```
 
-Scaffolded apps answer with their own typed envelope instead, `dtos::common::Page<T>` built with `Page::from_orm(page)`, whose fields are `items` plus the same four `PagerMeta` names.
+Scaffolded apps answer with their own typed envelope instead, `views::common::Page<T>` built with `Page::from_orm(page)`, whose fields are `items` plus the same four `PagerMeta` names.
 
 ## Model-layer error types
 

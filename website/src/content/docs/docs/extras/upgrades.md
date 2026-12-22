@@ -85,7 +85,8 @@ loco-rs = { workspace = true, features = ["testing"] }
 ```
 
 Keep `validator` and `uuid` if your own code names them; `Uuid` and `Validate`
-are in `loco_rs::prelude`. Remove a direct `sqlx` dependency or match its
+are in `loco_rs::prelude`. Keep `async-trait` while an initializer or
+`Authenticable` uses it. Remove a direct `sqlx` dependency or match its
 version to Loco's.
 
 Several features were renamed. The old names still work in 2.0 and are removed
@@ -163,18 +164,20 @@ impl Change for Migration {
                 .foreign_key(true)
                 .on_delete(OnDelete::Cascade)
                 .on_update(OnDelete::Cascade);
-            t.timestamps();
+            t.timestamp("created_at").default_sql("CURRENT_TIMESTAMP");
+            t.timestamp("updated_at").default_sql("CURRENT_TIMESTAMP");
         });
     }
 }
 ```
 
 There is no `down` to write: `change` is reversed for you. `create_table`
-added `created_at` and `updated_at` by itself in 1.x; `t.timestamps()` does it
-now. A 1.x reference also deleted the children with their parent
-(`ON DELETE CASCADE`; `SET NULL` for `"user?"`) and had no index, which is what
-the options on `t.references` say. Leave them out and your tests run against
-rules that production does not have.
+added `created_at` and `updated_at` by itself in 1.x; the two `t.timestamp`
+lines are those columns. New tables use `t.timestamps()`, which has no default
+and, on PostgreSQL, no time zone. A 1.x reference also deleted the children
+with their parent (`ON DELETE CASCADE`; `SET NULL` for `"user?"`) and had no
+index, which is what the options on `t.references` say. Leave any of these out
+and your tests run against rules that production does not have.
 
 | 1.x `ColType` | 2.0 |
 |---|---|
@@ -365,7 +368,7 @@ pub struct User {
   own parentheses, as above. Without one the text differs from 1.x (`is
   invalid`, `is too short (minimum is 2 characters)`).
 - A `NOT NULL` text column left unset now fails validation with `can't be
-  blank`; in 1.x the database refused it.
+  blank`, and the other rules do not run; in 1.x the database refused it.
 - A table whose name is not the plural of the struct's needs
   `#[model(crate = loco_rs::orm, table_name = "..")]`.
 - `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `Date` →
@@ -432,8 +435,11 @@ impl User {
 user.verified().await?;
 ```
 
+`Utc` is not in the prelude: in `src/models/users.rs`, `use
+chrono::{offset::Local, Duration};` becomes `use chrono::{Duration, Utc};`.
+
 A model method that needs a transaction has no `ctx`: it calls the prelude's
-`transaction(async |_tx| { .. }).await`.
+`transaction(async |_tx| { .. }).await`. The block may return `ModelResult`.
 
 If the model signs users in, `Authenticable` keeps its `#[async_trait]` and
 takes the database last:
@@ -549,7 +555,8 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
 - `loco_rs::orm::Page<T>` replaces `query::PageResponse<T>`. It has `items`,
   `page`, `page_size`, `total_pages` and `total_items`. In the starter's own
   `Page::from_query` (`src/dtos/common.rs`), `res.page` becomes `res.items` and
-  `res.meta.page` becomes `res.page`, and so on for the other three.
+  `res.meta.page` becomes `res.page`, and so on for the other three. `?page=0`
+  now answers with `page: 1`.
 - A handler that only used `ctx` for `&ctx.db` can drop `State(ctx)`; the
   compiler warns about each one.
 - `#[debug_handler]` needs `(state = AppContext)` in a handler that no longer
@@ -562,7 +569,8 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   explicit `use` of your own wins.
 - Errors that no handler shaped answer with `{"error": .., "description": ..}`,
   and a browser gets `assets/views/errors/<status>.html` when the app has that
-  template.
+  template. In development a server error's JSON also has a `debug` member
+  ([details](/docs/how-to/see-what-a-request-did)).
 
 ### Step 8: views and DTOs
 
@@ -653,7 +661,8 @@ Move `src/workers/` to `src/jobs/`, with a `mod.rs` that lists the files, and
 A job's name is its struct's name. `cargo loco generate worker` wrote
 `struct Worker` with `class_name()` `"Report"`: call the struct `Report`, or
 return the old name from `job_name`. A worker without `class_name` was already
-named after its struct.
+named after its struct. Mail that 1.x queued (`MailerWorker`) is sent without a
+job of yours. `Job` has no `tags()`: drop one that returned an empty list.
 
 Tasks lose `#[async_trait]` and are otherwise unchanged:
 
@@ -724,9 +733,9 @@ impl Hooks for App {
 
 - Remove `#[async_trait]` from `impl Hooks`. `Initializer` and `Mailer` keep
   it.
-- Imports in `app.rs`: add `loco_rs::prelude::{Jobs, RouteSet}`; remove
-  `async_trait`, `AppRoutes`, `BackgroundWorker`, `Queue`, `truncate_table` and
-  `migration::Migrator`.
+- Imports in `app.rs`: add `loco_rs::prelude::{Jobs, RouteSet}` and your own
+  `routes`, jobs and models; remove `controllers`, `async_trait`, `AppRoutes`,
+  `BackgroundWorker`, `Queue`, `truncate_table` and `migration::Migrator`.
 - `src/bin/main.rs`: `cli::main::<App, Migrator>()` → `cli::main::<App>()`, and
   drop `use migration::Migrator`.
 - `src/lib.rs`: add `pub mod jobs;`, `pub mod migrations;` and
@@ -774,11 +783,16 @@ async fn can_find_by_email() {
 | `ctx.mailer.unwrap().deliveries()` | `ctx.mailer.deliveries()` |
 | `Worker::perform_later(..)` | `Report::perform_later(..)`, then `app.perform_enqueued_jobs()` |
 
-- `loco_rs::testing::prelude::*` covers model and request tests; a job test that
-  already imports `loco_rs::prelude::*` needs no second import for `Json`.
+- `loco_rs::testing::prelude::*` covers model and request tests. A job test
+  imports `loco_rs::prelude::*` instead: with the `testing` feature it includes
+  the testing prelude, and importing both warns.
 - A snapshot of a validation error changes from `Err(Custom("{..}"))` to
   `Err(Validation(ValidationErrors { .. }))`. Review it and accept it
-  (`cargo insta review`).
+  (`cargo insta review`, or `INSTA_UPDATE=always cargo test` without that tool).
+- The starter's `test_can_validate_model` leaves `password` unset, so 2.0 would
+  report only `password can't be blank`. Add `.set(User::password, "12341234")`
+  there before you accept its snapshot, which must still list `email` and
+  `name`.
 - On PostgreSQL, tests run in parallel on one database. Two that insert the
   same unique value wait for each other, so they pass but take longer; give each
   its own email to avoid that.
@@ -814,6 +828,16 @@ is built from the new migrations: remove the `*_test.sqlite*` files, or run
 
 Then `cargo check`, `cargo loco routes` and `cargo test` must pass before you
 touch a database with data in it.
+
+The CI file of a 1.x app also runs clippy with `-W clippy::pedantic`, which
+finds new things. Allow them where they occur:
+
+- Handlers are now `pub`, so the lints for documentation apply to them: put
+  `#![allow(clippy::missing_errors_doc, clippy::too_long_first_doc_paragraph)]`
+  at the top of `src/controllers/mod.rs`.
+- Without `#[async_trait]`, a `perform`, `run` or hook that awaits nothing gets
+  `unused_async_trait_impl`: put `#[allow(clippy::unused_async_trait_impl)]` on
+  it.
 
 ### Step 13: carry the migration records over
 
@@ -867,8 +891,9 @@ Outside `config/`:
 - Add `/log/` to `.gitignore`: development now writes its request log to
   `log/development.jsonl`.
 - Replace `.claude/skills/loco/`, `.agents/skills/loco/` and `AGENTS.md`, if the
-  app has them, with those of a new app. The old ones teach coding agents
-  SeaORM.
+  app has them; the old ones teach coding agents SeaORM. Generate an app with
+  the 2.0 `loco new` in a temporary directory, copy the three from it, and run
+  `cargo loco skills` to describe your own app in them.
 - Look through the README and CI files for `migration/`, `src/workers` and
   commands that need `--write`.
 
