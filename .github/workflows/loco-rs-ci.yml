@@ -197,7 +197,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run cargo test
-        run: cargo test --all-features --workspace --exclude loco-gen --exclude loco
+        run: cargo test --all-features --workspace --exclude loco-gen --exclude loco --no-fail-fast
 
       - name: Test queue dumps with arbitrary-precision JSON
         run: cargo test -p loco-rs --lib --features serde_json/arbitrary_precision bgworker::tests
