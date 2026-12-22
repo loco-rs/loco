@@ -27,10 +27,10 @@ sidebar:
 | `JsonRejection(JsonRejection)` | Axum's `Json` extractor rejects a malformed/missing request body (surfaced via the `Json<T>` wrapper's `#[from_request(rejection(Error))]`). Logs `tracing::debug!(err = err.body_text(), ...)`. | `err.status()` — axum's own rejection status (commonly 400/415/422) | `{"error":"Bad Request"}` |
 | `AxumFormRejection(FormRejection)` | Axum's `Form` extractor rejects a malformed request body. Logs `tracing::debug!(err = err.body_text(), ...)` (`mod.rs:254-257`). | `err.status()` — axum's own rejection status | `{"error":"Bad Request"}` |
 | `Validation(ModelValidationErrors)` | A `validator`-crate validation failure converted `#[from] ModelValidationErrors`. | 422 (400 with `errors.validation_response: bad_request`) | `{"error":"unprocessable_entity","description":"Validation failed","errors":{"<field>":["<message>", ..]}}`; with `bad_request`, the 1.x `{"errors": {"<field>": [{code, message, params}]}}` — see [Validate requests](/docs/how-to/validate-requests#4-what-the-client-sees-on-failure) |
-| `Orm(Box<loco_orm::Error>)` | `?` on any loco-orm call (`with-db`; `impl From<loco_orm::Error> for Error`, `src/errors.rs:209`). Mapped by `orm_error_response` (`src/controller/mod.rs:257-284`), which is also used for `Model(ModelError::Orm(..))`. | by ORM error: `NotFound` → **404**; `Validation` → **422** (as the top-level `Validation`); `UniqueViolation` → **409**; `Stale` (optimistic lock) → **409**; `Aborted` (a callback refused the write) → **422**; anything else → **500** | `NotFound`: `{"error":"not_found","description":"Resource was not found"}`; `Validation`: `{"errors": ..}` as below; `UniqueViolation`: `{"error":"conflict","description":"Resource already exists"}`; `Stale`: `{"error":"stale","description":"Resource was changed by someone else"}`; `Aborted`: `{"error":"aborted","description":"The change was refused"}`; otherwise the 500 body |
-| `Model(ModelError::EntityNotFound)` | A model lookup found no row (`with-db`). `ModelError` converts a loco-orm `NotFound` into this variant. | 404 | `{"error":"not_found","description":"Resource was not found"}` |
-| `Model(ModelError::EntityAlreadyExists)` | A model insert collided with an existing row (`with-db`; converted from a loco-orm `UniqueViolation`). | 409 | `{"error":"conflict","description":"Resource already exists"}` |
-| `Model(ModelError::Validation(..))` | A model-level validation failure (`with-db`; converted from a loco-orm `Validation`); same status and body as the top-level `Validation`. | 422 (400 with `bad_request`) | as the top-level `Validation` |
+| `Orm(Box<loco_orm::Error>)` | `?` on any loco-orm call (with a database feature; `impl From<loco_orm::Error> for Error`, `src/errors.rs:209`). Mapped by `orm_error_response` (`src/controller/mod.rs:257-284`), which is also used for `Model(ModelError::Orm(..))`. | by ORM error: `NotFound` → **404**; `Validation` → **422** (as the top-level `Validation`); `UniqueViolation` → **409**; `Stale` (optimistic lock) → **409**; `Aborted` (a callback refused the write) → **422**; anything else → **500** | `NotFound`: `{"error":"not_found","description":"Resource was not found"}`; `Validation`: `{"errors": ..}` as below; `UniqueViolation`: `{"error":"conflict","description":"Resource already exists"}`; `Stale`: `{"error":"stale","description":"Resource was changed by someone else"}`; `Aborted`: `{"error":"aborted","description":"The change was refused"}`; otherwise the 500 body |
+| `Model(ModelError::EntityNotFound)` | A model lookup found no row. `ModelError` converts a loco-orm `NotFound` into this variant. | 404 | `{"error":"not_found","description":"Resource was not found"}` |
+| `Model(ModelError::EntityAlreadyExists)` | A model insert collided with an existing row (converted from a loco-orm `UniqueViolation`). | 409 | `{"error":"conflict","description":"Resource already exists"}` |
+| `Model(ModelError::Validation(..))` | A model-level validation failure (converted from a loco-orm `Validation`); same status and body as the top-level `Validation`. | 422 (400 with `bad_request`) | as the top-level `Validation` |
 | **every remaining variant**, each listed by name in the match | The internal/infrastructure variants (`IO`, `Redis`, `Sqlx`, `Tera`, `YAML`, `Message`, `Any`, `InternalServerError`, the remaining `Model` variants — `Any`, `Message`, `Jwt` — etc.; see the full list below) | **500** | `{"error":"internal_server_error","description":"Internal Server Error"}` |
 
 Every response, regardless of variant, is first logged at `tracing::error!` with `error.msg` / `error.details` fields before the match runs (`src/controller/mod.rs:184-202`).
@@ -107,7 +107,7 @@ The complete `#[non_exhaustive] enum Error` (`src/errors.rs:32-151`), with featu
 | `Smtp(#[from] smtp::Error)` | — |
 | `Worker(String)` | — |
 | `IO(#[from] std::io::Error)` | — |
-| `Orm(Box<loco_orm::Error>)` | `with-db` (hand-rolled `From<loco_orm::Error>`, boxed to keep `Error` small) |
+| `Orm(Box<loco_orm::Error>)` | `sqlite` or `postgres` (hand-rolled `From<loco_orm::Error>`, boxed to keep `Error` small) |
 | `ParseAddress(#[from] AddressError)` | — |
 | `Unauthorized(String)` | — |
 | `NotFound` | — |
@@ -117,7 +117,7 @@ The complete `#[non_exhaustive] enum Error` (`src/errors.rs:32-151`), with featu
 | `InvalidHeaderValue(#[from] InvalidHeaderValue)` | — |
 | `InvalidHeaderName(#[from] InvalidHeaderName)` | — |
 | `InvalidMethod(#[from] InvalidMethod)` | — |
-| `Model(#[from] crate::model::ModelError)` | `with-db` |
+| `Model(#[from] crate::model::ModelError)` | `sqlite` or `postgres` |
 | `Redis(#[from] redis::RedisError)` | `worker_redis` |
 | `Sqlx(#[from] sqlx::Error)` | `worker` |
 | `Storage(#[from] crate::storage::StorageError)` | — |

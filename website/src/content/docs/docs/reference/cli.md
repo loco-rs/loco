@@ -12,7 +12,7 @@ Loco ships **two** command-line surfaces:
 | `loco` | `loco-new` (binary crate, not `loco-rs`) | `cargo install loco` | Scaffolds a new app on disk. One subcommand: `new`. |
 | `cargo loco` | generated into every app by `loco new`, backed by `loco_rs::cli` | built with your app | Runtime operations against *your* app: start the server, run migrations, generate code, run tasks, etc. |
 
-`cargo loco` has **two `main()` implementations**, selected by the `with-db` Cargo feature (`src/cli.rs:712` when `with-db` is on, `src/cli.rs:872` when it is off). The non-`with-db` build has no `Db` subcommand and no DB-backed generators (`model`/`migration`/`scaffold`). Both variants share the same top-level `-e, --environment <ENV>` global flag (default `development`).
+`cargo loco` has **two `main()` implementations**, selected by whether a database feature (`sqlite` or `postgres`) is on. The build without a database has no `Db` subcommand and no DB-backed generators (`model`/`migration`/`scaffold`). Both variants share the same top-level `-e, --environment <ENV>` global flag (default `development`).
 
 ---
 
@@ -98,7 +98,7 @@ Source: `loco-new/src/settings.rs:58-89`.
 - DB enabled → `default-features = false` with loco-rs's default features spelled out, minus the driver the app does not use: a SQLite app leaves out `db-postgres`. A Postgres app currently keeps `db-sqlite` too, because loco-orm does not yet build Postgres-only (`POSTGRES_NEEDS_SQLITE_DRIVER`, `loco-new/src/settings.rs:265`). The generated `Cargo.toml` has no ORM dependency of its own: loco-orm comes through `loco-rs`.
 - DB **disabled** (Lightweight template, or `--db none`) → `default-features = false`, feature names = `["cli", "generators", "compression"]`; if background is `queue-redis`, `"worker_redis"` is appended; if background is `queue-postgres`, `"worker"` and `"db-postgres"` are appended; if background is `queue-sqlite`, `"worker"` and `"db-sqlite"` are appended.
 - `auth` and `mailer` scaffolding are enabled iff DB is enabled.
-- The DB choice is **expensive to reverse**: `--db none` removes `src/migrations/`, the `models` module, `AppContext::db`, and the `with-db`-only `Hooks` methods (`migrations`, `truncate`, `seed`, `dump`), and no generator puts them back. Adding a database later is a manual procedure — see [Add a database to an existing app](/docs/how-to/add-a-database).
+- The DB choice is **expensive to reverse**: `--db none` removes `src/migrations/`, the `models` module, `AppContext::db`, and the database-only `Hooks` methods (`migrations`, `truncate`, `seed`, `dump`), and no generator puts them back. Adding a database later is a manual procedure — see [Add a database to an existing app](/docs/how-to/add-a-database).
 - Serverside assets → generated `Initializers { view_engine: true }`.
 - `loco_version_text`: normally `version = "<LOCO_VERSION>"` (`loco-new/src/lib.rs:27`, currently `1.1`); when env var `LOCO_DEV_MODE_PATH` is set, becomes `version = "*", path = "<that path>"` — this is how the local framework checkout is dogfooded.
 - Generated app's own edition is pinned in `loco-new/base_template/Cargo.toml.t` independent of the `loco-rs` framework edition.
@@ -114,7 +114,7 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 | Subcommand | Alias | Gated on | Flags | Purpose |
 |---|---|---|---|---|
 | `start` | `s` | — | `-w/--worker[=tags]`, `-s/--server-and-worker`, `-a/--all`, `--scheduler`, `-b/--binding <ADDR>`, `-p/--port <PORT>`, `-n/--no-banner` (`worker`/`server_and_worker`/`all` are mutually exclusive) | Boot the app in a start mode (`cli.rs:66-91`) |
-| `db` | — | `#[cfg(feature = "with-db")]` | see §2.2 | Database operations (`cli.rs:92-97`) |
+| `db` | — | `sqlite` or `postgres` | see §2.2 | Database operations (`cli.rs:92-97`) |
 | `routes` | — | — | none | Print all application endpoints as a tree (`cli.rs:98-99`) |
 | `middleware` | — | — | `-c/--config` | List middlewares (enabled first, then disabled); `--config` also prints each one's resolved config (`cli.rs:101-105`) |
 | `task` | `t` | — | `[name]`, `key:val...` params | Run a custom task by name, with `key:value` params (`cli.rs:107-114`) |
@@ -129,7 +129,7 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 
 ### 2.2 `db` subcommands
 
-`enum DbCommands`, `src/cli.rs:524-566` — only present when `with-db` is enabled. Each command runs the migrations the app lists in `src/migrations/mod.rs` (handed over by `Hooks::migrations`) through loco-orm's migrator.
+`enum DbCommands`, `src/cli.rs:524-566` — only present with a database feature (`sqlite` or `postgres`). Each command runs the migrations the app lists in `src/migrations/mod.rs` (handed over by `Hooks::migrations`) through loco-orm's migrator.
 
 `db` takes a global `-v/--verbose` (before or after the subcommand: `db migrate --verbose`, `db -v migrate`). By default `migrate`, `down`, `redo` and `reset` print one line per migration (`== 20240101000001 create_posts: migrated (0.0012s)`) and no SQL; `--verbose` also logs every SQL statement at the configured log level. `RUST_LOG` and a `trace` log level always show the SQL.
 
@@ -171,14 +171,14 @@ when it moves anything.
 
 ### 2.4 `generate` subcommands
 
-`enum ComponentArg`, `src/cli.rs:173-382` — only present in debug builds with the `generators` feature (`#[cfg(all(debug_assertions, feature = "generators"))]` on `Commands::Generate`). `model`/`migration`/`scaffold` are additionally gated on `#[cfg(feature = "with-db")]`. Full field-type syntax is covered in the [Generators & field types](/docs/reference/generators) reference; this table lists CLI shape only.
+`enum ComponentArg`, `src/cli.rs:173-382` — only present in debug builds with the `cli` feature (`#[cfg(debug_assertions)]` on `Commands::Generate`). `model`/`migration`/`scaffold` also need a database feature (`sqlite` or `postgres`). Full field-type syntax is covered in the [Generators & field types](/docs/reference/generators) reference; this table lists CLI shape only.
 
 | Command | Gated | Args / flags | Notes |
 |---|---|---|---|
-| `model` | `with-db` | `name`, `--without-tz`, `field:type ...` | Fields support `references` (e.g. `director:references`) |
-| `migration` | `with-db` | `name`, `--without-tz`, `field:type ...` | Add/remove columns, join tables, empty migrations, references |
-| `scaffold` | `with-db` | `name`, `--without-tz`, `--no-auth`, `field:type ...` | Adaptive — no kind flag: JSON API by default, plus typed React hooks/pages when the app has a `frontend/`. Handlers require a signed-in user (with `generate authentication`) or a JWT unless `--no-auth`. `--api`/`--html`/`--htmx` are accepted for compat (see below) |
-| `authentication` | `with-db` | none | Sign-in by email and password with a password reset; see [Generators](/docs/reference/generators#authentication) |
+| `model` | `sqlite` or `postgres` | `name`, `--without-tz`, `field:type ...` | Fields support `references` (e.g. `director:references`) |
+| `migration` | `sqlite` or `postgres` | `name`, `--without-tz`, `field:type ...` | Add/remove columns, join tables, empty migrations, references |
+| `scaffold` | `sqlite` or `postgres` | `name`, `--without-tz`, `--no-auth`, `field:type ...` | Adaptive — no kind flag: JSON API by default, plus typed React hooks/pages when the app has a `frontend/`. Handlers require a signed-in user (with `generate authentication`) or a JWT unless `--no-auth`. `--api`/`--html`/`--htmx` are accepted for compat (see below) |
+| `authentication` | `sqlite` or `postgres` | none | Sign-in by email and password with a password reset; see [Generators](/docs/reference/generators#authentication) |
 | `controller` | — | `name`, `--auth`, `actions...` | JSON API controller — no kind flag. Without `generate authentication`, public unless `--auth`. `--api`/`--html`/`--htmx` accepted for compat (see below) |
 | `task` | — | `name` | |
 | `scheduler` | — | none | Scaffolds a scheduler config template |

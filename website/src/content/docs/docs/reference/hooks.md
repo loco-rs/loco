@@ -15,7 +15,7 @@ No default implementation. The trait will not compile without these.
 |---|---|---|
 | `app_name` | `fn app_name() -> &'static str` (`:598`) | Returns the app's crate name (conventionally `env!("CARGO_CRATE_NAME")`). |
 | `routes` | `fn routes(routes: &mut RouteSet)` | Draws the application's routes. Starters call `routes::draw(routes)`, which lives in `src/routes.rs`. See [Add a controller](/docs/how-to/add-controller). |
-| `migrations` | `#[cfg(feature = "with-db")] fn migrations() -> loco_rs::orm::migrate::Migrations` (`:720`) | The app's migrations, in order. Conventionally `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. Required whenever `with-db` is on, so a missing list is a compile error rather than a database that silently never migrates. |
+| `migrations` | `#[cfg(loco_db)] fn migrations() -> loco_rs::orm::migrate::Migrations` (`:720`) | The app's migrations, in order. Conventionally `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. Required whenever a database feature is on, so a missing list is a compile error rather than a database that silently never migrates. |
 
 ## Provided methods
 
@@ -37,12 +37,12 @@ Have a default implementation; override to change behavior.
 | `connect_workers` | `async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()>` (`:709`) | Registers no workers. Override to register background-job workers against the provided `Queue`. |
 | `tasks` | `fn tasks(_tasks: &mut Tasks)` | Registers no tasks. Override to add `cargo loco task` entries. |
 | `jobs` | `fn jobs(_jobs: &mut Jobs)` | Registers no jobs. List every `Job` type here so a worker can run what `perform_later` queued. |
-| `truncate` | `#[cfg(feature = "with-db")] async fn truncate(ctx: &AppContext) -> Result<()>` (`:730`) | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Invoked when `config.database.dangerously_truncate` is `true` and by the test helpers. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
-| `seed` | `#[cfg(feature = "with-db")] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` (`:748`) | Seeds nothing (logs that it is not overridden). Override to load fixtures model by model: `db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?`. Backs `cargo loco db seed` and `database.seed` at boot. |
-| `dump` | `#[cfg(feature = "with-db")] async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()>` (`:761`) | Returns an error: there is no default dump. The counterpart to `seed`, backing `cargo loco db seed --dump`; override it to write the models you want dumped to YAML fixtures under `base`. |
+| `truncate` | `#[cfg(loco_db)] async fn truncate(ctx: &AppContext) -> Result<()>` (`:730`) | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Invoked when `config.database.dangerously_truncate` is `true` and by the test helpers. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
+| `seed` | `#[cfg(loco_db)] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` (`:748`) | Seeds nothing (logs that it is not overridden). Override to load fixtures model by model: `db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?`. Backs `cargo loco db seed` and `database.seed` at boot. |
+| `dump` | `#[cfg(loco_db)] async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()>` (`:761`) | Returns an error: there is no default dump. The counterpart to `seed`, backing `cargo loco db seed --dump`; override it to write the models you want dumped to YAML fixtures under `base`. |
 | `on_shutdown` | `async fn on_shutdown(_ctx: &AppContext)` (`:770`) | No-op. |
 
-`migrations`, `truncate`, `seed` and `dump` only exist on the trait when the `with-db` Cargo feature is enabled.
+`migrations`, `truncate`, `seed` and `dump` only exist on the trait when a database feature (`sqlite` or `postgres`) is on; Loco's `build.rs` then sets the `loco_db` cfg shown above.
 
 ## Override points
 

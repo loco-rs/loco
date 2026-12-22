@@ -7,7 +7,7 @@ sidebar:
 
 Loco's ORM is loco-orm, re-exported as `loco_rs::orm` and brought into scope by `use loco_rs::prelude::*;`. A query is a value of type `Query<M>` (exported in the prelude a second time as `ModelQuery<M>`, so it does not clash with axum's `Query` extractor), built by chaining methods off a `#[model]` struct and run by awaiting a terminal (`all`, `first`, `find_by`, `count`, `paginate`, ...) on the database in scope (or one you name with `.on(&db)`). Conditions are typed values, `Cond<M>`, produced by calling a comparison on a column constant (`Post::title.eq("Hello")`). This page documents the condition operators, ordering, tenant scoping, the pagination types, and the model-layer `ModelError`/`ModelResult`/`Authenticable` types model code returns. loco-orm's own guide (`loco-orm/docs/guide/querying.md`) is the exhaustive reference for joins, grouping, subqueries and the rest.
 
-Everything here requires the `with-db` feature (on by default), which enables `loco-orm` and `sqlx`. The tenant helpers additionally require the opt-in `multi-tenancy` feature, which enables `with-db` automatically.
+Everything here, the tenant helpers included, needs a database feature: `sqlite` (on by default) or `postgres`. Either one brings in `loco-orm` and `sqlx`.
 
 ## Tenant scoping
 
@@ -214,7 +214,7 @@ Constructors:
 | `ModelError::to_msg` | `#[must_use] fn to_msg(err: impl std::error::Error + Send + Sync + 'static) -> Self` — builds `Message(err.to_string())` |
 | `ModelError::msg` | `#[must_use] fn msg(s: &str) -> Self` — builds `Message(s.to_string())` |
 
-`loco_rs::errors::Error` itself has a `Model(#[from] crate::model::ModelError)` variant (`with-db`-gated), so a `ModelError` returned from a model method converts automatically into the crate-wide `Error` at a controller boundary via `?`.
+`loco_rs::errors::Error` itself has a `Model(#[from] crate::model::ModelError)` variant (with a database feature), so a `ModelError` returned from a model method converts automatically into the crate-wide `Error` at a controller boundary via `?`.
 
 ### `Authenticable`
 
@@ -229,4 +229,4 @@ pub trait Authenticable: Clone {
 
 A user model implements `Authenticable` so the `JWTWithUser` and `ApiToken` extractors (under `prelude::auth`, feature `auth`) can look the caller up. (The generated `User` implements [`SessionUser`](/docs/how-to/jwt-auth) instead, which `CurrentUser` uses.) In `Authenticable`, `find_by_claims_key` resolves a JWT's claims subject to a model instance; `find_by_api_key` resolves a bearer/API-key header the same way. Both are `async` (the trait itself is `#[async_trait]`) and return `ModelResult<Self>`, so a lookup failure surfaces as a `ModelError` (typically `EntityNotFound`).
 
-Model errors and `Authenticable` are re-exported from `loco_rs::prelude` behind `with-db`. The two tenant traits are re-exported behind `multi-tenancy`.
+Model errors, `Authenticable` and the two tenant traits are re-exported from `loco_rs::prelude` with a database feature.

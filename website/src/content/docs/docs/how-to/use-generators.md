@@ -9,7 +9,7 @@ Goal: scaffold application code (models, migrations, controllers, workers, maile
 
 ## 1. Know the constraint: debug builds only
 
-`cargo loco generate` (alias `g`) is compiled only in debug builds — `#[cfg(debug_assertions)]` gates the whole subcommand (`src/cli.rs`). It's available whenever you run your app the normal dev way (`cargo run`, `cargo loco start`, `cargo test`), but it is **not present in a `--release` binary**. `model`/`migration`/`scaffold` are additionally gated on the `with-db` feature (on by default).
+`cargo loco generate` (alias `g`) is compiled only in debug builds — `#[cfg(debug_assertions)]` gates the whole subcommand (`src/cli.rs`). It's available whenever you run your app the normal dev way (`cargo run`, `cargo loco start`, `cargo test`), but it is **not present in a `--release` binary**. `model`/`migration`/`scaffold` also need a database feature: `sqlite` (on by default) or `postgres`.
 
 ## 2. Run a generator
 
@@ -40,7 +40,7 @@ Every generator writes files relative to your project root and prints what it cr
 
 ## 3. Pick the right kind
 
-| Kind | Needs `with-db` | What you get |
+| Kind | Needs a database | What you get |
 |---|---|---|
 | `model` | yes | `#[model]` struct in `src/models/` + migration in `src/migrations/` + a starter test in `tests/models/` |
 | `migration` | yes | Standalone migration file in `src/migrations/` (add/remove columns, join tables, or an empty stub — inferred from the name) |

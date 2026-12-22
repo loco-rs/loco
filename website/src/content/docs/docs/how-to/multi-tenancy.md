@@ -7,17 +7,11 @@ sidebar:
 
 **Goal:** isolate tenant-owned rows in one shared database while keeping the active tenant explicit in application code.
 
-Loco provides two opt-in traits: `TenantModel` names a model's tenant column, and `TenantQueryExt::in_tenant` confines a query to one tenant. Writes made through a scoped query inherit the scope, so the same call also assigns the tenant on creation. The tenant ID is passed explicitly, so these helpers do not depend on request-global or thread-local state.
+Loco provides two traits: `TenantModel` names a model's tenant column, and `TenantQueryExt::in_tenant` confines a query to one tenant. Writes made through a scoped query inherit the scope, so the same call also assigns the tenant on creation. The tenant ID is passed explicitly, so these helpers do not depend on request-global or thread-local state.
 
-## 1. Enable the feature
+## 1. Check the requirements
 
-Add `multi-tenancy` to the features of your existing `loco-rs` dependency:
-
-```toml
-loco-rs = { version = "1", features = ["multi-tenancy"] }
-```
-
-This feature is disabled by default and enables `with-db`. It makes the traits available from both `loco_rs::model` and `loco_rs::prelude`.
+The traits come with a database feature (`sqlite` or `postgres`), so a database app has them already, from both `loco_rs::model` and `loco_rs::prelude`. There is no separate feature to enable.
 
 ## 2. Mark tenant-owned models
 

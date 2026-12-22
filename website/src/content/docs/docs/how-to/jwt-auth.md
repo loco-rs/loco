@@ -109,7 +109,7 @@ auth:
 Both live in `loco_rs::controller::extractor::auth`, re-exported by `loco_rs::prelude::*` with the `auth` feature. `auth` is a default feature; with `default-features = false` add it:
 
 ```toml
-loco-rs = { version = "...", default-features = false, features = ["auth", "with-db"] }
+loco-rs = { version = "...", default-features = false, features = ["auth", "sqlite"] }
 ```
 
 ## Configure the JWT secret and expiration
@@ -163,7 +163,7 @@ async fn current(
 
 ## Claims and a loaded user
 
-When the handler needs the actual user row (not just the `pid`), use `auth::JWTWithUser<T>` where `T` is your user model. This requires the `with-db` feature and requires `T` to implement `Authenticable`, which the generated `User` does not.
+When the handler needs the actual user row (not just the `pid`), use `auth::JWTWithUser<T>` where `T` is your user model. This requires a database feature (`sqlite` or `postgres`) and requires `T` to implement `Authenticable`, which the generated `User` does not.
 
 ```rust
 use loco_rs::prelude::*;
@@ -233,4 +233,4 @@ A missing, malformed, or expired token returns `401 Unauthorized`. A valid token
 - [Hash and verify passwords](/docs/how-to/hash-passwords) — `#[has_secure_password]`.
 - [Rate limit a route](/docs/how-to/add-controller#8-rate-limit-a-route)
 - [Configuration reference](/docs/reference/configuration#auth) — every `auth` key.
-- [Feature flags reference](/docs/reference/feature-flags) — `auth` / `with-db` defaults and interactions.
+- [Feature flags reference](/docs/reference/feature-flags) — `auth` and database feature defaults and interactions.

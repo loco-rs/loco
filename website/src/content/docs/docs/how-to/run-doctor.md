@@ -34,7 +34,7 @@ If **any** check comes back `NotOk`, the process exits with a non-zero status â€
 
 | Check | Condition | What it does |
 |---|---|---|
-| Database | `with-db` enabled | Connects, pings, and verifies access using `config.database`. |
+| Database | `sqlite` or `postgres` enabled | Connects, pings, and verifies access using `config.database`. |
 | Queue | `workers.mode` is `BackgroundQueue` | Creates the queue provider and pings it; reports `NotConfigure` if no queue is set up. |
 | Initializer checks | any registered `Initializer` implements `check()` | Runs each one, prefixing its message with `Initializer {name}: `. |
 | Dotenv | always | Reports which `.env*` files fed config rendering, and whether they are safe. |
