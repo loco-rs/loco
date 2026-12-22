@@ -178,7 +178,7 @@ LineItem::new().set(LineItem::order_id, order.id).set(LineItem::book_id, book.id
 # Ok(()) }
 ```
 
-> `through` is built (D95; a compiled example is querying.md §40). The habtm writers are
+> `through` is built (a compiled example is querying.md §40). The habtm writers are
 > built too: `record.assoc(rel)` gives `push`, `delete`, `replace`, `set_ids` (querying.md §49).
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -205,7 +205,7 @@ loads the whole chain, and a record reached twice comes back twice, as in Rails.
 
 ### 2.5 `has_one … through`
 
-`has_one … through` is built (D95): both links must reach at most one row, and the
+`has_one … through` is built: both links must reach at most one row, and the
 compiler rejects a `has_many` link.
 
 ```rust
@@ -533,7 +533,7 @@ writers, `primary_key = (a, b)`, `touch` and `counter_cache` over a composite li
 ### 4.3 Self joins
 
 An alias names the second occurrence of the table; `join_alias` joins it along a
-relation, so the key equality is written once, on the relation (D95):
+relation, so the key equality is written once, on the relation:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -548,7 +548,7 @@ let named = Employee::query()
 ```
 
 A habtm or `through` join from a table read under `from_alias` names its join
-table `<join_table>_<parent>_join`, as Rails does (D582):
+table `<join_table>_<parent>_join`, as Rails does:
 
 ```rust
 # use loco_orm::prelude::*;
@@ -612,7 +612,7 @@ One table mapped to several models, chosen by the discriminator column, is built
 query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
 base row is.
 
-One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+One table, a discriminator column, and a closed Rust family (corpus app `museum`). Rails'
 `inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
 declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
@@ -724,7 +724,7 @@ query to a query, `#[has_many(books: Book, scope = |q| q.order(Book::title))]`
 ### 7.5 Bi-directional relations
 
 Rails needs `inverse_of` so that `author.books.first.author` is the same object as
-`author`, and so that reading it sends no query. `inverse_of = other` is built (D110): name the
+`author`, and so that reading it sends no query. `inverse_of = other` is built: name the
 relation of the target that points back, on both sides, and a row loaded through a relation
 carries the row it was loaded through in the other side's slot. Reading it sends no statement.
 The compiler checks that `other` goes from the target back to the source. A relation without
@@ -735,7 +735,7 @@ loco-orm asks for the declaration. With it, the inverse is filled however the ro
 `includes(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
 (a relation with a `scope` and no `inverse_of` has none, as in Rails). Only an inverse that reaches one
 row is filled. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
-Corpus app `inverses` (D1913).
+Corpus app `inverses`.
 
 ```rust
 # fn main() {}
@@ -860,7 +860,7 @@ field or relation, so a typo is an "no associated item" error at the attribute.
 
 ### 8.2 Counter caches, `touch`, `dependent` — and transactions
 
-These options are built (D95; `tests/a1_features.rs`).
+These options are built (`tests/a1_features.rs`).
 ```rust
 use loco_orm::prelude::*;
 # fn main() {}
@@ -894,7 +894,7 @@ pub async fn reply(db: &Db, topic: &Topic, body: &str) -> Result<Reply> {
 Creating a `Reply` is now two statements (the insert and
 `UPDATE topics SET replies_count = replies_count + 1, updated_at = …`). Rails wraps
 every save in a transaction to keep them together; so does Loco, but only where the
-write has more than one statement (D87): `Reply::new()…create(db)` on the pool opens
+write has more than one statement: `Reply::new()…create(db)` on the pool opens
 one, and on a transaction it joins yours. Deleting a `Topic` destroys each reply
 first, inside the same transaction. A `Connection`, which cannot begin one, is
 refused at compile time. Bulk operations (`insert_all`,
@@ -1004,7 +1004,7 @@ The `n_plus_one_only` mode and propagation into nested includes are querying.md 
 | `record.assoc(R).push(&target).on(db)`, `.delete(&target).on(db)`, `.replace(&targets).on(db)`, `.set_ids(ids).on(db)` | write a habtm or a `through` over a pure join model |
 | `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation (§4.3) |
 
-### 8.3 `restrict_with_error` and `restrict_with_exception` (XC, D1859)
+### 8.3 `restrict_with_error` and `restrict_with_exception`
 
 `dependent = restrict_with_error` refuses the delete and files a `base` error ("Cannot delete record because
 dependent locks exist"): `delete` returns it as `Error::Validation`, and `try_destroy` answers `Ok(false)` as
@@ -1012,7 +1012,7 @@ Rails' `destroy` returns false. `dependent = restrict_with_exception` is `Error:
 (label `delete_restricted`, "Cannot delete record because of dependent docks"), Rails' `DeleteRestrictionError`;
 `try_destroy` does not swallow it. `dependent = restrict` keeps answering a foreign-key violation.
 
-### 8.4 `dependent = destroy_async` (XC, D1859)
+### 8.4 `dependent = destroy_async`
 
 Rails' `dependent: :destroy_async`: destroying the owner does not destroy its children in the same transaction.
 Once that transaction commits, a `DestroyJob` (the children's model, table and keys; `job.run(&db)` destroys them,

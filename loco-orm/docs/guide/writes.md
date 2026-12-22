@@ -14,19 +14,19 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [60. Nested attributes: saving what a form sends](#60-nested-attributes-saving-what-a-form-sends)
 - [69. Forcing, clearing and locking a changed column](#69-forcing-clearing-and-locking-a-changed-column)
 - [71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`](#71-counter-updates-updatecounters-incrementcounter-resetcounters)
-- [72. `annotate` and `create_all`](#72-annotate-and-createmany)
-- [79. `to_sql`, grouped and joined `update_all`, row values (R4, D175)](#79-tosql-grouped-and-joined-updateall-row-values-r4-d175)
-- [81. Persistence recipes (P3, D177)](#81-persistence-recipes-p3-d177)
-- [98. `excluding`, `in_order_of`, and a composite-key bulk delete (RQ, D196)](#98-excluding-inorderof-and-a-composite-key-bulk-delete-rq-d196)
-- [101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race (RT, D199)](#101-new-build-and-firstorinitialize-on-a-relation-findorcreateby-that-survives-a-race-rt-d199)
+- [72. `annotate` and `create_all`](#72-annotate-and-createall)
+- [79. `to_sql`, grouped and joined `update_all`, row values](#79-tosql-grouped-and-joined-updateall-row-values)
+- [81. Persistence recipes](#81-persistence-recipes)
+- [98. `excluding`, `in_order_of`, and a composite-key bulk delete](#98-excluding-inorderof-and-a-composite-key-bulk-delete)
+- [101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race](#101-new-build-and-firstorinitialize-on-a-relation-findorcreateby-that-survives-a-race)
 - [103. A draft that reads back, and a hook that writes](#103-a-draft-that-reads-back-and-a-hook-that-writes)
-- [115. Soft delete (SO, D215)](#115-soft-delete-so-d215)
-- [119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait (RR, D219)](#119-rows-that-cannot-be-written-values-that-tidy-themselves-tokens-and-touches-that-wait-rr-d219)
-- [144. Write SQL, touches and the remaining STI rows (D262)](#144-write-sql-touches-and-the-remaining-sti-rows-d262)
-- [150. Drafts from a record and table-name settings (D395)](#150-drafts-from-a-record-and-table-name-settings-d395)
-- [178. A bulk expression update without the `updated_at` stamp (SA, D941)](#178-a-bulk-expression-update-without-the-updatedat-stamp-sa-d941)
-- [208. Set a column from a subquery (SA, D947)](#208-set-a-column-from-a-subquery-sa-d947)
-- [450. A record that is not stored yet (SX, D1111-D1113)](#450-a-record-that-is-not-stored-yet-sx-d1111-d1113)
+- [115. Soft delete](#115-soft-delete)
+- [119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait](#119-rows-that-cannot-be-written-values-that-tidy-themselves-tokens-and-touches-that-wait)
+- [144. Write SQL, touches and the remaining STI rows](#144-write-sql-touches-and-the-remaining-sti-rows)
+- [150. Drafts from a record and table-name settings](#150-drafts-from-a-record-and-table-name-settings)
+- [178. A bulk expression update without the `updated_at` stamp](#178-a-bulk-expression-update-without-the-updatedat-stamp)
+- [208. Set a column from a subquery](#208-set-a-column-from-a-subquery)
+- [450. A record that is not stored yet](#450-a-record-that-is-not-stored-yet)
 
 ## 19. Find or create
 
@@ -326,7 +326,7 @@ The rules are Rails' (`assign_nested_attributes_for_*`):
   Rails' `:all_blank` and `proc(&:empty?)`;
 - `nested` turns `autosave` on; the records are validated first and the failures are filed on the
   owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
-  Nothing is written when any of them fails, also inside your own transaction (D147);
+  Nothing is written when any of them fails, also inside your own transaction;
   `Graph::validate()` reports the owner and the new records together, an update by id is read
   at `save`;
 
@@ -337,7 +337,7 @@ proc, and `reject_if` that reads the owner (its parameter is the record's params
 ## 69. Forcing, clearing and locking a changed column
 
 `attribute_will_change!`, `clear_attribute_change` and `attr_readonly` are three small
-methods on the changeset (D163). Every `update` here goes through `change()`; nothing mutates
+methods on the changeset. Every `update` here goes through `change()`; nothing mutates
 the record.
 
 ```rust
@@ -383,8 +383,8 @@ Tested in `loco-orm/tests/d2_features.rs`.
 
 ## 71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`
 
-Rails' class-level counter methods are one builder on the keys of the rows, `Model::counters(keys)`
-(D165). A delta is `col = COALESCE(col, 0) + n`, never a read-modify-write, and a
+Rails' class-level counter methods are one builder on the keys of the rows, `Model::counters(keys)`.
+A delta is `col = COALESCE(col, 0) + n`, never a read-modify-write, and a
 `#[lock_version]` moves with it. `updated_at` does not move unless `touch` says so.
 
 ```rust
@@ -505,7 +505,7 @@ nest.related(Nest::birds)
 # Ok(()) }
 ```
 
-## 79. `to_sql`, grouped and joined `update_all`, row values (R4, D175)
+## 79. `to_sql`, grouped and joined `update_all`, row values
 
 `to_sql_inline(dialect)` is Rails' `to_sql`: the SQL with each value written in place, for logs and
 tests (`to_sql` keeps the placeholders). `update_all` over `group`/`having` writes the
@@ -557,7 +557,7 @@ PriceEstimate::filter(PriceEstimate::estimate_of.any_of([Estimated::Treasure(tre
 
 `tests/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
 
-## 81. Persistence recipes (P3, D177)
+## 81. Persistence recipes
 
 Rails' `Topic.destroy(1)` is a find and a `delete` of the record (its `dependent = delete` replies go
 with it); `Topic.delete(1)` is a delete by key that touches no dependents; `where("1=0").scoping { .. }` is the
@@ -587,7 +587,7 @@ let topic = topic.change().set(Topic::updated_at, at).set(Topic::title, "super_t
 # Ok(()) }
 ```
 
-## 98. `excluding`, `in_order_of`, and a composite-key bulk delete (RQ, D196)
+## 98. `excluding`, `in_order_of`, and a composite-key bulk delete
 
 `excluding` leaves records out (Rails `excluding` / `without`): `id != ?` for one, `id NOT IN (..)`
 for several, `NOT (a = ? AND b = ?)` per record of a composite key, and nothing for no records
@@ -644,7 +644,7 @@ value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped q
 `tests/rq_features.rs` runs this page on SQLite and Postgres (`guide_excluding_page`,
 `guide_in_order_of_page`, `guide_composite_delete_page`).
 
-## 101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race (RT, D199)
+## 101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race
 
 `Query::build(new)` is Rails' `relation.new(attrs)`: an unsaved row that starts as `Query::create`
 would start it (the values you give, over `create_with`, over the query's equality conditions). It is a
@@ -721,7 +721,7 @@ impl Callbacks for Note {
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
-A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `lock` is available inside the write's own transaction (D404).
+A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `lock` is available inside the write's own transaction.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -742,7 +742,7 @@ impl Callbacks for Frog {
 # Ok(()) }
 ```
 
-## 115. Soft delete (SO, D215)
+## 115. Soft delete
 
 A model with one `#[soft_delete] deleted_at: Option<Timestamp>` field is soft-deleted: `delete`
 sets the marker instead of removing the row, and every query leaves marked rows out. Rails has no
@@ -813,7 +813,7 @@ reads them from a record.
 
 **What does not change.**
 - `Model::unscoped()` and `unscope(..)` lift a `default_scope`, **not** the soft-delete filter
-  (as a single-table-inheritance `type` condition survives them)<!-- D116 -->: the only way to read
+  (as a single-table-inheritance `type` condition survives them): the only way to read
   marked rows is to say so with `with_deleted()` or `only_deleted()`. A model with
   `default_scope = mine` and `#[soft_delete]` reads `owner = 'me' AND deleted_at IS NULL`;
   `unscoped().with_deleted()` reads everything.
@@ -859,7 +859,7 @@ s.add_index("posts", ["title"]).unique().where_("deleted_at IS NULL");
 
 <!-- `tests/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`); `tests/ui/so_*.rs` are the compile-fail probes. -->
 
-## 119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait (RR, D219)
+## 119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait
 
 Five Rails record features that a record-as-value model can state in types.
 
@@ -935,7 +935,7 @@ A normalizer of a nullable column returns an `Option` (`None` stores NULL). Rail
 `.nick(None::<String>)` or a changeset that clears the column goes through `f`; a column the create shape never
 sets stays NULL, and `Model::normalize_nick(None::<String>)` is `normalize_value_for(:nick, nil)`. `normalizes`
 over an `Option<Encrypted<S>>` column takes `fn(Encrypted<S>) -> Option<Encrypted<S>>` and runs before the value
-is sealed. `tests/xj_trial.rs`, corpus app `normalizes` (D1890).
+is sealed. `tests/xj_trial.rs`, corpus app `normalizes`.
 
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
 create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
@@ -1015,9 +1015,9 @@ and `insert_all` as well. A virtual `attribute :x, :decimal` with precision and 
 inside a hook, are known gaps (`transient-decimal-cast`, `hook-writes`). `tests/rr_features.rs` runs this page on SQLite and
 Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must not compile.
 
-## 144. Write SQL, touches and the remaining STI rows (D262)
+## 144. Write SQL, touches and the remaining STI rows
 
-**`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
+**`remove_column` and indexes.** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
 
 **Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the integer and text values of its `IN` lists as literals. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length; a list of other types still binds.
 
@@ -1029,7 +1029,7 @@ Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must no
 
 `tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_transaction_are_one_update`, `counter_and_touch_are_one_update`).
 
-## 150. Drafts from a record and table-name settings (D395)
+## 150. Drafts from a record and table-name settings
 
 `Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values, ready to change and
 create. The create shape is `Clone`, as a new Rails record is. A column equal to its
@@ -1094,17 +1094,17 @@ async fn before_save_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, 
 
 A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
 
-`chain.before_destroy_by(|row, by_association| ..)` registers a `before_destroy` hook that is told whether the row is being destroyed by its owner's `dependent: :destroy` (a cascade, or a has_one/has_many replace or clear) rather than directly. The hook is a plain `fn` without a record, so the answer is an argument, not ambient state (D392).
+`chain.before_destroy_by(|row, by_association| ..)` registers a `before_destroy` hook that is told whether the row is being destroyed by its owner's `dependent: :destroy` (a cascade, or a has_one/has_many replace or clear) rather than directly. The hook is a plain `fn` without a record, so the answer is an argument, not ambient state.
 
 A `has_one` with `touch` stamps the owned row at the end of the save, so a child the same graph save inserts is touched too: the owner is inserted, then the child, then the child's `updated_at` is written.
 
-A time in the record dump is `2006-08-01T00:00:00` (a `NaiveDateTime`) or RFC 3339 at full precision (a `Timestamp`), not Rails' `to_json` shape `2006-08-01T00:00:00.000Z`. Changing the dump would change every response, so Rails' shape is opt-in per field: `#[serde(serialize_with = "loco_orm::rails_time::serialize_opt")]` (`serialize` for a non-`Option` field) writes RFC 3339 with milliseconds and a `Z`, a naive time taken as UTC (D404).
+A time in the record dump is `2006-08-01T00:00:00` (a `NaiveDateTime`) or RFC 3339 at full precision (a `Timestamp`), not Rails' `to_json` shape `2006-08-01T00:00:00.000Z`. Changing the dump would change every response, so Rails' shape is opt-in per field: `#[serde(serialize_with = "loco_orm::rails_time::serialize_opt")]` (`serialize` for a non-`Option` field) writes RFC 3339 with milliseconds and a `Z`, a naive time taken as UTC.
 
-`#[model(ignored_columns = ["first_name", "last_name"])]` records the columns the table has and the struct leaves out (Rails `ignored_columns`); `Model::IGNORED_COLUMN_NAMES` reflects them, and a read lists its columns in `to_sql_inline` instead of `"table".*`. `Query::from_table("developers")` (Rails `Developer.from("developers")`) reads `FROM "developers" AS "<model table>"`, so the columns and conditions still name the model's table (D411).
+`#[model(ignored_columns = ["first_name", "last_name"])]` records the columns the table has and the struct leaves out (Rails `ignored_columns`); `Model::IGNORED_COLUMN_NAMES` reflects them, and a read lists its columns in `to_sql_inline` instead of `"table".*`. `Query::from_table("developers")` (Rails `Developer.from("developers")`) reads `FROM "developers" AS "<model table>"`, so the columns and conditions still name the model's table.
 
 A statement event names its transaction: `StatementEvent::transaction()` is `None` for a statement outside a block and, inside one, the `id` of the `TransactionEvent::Started` the block reported (Rails `payload[:transaction]`). Register `Db::on_transaction` before the block begins; without it the id is not tracked and stays `None`.
 
-## 178. A bulk expression update without the `updated_at` stamp (SA, D941)
+## 178. A bulk expression update without the `updated_at` stamp
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1122,11 +1122,11 @@ User::filter(User::id.eq(Id::new(1)))
 # Ok(()) }
 ```
 
-`update_all` is a bare `UPDATE` (D1911, Rails `relation.rb:602`), so it does not stamp `updated_at`; setters take
+`update_all` is a bare `UPDATE` (Rails `relation.rb:602`), so it does not stamp `updated_at`; setters take
 expressions, so a counter bump needs no raw SQL. Add `.touch()` to the chain to move every `#[timestamp(updated)]`
 column as well.
 
-## 208. Set a column from a subquery (SA, D947)
+## 208. Set a column from a subquery
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1169,7 +1169,7 @@ Visit::filter(Visit::ended_at.is_null())
 seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
 zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
 
-## 450. A record that is not stored yet (SX, D1111-D1113)
+## 450. A record that is not stored yet
 
 A new owner has no key, so a read through it reaches nothing. Build the shape and read the relation: with
 no key set the read is empty and sends no statement; with the key set (`Subscriber::new().set(Subscriber::nick, "x")`)
@@ -1199,11 +1199,11 @@ Finding through a loaded owner keeps the back-reference: `human.related(Human::i
 read. A `through` whose source key is the join model's own `id` (`foreign_key = id, primary_key =
 category_id`) reads like any other `through`.
 
-## 529. update_attribute, toggle!, increment! (XB, D1932)
+## 529. update_attribute, toggle!, increment!
 
 `save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is that with the flag flipped. `increment!` / `decrement!` are `counters([id]).add(col, n)`: no callbacks, and `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Saving a changeset with no change sends no statement. `loco-orm-corpus/apps/persistx` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 537. `normalizes` with `apply_to_nil` (XA, D2001)
+## 537. `normalizes` with `apply_to_nil`
 
 `#[column(normalize = f, apply_to_nil)]` is Rails' `normalizes :nickname, with: f, apply_to_nil: true`. `f` takes and returns an
 `Option` (`fn(Option<String>) -> Option<String>`), so it also runs when the value assigned is NULL: `.nickname(None::<String>)` stores
@@ -1212,7 +1212,7 @@ Like Rails, only an assigned value is normalized: a column the create shape neve
 for NULL. Without `apply_to_nil` a nil is never passed to `f`. A normalizer on an encrypted column takes and returns the column's type
 (`fn(Encrypted<Ssn>) -> Option<Encrypted<Ssn>>`) and the deterministic lookup compares normalized values. Corpus app `normalizesx`.
 
-## 547. `create_or_find_by` and a failed validation (XE, D1893)
+## 547. `create_or_find_by` and a failed validation
 
 Rails' `create_or_find_by` is `transaction(requires_new: true) { create(attributes) } rescue RecordNotUnique { find_by!(attributes) }`.
 Only the database's unique violation reads the row back. A model whose `#[validate(uniqueness)]` already says `taken` never reaches the INSERT:
@@ -1241,11 +1241,11 @@ default shows that default on an unsaved row in Rails (`User.new.logins` is 0); 
 `#[column(default, initial = zero)]`. `tests/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
 app `findcreate` diffs 16 steps against ActiveRecord.
 
-## 565. A partial unique index as the upsert target, and a given `created_at` (XA, D2005)
+## 565. A partial unique index as the upsert target, and a given `created_at`
 
 `upsert_all(..).on_conflict(Item::sku).target_where_sql("active")` is Rails' `upsert_all(rows, unique_by: :index_items_on_sku_active)` over a partial unique index: the SQL text is the index's own predicate (`WHERE active`), which SQLite and PostgreSQL have to find again in the statement. A typed `target_where(cond)` binds its values and only matches an index whose predicate has none. `update_all_columns()` updates the columns the rows give, as Rails' `updatable_columns = keys - readonly - unique_by`: a `created_at` you give (usually with `record_timestamps(false)`) is updated on a conflict; the `created_at` Loco stamps itself is not. Corpus app `insertallx2`.
 
-## 557. `clear_changes()`: Rails' `clear_changes_information` (XI, D2802)
+## 557. `clear_changes()`: Rails' `clear_changes_information`
 
 `change.clear_changes()` keeps every value the changeset holds as the one in memory and drops every pending write: `changes()` and `changed()`
 are empty, `attribute(col)` still reads what was assigned, and the update writes nothing (`saved_changes()` is empty). `clear_change(col)` does it for
@@ -1271,11 +1271,11 @@ document (key order and whitespace are not), a string that is built back to the 
 SQLite and Postgres; the corpus app `dirtyx2` (18 steps) diffs `changes_to_save`, `attributes_in_database`, `will_save_change_to_x?(from:, to:)`, restore,
 clear, in-place JSON / array / string, `saved_change_to_x?` after a reload and equal values of other types against ActiveRecord.
 
-## 562. Nested transactions and failing callbacks (XB, D2116)
+## 562. Nested transactions and failing callbacks
 
 A `requires_new` block (`tx.transaction(..)`) is a savepoint, as deep as you nest it: the innermost failing rolls back only itself, the blocks around it commit, and each rolled-back record runs `after_rollback` once. A block that returns `Err(Error::RolledBack)` is Rails' `raise ActiveRecord::Rollback`: the savepoint rolls back and the caller drops the error with `.ok()` (Rails' nil). An `after_rollback` that raises (`try_after_rollback`) stops the callbacks of the records after it, and its error is the error of the transaction (Rails `rollback_records`); an `after_commit` that raises leaves the transaction committed and is the error of the write. On SQLite an isolation level other than `read_uncommitted` is `TransactionIsolation` ("SQLite3 only supports the `read_uncommitted` transaction isolation level"), and `read_uncommitted` without shared cache says "You need to enable the shared-cache mode in SQLite mode .."; inside a transaction any level is refused. `Db::flush_idle(0)` is `disconnect!`: the next transaction reconnects. `loco-orm-corpus/apps/transactionsx3` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 599. Reference: the remaining public names (D3817)
+## 599. Reference: the remaining public names
 
 Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
 

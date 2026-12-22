@@ -36,7 +36,7 @@ Running it creates the table; reverting it drops the table. Columns are `NOT NUL
 unless `.null()` is written — the opposite of Rails, matching `T` versus
 `Option<T>` in the model. Table and column names are strings on purpose: a
 migration is a frozen record of a past schema and must keep compiling after the
-model has moved on (D72).
+model has moved on.
 
 Only PostgreSQL and SQLite are supported. Where SQLite cannot alter a table in
 place, the runner rebuilds it (§8.3).
@@ -1139,7 +1139,7 @@ fn down(s: &mut Schema) {
 }
 ```
 
-## 531. `serial`, `ltree`, and a schema in an index name (XC, D1834)
+## 531. `serial`, `ltree`, and a schema in an index name
 
 ```rust
 # use loco_orm::migrate::prelude::*;
@@ -1165,20 +1165,20 @@ schema moves onto an unqualified table, and one that differs from the table's ow
 `db.schema().table(..)` reports a PostgreSQL domain column under the domain's name (`sql_type = "custom_money"`) with
 its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `column.type == :decimal`.
 
-## 538. Constraint names are Rails' (XC, D1934)
+## 538. Constraint names are Rails'
 
 A foreign key is named `fk_rails_<10 hex digits of SHA-256("<table>_<column>_fk")>` and keeps that name through `rename_table` and
 `rename_column`, as in Rails; `add_check_constraint(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
 names its columns with Rails' `singularize` (`people` is `person_id`).
 
-## 541. `references` types and `change_column` nullability (XC, D2203, D2204)
+## 541. `references` types and `change_column` nullability
 
 `add_reference`, `t.references` and `t.morph` make a `bigint` column on PostgreSQL and an `integer` one on SQLite (Rails' own
 `references` types; the key type is not inferred from the target). `change_column` changes the type and, like Rails'
 PostgreSQL adapter, leaves nullability and the default alone unless the builder says them: `null()`, `not_null()`, `default(..)`.
 On SQLite Rails rebuilds the column from the given options only (a bare call drops NOT NULL and the default); Loco follows Rails there too.
 
-## 552. Booleans in DDL, and comments on SQLite (XC, D2206)
+## 552. Booleans in DDL, and comments on SQLite
 
 A boolean default in a migration (`default(true)`, `change_column_default`, and the value `change_column_null(..).backfill(..)` writes) is
 `DEFAULT TRUE` / `DEFAULT FALSE` on SQLite, as Rails writes it; a query's bound boolean is still `1` / `0`. SQLite has no
@@ -1186,7 +1186,7 @@ comments: a `create_table` comment, a column `comment(..)` and an index `comment
 `change_column_comment` and `change_table_comment` raise (Rails: "SQLite3Adapter does not support changing column comments"). On
 PostgreSQL all of them are `COMMENT ON`.
 
-## Compatibility levels (XL, D3104)
+## Compatibility levels
 
 A migration written for an older Rails keeps that version's defaults: implement `Change::compat()` and return the level.
 Each level also applies the older levels' overrides (`ActiveRecord::Migration::Compatibility`).
@@ -1212,7 +1212,7 @@ impl Change for AddEvents {
 older: no default datetime precision. 7.0 and older: long table and index names are not checked and indexes keep the
 `index_<table>_on_<cols>` name. 8.0: `remove_foreign_key(to_table)` finds no key.
 
-## Adapter tasks (XL, D3105)
+## Adapter tasks
 
 `DatabaseTasks::register_task` adds the task for an adapter, as Rails' `register_task` does. A later registration wins over
 the built-in SQLite and PostgreSQL tasks, so a test can record the calls.
@@ -1233,7 +1233,7 @@ tasks.structure_dump(&config, "structure.sql", None).await?;
 
 `migrate` clears the schema cache when it is done.
 
-## The migration lock (XL, D3105)
+## The migration lock
 
 A run holds PostgreSQL advisory lock `advisory_lock_id(current_database)`, the id Rails takes, so migrators of one database
 wait for each other. A block can hold it too, and a lock that is gone by the time it is released is an error.
@@ -1254,7 +1254,7 @@ migrator
 `Schema::datetime_type(DatetimeType::Timestamptz)` and `DumpOptions::new().datetime_type(..)` set what `datetime` means for one
 migration or one dump, as Rails' `with_postgresql_datetime_type`; `DumpOptions::force_cascade()` writes `create_table_force_cascade`.
 
-## 598. Reference: the remaining public names (D3817)
+## 598. Reference: the remaining public names
 
 Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
 

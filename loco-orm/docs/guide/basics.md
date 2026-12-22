@@ -687,7 +687,7 @@ not given a body (`on_conflict(..).run().on(db)`) does not compile.
 ### 5.4 Delete
 
 `delete` takes the record by value: Rails freezes a destroyed record, so writing to it or
-deleting it again is a compile error here (D1830). Read `record.id` first if you need it, for
+deleting it again is a compile error here. Read `record.id` first if you need it, for
 example to check that `find` now answers not-found.
 
 ```rust
@@ -1915,7 +1915,7 @@ is one statement and runs none (§8.2).
 - *One row, several instances.* A row saved from separate instances in one transaction runs its commit
   callbacks once, for the last instance (Rails' default). `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` /
   `Db::set_run_commit_callbacks_on_first_saved_instances_in_transaction(true)` (Rails' deprecated
-  `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`, D3103) run them for the first
+  `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`) run them for the first
   instance, with the operation that instance had.
 - *Per transaction.* `tx.after_commit(|| ..)` and `tx.after_rollback(|| ..)` queue a closure
   on one transaction; inside a savepoint they are dropped (or run as rollbacks) with it.

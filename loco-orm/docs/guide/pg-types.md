@@ -8,56 +8,56 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 
 - [30. Array columns (PostgreSQL)](#30-array-columns-postgresql)
 - [35. JSON containment (PostgreSQL)](#35-json-containment-postgresql)
-- [182. hstore arrays, citext and bit strings (BE, D1030)](#182-hstore-arrays-citext-and-bit-strings-be-d1030)
-- [185. Geometric and network values, text forms and arrays (SR, D792, D793)](#185-geometric-and-network-values-text-forms-and-arrays-sr-d792-d793)
-- [186. Bit strings: text forms and the dump (SR, D794)](#186-bit-strings-text-forms-and-the-dump-sr-d794)
-- [199. Range functions and set operators (RF, D963)](#199-range-functions-and-set-operators-rf-d963)
-- [201. PostgreSQL value types (RF, D960)](#201-postgresql-value-types-rf-d960)
-- [205. Read a JSON key (SA, D945)](#205-read-a-json-key-sa-d945)
-- [206. PostgreSQL intervals (RF, D961)](#206-postgresql-intervals-rf-d961)
-- [207. Schema-qualified enum types (RF, D962)](#207-schema-qualified-enum-types-rf-d962)
-- [210. Infinity and BC dates (RF, D965)](#210-infinity-and-bc-dates-rf-d965)
-- [211. Money sums and defaults (RF, D966)](#211-money-sums-and-defaults-rf-d966)
-- [212. Serial and identity columns (RF, D967)](#212-serial-and-identity-columns-rf-d967)
-- [215. hstore keys and edits (RF, D969)](#215-hstore-keys-and-edits-rf-d969)
-- [217. PostgreSQL extensions (SA, D953)](#217-postgresql-extensions-sa-d953)
-- [218. PostgreSQL foreign tables (SA, D954)](#218-postgresql-foreign-tables-sa-d954)
-- [219. PostgreSQL enum type DDL (SA, D955)](#219-postgresql-enum-type-ddl-sa-d955)
-- [221. Geometric operators, NULLs and reflecting PostgreSQL types (RF, D971)](#221-geometric-operators-nulls-and-reflecting-postgresql-types-rf-d971)
-- [222. A JSON column that may hold invalid text, `LenientJson` (IN, D773)](#222-a-json-column-that-may-hold-invalid-text-lenientjson-in-d773)
-- [224. `ltree` columns and collation in the schema dump (ST, D1013)](#224-ltree-columns-and-collation-in-the-schema-dump-st-d1013)
+- [182. hstore arrays, citext and bit strings](#182-hstore-arrays-citext-and-bit-strings)
+- [185. Geometric and network values, text forms and arrays](#185-geometric-and-network-values-text-forms-and-arrays)
+- [186. Bit strings: text forms and the dump](#186-bit-strings-text-forms-and-the-dump)
+- [199. Range functions and set operators](#199-range-functions-and-set-operators)
+- [201. PostgreSQL value types](#201-postgresql-value-types)
+- [205. Read a JSON key](#205-read-a-json-key)
+- [206. PostgreSQL intervals](#206-postgresql-intervals)
+- [207. Schema-qualified enum types](#207-schema-qualified-enum-types)
+- [210. Infinity and BC dates](#210-infinity-and-bc-dates)
+- [211. Money sums and defaults](#211-money-sums-and-defaults)
+- [212. Serial and identity columns](#212-serial-and-identity-columns)
+- [215. hstore keys and edits](#215-hstore-keys-and-edits)
+- [217. PostgreSQL extensions](#217-postgresql-extensions)
+- [218. PostgreSQL foreign tables](#218-postgresql-foreign-tables)
+- [219. PostgreSQL enum type DDL](#219-postgresql-enum-type-ddl)
+- [221. Geometric operators, NULLs and reflecting PostgreSQL types](#221-geometric-operators-nulls-and-reflecting-postgresql-types)
+- [222. A JSON column that may hold invalid text, `LenientJson`](#222-a-json-column-that-may-hold-invalid-text-lenientjson)
+- [224. `ltree` columns and collation in the schema dump](#224-ltree-columns-and-collation-in-the-schema-dump)
 - [226. Typed JSON reads, trimming, pinned values, raw conditions](#226-typed-json-reads-trimming-pinned-values-raw-conditions)
 - [227. Aliased correlated subqueries, hstore edits, portable raw text](#227-aliased-correlated-subqueries-hstore-edits-portable-raw-text)
-- [228. Full-text documents and advisory locks (HP, D1151, D1153)](#228-full-text-documents-and-advisory-locks-hp-d1151-d1153)
-- [236. A JSON array column, `Vec<Json<T>>` (IN, D774)](#236-a-json-array-column-vecjsont-in-d774)
-- [320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1600-D1602)](#320-listings-ranges-exclusion-constraints-geometry-and-saved-searches-co-d1600-d1602)
-- [321. Full-text extras: tsquery columns and operators (CO, D1603)](#321-full-text-extras-tsquery-columns-and-operators-co-d1603)
-- [322. Network addresses: `inet`, `cidr`, `macaddr` (CO, D1604)](#322-network-addresses-inet-cidr-macaddr-co-d1604)
-- [323. Interval arithmetic (CO, D1605)](#323-interval-arithmetic-co-d1605)
-- [324. Money arithmetic (CO, D1607)](#324-money-arithmetic-co-d1607)
-- [325. Bit-string operators (CO, D1608)](#325-bit-string-operators-co-d1608)
-- [326. Geometry functions and relations (CO, D1609)](#326-geometry-functions-and-relations-co-d1609)
-- [327. xml queries (CO, D1610)](#327-xml-queries-co-d1610)
-- [328. Multiranges (CO, D1612)](#328-multiranges-co-d1612)
-- [329. Range arrays and range value fidelity (CO, D1613)](#329-range-arrays-and-range-value-fidelity-co-d1613)
-- [400. Typed full-text search (PY, D679)](#400-typed-full-text-search-py-d679)
-- [402. Money: Decimal columns, rounding modes, FX tables (PY, D1551)](#402-money-decimal-columns-rounding-modes-fx-tables-py-d1551)
-- [414. Typed operator traits in the prelude (HP, D1160)](#414-typed-operator-traits-in-the-prelude-hp-d1160)
-- [422. `hstore` columns: stores, arrays and store accessors (EA, D706)](#422-hstore-columns-stores-arrays-and-store-accessors-ea-d706)
-- [423. Geometric columns read as Rails reads them (EA, D707)](#423-geometric-columns-read-as-rails-reads-them-ea-d707)
-- [424. Hstore values cast, serialize and take a coder (EA, D708)](#424-hstore-values-cast-serialize-and-take-a-coder-ea-d708)
-- [425. Range columns read and write as Rails' do (EA, D709)](#425-range-columns-read-and-write-as-rails-do-ea-d709)
-- [428. Range text and time zones (EA, D712-D714)](#428-range-text-and-time-zones-ea-d712-d714)
-- [433. Timestamp, datetime and decimal arrays (D779)](#433-timestamp-datetime-and-decimal-arrays-d779)
-- [434. Arrays with NULL elements (D780)](#434-arrays-with-null-elements-d780)
-- [435. Two-dimensional arrays (D781)](#435-two-dimensional-arrays-d781)
-- [436. Native PostgreSQL enums (D782, D783)](#436-native-postgresql-enums-d782-d783)
-- [456. The other PostgreSQL operator traits (SX, D1130)](#456-the-other-postgresql-operator-traits-sx-d1130)
-- [501. Infinity strings (D1825)](#501-infinity-strings-d1825)
-- [502. Money casts, network dirty tracking (D1826, D791)](#502-money-casts-network-dirty-tracking-d1826-d791)
+- [228. Full-text documents and advisory locks](#228-full-text-documents-and-advisory-locks)
+- [236. A JSON array column, `Vec<Json<T>>`](#236-a-json-array-column-vecjsont)
+- [320. Listings: ranges, exclusion constraints, geometry and saved searches](#320-listings-ranges-exclusion-constraints-geometry-and-saved-searches)
+- [321. Full-text extras: tsquery columns and operators](#321-full-text-extras-tsquery-columns-and-operators)
+- [322. Network addresses: `inet`, `cidr`, `macaddr`](#322-network-addresses-inet-cidr-macaddr)
+- [323. Interval arithmetic](#323-interval-arithmetic)
+- [324. Money arithmetic](#324-money-arithmetic)
+- [325. Bit-string operators](#325-bit-string-operators)
+- [326. Geometry functions and relations](#326-geometry-functions-and-relations)
+- [327. xml queries](#327-xml-queries)
+- [328. Multiranges](#328-multiranges)
+- [329. Range arrays and range value fidelity](#329-range-arrays-and-range-value-fidelity)
+- [400. Typed full-text search](#400-typed-full-text-search)
+- [402. Money: Decimal columns, rounding modes, FX tables](#402-money-decimal-columns-rounding-modes-fx-tables)
+- [414. Typed operator traits in the prelude](#414-typed-operator-traits-in-the-prelude)
+- [422. `hstore` columns: stores, arrays and store accessors](#422-hstore-columns-stores-arrays-and-store-accessors)
+- [423. Geometric columns read as Rails reads them](#423-geometric-columns-read-as-rails-reads-them)
+- [424. Hstore values cast, serialize and take a coder](#424-hstore-values-cast-serialize-and-take-a-coder)
+- [425. Range columns read and write as Rails' do](#425-range-columns-read-and-write-as-rails-do)
+- [428. Range text and time zones](#428-range-text-and-time-zones)
+- [433. Timestamp, datetime and decimal arrays](#433-timestamp-datetime-and-decimal-arrays)
+- [434. Arrays with NULL elements](#434-arrays-with-null-elements)
+- [435. Two-dimensional arrays](#435-two-dimensional-arrays)
+- [436. Native PostgreSQL enums](#436-native-postgresql-enums)
+- [456. The other PostgreSQL operator traits](#456-the-other-postgresql-operator-traits)
+- [501. Infinity strings](#501-infinity-strings)
+- [502. Money casts, network dirty tracking](#502-money-casts-network-dirty-tracking)
 - [503. PostgreSQL index operator classes](#503-postgresql-index-operator-classes)
-- [512. Editing an array column (ST, D1420)](#512-editing-an-array-column-st-d1420)
-- [515. `tsvector` and domain columns (AH, D1250)](#515-tsvector-and-domain-columns-ah-d1250)
+- [512. Editing an array column](#512-editing-an-array-column)
+- [515. `tsvector` and domain columns](#515-tsvector-and-domain-columns)
 
 ## 30. Array columns (PostgreSQL)
 
@@ -171,7 +171,7 @@ The fragment is bound as `jsonb`: `"products"."metadata" @> $1`. It is a `Json<T
 column's own `T`; use `Json<serde_json::Value>` for a column you search by fragments. On
 SQLite the use fails with `Error::Unsupported { feature: "jsonb containment", .. }`.
 
-## 182. hstore arrays, citext and bit strings (BE, D1030)
+## 182. hstore arrays, citext and bit strings
 
 Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLite (value and migration column alike).
 
@@ -212,7 +212,7 @@ Rust. A bit string binds as `varbit`, so the column decides the type, and Postgr
 whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, `CitextTest`,
 `HstoreTest`).
 
-## 185. Geometric and network values, text forms and arrays (SR, D792, D793)
+## 185. Geometric and network values, text forms and arrays
 
 The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
 `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
@@ -247,15 +247,15 @@ or `hstore` column as its migration method with its default (`t.point("spot").de
 instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
 `Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
 
-## 186. Bit strings: text forms and the dump (SR, D794)
+## 186. Bit strings: text forms and the dump
 
-On top of BE's `BitString` and `t.bit` / `t.bit_varying` (§182, D1030): `BitString` parses `"0101"`,
+On top of the `BitString` type and `t.bit` / `t.bit_varying` (§182): `BitString` parses `"0101"`,
 `"0xF"` and `"xF"` (hex, four bits a digit) with `str::parse`, a character that is not a bit is a
 `ParseError`, and the schema dump keeps `t.bit(..).limit(n)` and `t.bit_varying(..).limit(n)`.
 
-## 199. Range functions and set operators (RF, D963)
+## 199. Range functions and set operators
 
-Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). `RangeOps` also has the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -288,7 +288,7 @@ quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase
 (compare `lower(col)` instead), the same answer the column form gives.
 Test: `tests/sr_generated.rs` (`guide_collate`).
 
-## 201. PostgreSQL value types (RF, D960)
+## 201. PostgreSQL value types
 
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
 `Error::Unsupported` on SQLite.
@@ -336,7 +336,7 @@ Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `ts
 same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
 `Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.
 
-## 205. Read a JSON key (SA, D945)
+## 205. Read a JSON key
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -361,7 +361,7 @@ is quoted for you). It is NULL when the key is absent, the value is JSON null, o
 holds a double quote is `Error::Configuration` on SQLite. It returns the text of a scalar; a nested object comes back
 as its JSON text.
 
-## 206. PostgreSQL intervals (RF, D961)
+## 206. PostgreSQL intervals
 
 `PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
 because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
@@ -388,7 +388,7 @@ Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `Fro
 (time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
 Rails: `t.interval`.
 
-## 207. Schema-qualified enum types (RF, D962)
+## 207. Schema-qualified enum types
 
 Enum DDL takes `"schema.type"` names everywhere a type name goes, as Rails does:
 
@@ -408,7 +408,7 @@ s.rename_enum("app.mood", "feeling");      // stays in `app`
 `enum_native` column render `"app"."mood"`. SQLite has no types, so it emits nothing and keeps the
 column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
 
-## 210. Infinity and BC dates (RF, D965)
+## 210. Infinity and BC dates
 
 `float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
 
@@ -429,7 +429,7 @@ Thing::query().filter(Thing::name.eq("a")).change().set(Thing::day, Infinitable:
 
 Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
 
-## 211. Money sums and defaults (RF, D966)
+## 211. Money sums and defaults
 
 `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
 
@@ -451,7 +451,7 @@ let total: Option<Money> = Price::query().sum(Price::cost).on(db).await?;
 
 PostgreSQL only.
 
-## 212. Serial and identity columns (RF, D967)
+## 212. Serial and identity columns
 
 `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
 
@@ -471,7 +471,7 @@ assert!(col.identity && !col.serial);        // `serial` is true only for serial
 
 PostgreSQL only; SQLite errors on a non-key identity column.
 
-## 215. hstore keys and edits (RF, D969)
+## 215. hstore keys and edits
 
 On top of `contains`, `contained_by`, `has_key` and `value`, an `hstore` column has `has_all_keys(&[..])`
 (`?&`), `has_any_key(&[..])` (`?|`), `merge(other)` (`||`) and `without_key(k)` (`- k`). The last two give
@@ -496,7 +496,7 @@ Store::filter(Store::name.eq("a")).change()
 # Ok(()) }
 ```
 
-## 217. PostgreSQL extensions (SA, D953)
+## 217. PostgreSQL extensions
 
 In a migration, `s.enable_extension("hstore")` is `CREATE EXTENSION IF NOT EXISTS`, `s.disable_extension("hstore")` is `DROP EXTENSION IF EXISTS`, and `s.disable_extension_cascade("hstore")` adds `CASCADE` (Rails `force: :cascade`). Without the cascade, an extension that a column depends on cannot be dropped and the migration fails with PostgreSQL's message. A name with a schema, `s.enable_extension("other_schema.hstore")`, installs it into that schema.
 
@@ -513,7 +513,7 @@ schema.extensions().await?;                     // ["hstore", "other_schema.cite
 
 `extensions()` lists every installed extension but `plpgsql`; one outside the current schema is named `schema.name`, and `dump_schema` writes it that way. On SQLite the list is empty and `enable_extension` is `Error::Unsupported`. Rails: `enable_extension`, `disable_extension`, `extensions`, `extension_enabled?`.
 
-## 218. PostgreSQL foreign tables (SA, D954)
+## 218. PostgreSQL foreign tables
 
 A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a data source but not a table. `db.schema()` reports it that way, and a model over it reads and writes like any other. The wrapper, server, user mapping and the foreign table itself are DDL you run (`raw::execute`); there is no typed form for them.
 
@@ -538,7 +538,7 @@ schema.foreign_table_exists("foreign_professors").await?;   // true
 
 `tables()` leaves foreign tables out; `data_sources()` lists tables, views, then foreign tables. A model with a declared key can `find`, `create` (with an explicit `id`, since the remote default is not reachable through the wrapper), `change().update` and `delete`. On SQLite `foreign_tables()` is empty and `foreign_table_exists` is `false`. Rails: `foreign_tables`, `foreign_table_exists?`, `data_source_exists?`.
 
-## 219. PostgreSQL enum type DDL (SA, D955)
+## 219. PostgreSQL enum type DDL
 
 `create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
 
@@ -560,7 +560,7 @@ db.schema().table_exists("other.moods").await?;       // schema-qualified table 
 
 `enums()` lists the current schema's types. Rails: `create_enum`, `drop_enum(.., if_exists:)`, `rename_enum_value`, `enum_types`, `table_exists?("schema.table")`.
 
-## 221. Geometric operators, NULLs and reflecting PostgreSQL types (RF, D971)
+## 221. Geometric operators, NULLs and reflecting PostgreSQL types
 
 `distance`, `contains`, `contained_by` and `overlaps` work on `box`; `distance` also on `lseg`, `line` and
 `path`. A box-to-box distance is between the centres; a shape and a NULL column never match an operator.
@@ -581,7 +581,7 @@ for column in db.schema().columns("places").await? {
 # Ok(()) }
 ```
 
-## 222. A JSON column that may hold invalid text, `LenientJson` (IN, D773)
+## 222. A JSON column that may hold invalid text, `LenientJson`
 
 `Json<T>` fails the load when the stored text is not a `T`. `LenientJson<T>` reads the way Rails
 does: the document is `value: None` and the stored text stays in `raw` (`payload` is `nil`,
@@ -607,7 +607,7 @@ item.change()
 # Ok(()) }
 ```
 
-## 224. `ltree` columns and collation in the schema dump (ST, D1013)
+## 224. `ltree` columns and collation in the schema dump
 
 PostgreSQL's `ltree` label path is a typed value, `Ltree`, with a migration column `t.ltree("path")` and two operators on `LtreeOps`:
 
@@ -655,7 +655,7 @@ columns are `A::col(Post::author_id)`, outer ones `Post::id`.
 `portable_sql(text, dialect)` is the text a portable raw statement runs as: SQLite keeps it, PostgreSQL
 numbers each `?` as `$1`, `$2`, and `??` is a literal `?`.
 
-## 228. Full-text documents and advisory locks (HP, D1151, D1153)
+## 228. Full-text documents and advisory locks
 
 `Tsvector` (`loco_orm::pg`) is a `tsvector` column value, held in PostgreSQL's text form. Declare the
 column with `t.tsvector("text_vector")` and the field as `Option<Tsvector>`:
@@ -672,10 +672,10 @@ waits while another session holds it (`pg_advisory_lock`; wrap it in `tokio::tim
 `conn.release_advisory_lock(key)` releases it and returns `false` when it was not held. All take a pinned
 `Connection` (`db.acquire().await?`), because the lock belongs to one session, and are `Unsupported` on SQLite.
 (`raw::try_advisory_lock` and `raw::advisory_unlock` do not exist; the typed expressions are `pg::try_advisory_lock`
-and `pg::advisory_unlock`.) Corpus app `concurrency` (D1900).
-Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
+and `pg::advisory_unlock`.) Corpus app `concurrency`.
+Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)`.
 
-## 236. A JSON array column, `Vec<Json<T>>` (IN, D774)
+## 236. A JSON array column, `Vec<Json<T>>`
 
 Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
 (`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
@@ -704,7 +704,7 @@ does not); rows are keyed by the unique `code`. `.target_where(..)` needs a part
 and raises `Configuration` otherwise, which both dialects do alike.
 Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.
 
-## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1600-D1602)
+## 320. Listings: ranges, exclusion constraints, geometry and saved searches
 
 The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
 `PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
@@ -734,7 +734,7 @@ Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)));    
 ```
 
 Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
-(`point <@ box`, new in D1600), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
+(`point <@ box`), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
 `order(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
 `lag(price_cents).over(Window::new().partition_by(listing_id).order(changed_at))`.
 
@@ -742,10 +742,10 @@ A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `cri
 `number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
 `Error::Unsupported` on SQLite. The range, exclusion and geometry steps are PostgreSQL only: SQLite has no such types.
 
-## 321. Full-text extras: tsquery columns and operators (CO, D1603)
+## 321. Full-text extras: tsquery columns and operators
 
 The typed full-text API (`to_tsvector`, the `*_tsquery` builders, `@@`, `ts_rank`, `setweight`) is
-PY's, in §400. This section adds what it lacks: a `tsquery` column (`t.tsquery`) that reads back
+described in §400. This section adds what it lacks: a `tsquery` column (`t.tsquery`) that reads back
 in the server's text form (binary decode), `TsQueryOps` (`and` as `&&`, `or` as `||`, `negate` as
 `!!`, `contains` as `@>`) and `TsvectorMore` (`strip`, `lexeme_count`). PostgreSQL only; SQLite
 returns `Unsupported`.
@@ -764,7 +764,7 @@ Article::query().filter(Article::doc.matches(Article::saved.and(to_tsquery("engl
 # Ok(()) }
 ```
 
-## 322. Network addresses: `inet`, `cidr`, `macaddr` (CO, D1604)
+## 322. Network addresses: `inet`, `cidr`, `macaddr`
 
 `Inet`, `Cidr` and `MacAddr` read, write and migrate as typed values (`t.inet`, `t.cidr`,
 `t.macaddr`). The predicates and functions are PostgreSQL only; SQLite returns `Unsupported`.
@@ -793,7 +793,7 @@ Host::query().filter(Host::mac.trunc().eq(vendor_prefix));        // macaddr
 
 Integer arguments are typed, so write `1i64` and `24i32`.
 
-## 323. Interval arithmetic (CO, D1605)
+## 323. Interval arithmetic
 
 `PgInterval` keeps months, days and microseconds apart (§ earlier). Arithmetic and functions are
 PostgreSQL only; SQLite returns `Unsupported`.
@@ -815,7 +815,7 @@ Span::query().select((Span::at.shifted_by(PgInterval::months(1)),)); // timestam
 # Ok(()) }
 ```
 
-## 324. Money arithmetic (CO, D1607)
+## 324. Money arithmetic
 
 `Money` columns get `MoneyOps` (PostgreSQL only; SQLite returns `Unsupported`). Comparison,
 ordering and `SUM` work as for any column.
@@ -836,7 +836,7 @@ Price::query().select((Price::cost.cash_words(),));                 // "Two doll
 # Ok(()) }
 ```
 
-## 325. Bit-string operators (CO, D1608)
+## 325. Bit-string operators
 
 `BitString` columns (`bit(n)`, `bit varying(n)`) get `BitOps` (PostgreSQL only; SQLite returns
 `Unsupported`). `bit_and`, `bit_or` and `bit_xor` need operands of equal length, as PostgreSQL does.
@@ -858,7 +858,7 @@ Flag::query().select((Flag::mask.shift_left(1i32), Flag::mask.bit_count(), Flag:
 # Ok(()) }
 ```
 
-## 326. Geometry functions and relations (CO, D1609)
+## 326. Geometry functions and relations
 
 Shapes beyond `point`/`box` (`lseg`, `path`, `polygon`, `circle`, `line`) keep their typed values
 and DDL; the functions exist only on the shapes PostgreSQL defines them for, so `radius()` on a
@@ -887,7 +887,7 @@ Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
 # Ok(()) }
 ```
 
-## 327. xml queries (CO, D1610)
+## 327. xml queries
 
 `Xml` columns get XPath predicates and extraction (PostgreSQL only; SQLite returns `Unsupported`).
 `xml[]` now reads and writes as `Vec<Xml>`.
@@ -908,7 +908,7 @@ Doc::query().filter(Doc::raw.is_well_formed_xml());     // on a text column
 # Ok(()) }
 ```
 
-## 328. Multiranges (CO, D1612)
+## 328. Multiranges
 
 `PgMultirange<T>` models `int4multirange`, `int8multirange`, `nummultirange`, `datemultirange`,
 `tsmultirange` and `tstzmultirange` columns (migration DSL `t.int4multirange("hours")` and so on).
@@ -940,7 +940,7 @@ Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shif
 # Ok(()) }
 ```
 
-## 329. Range arrays and range value fidelity (CO, D1613)
+## 329. Range arrays and range value fidelity
 
 `Vec<PgRange<T>>` is a column type (`int4range[]` through `tstzrange[]`; migrations create the element
 range type, the array type is declared in SQL or the dump). Equality, create and read work as for any
@@ -948,7 +948,7 @@ array; the bind is cast to the right array type. Discrete ranges (`int4range`, `
 `daterange`) read back normalised to `[lower, upper)`, so `(1,5]` reads as `[2,6)`. Timestamp bounds
 keep microseconds, and a `tstzrange` bound is an instant, so an offset given at write time does not
 change what reads back. `PgRange<T>` holds finite bounds; for `infinity`/`-infinity` bounds use
-`PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them (D1614). Reading
+`PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them. Reading
 an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong value.
 
 ```rust
@@ -980,7 +980,7 @@ Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
 (`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
 
-## 400. Typed full-text search (PY, D679)
+## 400. Typed full-text search
 
 `loco_orm::pg` has the PostgreSQL full-text functions as typed expressions. The first argument of each is the
 text-search configuration (a name such as `"english"`).
@@ -1004,7 +1004,7 @@ Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_
 marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query value has no readable
 form, so use it in a condition or a rank, not as a selected column.
 
-## 402. Money: Decimal columns, rounding modes, FX tables (PY, D1551)
+## 402. Money: Decimal columns, rounding modes, FX tables
 
 Amounts are `Decimal` columns (`decimal(18,4)`), rates `decimal(18,8)`. Arithmetic stays in SQL and
 stays exact on PostgreSQL; the `payments` corpus app runs every pattern below against ActiveRecord.
@@ -1052,9 +1052,9 @@ value), insert on a miss, and answer a `unique_violation` with the winner's row.
 `check_violation`. Drift between `sum(round(x))` and `round(sum(x))` is real money: decide which
 one the ledger books, and round once.
 
-Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
+Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)`.
 
-## 414. Typed operator traits in the prelude (HP, D1160)
+## 414. Typed operator traits in the prelude
 
 Every operator trait below is re-exported from `loco_orm::prelude::*`; import the prelude and call the method on a typed column. Each is a plain trait method, so a column of the wrong type does not compile.
 
@@ -1081,7 +1081,7 @@ let bits = Flags::mask.set_bit(3, 1).concat_bits(Flags::mask);
 # }
 ```
 
-## 422. `hstore` columns: stores, arrays and store accessors (EA, D706)
+## 422. `hstore` columns: stores, arrays and store accessors
 
 An `hstore` column is a typed `Hstore` (a map of text keys to optional text), an `hstore[]` column an
 `HstoreArray`. A migration declares them with `t.hstore("tags")` / `t.hstore_array("payload")` after
@@ -1112,9 +1112,9 @@ change.attribute_change_key(LANGUAGE);           // Rails language_change
 ```
 
 `tests/ea_pg_hstore.rs` runs the 40 ported `hstore_test.rb` rows on PostgreSQL (and the SQLite refusal);
-no oracle trace is recorded for hstore, so they are native tests like `py_pg_xml` (D669).
+there is no Rails recording for hstore, so they are native tests like `py_pg_xml`.
 
-## 423. Geometric columns read as Rails reads them (EA, D707)
+## 423. Geometric columns read as Rails reads them
 
 `Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon` and `Circle` parse every text form Rails accepts
 (`"(1, 2)"`, `"2.0, 3, 5.5, 7.0"`, `"<(5.3, 10.4), 2>"`, `"{2, 3, 5.5}"`) with `str::parse`, and
@@ -1123,7 +1123,7 @@ stores its own canonical text: a box is reordered to its upper-right corner firs
 points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` and the schema dump keeps
 the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.
 
-## 424. Hstore values cast, serialize and take a coder (EA, D708)
+## 424. Hstore values cast, serialize and take a coder
 
 `Hstore::from_iter` stringifies keys and values (`[("bool", true)]`, `[("number", 5)]` read back `"true"`,
 `"5"`), as Rails casts a hash on assignment. `Hstore` is `Serialize`/`Deserialize`, so a record snapshot
@@ -1132,7 +1132,7 @@ typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and d
 `CodedHstore<MyCoder>`; the value is `.0` and the column is `Clone`. A point column also takes a
 `Point { x, y }` literal or `Point::from((x, y))`. `tests/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
 
-## 425. Range columns read and write as Rails' do (EA, D709)
+## 425. Range columns read and write as Rails' do
 
 `Option<PgRange<T>>` over `int4range`/`int8range`/`numrange`/`daterange`/`tsrange`/`tstzrange` (`i32`, `i64`,
 `Decimal`, `NaiveDate`, `NaiveDateTime`, `DateTime<Utc>`) round-trips closed, half-open, endless, beginless and
@@ -1141,11 +1141,11 @@ empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete 
 `Model::col.eq(range)` and `in_list([range])`, and assign with `change().col(range).update_all(..)`.
 `tests/ea_pg_range.rs` runs this.
 
-## 428. Range text and time zones (EA, D712-D714)
+## 428. Range text and time zones
 
 `PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. An empty string is `PgRange::Empty`; malformed text and an excluded lower bound are a typed `ParseError`; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.
 
-## 433. Timestamp, datetime and decimal arrays (D779)
+## 433. Timestamp, datetime and decimal arrays
 
 PostgreSQL array columns now accept `Vec<NaiveDateTime>` (`timestamp[]`), `Vec<Timestamp>`
 (`timestamptz[]`) and `Vec<Decimal>` (`numeric[]`), alongside the existing element types. They
@@ -1169,7 +1169,7 @@ answers `Error::Unsupported`.
 # Ok(()) }
 ```
 
-## 434. Arrays with NULL elements (D780)
+## 434. Arrays with NULL elements
 
 `Vec<Option<T>>` is a PostgreSQL array whose elements may be NULL, for every array element type.
 It binds, reads back, renders as `{1,NULL,3}` and takes the same values as `Vec<T>`.
@@ -1187,7 +1187,7 @@ Hole::new().set(Hole::ints, vec![Some(1), None, Some(3)]).create().on(&db).await
 # Ok(()) }
 ```
 
-## 435. Two-dimensional arrays (D781)
+## 435. Two-dimensional arrays
 
 `Vec<Vec<T>>` is a PostgreSQL `integer[][]` (or `text[][]`, `boolean[][]`, ...) for the element types
 that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f64`, `bool`, `String`,
@@ -1207,7 +1207,7 @@ Grid::new().set(Grid::cells, vec![vec![1, 2], vec![3, 4]]).create().on(&db).awai
 # Ok(()) }
 ```
 
-## 436. Native PostgreSQL enums (D782, D783)
+## 436. Native PostgreSQL enums
 
 `#[db_enum(native = "mood")]` maps the enum onto a PostgreSQL `CREATE TYPE mood AS ENUM (...)`
 column. Writes cast to the type (`$1::mood`), so INSERT, UPDATE and `eq`/`in_list` filters work;
@@ -1227,7 +1227,7 @@ Person::filter(Person::mood.eq(Mood::Sad)).all().on(&db).await?;
 # Ok(()) }
 ```
 
-## 456. The other PostgreSQL operator traits (SX, D1130)
+## 456. The other PostgreSQL operator traits
 
 Besides `RangeOps`, `GeometricOps` and `NetOps` (§201), the prelude carries typed operator traits for the rest
 of PostgreSQL's geometric, network, bit-string, multirange, XML and money functions. They are PostgreSQL
@@ -1341,14 +1341,14 @@ assert!(q.to_sql(Dialect::Postgres)?.contains("trunc("));
 # Ok(()) }
 ```
 
-## 501. Infinity strings (D1825)
+## 501. Infinity strings
 
 `Infinitable<T>` implements `FromStr`: `"infinity"` and `"-infinity"` (any case) become the infinities and
 anything else parses as `T`, which is Rails' string cast on a date or datetime column. Floats take
 `"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
 (`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
 
-## 502. Money casts, network dirty tracking (D1826, D791)
+## 502. Money casts, network dirty tracking
 
 `Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or
 parentheses for a negative amount, and zero for anything else. It runs in linear time, so a hostile
@@ -1369,7 +1369,7 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
 
-## 517. Building a small tracker: the pieces a Rails developer reaches for first (XJ, D1842)
+## 517. Building a small tracker: the pieces a Rails developer reaches for first
 
 A bug tracker (projects, issues, comments, labels, assignees) written from this guide alone is
 `loco-orm-corpus/apps/trial_xj`, mirrored line by line in ActiveRecord. This page is the shortlist of
@@ -1433,7 +1433,7 @@ model verb (`#[column(name = "key")]` on a field named otherwise); a soft `delet
 `restore` returns the labels; a bulk soft `delete_all` moves no counter cache (§115); `#[model(..)]`
 errors now list `timestamps`, `record_timestamps`, `validate` and `implicit_order`.
 
-## 512. Editing an array column (ST, D1420)
+## 512. Editing an array column
 
 Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
 the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
@@ -1453,7 +1453,7 @@ let x = change.update().on(&db).await?;
 # Ok(()) }
 ```
 
-## 515. `tsvector` and domain columns (AH, D1250)
+## 515. `tsvector` and domain columns
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};

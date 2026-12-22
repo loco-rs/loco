@@ -20,58 +20,58 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [61. Single-table inheritance, second pass: associations, `widen`, bulk writes](#61-single-table-inheritance-second-pass-associations-widen-bulk-writes)
 - [63. Collection writes and many-to-many](#63-collection-writes-and-many-to-many)
 - [66. Deprecated associations, scoping blocks and events](#66-deprecated-associations-scoping-blocks-and-events)
-- [70. Autosave graphs: collections, stored children, unsaved parents (A5, D164)](#70-autosave-graphs-collections-stored-children-unsaved-parents-a5-d164)
-- [74. `belongs_to` with `dependent`, and preloads over many keys (E3, D170)](#74-belongsto-with-dependent-and-preloads-over-many-keys-e3-d170)
-- [78. `eager_load`: one JOINed statement (E4, D174)](#78-eagerload-one-joined-statement-e4-d174)
-- [80. `destroy` on a has_many collection (H4, D176)](#80-destroy-on-a-hasmany-collection-h4-d176)
-- [82. Through collections: the key a join row stores, and a scope over a default scope (T4, D179)](#82-through-collections-the-key-a-join-row-stores-and-a-scope-over-a-default-scope-t4-d179)
-- [85. Counting and listing over an eager load (C3, D183)](#85-counting-and-listing-over-an-eager-load-c3-d183)
-- [86. A delete with dependents is all or nothing (B2, D184)](#86-a-delete-with-dependents-is-all-or-nothing-b2-d184)
-- [87. Preloading rows you already hold (A6, D185)](#87-preloading-rows-you-already-hold-a6-d185)
-- [88. Bulk writes through a relation, `record_timestamps`, and shared parents (I3, D186)](#88-bulk-writes-through-a-relation-recordtimestamps-and-shared-parents-i3-d186)
-- [90. Dependent cascades that come back, and batches with a bound (G2, D188)](#90-dependent-cascades-that-come-back-and-batches-with-a-bound-g2-d188)
-- [91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)](#91-an-explicit-lock-version-touch-on-a-polymorphic-reference-stamps-before-hooks-lt-d189)
-- [96. A through writer reads its link with the link's scope (NA, D194)](#96-a-through-writer-reads-its-link-with-the-links-scope-na-d194)
-- [99. Counters on a polymorphic reference, merged `from` and aliased joins (CD, D197)](#99-counters-on-a-polymorphic-reference-merged-from-and-aliased-joins-cd-d197)
-- [104. A relation scope that removes the default scope (HM, D201)](#104-a-relation-scope-that-removes-the-default-scope-hm-d201)
-- [105. A through that keeps a count, writes a polymorphic source, and unscopes (HT, D202)](#105-a-through-that-keeps-a-count-writes-a-polymorphic-source-and-unscopes-ht-d202)
-- [107. Preloading rows you already hold, and what a preloader here does not do (AS, D204)](#107-preloading-rows-you-already-hold-and-what-a-preloader-here-does-not-do-as-d204)
-- [109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)](#109-a-preloader-over-rows-you-hold-and-an-optional-polymorphic-reference-pl-d207)
-- [114. A table read twice by `eager_load`, and joins inside relation scopes (JS, D214)](#114-a-table-read-twice-by-eagerload-and-joins-inside-relation-scopes-js-d214)
-- [122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates (HC, D223)](#122-nested-habtm-setids-in-the-update-polymorphic-columns-aggregates-hc-d223)
-- [127. `disable_joins`: a `through` read one statement per link (DJ, D231)](#127-disablejoins-a-through-read-one-statement-per-link-dj-d231)
-- [133. Composite keys end to end: key order and `through` writers (CK, D243)](#133-composite-keys-end-to-end-key-order-and-through-writers-ck-d243)
-- [135. Partial records, a common table or a select read as the model's table, loaded `pluck` (MS, D247)](#135-partial-records-a-common-table-or-a-select-read-as-the-models-table-loaded-pluck-ms-d247)
-- [136. Eager loading and preload statement shape (EP, D248)](#136-eager-loading-and-preload-statement-shape-ep-d248)
-- [140. Association writers over a held target (AW, D252)](#140-association-writers-over-a-held-target-aw-d252)
+- [70. Autosave graphs: collections, stored children, unsaved parents](#70-autosave-graphs-collections-stored-children-unsaved-parents)
+- [74. `belongs_to` with `dependent`, and preloads over many keys](#74-belongsto-with-dependent-and-preloads-over-many-keys)
+- [78. `eager_load`: one JOINed statement](#78-eagerload-one-joined-statement)
+- [80. `destroy` on a has_many collection](#80-destroy-on-a-hasmany-collection)
+- [82. Through collections: the key a join row stores, and a scope over a default scope](#82-through-collections-the-key-a-join-row-stores-and-a-scope-over-a-default-scope)
+- [85. Counting and listing over an eager load](#85-counting-and-listing-over-an-eager-load)
+- [86. A delete with dependents is all or nothing](#86-a-delete-with-dependents-is-all-or-nothing)
+- [87. Preloading rows you already hold](#87-preloading-rows-you-already-hold)
+- [88. Bulk writes through a relation, `record_timestamps`, and shared parents](#88-bulk-writes-through-a-relation-recordtimestamps-and-shared-parents)
+- [90. Dependent cascades that come back, and batches with a bound](#90-dependent-cascades-that-come-back-and-batches-with-a-bound)
+- [91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks](#91-an-explicit-lock-version-touch-on-a-polymorphic-reference-stamps-before-hooks)
+- [96. A through writer reads its link with the link's scope](#96-a-through-writer-reads-its-link-with-the-links-scope)
+- [99. Counters on a polymorphic reference, merged `from` and aliased joins](#99-counters-on-a-polymorphic-reference-merged-from-and-aliased-joins)
+- [104. A relation scope that removes the default scope](#104-a-relation-scope-that-removes-the-default-scope)
+- [105. A through that keeps a count, writes a polymorphic source, and unscopes](#105-a-through-that-keeps-a-count-writes-a-polymorphic-source-and-unscopes)
+- [107. Preloading rows you already hold, and what a preloader here does not do](#107-preloading-rows-you-already-hold-and-what-a-preloader-here-does-not-do)
+- [109. A preloader over rows you hold, and an optional polymorphic reference](#109-a-preloader-over-rows-you-hold-and-an-optional-polymorphic-reference)
+- [114. A table read twice by `eager_load`, and joins inside relation scopes](#114-a-table-read-twice-by-eagerload-and-joins-inside-relation-scopes)
+- [122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates](#122-nested-habtm-setids-in-the-update-polymorphic-columns-aggregates)
+- [127. `disable_joins`: a `through` read one statement per link](#127-disablejoins-a-through-read-one-statement-per-link)
+- [133. Composite keys end to end: key order and `through` writers](#133-composite-keys-end-to-end-key-order-and-through-writers)
+- [135. Partial records, a common table or a select read as the model's table, loaded `pluck`](#135-partial-records-a-common-table-or-a-select-read-as-the-models-table-loaded-pluck)
+- [136. Eager loading and preload statement shape](#136-eager-loading-and-preload-statement-shape)
+- [140. Association writers over a held target](#140-association-writers-over-a-held-target)
 - [145. Reading a graph before it is saved](#145-reading-a-graph-before-it-is-saved)
-- [147. `dependent = restrict_with_error` (AG, D392)](#147-dependent--restrictwitherror-ag-d392)
-- [148. A scope on one link of a `through` (AH, D393)](#148-a-scope-on-one-link-of-a-through-ah-d393)
-- [154. Unsaved records, translated names, and `belongs_to default:` (SR, D403)](#154-unsaved-records-translated-names-and-belongsto-default-sr-d403)
-- [156. A morph over a string id column (`id_text`, AH, D415)](#156-a-morph-over-a-string-id-column-idtext-ah-d415)
-- [157. Preloading over rows that already carry the relation (`Row`, AH, D431)](#157-preloading-over-rows-that-already-carry-the-relation-row-ah-d431)
-- [158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)](#158-nested-attributes-through-createwith-querycreatewithnested-cw-d495)
-- [159. Reading a built row (`Built::read`, CW, D459)](#159-reading-a-built-row-builtread-cw-d459)
-- [161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)](#161-naming-the-second-visit-of-an-eager-loaded-table-readsalias-ea-d525)
-- [162. A polymorphic reference's changes (PY, D530)](#162-a-polymorphic-references-changes-py-d530)
+- [147. `dependent = restrict_with_error`](#147-dependent--restrictwitherror)
+- [148. A scope on one link of a `through`](#148-a-scope-on-one-link-of-a-through)
+- [154. Unsaved records, translated names, and `belongs_to default:`](#154-unsaved-records-translated-names-and-belongsto-default)
+- [156. A morph over a string id column (`id_text`)](#156-a-morph-over-a-string-id-column-idtext)
+- [157. Preloading over rows that already carry the relation (`Row`)](#157-preloading-over-rows-that-already-carry-the-relation-row)
+- [158. Nested attributes through `create_with` (`Query::create_with_nested`)](#158-nested-attributes-through-createwith-querycreatewithnested)
+- [159. Reading a built row (`Built::read`)](#159-reading-a-built-row-builtread)
+- [161. Naming the second visit of an eager-loaded table (`reads_alias`)](#161-naming-the-second-visit-of-an-eager-loaded-table-readsalias)
+- [162. A polymorphic reference's changes](#162-a-polymorphic-references-changes)
 - [163. Through relations: a link-table filter and `inverse_of`](#163-through-relations-a-link-table-filter-and-inverseof)
-- [164. Reporting `build` of a deprecated association (`build_on`, HP, D540)](#164-reporting-build-of-a-deprecated-association-buildon-hp-d540)
-- [168. An extra value beside each record, with `eager_load` (AR, D567)](#168-an-extra-value-beside-each-record-with-eagerload-ar-d567)
+- [164. Reporting `build` of a deprecated association (`build_on`)](#164-reporting-build-of-a-deprecated-association-buildon)
+- [168. An extra value beside each record, with `eager_load`](#168-an-extra-value-beside-each-record-with-eagerload)
 - [176. Reference: batches, loaded rows, aliased joins and query flags](#176-reference-batches-loaded-rows-aliased-joins-and-query-flags)
-- [197. Preloading a scope that reads the owner (AH, D448)](#197-preloading-a-scope-that-reads-the-owner-ah-d448)
-- [220. Collections of an unsaved owner (SA, D950)](#220-collections-of-an-unsaved-owner-sa-d950)
-- [350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)](#350-composite-through-dependent--nullify-and-a-singular-set-ar-d1314)
-- [352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)](#352-limitperparent-the-first-n-rows-of-each-parent-in-one-preload-ar-d1325)
-- [353. `strict_loading`: rows that refuse a lazy association query (AR, D1326)](#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326)
-- [356. `default_eager_load`: the association comes from the scope's own join (AR, D1340)](#356-defaulteagerload-the-association-comes-from-the-scopes-own-join-ar-d1340)
-- [357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)](#357-countfor-a-filtered-withcount-and-a-nested-withcount-ar-d1341-d1342)
-- [358. `strict_loading!(mode: :n_plus_one_only)`, and the mark reaching nested includes (AR, D1343, D1907)](#358-strict_loadingmode-n_plus_one_only-and-the-mark-reaching-nested-includes-ar-d1343-d1907)
-- [420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)](#420-unscopegroup-on-a-grouped-query-and-a-relation-scope-that-groups-ea-d704)
-- [421. A scoped link read twice by a `through` chain (EA, D705)](#421-a-scoped-link-read-twice-by-a-through-chain-ea-d705)
-- [427. A counter cache over a composite foreign key (EA, D711)](#427-a-counter-cache-over-a-composite-foreign-key-ea-d711)
-- [524. Association corpus findings: guild, estate, archive (XI, D1841)](#524-association-corpus-findings-guild-estate-archive-xi-d1841)
-- [527. Association extensions through the proxy, `size` of any collection (XG, D1927)](#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927)
-- [585. `strict_loading = false`, the mode predicates and the violation message (XI, D2807)](#585-strict_loading--false-the-mode-predicates-and-the-violation-message-xi-d2807)
+- [197. Preloading a scope that reads the owner](#197-preloading-a-scope-that-reads-the-owner)
+- [220. Collections of an unsaved owner](#220-collections-of-an-unsaved-owner)
+- [350. Composite `through`: `dependent = nullify` and a singular `set`](#350-composite-through-dependent--nullify-and-a-singular-set)
+- [352. `limit_per_parent`: the first `n` rows of each parent in one preload](#352-limitperparent-the-first-n-rows-of-each-parent-in-one-preload)
+- [353. `strict_loading`: rows that refuse a lazy association query](#353-strictloading-rows-that-refuse-a-lazy-association-query)
+- [356. `default_eager_load`: the association comes from the scope's own join](#356-defaulteagerload-the-association-comes-from-the-scopes-own-join)
+- [357. `count_for`, a filtered `with_count` and a nested `with_count`](#357-countfor-a-filtered-withcount-and-a-nested-withcount)
+- [358. `strict_loading!(mode: :n_plus_one_only)`, and the mark reaching nested includes](#358-strict_loadingmode-n_plus_one_only-and-the-mark-reaching-nested-includes)
+- [420. `unscope(:group)` on a grouped query, and a relation scope that groups](#420-unscopegroup-on-a-grouped-query-and-a-relation-scope-that-groups)
+- [421. A scoped link read twice by a `through` chain](#421-a-scoped-link-read-twice-by-a-through-chain)
+- [427. A counter cache over a composite foreign key](#427-a-counter-cache-over-a-composite-foreign-key)
+- [524. Association corpus findings: guild, estate, archive](#524-association-corpus-findings-guild-estate-archive)
+- [527. Association extensions through the proxy, `size` of any collection](#527-association-extensions-through-the-proxy-size-of-any-collection)
+- [585. `strict_loading = false`, the mode predicates and the violation message](#585-strict_loading--false-the-mode-predicates-and-the-violation-message)
 
 ## 14. Eager loading
 
@@ -539,7 +539,7 @@ books.delete_all(Dependent::Delete).on(db).await?;
   `find_or_create_by`; the through proxy `delete_all` over the join rows.
 - **Not provided**: Rails' unsaved-record state (`build` on an unsaved owner, a "dirty target",
   `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
-  `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).
+  `has_one` that remembers `nil`). A typed draft is not an unsaved record.
 
 ## 57. Association scopes: limits, joins and the owner
 
@@ -810,7 +810,7 @@ let plan = loco_orm::explain_collected(&registry).on(db).await?;
 # Ok(()) }
 ```
 
-## 70. Autosave graphs: collections, stored children, unsaved parents (A5, D164)
+## 70. Autosave graphs: collections, stored children, unsaved parents
 
 `Graph::habtm` attaches a record to a `has_and_belongs_to_many`. The record is saved as the
 relation's `autosave` says (new records always; a stored record's changes with `autosave`; a
@@ -841,7 +841,7 @@ Graph::of(&crew).habtm(Crew::tags, Graph::update(tag.change().set(Tag::name, "br
 # Ok(()) }
 ```
 
-Rails' other rules this unit made typed:
+Rails' other rules that are typed here:
 
 - **A new owner saves the stored records attached to it.** `firm.clients = [stored, Client.new]` on a
   new firm links and saves the stored client even without `autosave`; under a stored owner a
@@ -852,7 +852,7 @@ Rails' other rules this unit made typed:
 - **Several levels** are one graph per level: `Graph::of(&pirate).has_one(Pirate::ship,
   Graph::of(&ship).has_many(Ship::parts, Graph::of(&part).nested(ShipPart::trinkets, params)))`.
 
-## 74. `belongs_to` with `dependent`, and preloads over many keys (E3, D170)
+## 74. `belongs_to` with `dependent`, and preloads over many keys
 
 A `belongs_to` may name `dependent = delete` (Rails `dependent: :destroy`: the target goes
 through its own delete, callbacks included) or `dependent = delete_all` (Rails `dependent:
@@ -958,7 +958,7 @@ touches the parents of its `belongs_to(.., touch)` relations.
 # fn main() {}
 ```
 
-## 78. `eager_load`: one JOINed statement (E4, D174)
+## 78. `eager_load`: one JOINed statement
 
 `includes(rel)` loads a relation with one extra statement. `eager_load(rel)` is Rails' `eager_load`:
 the target is `LEFT JOIN`ed into the parent statement and read from the same rows, so the result
@@ -990,7 +990,7 @@ to itself needs an alias (`eager_load` has none), and an order on a joined colum
 `limit` over a `has_many` is refused by Postgres (use `includes`). `tests/e4_features.rs` runs this page
 on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.
 
-## 80. `destroy` on a has_many collection (H4, D176)
+## 80. `destroy` on a has_many collection
 
 Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
 and `destroy_all` on the has_many accessor. Each child is deleted through its own `DELETE` and its
@@ -1027,7 +1027,7 @@ clients.delete(&client).on(&tx).await?;                  // dependent: clear the
 A `before_destroy` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
 `tests/d176_features.rs` runs this page on SQLite and Postgres.
 
-## 82. Through collections: the key a join row stores, and a scope over a default scope (T4, D179)
+## 82. Through collections: the key a join row stores, and a scope over a default scope
 
 A `has_many … through` whose source is a `belongs_to` with `primary_key = column`
 (`belongs_to :named_category, primary_key: :name`) links by that column: `create`, `push`,
@@ -1082,7 +1082,7 @@ column, one statement finds them, `NotFound` when one has no row. `related` writ
 
 `tests/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).
 
-## 85. Counting and listing over an eager load (C3, D183)
+## 85. Counting and listing over an eager load
 
 Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
 `Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
@@ -1103,7 +1103,7 @@ Shop::query().left_joins(Shop::items).distinct().count().on(db).await?; // 2
 
 `tests/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).
 
-## 86. A delete with dependents is all or nothing (B2, D184)
+## 86. A delete with dependents is all or nothing
 
 Rails' `destroy` runs the owner's `DELETE` and its `dependent:` children in one transaction: a
 parent that halts (`before_destroy { throw :abort }`) takes the book's delete back, and `destroy`
@@ -1126,7 +1126,7 @@ db.transaction(async |tx| {
 
 `tests/b2_features.rs` runs this page on SQLite and Postgres (`guide_halting_dependent_page`).
 
-## 87. Preloading rows you already hold (A6, D185)
+## 87. Preloading rows you already hold
 
 `Query::preload_onto(rows).on(db)` is Rails' `Preloader.new(records: rows, associations: ..).call`: the
 relations named with `includes(..)` are loaded for rows already in hand. The query's own conditions
@@ -1148,7 +1148,7 @@ A through relation preloads as one joined statement (Rails reads one statement p
 a hop between preloads of the same scope), so a statement count over several through relations
 differs from Rails' (GAPS `preload-grouped-statements`).
 
-## 88. Bulk writes through a relation, `record_timestamps`, and shared parents (I3, D186)
+## 88. Bulk writes through a relation, `record_timestamps`, and shared parents
 
 `author.books.insert_all!(rows)` is `insert_all` on the has_many proxy: every row carries the owner's
 key, and it wins over a key a row names. `Book.create_with(format: "X").insert_all!(rows)` is
@@ -1250,7 +1250,7 @@ Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new
 `tests/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
 `greatest_and_least`, `graph_parents`).
 
-## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
+## 90. Dependent cascades that come back, and batches with a bound
 
 A `has_one` with `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
 the owner is a cycle (Rails' `User has_one :let_room, dependent: :destroy` / `Room belongs_to :landlord,
@@ -1285,7 +1285,7 @@ Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding e
 the walk is `batch_size(n).in_batches().load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
 `find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key (§89) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
 
-## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)
+## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks
 
 Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
 here the changeset of a `#[lock_version]` model takes `expect_lock_version`, and a row holding
@@ -1355,7 +1355,7 @@ wheel.change().set(Wheel::wheelable, WheelWheelable::from(toy.id)).update().on(t
 
 A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
 
-## 96. A through writer reads its link with the link's scope (NA, D194)
+## 96. A through writer reads its link with the link's scope
 
 `has_one :club, through: :current_membership` where `current_membership` is `has_one
 :current_membership, -> { where(type: 1) }` reaches one of a member's several membership
@@ -1397,7 +1397,7 @@ fails with `plain_items.owner_id can't be blank` (filed under the relation's nam
 
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
-## 99. Counters on a polymorphic reference, merged `from` and aliased joins (CD, D197)
+## 99. Counters on a polymorphic reference, merged `from` and aliased joins
 
 A polymorphic `belongs_to` keeps its parents' count column too: `counter_cache = col` on the
 `#[polymorphic]` field. Every target carries the column (a model without it is a compile error).
@@ -1474,7 +1474,7 @@ over an empty set.
 `tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
 
-## 104. A relation scope that removes the default scope (HM, D201)
+## 104. A relation scope that removes the default scope
 
 A model's default scope is part of every relation that reaches it. A relation scope can take a condition of it off with `unscope`, or replace it with `rewhere` (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`):
 
@@ -1506,7 +1506,7 @@ Car::query().includes(Car::all_bulbs).first().on(db).await?;            // the p
 
 `unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `includes`, `eager_load` and `joins` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
 
-## 105. A through that keeps a count, writes a polymorphic source, and unscopes (HT, D202)
+## 105. A through that keeps a count, writes a polymorphic source, and unscopes
 
 `has_many :tags, through: :taggings` moves the counters the way Rails does when its join rows go.
 A plain unlink (`delete`, `clear`, `replace`) takes the join model's own counter caches down
@@ -1574,7 +1574,7 @@ through over an ordered first link would otherwise sort by a column that is not 
 `tests/ht_features.rs` runs this page on SQLite and Postgres (`guide_ht_page`,
 `a_scope_that_unscopes_reads_past_the_default_scope`).
 
-## 107. Preloading rows you already hold, and what a preloader here does not do (AS, D204)
+## 107. Preloading rows you already hold, and what a preloader here does not do
 
 `Query::preload_onto(rows).on(db)` runs a query's `.includes(..)` relations over rows already read, one
 statement per relation per level, so Rails' `Preloader.new(records:, associations:).call` over
@@ -1586,7 +1586,7 @@ A preloader that groups statements across record classes, takes an `available_re
 reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
 `preload-available-records`, `persistence-composite-key`).
 
-## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
+## 109. A preloader over rows you hold, and an optional polymorphic reference
 
 `Query::preload_onto` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
 
@@ -1670,7 +1670,7 @@ Pin::query().includes(Pin::target).all().on(db).await?;                // pin.ta
 
 A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
 
-## 114. A table read twice by `eager_load`, and joins inside relation scopes (JS, D214)
+## 114. A table read twice by `eager_load`, and joins inside relation scopes
 
 `eager_load(rel)` joins the target under its own table name, so a relation whose target is the
 owner's table (`Comment.children`, `Citation.citations`, `Firm.clients`) would read `nodes LEFT
@@ -1731,7 +1731,7 @@ let any = Shop::query().filter(Shop::hot_items.exists()).all().on(db).await?;
 statements. A `default_scope` that joins (`joins(..)`) is built: see §355. Only the same-statement eager default
 (`includes(..).references(..)` that also loads the association) is not, for the reason given there.
 
-## 122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates (HC, D223)
+## 122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates
 
 **Nested attributes over a `has_and_belongs_to_many`.** `nested(..)` takes the options it takes on a
 `has_many` (`allow_destroy`, `limit`, `reject_if`, `reject_all_blank`, `index_errors`; `update_only`
@@ -1826,7 +1826,7 @@ without a key, as Rails' readers do.
 `tests/hc_features.rs` runs this page on SQLite and Postgres (`guide_nested_habtm`,
 `guide_set_ids`, `guide_foreign_type`, `aggregates_and_counter_caches_and_keyless_targets_are_reflected`).
 
-## 127. `disable_joins`: a `through` read one statement per link (DJ, D231)
+## 127. `disable_joins`: a `through` read one statement per link
 
 `disable_joins` on a `through` relation is Rails' `disable_joins: true`: reading it sends one statement per
 link instead of one `JOIN`. It is for a database or a sharding layout where the links live in tables that
@@ -1882,7 +1882,7 @@ statement, and the relation's own scope the last one, as it does for a joined re
 
 `tests/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
 
-## 133. Composite keys end to end: key order and `through` writers (CK, D243)
+## 133. Composite keys end to end: key order and `through` writers
 
 A composite key is the tuple of its columns' types, and the key's order is the one `primary_key = (..)` names, not
 the order the struct declares its fields in (Rails' `self.primary_key = [:shop_id, :id]` over a table whose
@@ -1942,7 +1942,7 @@ Misuse a type can rule out does not compile: a composite key addressed by a scal
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
-## 135. Partial records, a common table or a select read as the model's table, loaded `pluck` (MS, D247)
+## 135. Partial records, a common table or a select read as the model's table, loaded `pluck`
 
 Rails `select(:id, :body)` returns models with only those attributes; reading another one raises
 `MissingAttributeError`. `select_partial` is that read, typed: the rows are `Partial<M>`.
@@ -2042,7 +2042,7 @@ const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
 
 `tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
 
-## 136. Eager loading and preload statement shape (EP, D248)
+## 136. Eager loading and preload statement shape
 
 **A scope that reads the owner is preloaded one owner at a time.** Rails `has_many :posts_with_signature,
 ->(author) { where(..) }` is `scope_with = |q, owner| ..`. `includes(..)` of it sends the owners' statement
@@ -2077,7 +2077,7 @@ let first: Vec<&str> = shops[0].own_items().iter().map(|i| i.name.as_str()).coll
 
 **Loaded rows cannot be asked again.** A relation's accessor exists only on a row read with that relation
 (`.includes(..)`), and it is a plain method with no executor: a "no queries" read of it is guaranteed by the
-types, so Rails' `assert_no_queries { record.assoc }` rows are `na(R17)` under D205 with a trybuild probe.
+types, so Rails' `assert_no_queries { record.assoc }` has no counterpart: a trybuild test shows the misuse does not compile.
 A pool for `rel.available(..)` is typed by the relation, so a row of another model cannot be handed in.
 
 **A `Preloader` reads a `through` hop by hop.** `Preloader::on(rows).includes(Shop::north_tags).includes(Shop::tags)` sends
@@ -2100,7 +2100,7 @@ self-join of the root).
 `tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
 `limited_order`, `belongs_to_owner_scope`, `nested_eager_load`, `nested_alias_eager_load`).
 
-## 140. Association writers over a held target (AW, D252)
+## 140. Association writers over a held target
 
 A Rails owner that has already loaded its `has_one` target replaces it without reading it again.
 `set_over` is that assignment: you pass the record you hold.
@@ -2184,9 +2184,9 @@ let eager = Post::query().includes(Post::special_comments.unscoped()).all().on(d
 # Ok(()) }
 ```
 
-The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` (D1338) a `LEFT` one; both also drop the scope's own joins (§355). `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` a `LEFT` one; both also drop the scope's own joins (§355). `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
 
-### 140.5 Collection counters and commit-callback dedupe (AW round 3)
+### 140.5 Collection counters and commit-callback dedupe
 
 A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
 `destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
@@ -2227,7 +2227,7 @@ let shop = graph.save().on(db).await?;
 
 A draft that Rails would `mark_for_destruction` is `Graph::create(shape).mark_for_destruction()` (a stored record is `Destroy(record)`): it is not validated, does not count and is never written. `graph.validate_presence_of(Boy::face)` and `validate_absence_of(Boy::interests)` are `validates_presence_of` / `validates_absence_of` over what is attached, marked ones left out.
 
-## 147. `dependent = restrict_with_error` (AG, D392)
+## 147. `dependent = restrict_with_error`
 
 Rails' `dependent: :restrict_with_error` refuses to destroy a parent that still has children and puts a message on the
 parent's `errors` instead of raising. Here the same option answers the destroy with `Err(Error::Validation)`; nothing is
@@ -2266,7 +2266,7 @@ assert_eq!(
 association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
 `line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
 
-## 148. A scope on one link of a `through` (AH, D393)
+## 148. A scope on one link of a `through`
 
 A relation's `scope = |q: Query<Target>| ..` conditions the last table a `through` reaches. Rails' `-> { where(posts: { title: [..] }) }` on a through names an *intermediate* table instead; loco-orm spells that `scope_on = |q: Query<Link>| ..`. The closure's model annotation picks the link: the first hop that reaches `Link`'s table receives the filter, on `related`, `joins` and `includes` alike.
 
@@ -2277,7 +2277,7 @@ A relation's `scope = |q: Query<Target>| ..` conditions the last table a `throug
 
 Naming a model no link of the relation reaches panics the first time the relation is read (not when it is declared), never silently drops the condition.
 
-## 154. Unsaved records, translated names, and `belongs_to default:` (SR, D403)
+## 154. Unsaved records, translated names, and `belongs_to default:`
 
 **`unsaved`.** `Post::new().set(Post::title, "x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
 (`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
@@ -2339,7 +2339,7 @@ async fn first_developer<M: Model, E: Executor>(_draft: &Draft<'_, M>, db: &E) -
 A key the write sets is kept; clearing it (`developer_id(None)`) takes the default again. A single-column
 foreign key only.
 
-## 156. A morph over a string id column (`id_text`, AH, D415)
+## 156. A morph over a string id column (`id_text`)
 
 ```rust
 # use loco_orm::prelude::*;
@@ -2392,7 +2392,7 @@ reference); the column must be a `String` field of the target (anything else is 
 must be unique in the target table: on a duplicate a preload takes the first row. Not supported: `has_many(.., as = ..)`
 over such a morph, and `From` conversions of the target models into the key enum.
 
-## 157. Preloading over rows that already carry the relation (`Row`, AH, D431)
+## 157. Preloading over rows that already carry the relation (`Row`)
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2421,7 +2421,7 @@ order. Rails: a preload over records of which some already have the association 
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
 
-## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
+## 158. Nested attributes through `create_with` (`Query::create_with_nested`)
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2454,7 +2454,7 @@ relations, `.create(new).on(db)` merges the pinned values (`filter(..)` equaliti
 saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new).on(db)` runs the lookup first, so
 a hit saves nothing and returns `(row, false)`.
 
-## 159. Reading a built row (`Built::read`, CW, D459)
+## 159. Reading a built row (`Built::read`)
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2482,7 +2482,7 @@ column the shape sets reads that value; a `NOT NULL` column with a database defa
 anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
 the row is inserted. `get` answers only what the shape set.
 
-## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
+## 161. Naming the second visit of an eager-loaded table (`reads_alias`)
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2519,7 +2519,7 @@ let posts = Post::query()
 # Ok(()) }
 ```
 
-### Reading a result as row hashes (EA, D680)
+### Reading a result as row hashes
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -2536,7 +2536,7 @@ let n = result.iter().len();                    // each without a block is a siz
 # Ok(()) }
 ```
 
-## 162. A polymorphic reference's changes (PY, D530)
+## 162. A polymorphic reference's changes
 
 `change.morph_changed(Comment::author)` is `comment.author_changed?` of a `belongs_to :author,
 polymorphic: true`: true when the changeset sets the reference's key column(s) or its kind column.
@@ -2566,7 +2566,7 @@ assert!(saved.morph_previously_changed(Comment::author));
 # Ok(()) }
 ```
 
-### A value the column type refuses (D531)
+### A value the column type refuses
 
 A custom `AttributeType` may refuse to serialise a value (`try_serialize` returns `Err`, Rails'
 `serialize` raising). Rails serialises at save, not at assignment, so the value is the model's
@@ -2623,7 +2623,7 @@ statement filters or orders on that second visit: `A` is a declared `alias!` ove
 statement has no eager join of that table under that alias. A limit over the joined collection reads the
 distinct parent keys first (SQLite: the key alone; PostgreSQL: the order expression `AS alias_0`, then the key).
 
-### Group by an association (D526)
+### Group by an association
 
 Rails `Item.group(:shop).count` answers the *shop records* with their counts. `group_by_relation` does the same
 for a `belongs_to`: one grouped `COUNT(*)` over the foreign key (every column of a composite key), then the
@@ -2683,7 +2683,7 @@ let rows = company
 A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
 back-filled through a through. Rails: `inverse_of` on a through reflection.
 
-## 164. Reporting `build` of a deprecated association (`build_on`, HP, D540)
+## 164. Reporting `build` of a deprecated association (`build_on`)
 
 `build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
 `assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
@@ -2710,7 +2710,7 @@ let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), db)?;
 No statement is sent; `db` only receives the report (and, in `Raise` mode, the error). Available on `has_one` and
 `belongs_to` assocs. `MethodKind::Build` renders as `build_<name>` in the warning text.
 
-A counter column against the live related count (`related_count`, `related_count_where`, HP, D1021) is one correlated
+A counter column against the live related count (`related_count`, `related_count_where`) is one correlated
 statement, with no application-side comparison:
 
 ```rust
@@ -2737,7 +2737,7 @@ let drifted = User::filter(
 # Ok(()) }
 ```
 
-The first `n` rows of each group (`limit_per`, HP, D1022): `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table, so
+The first `n` rows of each group (`limit_per`): `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table, so
 the rows are still the model's and preloads still apply:
 
 ```rust
@@ -2766,7 +2766,7 @@ let likes = Like::filter(Like::post_id.in_list(post_ids))
 
 Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).includes(AuthorFavorite::author)
 .includes(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
-loaded rows without a statement (`inverse-of`, D541).
+loaded rows without a statement (`inverse-of`).
 
 A through preload reads hop by hop, in the order the includes were written, as Rails' `Preloader` does:
 
@@ -2801,9 +2801,9 @@ let pirate = SpacePirate::query()
 
 One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
 the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
-`t.*` and its keys are found by column name (`through-annotation-sql`, D542).
+`t.*` and its keys are found by column name (`through-annotation-sql`).
 
-### A client deadline for a silent server (`ConnectOptions::client_timeout`, HP, D629)
+### A client deadline for a silent server (`ConnectOptions::client_timeout`)
 
 PostgreSQL only; off by default. When the server stops answering (a dropped route, a stalled proxy), a statement
 otherwise waits for the OS. With a deadline each statement round-trip, commit and rollback ends in `ConnectionLost`
@@ -2826,7 +2826,7 @@ let db = Db::connect_with(
 # Ok(()) }
 ```
 
-### Savepoint names (D621)
+### Savepoint names
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -2850,7 +2850,7 @@ db.transaction::<_, _, Error>(async |tx| {
 Rails: `connection.current_transaction.savepoint_name`. A block savepoint reports `active_record_<depth>`; a named one
 (`tx.savepoint("first")`) keeps its name. The outer transaction has no savepoint, so it has no such method.
 
-### Transaction state (D622)
+### Transaction state
 
 `commit` and `rollback` consume the transaction, so keep a handle to read how it ended:
 
@@ -2866,7 +2866,7 @@ assert_eq!(handle.state(), TransactionState::RolledBack);
 # Ok(()) }
 ```
 
-## 168. An extra value beside each record, with `eager_load` (AR, D567)
+## 168. An extra value beside each record, with `eager_load`
 
 `Query::all_with(projection).on(db)` leads the select list with the projection, reads the records and their
 `eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
@@ -2933,7 +2933,7 @@ equality conditions, then the `create_with` values over them; `without_create_wi
 `AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`. A `ReadonlyQuery` is a query whose
 rows are `Readonly`; its terminals are `Query`'s, wrapped.
 
-## 197. Preloading a scope that reads the owner (AH, D448)
+## 197. Preloading a scope that reads the owner
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2971,7 +2971,7 @@ The scope may add a filter and an order; a scope that joins or limits is read pe
 and `exists` refuse a relation whose scope reads the owner, as Rails raises ArgumentError ("The association scope
 '..' is instance dependent .. Eager loading instance dependent scopes is not supported"). Use `includes` / `Preloader`.
 
-### Self-joined links under a limit (D527)
+### Self-joined links under a limit
 
 Rails `Shop.includes(:items, :parent).where("parents.name = 'North'").limit(1)` reads the table through itself.
 `eager_load_as::<A, _, _>(relation)` joins the self-joined link under the alias `A` (one call per link); a limit over
@@ -3003,7 +3003,7 @@ let shops = Shop::query()
 # Ok(()) }
 ```
 
-## 220. Collections of an unsaved owner (SA, D950)
+## 220. Collections of an unsaved owner
 
 Rails lets `Firm.new.clients` hold records before the firm exists. Here the draft owner is a `Graph::create(..)`: the collection lives in the graph and nothing is sent until `save`.
 
@@ -3011,7 +3011,7 @@ Rails lets `Firm.new.clients` hold records before the firm exists. Here the draf
 - `graph.includes(Firm::clients, &stored)` is `include?`: false until `stored` is attached, true after. It compares keys in the graph and sends no statement.
 - A draft that already holds the key a relation links by reads by that key with one statement: `Firm::new().set(Firm::name, "David").related(Firm::essays)` (a custom `primary_key`). A blank key reads nothing and sends none, and `Client::new().related(Client::firm)` is `None` without a statement.
 
-## 350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)
+## 350. Composite `through`: `dependent = nullify` and a singular `set`
 
 §133 builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
 were `Error::Unsupported` for a link of several; both now use every component:
@@ -3058,7 +3058,7 @@ memo.assoc(Memo::main_tag).clear().on(db).await?;    // DELETE of the join row
 
 `tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
 
-## 352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)
+## 352. `limit_per_parent`: the first `n` rows of each parent in one preload
 
 `Author::books.order(..).limit_per_parent(n)` inside `includes(..)` loads at most `n` target rows for each
 parent (Rails 7.2 `limit_per_parent`, the "latest three comments of each post" preload). It stays one
@@ -3095,11 +3095,11 @@ let books = Book::query()
 # Ok(()) }
 ```
 
-`Query::limit_per(partition, order, n)` (D1022) is the same window on a query of the child model itself.
+`Query::limit_per(partition, order, n)` is the same window on a query of the child model itself.
 `tests/ar_limit_per_parent.rs` runs the behaviour and asserts the `ROW_NUMBER() OVER (PARTITION BY` statement on
 SQLite and Postgres.
 
-## 353. `strict_loading`: rows that refuse a lazy association query (AR, D1326)
+## 353. `strict_loading`: rows that refuse a lazy association query
 
 `Book::query().strict_loading()` marks every row of the query, `book.strict_loading()` marks
 one row (Rails `strict_loading!`), and `is_strict_loading()` reads the mark (Rails
@@ -3142,14 +3142,14 @@ section 358.
 `db.on_strict_loading_violation(|e| ..)` receives each one (`e.owner()`, `e.association()`: Rails'
 `strict_loading_violation.active_record` with `owner` and `reflection`). `Raise` is the default and is what the
 examples above show. The setting belongs to the pool handle. A model declared `strict_loading_by_default` is
-strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). Corpus app `nplusone` (D1907).
+strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). Corpus app `nplusone`.
 
 Declared on the association (Rails `has_many :books, strict_loading: true`) the option guards the association:
 a lazy `related(Author::books)` is `Error::StrictLoading` and sends no statement, a `includes(Author::books)` preload
 reads as usual, and the books it loads are not marked (Rails `strict_loading: true` on an association is not a
 mark on a preload's records). An `eager_load(Author::books)` does mark the rows its join reads, as Rails'
-`JoinDependency` does (`model.strict_loading! if node.strict_loading?`, D2807). Declared on the model (`self.strict_loading_by_default = true`), every row of the model is
-strict whichever way it was loaded (D1345, D1907).
+`JoinDependency` does (`model.strict_loading! if node.strict_loading?`). Declared on the model (`self.strict_loading_by_default = true`), every row of the model is
+strict whichever way it was loaded.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -3175,7 +3175,7 @@ assert!(tags.iter().all(|t| t.is_strict_loading()));
 # Ok(()) }
 ```
 
-## 356. `default_eager_load`: the association comes from the scope's own join (AR, D1340)
+## 356. `default_eager_load`: the association comes from the scope's own join
 
 Rails' `default_scope { includes(:author).references(:author) }` filters on the author **and**
 loads it in the same statement. `#[model(default_eager_load = [rel, ..])]` is that form:
@@ -3220,9 +3220,9 @@ let active = Post::query().filter(Author::active.eq(true)).all().on(db).await?;
 
 - **One statement.** `all`, `find`, `first` and `count` carry the join; a
   `has_many` default folds the joined rows into one parent each, and a `limit` windows parents,
-  as `eager_load` does (D1323).
+  as `eager_load` does.
 - **Filtering.** The joined table is in the scope of `query()`, `Model::filter` and the other
-  `Model::` starters (D1348): `Post::query().filter(Author::active.eq(true))`, `order(Author::name)`
+  `Model::` starters: `Post::query().filter(Author::active.eq(true))`, `order(Author::name)`
   and the like type-check with no `.joins(..)`, and the statement keeps its one `LEFT JOIN`
   (the filter makes it behave as an inner one, as in Rails' `references`). The `default_scope`
   closure joins and filters the same way (`q.joins(..).filter(..)`); the scope's join and the eager
@@ -3238,7 +3238,7 @@ let active = Post::query().filter(Author::active.eq(true)).all().on(db).await?;
 
 `tests/ar_default_eager.rs` and `tests/ar_eager_filter.rs` run this on SQLite and Postgres and assert the statements.
 
-## 357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)
+## 357. `count_for`, a filtered `with_count` and a nested `with_count`
 
 **`count_for`** counts a has_many for parents you already hold, in one grouped statement per chunk of
 parents (the `with_count` statement of §351): `Post::count_for(Post::comments, &posts).on(db)` answers a
@@ -3278,7 +3278,7 @@ let same_key = Post::comments.count_for_keyed(&posts).on(db).await?;        // t
 
 Pass the plain model rows (`Post::query().all().on(db)`); rows that carry other loads are read with
 `into_parts` first. `count_for` is the aligned vector (what a caller zips with the rows);
-`count_for_keyed` (D1347) is the map to look a parent up by. A composite-key parent is keyed by
+`count_for_keyed` is the map to look a parent up by. A composite-key parent is keyed by
 `CompositeKey((shop_id, id))`, the wrapper every composite key already uses; a parent whose key is
 null is left out of the map. `tests/ar_count_keyed.rs` runs both on SQLite and Postgres.
 
@@ -3286,7 +3286,7 @@ null is left out of the map. `tests/ar_count_keyed.rs` runs both on SQLite and P
 (Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the
 statement count is unchanged. The accessor is the relation's `comments_count()`.
 
-**The same relation counted twice (D1348).** A second count of one relation takes a name of its own:
+**The same relation counted twice.** A second count of one relation takes a name of its own:
 declare a marker with `count_alias!`, pass it to `with_count_as`, and read it with `count_as`. Each count is
 its own statement and its own accessor, the plain one still `comments_count()`; the alias is also the key
 the count serializes under. It works at the top level and on an include (`Post::comments.with_count_as::<..>(..)`).
@@ -3343,7 +3343,7 @@ for post in &posts {
 `tests/ar_count_for.rs`, `tests/ar_count_filtered.rs` and `tests/ar_count_twice.rs` run these on SQLite and Postgres and assert the
 statements and the rows.
 
-## 358. `strict_loading!(mode: :n_plus_one_only)`, and the mark reaching nested includes (AR, D1343, D1907)
+## 358. `strict_loading!(mode: :n_plus_one_only)`, and the mark reaching nested includes
 
 `strict_loading()` refuses every lazy association read. Rails' `strict_loading!(mode: :n_plus_one_only)` is
 `record.strict_loading_n_plus_one()`: the record may lazy-load anything, and the rows a lazily read `has_many`
@@ -3365,12 +3365,12 @@ assert!(matches!(
 ```
 
 A `belongs_to` or `has_one` read is as ever. `strict_loading_n_plus_one()` replaced a query-level form of the same
-name that marked the rows of a multi-row read (not Rails; removed, D1907).
+name that marked the rows of a multi-row read (not Rails; removed).
 
 **Propagation.** `Query::strict_loading()` also marks the nested includes the
 query holds, so `Author::query().includes(Author::books.includes(Book::reviews)).strict_loading()` makes the books and
-the reviews strict too (Rails propagates the mark to the preloaded records). Call order does not matter
-(D1346): an include added after the mark, `.strict_loading().includes(..)`, adopts it, and so does one nested after
+the reviews strict too (Rails propagates the mark to the preloaded records). Call order does not matter:
+an include added after the mark, `.strict_loading().includes(..)`, adopts it, and so does one nested after
 `Include::strict_loading()`. The mark also goes below a polymorphic reference: what `under::<T, _>(..)` loads
 for each target model is marked, in either order. The rows of the reference itself are plain `T` records with
 no load list, so they carry no mark; mark the model with `strict_loading_by_default` (section 353) to cover
@@ -3393,7 +3393,7 @@ the association first, so a strict row has no lazy read to refuse (Rails does no
 `tests/ar_strict_n_plus_one.rs` runs all of this on SQLite and Postgres and asserts that no statement is sent
 for a refused read.
 
-## 420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)
+## 420. `unscope(:group)` on a grouped query, and a relation scope that groups
 
 `unscope(Clause::Group)` takes the grouping off, as Rails' `unscope(:group)`; on a `Grouped` query it
 keeps the grouping and works on the rest, so `unscope(Clause::Having)` drops the `HAVING` only.
@@ -3435,14 +3435,14 @@ let heavy = nest.related(Nest::big_birds).all().on(db).await?;
 
 `tests/ea_scope_group.rs` and `tests/sc_features.rs` run this on SQLite and, with `ORM_PG_URL`, PostgreSQL.
 
-## 421. A scoped link read twice by a `through` chain (EA, D705)
+## 421. A scoped link read twice by a `through` chain
 
 `related` of a `has_many … through` that reads a scoped table twice (Rails'
 `test_has_many_through_with_scope_should_respect_table_alias`) writes the scope on both reads: the
 earlier read is the alias `<table>_1` and its scope names the alias. `tests/ea_through_alias.rs` runs
 `users[0].family_members` on SQLite and PostgreSQL.
 
-## 427. A counter cache over a composite foreign key (EA, D711)
+## 427. A counter cache over a composite foreign key
 
 `counter_cache = column` on a `belongs_to` whose `foreign_key = (a, b)` is composite is kept by the
 writes: `create` adds one to the owner both columns name, changing either column moves the count from
@@ -3465,13 +3465,13 @@ pub struct CcLine {
 # fn main() {}
 ```
 
-## 539. `dependent = delete` on a polymorphic reference (XC, D2202)
+## 539. `dependent = delete` on a polymorphic reference
 
 `#[polymorphic(Message, Comment, dependent = delete)]` is `belongs_to :entryable, polymorphic: true, dependent: :destroy`, and over a
 `#[delegated_type]` it is `delegated_type .., dependent: :destroy`: when the owner is deleted, the row its key names (of whichever class)
 goes through its own delete after it, with its callbacks and not as `destroyed_by_association`; a target already gone is skipped.
 
-## 550. Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)
+## 550. Polymorphic `has_many` on a single-table-inheritance subtype
 
 Rails stores the base class name in a polymorphic type column, so `book.reviews` (`Book < Media < Product`, with
 `has_many :reviews, as: :reviewable` on `Product`) asks for `reviewable_type = 'Product'`. A subtype that declares
@@ -3523,7 +3523,7 @@ Book::query().includes(Book::reviews).all().on(db).await?;
 
 `tests/xe_sti_morph_has_many.rs` runs it on SQLite and PostgreSQL; the corpus app `catalog` runs the full shape against ActiveRecord.
 
-## 549. `has_many :through` writes and `source_type` as Rails (XE, D1929)
+## 549. `has_many :through` writes and `source_type` as Rails
 
 `record.assoc(Doctor::patients).create(..)` builds the target from the through relation's own scope: `has_many :vips, -> { where(vip: true) },
 through: :appointments` makes a vip, over the column default. `delete` and `clear` of join rows nothing watches (no counter cache on the join
@@ -3535,7 +3535,7 @@ join model is in that query's scope. A nested through (`Country::pets`) reads an
 `HasManyThroughNestedAssociationsAreReadonly`). `tests/xe_through.rs` runs the writes on SQLite and PostgreSQL; the corpus app `throughx` diffs 14 steps
 against ActiveRecord.
 
-## 524. Association corpus findings: guild, estate, archive (XI, D1841)
+## 524. Association corpus findings: guild, estate, archive
 
 Three corpus apps (`guild`, `estate`, `archive`, 53 steps in all) run ActiveRecord and Loco on the same database and agree on
 SQLite and PostgreSQL. What they added:
@@ -3555,15 +3555,15 @@ SQLite and PostgreSQL. What they added:
 - **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks
   nothing (`tests/xi_strict_assoc_option.rs`).
 
-## 527. Association extensions through the proxy, `size` of any collection (XG, D1927)
+## 527. Association extensions through the proxy, `size` of any collection
 
 A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
 
-## 556. `reload` keeps strict loading (XB, D2111)
+## 556. `reload` keeps strict loading
 
 A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level mode are in §560. `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 560. Turning strict loading off, and `strict_loading_mode` (XB, D2114)
+## 560. Turning strict loading off, and `strict_loading_mode`
 
 `record.strict_loading_off()` is Rails' `strict_loading!(false)`: it answers the loaded form with strictness switched off, whose `related(..)` lazy-loads like a plain record's, also for a model declared `strict_loading_by_default` and for a record that was `.strict_loading()`. What was preloaded with `includes(..)` stays readable. `Book::query().strict_loading_off()` is the relation's `strict_loading(false)`: its rows are not strict (after `.strict_loading()` too; what the query preloads keeps the marks it had). `is_strict_loading()` answers `false` on both.
 
@@ -3571,7 +3571,7 @@ The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode 
 
 A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 567. `counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)
+## 567. `counter_cache` with `touch` touches in the counter's `UPDATE`
 
 A `belongs_to` with both `counter_cache` and `touch` sends one `UPDATE parent SET count = count + 1, updated_at = .. [, lock_version = ..]`
 (Rails `update_counters(touch:)`). Nothing else runs on the parent: not its `after_touch`, not its `after_commit` / `after_commit_in`,
@@ -3579,13 +3579,13 @@ and its own `belongs_to .. touch` parents are not touched. A `belongs_to` with `
 parent's `after_touch` runs, then its commit callbacks, and its parents are touched in turn. `no_touching` leaves the stamps out of
 the counter's `UPDATE` and the counter still moves.
 
-## 569. A `has_one` dependent acts only on a row that exists (XC, D2210)
+## 569. A `has_one` dependent acts only on a row that exists
 
 `#[has_one(.., dependent = delete_all)]` (Rails `dependent: :delete`) and `dependent = nullify` load the owned row and write only
 when there is one, as Rails' `HasOneAssociation#delete` does: a person without an avatar sends no `DELETE avatars`. A
 `has_many` with `delete_all` or `nullify` sends its single statement whatever is there. The restrict kinds only read.
 
-## 585. `strict_loading = false`, the mode predicates and the violation message (XI, D2807)
+## 585. `strict_loading = false`, the mode predicates and the violation message
 
 `#[belongs_to(author: Author, strict_loading = false)]` is Rails' `strict_loading: false` on an association: the lazy
 read is allowed even on a row that is strict (a model declared `strict_loading_by_default`, or a row marked with
@@ -3608,7 +3608,7 @@ With `db.set_action_on_strict_loading_violation(StrictLoadingAction::Log)` a vio
 `db.action_on_strict_loading_violation()` reads the setting back. A nested-attributes write on a `deprecated`
 association (`Graph::nested`) reports the use as `MethodKind::NestedAttributes` (`books_attributes=`).
 
-## 587. `references` and `eager_loading?`: a `includes(..)` that the query names becomes a join (XC, D2222)
+## 587. `references` and `eager_loading?`: a `includes(..)` that the query names becomes a join
 
 `includes(..)` is Rails `includes`: it preloads, unless the query refers to the included table, and then it reads the include through a join (Rails `eager_loading?`, `references_eager_loaded_tables?`). A query refers to a table when:
 
@@ -3636,14 +3636,14 @@ q.references_values();  // ["comments"]
 
 The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::eager_loading()` answer what Rails' do. An include with a filter, an order, nested loads or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
 
-## 588. Raw SQL text in order, joins and `from` (XC, D2216, D2218, D2220, D2221)
+## 588. Raw SQL text in order, joins and `from`
 
 - `order(sql::raw_expr::<T>(text))` is `order(Arel.sql(text))`; with values, `raw::condition(text).bind(..).expr::<T>()`. The text is written as given. `reverse_order` / `last` rewrite it as Rails does (each comma part's `ASC` / `DESC` swapped or `DESC` appended); a function of several arguments or `NULLS FIRST` / `LAST` is an error naming the text. Under an `eager_load` limit the text goes into the distinct select list without its direction.
 - `joins_sql(text)` is `joins("LEFT JOIN ..")` (blank text adds nothing); it is written after the typed joins.
 - `from_raw("..")` takes a literal; `from_text(String)` takes text the program built (`format!("({}) grouped", relation.to_sql(..)?)`).
 - A bare `&str` is not an order term: `order("title")` does not compile, which is the "dangerous query method" guard.
 
-## 597. Reference: the remaining public names (D3817)
+## 597. Reference: the remaining public names
 
 Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
 
@@ -3653,6 +3653,6 @@ Public names the topics of this page use that no earlier section names. Each is 
 |---|---|
 | `CollectionMark` | The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading` runs in `load_target`): every row of the loaded  |
 | `CountAlias` | A marker type naming one `with_count_as` count. |
-| `LooseMark` | The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)` on a relation, D2114): a set with it at its head is not st |
-| `before_add_count` | How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_&lt;name>.length`, D2814): a relation with the same name on another model has |
+| `LooseMark` | The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)` on a relation): a set with it at its head is not st |
+| `before_add_count` | How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_&lt;name>.length`): a relation with the same name on another model has |
 | `klass_of` | The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`, whose class is only known per row. |
