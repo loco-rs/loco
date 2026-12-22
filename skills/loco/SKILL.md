@@ -25,7 +25,7 @@ forced it, never because Loco disagreed with Rails.
 
 ## Everything hangs off `AppContext`
 
-Handlers receive it as `State(ctx): State<AppContext>`. Ten fields, and they
+Handlers receive it as `State(ctx): State<AppContext>`. Eleven fields, and they
 are the answer to most "how do I get at X" questions:
 
 | Field | Use |
@@ -40,6 +40,7 @@ are the answer to most "how do I get at X" questions:
 | `ctx.environment` | current environment |
 | `ctx.clock` | the current time: `ctx.clock.now()` (or `loco_rs::clock::now()` without a ctx); tests move it with `ctx.clock.travel(..)` |
 | `ctx.routes` | the route table: `ctx.path(posts::show, id)` / `ctx.url_for(..)` build a URL from the handler (in a handler: `path(posts::show, id)`), `ctx.routes.routes()` lists every route |
+| `ctx.errors` | error reporter: `ctx.errors.report(&err, loco_rs::context!(..))`, to the sinks `errors.sinks` names |
 
 ## Which file does what
 
@@ -98,7 +99,7 @@ Then, by subject:
 `loco_rs` and loco-orm (`loco_rs::orm`), generated from rustdoc JSON and grouped
 by module.
 Symbols that sound plausible but **do not exist**: `loco_rs::app::AppState`,
-`loco_rs::jobs::Job`, `loco_rs::controller::Controller`,
+`loco_rs::controller::Controller`,
 `loco_rs::mailer::send_mail`, `loco_rs::db::Pool`. If you are about to write an
 import or call you have not verified, check the index first.
 

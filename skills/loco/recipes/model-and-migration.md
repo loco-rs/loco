@@ -36,7 +36,7 @@ Foreign keys use `references`, and **invert the convention on purpose**:
 |---|---|
 | `user:references` | FK to `users`, `NOT NULL` |
 | `user:references?` | FK to `users`, nullable |
-| `author:references:users` | FK to `users` via a custom column name |
+| `author:references{to_table=users}` | FK to `users`, column `author_id` |
 
 ```sh
 cargo loco generate model comments content:text! post:references user:references?

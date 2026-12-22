@@ -96,15 +96,16 @@ problem. Without it you are guessing. The usual underlying causes:
 
 - an extractor that is not last when it consumes the body (`Json<T>`,
   `Form<T>`, `Multipart` must come **last** in the argument list)
-- a return type that is not `Result<Response>`
+- a return type that is not a response (handlers return `Result<Response>`)
 - a parameter type that is not an extractor at all
 
-## 4. "the router state is not inferred" / state type mismatch
+## 4. "`AppContext: FromRef<()>` is not satisfied" / state type mismatch
 
-Every handler in a `Routes` must take `State(ctx): State<AppContext>` — even
-handlers that do not use `ctx`. Axum infers the router's state type from the
-handlers; one handler without it and the whole router fails to type-check, with
-an error that points at the router rather than the handler.
+`#[debug_handler]` reads the state type from a `State<..>` argument and assumes
+`()` when there is none. A handler with an extractor that needs the context
+(`auth::JWT`, `Settings`, `Service`, `Db`) and no `State<AppContext>` fails this
+way: add `State(ctx): State<AppContext>`, or write
+`#[debug_handler(state = AppContext)]`.
 
 ## 5. "only traits defined in the current crate can be implemented for types defined outside of the crate" (E0117)
 

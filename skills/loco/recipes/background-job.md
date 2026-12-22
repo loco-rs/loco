@@ -279,7 +279,7 @@ including while it waits on HTTP calls or on a lock (`pg_advisory_xact_lock`).
 Each concurrently running job can hold one, so keep `database.max_connections`
 above the number of jobs that can run at once plus what the web server needs,
 and do slow network I/O outside the transaction where you can. A pool that is
-too small shows up as `connection pool timed out` after `connect_timeout`
+too small shows up as `could not obtain a connection from the pool` after `connect_timeout`
 (500 ms by default), on requests unrelated to the job.
 
 ## Testing
