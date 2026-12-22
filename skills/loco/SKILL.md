@@ -30,7 +30,7 @@ are the answer to most "how do I get at X" questions:
 
 | Field | Use |
 |---|---|
-| `ctx.db` | `Db` — loco-orm calls take no database argument: they run on the one in scope (see [how a query finds its database](/docs/explanation/finding-the-database)); name another with `.on(&db)` |
+| `ctx.db` | `Db` — loco-orm calls take no database argument: they run on the one in scope (see [how a query finds its database](https://loco.rs/docs/explanation/finding-the-database)); name another with `.on(&db)` |
 | `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings. Your own `settings:` block: `ctx.settings::<T>()` (parsed once), `Settings(s): Settings<T>` in a handler |
 | `ctx.mailer` | mailer transport (mailers use it via `&ctx`) |
 | `ctx.storage` | file storage abstraction |

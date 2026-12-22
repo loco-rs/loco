@@ -143,7 +143,7 @@ into the model layer to run one query.
 A caller that needs another database names it on the query with `.on(&db)`.
 Inside `db.transaction(async |tx| ..)` the model method's queries join the
 transaction. See
-[how a query finds its database](/docs/explanation/finding-the-database).
+[how a query finds its database](https://loco.rs/docs/explanation/finding-the-database).
 
 The same `?` family, at runtime rather than compile time:
 

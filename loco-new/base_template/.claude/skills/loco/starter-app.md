@@ -27,7 +27,7 @@ The three answers, with their CLI flag values:
 | Flag | Values | Meaning |
 |---|---|---|
 | `--db` | `sqlite` (default), `postgres`, `none` | SQLite is a file, zero setup. Postgres needs a reachable instance. |
-| `--bg` | `async` (default), `queue-redis`, `queue-postgres`, `queue-sqlite`, `blocking` | `async` runs jobs in-process — no separate worker process. `queue-*` needs that backend reachable and a `cargo loco start --worker`. `blocking` **blocks the request** until the job finishes; it is for tests. |
+| `--bg` | `queue-sqlite` / `queue-postgres` (default, matching `--db`), `async` (default with `--db none`), `queue-redis`, `blocking` | `async` runs jobs in-process — no separate worker process. `queue-*` needs that backend reachable and a `cargo loco start --worker`. `blocking` **blocks the request** until the job finishes; it is for tests. |
 | `--assets` | `serverside` (default), `clientside`, `none` | `serverside` = Tera templates in `assets/`. `clientside` = a React SPA in `frontend/`. `none` = pure JSON API. |
 
 **Supplying all three flags skips every prompt.** Add `--name` and the run is

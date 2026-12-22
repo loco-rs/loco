@@ -36,7 +36,7 @@ Foreign keys use `references`, and **invert the convention on purpose**:
 |---|---|
 | `user:references` | FK to `users`, `NOT NULL` |
 | `user:references?` | FK to `users`, nullable |
-| `author:references:users` | FK to `users` via a custom column name |
+| `author:references{to_table=users}` | FK to `users`, column `author_id` |
 
 ```sh
 cargo loco generate model comments content:text! post:references user:references?
@@ -209,7 +209,7 @@ impl Post {
 task or job that calls it. It scopes itself: every statement inside that names
 no database runs in the transaction. `db.transaction(async |tx| ..)` does the
 same on a `Db` you hold. `Ok` commits, `Err` rolls back. See
-[how a query finds its database](/docs/explanation/finding-the-database).
+[how a query finds its database](https://loco.rs/docs/explanation/finding-the-database).
 
 ## Validation
 

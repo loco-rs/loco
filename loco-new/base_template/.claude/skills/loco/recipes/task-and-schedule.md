@@ -28,7 +28,7 @@ cargo loco generate task cleanup_sessions
 use loco_rs::prelude::*;
 
 // The app's own model; the prelude's `Session` is the request session.
-use crate::models::sessions::Session;
+use crate::models::session::Session;
 
 pub struct CleanupSessions;
 
