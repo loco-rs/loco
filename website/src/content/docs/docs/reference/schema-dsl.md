@@ -7,7 +7,7 @@ sidebar:
 
 Migrations are written against loco-orm's schema DSL, `loco_rs::orm::migrate`. A migration file imports `loco_rs::orm::migrate::prelude::*`, which brings `Change`, `Schema`, `Migrations`, `Direction`, `DefaultValue`, `OnDelete`, `Collation`, `Columns` and `Dialect`. It is the Rails migration DSL with Rust closures in place of blocks. loco-orm's own guide (`loco-orm/docs/guide/migrations.md`) is the exhaustive reference; this page covers what a Loco app uses day to day.
 
-The module is gated behind the `with-db` feature. Only PostgreSQL and SQLite are supported; where SQLite cannot alter a table in place, the runner rebuilds it.
+The module is gated behind a database feature (`sqlite` or `postgres`). Only PostgreSQL and SQLite are supported; where SQLite cannot alter a table in place, the runner rebuilds it.
 
 ## Where migrations live
 

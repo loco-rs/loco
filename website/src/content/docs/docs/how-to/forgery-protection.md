@@ -59,11 +59,11 @@ across sites, such as a second front end you own. Both apply in either mode.
 
 ## 3. Optional: authenticity tokens
 
-`mode: token` is the classic Rails scheme. It needs the `auth_session`
+`mode: token` is the classic Rails scheme. It needs the `auth`
 feature, because the token is kept in a signed cookie:
 
 ```toml
-loco-rs = { version = "*", features = ["auth_session"] }
+loco-rs = { version = "*", features = ["auth"] }
 ```
 
 ```yaml

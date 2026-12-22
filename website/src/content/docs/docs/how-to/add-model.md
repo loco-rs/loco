@@ -7,7 +7,7 @@ sidebar:
 
 **Goal:** add a new database-backed model to a Loco app — a migration and a `#[model]` struct you extend with your own methods — using the model generator.
 
-This assumes a working Loco app with the `with-db` feature enabled (the default). For the full field-type mini-language and every generator kind, see [Generators & field types](/docs/reference/generators). For the migration DSL used under the hood, see [Schema & ColType DSL](/docs/reference/schema-dsl).
+This assumes a working Loco app with a database. For the full field-type mini-language and every generator kind, see [Generators & field types](/docs/reference/generators). For the migration DSL used under the hood, see [Schema & ColType DSL](/docs/reference/schema-dsl).
 
 ## 1. Generate the model
 

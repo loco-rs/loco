@@ -11,7 +11,7 @@ Loco uses [rustls](https://github.com/rustls/rustls) with the pure-Rust `ring` p
 
 ## Postgres over TLS
 
-Postgres TLS works out of the box whenever the `with-db` feature is on (the default for database apps) — there is **no Cargo feature to enable and no code to write**. You turn it on entirely through the connection URL in `config/*.yaml`, using the same `sslmode` / `sslrootcert` parameters `libpq` and every Postgres client understand.
+Postgres TLS works out of the box whenever the `postgres` feature is on — there is **no Cargo feature to enable and no code to write**. You turn it on entirely through the connection URL in `config/*.yaml`, using the same `sslmode` / `sslrootcert` parameters `libpq` and every Postgres client understand.
 
 ```yaml
 # config/production.yaml
@@ -48,22 +48,20 @@ Provider quick reference (all support `sslmode=require`; use `verify-full` + the
 
 ### Postgres queue over TLS
 
-If you use the Postgres **queue** backend (`worker` feature) pointed at a TLS-only managed Postgres, the worker pool carries its own rustls TLS backend, so the same `sslmode=...` URL in `queue.uri` works there too — including in a worker-only build that does not enable `with-db`.
+If you use the Postgres **queue** backend pointed at a TLS-only managed Postgres, the worker pool carries its own rustls TLS backend, so the same `sslmode=...` URL in `queue.uri` works there too.
 
 ## Redis over TLS
 
-Redis TLS is opt-in behind a Cargo feature, because the base Redis client does not compile a TLS stack by default.
+The `redis` feature includes TLS; there is no second feature to enable.
 
-1. Enable the `redis_tls` feature alongside your Redis feature:
+1. Enable the `redis` feature:
 
 ```toml
 # Cargo.toml
-loco-rs = { version = "*", features = ["worker_redis", "redis_tls"] }
-# or, for the Redis cache backend:
-# loco-rs = { version = "*", features = ["cache_redis", "redis_tls"] }
+loco-rs = { version = "*", features = ["redis"] }
 ```
 
-`redis_tls` arms **both** the worker queue and the cache Redis paths at once (they share the same underlying client), using webpki-bundled roots so it works in slim/distroless container images with no system certificate store.
+It covers the queue, cache and session paths, using webpki-bundled roots so it works in slim/distroless container images with no system certificate store.
 
 2. Use the `rediss://` scheme (note the double `s`) in your config — that is the only change on the config side:
 

@@ -35,7 +35,7 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 |---|---|---|---|
 | `logger` | [`Logger`](#logger) | required | `mod.rs:69` |
 | `server` | [`Server`](#server) | required | `mod.rs:70` |
-| `database` | [`Database`](#database) | required, only when the `with-db` feature is enabled | `#[cfg(feature = "with-db")]`, `mod.rs:71-72` |
+| `database` | [`Database`](#database) | required, only with a database feature (`sqlite` or `postgres`) | `#[cfg(loco_db)]`, `mod.rs:71-72` |
 | `cache` | [`CacheConfig`](#cache) | optional — `#[serde(default)]`, defaults to `Null` | `mod.rs:73-74` |
 | `storage` | [`StorageConfig`](#storage) | optional — `#[serde(default)]`, defaults to `Null` | `mod.rs:75-76` |
 | `queue` | `Option<`[`QueueConfig`](#queue)`>` | optional | `mod.rs:77` |
@@ -172,7 +172,7 @@ server:
   middlewares:
     forgery_protection:
       enable: true       # optional, default false
-      mode: header       # header (default) | token (needs `auth_session`)
+      mode: header       # header (default) | token (needs the `auth` feature)
       exempt: []         # path prefixes never checked
       trusted_origins: [] # extra origins allowed to post
 ```
@@ -204,7 +204,7 @@ workers:
 
 ## `database`
 
-`struct Database` — `src/config/database.rs:22-84`. Only present/required when the `with-db` feature is enabled.
+`struct Database` — `src/config/database.rs:22-84`. Only present/required with a database feature (`sqlite` or `postgres`).
 
 ```yaml
 database:
@@ -411,12 +411,12 @@ queue:
 
 ```yaml
 cache:
-  kind: InMem              # requires the `cache_inmem` feature
+  kind: InMem              # always built
   max_capacity: 33554432   # optional, default 33554432 entries
 
 # --- or ---
 cache:
-  kind: Redis              # requires the `cache_redis` feature
+  kind: Redis              # requires the `redis` feature
   uri: redis://...         # required
   max_size: 100            # required — max pool connections
 
@@ -429,17 +429,17 @@ cache:
 | Key | Type | Required? | Notes |
 |---|---|---|---|
 | `cache.kind` | tag: `InMem` \| `Database` \| `Redis` \| `"Null"` | required if `cache` present | `cache.rs:6-16`. `Null` must be written quoted: unquoted, YAML resolves it to null and the tagged enum fails to deserialize |
-| **InMem** (`InMemCacheConfig`, `cache.rs:18-22`) — feature-gated on `cache_inmem` | | | |
+| **InMem** (`InMemCacheConfig`, `cache.rs:18-22`) — always built | | | |
 | `cache.max_capacity` | `u64` | optional, default `33554432` (`32 * 1024 * 1024`, `cache_in_mem_max_capacity()`). Counts entries; when full, the least recently used entry is evicted | `cache.rs:20-21,24-26` |
-| **Redis** (`RedisCacheConfig`, `cache.rs:28-33`) — feature-gated on `cache_redis` | | | |
+| **Redis** (`RedisCacheConfig`, `cache.rs:28-33`) — feature-gated on `redis` | | | |
 | `cache.uri` | `String` | required | `cache.rs:30` |
 | `cache.max_size` | `u32` | required — max pool connections | `cache.rs:32` |
-| **Database** (`DatabaseCacheConfig`, `cache.rs`) — feature-gated on `with-db` | | | Entries live in the `loco_cache` table of the app database (Postgres or SQLite), created on first use |
+| **Database** (`DatabaseCacheConfig`, `cache.rs`) — feature-gated on `sqlite` or `postgres` | | | Entries live in the `loco_cache` table of the app database (Postgres or SQLite), created on first use |
 | `cache.sweep_every` | `u64` | optional, default `100` | Delete expired rows after this many writes. `0` turns the sweep off |
 | `cache.sweep_batch` | `u64` | optional, default `1000` | The most expired rows one sweep deletes |
 | **Null** | (no fields) | — | default no-op cache |
 
-If the corresponding feature (`cache_inmem` / `cache_redis`) is not compiled in, that `kind` value will fail to deserialize.
+Without the matching feature, the `Redis` and `Database` kinds fail to deserialize.
 
 ## `storage`
 
@@ -454,7 +454,7 @@ storage:
 
 # --- or ---
 storage:
-  kind: Aws                # requires the `storage_aws_s3` feature
+  kind: Aws                # requires the `storage-s3` feature
   bucket: my-app-uploads   # required
   region: us-east-1        # required
   endpoint: <%= get_env(name="S3_ENDPOINT", default="") %>              # optional
@@ -464,13 +464,13 @@ storage:
 
 # --- or ---
 storage:
-  kind: Gcp                 # requires the `storage_gcp` feature
+  kind: Gcp                 # requires the `storage-gcs` feature
   bucket: my-app-uploads    # required
   credential_path: /path/to/service-account.json  # required
 
 # --- or ---
 storage:
-  kind: Azure                # requires the `storage_azure` feature
+  kind: Azure                # requires the `storage-azure` feature
   container: my-container    # required
   account_name: my-account   # required
   access_key: <%= get_env(name="AZURE_STORAGE_KEY") %>  # required
@@ -487,24 +487,24 @@ storage:
 | `storage.kind` | tag: `Aws` \| `Gcp` \| `Azure` \| `Local` \| `"Null"` | required if `storage` present | `storage.rs:14-30`. `Null` must be written quoted: unquoted, YAML resolves it to null and the tagged enum fails to deserialize |
 | **Local** (`LocalStorageConfig`, `storage.rs:32-37`) | | | |
 | `storage.path` | `Option<String>` | optional | Root directory for stored files; defaults to the process working directory (`drivers::local::new()`) when omitted, otherwise `drivers::local::new_with_prefix(path)` |
-| **Aws** (`AwsStorageConfig`, `storage.rs:39-47`) — feature-gated on `storage_aws_s3` | | | |
+| **Aws** (`AwsStorageConfig`, `storage.rs:39-47`) — feature-gated on `storage-s3` | | | |
 | `storage.bucket` | `String` | required | |
 | `storage.region` | `String` | required | |
 | `storage.endpoint` | `Option<String>` | optional | S3-compatible endpoint override (e.g. MinIO) |
 | `storage.access_key_id` | `Option<String>` | optional | With `secret_access_key` present, selects the credentialed constructor; otherwise falls back to environment/instance-profile credentials |
 | `storage.secret_access_key` | `Option<String>` | optional | See above |
 | `storage.session_token` | `Option<String>` | optional | Only used when `access_key_id`/`secret_access_key` are also set |
-| **Gcp** (`GcpStorageConfig`, `storage.rs:49-53`) — feature-gated on `storage_gcp` | | | |
+| **Gcp** (`GcpStorageConfig`, `storage.rs:49-53`) — feature-gated on `storage-gcs` | | | |
 | `storage.bucket` | `String` | required | |
 | `storage.credential_path` | `String` | required | Path to a service-account JSON key file |
-| **Azure** (`AzureStorageConfig`, `storage.rs:55-61`) — feature-gated on `storage_azure` | | | |
+| **Azure** (`AzureStorageConfig`, `storage.rs:55-61`) — feature-gated on `storage-azure` | | | |
 | `storage.container` | `String` | required | |
 | `storage.account_name` | `String` | required | |
 | `storage.access_key` | `String` | required | |
 | `storage.endpoint` | `String` | required | |
 | **Null** | (no fields) | — | default no-op storage; every operation errors |
 
-If the corresponding feature (`storage_aws_s3` / `storage_gcp` / `storage_azure`) is not compiled in, that `kind` value will fail to deserialize.
+If the corresponding feature (`storage-s3` / `storage-gcs` / `storage-azure`) is not compiled in, that `kind` value will fail to deserialize.
 
 `Hooks::after_context` still runs after this config builds the default store (`boot::create_context`, `src/boot.rs`), and can freely replace `ctx.storage` — see [Configure file storage](/docs/how-to/configure-storage) for the multi-store/strategy case, which has no dedicated YAML key.
 
@@ -545,7 +545,7 @@ webhooks:
 | `NODE_ENV` | Falls back to this if both above are unset | `src/environment.rs:24,36` |
 | `LOCO_CONFIG_FOLDER` | Overrides the `config/` folder Loco loads from | `src/env_vars.rs:16`, read in `Environment::load` (`src/environment.rs:59-64`) |
 | `LOCO_DATA` | Data folder path | `src/env_vars.rs:20` |
-| `LOCO_POSTGRES_DB_OPTIONS` | Extra Postgres connection options (only meaningful with `with-db`) | `src/env_vars.rs:8` |
+| `LOCO_POSTGRES_DB_OPTIONS` | Extra Postgres connection options (only meaningful with `postgres`) | `src/env_vars.rs:8` |
 | `SCHEDULER_CONFIG` | Path to the scheduler config file | `src/env_vars.rs:18` |
 | `RUST_BACKTRACE` | Effectively forced to `1` when `logger.pretty_backtrace: true` | logger init |
 | any name passed to `get_env(name=.., default=..)` in a config YAML file | Injected into the rendered YAML at load time by Loco's own `get_env` Tera function | `src/tera.rs:16-32` |

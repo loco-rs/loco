@@ -19,7 +19,7 @@ use loco_rs::prelude::*;
 
 Calling a comparison on a column constant gives a `Cond<Post>`, which you pass to `.filter(..)` or `find_by(..)`. The value must have the column's type, so `Post::views.ge("10")` is a compile error, not a runtime one.
 
-For tenant-owned data, enable the `multi-tenancy` feature, declare `TenantModel`, and add `.in_tenant(tenant_id)` to selects and bulk mutations. See [Row-level multi-tenancy](/docs/how-to/multi-tenancy).
+For tenant-owned data, declare `TenantModel` and add `.in_tenant(tenant_id)` to selects and bulk mutations. See [Row-level multi-tenancy](/docs/how-to/multi-tenancy).
 
 ## 2. Build a simple filter
 

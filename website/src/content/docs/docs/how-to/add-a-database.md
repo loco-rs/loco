@@ -1,13 +1,13 @@
 ---
 title: Add a database to an existing app
-description: "Turn an app generated with --db none into a database app: enable with-db, add the migrations and models modules, and wire Hooks and config."
+description: "Turn an app generated with --db none into a database app: enable a driver feature, add the migrations and models modules, and wire Hooks and config."
 sidebar:
   order: 6
 ---
 
 **Goal:** add a database to an app you generated **without** one.
 
-Choosing no database at `loco new` is not a small switch — it turns off the `with-db` feature, which removes `AppContext::db` (and loco-orm with it), the `src/migrations/` and `src/models/` modules, and the required `Hooks::migrations` method. No generator reverses it, so this page is the procedure. Budget half an hour.
+Choosing no database at `loco new` is not a small switch — it leaves out the database feature, which removes `AppContext::db` (and loco-orm with it), the `src/migrations/` and `src/models/` modules, and the required `Hooks::migrations` method. No generator reverses it, so this page is the procedure. Budget half an hour.
 
 :::note
 If you are *starting* a new app, pick a database at the prompt instead. It is much cheaper than this page.
@@ -20,22 +20,22 @@ A `--db none` app pins `loco-rs` with default features off:
 ```toml
 # Cargo.toml — before
 [workspace.dependencies]
-loco-rs = { version = "1.1", default-features = false }
+loco-rs = { version = "2.0", default-features = false }
 
 [dependencies]
-loco-rs = { workspace = true, features = ["cli", "generators", "compression", "cache_inmem", "macros"] }
+loco-rs = { workspace = true, features = ["cli"] }
 ```
 
-Add `with-db` and a driver feature to that list (`db-sqlite`, or `db-postgres` — a Postgres app currently needs `db-sqlite` as well, because loco-orm does not yet build without it). Dropping `default-features = false` also works, since `with-db` and both drivers are default features. Then add the dependency a db app ships with:
+Add the feature of your database, `sqlite` or `postgres`. Then add the dependency a db app ships with:
 
 ```toml
 # Cargo.toml — after
 [dependencies]
-loco-rs = { workspace = true, features = ["cli", "generators", "compression", "cache_inmem", "macros", "with-db", "db-sqlite"] }
+loco-rs = { workspace = true, features = ["cli", "sqlite"] }
 chrono = { version = "0.4", features = ["serde"] }
 ```
 
-There is no separate ORM crate to add: loco-orm comes with `with-db` and is reached as `loco_rs::orm` (models use `#[model(crate = loco_rs::orm)]`). Add `ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }` as well if you want the typed view bindings — see [Build a typed React SPA](/docs/how-to/build-a-spa).
+There is no separate ORM crate to add: loco-orm comes with the driver feature and is reached as `loco_rs::orm` (models use `#[model(crate = loco_rs::orm)]`). Add `ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }` as well if you want the typed view bindings — see [Build a typed React SPA](/docs/how-to/build-a-spa).
 
 ## 2. Add the `migrations` module
 
@@ -69,7 +69,7 @@ pub mod dtos;   // only if you added ts-rs in step 1
 
 ## 4. Wire `Hooks`
 
-`with-db` makes **one more `Hooks` method required** — it has no default body, so `impl Hooks for App` will not compile until it exists. In `src/app.rs`:
+A database feature makes **one more `Hooks` method required** — it has no default body, so `impl Hooks for App` will not compile until it exists. In `src/app.rs`:
 
 ```rust
 fn migrations() -> loco_rs::orm::migrate::Migrations {
@@ -79,7 +79,7 @@ fn migrations() -> loco_rs::orm::migrate::Migrations {
 
 `boot` (`create_app::<Self>(..)`) and the binary (`cli::main::<App>()`) stay exactly as they are — no extra type parameter.
 
-`with-db` also adds `truncate` and `seed` hooks. Both have defaults (`truncate` empties every table except `schema_migrations`; `seed` loads nothing), so you only override them when you need to (see [Seed data](/docs/how-to/seed-data)).
+It also adds `truncate` and `seed` hooks. Both have defaults (`truncate` empties every table except `schema_migrations`; `seed` loads nothing), so you only override them when you need to (see [Seed data](/docs/how-to/seed-data)).
 
 And `tests/mod.rs` gains its models module once you have model tests:
 

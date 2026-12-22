@@ -46,7 +46,7 @@ In Rust (mailers, JSON) the same functions live in
 
 A form post answers with a redirect, never a re-rendered page (a refresh would
 resubmit). Carry the outcome across that one redirect with the session
-(`auth_session` feature, `auth.session` configured), Rails' `flash` and
+(`auth` feature, `auth.session` configured), Rails' `flash` and
 Laravel's `withErrors()->withInput()`:
 
 ```rust no-syntax-check="handler fragment; Session, ModelError and the model are the app's"
@@ -98,7 +98,7 @@ pub async fn create(
   prefetch) do not consume it. A page that shows a flash and flashes again
   passes on only the new messages.
 - It lives in its own signed cookie (`<session cookie>_flash`; encrypted too with
-  the `auth_session_encrypted` feature), so it works on the cookie, database and
+  the `auth` feature), so it works on the cookie, database and
   redis stores alike. `session.clear()` / `renew()` drop a flash not yet shown;
   flash after them (`session.clear().flash("notice", "Signed out")?`). It rides
   the `flash` middleware of the default stack; keep it if you override
@@ -689,7 +689,7 @@ unless the caller needs the message before the insert.
 ### HTML forms
 
 An HTML handler should redirect back with the errors, not answer JSON. Take
-the extractor as a `Result` and flash the rejection (`auth_session` feature):
+the extractor as a `Result` and flash the rejection (`auth` feature):
 
 ```rust no-syntax-check="handler fragment; Session and the model are the app's"
 async fn create(

@@ -43,7 +43,7 @@ cache:
   kind: Null
 ```
 
-`InMem` needs the `cache_inmem` feature (on by default); `Database` needs `with-db` (on by default); `Redis` needs `cache_redis` (off by default — add it to your `Cargo.toml`). See the [feature flags reference](/docs/reference/feature-flags).
+`InMem` is always built; `Database` needs a database feature (`sqlite` or `postgres`); `Redis` needs the `redis` feature (off by default — add it to your `Cargo.toml`). See the [feature flags reference](/docs/reference/feature-flags).
 
 ### The database cache
 
@@ -243,4 +243,4 @@ async fn can_get_or_insert() {
 ## Reference
 
 - Every `cache:` YAML key (`kind`, `max_capacity`, `uri`, `max_size`, `sweep_every`, `sweep_batch`): [Configuration reference § cache](/docs/reference/configuration#cache)
-- `cache_inmem` / `cache_redis` feature flags: [Feature flags reference](/docs/reference/feature-flags)
+- the `redis` feature flag: [Feature flags reference](/docs/reference/feature-flags)

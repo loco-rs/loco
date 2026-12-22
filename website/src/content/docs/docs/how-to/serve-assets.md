@@ -1,6 +1,6 @@
 ---
 title: Serve static & SPA assets
-description: Serve a static folder with the built-in static middleware, a single-page app build with the spa middleware, then optionally embed everything into the binary with the embedded_assets feature.
+description: Serve a static folder with the built-in static middleware, a single-page app build with the spa middleware, then optionally embed everything into the binary with the embedded-assets feature.
 sidebar:
   order: 16
 ---
@@ -120,7 +120,7 @@ If the SPA is Loco's own clientside mode — a Vite/React frontend in `frontend/
 
 Older apps serve the SPA with `static` and `fallback: "…/index.html"`. That still works, but it sends one `cache_control` for every response, serves `index.html` for a missing `.js` file, and takes the only `static` slot.
 
-The `spa` middleware always reads from disk, including with `embedded_assets` (section 6), so ship the build folder with the binary.
+The `spa` middleware always reads from disk, including with `embedded-assets` (section 6), so ship the build folder with the binary.
 
 ## 5. Serve precompressed assets
 
@@ -134,13 +134,13 @@ server:
       precompressed: true
 ```
 
-## 6. Embed assets into the binary with `embedded_assets`
+## 6. Embed assets into the binary with `embedded-assets`
 
-For single-binary deployment (no separate asset directory to ship or mount), enable the `embedded_assets` Cargo feature:
+For single-binary deployment (no separate asset directory to ship or mount), enable the `embedded-assets` Cargo feature:
 
 ```toml
 [dependencies]
-loco-rs = { version = "...", features = ["embedded_assets"] }
+loco-rs = { version = "...", features = ["embedded-assets"] }
 ```
 
 This is a **compile-time swap**, not a separate API — the same `server.middlewares.static` config key and knobs still apply, and your controllers/views don't change at all:
