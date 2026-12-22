@@ -23,7 +23,7 @@ Three pieces ship together, in layers:
 cargo loco generate oauth github
 ```
 
-It writes `src/controllers/oauth.rs`, mounts its routes in `src/app.rs`, adds an `auth.session` secret and an `auth.oauth.providers.github` entry to `config/development.yaml`, `test.yaml` and `production.yaml`, and adds `auth_oauth` to `loco-rs`'s features in `Cargo.toml`. Run it again with another name (`google`, or `okta` for a generic provider) to add a second provider to the same controller.
+It writes `src/controllers/oauth.rs`, mounts its routes in `src/app.rs`, adds an `auth.session` secret and an `auth.oauth.providers.github` entry to `config/development.yaml`, `test.yaml` and `production.yaml`, and adds `oauth` to `loco-rs`'s features in `Cargo.toml`. Run it again with another name (`google`, or `okta` for a generic provider) to add a second provider to the same controller.
 
 Then register an OAuth app with the provider:
 

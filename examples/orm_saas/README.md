@@ -1,7 +1,7 @@
 # orm_saas
 
 The Loco SaaS starter (`loco new`: users, JWT auth, mailer, background job, tasks) on
-**loco-orm**, through loco-rs's `orm` feature. It exists to exercise the
+**loco-orm**, through loco-rs's `sqlite` and `postgres` features. It exists to exercise the
 API in a realistic app and find where it is awkward.
 
 ```sh

@@ -1897,7 +1897,7 @@ since they restate the trait's own API.
 - `struct` **OrmClock** — `ctx.clock` as the ORM's clock, so `created_at`/`updated_at` and `db.now()` follow
 - `fn` **check_imported**`(db: &Db) -> Result<()>` — Refuse a database Loco 1.x migrated whose records `cargo loco db migrations import` has not
 - `fn` **connect**`(config: &Database, clock: &Clock) -> Result<Db>` — Open the pool described by `config`, with the app's clock
-- `fn` **converge**`(ctx: &AppContext, config: &Database) -> Result<()>` — Boot-time convergence, with the config switches Loco has always had:
+- `fn` **converge**`(ctx: &AppContext, config: &Database) -> Result<()>` — Boot-time convergence, with the config switches Loco has always had
 - `fn` **create**`(db_uri: &str) -> Result<()>` — `CREATE DATABASE` for the URI's database on PostgreSQL (through the `postgres` admin
 - `fn` **create_if_missing**`(db_uri: &str) -> Result<Option<String>>` — Create the database unless it is there (`db prepare`): Rails' `Created database
 - `fn` **down**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations
