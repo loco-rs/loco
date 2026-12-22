@@ -14,7 +14,7 @@ use crate::error::{Error, Result};
 
 /// The transaction a pinned [`Db`] and its clones run on. Dropping the last one drops the
 /// transaction, which rolls back and hands the connection back to the pool.
-pub(crate) struct Pin {
+pub struct Pin {
     tx: Transaction<'static>,
 }
 

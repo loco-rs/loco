@@ -513,7 +513,7 @@ pub fn check_deps() -> Result<Check> {
 const RUST_LLD_DEFAULT_MINOR: u32 = 90;
 
 /// Advice for a toolchain whose default linker is slow, `None` when there is
-/// nothing to say. Only x86_64 Linux with a stable older than 1.90 is
+/// nothing to say. Only `x86_64` Linux with a stable older than 1.90 is
 /// affected: newer releases link with `rust-lld`, and other platforms already
 /// use a fast linker.
 fn linker_advice(os: &str, arch: &str, rustc_minor: Option<u32>) -> Option<String> {

@@ -80,7 +80,7 @@ pub fn generate(rrgen: &RRgen, name: &str, appinfo: &AppInfo) -> Result<Generate
 
 /// Writes each file in `files` that does not exist yet with its initial
 /// content, creating its directory, and returns the ones it wrote.
-pub(crate) fn create_missing(files: &[(PathBuf, &str)]) -> Result<Vec<PathBuf>> {
+pub fn create_missing(files: &[(PathBuf, &str)]) -> Result<Vec<PathBuf>> {
     let mut created = vec![];
     for (path, content) in files {
         if !path.exists() {
@@ -149,7 +149,7 @@ fn register(content: &str, registration: &str) -> Option<String> {
     Some(out)
 }
 
-pub(crate) fn indent_of(line: &str) -> &str {
+pub fn indent_of(line: &str) -> &str {
     &line[..line.len() - line.trim_start().len()]
 }
 

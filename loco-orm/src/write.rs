@@ -2511,7 +2511,7 @@ pub trait NewRecord<M: Model>: NewRow<M> + crate::write::assoc::PartialRow<M> {
 }
 
 /// The `PostChanges` struct `#[model]` generates: the columns an update sets, for
-/// [`Model::update`](crate::Model::update).
+/// [`Record::update`](crate::model::Record::update).
 pub trait ChangeRow<M: Model> {
     #[doc(hidden)]
     fn __sets(self) -> Vec<(&'static str, Bind)>;

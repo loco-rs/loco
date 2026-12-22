@@ -130,7 +130,7 @@ pub use crate::controller::inertia::{Inertia, InertiaConfig};
 // namespaces.
 pub use crate::errors::{HttpError, OrNotFound};
 // What `HttpError::status` returns.
-pub use axum::http::StatusCode;
+pub use axum::http::{header, StatusCode};
 pub use loco_macros::HttpError;
 
 // URLs from routes: `path(posts::show, id)` in a handler. A renamed handler

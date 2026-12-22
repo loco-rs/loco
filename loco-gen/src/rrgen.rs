@@ -10,7 +10,7 @@
 /// Under `--json` the generator's progress lines must not reach stdout.
 static TO_STDERR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-pub(crate) fn say_line(line: &str) {
+pub fn say_line(line: &str) {
     use std::io::Write as _;
     if TO_STDERR.load(std::sync::atomic::Ordering::Relaxed) {
         let _ = writeln!(std::io::stderr().lock(), "{line}");
