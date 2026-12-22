@@ -2521,6 +2521,27 @@ mod tests {
         crate::jobs::record_tests::runs_jobs_on(Arc::new(queue), "on redis", false).await;
     }
 
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_job_without_a_handler_fails_on_redis() {
+        let (redis_url, _container) = setup_redis_container().await;
+        let qcfg = RedisQueueConfig {
+            uri: redis_url,
+            dangerously_flush: false,
+            queues: None,
+            num_workers: 1,
+            reaper: None,
+        };
+        let before = create_provider(&qcfg).await.unwrap();
+        let after = create_provider(&qcfg).await.unwrap();
+        crate::jobs::record_tests::fails_until_registered(
+            Arc::new(before),
+            Arc::new(after),
+            "on redis",
+        )
+        .await;
+    }
+
     // `Client::open` does not eagerly connect, so these wiring tests don't
     // need a running Redis instance.
     #[tokio::test]
