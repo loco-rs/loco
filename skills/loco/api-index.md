@@ -2764,7 +2764,7 @@ since they restate the trait's own API.
 - `fn` **performed_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job run so far, oldest first
 - `field` **request** — Requests to the app's routes, served in process
 - `fn` **run_task**`(self: &Self, name: &str, vars: &[(&str, &str)]) -> Result<()>` — Runs the task `name` with `vars` (`[("dry_run", "true")]`) as
-- `fn` **scope**`(self: &Self, fut: F) -> F::Output` — Run `fut` as app code runs: this test's database is the one statements
+- `fn` **scope**`(self: &Self, fut: F) -> impl Trait` — Run `fut` as app code runs: this test's database is the one statements
 ## `testing::db`
 
 - `struct` **Any**
