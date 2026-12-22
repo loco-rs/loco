@@ -1,8 +1,8 @@
 import { SLIDES, CODE, stripTags } from './slides';
 
 // ---- terminal text that STREAMS as you scroll ----------------------------
-// Ported verbatim from the reference `seg` array / `renderTerm` (see
-// docs/superpowers/specs/2026-07-17-homepage-direction-a-reference.html).
+// `seg` holds the terminal text as [text, style] pieces; `terminalHtml`
+// draws as much of it as the scroll position calls for.
 const seg: [string, string][] = [
   ['$ ', 'c'],
   ['loco new saas_app\n', ''],
@@ -211,7 +211,7 @@ export function initHome(doc: Document): void {
   onScroll();
 
   // ---- fade-in reveals (opacity/translateY only — positions are
-  // scroll-driven). Ported verbatim from the reference `<script>` block; the
+  // scroll-driven). The
   // hiding CSS is gated behind `html.js` (see global.css) so content is
   // never invisible without JS. ----
   const rev = [...doc.querySelectorAll('[data-reveal]')] as HTMLElement[];

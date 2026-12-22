@@ -1,19 +1,19 @@
 ---
-// Ported from the reference `.deck-*` blocks (markup + styles) — the
-// post-fix versions already baked into the reference file: fixed panel
+// The `.deck-*` blocks (markup + styles). Layout choices that matter:
+// fixed panel
 // height 524px, `.deck-copy` top-aligned (`justify-content:flex-start`)
 // with the control pushed down by `margin-top:auto`, and `pre.bigcode`
 // at font-size:12px/line-height:1.72 (matches CodeWindow.astro's own
-// bigcode rules, so no override is needed here). See
-// docs/superpowers/specs/2026-07-17-homepage-direction-a-reference.html.
-// No numbered "01 · Controller" eyebrow (rejected) — left column is
+// bigcode rules, so no override is needed here).
+//
+// No numbered "01 · Controller" eyebrow — left column is
 // title + bullets only.
 //
-// Hard DOM contract with home.ts (Task 4/8) — do not rename:
+// Hard DOM contract with home.ts — do not rename:
 // #dtitle, #dbul, .deck-ctrl (#dprev/#dnext/#ddots/#dnum), and (via
 // CodeWindow) #dfile/#dcopy/#dcode.
 //
-// `#ddots` is left empty here (matching the reference verbatim) because
+// `#ddots` is left empty here because
 // home.ts unconditionally appends one dot button per slide on init —
 // pre-rendering dots here would double them up. Everything else
 // (title/bullets/code/filename/number) is rendered for slide 0 so the

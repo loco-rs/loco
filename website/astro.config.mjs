@@ -3,8 +3,8 @@ import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
 
 // A compact Shiki/VS-Code-shaped theme carrying the warm-dark code palette
-// from the homepage code windows and the docs reference
-// (docs/superpowers/specs/2026-07-17-docs-starlight-reference.html: `.cb`
+// from the homepage code windows
+// (`.cb`
 // bg #191611, bar #221e18, border #28241e, `.k`/`.s`/`.c`/`.t`/`.fn` token
 // colors). Code blocks intentionally stay this warm-dark in BOTH site
 // themes — see starlight.css's `--ec-*` overrides for the surrounding
