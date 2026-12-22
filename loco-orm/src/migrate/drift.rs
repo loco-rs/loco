@@ -87,7 +87,7 @@ fn live_columns(columns: &[DbColumn], dialect: Dialect) -> Vec<Live> {
                 name: c.name.clone(),
                 ty: data_type(c, dialect),
                 // A single-column `INTEGER PRIMARY KEY` is the rowid alias and never holds NULL, though
-                // `table_info` reports `notnull = 0` for it unless the DDL spells NOT NULL out (D1712).
+                // `table_info` reports `notnull = 0` for it unless the DDL spells NOT NULL out.
                 nullable: c.null
                     && !(rowid && keys == 1 && c.sql_type.eq_ignore_ascii_case("integer")),
                 // An `INTEGER PRIMARY KEY` is the rowid: SQLite supplies it.
@@ -284,7 +284,7 @@ fn pg_type_fits(logical: LogicalType, ty: &str) -> bool {
             )
         }
         LogicalType::Bytes => ty == "bytea",
-        // A `DateTime<Utc>` field reads both (a plain `timestamp` as UTC, D1861).
+        // A `DateTime<Utc>` field reads both (a plain `timestamp` as UTC).
         LogicalType::Timestamp => {
             matches!(
                 ty,

@@ -1,4 +1,4 @@
-//! Readonly rows (D219, Rails `relation.readonly`): a query that hands back rows with no write API.
+//! Readonly rows (Rails `relation.readonly`): a query that hands back rows with no write API.
 //!
 //! Rails marks the loaded record `readonly?` and raises `ReadOnlyRecord` when it is saved,
 //! destroyed or touched. Here the mark is the row's type: [`Readonly<T>`] has no `change`,

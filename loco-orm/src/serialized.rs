@@ -1,4 +1,4 @@
-//! Rails' `serialize :content, type: Hash` (D254-F3): a typed document whose NULL reads as the
+//! Rails' `serialize :content, type: Hash`: a typed document whose NULL reads as the
 //! type's default.
 //!
 //! [`Json<T>`](crate::Json) reads SQL NULL as `None`. A Rails class-constrained `serialize`
@@ -111,7 +111,7 @@ impl<T> JsonType for Serialized<T> where Self: SqlType {}
 /// on a `text` column. `AsText<Json<T>>` / `AsText<Serialized<T>>` read as the inner type does and
 /// bind as the document's JSON *text*, so `content.eq(AsText(Json(doc)))` compares
 /// `"content" = $1` with a `text` parameter; a bare `Json<T>` binds `jsonb`, which PostgreSQL
-/// does not compare with `text` (D395, `serialized-where-text`).
+/// does not compare with `text`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct AsText<T>(pub T);
 
@@ -140,7 +140,7 @@ impl<T: SqlType> SqlType for AsText<T> {
 bind_operand!([T] AsText<T> [Self: SqlType,]);
 impl<X, U> Present<X, Self> for AsText<U> {}
 
-/// Read a store by key name (Rails `record.settings[:color]`, which is the same as `["color"]`, D2115):
+/// Read a store by key name (Rails `record.settings[:color]`, which is the same as `["color"]`):
 /// a typed store has one spelling of a key, a `&str`. An absent or null key is `None`; the NULL store
 /// of an `Option` is `None` for every key. `stored_keys` lists the keys the document holds.
 pub trait Stored {

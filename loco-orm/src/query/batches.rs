@@ -1,4 +1,4 @@
-//! `in_batches` (Rails `Relation#in_batches`, D130): walk a query in key order, `of` rows at a
+//! `in_batches` (Rails `Relation#in_batches`): walk a query in key order, `of` rows at a
 //! time, and hand each batch over as a *relation* (a [`Batch`]) that an `UPDATE` or `DELETE`
 //! can be run on without loading the rows.
 //!
@@ -166,7 +166,7 @@ where
     fn columns() -> Vec<&'static str> {
         vec![C::NAME]
     }
-    // The cursor value comes from the loaded row: no extra read per batch (D1862).
+    // The cursor value comes from the loaded row: no extra read per batch.
     fn of_row(row: &M) -> Option<C::Type> {
         row_value::<M, C::Type>(row, C::NAME)
     }
@@ -182,7 +182,7 @@ macro_rules! tuple_cursor {
             fn columns() -> Vec<&'static str> {
                 vec![$($c::NAME),+]
             }
-            // The cursor value comes from the loaded row: no extra read per batch (D1862).
+            // The cursor value comes from the loaded row: no extra read per batch.
             fn of_row(row: &M) -> Option<Self::Key> {
                 Some(CompositeKey(($(row_value::<M, $c::Type>(row, $c::NAME)?,)+)))
             }

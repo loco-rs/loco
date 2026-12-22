@@ -27,7 +27,7 @@ pub enum Op {
     Delete,
 }
 
-/// Who raised a statement timeout (D21).
+/// Who raised a statement timeout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TimeoutSource {
@@ -37,7 +37,7 @@ pub enum TimeoutSource {
     Client,
 }
 
-/// When the connection was lost (D36).
+/// When the connection was lost.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Phase {
@@ -362,13 +362,13 @@ pub enum MethodKind {
     Assign,
     /// The creator (`create_tire`).
     Create,
-    /// The builder (`build_tire`, D540).
+    /// The builder (`build_tire`).
     Build,
     /// The ids reader (`tire_ids`).
     Ids,
     /// The ids writer (`tire_ids=`).
     SetIds,
-    /// The nested-attributes writer (`tires_attributes=`, D2807).
+    /// The nested-attributes writer (`tires_attributes=`).
     NestedAttributes,
     /// `reload_tire`: the target read again.
     Reload,
@@ -515,7 +515,7 @@ pub enum Error {
         /// The model.
         model: &'static str,
         /// What `find` looked for (Rails' `RecordNotFound` message names the key column and the
-        /// ids, D249); `None` for the finders whose message names nothing more.
+        /// ids); `None` for the finders whose message names nothing more.
         lookup: Option<Box<KeyLookup>>,
     },
     /// A column of a [`Partial`](crate::Partial) record was read that the select did not name (Rails
@@ -546,7 +546,7 @@ pub enum Error {
     /// it runs in the foreground.
     AsynchronousQueryInsideTransaction,
     /// A record marked `strict_loading` was asked to read an association it did not preload
-    /// (Rails `ActiveRecord::StrictLoadingViolationError`, D1326). No statement was sent.
+    /// (Rails `ActiveRecord::StrictLoadingViolationError`). No statement was sent.
     StrictLoading {
         /// The model of the strict record.
         model: &'static str,
@@ -711,7 +711,7 @@ pub enum Error {
     /// A `load_async` query was started inside an executor scope that has ended
     /// ([`Db::with_executor`](crate::Db::with_executor)): Rails `FutureResult::Canceled`.
     AsyncCanceled,
-    /// The server raised a warning and the policy is `Raise` (Rails `SQLWarning`, D1987).
+    /// The server raised a warning and the policy is `Raise` (Rails `SQLWarning`).
     Warning(Box<Warning>),
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
@@ -726,7 +726,7 @@ pub enum Error {
         role: String,
     },
     /// A file could not be read, written or removed (migration files, the schema dump and
-    /// cache): the path and what the operating system said (D250).
+    /// cache): the path and what the operating system said.
     Io {
         /// The file or directory that could not be used.
         path: String,
@@ -750,8 +750,8 @@ pub enum Error {
         /// How many records were named.
         given: usize,
     },
-    /// A signed message did not verify (Rails `ActiveSupport::MessageVerifier::InvalidSignature`,
-    /// D241): `mismatched digest`, `mismatched purpose`, `expired` or `invalid message`.
+    /// A signed message did not verify (Rails `ActiveSupport::MessageVerifier::InvalidSignature`):
+    /// `mismatched digest`, `mismatched purpose`, `expired` or `invalid message`.
     InvalidSignature(&'static str),
     /// A reflection asked for the primary key of a model that has none (Rails
     /// `ActiveRecord::UnknownPrimaryKey`: "Unknown primary key for table edges in model Edge.").
@@ -819,13 +819,13 @@ pub enum Error {
     /// took it.
     ConcurrentMigration,
     /// A destructive task against a database whose stored environment is protected
-    /// (Rails `ProtectedEnvironmentError`, D229).
+    /// (Rails `ProtectedEnvironmentError`).
     ProtectedEnvironment {
         /// The protected environment the database was last run in (`production`).
         environment: String,
     },
     /// A destructive task against a database last run in another environment than the
-    /// current one (Rails `EnvironmentMismatchError`, D229).
+    /// current one (Rails `EnvironmentMismatchError`).
     EnvironmentMismatch {
         /// The environment the task is running in.
         current: String,
@@ -833,7 +833,7 @@ pub enum Error {
         stored: String,
     },
     /// The database has migrations but no stored environment
-    /// (Rails `NoEnvironmentInSchemaError`, D229).
+    /// (Rails `NoEnvironmentInSchemaError`).
     NoEnvironmentInSchema,
     /// A migration stopped half way.
     MigrationDirty {
@@ -849,7 +849,7 @@ pub enum Error {
         version: i64,
     },
     /// A migration's version is not a `YYYYMMDDHHMMSS` timestamp below tomorrow's (Rails
-    /// `InvalidMigrationTimestampError`, D239). `limit` is that bound as a number.
+    /// `InvalidMigrationTimestampError`). `limit` is that bound as a number.
     InvalidMigrationTimestamp {
         /// The version that is not a valid timestamp.
         version: i64,
@@ -868,7 +868,7 @@ pub enum Error {
     Database(DatabaseError),
 }
 
-/// The key a `find` looked for and found nothing under (D249).
+/// The key a `find` looked for and found nothing under.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyLookup {
     /// The key column; a composite key lists its columns, which Rails prints as an array.
@@ -1377,7 +1377,7 @@ impl fmt::Display for MultiparameterErrors {
 
 impl std::error::Error for MultiparameterErrors {}
 
-/// The text of Rails' `StrictLoadingViolationError`, for the error and for the log a `:log` action writes (D2807).
+/// The text of Rails' `StrictLoadingViolationError`, for the error and for the log a `:log` action writes.
 pub(crate) fn strict_loading_message(model: &str, association: &str, target: &str) -> String {
     format!(
         "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."

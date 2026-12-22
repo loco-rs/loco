@@ -202,11 +202,11 @@ pub struct Migrator<'a> {
     /// Rails' `Migration.verbose`: write the progress lines to `messages`.
     verbose: bool,
     messages: Arc<std::sync::Mutex<Vec<String>>>,
-    /// Rails' `ActiveRecord.timestamped_migrations` and `validate_migration_timestamps`
-    /// (D239): a version must be a `YYYYMMDDHHMMSS` below tomorrow's when both are on.
+    /// Rails' `ActiveRecord.timestamped_migrations` and `validate_migration_timestamps`:
+    /// a version must be a `YYYYMMDDHHMMSS` below tomorrow's when both are on.
     timestamped: bool,
     validate_timestamps: bool,
-    /// The environment this run writes to the internal metadata (D229); none, none written.
+    /// The environment this run writes to the internal metadata; none, none written.
     environment: Option<String>,
     metadata: super::InternalMetadata,
     /// The ledger table (`schema_migrations`), with the table-name affixes around it.
@@ -252,7 +252,7 @@ struct Session {
     released: bool,
     /// PostgreSQL: the advisory lock the session holds ([`advisory_lock_id`]).
     lock_id: i64,
-    /// What stops a statement left running by a dropped run (D3832).
+    /// What stops a statement left running by a dropped run.
     cancel: Option<i64>,
 }
 
@@ -461,7 +461,7 @@ impl Session {
         };
         match self.execute(sql).await {
             Err(Error::LockTimeout) => Err(Error::MigrationLocked),
-            // SQLite BUSY is a `StatementTimeout`, as in Rails (D1838).
+            // SQLite BUSY is a `StatementTimeout`, as in Rails.
             Err(Error::StatementTimeout { .. }) if self.dialect == Dialect::Sqlite => {
                 Err(Error::MigrationLocked)
             }
@@ -475,7 +475,7 @@ impl Session {
     }
 
     /// SQLite rebuilds run with foreign keys off; violations are checked before
-    /// COMMIT (§10.6, D72.4).
+    /// COMMIT (§10.6).
     async fn foreign_key_check(&self) -> Result<()> {
         let rows = self.fetch("PRAGMA foreign_key_check", Vec::new()).await?;
         match rows.first() {
@@ -1110,7 +1110,7 @@ impl<'a> Migrator<'a> {
 
     /// The highest version recorded as applied in `schema_migrations` (Rails
     /// `current_version`), whether or not it is still in the code; `None` when nothing
-    /// is applied. A dirty row (§10.4) is not applied and does not count (D76.5).
+    /// is applied. A dirty row (§10.4) is not applied and does not count.
     pub async fn current_version(&self) -> Result<Option<i64>> {
         self.with_session(async |s| {
             let rows = s.rows().await?;

@@ -1,4 +1,4 @@
-//! Signed ids and `generates_token_for` (D241): Rails' `ActiveRecord::SignedId` and
+//! Signed ids and `generates_token_for`: Rails' `ActiveRecord::SignedId` and
 //! `ActiveRecord::TokenFor` over [`MessageVerifier`](crate::exec::MessageVerifier).
 //!
 //! A purpose is a type ([`purpose!`](crate::purpose), [`token_for!`](crate::token_for)), so an

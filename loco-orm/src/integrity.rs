@@ -1,7 +1,7 @@
 //! Referential integrity switches (Rails `disable_referential_integrity` and
 //! `check_all_foreign_keys_valid!`), written against the typed raw API.
 //!
-//! GAP (D1054): both are raw statements (`ALTER TABLE .. DISABLE TRIGGER ALL`,
+//! GAP: both are raw statements (`ALTER TABLE .. DISABLE TRIGGER ALL`,
 //! `PRAGMA foreign_keys`): the typed DDL has no trigger switch.
 
 use crate::error::{Dialect, Error, Result};

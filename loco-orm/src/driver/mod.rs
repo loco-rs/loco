@@ -188,12 +188,12 @@ pub struct PoolConfig {
     pub shared_cache: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
-    /// `DefaultTimezone::Local` (D1849): PostgreSQL keeps the server's session time zone.
+    /// `DefaultTimezone::Local`: PostgreSQL keeps the server's session time zone.
     pub local_timezone: bool,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
     pub copy_threshold: Option<usize>,
     /// PostgreSQL: a statement round-trip that takes longer than this fails with
-    /// `ConnectionLost` and its connection is discarded (D629); `None` waits.
+    /// `ConnectionLost` and its connection is discarded; `None` waits.
     pub client_timeout: Option<Duration>,
     /// SQLite: rows buffered between a connection's worker thread and the caller.
     pub row_buffer_size: usize,
@@ -295,7 +295,7 @@ pub enum Pool {
     Postgres(PgPool, PgOpts),
 }
 
-/// Rows handed over one at a time (D927). Over a pool the statement runs on a connection the
+/// Rows handed over one at a time. Over a pool the statement runs on a connection the
 /// cursor holds until it is drained or dropped; anywhere else the rows were read already.
 pub struct RowCursor(Cursor);
 
@@ -363,7 +363,7 @@ impl Pool {
         }
     }
 
-    /// Run a read on one acquired connection and stream its rows (D927). The acquire happens
+    /// Run a read on one acquired connection and stream its rows. The acquire happens
     /// here, so a pool with no free connection fails now with `PoolTimeout`.
     pub(crate) async fn stream(&self, statement: Statement) -> Result<RowCursor> {
         let (tx, rows) = tokio::sync::mpsc::channel(CURSOR_AHEAD);
@@ -397,11 +397,11 @@ pub struct PgOpts {
     pub(crate) copy_at: Option<usize>,
     pub(crate) timeout: Option<Duration>,
     /// Set when a returned connection failed its deadline ping, cleared by the next acquire
-    /// that gets a connection: the next connect is then bounded by the deadline (D631).
+    /// that gets a connection: the next connect is then bounded by the deadline.
     pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    /// Column types read for `COPY`, per table (D767); cleared with the schema cache.
+    /// Column types read for `COPY`, per table; cleared with the schema cache.
     pub(crate) types: std::sync::Arc<postgres::TypeCache>,
-    /// What to do with a server warning (D1987); shared by every handle on the pool.
+    /// What to do with a server warning; shared by every handle on the pool.
     pub(crate) warnings: self::warnings::Slot,
     pub(crate) url: std::sync::Arc<str>,
 }
@@ -433,7 +433,7 @@ async fn bounded<T>(
 
 /// A connection from the pool. With a client deadline, once a returned connection has failed
 /// its ping (the path is dead) the next acquire is bounded by the deadline, so a reconnect into
-/// a blackhole is `ConnectionLost` too (D631). Otherwise the wait is `acquire_timeout`: a
+/// a blackhole is `ConnectionLost` too. Otherwise the wait is `acquire_timeout`: a
 /// saturated pool is waiting for a free connection, not for the network.
 #[cfg(feature = "postgres")]
 async fn pg_acquire(pool: &PgPool, opts: &PgOpts) -> Result<PgLease> {
@@ -540,7 +540,7 @@ impl Pool {
     }
 
     /// [`Pool::fetch`] on a connection acquired first, with the time the acquire took (Rails
-    /// `payload[:lock_wait]`, D235). Only the statement-event path asks for it.
+    /// `payload[:lock_wait]`). Only the statement-event path asks for it.
     pub(crate) async fn fetch_waited(&self, statement: Statement) -> Result<(Vec<Row>, Duration)> {
         let started = std::time::Instant::now();
         match self {
@@ -855,7 +855,7 @@ impl Conn {
 
     /// Close this connection when it goes back to the pool instead of keeping it (Rails
     /// `pool.recycle!` / `retire_old_connections`). With a [`Conn::cancel_key`], first stop the
-    /// statement a dropped future left running, the connection still checked out (D3832).
+    /// statement a dropped future left running, the connection still checked out.
     pub(crate) fn retire(&mut self, cancel: Option<i64>) {
         match self {
             #[cfg(feature = "sqlite")]
@@ -1347,7 +1347,7 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         }),
         // SQLITE_BUSY (5) and its subcodes RECOVERY (261), SNAPSHOT (517), TIMEOUT (773) are
         // `StatementTimeout`, as Rails' `translate_exception` maps `SQLite3::BusyException`
-        // (`sqlite3_adapter.rb:739-740`; D1838 over D22).
+        // (`sqlite3_adapter.rb:739-740`).
         (Dialect::Sqlite, Some("5" | "261" | "517" | "773")) => Some(Error::StatementTimeout {
             by: TimeoutSource::Server,
         }),
@@ -1434,7 +1434,7 @@ impl Row {
 
 impl Row {
     /// A whole array at `index`, elements as binds of the element type; `None` inside is a NULL
-    /// element (D780).
+    /// element.
     #[doc(hidden)]
     pub fn get_array_nullable(
         &self,
@@ -1452,7 +1452,7 @@ impl Row {
 
 impl Row {
     /// The label of a native enum column: PostgreSQL sends it as the UTF-8 text of the label
-    /// (binary format), which sqlx will not read as `String`; SQLite stores it as text (D782).
+    /// (binary format), which sqlx will not read as `String`; SQLite stores it as text.
     #[doc(hidden)]
     pub fn get_enum_label(&self, index: usize) -> Result<Option<String>> {
         match self.inner() {
@@ -1559,7 +1559,7 @@ impl Row {
     }
 
     /// The value at `index` as a [`Bind`] of the type the column holds: a key read without a
-    /// model (`disable_joins`, D231). `None` for NULL.
+    /// model (`disable_joins`). `None` for NULL.
     pub(crate) fn get_key(&self, index: usize) -> Result<Option<crate::types::Bind>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
@@ -1653,15 +1653,15 @@ fn starts_with_word(sql: &str, words: &[&str]) -> bool {
 }
 
 /// Whether Rails prepares and remembers this statement: a read (`SELECT`, `WITH`). Writes go through
-/// the adapter's `exec_no_cache`: parameters are sent, nothing is kept (D1901). This is the statement
+/// the adapter's `exec_no_cache`: parameters are sent, nothing is kept. This is the statement
 /// registry Rails shows ([`crate::Db::prepared_statements`]); what the driver keeps prepared is
-/// [`keeps_prepared`] (D3780).
+/// [`keeps_prepared`].
 pub fn is_cached_read(sql: &str) -> bool {
     starts_with_word(sql, &["select", "with"])
 }
 
 /// Whether the driver prepares this statement once per connection and reuses it: every read, and an
-/// `INSERT`/`UPDATE`/`DELETE` that carries bound values (D3780). A write with its values written into
+/// `INSERT`/`UPDATE`/`DELETE` that carries bound values. A write with its values written into
 /// the text (`unprepared_statement`) is one-off and is not kept. Rails' own registry is unchanged
 /// ([`is_cached_read`]).
 pub fn keeps_prepared(sql: &str, has_binds: bool) -> bool {

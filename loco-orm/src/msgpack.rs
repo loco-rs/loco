@@ -1,5 +1,5 @@
 //! `MessagePack` messages and binary encrypted columns (Rails `MessagePackMessageSerializer`,
-//! `encrypts :logo, message_serializer: MessagePackMessageSerializer.new`; D1302).
+//! `encrypts :logo, message_serializer: MessagePackMessageSerializer.new`).
 //!
 //! A `bytea`/`blob` column cannot hold the JSON message of a text column unless the payload is
 //! base64'd, so binary attributes store the message as `MessagePack`: `{"p": bin, "h": {..}}`, a

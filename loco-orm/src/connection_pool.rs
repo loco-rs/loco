@@ -1,4 +1,4 @@
-//! `Db::connection_pool()`: the pool as Rails' `ConnectionPool` shows it (D2312).
+//! `Db::connection_pool()`: the pool as Rails' `ConnectionPool` shows it.
 //!
 //! A pool holds *slots*, Rails' adapter objects: a slot exists before it is connected, remembers when it
 //! connected, when it last talked to the server and when it was last returned, and may be told to

@@ -1,4 +1,4 @@
-//! `load_async` (Rails `Relation#load_async`, D130): start a query in the background and
+//! `load_async` (Rails `Relation#load_async`): start a query in the background and
 //! collect it later.
 //!
 //! Rails schedules the query on a thread pool, hands back the relation marked `loaded?`

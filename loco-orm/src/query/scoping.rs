@@ -1,8 +1,8 @@
-//! `relation.scoping { .. }` as a value (unit Z1, D131).
+//! `relation.scoping { .. }` as a value.
 //!
 //! Rails' block makes `relation` the *current scope* of its model: every `Model.all`,
 //! `Model.first`, `Model.create` called inside, however deep in the call stack, starts from it.
-//! That is an ambient, thread-local state, which loco-orm does not have (D61: no ambient
+//! That is an ambient, thread-local state, which loco-orm does not have (no ambient
 //! connection or scope). A [`Scoped`] is the explicit form: the scope is a value you hold, and
 //! the code that should see it takes the value or the query [`Scoped::all`] hands out, the way
 //! `Model.all` does inside the block. Nesting is [`Scoped::scoping`] (the inner relation merged

@@ -1,5 +1,5 @@
 //! `serializable_hash`: a typed view over a model's serde output (Rails `serializable_hash`,
-//! `to_json(only:, except:, include:)`; D396).
+//! `to_json(only:, except:, include:)`).
 //!
 //! A model has no `to_json` of its own (SPEC §2): the app derives `serde::Serialize`. When a
 //! response needs fewer columns, or the loaded relations pruned the way Rails' options do, wrap

@@ -1,4 +1,4 @@
-//! `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`, D1859d). When an owner with a
+//! `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`). When an owner with a
 //! `destroy_async` relation is destroyed, its children are *not* destroyed in the owner's transaction:
 //! once that transaction commits, a [`DestroyJob`] naming them is handed to the pool's
 //! [`AsyncDestroyer`]. A Loco app registers one that puts the job on its background queue

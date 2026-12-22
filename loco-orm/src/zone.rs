@@ -1,5 +1,5 @@
 //! Time zones for time-zone-aware attributes (Rails `Time.zone`, `ActiveSupport::TimeWithZone`,
-//! `time_zone_aware_attributes`; XK, D3024, reopening SPEC §12 row 20).
+//! `time_zone_aware_attributes`).
 //!
 //! The database keeps an instant in UTC. A [`TimeWithZone`] is that instant plus a [`TimeZone`]
 //! to show it in. `Time.zone` is ambient in Rails; here it is the task-local [`current`] zone,

@@ -188,7 +188,7 @@ impl ValidationErrors {
     /// Record a typed failure for a column with a message of your own
     /// (Rails `errors.add(:title, :blank, message: "Empty")`).
     pub fn add_kind_with<C: ErrorKey>(&mut self, column: C, kind: ErrorKind, message: &str) {
-        // `%{attribute}` and `%{count}` are filled in (D221); `%{value}` only through
+        // `%{attribute}` and `%{count}` are filled in; `%{value}` only through
         // `Messages::generate_message`, which is given the value.
         let key = column.error_key();
         let message = interpolate(message, Some(&humanize(key)), kind.count().as_deref(), None);
@@ -230,7 +230,7 @@ impl ValidationErrors {
     }
 
     /// File every failure of `inner` under `relation` (`ship.name`, or `birds[1].name` with an
-    /// index), keeping its kind and message (Rails' `autosave` error merge, D114).
+    /// index), keeping its kind and message (Rails' `autosave` error merge).
     pub(crate) fn nest(&mut self, relation: &str, index: Option<usize>, inner: &Self) {
         for (name, kind, message) in &inner.errors {
             let key = match index {
@@ -258,7 +258,7 @@ impl ValidationErrors {
     }
 
     /// Drop the failures of `kind` filed under `name`: a graph's child is not blank on the
-    /// foreign key its owner is about to give it (D235).
+    /// foreign key its owner is about to give it.
     pub(crate) fn forgive(&mut self, name: &str, kind: &ErrorKind) {
         self.retain_entries(|entry| !(entry.0 == name && &entry.1 == kind));
     }

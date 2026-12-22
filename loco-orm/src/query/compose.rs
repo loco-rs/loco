@@ -1,4 +1,4 @@
-//! W1 query composition (D71): `reverse_order`, row locks, set operations, common
+//! Query composition: `reverse_order`, row locks, set operations, common
 //! table expressions, subqueries and `to_sql`.
 
 use std::marker::PhantomData;
@@ -164,7 +164,7 @@ fn combine(mut base: SelectAst, op: SetOp, arm: SelectAst) -> SelectAst {
     base
 }
 
-/// `Self` is the row type another select returns, `Want` the one this side needs (D606): the bound
+/// `Self` is the row type another select returns, `Want` the one this side needs: the bound
 /// is what names both when a set operation, a CTE or a derived table gets the wrong shape.
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
@@ -414,7 +414,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Read the rows of a common table as this model's own table (Rails
-    /// `Post.with(posts_with_tags: ..).from("posts_with_tags AS posts")`, D247): the statement
+    /// `Post.with(posts_with_tags: ..).from("posts_with_tags AS posts")`): the statement
     /// carries the CTE's definition and reads `FROM "posts_with_tags" AS "posts"`, so this
     /// query's columns and conditions still name `posts.col`. The CTE model must hold the
     /// columns the query reads; the database reports one it lacks.
@@ -554,7 +554,7 @@ impl<M: Model + Shaped> Query<M, M, ()> {
     }
 
     /// Read the rows of a select as a derived table with columns of its own (Rails
-    /// `Post.select(:join).from(Post.select("id AS join"))`, D247): `SELECT … FROM (<select>) AS
+    /// `Post.select(:join).from(Post.select("id AS join"))`): `SELECT … FROM (<select>) AS
     /// "<M::TABLE>"`. `M` is a shape model (no table of its own) whose fields are the select's
     /// row, as for [`cte`](Self::cte); unlike [`from_query`](Query::from_query) the derived table
     /// need not carry the columns of the model it was read from. Only the select's row tuple is
@@ -956,7 +956,7 @@ impl<O, S> Correlated<O, S> {
         }
     }
 
-    /// This subquery as one value over the enclosing table `O` (D947): `(SELECT <expr> FROM
+    /// This subquery as one value over the enclosing table `O`: `(SELECT <expr> FROM
     /// child WHERE <filter reading O>)`, usable in a `SET` or a condition of a query over `O`
     /// (`Visit::query().change().set(Visit::ended_at, Event::filter(..).correlate::<Visit>()
     /// .filter(Event::visit_id.eq(Visit::id)).scalar(max(Event::occurred_at)))`). NULL when
@@ -1184,7 +1184,7 @@ mod tests {
     }
 }
 
-// ---- `composed_of` (D162) ----
+// ---- `composed_of` ----
 //
 // A value object stored across columns (Rails `composed_of`): `impl Composed<M> for Value`
 // says which columns hold it, and `filter(value.matches())`, `filter(Value::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are Rails' `where(address: ..)`.
@@ -1199,11 +1199,11 @@ pub trait Composed<M: Model>: Sized {
     /// object allows nil (Rails `allow_nil: true`).
     fn compose(row: &M) -> Option<Self>;
     /// What Rails' `reflect_on_aggregation(:name)` answers: the aggregate's name, the columns
-    /// that hold its parts and whether it allows nil (D223).
+    /// that hold its parts and whether it allows nil.
     fn aggregate() -> AggregateInfo;
 }
 
-/// Rails' `AggregateReflection` of one `composed_of` (D223): `Customer.reflect_on_aggregation(:address)`
+/// Rails' `AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`
 /// is `<Address as Composed<Customer>>::aggregate()`. Typed, as [`RelationInfo`](crate::RelationInfo)
 /// is: the columns are columns of the model, not strings, and the value class is a type.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1266,7 +1266,7 @@ impl<S, M, K> Grouped<S, M, K> {
         sql_with_binds(&self.ast, dialect)
     }
 }
-// ---- `composed_of` assignment (D254) ----
+// ---- `composed_of` assignment ----
 //
 // `customer.address = value` writes every column the aggregate maps. A column is named by its
 // typed marker (`Part::new(Customer::balance, 100)`), so a column of another model, a key or a

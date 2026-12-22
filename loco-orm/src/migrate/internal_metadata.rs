@@ -1,4 +1,4 @@
-//! `ar_internal_metadata` (Rails `InternalMetadata`, D229): a small key/value table next to
+//! `ar_internal_metadata` (Rails `InternalMetadata`): a small key/value table next to
 //! `schema_migrations`. A [`Migrator`](super::Migrator) given an environment writes
 //! `environment` there each time it runs, so a task that would destroy data can tell which
 //! environment the database was made for.

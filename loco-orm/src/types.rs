@@ -47,9 +47,9 @@ pub enum LogicalType {
     /// A PostgreSQL array of the element type.
     Array(Element),
     /// A PostgreSQL-only value type: a range, `hstore`, geometric, `money`, network or
-    /// infinite-capable date (D960).
+    /// infinite-capable date.
     Pg(crate::pg_value::PgKind),
-    /// A native PostgreSQL enum type, by name (`#[db_enum(native = "mood")]`, D782).
+    /// A native PostgreSQL enum type, by name (`#[db_enum(native = "mood")]`).
     Enum(&'static str),
 }
 
@@ -140,24 +140,24 @@ pub enum Bind {
     Time(Time),
     Uuid(Uuid),
     Decimal(Decimal),
-    /// A `numeric` as its decimal text, for a value past the 96 bits of [`Decimal`] (D404): an
+    /// A `numeric` as its decimal text, for a value past the 96 bits of [`Decimal`]: an
     /// `i128` or a [`Numeric`].
     Numeric(String),
     Json(serde_json::Value),
     /// An array of non-null elements, each a bind of the element type (PostgreSQL).
     Array(Element, Vec<Self>),
-    /// A PostgreSQL-only value (D960): its text literal travels in the [`Held`] message, the
+    /// A PostgreSQL-only value: its text literal travels in the [`Held`] message, the
     /// typed Rust value in the [`Held`] payload; it is sent as text under the kind's cast.
     Pg(crate::pg_value::PgKind, Held),
     /// A label of a native PostgreSQL enum type: sent as text under a cast to the type, and as
-    /// plain text on SQLite (D782).
+    /// plain text on SQLite.
     Enum(&'static str, String),
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
     /// A value the column's type refuses, kept as the model's value so it can be read back and
     /// reassigned; writing it fails like [`Unencodable`](Self::Unencodable) (Rails serialises at
-    /// save, not at assignment, D531).
+    /// save, not at assignment).
     Held(Held),
     /// A row value `(a, b)`: the value of a composite key (§2.2). The renderer writes one
     /// placeholder per component inside parentheses, so a driver never sees it.
@@ -169,7 +169,7 @@ pub enum Bind {
 #[doc(hidden)]
 pub struct Held {
     message: String,
-    /// Equal when the text is: a PostgreSQL value's text is its canonical form (D1030).
+    /// Equal when the text is: a PostgreSQL value's text is its canonical form.
     by_text: bool,
     value: std::sync::Arc<dyn HeldValue>,
 }
@@ -410,7 +410,7 @@ pub struct EncryptedColumn {
     /// The same forms one per key and not folded together: the current scheme, each previous one, then clear
     /// text. Rails' uniqueness validator runs one query per entry and files one `taken` per query that
     /// finds a row (`extended_deterministic_uniqueness_validator.rb`), so a previous key that serializes to
-    /// the current ciphertext reports the same row twice (D1863).
+    /// the current ciphertext reports the same row twice.
     #[doc(hidden)]
     pub unique_forms: fn(&str) -> Vec<String>,
 }
@@ -538,7 +538,7 @@ simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
 simple_sql_type!(Decimal, Decimal, Decimal, get_decimal);
 simple_sql_type!(serde_json::Value, Json, Json, get_json);
 
-/// A `numeric` of any width, held as its decimal text (D404): what `BigDecimal` is in Rails.
+/// A `numeric` of any width, held as its decimal text: what `BigDecimal` is in Rails.
 /// [`Decimal`] stops at 96 bits; this binds as `numeric` and renders as a bare literal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Numeric(String);
@@ -801,7 +801,7 @@ fn grid<T: BinaryElement>(
         .collect()
 }
 
-/// A two-dimensional PostgreSQL array: `Vec<Vec<T>>` is `integer[][]` and the like (D781).
+/// A two-dimensional PostgreSQL array: `Vec<Vec<T>>` is `integer[][]` and the like.
 /// Every row has the same length, as PostgreSQL requires; an empty array is `[]`.
 impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
     const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
@@ -862,7 +862,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<Vec<T>>> {
     }
 }
 
-/// A PostgreSQL array whose elements may be NULL: `Vec<Option<T>>` (D780).
+/// A PostgreSQL array whose elements may be NULL: `Vec<Option<T>>`.
 impl<T: ArrayItem> SqlType for Vec<Option<T>> {
     const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
     fn to_bind(&self) -> Bind {
@@ -1029,7 +1029,7 @@ impl<T> From<T> for CompositeKey<T> {
 
 /// One component of a composite key: a column type (`i64`), or a nullable one (`Option<i64>`):
 /// a NULL component is a value of the key, written `IS NULL` in a condition (Rails reads and writes
-/// `[nil, 5]`, D251). Every `SqlType` is a `KeyPart`, and so is `Option` of one, though `Option<T>`
+/// `[nil, 5]`). Every `SqlType` is a `KeyPart`, and so is `Option` of one, though `Option<T>`
 /// is still not a column type of its own.
 #[doc(hidden)]
 pub trait KeyPart: Clone + Send + Sync + 'static {
@@ -1078,7 +1078,7 @@ impl<T: SqlType> KeyPart for Option<T> {
 
 /// A composite key read from columns that are not side by side: part `k` from `at[k]`. A
 /// `#[polymorphic(.., id = (blog_id, parent_id))]` whose `blog_id` is an ordinary field of the model
-/// reads its key from the field's own position (D447). The value is read, not the field's type,
+/// reads its key from the field's own position. The value is read, not the field's type,
 /// so an `i32` column serves the `i64` part.
 #[doc(hidden)]
 pub trait KeyAt: Sized {
@@ -1264,7 +1264,7 @@ pub trait DbEnum: Sized + Clone + Send + Sync + 'static {
     fn from_db(value: &str) -> Option<Self>;
 }
 
-/// Rails `compute_type(name)` from a model named `scope` (D2813): the class a stored type name
+/// Rails `compute_type(name)` from a model named `scope`: the class a stored type name
 /// stands for, typed as the `DbEnum` of the names the family knows. A name no variant stores is
 /// Rails' `NameError` (`uninitialized constant Company::NonexistentModel`).
 ///
@@ -1437,7 +1437,7 @@ pub fn unknown_enum_is_null<T>(read: Result<Option<T>>) -> Result<Option<T>> {
     }
 }
 
-/// Read a NOT NULL field from named values (`becomes`, D116).
+/// Read a NOT NULL field from named values (`becomes`).
 #[doc(hidden)]
 pub fn named_required<T: SqlType>(
     get: &dyn Fn(&str) -> Option<Bind>,
@@ -1461,7 +1461,7 @@ pub fn named_required<T: SqlType>(
     }
 }
 
-/// Read a nullable field from named values (`becomes`, D116).
+/// Read a nullable field from named values (`becomes`).
 #[doc(hidden)]
 pub fn named_nullable<T: SqlType>(
     get: &dyn Fn(&str) -> Option<Bind>,
@@ -1486,7 +1486,7 @@ pub fn named_nullable<T: SqlType>(
     }
 }
 
-/// A time value that can keep fewer fractional digits (`#[column(precision = n)]`, D266).
+/// A time value that can keep fewer fractional digits (`#[column(precision = n)]`).
 pub trait Precision: Sized {
     /// The value with only `digits` fractional digits (0 to 6), the rest cut off as Rails'
     /// `apply_seconds_precision` does.
@@ -1525,7 +1525,7 @@ pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
 }
 
 /// What `#[column(decimal(p, s))]` runs on a NOT NULL column: Rails' decimal cast rounds an assigned value to the
-/// column's scale, half away from zero (`BigDecimal#round`, D2503).
+/// column's scale, half away from zero (`BigDecimal#round`).
 #[doc(hidden)]
 #[must_use]
 pub fn round_decimal<const S: u32>(value: Decimal) -> Decimal {
@@ -1539,7 +1539,7 @@ pub fn round_decimal_opt<const S: u32>(value: Decimal) -> Option<Decimal> {
     Some(round_decimal::<S>(value))
 }
 
-/// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters (D1965).
+/// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters.
 #[doc(hidden)]
 #[must_use]
 pub fn pad_char<const N: u32>(mut value: String) -> String {
@@ -1562,7 +1562,7 @@ pub fn trim_char(value: impl AsRef<str>) -> String {
     value.as_ref().trim_end_matches(' ').to_owned()
 }
 
-/// A decimal read from a `#[column(decimal(P, S))]` column, cast as Rails' decimal type casts it (D1854, activemodel
+/// A decimal read from a `#[column(decimal(P, S))]` column, cast as Rails' decimal type casts it (activemodel
 /// `type/decimal.rb` `cast_value`): a value the column holds as declared is kept (PostgreSQL's `numeric(P, S)` always
 /// is); an Integer or an exact numeric is rounded half up to `S`; a float (what SQLite keeps) goes through
 /// `convert_float_to_big_decimal`: `Float#round(S)`, `BigDecimal(_, min(P, 16))`, then `round(S)` again.
@@ -1616,7 +1616,7 @@ fn ruby_round(x: f64, digits: u32) -> f64 {
 }
 
 // ---- the attribute API: a typed cast between what is assigned, what the model holds and what the
-// column stores (D266, Rails `attribute :name, Type, default:`) ----
+// column stores (Rails `attribute :name, Type, default:`) ----
 
 /// What an assignment hands to an attribute's type before it is cast (Rails passes any object).
 #[derive(Clone, Debug, PartialEq)]
@@ -1699,7 +1699,7 @@ pub trait AttributeType: 'static {
     }
     /// [`serialize`](Self::serialize) for a type whose value may not fit the column. An `Err`
     /// does not fail the assignment: the model holds the value and the write fails (Rails'
-    /// `serialize` raising at save, D531).
+    /// `serialize` raising at save).
     fn try_serialize(value: &Self::Value) -> std::result::Result<Self::Db, String> {
         Ok(Self::serialize(value))
     }

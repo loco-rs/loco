@@ -1,4 +1,4 @@
-//! Message text: `%{..}` interpolation, human names, and the typed message catalog (D221).
+//! Message text: `%{..}` interpolation, human names, and the typed message catalog.
 //!
 //! Rails looks messages up in a runtime I18n backend keyed by strings
 //! (`activerecord.errors.models.topic.attributes.title.taken`). Here the lookup is a value you
@@ -69,7 +69,7 @@ pub struct Messages {
     /// `activerecord.models.<model>` as `{one:, other:}`.
     model_forms: Vec<(&'static str, String, String)>,
     /// The catalogue of the parent locale (`en` for `en-US`), asked for a scope this one has no entry
-    /// for before the next, wider scope is (D249).
+    /// for before the next, wider scope is.
     parent: Option<Box<Self>>,
 }
 
@@ -597,7 +597,7 @@ impl Messages {
     /// [`translate`](Self::translate) for the errors of a graph: an entry filed under
     /// `relation.column` or `relation[i].column` is looked up in the scope of the relation's
     /// target model (Rails: `activerecord.errors.models.<associated model>.blank`), every other
-    /// entry in the scope of the owner `R::Source` (D249). The entry keeps its name, so
+    /// entry in the scope of the owner `R::Source`. The entry keeps its name, so
     /// `full_messages` still reads `Birds name cannot be blank`.
     #[must_use]
     pub fn translate_in<R: crate::load::Relation>(

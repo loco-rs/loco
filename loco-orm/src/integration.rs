@@ -1,4 +1,4 @@
-//! Cache keys and `to_param` (D255): Rails' `ActiveRecord::Integration` and
+//! Cache keys and `to_param`: Rails' `ActiveRecord::Integration` and
 //! `ActiveRecord::Relation#cache_key` / `cache_version`.
 //!
 //! A model's settings are consts the `#[model(..)]` macro writes (`cache_versioning`,

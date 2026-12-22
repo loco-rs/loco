@@ -1,4 +1,4 @@
-//! Partially loaded records (D247, Rails `select(:id, :body)`).
+//! Partially loaded records (Rails `select(:id, :body)`).
 //!
 //! Rails fills only the selected attributes of a model and raises `MissingAttributeError` when
 //! another one is read. [`Query::select_partial`] reads the same way: the rows are

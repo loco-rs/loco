@@ -205,7 +205,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         // Strict strings are applied inside `sqlite3_open` by a process-wide auto-extension
         // that acts only on threads named with the marker. sqlx opens each connection on a
         // worker thread named by `thread_name`. No `lock_handle`: sqlx 0.9.1's can deadlock
-        // (CORE.md, strict-strings hang).
+        // (it hangs with strict strings).
         loco_orm_sqlite_ffi::install_strict_strings_hook().map_err(|code| {
             Error::Configuration(format!("sqlite3_auto_extension failed: {code}"))
         })?;
@@ -462,7 +462,7 @@ where
         .collect())
 }
 
-/// Run a read and hand its rows over one at a time (D927): the receiver sets the pace, the
+/// Run a read and hand its rows over one at a time: the receiver sets the pace, the
 /// connection stays with this task until the cursor is drained or dropped.
 pub(super) async fn stream_into<'c, X>(
     executor: X,
@@ -537,7 +537,7 @@ pub(super) fn get_i64(row: &SRow, index: usize) -> Result<Option<i64>> {
 }
 
 /// The value of a key column as a [`Bind`], by the storage class it holds (`disable_joins`,
-/// D231: the links of a chain are read without a model for the table).
+/// The links of a chain are read without a model for the table).
 pub(super) fn get_key(row: &SRow, index: usize) -> Result<Option<Bind>> {
     let Some(name) = row.kind_at(index)? else {
         return Ok(None);
@@ -1008,7 +1008,7 @@ mod fast_timestamp_tests {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Own-connection reads (P1 spike, D-proposal in perf-hunt/BENCH.md).
+// Own-connection reads.
 //
 // A multi-row read outside a transaction, on a file database in WAL mode, runs on a read-only
 // connection of our own (`loco_orm_sqlite_ffi::direct::ReadConn`) on the calling thread instead

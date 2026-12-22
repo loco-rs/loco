@@ -51,7 +51,7 @@ pub fn serialize_opt<T: RailsTime, S: Serializer>(t: &Option<T>, s: S) -> Result
     }
 }
 
-// ---- Time zones (Rails `Time.zone`, `time_zone_aware_attributes`; D1838 over D1424) -----------
+// ---- Time zones (Rails `Time.zone`, `time_zone_aware_attributes`) -----------
 
 /// A time zone name or time that Rails' `Time.zone` would refuse (`ArgumentError`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,7 +66,7 @@ impl std::fmt::Display for ZoneError {
 impl std::error::Error for ZoneError {}
 
 /// A time zone for time-zone-aware attributes: Rails' `Time.zone` as a value, since a
-/// loco-orm call reads no ambient state (D61).
+/// loco-orm call reads no ambient state.
 ///
 /// The database keeps the instant in UTC (Rails `default_timezone = :utc`); a zone converts at
 /// the edges, as `time_zone_aware_attributes` does:

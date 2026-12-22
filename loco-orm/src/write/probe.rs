@@ -1,4 +1,4 @@
-//! Whether a hooked create or update can run without its own transaction (P9).
+//! Whether a hooked create or update can run without its own transaction.
 //!
 //! A model with callbacks writes through a transaction because something after its statement
 //! may fail the write or need a commit point: an `after_*` callback, an `around_*`, a commit or

@@ -1,4 +1,4 @@
-//! Relation merging (D118): `merge`, `rewhere`, `only`, and the structural `and` / `or` of two
+//! Relation merging: `merge`, `rewhere`, `only`, and the structural `and` / `or` of two
 //! queries, with Rails' `WhereClause` semantics.
 
 use std::marker::PhantomData;
@@ -54,7 +54,7 @@ pub fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Node> {
 
 /// Rails `WhereClause#or`: the terms both sides share stay, the rest are `OR`ed.
 /// Rails `or`: `none.or(x)` is `x` (`NullRelation#or` answers `other.spawn`), but `x.or(none)` is a real
-/// `(x OR 1=0)` that still runs (D1943); the result is `none` only when both sides are (D279).
+/// `(x OR 1=0)` that still runs; the result is `none` only when both sides are.
 fn or_into(ast: &mut SelectAst, other: &SelectAst) {
     if ast.none && !other.none {
         ast.filter.clone_from(&other.filter);
@@ -238,7 +238,7 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     }
     for cte in other.ctes {
         // Rails `merge` keeps both `includes` values and leaves a repeated name to the database; the
-        // same definition twice is one (D247).
+        // same definition twice is one.
         if !ast.ctes.contains(&cte) {
             ast.ctes.push(cte);
         }
@@ -501,8 +501,8 @@ impl<M: Model, S, L> Query<M, S, L> {
 }
 
 impl<S, T: 'static> Select<S, T> {
-    /// Merge another projection into this one (Rails `posts.merge(comments.select(:body))`,
-    /// D458): `other`'s conditions, joins and order are merged as [`Query::merge`] does, and its
+    /// Merge another projection into this one (Rails `posts.merge(comments.select(:body))`):
+    /// `other`'s conditions, joins and order are merged as [`Query::merge`] does, and its
     /// select list is appended to this one. A row is the pair of both projections' rows.
     #[must_use]
     pub fn merge_select<S2, T2: 'static>(mut self, other: Select<S2, T2>) -> Select<S, (T, T2)> {

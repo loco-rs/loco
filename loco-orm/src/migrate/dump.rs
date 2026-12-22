@@ -2,7 +2,7 @@
 //! rendered as Loco migration source (Rails' `schema.rb`).
 //!
 //! `Db::dump_schema(&DumpOptions)` reads every table through `db.schema().all_tables()`
-//! (the one catalog reader, D160), so a dump table is the `DbTable` that
+//! (the one catalog reader), so a dump table is the `DbTable` that
 //! `db.schema().table(name)` returns; `SchemaDump::render()` turns that into one
 //! `pub fn schema(s: &mut Schema)`
 //! that, run on an empty database, builds the same schema. Tables and indexes come in
@@ -77,9 +77,9 @@ enum DumpType {
     /// A PostgreSQL enum type.
     Enum(String),
     Array(Box<Self>),
-    /// A PostgreSQL value type with its own DSL column (`point`, `inet`, ranges; D792).
+    /// A PostgreSQL value type with its own DSL column (`point`, `inet`, ranges).
     Pg(&'static str),
-    /// `bit` / `bit varying` and its length (D794).
+    /// `bit` / `bit varying` and its length.
     Bits(bool, Option<u32>),
     /// A type the migration DSL has no name for; it is dumped as a comment.
     Other(String),
@@ -106,7 +106,7 @@ struct DumpColumn {
     pub primary_key: bool,
     /// Filled by the database (`bigserial`, identity, `AUTOINCREMENT`).
     pub identity: bool,
-    /// With `identity` on PostgreSQL: `bigserial` (a `nextval` default), not `GENERATED .. AS IDENTITY` (D1861).
+    /// With `identity` on PostgreSQL: `bigserial` (a `nextval` default), not `GENERATED .. AS IDENTITY`.
     pub serial: bool,
     pub comment: Option<String>,
     /// A collation other than the type's default.
@@ -1514,7 +1514,7 @@ impl SchemaDump {
                 rust_str(&view.sql)
             );
         }
-        // D1366: no blank line before the closing brace (rustfmt strips it from committed dumps).
+        // No blank line before the closing brace (rustfmt strips it from committed dumps).
         while out.ends_with("\n\n") {
             out.pop();
         }

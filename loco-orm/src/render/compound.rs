@@ -1,6 +1,6 @@
-//! Compound selects, `WITH`, and row locks for loco-orm's own writer (arch-sql-writer §2.5,
-//! step S4). `OVER (..)`, frames and `FILTER` are expressions and live in `expr.rs` (S2).
-//! Byte- and bind-identical to `legacy::select` (sea-query), quirks included:
+//! Compound selects, `WITH`, and row locks for loco-orm's own writer. `OVER (..)`, frames and
+//! `FILTER` are expressions and live in `expr.rs`.
+//! Byte- and bind-identical to what sea-query wrote, quirks included:
 //!
 //! - an arm that cannot stand bare (own order, limit, offset, `WITH`, compound, or the
 //!   redundant-wrapper shape) becomes `SELECT * FROM (<arm>) AS "__set<n>"`;
@@ -10,7 +10,7 @@
 //! - a lock is `Unsupported` on a compound select on both dialects, and on a derived,
 //!   distinct or grouped select on PostgreSQL; SQLite renders it as nothing (SPEC §4.9).
 //!
-//! Error order follows legacy, which built the body (columns .. `ORDER BY`), then the lock,
+//! Error order follows sea-query, which built the body (columns .. `ORDER BY`), then the lock,
 //! then the `WITH` clause: the `WITH` text is written first, but its error is reported last.
 
 use super::dialect::SqlDialect;

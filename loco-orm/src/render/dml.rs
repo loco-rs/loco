@@ -1,6 +1,6 @@
 //! INSERT (multi-row, `DEFAULT VALUES`, `ON CONFLICT`), `INSERT .. SELECT`, UPDATE and DELETE
-//! (with RETURNING) for loco-orm's own writer (arch-sql-writer §2.5, steps S2 and S5).
-//! Arel-shaped text with the S2-S6 quirks kept (Q1, Q2, Q9); pinned by the snapshot tests.
+//! (with RETURNING) for loco-orm's own writer.
+//! Arel-shaped text with sea-query's quirks kept; pinned by the snapshot tests.
 
 use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{condition, expr, list_w, table_ref};
@@ -28,7 +28,7 @@ fn returning<S: Sink>(out: &mut S, columns: &[&'static str]) {
                 continue;
             }
             if let Some(column) = name.strip_prefix(crate::pg_value::MULTIRANGE_MARK) {
-                // A multirange column is read as an array of ranges (D1611).
+                // A multirange column is read as an array of ranges.
                 out.push("CASE WHEN ");
                 out.ident(column);
                 out.push(" IS NULL THEN NULL ELSE ARRAY(SELECT unnest(");
@@ -153,7 +153,7 @@ pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Out<Statement> {
     }
 }
 
-/// `ON CONFLICT [(target)] [WHERE p] DO NOTHING | DO UPDATE SET .. [WHERE f]`. Q1: with no
+/// `ON CONFLICT [(target)] [WHERE p] DO NOTHING | DO UPDATE SET .. [WHERE f]`. With no
 /// target sea-query wrote `ON CONFLICT ` and then ` DO NOTHING`, two spaces.
 fn on_conflict<D: SqlDialect, S: Sink>(conflict: &ConflictAst, out: &mut S) -> Out<()> {
     out.push(" ON CONFLICT ");
@@ -194,7 +194,7 @@ fn insert_into<D: SqlDialect, S: Sink>(ast: &InsertAst, out: &mut S) -> Out<()> 
     out.push("INSERT INTO ");
     table_ref(out, ast.table);
     if ast.columns.is_empty() {
-        // Q2: `DEFAULT VALUES` in both dialects (legacy patched PostgreSQL's
+        // `DEFAULT VALUES` in both dialects (sea-query needed PostgreSQL's
         // `VALUES (DEFAULT)`); the rows of an insert with no columns are ignored.
         out.push(" DEFAULT VALUES");
     } else {
@@ -386,7 +386,7 @@ fn select_width(ast: &SelectAst, cleared: bool) -> usize {
     }
 }
 
-/// `INSERT INTO "t" ("a", "b") <select>`; Q9: `schema.t` is ONE identifier here.
+/// `INSERT INTO "t" ("a", "b") <select>`; `schema.t` is ONE identifier here.
 fn insert_select_into<D: SqlDialect, S: Sink>(
     table: &str,
     columns: &[&'static str],

@@ -1,6 +1,6 @@
-//! S3 tests: golden strings for the condition-chain parentheses (join `ON`, `WHERE`,
+//! Tests: golden strings for the condition-chain parentheses (join `ON`, `WHERE`,
 //! `HAVING`) on both dialects, and seeded snapshot tests of `select` and `INSERT .. SELECT`
-//! (differential tests against sea-query until D142 S7; see `snap.rs`).
+//! (differential tests against sea-query once; see `snap.rs`).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -228,7 +228,7 @@ fn clauses_keys_aliases_limits() {
         &ast,
         r#"SELECT DISTINCT "posts"."id" AS "__k0", COUNT(*) AS "n", * FROM "posts" GROUP BY "posts"."id" HAVING (COUNT(*)) > $1 ORDER BY "posts"."id" ASC, "n" DESC NULLS LAST, "__k0" ASC NULLS FIRST LIMIT $2 OFFSET $3"#,
     );
-    // Q3: SQLite OFFSET alone gets the largest LIMIT, as a bind.
+    // SQLite OFFSET alone gets the largest LIMIT, as a bind.
     ast.limit = None;
     let st = ours(&ast, Dialect::Sqlite).unwrap();
     assert!(st.sql.ends_with(" LIMIT ? OFFSET ?"));
@@ -550,7 +550,7 @@ fn random_op(rng: &mut Rng) -> SetOp {
     }
 }
 
-/// The S4 parts: `WITH`, set operations, a row lock.
+/// The extra parts: `WITH`, set operations, a row lock.
 fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
     if depth > 0 && rng.chance(12) {
         for _ in 0..=rng.below(2) {
@@ -655,7 +655,7 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     ast.offset = rng.chance(40).then(|| limit(rng));
     ast.distinct = rng.chance(20);
     ast.skip_cache = rng.chance(10);
-    // `annotate` notes, with the delimiters the sanitiser rewrites (D166).
+    // `annotate` notes, with the delimiters the sanitiser rewrites.
     // The outermost select's notes are plain; nested selects' start with `n:` so a test can tell
     // them apart in the text.
     let outer = [
@@ -704,7 +704,7 @@ const SHAPES: [&str; 9] = [
     " SKIP LOCKED",
 ];
 
-/// D166.x: Rails writes the comment on every select (`to_sql.rb:163`), so a subquery carries
+/// Rails writes the comment on every select (`to_sql.rb:163`), so a subquery carries
 /// its own, as in `Post.where(id: Post.annotate("x").select(:id)).annotate("y")`.
 #[test]
 fn annotations_are_written_on_every_select() {
@@ -756,7 +756,7 @@ fn seeded_selects_snapshot() {
     let mut rng = Rng(0xA5A5_1234_9E37_79B9);
     let mut snap = Snap::new("select_seeded");
     let (mut rendered, mut errors, mut subqueries, mut ranges) = (0usize, 0usize, 0usize, 0usize);
-    // Volume floors per S4 shape, counted on PostgreSQL output.
+    // Volume floors per shape, counted on PostgreSQL output.
     let mut shapes = [0usize; 9];
     let mut lock_errors = 0usize;
     for i in 0..40_000 {
@@ -799,9 +799,9 @@ fn seeded_selects_snapshot() {
     snap.finish(DIGEST_SELECT);
 }
 
-// Transcript digests (`snap.rs`), pinned from the writer at S7. The plain-select lines matched
-// sea-query in the strict verify; nested annotation notes were compared with legacy only after
-// stripping them (D166.x), so those notes are pinned to the writer's own (Rails) output.
+// Transcript digests (`snap.rs`), pinned from the writer. The plain-select lines matched
+// sea-query; nested annotation notes were compared only after
+// stripping them, so those notes are pinned to the writer's own (Rails) output.
 const DIGEST_SELECT: u64 = 0x3a50_ef3b_bc8f_e799;
 const DIGEST_INSERT_SELECT: u64 = 0x4171_ab5d_1891_fd0e;
 
@@ -846,7 +846,7 @@ fn seeded_insert_selects_snapshot() {
     snap.finish(DIGEST_INSERT_SELECT);
 }
 
-/// D166.x: Arel ends every select core with its comment (`to_sql.rb:163`, `visit_Arel_Nodes_SelectCore`),
+/// Arel ends every select core with its comment (`to_sql.rb:163`, `visit_Arel_Nodes_SelectCore`),
 /// before that select's own `ORDER BY`/`LIMIT`: each compound arm, a CTE body, a derived table's
 /// inner select and an `INSERT .. SELECT` source carries its own note. The arm wrapping
 /// (`SELECT * FROM (..) AS "__set0"`) is loco-orm's existing compound spelling.

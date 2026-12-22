@@ -1,4 +1,4 @@
-//! Snapshot helper for the seeded shape tests (D142 S7). The differential tests that compared
+//! Snapshot helper for the seeded shape tests. The differential tests that compared
 //! the writer with sea-query became snapshots over the same generated shapes and seeds: each
 //! statement is one transcript line, the first [`HEAD`] lines are pinned as text in
 //! `testdata/<name>.head`, and the whole transcript by a 64-bit digest in the test.

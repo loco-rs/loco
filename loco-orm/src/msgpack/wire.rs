@@ -1,4 +1,4 @@
-//! Record wire formats (D2626): a `#[model(wire)]` record written to and read from Rails' own formats.
+//! Record wire formats: a `#[model(wire)]` record written to and read from Rails' own formats.
 //!
 //! - [`RailsYaml`]: `YAML.dump(record)` of Active Record 7+ (`active_record_yaml_version: 2`): a `!ruby/object:Model`
 //!   document with `concise_attributes` (a name and the value before type cast for each column) and `new_record`.

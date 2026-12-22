@@ -1,6 +1,6 @@
-//! S2 tests: the `prec` table against what the writer writes, and the seeded snapshot tests of
+//! Tests: the `prec` table against what the writer writes, and the seeded snapshot tests of
 //! `expr` (through `DELETE .. WHERE <e>`), INSERT and UPDATE. They were differential tests against
-//! sea-query until D142 S7; see `snap.rs`.
+//! sea-query once; see `snap.rs`.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -342,7 +342,7 @@ fn update_sets_and_returning_snapshot() {
 }
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
-// seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
+// seeds (20,000 trees).
 const DIGEST_DELETE: u64 = 0xd99b_9bb2_9887_4f2d;
 const DIGEST_UPDATE: u64 = 0x6464_7a67_9b73_8725;
 const DIGEST_INSERT: u64 = 0xff79_3bc7_0c66_baa9;
@@ -656,12 +656,12 @@ fn needs_parens_pins_the_written_rules() {
     // The ESCAPE pair under LIKE.
     assert!(!needs_parens(Binary(Op::Escape), Op::Like, Side::Right));
     assert!(needs_parens(Binary(Op::Escape), Op::Eq, Side::Right));
-    // NOT: Q5, same test.
+    // NOT: same test.
     assert!(!needs_parens(Binary(Op::Eq), Op::Not, Side::Operand));
     assert!(needs_parens(Binary(Op::BitAnd), Op::Not, Side::Operand));
 }
 
-// ---- INSERT (S5) -------------------------------------------------------------------
+// ---- INSERT ------------------------------------------------------------------------
 
 fn conflict(rng: &mut Rng) -> ConflictAst {
     let target: Vec<&'static str> = (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect();
@@ -745,7 +745,7 @@ fn insert_quirks_are_pinned() {
         returning_exprs: vec![],
     };
     let sql = |ast: &InsertAst, d| dml::insert(ast, d).ok().unwrap().sql;
-    // Q1: two spaces when there is no target.
+    // Two spaces when there is no target.
     assert_eq!(
         sql(&nothing, Dialect::Postgres),
         r#"INSERT INTO "posts" ("title") VALUES ($1), ($2) ON CONFLICT  DO NOTHING RETURNING "id""#
@@ -756,7 +756,7 @@ fn insert_quirks_are_pinned() {
         sql(&targeted, Dialect::Sqlite),
         r#"INSERT INTO "posts" ("title") VALUES (?), (?) ON CONFLICT ("title") DO NOTHING RETURNING "id""#
     );
-    // Q2: `DEFAULT VALUES` on both dialects.
+    // `DEFAULT VALUES` on both dialects.
     let defaults = InsertAst {
         table: "posts",
         columns: vec![],
@@ -772,7 +772,7 @@ fn insert_quirks_are_pinned() {
 
 #[test]
 fn insert_expression_lists_are_pinned() {
-    // D278: `RETURNING` expressions after the columns, and an expression conflict target.
+    // `RETURNING` expressions after the columns, and an expression conflict target.
     let col = |n| column_of("books", n);
     let lower = Node::Func(Func::Lower, vec![col("external_id")]);
     let upper = Node::Func(Func::Upper, vec![col("name")]);
@@ -805,7 +805,7 @@ fn insert_expression_lists_are_pinned() {
 
 #[test]
 fn date_function_is_pinned_per_dialect() {
-    // D941: the calendar date of a timestamp.
+    // The calendar date of a timestamp.
     pinned(
         Node::Func(Func::Date, vec![column_of("issues", "closed_at")]),
         r#"date("issues"."closed_at")"#,
@@ -815,7 +815,7 @@ fn date_function_is_pinned_per_dialect() {
 
 #[test]
 fn date_trunc_is_pinned_per_dialect() {
-    // D944: a timestamp cut to the start of its unit.
+    // A timestamp cut to the start of its unit.
     let at = column_of("hits", "at");
     pinned(
         Node::Func(Func::DateTrunc(TruncUnit::Hour), vec![at.clone()]),
@@ -831,7 +831,7 @@ fn date_trunc_is_pinned_per_dialect() {
 
 #[test]
 fn cast_to_decimal_is_pinned_per_dialect() {
-    // D943: a typed cast to Decimal; SQLite has no exact decimal, so it is REAL there.
+    // A typed cast to Decimal; SQLite has no exact decimal, so it is REAL there.
     pinned(
         Node::Cast(
             Box::new(column_of("products", "cents")),
@@ -907,7 +907,7 @@ fn insert_subqueries_render() {
         returning_exprs: vec![],
     };
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-        // S3 ported the subquery arms: the new writer renders it and agrees with the public entry.
+        // Subquery arms: the writer renders it and agrees with the public entry.
         let ours = dml::insert(&ast, dialect).unwrap_or_else(|e| panic!("{dialect:?}: {e:?}"));
         let public = crate::render::insert(&ast, dialect).expect("render::insert");
         assert_eq!(format!("{ours:?}"), format!("{public:?}"), "{dialect:?}");
@@ -967,7 +967,7 @@ fn days_between_renders_per_dialect() {
 
 #[test]
 fn seconds_between_is_pinned_per_dialect() {
-    // D947: whole seconds between two timestamps.
+    // Whole seconds between two timestamps.
     let (a, b) = (column_of("v", "ended_at"), column_of("v", "started_at"));
     pinned(
         Node::Func(Func::SecondsBetween, vec![a, b]),
@@ -978,7 +978,7 @@ fn seconds_between_is_pinned_per_dialect() {
 
 #[test]
 fn add_days_is_pinned_per_dialect() {
-    // D948: a date moved by whole days.
+    // A date moved by whole days.
     let d = column_of("v", "day");
     pinned(
         Node::Func(Func::AddDays(1), vec![d.clone()]),
@@ -994,7 +994,7 @@ fn add_days_is_pinned_per_dialect() {
 
 #[test]
 fn greatest_and_least_are_plain_calls_per_dialect() {
-    // KPI 8 (r08): `LEAST`/`GREATEST` take no `DISTINCT` and, on SQLite, are scalar `MIN`/`MAX`.
+    // `LEAST`/`GREATEST` take no `DISTINCT` and, on SQLite, are scalar `MIN`/`MAX`.
     let args = vec![col("a"), col("b")];
     for (func, sqlite, pg) in [
         (Func::Least, "MIN", "LEAST"),

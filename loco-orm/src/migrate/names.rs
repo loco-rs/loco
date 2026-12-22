@@ -1,4 +1,4 @@
-//! Table name prefix and suffix (Rails `table_name_prefix` / `table_name_suffix`, D229): a
+//! Table name prefix and suffix (Rails `table_name_prefix` / `table_name_suffix`): a
 //! migration is written with plain table names and a run puts the affixes around each, so one
 //! list of migrations serves `prefix_posts_suffix` and `posts` alike.
 

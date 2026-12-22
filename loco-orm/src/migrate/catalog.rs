@@ -1264,7 +1264,7 @@ impl Catalog {
         let indexes_before = self.known(table)?.indexes.clone();
         // A column the replayed schema does not know is still a rebuild, as in Rails
         // (sqlite3_adapter `remove_column` -> `alter_table`): the copy leaves it out
-        // and nothing raises (migration_test L283, D1829 supersedes D2019 part 1).
+        // and nothing raises (migration_test L283).
         self.apply(op);
         if let DdlOp::RemoveColumn { name, .. } = op {
             self.keep_narrowed_indexes(table, name, indexes_before);

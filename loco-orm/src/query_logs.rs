@@ -1,4 +1,4 @@
-//! Query logs (SPEC §7.10, D230): Rails' `ActiveRecord::QueryLogs`, configured per [`Db`].
+//! Query logs (SPEC §7.10): Rails' `ActiveRecord::QueryLogs`, configured per [`Db`].
 //!
 //! A [`QueryLogs`] value says which [`Tag`]s to write, in which [`TagFormat`], and whether
 //! the `/*..*/` comment goes before or after the statement. A [`QueryContext`] (the
@@ -394,7 +394,7 @@ fn url_encode(text: &str) -> String {
 /// the leased adapter object): [`Connection::id`](crate::exec::Connection::id) names it, and a tag reads it from
 /// [`QueryContext::connection`]. Two handles that lease the same pooled slot (one after the other) have the same id;
 /// a connection replaced by `reconnect` is a new slot and a new id (Rails keeps its adapter object across
-/// `reconnect!`: a known divergence, D3037).
+/// `reconnect!`: a known divergence).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ConnectionId {
     pool: usize,

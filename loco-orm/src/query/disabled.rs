@@ -1,4 +1,4 @@
-//! `disable_joins` (DJ, D231): a `through` relation read one statement per link.
+//! `disable_joins`: a `through` relation read one statement per link.
 //!
 //! A relation declared `disable_joins` builds a query whose [`SelectAst::disabled`] holds its
 //! links. The terminal methods that send a select call [`resolve`] first: it reads every link but

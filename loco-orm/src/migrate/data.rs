@@ -1,4 +1,4 @@
-//! Data steps (D1407): a Rust closure run on the migration's connection, in the
+//! Data steps: a Rust closure run on the migration's connection, in the
 //! migration's transaction. Rails' `execute` of data SQL, typed: the closure gets the
 //! migration's `Connection`, so models and queries work on it.
 

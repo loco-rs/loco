@@ -1,4 +1,4 @@
-//! The scope of `Db::unprepared_statement` (Rails `connection.unprepared_statement { }`, D2146):
+//! The scope of `Db::unprepared_statement` (Rails `connection.unprepared_statement { }`):
 //! a task-local flag the statement hooks read, set for the future the scope runs.
 
 use std::future::Future;

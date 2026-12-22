@@ -33,14 +33,14 @@ pub(super) async fn connect(
     let started = std::time::Instant::now();
     let mut startup = vec![
         ("standard_conforming_strings".to_owned(), "on".to_owned()),
-        // Rails' PostgreSQL adapter runs `SET intervalstyle = iso_8601` at connect (D1881).
+        // Rails' PostgreSQL adapter runs `SET intervalstyle = iso_8601` at connect.
         ("intervalstyle".to_owned(), "iso_8601".to_owned()),
         // Rails' `configure_connection` runs `SET client_min_messages TO 'warning'` (`client_min_messages`
         // defaults to `warning`), so notices are not sent.
         ("client_min_messages".to_owned(), "warning".to_owned()),
     ];
     // The session zone is UTC, or under `default_timezone :local` the process zone, so the wall time of a
-    // literal means the same instant in the database and in the process (D1849).
+    // literal means the same instant in the database and in the process.
     // sqlx's own startup packet carries `TimeZone=UTC`, which wins over an option, so the process zone is
     // `SET` after the connection opens.
     let local_zone = if config.local_timezone {
@@ -159,7 +159,7 @@ fn prepare(statement: Statement) -> Result<Query> {
     // of the first call. The same `char(n)` finder runs padded (untyped) for a short key and
     // unpadded (`text`) for a full-width one, so whichever shape ran first would decide the type
     // for the other and a padded key then matches nothing. A comment naming the untyped
-    // parameters gives each shape its own cache entry (D1361). Nothing is allocated when none is.
+    // parameters gives each shape its own cache entry. Nothing is allocated when none is.
     let untyped: Vec<String> = (statement.binds.iter().enumerate())
         .filter(|(_, b)| is_untyped(b))
         .map(|(i, _)| (i + 1).to_string())
@@ -219,7 +219,7 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::I64(v) => query.bind(v),
             Bind::F32(v) => query.bind(v),
             Bind::F64(v) => query.bind(v),
-            // A value with trailing blanks is a `char(n)` lookup the model padded (D1965). Bound as
+            // A value with trailing blanks is a `char(n)` lookup the model padded. Bound as
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
             Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
@@ -354,7 +354,7 @@ fn warn_unknown_oids(row: &PgRow) {
     }
 }
 
-/// Column names and types per table, read for `COPY` (D767).
+/// Column names and types per table, read for `COPY`.
 #[derive(Default, Debug)]
 pub struct TypeCache(std::sync::Mutex<std::collections::HashMap<String, ColumnTypes>>);
 
@@ -470,7 +470,7 @@ async fn copy_or_run_inner(
     Ok(done.rows_affected())
 }
 
-/// Run a read and hand its rows over one at a time (D927): the receiver sets the pace, the
+/// Run a read and hand its rows over one at a time: the receiver sets the pace, the
 /// connection stays with this task until the cursor is drained or dropped.
 pub(super) async fn stream_into<'c, X>(
     executor: X,
@@ -622,7 +622,7 @@ pub(super) fn get_array_nullable(
     })
 }
 
-/// Binary-format fast path (P-APPS-1): the column's type OID and, when the value is not NULL,
+/// Binary-format fast path: the column's type OID and, when the value is not NULL,
 /// its bytes. `None` means "take the general path" (text format, or an unreadable column), which
 /// keeps sqlx's type-compatibility checks and error messages for everything unusual.
 fn binary_cell(row: &PgRow, index: usize) -> Option<(u32, Option<&[u8]>)> {
@@ -659,7 +659,7 @@ fn timestamp_micros(bytes: &[u8]) -> Option<chrono::DateTime<chrono::Utc>> {
 
 /// A `timestamptz`, or a plain `timestamp` read as UTC (Rails `default_timezone = :utc`; as process-zone wall time under
 /// `:local`; `t.timestamps`
-/// is a `timestamp` unless `datetime_type` says otherwise, D1861).
+/// is a `timestamp` unless `datetime_type` says otherwise).
 pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Option<Timestamp>> {
     use sqlx::{TypeInfo, ValueRef};
     match binary_cell(row, index) {
@@ -758,8 +758,8 @@ pub(super) fn get_string(row: &PgRow, index: usize) -> Result<Option<String>> {
 }
 
 /// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
-/// coder: JSON`), which is parsed (D240).
-/// The column's bytes in PostgreSQL's binary format, for a type parsed in `pg` (D960).
+/// coder: JSON`), which is parsed.
+/// The column's bytes in PostgreSQL's binary format, for a type parsed in `pg`.
 pub(super) fn get_raw(row: &PgRow, index: usize) -> Result<Option<Vec<u8>>> {
     use sqlx::ValueRef;
     let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
@@ -842,7 +842,7 @@ pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
     }
 }
 
-/// The value of a key column as a [`Bind`], by its PostgreSQL type (`disable_joins`, D231).
+/// The value of a key column as a [`Bind`], by its PostgreSQL type (`disable_joins`).
 #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
 pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     use sqlx::{TypeInfo, ValueRef};

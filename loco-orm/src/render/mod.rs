@@ -1,4 +1,4 @@
-//! Turns Loco's AST into SQL text and binds: Loco's own SQL writer (D142), with no third-party
+//! Turns Loco's AST into SQL text and binds: Loco's own SQL writer, with no third-party
 //! SQL builder behind it.
 
 mod compound;

@@ -40,7 +40,7 @@ pub enum BinOp {
     /// `jsonb @> jsonb`: the left document contains the right one (PostgreSQL).
     JsonContains,
     /// A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written
-    /// as given (D960).
+    /// as given.
     Pg(&'static str),
 }
 
@@ -88,7 +88,7 @@ pub enum Func {
     /// `LEAD(expr, offset [, default])`.
     LeadBy,
     /// `expr` rounded to `digits` places by a [`RoundMode`] other than half away from zero
-    /// (D1551); one argument.
+    /// (one argument).
     RoundMode(RoundMode, i32),
     /// `FIRST_VALUE(expr)` over a window.
     FirstValue,
@@ -103,9 +103,9 @@ pub enum Func {
     /// A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
     /// `strftime(..)` of the unit's fields on SQLite.
     DateTrunc(TruncUnit),
-    /// Whole seconds from the second argument to the first (D947).
+    /// Whole seconds from the second argument to the first.
     SecondsBetween,
-    /// A date moved by a whole number of days (D948).
+    /// A date moved by a whole number of days.
     AddDays(i32),
     /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
     Pg(&'static str),
@@ -115,7 +115,7 @@ pub enum Func {
     /// `setweight(vector, 'A')` (PostgreSQL only); the weight letter is `A`..`D`.
     TsSetWeight(char),
     /// `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an
-    /// array of ranges, because sqlx cannot describe a multirange type (D1611).
+    /// array of ranges, because sqlx cannot describe a multirange type.
     MultirangeRead,
 }
 
@@ -224,7 +224,7 @@ pub enum Node {
     Bind(Bind),
     Const(bool),
     /// The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
-    /// so a statement printed with `to_sql` still shows the other conditions (D246).
+    /// so a statement printed with `to_sql` still shows the other conditions.
     NoRows,
     /// A raw SQL fragment with `?` placeholders and their binds (SPEC §4.12; Rails
     /// `where("a = ?", v)`). Rendered with the dialect's own placeholders.
@@ -319,24 +319,24 @@ pub enum Node {
     },
     /// `CAST(expr AS type)`; only the types `render` knows are cast.
     Cast(Box<Self>, LogicalType),
-    /// `expr COLLATE collation` (an expression collation, D791).
+    /// `expr COLLATE collation` (an expression collation).
     Collate(Box<Self>, crate::ast::ddl::CollationDef),
     /// `*`: every column of a derived table.
     Star,
     /// `"table".*`: every column of a table whose model the statement has not got; a reader
-    /// finds the columns it wants by name (a through hop's middle table, D542).
+    /// finds the columns it wants by name (a through hop's middle table).
     TableStar(&'static str),
     /// `(a, b, ..)`: a row value (a composite key, Rails `where([:a, :b] => [[..]])`).
     Row(Vec<Self>),
     /// An operand of an `OR` written without parentheses of its own (`a AND b OR c AND d`, as Arel writes the two sides of
     /// `WhereClause#or`). It is the node it holds, to every reader but the renderer.
     Flat(Box<Self>),
-    /// `CUBE (a, (b, c))`, `ROLLUP (..)` or `GROUPING SETS (..)` (PostgreSQL, D565): a
+    /// `CUBE (a, (b, c))`, `ROLLUP (..)` or `GROUPING SETS (..)` (PostgreSQL): a
     /// `GROUP BY` element. A [`Node::Row`] among the items is one parenthesised dimension.
     Grouping(GroupingKind, Vec<Self>),
-    /// `(SELECT …)` as a value: a scalar subquery (D79).
+    /// `(SELECT …)` as a value: a scalar subquery.
     Scalar(Box<SelectAst>),
-    /// `expr [NOT] IN (SELECT …)` (D71.3).
+    /// `expr [NOT] IN (SELECT …)`.
     InQuery {
         expr: Box<Self>,
         query: Box<SelectAst>,
@@ -494,9 +494,9 @@ impl Node {
     }
 
     /// This condition without its top-level `AND` terms that test `table.column` (Rails
-    /// `unscope(where: :column)`, D109): comparisons, `IN`, `BETWEEN`, `IS NULL`, `LIKE`,
+    /// `unscope(where: :column)`): comparisons, `IN`, `BETWEEN`, `IS NULL`, `LIKE`,
     /// and the negations of those. An `OR` is one term; it goes when every branch tests the
-    /// column (`where(title: [a, nil])`), else it stays (D162).
+    /// column (`where(title: [a, nil])`), else it stays.
     pub fn without_conditions_on(self, table: &str, column: &str) -> Option<Self> {
         match self {
             Self::Binary(left, BinOp::And, right) => {
@@ -549,7 +549,7 @@ impl Node {
     }
 
     /// The condition without the top-level `AND` term equal to `term` (soft delete's
-    /// `deleted_at IS NULL`, D215).
+    /// `deleted_at IS NULL`).
     #[must_use]
     pub fn without_term(self, term: &Self) -> Option<Self> {
         Self::from_terms(self.terms().into_iter().filter(|t| t != term).collect())
@@ -574,7 +574,7 @@ impl Node {
         terms.into_iter().reduce(Self::and)
     }
 
-    /// What a term is about, the way Rails' `WhereClause#extract_attributes` reads it (D118):
+    /// What a term is about, the way Rails' `WhereClause#extract_attributes` reads it:
     /// the one column every part of the term tests, or, for `expr = value`, the expression.
     /// `None` when the term mixes columns (`a.x = b.y`) or reads none.
     #[must_use]
@@ -749,20 +749,20 @@ pub struct JoinAst {
     /// `RIGHT JOIN` (the joined table keeps its unmatched rows); `left` and `full` are false when set.
     pub right: bool,
     pub table: &'static str,
-    /// `table AS alias`: the name the joined table goes by (D79).
+    /// `table AS alias`: the name the joined table goes by.
     pub alias: Option<&'static str>,
-    /// A select joined as a derived table (`JOIN (select) AS alias`, D247): `alias` names it and
+    /// A select joined as a derived table (`JOIN (select) AS alias`): `alias` names it and
     /// `table` is unused.
     pub source: Option<Box<SelectAst>>,
-    /// `JOIN LATERAL (select) AS alias` (D562): the derived table may read the tables before it.
+    /// `JOIN LATERAL (select) AS alias`: the derived table may read the tables before it.
     pub lateral: bool,
     /// The plural name of the relation this join follows, as Rails' `reflection.plural_name`
-    /// (`None` for an explicit `join_on`); an alias for a taken table is built from it (D214).
+    /// (`None` for an explicit `join_on`); an alias for a taken table is built from it.
     pub assoc: Option<&'static str>,
     pub on: Node,
 }
 
-/// The strength of a row lock (D71.5).
+/// The strength of a row lock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LockStrength {
     Update,
@@ -786,7 +786,7 @@ pub struct LockAst {
     pub wait: LockWait,
 }
 
-/// A set operator between two selects (D71.6).
+/// A set operator between two selects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetOp {
     Union,
@@ -795,7 +795,7 @@ pub enum SetOp {
     Except,
 }
 
-/// A common table expression: `name (columns) AS (query)` (D71.7).
+/// A common table expression: `name (columns) AS (query)`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CteAst {
     pub name: &'static str,
@@ -822,10 +822,10 @@ pub struct SelectAst {
     /// When set, the rows come from this select, aliased as `table`.
     pub from: Option<Box<Self>>,
     /// When set (and `from` is not), the rows come from this table (a common table) read under
-    /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
+    /// the name `table`: `FROM "posts_with_tags" AS "posts"`.
     pub from_table: Option<&'static str>,
     /// When set (and neither `from` nor `from_table` is), this source text is written after
-    /// `FROM` as it is (`Edge.from("edges /*! USE INDEX(i) */")`, D768).
+    /// `FROM` as it is (`Edge.from("edges /*! USE INDEX(i) */")`).
     pub from_raw: Option<String>,
     /// The model's table is read under this name (Rails `Relation.create(Model, table:
     /// arel_table.alias(..))`): `FROM "developers" AS "omg_developers"`. Every column the
@@ -841,7 +841,7 @@ pub struct SelectAst {
     pub filter: Option<Node>,
     pub group_by: Vec<Node>,
     pub having: Option<Node>,
-    /// `WINDOW "name" AS (..)` definitions, in the order given (D538).
+    /// `WINDOW "name" AS (..)` definitions, in the order given.
     pub windows: Vec<(&'static str, WindowAst)>,
     pub order: Vec<OrderAst>,
     pub limit: Option<u64>,
@@ -849,7 +849,7 @@ pub struct SelectAst {
     /// Rows per batch for `in_batches`, `find_in_batches` and `find_each` (Rails `batch_size:`, 1000 unless set). Never rendered.
     pub batch_size: Option<u64>,
     pub distinct: bool,
-    /// `DISTINCT ON (..)` (PostgreSQL only, D786).
+    /// `DISTINCT ON (..)` (PostgreSQL only).
     pub distinct_on: Vec<Node>,
     /// `delete_all`/`update_all` may run without a filter.
     pub all_rows: bool,
@@ -859,7 +859,7 @@ pub struct SelectAst {
     pub set_ops: Vec<(SetOp, Self)>,
     /// `WITH` clauses.
     pub ctes: Vec<CteAst>,
-    /// `SELECT <columns>` with no `FROM` (D79); `table` is not read.
+    /// `SELECT <columns>` with no `FROM`; `table` is not read.
     pub tableless: bool,
     /// A construct the builder accepted but cannot express; rendering reports it as
     /// `Error::Unsupported` (e.g. `reverse_order` with no order and no key).
@@ -883,23 +883,23 @@ pub struct SelectAst {
     /// Rails `extending_values`: the names of the extensions the query was extended with, in the
     /// order given, each once (`extending!` is `|=`); a merge unions the other side's.
     pub extending: Vec<&'static str>,
-    /// `reorder` was called: a merge replaces the order instead of extending it (D118).
+    /// `reorder` was called: a merge replaces the order instead of extending it.
     pub reordering: bool,
     /// Rails `readonly_value`: `Some(true)` after `readonly`, `Some(false)` after `readonly(false)`
     /// (`ReadonlyQuery::writable`), `None` when never said. A merge takes the other side's when set.
     pub readonly: Option<bool>,
-    /// `none` was called (Rails `@none`, D246/D279): the query matches nothing and sends no SQL.
+    /// `none` was called (Rails `@none`): the query matches nothing and sends no SQL.
     /// A flag, not a filter term, so `invert_where` and `unscope(Where)` cannot lift it; a merge
     /// carries it, `or` keeps it only when both sides have it.
     pub none: bool,
-    /// The query was built wrongly (`or` over structurally different queries, D118);
+    /// The query was built wrongly (`or` over structurally different queries);
     /// rendering reports `Error::Configuration` with this text.
     pub invalid: Option<String>,
     /// The query is a lazy association read of a strict-loading record (Rails
     /// `StrictLoadingViolationError`): the model and the association; rendering reports
     /// `Error::StrictLoading` and no statement is sent.
     pub strict_violation: Option<(&'static str, &'static str, &'static str)>,
-    /// An explicit `joins` / `left_joins` followed a collection relation (EP, D248): an eager load under
+    /// An explicit `joins` / `left_joins` followed a collection relation: an eager load under
     /// a limit windows the parents' keys then, as Rails' `limited_ids_for`.
     pub joins_collection: bool,
     /// The query cache is bypassed for this select (Rails' `skip_query_cache!`).
@@ -910,21 +910,21 @@ pub struct SelectAst {
     /// select's own clauses, before `ORDER BY`, in the order given and without repeats.
     pub annotations: Vec<&'static str>,
     /// `optimizer_hints` (Rails `optimizer_hints_values`): written as `/*+ .. */` right after
-    /// `SELECT`, in the order given and without repeats (D240).
+    /// `SELECT`, in the order given and without repeats.
     pub optimizer_hints: Vec<&'static str>,
     /// The select list was narrowed by a scope (Rails `default_scope { select(:id) }`): the
     /// query still reads its model, but not whole rows; `all`/`first` report an error, the
     /// aggregates count the one column, `select`/`reselect` read it as Rails does.
     pub narrowed: bool,
-    /// An existence probe (Rails `exists?`): an empty select list is `1 AS one` (D169).
+    /// An existence probe (Rails `exists?`): an empty select list is `1 AS one`.
     pub probe: bool,
     /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
-    /// query it merges into (D173).
+    /// query it merges into.
     pub unscoped: Vec<Clause>,
     /// The `(table, column)` pairs whose conditions `unscope(column)` took off: a relation's
-    /// scope applies them to the target's default scope (Rails `unscope(where: :name)`, D201).
+    /// scope applies them to the target's default scope (Rails `unscope(where: :name)`).
     pub unscoped_columns: Vec<(&'static str, &'static str)>,
-    /// A `through` relation read without a join (`disable_joins`, D231): the links before the
+    /// A `through` relation read without a join (`disable_joins`): the links before the
     /// last are read one statement each when the query runs, and the last becomes this
     /// query's `WHERE <key> IN (<ids>)`.
     pub disabled: Option<Box<DisabledJoins>>,
@@ -958,7 +958,7 @@ pub struct DisabledJoins {
     pub memory_order: bool,
 }
 
-/// A clause of a query that `Query::unscope` can remove (D109).
+/// A clause of a query that `Query::unscope` can remove.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Clause {
     /// Every condition.
@@ -1102,7 +1102,7 @@ impl SelectAst {
 
     /// Add a `HAVING` condition with `AND`.
     pub fn and_having(&mut self, node: Node) {
-        // Rails `having("")` / `having([])`: a blank condition adds no `HAVING` (D3514).
+        // Rails `having("")` / `having([])`: a blank condition adds no `HAVING`.
         if matches!(node, Node::Const(true)) {
             return;
         }
@@ -1177,7 +1177,7 @@ impl SelectAst {
         }
         self.columns.truncate(1);
         // Rails `build_count_subquery`: the inner select is `except(:optimizer_hints)` and the
-        // hints go on the counting select (D3771).
+        // hints go on the counting select.
         let hints = std::mem::take(&mut self.optimizer_hints);
         let mut outer = self.wrapped(
             "__counted",
@@ -1305,7 +1305,7 @@ pub struct DeleteAst {
 pub use crate::error::{AssociationUse, MethodKind, UseContext};
 
 /// Rendered SQL text. Cloning is a reference-count bump, so a statement served by the shape
-/// cache (D142.S8) hands out its text without copying it. Reads as `&str`.
+/// cache hands out its text without copying it. Reads as `&str`.
 #[derive(Clone, PartialEq, Eq, Hash, Default)]
 pub struct SqlText(std::sync::Arc<str>);
 
@@ -1414,16 +1414,16 @@ pub struct Statement {
     /// A row-locking read (`lock`, `for_share`): Rails refuses it while writes are prevented, on every
     /// dialect, though SQLite writes no lock clause.
     pub locked: bool,
-    /// The statement runs for a `load_async` handle: its event says `is_async()` (D235).
+    /// The statement runs for a `load_async` handle: its event says `is_async()`.
     pub asynchronous: bool,
-    /// An internal read (the schema cache behind a validation, D230): it is neither
+    /// An internal read (the schema cache behind a validation): it is neither
     /// reported to `on_statement` hooks nor tagged by query logs, as Rails' `SCHEMA`
     /// statements are left out of its query counts.
     pub internal: bool,
     /// What the statement is for, as the model and verb Rails puts in `payload[:name]`
     /// (`Book Load`, `Book Exists?`); `None` for statements no model owns.
     pub label: Option<&'static Label>,
-    /// The pool's `default_timezone(Local)` (D1849): set when the statement is sent, read by the
+    /// The pool's `default_timezone(Local)`: set when the statement is sent, read by the
     /// driver to write and read `timestamp` text as local wall time.
     pub local: bool,
 }

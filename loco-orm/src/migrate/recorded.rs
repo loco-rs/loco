@@ -1,4 +1,4 @@
-//! Recorded operations with their arguments (D66 addendum, D76.1): what
+//! Recorded operations with their arguments: what
 //! `Schema::recorded()` returns, so a test can assert that an operation — or its
 //! inverse — maps to a specific schema operation with specific arguments.
 

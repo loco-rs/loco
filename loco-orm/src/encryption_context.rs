@@ -1,5 +1,5 @@
 //! The encryption context (Rails `ActiveRecord::Encryption.with_encryption_context`,
-//! `without_encryption`, `protecting_encrypted_data`; D1301).
+//! `without_encryption`, `protecting_encrypted_data`).
 //!
 //! A context overrides, for the duration of one scope, how encrypted attributes are read and
 //! written: a different key provider, no encryption at all, or *protected* mode (values are

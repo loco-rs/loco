@@ -1,5 +1,5 @@
 //! A column whose text is produced and read by the app's own coder (Rails `serialize :content,
-//! coder: SomeCoder`, and a custom attribute type over a text column; D396).
+//! coder: SomeCoder`, and a custom attribute type over a text column).
 //!
 //! A [`Codec`] names the Rust value and how it becomes the column text and back. The model field
 //! is `Option<Coded<MyCodec>>`: [`Coded`] is only the column marker, the value is `.0`.
@@ -26,7 +26,7 @@ pub trait Codec: Send + Sync + 'static {
     /// The Rust value the column holds.
     type Value: Clone + Send + Sync + 'static;
     /// Whether a value equal to what the coder loads from NULL is written as NULL: Rails'
-    /// `serialize` does (`Type::Serialized#serialize`, `default_value?`, D2118), a custom attribute
+    /// `serialize` does (`Type::Serialized#serialize`, `default_value?`), a custom attribute
     /// type over a text column does not. `true` is the `serialize` reading; a codec standing for
     /// a plain attribute type sets it `false`.
     const NULL_FOR_DEFAULT: bool = true;
@@ -204,7 +204,7 @@ impl<C: Codec> SqlType for Coded<C> {
     }));
     fn to_bind(&self) -> Bind {
         // Rails `Type::Serialized#serialize`: a value equal to what the coder loads from NULL is
-        // written as NULL (`return if default_value?(value)`, D2118). Compared by its dump.
+        // written as NULL (`return if default_value?(value)`). Compared by its dump.
         let dumped = C::dump(&self.0);
         let default = C::NULL_FOR_DEFAULT
             .then(|| C::load(None).ok().and_then(|v| C::dump(&v)))
@@ -233,7 +233,7 @@ bind_operand!([C: Codec] Coded<C>);
 
 impl<X, T, C: Codec> Present<X, T> for Coded<C> {}
 
-// ----- hstore coder (D708) -----------------------------------------------------------------
+// ----- hstore coder -----------------------------------------------------------------
 
 /// How a value is stored in an `hstore` column: Rails `serialize :tags, coder: TagCollection`
 /// over an hstore (the hstore twin of [`Codec`]).

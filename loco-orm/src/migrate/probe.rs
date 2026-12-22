@@ -1,5 +1,5 @@
 //! Live reads for a migration body (Rails `column_exists?` / `index_exists?` inside
-//! `change_table`, D2011).
+//! `change_table`).
 //!
 //! A migration body only records operations (§10.1), so it cannot await a query. The
 //! runner records it twice instead: a discovery pass in which every probe answers
@@ -133,7 +133,7 @@ impl Probe {
 
 /// What `ops` (a migration's operations so far, names not yet affixed) do to `table`,
 /// starting from `seed`, the live table (`None`: there is none). Only the effects a probe
-/// can ask about: the table existing, its columns and its indexes (D2013). Operations
+/// can ask about: the table existing, its columns and its indexes. Operations
 /// restricted to one dialect are skipped, since the dialect is not known while recording.
 pub(super) fn effect(
     table: &str,

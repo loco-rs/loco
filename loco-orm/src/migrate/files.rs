@@ -1,4 +1,4 @@
-//! Migration files on disk (SPEC §10.1, D250): `Migrations::from_dir` lists a directory of
+//! Migration files on disk (SPEC §10.1): `Migrations::from_dir` lists a directory of
 //! version-first files the way Rails' `MigrationContext` does, and `copy_migrations` copies a
 //! source directory's migrations into another (`ActiveRecord::Migration.copy`).
 //!

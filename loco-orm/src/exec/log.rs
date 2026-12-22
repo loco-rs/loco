@@ -1,4 +1,4 @@
-//! The SQL log line (Rails `ActiveRecord::LogSubscriber`, D398): one `tracing` event per
+//! The SQL log line (Rails `ActiveRecord::LogSubscriber`): one `tracing` event per
 //! statement, `Book Load (0.3ms)  SELECT ... [["id", 1]]`, binary binds shown by size.
 
 use super::instrument::StatementEvent;
@@ -18,7 +18,7 @@ type BindMask = std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>;
 static BIND_MASK: std::sync::RwLock<Option<BindMask>> = std::sync::RwLock::new(None);
 
 /// Install (or clear) the predicate saying which bind names the log hides: `filter` sets it
-/// from the process-wide default filters (D1010), so the log needs no upward import.
+/// from the process-wide default filters, so the log needs no upward import.
 pub fn set_bind_mask(mask: Option<BindMask>) {
     *BIND_MASK
         .write()

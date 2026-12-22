@@ -1,4 +1,4 @@
-//! Fixtures (D802): named rows loaded from YAML, one file per table, with Rails' rules.
+//! Fixtures: named rows loaded from YAML, one file per table, with Rails' rules.
 //!
 //! ```yaml
 //! # authors.yml
@@ -792,7 +792,7 @@ impl Fixtures {
     }
 
     /// [`encrypted`](Self::encrypted) for a `json` column: the YAML mapping is encrypted as a JSON
-    /// document and stored as the column's JSON value (`EncryptedDocument`, D2131).
+    /// document and stored as the column's JSON value (`EncryptedDocument`).
     #[must_use]
     #[allow(clippy::used_underscore_binding, reason = "type witness, never read")]
     pub fn encrypted_document<S: crate::encryption::Scheme>(
@@ -3155,7 +3155,7 @@ fn habtm_hops<R: Relation>() -> (&'static str, &'static str, &'static str) {
     (hops[0].to_table, hops[0].to_col, hops[1].from_col)
 }
 
-/// Rails' `disable_referential_integrity` for the length of a load (D1878), so a fixture file may
+/// Rails' `disable_referential_integrity` for the length of a load, so a fixture file may
 /// come before the rows it references: SQLite defers every foreign key to the commit
 /// (`PRAGMA defer_foreign_keys`, which a transaction resets by itself); PostgreSQL turns the
 /// constraint triggers off for the transaction (`session_replication_role = replica`, a superuser

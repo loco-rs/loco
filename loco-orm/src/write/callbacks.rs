@@ -1,4 +1,4 @@
-//! Callback chains (SPEC §6.9, D127): several callbacks per point, in Rails' order.
+//! Callback chains (SPEC §6.9): several callbacks per point, in Rails' order.
 //!
 //! A model that declares `#[model(callbacks)]` may also register a chain from
 //! [`Callbacks::callbacks`](crate::model::Callbacks::callbacks). Every point takes any number of
@@ -30,7 +30,7 @@ use crate::load::{Many, OptionalOne};
 use crate::model::Keyed;
 use crate::model::{Draft, Model};
 
-/// A `before_save` / `before_create` callback that may build children (D416).
+/// A `before_save` / `before_create` callback that may build children.
 #[doc(hidden)]
 pub type BeforeKids<M> =
     Box<dyn Fn(&mut Draft<'_, M>, &mut Pending<M>) -> Result<()> + Send + Sync>;
@@ -197,7 +197,7 @@ pub enum Yield<M> {
 #[doc(hidden)]
 pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync>;
 /// A `before_destroy` callback.
-/// It also gets whether the row is destroyed by an owner's `dependent: :destroy` (D392).
+/// It also gets whether the row is destroyed by an owner's `dependent: :destroy`.
 #[doc(hidden)]
 pub type Gate<M> = Box<dyn Fn(&M, bool) -> Result<()> + Send + Sync>;
 /// An `around_destroy` callback.
@@ -217,7 +217,7 @@ enum Step {
     Kids(usize),
     Around(usize),
     After(usize),
-    /// Where `dependents()` stood: the `dependent` cascades run here (D1836).
+    /// Where `dependents()` stood: the `dependent` cascades run here.
     Dependents,
 }
 
@@ -333,7 +333,7 @@ impl<M: Model> Chain<M> {
         Self::default()
     }
 
-    /// Where the autosave of a `has_one` / `has_many` runs among the callbacks (D209).
+    /// Where the autosave of a `has_one` / `has_many` runs among the callbacks.
     ///
     /// Rails registers it as an `after_create` / `after_update` callback at the position the
     /// association is declared, so a callback registered before this call sees the attached
@@ -345,12 +345,12 @@ impl<M: Model> Chain<M> {
         self
     }
 
-    /// Where the `dependent` cascades of the relations run among the `before_destroy` callbacks (D1836).
+    /// Where the `dependent` cascades of the relations run among the `before_destroy` callbacks.
     ///
     /// Rails registers `has_many :tasks, dependent: :destroy` as a `before_destroy` callback at the
     /// position the association is declared: a `before_destroy` registered before this call runs
     /// before the dependents are destroyed, one registered after it runs after them. Without the
-    /// marker the cascade runs before every `before_destroy` callback (D1925).
+    /// marker the cascade runs before every `before_destroy` callback.
     pub fn dependents(&mut self) -> &mut Self {
         self.destroy_order.push(Step::Dependents);
         self
@@ -573,7 +573,7 @@ impl<M: Model> Chain<M> {
     /// `before_save` that builds children: a create and an update. The callback gets the
     /// draft and a [`Pending`] handle; what it builds is inserted by the relation's
     /// `autosave` marker (or after the `after_*` callbacks when the relation has none), in
-    /// the write's transaction. A failing child takes the parent back out (D416).
+    /// the write's transaction. A failing child takes the parent back out.
     pub fn before_save_with_children(
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>, &mut Pending<M>) -> Result<()> + Send + Sync + 'static,
@@ -725,7 +725,7 @@ impl<M: Model> Chain<M> {
     /// `before_destroy` that also learns `destroyed_by_association`: `true` when the row is
     /// destroyed by an owner's `dependent: :destroy` (owner delete cascade, `has_one/has_many`
     /// replace or clear), `false` for a destroy called directly. A hook has no record handle,
-    /// so the answer is an argument, not ambient state (D392).
+    /// so the answer is an argument, not ambient state.
     pub fn before_destroy_by(
         &mut self,
         callback: impl Fn(&M, bool) -> Result<()> + Send + Sync + 'static,
@@ -959,7 +959,7 @@ impl<M: Model> Staged<M> {
 }
 
 /// Children a `before_save_with_children` / `before_create_with_children` callback built
-/// for the record being written (D416). Nothing is sent when they are built: the write
+/// for the record being written. Nothing is sent when they are built: the write
 /// inserts them with the parent's key where the chain's `autosave(relation)` marker stands.
 pub struct Pending<M: Model> {
     kids: Vec<Box<dyn BuiltKid<M>>>,
@@ -1451,7 +1451,7 @@ impl<M: Model> Chain<M> {
     }
 
     /// `before_destroy` and `around_destroy` before the statement. A callback that halts leaves the after
-    /// halves of the arounds that began to run, innermost first, with no deleted row (D1848).
+    /// halves of the arounds that began to run, innermost first, with no deleted row.
     pub(crate) fn begin_destroy(&self, row: &M, by_association: bool) -> Result<Staged<M>> {
         let mut pending = Staged::none();
         pending

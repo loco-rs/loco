@@ -23,8 +23,8 @@ pub trait Scope {
     type Plus<N>: Scope;
 }
 
-/// The scope of a query that reads more than eight tables (EP, D248; eight is the typed limit of
-/// D217): nothing is `Within` it, so a column of a further table does not compile.
+/// The scope of a query that reads more than eight tables (eight is the typed limit of
+/// the tuple scope): nothing is `Within` it, so a column of a further table does not compile.
 pub struct ScopeFull;
 
 impl Scope for ScopeFull {
@@ -34,7 +34,7 @@ impl Scope for ScopeFull {
 /// A left-joined table: its columns are nullable in projections.
 pub struct Opt<T>(PhantomData<fn() -> T>);
 
-/// The scope of `Model::query()` for a model with `default_eager_load` (D1348): the model and the
+/// The scope of `Model::query()` for a model with `default_eager_load`: the model and the
 /// tables its eager relations joined (`E` is the tuple of their targets). A condition on one of
 /// them type-checks, as Rails' `default_scope { includes(..).references(..) }` lets
 /// `where(authors: { .. })` follow. A later `joins` grows it like the model's own scope (the
@@ -138,11 +138,11 @@ where
     type Null = <X::Null as Nullability>::Or<Y::Null>;
 }
 
-/// Witness: the one table of a one-column group is in scope (`GROUP BY CUBE ((a))`, D566).
+/// Witness: the one table of a one-column group is in scope (`GROUP BY CUBE ((a))`).
 pub struct One<I>(PhantomData<fn() -> I>);
-/// Witness: all three tables of a three-column group are in scope (D566).
+/// Witness: all three tables of a three-column group are in scope.
 pub struct Three<I, J, K>(PhantomData<Of<(I, J, K)>>);
-/// Witness: all four tables of a four-column group are in scope (D566).
+/// Witness: all four tables of a four-column group are in scope.
 pub struct Four<I, J, K, L>(PhantomData<Of<(I, J, K, L)>>);
 
 /// A type-level witness that owns no value of `T`.
@@ -321,12 +321,12 @@ scope_plus!([A, B, C, D, E]);
 scope_plus!([A, B, C, D, E, F]);
 scope_plus!([A, B, C, D, E, F, G]);
 
-// Eight tables is the largest typed scope (D217): one more table is `ScopeFull`.
+// Eight tables is the largest typed scope: one more table is `ScopeFull`.
 impl<A, B, C, D, E, F, G, H> Scope for (A, B, C, D, E, F, G, H) {
     type Plus<N> = ScopeFull;
 }
 
-// -- Scope keys (D71.1) ------------------------------------------------------
+// -- Scope keys ------------------------------------------------------
 //
 // `Cond<A> & Cond<A>` stays `Cond<A>`. Stable Rust cannot ask whether two generic
 // types are equal, so every model carries a type-level key (`#[model]` writes a

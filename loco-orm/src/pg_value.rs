@@ -1,4 +1,4 @@
-//! PostgreSQL value types (D960, rank 1: the values only; the operators over them are in `pg_func`): ranges, `hstore`, geometric types, `money`, network
+//! PostgreSQL value types (rank 1: the values only; the operators over them are in `pg_func`): ranges, `hstore`, geometric types, `money`, network
 //! addresses and dates that may be `infinity`.
 //!
 //! A value goes out as its text form under a cast (`$1::int4range`), as arrays do, and comes
@@ -67,7 +67,7 @@ pub enum PgKind {
     Date,
     Timestamp,
     Timestamptz,
-    /// A `bit(n)` or `bit varying(n)` value (D794). Both are sent as `varbit`, so a value whose
+    /// A `bit(n)` or `bit varying(n)` value. Both are sent as `varbit`, so a value whose
     /// length is not the column's `n` is refused by the server, as Rails' `StatementInvalid`.
     /// An array of the kind (`point[]`, `inet[]`); the geometric, network and interval kinds.
     Array(&'static Self),
@@ -2124,7 +2124,7 @@ pub trait RangeBound: Clone + Send + Sync + 'static {
     fn text(&self) -> String;
     /// A bound from its binary form.
     fn read(bytes: &[u8], index: usize) -> Result<Self>;
-    /// A bound from its text form (D712), as [`PgRange`]'s `FromStr` reads it.
+    /// A bound from its text form, as [`PgRange`]'s `FromStr` reads it.
     fn parse_bound(text: &str) -> Option<Self>;
 }
 
@@ -2200,7 +2200,7 @@ impl RangeBound for Timestamp {
         parse_tz(text).map(|t| t.with_timezone(&chrono::Utc))
     }
 }
-/// A `tstzrange` over offset-carrying instants (D712). PostgreSQL stores the instant, not the
+/// A `tstzrange` over offset-carrying instants. PostgreSQL stores the instant, not the
 /// offset: it writes as UTC and reads back at offset zero, equal to the value written.
 impl RangeBound for chrono::DateTime<chrono::FixedOffset> {
     const RANGE: PgKind = PgKind::TstzRange;
@@ -2216,7 +2216,7 @@ impl RangeBound for chrono::DateTime<chrono::FixedOffset> {
     }
 }
 /// A range whose bounds may be `infinity` or `-infinity`: `PgRange<Infinitable<Timestamp>>` is a
-/// `tstzrange`, and likewise for `Date` and `NaiveDateTime` (D1614). `PgRange<Timestamp>` holds
+/// `tstzrange`, and likewise for `Date` and `NaiveDateTime`. `PgRange<Timestamp>` holds
 /// finite bounds only; reading an infinite bound into it is a decode error.
 macro_rules! infinitable_bound {
     ($($t:ty, $what:literal, $text:ident, $int:ty, $conv:ident;)+) => {$(
@@ -2261,7 +2261,7 @@ impl RangeBound for Decimal {
 }
 
 /// `PgRange<Infinitable<Decimal>>` is a `numrange` whose bounds may be `-infinity`/`infinity`
-/// (PostgreSQL 14+ `numeric` infinities; D715). A NaN bound is still a decode error.
+/// (PostgreSQL 14+ `numeric` infinities). A NaN bound is still a decode error.
 impl RangeBound for Infinitable<Decimal> {
     const RANGE: PgKind = PgKind::NumRange;
     const MULTI: PgKind = PgKind::NumMultirange;
@@ -2651,7 +2651,7 @@ impl<T: RangeBound> SqlType for PgRange<T> {
 /// The server normalises on write (sorts, merges overlapping and adjacent members, drops
 /// empty ones), so a multirange reads back normalised.
 ///
-/// sqlx cannot describe a multirange type (D1611), so loco-orm never lets the driver see one: a
+/// sqlx cannot describe a multirange type, so loco-orm never lets the driver see one: a
 /// bind goes out as text under `CAST(CAST($n AS text) AS int4multirange)`, and a selected
 /// multirange is read as `ARRAY(SELECT unnest(x))`, an array of ranges.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -2715,7 +2715,7 @@ impl<T: RangeBound> SqlType for Vec<PgRange<T>> {
     }
 }
 
-/// Marks a `RETURNING` name as a multirange column (D1611).
+/// Marks a `RETURNING` name as a multirange column.
 pub const MULTIRANGE_MARK: &str = "\u{1}";
 
 /// The name a `RETURNING` list uses for a column: marked when it is a multirange.
@@ -2737,7 +2737,7 @@ pub fn returning_name(name: &'static str, logical: LogicalType) -> &'static str 
 }
 
 impl PgKind {
-    /// Whether a value of this kind is a multirange, which sqlx cannot describe (D1611).
+    /// Whether a value of this kind is a multirange, which sqlx cannot describe.
     #[must_use]
     pub const fn is_multirange(self) -> bool {
         matches!(
@@ -2845,7 +2845,7 @@ mod tests {
     }
 }
 
-// ----- parsing text forms (D792) ---------------------------------------------------------
+// ----- parsing text forms ---------------------------------------------------------
 
 /// A text form that is not a value of the type: `"nonsense".parse::<Point>()`.
 #[derive(Clone, Debug, PartialEq, Eq)]

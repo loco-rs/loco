@@ -39,7 +39,7 @@ pub fn quote_table_name(name: &str) -> String {
 /// `quote(value)`: the value as a SQL literal. Non-finite floats are the quoted words PostgreSQL
 /// and SQLite both read (`'NaN'`, `'Infinity'`, `'-Infinity'`); a time of day is pinned to
 /// `2000-01-01` (`quoted_time`); a decimal is bare on both dialects (`BigDecimal#to_s("F")`); a bool is `TRUE`/`FALSE` on both
-/// (`quoted_true`/`quoted_false`, which the SQLite adapter inherits, D1174).
+/// (`quoted_true`/`quoted_false`, which the SQLite adapter inherits).
 pub fn quote(value: &Bind, dialect: Dialect) -> Result<String> {
     Ok(match value {
         Bind::F32(v) if !v.is_finite() => ddl::non_finite(f64::from(*v)),
@@ -282,7 +282,7 @@ pub fn table_alias_for(name: &str, length: usize) -> String {
     name[..end].replace('.', "_")
 }
 
-/// A schema-qualified name (Rails `PostgreSQL::Name`, D2133): the schema is optional, a part given
+/// A schema-qualified name (Rails `PostgreSQL::Name`): the schema is optional, a part given
 /// quoted (`"quoted_table"`) is held unquoted, `Display` is `schema.name` and [`QualifiedName::quoted`] quotes each part.
 /// Equal when schema and name are, so it is a hash key.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

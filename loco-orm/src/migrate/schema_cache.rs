@@ -1,4 +1,4 @@
-//! The schema cache's column reads (Rails `schema_cache.columns_hash`, `add_all`; D1906). They
+//! The schema cache's column reads (Rails `schema_cache.columns_hash`, `add_all`). They
 //! live under `migrate` because they read through [`Reflect`](super::reflect::Reflect); `exec`
 //! keeps the cache itself.
 

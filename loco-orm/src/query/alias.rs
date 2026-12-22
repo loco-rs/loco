@@ -1,4 +1,4 @@
-//! Table aliases (D79): a second name for a model's table, so one query can read
+//! Table aliases: a second name for a model's table, so one query can read
 //! the table twice (a self-join). The alias is a type, declared once with
 //! [`alias!`](crate::alias); it takes its place in the query's scope like a model,
 //! and its columns are the model's columns read through it.
@@ -12,7 +12,7 @@ use crate::scope::{Opt, Scope, Within};
 use super::{compose::Correlated, plain_join, Query};
 
 /// A correlated subquery over the table of alias `A`, read under the alias's name, that may
-/// also read the enclosing query's table `O` (D928). This is the form for a subquery over the
+/// also read the enclosing query's table `O`. This is the form for a subquery over the
 /// *same* table as the outer query: inner columns are written `A::col(Post::author_id)`, outer
 /// ones `Post::id`, so the two never share a name.
 #[must_use]
@@ -109,7 +109,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `RIGHT OUTER JOIN <table> AS <alias> ON <condition>`: the aliased table keeps its unmatched
-    /// rows (D601). The tables already in scope become the optional side, so project only the
+    /// rows. The tables already in scope become the optional side, so project only the
     /// alias's columns, or read the earlier tables' columns as nullable.
     pub fn right_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<A>, L>
     where
@@ -185,7 +185,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `eager_load` of a relation whose target is a table the query already reads (a
-    /// self-join, D214): the target is joined under the alias `A` and its rows are read from
+    /// self-join): the target is joined under the alias `A` and its rows are read from
     /// it. `Comment::query().eager_load_as::<ChildrenComments, _, _>(Comment::children)` is
     /// `.. LEFT OUTER JOIN "comments" AS "children_comments" ON ..`; filter and order the joined rows
     /// with `ChildrenComments::col(Comment::label)`. The relation must be a single link.
@@ -205,7 +205,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Name an alias the statement already joined, so its columns can be read (§161, D525).
+    /// Name an alias the statement already joined, so its columns can be read (§161).
     /// A table reached by two paths of one `eager_load` tree is read the second time under
     /// Rails' alias (`author_addresses_authors`); the typed column names the first visit only, so
     /// declare the alias with [`alias!`](crate::alias) and bring it into the query's scope after
@@ -276,7 +276,7 @@ fn alias_join<R: Relation>(
         return;
     }
     // The scope's condition names the target table; under the alias it names the alias, and
-    // the joins the scope adds follow the link (D214).
+    // the joins the scope adds follow the link.
     let mut taken: Vec<&'static str> = vec![ast.table];
     taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
     let (on, scope_joins) = match crate::load::aliased_link(hop, from, to, &mut taken) {

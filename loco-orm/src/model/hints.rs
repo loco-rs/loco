@@ -1,4 +1,4 @@
-//! Compile-error hints for Rails methods Loco does not have (D1847).
+//! Compile-error hints for Rails methods Loco does not have.
 //!
 //! `post.save(db)`, `post.update(db)` and `query.update_all(db)` are not methods here. Without these shims rustc says only "no method named
 //! `save` found" and offers nothing. Each shim exists so the call resolves, then fails on a trait bound

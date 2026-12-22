@@ -1,12 +1,12 @@
-//! `SELECT` for loco-orm's own writer (arch-sql-writer §2.5, step S3): columns, keys,
+//! `SELECT` for loco-orm's own writer: columns, keys,
 //! aliases, `FROM` (table, derived table, tableless), joins, `WHERE`, `GROUP BY`,
 //! `HAVING`, `ORDER BY`, `LIMIT`/`OFFSET`, `DISTINCT`. Compound queries, `WITH` and row
-//! locks (S4) are in `compound.rs`. Byte- and bind-identical to
-//! `legacy::select` (sea-query), quirks included:
+//! locks are in `compound.rs`. Byte- and bind-identical to
+//! what sea-query wrote, quirks included:
 //!
-//! - Q3: on SQLite `OFFSET` without `LIMIT` is preceded by `LIMIT 9223372036854775807`
+//! - On SQLite `OFFSET` without `LIMIT` is preceded by `LIMIT 9223372036854775807`
 //!   (a bind, as every value is).
-//! - Q4: `ASC` is always written; `NULLS FIRST|LAST` follows the direction.
+//! - `ASC` is always written; `NULLS FIRST|LAST` follows the direction.
 //! - A `WHERE`/`HAVING`/`ON` condition is one expression: sea-query's chain wraps in
 //!   parentheses only with two or more chained conditions, which the AST never builds,
 //!   so the expression is written bare and only its own operands get `binary_expr`'s
@@ -26,7 +26,7 @@ type Out<T> = crate::error::Result<T>;
 /// The compound select inside a derived table that adds nothing to it:
 /// `SELECT <cols> FROM (<cols of a> UNION <cols of b>) AS t` with no clause of its own
 /// returns the rows of the compound itself, so that is what gets rendered
-/// (`legacy::redundant_wrapper`). The compound writer renders `inner`.
+/// (the redundant wrapper). The compound writer renders `inner`.
 ///
 /// This is [`redundant_wrapper_with`] of `ast` as if its own set operations were empty (`cleared`): the
 /// first arm of a compound is the select without them.
@@ -113,7 +113,7 @@ pub fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
 /// A select; with `cleared` its own set operations are ignored (the first arm of a compound).
 pub fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
     // A grouped statement writes integer arithmetic operands into the SQL, so the select list,
-    // `GROUP BY`, `HAVING` and `ORDER BY` carry the same expression (D2510).
+    // `GROUP BY`, `HAVING` and `ORDER BY` carry the same expression.
     let inline = !ast.group_by.is_empty();
     let before = out.set_arith_inline(inline || out.arith_inline());
     let result = statement_body::<D, S>(ast, cleared, out);
@@ -161,7 +161,7 @@ fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &
     if let Some(inner) = redundant_wrapper_with(ast, cleared) {
         return compound::<D, S>(inner, out);
     }
-    // Legacy built the body and the lock before the `WITH` clause, so their errors win,
+    // sea-query built the body and the lock before the `WITH` clause, so their errors win,
     // though the `WITH` text comes first.
     let with = if ast.ctes.is_empty() {
         Ok(())
@@ -325,7 +325,7 @@ fn filter_clauses<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         })?;
     }
     // Arel ends every select core with its comment (`to_sql.rb:163`): nested selects, compound
-    // arms and CTE bodies carry their own notes (D166.x).
+    // arms and CTE bodies carry their own notes.
     if S::WRITES_SQL {
         for note in &ast.annotations {
             out.push(" /* ");
@@ -388,7 +388,7 @@ fn limit_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     }
     if let Some(offset) = ast.offset {
         if ast.limit.is_none() && D::DIALECT == Dialect::Sqlite {
-            // Q3: SQLite has no OFFSET without LIMIT; the largest value it accepts.
+            // SQLite has no OFFSET without LIMIT; the largest value it accepts.
             out.push(" LIMIT ");
             out.bind_u64_deferred(i64::MAX as u64)?;
         }

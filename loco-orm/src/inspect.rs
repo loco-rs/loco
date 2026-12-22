@@ -236,7 +236,7 @@ pub fn record<M: Model>(binds: &[Bind]) -> String {
     ))
 }
 
-// ---- attributes_for_inspect (Rails `Model.attributes_for_inspect`, D3601) ---------------------
+// ---- attributes_for_inspect (Rails `Model.attributes_for_inspect`) ---------------------
 
 type Listed = Vec<(TypeId, Arc<[&'static str]>)>;
 static LISTED: RwLock<Listed> = RwLock::new(Vec::new());

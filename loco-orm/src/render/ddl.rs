@@ -1,9 +1,9 @@
-//! Renders `ast::ddl` into DDL text (SPEC §10.5), all of it written here as text (D142 S6).
+//! Renders `ast::ddl` into DDL text (SPEC §10.5), all of it written here as text.
 //! Every statement is literal SQL with no binds, so `Migrator::plan` can print it.
 //!
-//! Quirks kept byte for byte: Q7 SQLite drops `CONSTRAINT "name"` before an inline
-//! foreign key (PostgreSQL keeps it); Q8 `CREATE TABLE` ends with ` )`; Q9 the rebuild's
-//! `DROP`/`RENAME` and `RENAME TABLE` quote `schema.t` as one identifier; Q10 a foreign
+//! Quirks kept byte for byte: SQLite drops `CONSTRAINT "name"` before an inline
+//! foreign key (PostgreSQL keeps it); `CREATE TABLE` ends with ` )`; the rebuild's
+//! `DROP`/`RENAME` and `RENAME TABLE` quote `schema.t` as one identifier; a foreign
 //! key name containing `"` is `Unsupported`.
 
 use std::fmt::Write as _;
@@ -32,7 +32,7 @@ pub fn quote(ident: &str) -> String {
 }
 
 /// `CREATE DATABASE "name" <options>` as Rails' PostgreSQL `create_database` writes it: each
-/// option is ` KEY = value`, identifiers double-quoted and strings single-quoted (D1368).
+/// option is ` KEY = value`, identifiers double-quoted and strings single-quoted.
 pub fn create_database(name: &str, options: &crate::ast::ddl::CreateDatabase) -> String {
     fn text(value: &str) -> String {
         format!("'{}'", value.replace('\'', "''"))
@@ -335,7 +335,7 @@ fn with_digits(base: &str, digits: Option<u32>) -> String {
 /// Rails), `time` to six on PostgreSQL and to the bare type on SQLite.
 pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
-    // Rails raises `ArgumentError` for a precision no timestamp type has (D266).
+    // Rails raises `ArgumentError` for a precision no timestamp type has.
     if let Precision::Digits(n @ 7..) = precision
         && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime)
     {
@@ -674,11 +674,11 @@ fn fk_core(fk: &ForeignKeyDef, ref_table: &str) -> String {
 }
 
 /// The foreign key written inside `CREATE TABLE`; PostgreSQL names it
-/// (`CONSTRAINT "n"`), SQLite does not (Q7). On SQLite a schema-qualified `ref_table`
-/// is written with its table part only (the legacy writer's `"r"`; SQLite rejects a
+/// (`CONSTRAINT "n"`), SQLite does not. On SQLite a schema-qualified `ref_table`
+/// is written with its table part only (`"r"`; SQLite rejects a
 /// schema there).
 fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
-    // The name goes between quotes undoubled in the legacy writer (Q10).
+    // The name goes between quotes undoubled.
     if fk.name.contains('"') {
         return Err(unsupported(
             "a foreign key name containing a double quote",
@@ -697,7 +697,7 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
         .split_once('.')
         .map_or(fk.ref_table.as_str(), |(_, table)| table);
     // Rails' sqlite3 adapter names an inline foreign key too and breaks it over lines:
-    // `CONSTRAINT "fk_rails_.."\nFOREIGN KEY ("c")\n  REFERENCES "t" ("id")\n ON DELETE CASCADE` (D1854, D1943).
+    // `CONSTRAINT "fk_rails_.."\nFOREIGN KEY ("c")\n  REFERENCES "t" ("id")\n ON DELETE CASCADE`.
     let mut sql = format!(
         "CONSTRAINT {}\nFOREIGN KEY ({})\n  REFERENCES {} ({})\n ",
         quote(&fk.name),
@@ -783,7 +783,7 @@ fn push_table_body(statement: &mut String, items: &[String], dialect: Dialect) {
         return;
     }
     let mut first = true;
-    // Rails' sqlite3 adapter writes `("id" .., "x" ..)`, the other dialects keep ` ( .. )` (Q8).
+    // Rails' sqlite3 adapter writes `("id" .., "x" ..)`, the other dialects keep ` ( .. )`.
     let (open, close) = if dialect == Dialect::Sqlite {
         (" (", ")")
     } else {
@@ -920,7 +920,7 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
     if let Some(expression) = &index.expression {
         let _ = write!(sql, " ({expression})");
     } else {
-        // `lengths` is never rendered: Rails uses it on MySQL only (D76.4).
+        // `lengths` is never rendered: Rails uses it on MySQL only.
         let columns: Vec<String> = index
             .columns
             .iter()
@@ -949,7 +949,7 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
 /// An index name, in the schema of its table when the table is `schema.table`: an index
 /// lives next to its table, which a bare name does not find outside the search path. A name
 /// that already carries its schema (`test_schema.things_Index`, as Rails accepts) is quoted
-/// part by part instead (D1830).
+/// part by part instead.
 fn index_ref(table: &str, name: &str) -> String {
     // Rails' PostgreSQL `remove_index`: a `schema.` prefix on the name counts only when it is the
     // table's schema (or the table has none); a generated name such as
@@ -1128,7 +1128,7 @@ fn drop_table(name: &str, if_exists: bool) -> String {
     )
 }
 
-/// `ALTER TABLE a RENAME TO b`; both names are one identifier each (Q9), so a dotted
+/// `ALTER TABLE a RENAME TO b`; both names are one identifier each, so a dotted
 /// name is not split.
 /// What Rails' PostgreSQL `rename_table` does besides `ALTER TABLE .. RENAME`: the primary key
 /// index follows the table name, and so does each sequence the table owns when it is named
@@ -1297,7 +1297,7 @@ fn rebuild(
             quote_table(&def.name)
         ));
     }
-    // The table names are read like `create_table` and `rename_table` read them (D694): a
+    // The table names are read like `create_table` and `rename_table` read them: a
     // `schema.t` name stays in its schema in every statement of the rebuild.
     out.push(format!("DROP TABLE {}", quote_table(&def.name)));
     out.push(rename_table(&temp, &def.name));
@@ -1776,7 +1776,7 @@ mod tests {
         }
     }
 
-    /// Every op that used to reach a sea-query schema builder (`PANIC_AUDIT.md`, U4), on
+    /// Every op that used to reach a sea-query schema builder, on
     /// both dialects, pinned by text.
     #[test]
     fn ddl_ops_render_on_both_dialects() {
@@ -1887,7 +1887,7 @@ mod tests {
         }
     }
 
-    /// The text per dialect: SQLite writes Rails' `("x" ..)` (D1943), PostgreSQL ` ( .. )`.
+    /// The text per dialect: SQLite writes Rails' `("x" ..)`, PostgreSQL ` ( .. )`.
     fn pin_each(op: &DdlOp, sqlite: &str, pg: &str) {
         assert_eq!(show(op, Dialect::Sqlite), sqlite, "Sqlite");
         assert_eq!(show(op, Dialect::Postgres), pg, "Postgres");
@@ -1919,8 +1919,8 @@ mod tests {
         );
     }
 
-    /// Ruling (D142.S6): a table name splits on the FIRST dot only (`a.b.c` is
-    /// `"a"."b.c"`); `RENAME TABLE` keeps the table in its schema and renames to the table part (D694).
+    /// A table name splits on the FIRST dot only (`a.b.c` is
+    /// `"a"."b.c"`); `RENAME TABLE` keeps the table in its schema and renames to the table part.
     #[test]
     fn dotted_table_names_split_on_the_first_dot() {
         let t = || "a.b.c".to_owned();
@@ -1974,7 +1974,7 @@ mod tests {
         );
     }
 
-    /// The rebuild keeps `schema.t` in its schema in every statement (D694; Q9 read it as one identifier).
+    /// The rebuild keeps `schema.t` in its schema in every statement.
     #[test]
     fn rebuild_quotes_the_table_as_one_identifier() {
         let op = DdlOp::Rebuild {
@@ -2006,8 +2006,8 @@ mod tests {
         ));
     }
 
-    /// A `schema.table` name is quoted per part (Rails' `"test_schema.trades"`, D395 / the
-    /// `reflect-schema-qualified` rows); the split is on the first dot only.
+    /// A `schema.table` name is quoted per part (Rails' `"test_schema.trades"`);
+    /// the split is on the first dot only.
     #[test]
     fn schema_qualified_table_names_quote_per_part() {
         assert_eq!(quote_table("trades"), "\"trades\"");
@@ -2019,7 +2019,7 @@ mod tests {
     }
 }
 
-/// Golden transcript of the DDL writer (D1426): every operation, type and literal on both
+/// Golden transcript of the DDL writer: every operation, type and literal on both
 /// dialects, one line each, so a mutated branch of this file changes the text. The lines
 /// are today's output, which the conformance suites pin against Rails; this is the
 /// unit-level pin that `--lib` mutation runs can see.

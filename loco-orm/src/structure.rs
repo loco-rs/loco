@@ -1,5 +1,5 @@
-//! Structure dump, load and purge (`db:structure:dump`, `db:structure:load`, `db:purge`;
-//! unit ST, D1003).
+//! Structure dump, load and purge (`db:structure:dump`, `db:structure:load`,
+//! `db:purge`).
 //!
 //! SQLite is dumped from `sqlite_master` and loaded statement by statement, so it needs no
 //! `sqlite3` binary. PostgreSQL runs `pg_dump` and `psql`, as Rails does, with typed options
