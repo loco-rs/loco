@@ -37,6 +37,7 @@ look it up in [Errors you meet on the way](#errors-you-meet-on-the-way).
 
 Before you start:
 
+- Use Rust 1.95 or newer (`rustup update`), also in your Dockerfile and CI.
 - Be on 1.4 with its tests passing, and with every migration applied in every
   environment (`cargo loco db status`).
 - Check the crates you use against
