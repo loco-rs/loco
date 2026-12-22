@@ -1,6 +1,5 @@
 use insta::assert_json_snapshot;
 use serde_json::{json, Value};
-use serial_test::serial;
 
 use crate::support::{bearer, draft, published, token, user};
 
@@ -16,7 +15,6 @@ macro_rules! redacted {
 }
 
 #[tokio::test]
-#[serial]
 async fn index_is_published_only_newest_first_and_paginated() {
     crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
@@ -58,7 +56,6 @@ async fn index_is_published_only_newest_first_and_paginated() {
 }
 
 #[tokio::test]
-#[serial]
 async fn show_has_author_tags_and_approved_comments_only() {
     crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
@@ -86,7 +83,6 @@ async fn show_has_author_tags_and_approved_comments_only() {
 }
 
 #[tokio::test]
-#[serial]
 async fn create_update_publish_delete() {
     crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
@@ -166,7 +162,6 @@ async fn create_update_publish_delete() {
 }
 
 #[tokio::test]
-#[serial]
 async fn author_stats_group_by_status() {
     crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
@@ -194,7 +189,6 @@ async fn author_stats_group_by_status() {
 }
 
 #[tokio::test]
-#[serial]
 async fn drafts_are_visible_to_their_author_only() {
     crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;

@@ -17,7 +17,7 @@ use crate::assertion;
 /// Every file under `base_template/.claude/skills/loco/`. Listed rather than
 /// globbed: a new file has to be added here deliberately, and a deleted one has
 /// to fail.
-const SKILL_FILES: [&str; 18] = [
+const SKILL_FILES: [&str; 19] = [
     "SKILL.md",
     "doctrine.md",
     "workflow.md",
@@ -34,6 +34,7 @@ const SKILL_FILES: [&str; 18] = [
     "recipes/mailer.md",
     "recipes/middleware.md",
     "recipes/model-and-migration.md",
+    "recipes/observability.md",
     "recipes/task-and-schedule.md",
     "recipes/testing.md",
 ];

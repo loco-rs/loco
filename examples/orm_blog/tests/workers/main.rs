@@ -6,11 +6,9 @@ use orm_blog::{
     models::posts::Post,
     workers::reading_time::{PostArgs, ReadingTimeWorker},
 };
-use serial_test::serial;
 use support::{draft, user};
 
 #[tokio::test]
-#[serial]
 async fn worker_sets_the_reading_time() {
     let boot = support::boot().await;
     let ctx = &boot.app_context;
@@ -35,7 +33,6 @@ async fn worker_sets_the_reading_time() {
 }
 
 #[tokio::test]
-#[serial]
 async fn worker_fails_for_a_missing_post() {
     let boot = support::boot().await;
     let res = ReadingTimeWorker::build(&boot.app_context)
@@ -45,7 +42,6 @@ async fn worker_fails_for_a_missing_post() {
 }
 
 #[tokio::test]
-#[serial]
 async fn perform_later_runs_in_the_foreground_in_tests() {
     let boot = support::boot().await;
     let ctx = &boot.app_context;

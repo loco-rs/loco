@@ -1,10 +1,8 @@
 use serde_json::Value;
-use serial_test::serial;
 
 use crate::support::{draft, published, user};
 
 #[tokio::test]
-#[serial]
 async fn tags_and_their_posts() {
     crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;

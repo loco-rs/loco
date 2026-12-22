@@ -84,7 +84,7 @@ Beyond the function itself, a working deploy involves:
 ### Notes & limits
 
 - **HTTP only.** Background workers and the scheduler aren't started in the Lambda entrypoint — they don't fit Lambda's request/response model. Run those on an always-on target (ECS/EC2), or drive them from SQS/EventBridge.
-- **Keep migrations out of the request path.** Run `cargo loco db migrate` from CI or a one-off task, and point the runtime `LOCO_ENV` at a config that doesn't auto-migrate on boot.
+- **Keep migrations out of the request path.** Run `cargo loco db migrate --write` from CI or a one-off task (in production, a command that writes [needs `--write`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production)), and point the runtime `LOCO_ENV` at a config that doesn't auto-migrate on boot.
 - **Cold starts.** Rust starts fast, but Loco boots the whole app (including DB connect) per cold start; VPC attachment adds ENI setup latency. Provisioned concurrency smooths this if needed.
 - **Prefer zero code changes?** You can instead containerize your normal binary with the [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) on top of the generated `Dockerfile` — no `lambda.rs` needed, and the whole app dir (config, assets) ships in the image.
 

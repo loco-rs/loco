@@ -37,7 +37,10 @@ fn deploy_files(
     assert!(dockerfile.contains("/app/bin/docker-entrypoint"));
     let entrypoint = read(&generator, "bin/docker-entrypoint");
     assert!(entrypoint.contains("my_app-cli start --all"));
-    assert_eq!(entrypoint.contains("db prepare"), db != DBOption::None);
+    assert_eq!(
+        entrypoint.contains("db prepare --write"),
+        db != DBOption::None
+    );
     assert!(read(&generator, ".dockerignore").contains("config/credentials/*.key"));
 
     let deploy: serde_yaml::Value =

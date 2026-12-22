@@ -1,11 +1,9 @@
 use loco_rs::prelude::*;
 use orm_blog::models::{comments::Comment, posts::Post};
-use serial_test::serial;
 
 use crate::support::{published, user};
 
 #[tokio::test]
-#[serial]
 async fn counter_cache_and_touch_follow_the_comments() {
     let boot = crate::support::boot().await;
     let ctx = &boot.app_context;
@@ -30,7 +28,6 @@ async fn counter_cache_and_touch_follow_the_comments() {
 }
 
 #[tokio::test]
-#[serial]
 async fn approve_flips_the_flag() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;

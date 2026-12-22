@@ -205,3 +205,10 @@ Then check your own output against the ranked smell list at the end of
 `doctrine.md`. The top three account for most of what goes wrong: a model
 serialized straight to a response, `tokio::spawn` instead of a job, and a new
 dependency for something in the P1 table.
+
+## Upgrading Loco
+
+Change the version in `Cargo.toml`, read the CHANGELOG, then
+`cargo loco app update --pretend` to see which framework-owned files differ from
+what `loco new` writes now, and `cargo loco app update` to take them one by one.
+`cargo loco doctor` last.

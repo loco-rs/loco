@@ -4,7 +4,6 @@ use orm_blog::models::{
     posts::{slugify, CreateParams, Listing, Post, PostStatus, UpdateParams},
     tags::Tag,
 };
-use serial_test::serial;
 
 use crate::support::{draft, published, user};
 
@@ -16,7 +15,6 @@ fn slugs() {
 }
 
 #[tokio::test]
-#[serial]
 async fn create_draft_slugs_and_tags() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
@@ -45,7 +43,6 @@ async fn create_draft_slugs_and_tags() {
 }
 
 #[tokio::test]
-#[serial]
 async fn create_draft_rolls_back_as_a_whole() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
@@ -86,7 +83,6 @@ async fn create_draft_rolls_back_as_a_whole() {
 }
 
 #[tokio::test]
-#[serial]
 async fn update_with_changes_only_what_is_given() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
@@ -123,7 +119,6 @@ async fn update_with_changes_only_what_is_given() {
 }
 
 #[tokio::test]
-#[serial]
 async fn published_page_filters_and_edges() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
@@ -190,7 +185,6 @@ async fn published_page_filters_and_edges() {
 }
 
 #[tokio::test]
-#[serial]
 async fn deleting_a_post_deletes_its_comments_and_join_rows() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
@@ -217,7 +211,6 @@ async fn deleting_a_post_deletes_its_comments_and_join_rows() {
 }
 
 #[tokio::test]
-#[serial]
 async fn published_at_follows_the_clock() {
     let boot = crate::support::boot().await;
     let ctx = &boot.app_context;
@@ -240,7 +233,6 @@ async fn published_at_follows_the_clock() {
 }
 
 #[tokio::test]
-#[serial]
 async fn prune_drafts_deletes_only_old_drafts() {
     let boot = crate::support::boot().await;
     let ctx = &boot.app_context;
@@ -265,7 +257,6 @@ async fn prune_drafts_deletes_only_old_drafts() {
 }
 
 #[tokio::test]
-#[serial]
 async fn reading_time_rounds_up() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;

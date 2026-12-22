@@ -6,11 +6,9 @@ use orm_blog::{
     models::{posts::Post, tags::Tag, users::User},
     tasks::{prune_drafts::PruneDrafts, seed_blog::SeedBlog},
 };
-use serial_test::serial;
 use support::{draft, user};
 
 #[tokio::test]
-#[serial]
 async fn prune_drafts_task() {
     let boot = support::boot().await;
     let ctx = &boot.app_context;
@@ -32,7 +30,6 @@ async fn prune_drafts_task() {
 }
 
 #[tokio::test]
-#[serial]
 async fn seed_task_is_idempotent() {
     let boot = support::boot().await;
     let ctx = &boot.app_context;
