@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::orm::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`
+`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`
 
 ## `loco_rs::orm`
 

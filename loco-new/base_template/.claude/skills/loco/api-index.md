@@ -326,7 +326,7 @@ since they restate the trait's own API.
 
 - `trait` **BackgroundWorker**
 - `trait` **Driver** — Abstracts the backend-coupled operations of the SQL-based job queue
-- `struct` **Job**` { id: JobId, name: String, data: JobData, status: JobStatus, run_at: DateTime<Utc>, interval: Option<i64>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>, tags: Option<Vec<String>>, priority: i32, attempts: u32 }` — A background job, shared between the SQL-based (Postgres/`SQLite`) and
+- `struct` **Job**` { id: JobId, name: String, data: JobData, status: JobStatus, run_at: DateTime<Utc>, interval: Option<i64>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>, tags: Option<Vec<String>>, priority: i32, attempts: u32, error_message: Option<String>, backtrace: Option<String> }` — A background job, shared between the SQL-based (Postgres/`SQLite`) and
 - `type` **JobData**
 - `struct` **JobFilter**` { status: Option<Vec<JobStatus>>, queue: Option<String>, name: Option<String>, age_days: Option<i64>, limit: Option<usize> }` — Which jobs [`Queue::list_jobs`] returns. Every field left `None` matches
 - `type` **JobHandler** — A boxed, type-erased job handler: takes a job's id and data and runs the
@@ -364,14 +364,14 @@ since they restate the trait's own API.
 - `fn` **fail_job**`(pool: &Self::Pool, id: &JobId, error: &Error) -> impl Trait`
 - `fn` **heartbeat**`(pool: &Self::Pool, id: &JobId) -> impl Trait` — Marks a running job as still alive, so the reaper leaves it alone
 - `fn` **idle_count**`(pool: &Self::Pool) -> usize`
-- `fn` **record_attempt**`(pool: &Self::Pool, id: &JobId) -> impl Trait` — Counts one more failed attempt for a job and returns the new count
+- `fn` **record_attempt**`(pool: &Self::Pool, id: &JobId, error: &Error) -> impl Trait` — Counts one more failed attempt for a job, keeps why it failed and
 - `fn` **retry_job**`(pool: &Self::Pool, id: &JobId, run_at: DateTime<Utc>) -> impl Trait` — Puts a failed job back in the queue to run again at `run_at`
 
 ### `Job`
 
 - `fn` **args**`(self: &Self) -> JsonValue` — The arguments the job was queued with. For a [`crate::jobs::Job`]
 - `field` **attempts** — Runs that failed, retried or not. Only the Postgres and `SQLite`
-- `fn` **last_error**`(self: &Self) -> Option<&str>` — The message of the error the last failed run ended with, if the job
+- `fn` **last_error**`(self: &Self) -> Option<&str>` — The message of the error the last failed run ended with, if a run
 - `fn` **queue_name**`(self: &Self) -> &str` — The queue the job was sent to (Rails' `queue_name`): the one a
 
 ### `JobRegistry`
@@ -444,6 +444,13 @@ since they restate the trait's own API.
 
 - `const` **MAX_DELAY**
 - `fn` **delay**`(self: &Self, retry: u32) -> Duration` — Delay before retry number `retry` (1-based)
+## `bgworker::inspect`
+
+- `struct` **JobView**` { id: String, name: String, queue: String, status: JobStatus, args: JobData, attempts: u32, last_error: Option<String>, backtrace: Option<String>, priority: i32, tags: Vec<String>, run_at: DateTime<Utc>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>> }` — A queued job with its arguments and the last failure, if any
+
+### `JobView`
+
+- `fn` **error_line**`(self: &Self, max: usize) -> String` — The first line of the last error, cut to `max` characters
 ## `bgworker::pg`
 
 - `struct` **PgDriver** — [`Driver`] implementation delegating to the Postgres-specific
@@ -1110,6 +1117,12 @@ since they restate the trait's own API.
 
 - `fn` **new**`(version: impl Trait) -> Self` — A config whose asset version is `version`, with the default shell
 - `fn` **shell**`(self: Self, shell: impl Trait) -> Self` — The HTML a browser visit gets. [`PLACEHOLDER`] (`@inertia`) is replaced
+## `controller::jobs_dashboard`
+
+- `struct` **Filter**
+- `fn` **draw**`(routes: &mut RouteSet)` — Draws the dashboard; the boot does, unless the app has a route at the same
+- `fn` **index**`(__arg0: State<AppContext>, __arg1: Query<Filter>) -> Result<Response>` — `GET /_loco/jobs`, filtered by `?queue=` and `?status=`
+- `fn` **show**`(__arg0: State<AppContext>, __arg1: Path<String>) -> Result<Response>` — `GET /_loco/jobs/{id}`: one job
 ## `controller::middleware`
 
 - `struct` **Config**` { compression: Option<Compression>, etag: Option<Etag>, limit_payload: Option<LimitPayload>, logger: Option<Config>, catch_panic: Option<CatchPanic>, timeout_request: Option<TimeOut>, cors: Option<Cors>, static_assets: Option<StaticAssets>, spa: Option<Spa>, secure_headers: Option<SecureHeader>, remote_ip: Option<RemoteIpMiddleware>, fallback: Option<Fallback>, request_id: Option<RequestId>, method_override: Option<Config>, respond_to: Option<Config>, forgery_protection: Option<ForgeryProtection> }` — Server middleware configuration structure
@@ -1354,10 +1367,11 @@ since they restate the trait's own API.
 ## `controller::monitoring`
 
 - `struct` **Health**` { ok: bool }` — Represents the health status of the application
-- `fn` **draw**`(routes: &mut RouteSet)` — Draws `/_readiness`, `/_ping` and `/_health`. The boot draws them ahead of
+- `fn` **draw**`(routes: &mut RouteSet)` — Draws `/_readiness`, `/_ping`, `/_health` and `/up`. The boot draws them
 - `fn` **health**`() -> Result<Response>` — Check application ping endpoint
 - `fn` **ping**`() -> Result<Response>` — Check application ping endpoint
 - `fn` **readiness**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Check the readiness of the application by sending a ping request to
+- `fn` **up**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Rails' `/up`: 200 once the application has booted, 503 until then
 ## `controller::rate_limit`
 
 - `struct` **RateLimit** — A limit on the routes it is layered on. See the [module docs](self)
