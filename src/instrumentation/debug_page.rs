@@ -19,7 +19,7 @@ const CONTEXT: usize = 4;
 const MAX_BODY: usize = 64 * 1024;
 
 /// Whether the client asked for JSON rather than a page.
-pub(crate) fn wants_json(req: &Request) -> bool {
+pub fn wants_json(req: &Request) -> bool {
     let header = |name| {
         req.headers()
             .get(name)
@@ -141,7 +141,7 @@ fn page(record: &RequestRecord) -> String {
 
 /// Replace a server error's body: a page for a browser, the usual JSON with a
 /// `debug` member for a client that asked for JSON.
-pub(crate) async fn render(record: &RequestRecord, json: bool, response: Response) -> Response {
+pub async fn render(record: &RequestRecord, json: bool, response: Response) -> Response {
     let (mut parts, body) = response.into_parts();
     let (content_type, body) = if json {
         let original = axum::body::to_bytes(body, MAX_BODY)

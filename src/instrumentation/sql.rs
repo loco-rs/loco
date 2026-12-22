@@ -13,7 +13,7 @@ use crate::{config::Config, controller::RouteInfo, environment::Environment, log
 
 /// What the running statement is for.
 #[derive(Clone)]
-pub(crate) enum Tagged {
+pub enum Tagged {
     Route(RouteInfo),
     Job(&'static str),
 }
@@ -23,7 +23,7 @@ tokio::task_local! {
 }
 
 /// Run `fut` with its statements tagged.
-pub(crate) async fn tagged<F: std::future::Future>(what: Tagged, fut: F) -> F::Output {
+pub async fn tagged<F: std::future::Future>(what: Tagged, fut: F) -> F::Output {
     TAGGED.scope(what, fut).await
 }
 
@@ -61,7 +61,7 @@ fn query_logs() -> QueryLogs {
 }
 
 /// Apply the config's logging and loading settings to the app's database.
-pub(crate) fn install(db: &Db, config: &Config, environment: &Environment) {
+pub fn install(db: &Db, config: &Config, environment: &Environment) {
     // Process-wide, so only ever switched on: an app booted without the
     // setting does not turn it off for one that has it.
     if config.database.strict_loading_by_default {
@@ -80,7 +80,7 @@ pub(crate) fn install(db: &Db, config: &Config, environment: &Environment) {
 /// own debug line.
 fn statement(event: &StatementEvent<'_>, print: bool) {
     let collecting = is_collecting();
-    if !collecting && !(print && tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG)) {
+    if !(collecting || print && tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG)) {
         return;
     }
     // Rails leaves schema lookups out, and the request block is about queries.

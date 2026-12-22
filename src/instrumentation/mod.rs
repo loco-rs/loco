@@ -11,10 +11,10 @@
 
 mod debug_page;
 mod filter;
-pub(crate) mod format;
+pub mod format;
 mod record;
 #[cfg(loco_db)]
-pub(crate) mod sql;
+pub mod sql;
 #[cfg(all(test, feature = "testing", loco_db))]
 mod tests;
 
@@ -38,9 +38,9 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tracing::Instrument as _;
 
-pub(crate) use record::RequestRecord;
+pub use record::RequestRecord;
 #[cfg(loco_db)]
-pub(crate) use record::SqlEntry;
+pub use record::SqlEntry;
 
 use crate::{
     config::Config,
@@ -54,7 +54,7 @@ use crate::{
 };
 
 /// The tracing target of the one event each request writes.
-pub(crate) const REQUEST_TARGET: &str = "loco_rs::request";
+pub const REQUEST_TARGET: &str = "loco_rs::request";
 
 /// The statements kept in one request's record; more are only counted.
 #[cfg(loco_db)]
@@ -93,13 +93,13 @@ fn collecting<R>(f: impl FnOnce(&mut RequestRecord) -> R) -> Option<R> {
 }
 
 /// Whether statements, jobs and mail are being recorded for a request.
-pub(crate) fn is_collecting() -> bool {
+pub fn is_collecting() -> bool {
     CURRENT.try_with(|state| state.collect).unwrap_or(false)
 }
 
 /// Whether `config` asks for the request log: `format: rails` or `json`, or
 /// development (whose log file and error page read it).
-pub(crate) fn wants_request_log(config: &Config, environment: &Environment) -> bool {
+pub fn wants_request_log(config: &Config, environment: &Environment) -> bool {
     let structured = |format: &Format| matches!(format, Format::Rails | Format::Json);
     *environment == Environment::Development
         || (config.logger.enable && structured(&config.logger.format))
@@ -123,7 +123,7 @@ fn add_sql(entry: SqlEntry) {
 
 /// The line a job is logged as when queued, `NotifyJob (post 7)`: built only
 /// while a request is being recorded.
-pub(crate) fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Option<String> {
+pub fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Option<String> {
     if !is_collecting() {
         return None;
     }
@@ -166,7 +166,7 @@ pub(crate) fn describe_job<A: Serialize + ?Sized>(name: &str, args: &A) -> Optio
 }
 
 /// A job was queued (or run in place) by the current request.
-pub(crate) fn job_enqueued(description: Option<String>) {
+pub fn job_enqueued(description: Option<String>) {
     if let Some(description) = description {
         collecting(|record| record.jobs.push(description));
     }
@@ -174,7 +174,7 @@ pub(crate) fn job_enqueued(description: Option<String>) {
 
 /// The current request delivered mail.
 #[cfg(feature = "mailer")]
-pub(crate) fn mail_delivered(subject: &str, started: Instant) {
+pub fn mail_delivered(subject: &str, started: Instant) {
     collecting(|record| {
         record.mails.push(format!(
             "Delivered mail: {subject} ({:.1}ms)",
@@ -184,12 +184,12 @@ pub(crate) fn mail_delivered(subject: &str, started: Instant) {
 }
 
 /// Count `started.elapsed()` as time spent rendering views.
-pub(crate) fn view_rendered(started: Instant) {
+pub fn view_rendered(started: Instant) {
     collecting(|record| *record.views_ms.get_or_insert(0.0) += millis(started));
 }
 
 /// Remember where the error being raised comes from.
-pub(crate) fn error_raised(at: &'static Location<'static>) {
+pub fn error_raised(at: &'static Location<'static>) {
     // An absolute path is a dependency or the standard library (`map_err(Into::into)`
     // reports a line of `core`), not the app.
     if std::path::Path::new(at.file()).is_absolute() {
@@ -201,7 +201,7 @@ pub(crate) fn error_raised(at: &'static Location<'static>) {
 }
 
 /// Remember the error the request answers with.
-pub(crate) fn error_answered(message: &str) {
+pub fn error_answered(message: &str) {
     let _ = CURRENT.try_with(|state| {
         let mut record = state.record();
         // `catch_panic` answers a panic with a bare internal server error.
@@ -216,7 +216,7 @@ pub(crate) fn error_answered(message: &str) {
 }
 
 /// An error report's context with filtered names masked.
-pub(crate) fn filtered_context(context: Map<String, Value>) -> Map<String, Value> {
+pub fn filtered_context(context: Map<String, Value>) -> Map<String, Value> {
     match filter::filtered(Value::Object(context)) {
         Value::Object(context) => context,
         _ => Map::new(),
@@ -224,12 +224,12 @@ pub(crate) fn filtered_context(context: Map<String, Value>) -> Map<String, Value
 }
 
 /// The app reported an error while handling the current request.
-pub(crate) fn mark_reported() {
+pub fn mark_reported() {
     let _ = CURRENT.try_with(|state| state.reported.store(true, Ordering::Relaxed));
 }
 
 /// The request's id, route and path, for an error report made while it runs.
-pub(crate) fn request_context() -> Option<Map<String, Value>> {
+pub fn request_context() -> Option<Map<String, Value>> {
     CURRENT
         .try_with(|state| {
             let record = state.record();
@@ -255,7 +255,7 @@ fn millis(started: Instant) -> f64 {
 
 /// What the outermost layer needs to observe requests.
 #[derive(Clone)]
-pub(crate) struct Observe {
+pub struct Observe {
     pub(crate) collect: bool,
     pub(crate) debug_page: bool,
     pub(crate) reporter: ErrorReporter,
@@ -315,7 +315,7 @@ struct Finish {
 }
 
 impl Finish {
-    fn finish(&mut self, status: u16, request_id: Option<String>) -> Option<RequestRecord> {
+    fn finish(&mut self, status: u16, request_id: Option<String>) -> RequestRecord {
         self.done = true;
         let enabled = self.state.collect
             && tracing::enabled!(target: "loco_rs::request", tracing::Level::ERROR);
@@ -331,7 +331,7 @@ impl Finish {
         if enabled {
             emit(status, &record);
         }
-        Some(record)
+        record
     }
 }
 
@@ -357,7 +357,7 @@ fn emit(status: u16, record: &RequestRecord) {
 
 /// Run one request with its [`State`], then write its event, report a server
 /// error and, in development, answer it with the debug page.
-pub(crate) async fn observe<F>(
+pub async fn observe<F>(
     observe: Observe,
     req: Request,
     serve: impl FnOnce(Request) -> F,
@@ -402,9 +402,6 @@ where
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
     let record = finish.finish(status.as_u16(), request_id);
-    let Some(record) = record else {
-        return response;
-    };
     if status.is_server_error() {
         if let Some(error) = &record.error
             && !state.reported.load(Ordering::Relaxed)
@@ -431,13 +428,13 @@ where
 }
 
 /// The request's path and query, safe to log.
-pub(crate) fn masked_uri<B>(req: &axum::http::Request<B>) -> String {
+pub fn masked_uri<B>(req: &axum::http::Request<B>) -> String {
     filter::uri_parts(req.uri(), req.extensions())
 }
 
 /// Records which route a request took and what it sent, inside the route's
 /// [`RouteInfo`] extension.
-pub(crate) fn instrument<S>(method: MethodRouter<S>) -> MethodRouter<S>
+pub fn instrument<S>(method: MethodRouter<S>) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
@@ -457,7 +454,7 @@ async fn process_action(mut req: Request, next: Next) -> Response {
         url.path = path.split('?').next(),
         http.response.status_code = tracing::field::Empty,
     );
-    let _ = CURRENT.try_with(|state| state.record().path = path.clone());
+    let _ = CURRENT.try_with(|state| state.record().path.clone_from(&path));
     if is_collecting() {
         match record_request(req, info.as_ref()).await {
             Ok(recorded) => req = recorded,

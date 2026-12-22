@@ -7,15 +7,15 @@ use axum::{
 };
 use serde_json::Value;
 
-pub(crate) use crate::logger::filter::FILTERED;
+pub use crate::logger::filter::FILTERED;
 
 /// Whether `logger.filter_parameters` hides the value of `name`.
-pub(crate) fn is_filtered(name: &str) -> bool {
+pub fn is_filtered(name: &str) -> bool {
     crate::logger::filter::current().matches(name)
 }
 
 /// `value` with every filtered member replaced, at any depth.
-pub(crate) fn filtered(value: Value) -> Value {
+pub fn filtered(value: Value) -> Value {
     match value {
         Value::Object(fields) => Value::Object(
             fields
@@ -37,14 +37,14 @@ pub(crate) fn filtered(value: Value) -> Value {
 
 /// A request's path and query as they may be logged: the values of filtered
 /// path parameters (`/reset/{token}`) and query parameters are replaced.
-pub(crate) fn uri_parts(uri: &Uri, extensions: &Extensions) -> String {
+pub fn uri_parts(uri: &Uri, extensions: &Extensions) -> String {
     let uri = extensions
         .get::<OriginalUri>()
         .map_or(uri, |original| &original.0);
-    let masked = match extensions.get::<MatchedPath>() {
-        Some(pattern) => segments(uri.path(), pattern.as_str()),
-        None => uri.path().to_string(),
-    };
+    let masked = extensions.get::<MatchedPath>().map_or_else(
+        || uri.path().to_string(),
+        |pattern| segments(uri.path(), pattern.as_str()),
+    );
     path(&masked, uri.query())
 }
 
@@ -82,7 +82,7 @@ fn segments(path: &str, pattern: &str) -> String {
 }
 
 /// A path with the filtered values of its query string replaced.
-pub(crate) fn path(path: &str, query: Option<&str>) -> String {
+pub fn path(path: &str, query: Option<&str>) -> String {
     let Some(query) = query.filter(|q| !q.is_empty()) else {
         return path.to_string();
     };
