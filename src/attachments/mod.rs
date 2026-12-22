@@ -52,7 +52,7 @@ use bytes::Bytes;
 use md5::{Digest, Md5};
 
 pub use routes::{direct_upload_routes, routes};
-pub(crate) use service::{current, finish_deletes, scoped, set_default, Service};
+pub(crate) use service::{current, finish_deletes, register, scoped, Service};
 
 use crate::{
     app::AppContext,

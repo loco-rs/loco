@@ -441,6 +441,37 @@ async fn a_test_apps_scope_uses_its_own_storage() {
     .await;
 }
 
+/// `ctx.db.scope(..)`, the way to name a database outside a request, finds
+/// that app's storage; outside every scope there is none.
+#[tokio::test]
+#[serial_test::serial(attachments)]
+async fn the_database_scope_finds_its_apps_storage() {
+    let boot = || async {
+        let mut config = tests_cfg::config::test_config();
+        config.database.uri = "sqlite::memory:".to_string();
+        create_context::<App>(&Environment::Test, config)
+            .await
+            .unwrap()
+    };
+    let ctx = boot().await;
+    let other = boot().await;
+    for app in [&ctx, &other] {
+        crate::db::cli_migrator::<App>(&app.db).up().await.unwrap();
+    }
+    ctx.db
+        .scope(async {
+            let blob = Blob::create_and_upload(Upload::new("a.txt", "a"))
+                .await
+                .unwrap();
+            assert!(file_exists(&ctx, &blob).await);
+            assert!(!file_exists(&other, &blob).await);
+        })
+        .await;
+    assert!(Blob::create_and_upload(Upload::new("b.txt", "b"))
+        .await
+        .is_err());
+}
+
 macro_rules! on_both {
     ($($name:ident),*) => {
         #[cfg(feature = "sqlite")]

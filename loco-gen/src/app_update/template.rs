@@ -1,20 +1,17 @@
-//! `loco new`, replayed: the operations its script makes (recorded by the build
-//! script) over its templates, with the settings they read.
+//! `loco new`, replayed: the operations its script makes (recorded from the
+//! `loco` crate) over its templates, with the settings they read.
 
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, HashMap},
     fs,
     path::Path,
 };
 
-use include_dir::{include_dir, Dir, DirEntry};
 use rand::{distr::Alphanumeric, Rng};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
-
-static TEMPLATES: Dir<'_> = include_dir!("$OUT_DIR/base_template");
-const OPS: &str = include_str!(concat!(env!("OUT_DIR"), "/app_update_ops.json"));
 
 /// The `loco-rs` requirement a generated app has: this release's.
 pub const LOCO_VERSION: &str = concat!(
@@ -38,6 +35,7 @@ pub struct Settings {
     pub features: Features,
     pub loco_version_text: String,
     pub os: &'static str,
+    pub kamal: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -96,10 +94,34 @@ impl Features {
     }
 }
 
-#[derive(Deserialize)]
-struct Ops {
-    lists: Vec<Vec<Vec<String>>>,
-    keys: BTreeMap<String, usize>,
+/// `loco new`'s files by their path, and what its script copies for every
+/// choice (`loco_new::generator::operations`).
+#[derive(Debug, Default, Deserialize)]
+pub struct Templates {
+    pub lists: Vec<Vec<Vec<String>>>,
+    pub keys: BTreeMap<String, usize>,
+    #[serde(skip)]
+    pub files: BTreeMap<String, Cow<'static, [u8]>>,
+}
+
+impl Templates {
+    /// The operations as `json`, over `files`.
+    ///
+    /// # Errors
+    ///
+    /// When `json` is not a record of operations.
+    pub fn new(json: &str, files: BTreeMap<String, Cow<'static, [u8]>>) -> Result<Self> {
+        let mut templates: Self = serde_json::from_str(json).map_err(template_error)?;
+        templates.files = files;
+        Ok(templates)
+    }
+
+    fn file(&self, path: &str) -> Result<&[u8]> {
+        self.files
+            .get(path)
+            .map(AsRef::as_ref)
+            .ok_or_else(|| template_error(format!("no file {path}")))
+    }
 }
 
 fn template_error(error: impl std::fmt::Display) -> Error {
@@ -131,15 +153,6 @@ fn render_template(source: &str, settings: &Settings) -> Result<String> {
     tera.render_str(source, &context).map_err(template_error)
 }
 
-fn files_under<'a>(dir: &'a Dir<'a>, found: &mut Vec<&'a include_dir::File<'a>>) {
-    for entry in dir.entries() {
-        match entry {
-            DirEntry::Dir(dir) => files_under(dir, found),
-            DirEntry::File(file) => found.push(file),
-        }
-    }
-}
-
 /// Puts the template at `source` into `out` as `to`; a `.t` file is rendered and
 /// loses the suffix.
 fn put(
@@ -166,25 +179,25 @@ fn put(
 
 fn replay_dir(
     out: &mut Rendered,
+    templates: &Templates,
     from: &str,
     to: &str,
     render: bool,
     settings: &Settings,
 ) -> Result<()> {
-    let dir = TEMPLATES
-        .get_dir(from)
-        .ok_or_else(|| template_error(format!("no directory {from}")))?;
-    let mut files = Vec::new();
-    files_under(dir, &mut files);
-    for file in files {
-        let rest = file
-            .path()
-            .strip_prefix(Path::new(from))
-            .map_err(template_error)?;
-        let path = format!("{to}/{}", rest.to_string_lossy().replace('\\', "/"));
-        put(out, file.contents(), &path, render, settings)?;
+    let prefix = format!("{from}/");
+    let mut found = false;
+    for (path, contents) in &templates.files {
+        if let Some(rest) = path.strip_prefix(&prefix) {
+            found = true;
+            put(out, contents, &format!("{to}/{rest}"), render, settings)?;
+        }
     }
-    Ok(())
+    if found {
+        Ok(())
+    } else {
+        Err(template_error(format!("no directory {from}")))
+    }
 }
 
 /// What `loco new` writes for `settings`.
@@ -192,10 +205,9 @@ fn replay_dir(
 /// # Errors
 ///
 /// When a template cannot be rendered.
-pub fn render(settings: &Settings) -> Result<Rendered> {
-    let ops: Ops = serde_json::from_str(OPS).map_err(template_error)?;
+pub fn render(templates: &Templates, settings: &Settings) -> Result<Rendered> {
     let key = format!(
-        "{}|{}|{}|{}{}{}{}",
+        "{}|{}|{}|{}{}{}{}{}",
         settings.db.is_some(),
         settings.background.is_some(),
         settings.asset.as_ref().map_or("none", |a| a.kind),
@@ -203,39 +215,81 @@ pub fn render(settings: &Settings) -> Result<Rendered> {
         u8::from(settings.mailer),
         u8::from(settings.initializers.is_some()),
         u8::from(settings.os == "windows"),
+        u8::from(settings.kamal),
     );
-    let list = ops
+    let list = templates
         .keys
         .get(&key)
-        .and_then(|at| ops.lists.get(*at))
+        .and_then(|at| templates.lists.get(*at))
         .ok_or_else(|| template_error(format!("no template list for {key}")))?;
 
     let mut out = Rendered::new();
+    let mut authentication = false;
     for op in list {
         let arg = |n: usize| op.get(n).map_or("", String::as_str);
         match arg(0) {
-            "file" | "template" => {
-                let file = TEMPLATES
-                    .get_file(arg(1))
-                    .ok_or_else(|| template_error(format!("no file {}", arg(1))))?;
-                put(
-                    &mut out,
-                    file.contents(),
-                    arg(1),
-                    arg(0) == "template",
-                    settings,
-                )?;
-            }
+            "file" | "template" => put(
+                &mut out,
+                templates.file(arg(1))?,
+                arg(1),
+                arg(0) == "template",
+                settings,
+            )?,
             "create" => {
                 out.insert(arg(1).to_string(), arg(2).as_bytes().to_vec());
             }
-            "dir" => replay_dir(&mut out, arg(1), arg(1), false, settings)?,
-            "dir_to" => replay_dir(&mut out, arg(1), arg(2), false, settings)?,
-            "template_dir" => replay_dir(&mut out, arg(1), arg(1), true, settings)?,
+            "dir" => replay_dir(&mut out, templates, arg(1), arg(1), false, settings)?,
+            "dir_to" => replay_dir(&mut out, templates, arg(1), arg(2), false, settings)?,
+            "template_dir" => replay_dir(&mut out, templates, arg(1), arg(1), true, settings)?,
+            // The script runs it last: it reads the files written before it.
+            "authentication" => authentication = true,
             other => return Err(template_error(format!("unknown operation {other}"))),
         }
     }
+    if authentication {
+        add_authentication(&mut out, &settings.module_name)?;
+    }
     Ok(out)
+}
+
+/// `generate authentication` on the files rendered so far, as `loco new` does.
+fn add_authentication(out: &mut Rendered, app_name: &str) -> Result<()> {
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .create()
+        .map_err(template_error)?;
+    write_all(out, &tree.root)?;
+    let app = crate::AppInfo {
+        app_name: app_name.to_string(),
+        working_dir: tree.root.clone(),
+    };
+    let rrgen = crate::RRgen::with_working_dir(&tree.root).quiet();
+    crate::generate(&rrgen, crate::Component::Authentication {}, &app)?;
+    *out = read_all(&tree.root)?;
+    Ok(())
+}
+
+/// Every file under `root`, by its path from there with `/` separators.
+///
+/// # Errors
+///
+/// When a file cannot be read.
+pub fn read_all(root: &Path) -> Result<Rendered> {
+    let mut found = Rendered::new();
+    let mut pending = vec![std::path::PathBuf::new()];
+    while let Some(dir) = pending.pop() {
+        for entry in fs::read_dir(root.join(&dir))? {
+            let entry = entry?;
+            let path = dir.join(entry.file_name());
+            if entry.file_type()?.is_dir() {
+                pending.push(path);
+            } else {
+                let name = path.to_string_lossy().replace('\\', "/");
+                found.insert(name, fs::read(entry.path())?);
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Writes a rendering under `root`.

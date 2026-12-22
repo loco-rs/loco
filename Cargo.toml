@@ -1,6 +1,6 @@
 [workspace]
 members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-inflector", "loco-orm-sqlite-ffi", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-bench", "loco-orm-bench/models", "loco-orm-corpus", "loco-orm-corpus/maturity/fault"]
-# `loco-new` is its own workspace; loco-gen depends on it for the app templates.
+# `loco-new` is its own workspace; the build script reads its templates.
 exclude = ["starters", "examples", "tests/golden", "loco-new"]
 
 [workspace.package]
@@ -145,7 +145,17 @@ embedded-assets = []
 compression-full = ["tower-http/compression-full"]
 # The `cargo loco` command line, including `cargo loco generate` (debug builds
 # only) from `loco-gen`. Off only for embedding Loco as a library.
-cli = ["dep:clap", "dep:loco-gen", "loco-gen/app-update"]
+cli = [
+    "dep:clap",
+    "dep:loco-gen",
+    "loco-gen/app-update",
+    "dep:loco-new",
+    "dep:include_dir",
+]
+# `cargo loco console`, `eval` and `runner`: a Rhai prompt over the app's
+# models. Needs a database driver. For development: leave it out of a release
+# build (`--no-default-features` in a generated app).
+console = ["cli", "loco-orm?/console"]
 
 # Test helpers for a dev-dependency: request, mailer and database helpers.
 testing = ["dep:axum-test", "dep:tree-fs"]
@@ -354,6 +364,12 @@ duct = { version = "1.0.0" }
 
 [package.metadata.docs.rs]
 features = ["testing", "testing-html", "postgres", "oauth"]
+
+[build-dependencies]
+# The `loco` CLI's library, for the templates `app update` compares with. Exactly
+# this release: they are what `loco new` of this version writes.
+loco-new = { package = "loco", path = "./loco-new", version = "=1.4.0", optional = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 loco-rs = { path = ".", default-features = false, features = ["testing", "testing-html"] }

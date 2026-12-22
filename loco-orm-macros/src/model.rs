@@ -1,6 +1,7 @@
 //! `#[model]`: the entry (`model_impl`), the `Debug` impl and the `Generator` that writes the items.
 
 use crate::attached::{accessors, framework_path, parse_attached, AttachedDecl};
+use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password, SecureDecl};
 use crate::{
     crate_tokens, format_ident, inject_implied_fields, inline_fns, parse_delegated, parse_field,
     parse_model_args, parse_relation, pluralize, quote, replace_self_type, snake_case, static_sql,
@@ -22,6 +23,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut delegated = Vec::new();
     let mut attached = Vec::new();
     let mut kept = Vec::new();
+    let mut secure = Vec::new();
     for attr in std::mem::take(&mut item.attrs) {
         if attr.path().is_ident("delegated_type") {
             delegated.push(parse_delegated(&attr)?);
@@ -37,6 +39,8 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             relations.push(parse_relation(&attr, RelationKind::HasOne)?);
         } else if attr.path().is_ident("has_and_belongs_to_many") {
             relations.push(parse_relation(&attr, RelationKind::Habtm)?);
+        } else if attr.path().is_ident("has_secure_password") {
+            secure.push(parse_secure_password(&attr)?);
         } else {
             kept.push(attr);
         }
@@ -56,11 +60,14 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         args.timestamps,
         args.krate.as_ref(),
     );
+    inject_secure_fields(&mut named.named, &secure);
     let mut parsed = Vec::new();
     for field in &mut named.named {
         // `id: Id<Self>` reads as the model's own key (D756).
         replace_self_type(&mut field.ty, &item.ident);
-        parsed.push(parse_field(field, &crate_tokens(args.krate.as_ref()))?);
+        let krate = crate_tokens(args.krate.as_ref());
+        apply_encrypts(field, &krate)?;
+        parsed.push(parse_field(field, &krate)?);
     }
     let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =
         parsed.into_iter().partition(|f| !f.transient);
@@ -350,6 +357,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             delegated: &delegated,
             attached: &attached,
             framework,
+            secure: &secure,
             key,
             composite,
             sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
@@ -478,6 +486,8 @@ pub struct Generator<'a> {
     pub(crate) attached: &'a [AttachedDecl],
     /// The framework's root path, when the model has attachments.
     pub(crate) framework: Option<Tokens>,
+    /// `#[has_secure_password]` attributes.
+    pub(crate) secure: &'a [SecureDecl],
     pub(crate) key: Option<&'a FieldInfo>,
     /// The fields of a composite key (`primary_key = (a, b)`), empty for any other model.
     pub(crate) composite: Vec<&'a FieldInfo>,
@@ -527,6 +537,8 @@ pub struct Parts<'a> {
     pub(crate) delegated: &'a [DelegatedDecl],
     pub(crate) attached: &'a [AttachedDecl],
     pub(crate) framework: Option<Tokens>,
+    /// `#[has_secure_password]` attributes.
+    pub(crate) secure: &'a [SecureDecl],
     pub(crate) key: Option<&'a FieldInfo>,
     pub(crate) composite: Vec<&'a FieldInfo>,
     pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
@@ -541,6 +553,7 @@ impl<'a> Generator<'a> {
             delegated,
             attached,
             framework,
+            secure,
             key,
             composite,
             sti,
@@ -574,6 +587,7 @@ impl<'a> Generator<'a> {
             delegated,
             attached,
             framework,
+            secure,
             key,
             composite,
             constraints: args
@@ -738,6 +752,7 @@ impl<'a> Generator<'a> {
         });
         let changes = self.changes();
         let loaded = self.loaded();
+        let secure = self.secure_items();
         let morphs = self.morph_enums();
         let delegates = self.delegated_items()?;
         let context_enum = self.context_enum();
@@ -747,6 +762,7 @@ impl<'a> Generator<'a> {
             .framework
             .as_ref()
             .map(|root| accessors(self.model, root, self.attached));
+        let console = self.console();
         Ok(quote! {
             #model_impl
             #scope_key
@@ -755,11 +771,13 @@ impl<'a> Generator<'a> {
             #new_shape
             #changes
             #loaded
+            #secure
             #morphs
             #delegates
             #context_enum
             #params
             #attached
+            #console
         })
     }
 
@@ -791,6 +809,7 @@ impl<'a> Generator<'a> {
             .chain(self.transients.iter())
             .any(|f| !f.rules.is_empty())
             || !self.validators.is_empty()
+            || self.secure.iter().any(|decl| decl.validations)
             || self
                 .relations
                 .iter()

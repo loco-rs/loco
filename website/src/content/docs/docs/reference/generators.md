@@ -18,6 +18,8 @@ This page is the exhaustive dictionary of generator kinds and the field-type min
 | **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `with-db` | Creates a `#[model]` struct in `src/models/<plural>.rs`, a migration in `src/migrations/` (registered in `src/migrations/mod.rs`), and a model test. `lib.rs:239`, `cli.rs:197` |
 | **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `with-db` | Standalone migration file in `src/migrations/`, registered in `src/migrations/mod.rs`; no model. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference). `lib.rs:250`, `cli.rs:250` |
 | **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `with-db` | Full CRUD: model, migration, DTOs, controller, routes, and a model test — plus typed React hooks/pages when the app has a `frontend/`. Adaptive, no kind flag. `lib.rs:102`, `cli.rs:268` |
+| **authentication** | `cargo loco generate authentication` | `with-db` | Sign-in with email and password, as Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer`, request tests, and the wiring in `app.rs` and `config/`. See [Authentication](#authentication) |
+| **oauth** | `cargo loco generate oauth <provider>` | none | See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in) |
 | **controller** | `cargo loco generate controller <name> [action ...] [--auth]` | none | Controller (JSON API) + routes + a request test only — no model/migration. `lib.rs:117`, `cli.rs:299` |
 | **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub, registered in `src/tasks/mod.rs`. `lib.rs:284` |
 | **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. `lib.rs:288` |
@@ -51,11 +53,23 @@ cargo loco generate scaffold posts title:string! user:references
 
 After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco db migrate`. There is nothing else to regenerate: the `#[model]` struct is the definition, and the generator never runs a database command for you. A `references` field also gets a `#[belongs_to]` on the new model and a matching `#[has_many]` injected into the target model.
 
+### Authentication
+
+`cargo loco generate authentication` needs a database, and stops without writing anything when `src/models/user.rs`, `users.rs` or `session.rs` exists. A new app with a database already has its output.
+
+The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. Without it, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]`.
+
+It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`init_user_login`, `auth_header`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
+
+Once an app has `src/models/user.rs` and `session.rs`, `scaffold` and `controller` write no `auth::JWT` argument: the routes are protected by `RequireAuthentication`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth` draws the routes in `routes.allow_unauthenticated(..)`.
+
 ### Scaffold / controller kind
 
 **There is no kind flag.** The 1.0 generators are adaptive: `controller` always generates a JSON API controller, and `scaffold` generates the JSON API plus — when the app has a `frontend/` (a clientside React SPA) — typed React Query hooks and pages for the resource. Headless apps get the backend only. Scaffold detects this from `frontend/src/routes.tsx` (`src/cli.rs`, `Component::Scaffold { frontend }`). For what the frontend half generates and how the TypeScript types stay in sync with your Rust DTOs, see [Build a typed React SPA](/docs/how-to/build-a-spa).
 
 ### Authentication on generated routes
+
+**In an app without `generate authentication`** (in one with it, see [Authentication](#authentication)):
 
 A **scaffold is authenticated by default**: all five CRUD handlers take an `auth::JWT` extractor, so an anonymous request answers `401 Unauthorized`. This is deliberate — a scaffolded resource is backed by a real table, and shipping it open by accident is the more expensive mistake. Pass **`--no-auth`** to generate the same controller with public routes:
 
@@ -186,7 +200,7 @@ The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.
 
 ### References (belongs-to foreign keys)
 
-A field typed `references` (not in the table above — handled separately in `loco-gen/src/infer.rs:29-54`) generates `t.references("<name>_id", "<names>").foreign_key(true)` (plus `.null()` for `references?`) instead of a regular column, an `Id<Target>` (or `Option<Id<Target>>`) field and a `#[belongs_to]` on the model:
+A field typed `references` (not in the table above — handled separately in `loco-gen/src/infer.rs:29-54`) generates `t.references("<name>_id", "<names>").foreign_key(true)` (plus `.null()` for `references?`) instead of a regular column, and a `#[belongs_to]` on the model (`#[belongs_to(name: Target, optional)]` for `references?`). The attribute adds the `name_id: Id<Target>` field (`Option<Id<Target>>` when optional) itself; the struct declares none:
 
 | Syntax | Meaning |
 |---|---|

@@ -38,6 +38,15 @@ pub struct Server {
     pub host: String,
     /// Identify via the `Server` header
     pub ident: Option<String>,
+    /// The hosts the app answers for, Rails' `config.hosts`: `example.com`,
+    /// `.example.com` for its subdomains too, `10.0.0.0/8`, or `*`. Another
+    /// host gets `403`. Without a list, production answers for the host in
+    /// [`host`](Self::host); `[]` turns the check off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosts: Option<Vec<String>>,
+    /// The `Content-Security-Policy` header. None is sent without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub csp: Option<middleware::content_security_policy::ContentSecurityPolicy>,
     /// Middleware configurations for the server, including payload limits,
     /// logging, and error handling.
     #[serde(default)]

@@ -3,6 +3,7 @@
 
 use std::path::Path;
 pub mod executer;
+pub mod operations;
 pub mod template;
 use std::sync::Arc;
 
@@ -79,7 +80,8 @@ impl Generator {
             .register_fn("copy_dirs", Self::copy_dirs)
             .register_fn("copy_dir_to", Self::copy_dir_to)
             .register_fn("copy_template", Self::copy_template)
-            .register_fn("copy_template_dir", Self::copy_template_dir);
+            .register_fn("copy_template_dir", Self::copy_template_dir)
+            .register_fn("authentication", Self::authentication);
 
         let settings_dynamic = rhai::Dynamic::from(self.settings.clone());
 
@@ -95,6 +97,18 @@ impl Generator {
 
         engine.run_with_scope(&mut scope, script)?;
         Ok(())
+    }
+
+    /// Adds sign-in to the app written so far, as `cargo loco generate
+    /// authentication` does.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the generator fails.
+    pub fn authentication(&mut self, app_name: &str) -> Result<(), Box<rhai::EvalAltResult>> {
+        self.executer
+            .authentication(app_name)
+            .map_err(|err| Box::new(rhai::EvalAltResult::from(err.to_string())))
     }
 
     /// Copies a single file from the specified path.

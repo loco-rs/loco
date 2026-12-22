@@ -24,6 +24,21 @@ These are the major ones:
 - [SQLx](https://github.com/launchbadge/sqlx), [CHANGELOG](https://github.com/launchbadge/sqlx/blob/main/CHANGELOG.md)
 - [Axum](https://github.com/tokio-rs/axum), [CHANGELOG](https://github.com/tokio-rs/axum/blob/main/axum/CHANGELOG.md)
 
+## Hosts, log filtering and the starter's sign-in
+
+**Production refuses unknown hosts.** Without `server.hosts`, an app in production now answers only for the host in `server.host`; any other `Host` gets `403` (the health checks excepted). If the app is reached by more than one name, list them:
+
+```yaml
+server:
+  hosts: [example.com, www.example.com]
+```
+
+`hosts: []` turns the check off.
+
+**Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default.
+
+**New apps get a different sign-in.** `loco new` now writes the output of `cargo loco generate authentication` (`User` and `Session` models, `/api/session` and `/api/passwords`, or HTML forms) in place of the `/api/auth/*` starter. An existing app keeps its own code and needs no change. Do not run the generator over it: it stops when `src/models/users.rs` exists.
+
 ## loco-orm queries and writes no longer take a database argument
 
 Awaiting a loco-orm statement now runs it on the database in scope. A request, a background job and a task always have one, so in a handler, a worker's `perform` or a task's `run` you drop the argument:

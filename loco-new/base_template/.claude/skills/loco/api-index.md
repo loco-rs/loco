@@ -12,7 +12,7 @@ since they restate the trait's own API.
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authenticable`, `BackgroundWorker`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `Record`, `RemoteIP`, `RequestId`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Authenticable`, `Authentication`, `BackgroundWorker`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
@@ -68,6 +68,7 @@ since they restate the trait's own API.
 - `fn` **after_routes**`(router: AxumRouter, _ctx: &AppContext) -> impl Trait` — Invoke this function after the Loco routers have been constructed. This
 - `fn` **app_name**`() -> &str` — Defines the crate name
 - `fn` **app_version**`() -> String` — Defines the composite app version
+- `fn` **authentication**`() -> Authentication` — The user model behind
 - `fn` **before_routes**`(_ctx: &AppContext) -> impl Trait` — Returns the initial Axum router for the application, allowing the user
 - `fn` **before_run**`(_app_context: &AppContext) -> impl Trait` — Calling the function before run the app
 - `fn` **boot**`(mode: StartMode, environment: &Environment, config: Config) -> impl Trait where Self: Sized` — Initializes and boots the application based on the specified mode and
@@ -102,6 +103,16 @@ since they restate the trait's own API.
 - `fn` **get_ref**`(self: &Self) -> Option<RefGuard<T>>` — Get a reference to a value of type T from the shared store
 - `fn` **insert**`(self: &Self, val: T)` — Insert a value of type T into the shared store
 - `fn` **remove**`(self: &Self) -> Option<T>` — Remove a value of type T from the shared store
+## `auth`
+
+- `struct` **AllowUnauthenticated** — Put in a request's extensions, outside [`RequireAuthentication`], it opens
+- `struct` **Authenticated** — The service of [`RequireAuthentication`]
+- `struct` **Authentication** — How the app tells who is signed in: its user model
+- `struct` **RequireAuthentication** — Answers a signed-out request instead of the routes it is layered on. See
+
+### `Authentication`
+
+- `fn` **by**`() -> Self` — Signed in means that `U` loads
 ## `auth::cookies`
 
 - `struct` **CookieOptions**` { secure: bool, max_age: Option<u64> }` — Cookie attributes Loco applies to the cookies it sets: `Path=/`,
@@ -234,7 +245,6 @@ since they restate the trait's own API.
 - `fn` **pkce_challenge**`(verifier: &str) -> String` — `BASE64URL(SHA256(verifier))` (RFC 7636 S256)
 - `fn` **prefixed_cookie_name**`(prefix: &str, provider: &str) -> String` — The state cookie for `provider` under `prefix`: `<prefix>_<provider>`
 - `fn` **random_token**`() -> String` — 32 random bytes, base64url
-- `fn` **safe_return_to**`(value: &str) -> Option<String>` — `value` if it is a path on this site, else `None`
 
 ### `FlowState`
 
@@ -253,6 +263,7 @@ since they restate the trait's own API.
 - `fn` **encode**`(value: &str) -> String` — Percent-encodes `value` for a query string
 - `fn` **is_navigational**`(parts: &Parts, ctx: &AppContext) -> bool` — Whether a signed-out request is redirected to sign in
 - `fn` **return_to_param**`(ctx: &AppContext) -> &str` — The query parameter [`signed_out`] puts the original path in:
+- `fn` **safe_return_to**`(value: &str) -> Option<String>` — `value` if it is a path on this site, else `None`
 - `fn` **sign_in_cookies**`(ctx: &AppContext, user_id: impl Trait) -> Result<Vec<Cookie>>` — The cookies of a fresh session signed in as `user_id`
 - `fn` **signed_out**`(parts: &Parts, ctx: &AppContext) -> Response` — The answer to a signed-out request, like Devise's failure app
 
@@ -287,6 +298,8 @@ since they restate the trait's own API.
 
 ### `SessionUser`
 
+- `fn` **find_by_api_key**`(_ctx: &AppContext, _key: &str) -> Pin<Box<dyn Future + Send>>` — Loads the user an API key belongs to (`auth.strategies: [api_key]`)
+- `fn` **find_by_claims**`(ctx: &AppContext, claims: &UserClaims) -> Pin<Box<dyn Future + Send>>` — Loads the user a JSON web token names (`auth.strategies: [jwt]`). The
 - `fn` **find_by_session_id**`(ctx: &AppContext, id: &str) -> Pin<Box<dyn Future + Send>>` — Loads the user whose session id is `id`
 - `fn` **on_signed_out**`(ctx: &AppContext, parts: &Parts) -> Pin<Box<dyn Future + Send>>` — The response [`CurrentUser`] rejects a signed-out request with, like
 ## `auth::session_store`
@@ -313,7 +326,7 @@ since they restate the trait's own API.
 
 - `trait` **BackgroundWorker**
 - `trait` **Driver** — Abstracts the backend-coupled operations of the SQL-based job queue
-- `struct` **Job**` { id: JobId, name: String, data: JobData, status: JobStatus, run_at: DateTime<Utc>, interval: Option<i64>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>, tags: Option<Vec<String>>, priority: i32, attempts: u32 }` — A background job, shared between the SQL-based (Postgres/`SQLite`) and
+- `struct` **Job**` { id: JobId, name: String, data: JobData, status: JobStatus, run_at: DateTime<Utc>, interval: Option<i64>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>, tags: Option<Vec<String>>, priority: i32, attempts: u32, error_message: Option<String>, backtrace: Option<String> }` — A background job, shared between the SQL-based (Postgres/`SQLite`) and
 - `type` **JobData**
 - `struct` **JobFilter**` { status: Option<Vec<JobStatus>>, queue: Option<String>, name: Option<String>, age_days: Option<i64>, limit: Option<usize> }` — Which jobs [`Queue::list_jobs`] returns. Every field left `None` matches
 - `type` **JobHandler** — A boxed, type-erased job handler: takes a job's id and data and runs the
@@ -351,14 +364,14 @@ since they restate the trait's own API.
 - `fn` **fail_job**`(pool: &Self::Pool, id: &JobId, error: &Error) -> impl Trait`
 - `fn` **heartbeat**`(pool: &Self::Pool, id: &JobId) -> impl Trait` — Marks a running job as still alive, so the reaper leaves it alone
 - `fn` **idle_count**`(pool: &Self::Pool) -> usize`
-- `fn` **record_attempt**`(pool: &Self::Pool, id: &JobId) -> impl Trait` — Counts one more failed attempt for a job and returns the new count
+- `fn` **record_attempt**`(pool: &Self::Pool, id: &JobId, error: &Error) -> impl Trait` — Counts one more failed attempt for a job, keeps why it failed and
 - `fn` **retry_job**`(pool: &Self::Pool, id: &JobId, run_at: DateTime<Utc>) -> impl Trait` — Puts a failed job back in the queue to run again at `run_at`
 
 ### `Job`
 
 - `fn` **args**`(self: &Self) -> JsonValue` — The arguments the job was queued with. For a [`crate::jobs::Job`]
 - `field` **attempts** — Runs that failed, retried or not. Only the Postgres and `SQLite`
-- `fn` **last_error**`(self: &Self) -> Option<&str>` — The message of the error the last failed run ended with, if the job
+- `fn` **last_error**`(self: &Self) -> Option<&str>` — The message of the error the last failed run ended with, if a run
 - `fn` **queue_name**`(self: &Self) -> &str` — The queue the job was sent to (Rails' `queue_name`): the one a
 
 ### `JobRegistry`
@@ -431,6 +444,13 @@ since they restate the trait's own API.
 
 - `const` **MAX_DELAY**
 - `fn` **delay**`(self: &Self, retry: u32) -> Duration` — Delay before retry number `retry` (1-based)
+## `bgworker::inspect`
+
+- `struct` **JobView**` { id: String, name: String, queue: String, status: JobStatus, args: JobData, attempts: u32, last_error: Option<String>, backtrace: Option<String>, priority: i32, tags: Vec<String>, run_at: DateTime<Utc>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>> }` — A queued job with its arguments and the last failure, if any
+
+### `JobView`
+
+- `fn` **error_line**`(self: &Self, max: usize) -> String` — The first line of the last error, cut to `max` characters
 ## `bgworker::pg`
 
 - `struct` **PgDriver** — [`Driver`] implementation delegating to the Postgres-specific
@@ -729,7 +749,8 @@ since they restate the trait's own API.
 - `fn` **travel_to**`(self: &Self, to: DateTime<Utc>)` — Moves the clock to `to` and stops it there (Rails: `travel_to`)
 ## `config`
 
-- `struct` **Auth**` { jwt: Option<JWT>, session: Option<SessionConfig>, oauth: Option<OAuthConfig> }` — User authentication configuration
+- `struct` **Auth**` { strategies: Option<Vec<AuthStrategy>>, jwt: Option<JWT>, session: Option<SessionConfig>, oauth: Option<OAuthConfig> }` — User authentication configuration
+- `enum` **AuthStrategy** — A way for a request to say who it is, behind the same `CurrentUser`
 - `struct` **AwsStorageConfig**` { bucket: String, region: String, endpoint: Option<String>, access_key_id: Option<String>, secret_access_key: Option<String>, session_token: Option<String> }`
 - `struct` **AzureStorageConfig**` { container: String, account_name: String, access_key: String, endpoint: String }`
 - `enum` **CacheConfig** — Cache configurations for the application
@@ -746,7 +767,7 @@ since they restate the trait's own API.
 - `enum` **JWTLocation** — Defines the authentication mechanism for middleware
 - `enum` **JWTLocationConfig** — Configuration for JWT location(s) - supports both single location and multiple locations
 - `struct` **LocalStorageConfig**` { path: Option<String> }`
-- `struct` **Logger**` { enable: bool, pretty_backtrace: bool, level: LogLevel, format: Format, override_filter: Option<String>, file_appender: Option<LoggerFileAppender> }` — Logger configuration
+- `struct` **Logger**` { enable: bool, pretty_backtrace: bool, level: LogLevel, format: Format, override_filter: Option<String>, filter_parameters: Option<Vec<String>>, file_appender: Option<LoggerFileAppender> }` — Logger configuration
 - `struct` **LoggerFileAppender**` { enable: bool, non_blocking: bool, level: LogLevel, format: Format, rotation: Rotation, dir: Option<String>, filename_prefix: Option<String>, filename_suffix: Option<String>, max_log_files: usize }`
 - `struct` **Mailer**` { smtp: Option<SmtpMailer>, stub: bool, defaults: MailerDefaults }` — Mailer configuration
 - `struct` **MailerAuth**` { user: String, password: String }` — Authentication details for the mailer
@@ -764,7 +785,7 @@ since they restate the trait's own API.
 - `struct` **RedisCacheConfig**` { uri: String, max_size: u32 }`
 - `struct` **RedisQueueConfig**` { uri: String, dangerously_flush: bool, queues: Option<Vec<String>>, num_workers: u32, reaper: Option<ReaperConfig> }`
 - `struct` **RetentionConfig**` { completed_days: Option<i64>, cancelled_days: Option<i64>, failed_days: Option<i64>, interval_seconds: u64 }` — Configuration for opt-in retention of finished jobs
-- `struct` **Server**` { binding: String, port: i32, host: String, ident: Option<String>, middlewares: Config }` — Server configuration structure
+- `struct` **Server**` { binding: String, port: i32, host: String, ident: Option<String>, hosts: Option<Vec<String>>, csp: Option<ContentSecurityPolicy>, middlewares: Config }` — Server configuration structure
 - `struct` **SessionConfig**` { secret: Option<String>, cookie_name: Option<String>, max_age: Option<u64>, secure: Option<bool>, sign_in_path: Option<String>, return_to_param: Option<String>, navigational_formats: Option<Vec<String>>, store: SessionStoreKind, ttl: Option<u64>, remember_for: Option<u64>, remember_cookie_name: Option<String>, redis_uri: Option<String> }` — Signed cookies and the cookie session, Rails' `secret_key_base` plus its
 - `enum` **SessionStoreKind** — Where [`SessionConfig::store`] keeps the session
 - `enum` **SignatureEncoding** — How the digest bytes are written in the header
@@ -784,6 +805,12 @@ since they restate the trait's own API.
 - `fn` **db_max_conn**`() -> u32`
 - `fn` **db_min_conn**`() -> u32`
 - `fn` **uses_default_session_secret**`(config: &Config) -> bool` — Whether `config` leaves `auth.session.secret` unset, empty or at
+
+### `AuthStrategy`
+
+- `variant` **ApiKey** — An API key in the `Authorization: Bearer` header
+- `variant` **Jwt** — A JSON web token at `auth.jwt.location`: the `Authorization: Bearer`
+- `variant` **Session** — The signed session cookie (`auth.session`)
 
 ### `CacheConfig`
 
@@ -848,6 +875,7 @@ since they restate the trait's own API.
 ### `Server`
 
 - `fn` **full_url**`(self: &Self) -> String`
+- `field` **host** — The webserver host
 
 ### `SessionConfig`
 
@@ -1089,9 +1117,15 @@ since they restate the trait's own API.
 
 - `fn` **new**`(version: impl Trait) -> Self` — A config whose asset version is `version`, with the default shell
 - `fn` **shell**`(self: Self, shell: impl Trait) -> Self` — The HTML a browser visit gets. [`PLACEHOLDER`] (`@inertia`) is replaced
+## `controller::jobs_dashboard`
+
+- `struct` **Filter**
+- `fn` **draw**`(routes: &mut RouteSet)` — Draws the dashboard; the boot does, unless the app has a route at the same
+- `fn` **index**`(__arg0: State<AppContext>, __arg1: Query<Filter>) -> Result<Response>` — `GET /_loco/jobs`, filtered by `?queue=` and `?status=`
+- `fn` **show**`(__arg0: State<AppContext>, __arg1: Path<String>) -> Result<Response>` — `GET /_loco/jobs/{id}`: one job
 ## `controller::middleware`
 
-- `struct` **Config**` { compression: Option<Compression>, etag: Option<Etag>, limit_payload: Option<LimitPayload>, logger: Option<Config>, catch_panic: Option<CatchPanic>, timeout_request: Option<TimeOut>, cors: Option<Cors>, static_assets: Option<StaticAssets>, spa: Option<Spa>, secure_headers: Option<SecureHeader>, remote_ip: Option<RemoteIpMiddleware>, fallback: Option<Fallback>, request_id: Option<RequestId>, respond_to: Option<Config>, forgery_protection: Option<ForgeryProtection> }` — Server middleware configuration structure
+- `struct` **Config**` { compression: Option<Compression>, etag: Option<Etag>, limit_payload: Option<LimitPayload>, logger: Option<Config>, catch_panic: Option<CatchPanic>, timeout_request: Option<TimeOut>, cors: Option<Cors>, static_assets: Option<StaticAssets>, spa: Option<Spa>, secure_headers: Option<SecureHeader>, remote_ip: Option<RemoteIpMiddleware>, fallback: Option<Fallback>, request_id: Option<RequestId>, method_override: Option<Config>, respond_to: Option<Config>, forgery_protection: Option<ForgeryProtection> }` — Server middleware configuration structure
 - `trait` **MiddlewareLayer** — Trait representing the behavior of middleware components in the application
 - `struct` **MiddlewareStack** — The ordered middleware of an app, outermost first. See the
 - `trait` **MiddlewareStackExt** — Ergonomic, Rails-style edits to a middleware stack
@@ -1144,6 +1178,39 @@ since they restate the trait's own API.
 ## `controller::middleware::compression`
 
 - `struct` **Compression**` { enable: bool }`
+## `controller::middleware::content_security_policy`
+
+- `struct` **ContentSecurityPolicy**` { default_src: Option<Vec<String>>, script_src: Option<Vec<String>>, style_src: Option<Vec<String>>, img_src: Option<Vec<String>>, font_src: Option<Vec<String>>, connect_src: Option<Vec<String>>, media_src: Option<Vec<String>>, object_src: Option<Vec<String>>, frame_src: Option<Vec<String>>, child_src: Option<Vec<String>>, worker_src: Option<Vec<String>>, manifest_src: Option<Vec<String>>, base_uri: Option<Vec<String>>, form_action: Option<Vec<String>>, frame_ancestors: Option<Vec<String>>, upgrade_insecure_requests: bool, report_uri: Option<String>, report_only: bool, nonce_directives: Vec<String> }` — The policy. See the [module docs](self)
+- `struct` **CspNonce** — This request's nonce. As an argument of a handler it fails with a `500`
+- `struct` **Middleware** — The `content_security_policy` middleware: `server.csp`
+
+### `ContentSecurityPolicy`
+
+- `fn` **base_uri**`(self: Self, sources: impl Trait) -> Self` — What `<base>` may point at
+- `fn` **child_src**`(self: Self, sources: impl Trait) -> Self` — Where workers and frames load from
+- `fn` **connect_src**`(self: Self, sources: impl Trait) -> Self` — What scripts may connect to (`fetch`, WebSockets)
+- `fn` **default_src**`(self: Self, sources: impl Trait) -> Self` — The sources of everything without a directive of its own
+- `fn` **font_src**`(self: Self, sources: impl Trait) -> Self` — Where fonts load from
+- `fn` **form_action**`(self: Self, sources: impl Trait) -> Self` — Where forms may post
+- `fn` **frame_ancestors**`(self: Self, sources: impl Trait) -> Self` — Who may frame the page
+- `fn` **frame_src**`(self: Self, sources: impl Trait) -> Self` — What the page may frame
+- `fn` **header_value**`(self: &Self, nonce: &str) -> String` — The header's value for a request with `nonce`
+- `fn` **img_src**`(self: Self, sources: impl Trait) -> Self` — Where images load from
+- `fn` **manifest_src**`(self: Self, sources: impl Trait) -> Self` — Where the web app manifest loads from
+- `fn` **media_src**`(self: Self, sources: impl Trait) -> Self` — Where audio and video load from
+- `fn` **new**`() -> Self` — An empty policy: no header is sent until a directive is set
+- `fn` **nonce_directives**`(self: Self, names: impl Trait) -> Self` — The directives that get the nonce (`["script_src", "style_src"]`)
+- `fn` **object_src**`(self: Self, sources: impl Trait) -> Self` — Where plugins load from; `none` is the usual value
+- `fn` **report_only**`(self: Self) -> Self` — Reports violations without blocking anything
+- `fn` **report_uri**`(self: Self, uri: impl Trait) -> Self` — Posts violations to `uri`
+- `fn` **script_src**`(self: Self, sources: impl Trait) -> Self` — Where scripts load from
+- `fn` **style_src**`(self: Self, sources: impl Trait) -> Self` — Where styles load from
+- `fn` **upgrade_insecure_requests**`(self: Self) -> Self` — Loads `http:` resources over `https:`
+- `fn` **worker_src**`(self: Self, sources: impl Trait) -> Self` — Where workers load from
+
+### `Middleware`
+
+- `fn` **new**`(policy: Option<ContentSecurityPolicy>) -> Self` — Sends `policy`; `None` leaves the middleware off
 ## `controller::middleware::cors`
 
 - `struct` **Cors**` { enable: bool, allow_origins: Vec<String>, allow_headers: Vec<String>, allow_methods: Vec<String>, expose_headers: Vec<String>, allow_credentials: bool, max_age: Option<u64>, vary: Vec<String> }` — CORS middleware configuration
@@ -1214,6 +1281,14 @@ since they restate the trait's own API.
 - `variant` **None**
 - `variant` **Other**
 - `variant` **Xml**
+## `controller::middleware::host_authorization`
+
+- `struct` **HostAuthorization** — The `host_authorization` middleware
+
+### `HostAuthorization`
+
+- `fn` **allowing**`(hosts: impl Trait) -> Self` — Allows exactly `hosts`, written as in `server.hosts`
+- `fn` **new**`(ctx: &AppContext) -> Self` — Allows the hosts in `server.hosts`; in production, without a list, the
 ## `controller::middleware::limit_payload`
 
 - `enum` **DefaultBodyLimitKind**
@@ -1228,6 +1303,14 @@ since they restate the trait's own API.
 - `struct` **Config**` { enable: bool }`
 - `struct` **Middleware** — [`Middleware`] struct responsible for logging HTTP requests
 - `fn` **new**`(config: &Config, environment: &Environment) -> Middleware` — Creates a new instance of [`Middleware`] by cloning the [`Config`]
+## `controller::middleware::method_override`
+
+- `struct` **Config**` { enable: bool }` — `server.middlewares.method_override`
+- `struct` **MethodOverride** — The `method_override` middleware
+
+### `MethodOverride`
+
+- `fn` **new**`(config: Config, ctx: &AppContext) -> Self` — Follows `config`
 ## `controller::middleware::powered_by`
 
 - `struct` **Middleware** — [`Middleware`] struct responsible for managing the identifier value for the
@@ -1284,10 +1367,22 @@ since they restate the trait's own API.
 ## `controller::monitoring`
 
 - `struct` **Health**` { ok: bool }` — Represents the health status of the application
-- `fn` **draw**`(routes: &mut RouteSet)` — Draws `/_readiness`, `/_ping` and `/_health`. The boot draws them ahead of
+- `fn` **draw**`(routes: &mut RouteSet)` — Draws `/_readiness`, `/_ping`, `/_health` and `/up`. The boot draws them
 - `fn` **health**`() -> Result<Response>` — Check application ping endpoint
 - `fn` **ping**`() -> Result<Response>` — Check application ping endpoint
 - `fn` **readiness**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Check the readiness of the application by sending a ping request to
+- `fn` **up**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Rails' `/up`: 200 once the application has booted, 503 until then
+## `controller::rate_limit`
+
+- `struct` **RateLimit** — A limit on the routes it is layered on. See the [module docs](self)
+- `struct` **RateLimited** — The service of [`RateLimit`]
+
+### `RateLimit`
+
+- `fn` **by**`(self: Self, by: impl Trait) -> Self` — Counts by what `by` returns instead of by address (Rails' `by:`)
+- `fn` **name**`(self: Self, name: impl Trait) -> Self` — Tells two limits on one route apart (Rails' `name:`)
+- `fn` **new**`(to: u32, within: Duration) -> Self` — At most `to` requests from one address to one route in `within`
+- `fn` **with**`(self: Self, with: impl Trait) -> Self` — Answers a request over the limit with `with` (Rails' `with:`), such as
 ## `controller::routing`
 
 - `enum` **Constraint** — A condition a request must meet for the route to run; when none of a
@@ -1424,6 +1519,7 @@ since they restate the trait's own API.
 - `fn` **param**`(self: &mut Self, param: &str) -> &mut Self` — Keys the record by `param` instead of `id`: Rails' `param: :slug`
 - `fn` **param_name**`(self: &Self) -> &str` — The parameter that holds the record key: `id`, or what
 - `fn` **path**`(self: &Self) -> &Pattern` — The full path, scopes included: `/api/posts/{id}`
+- `fn` **rate_limit**`(self: &mut Self, to: u32, within: Duration) -> &mut Self` — Answers `429` to the requests over `to` from one address in `within`:
 - `fn` **route_name**`(self: &Self) -> Option<&str>` — The name, scope prefixes included: `api_post`. Scope prefixes are
 - `fn` **source**`(self: &Self) -> &Location` — Where the route was drawn: the file and line of the drawing call
 - `fn` **to_action**`(self: &Self) -> String` — The route as `controller#action` (`api/posts#show`), as Rails prints
@@ -1453,6 +1549,7 @@ since they restate the trait's own API.
 
 ### `RouteSet`
 
+- `fn` **allow_unauthenticated**`(self: &mut Self, draw: F) -> &mut Self where F: FnOnce` — Draws `draw` with its routes open to signed-out requests, under a
 - `fn` **any**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — Every verb at `path` runs `handler`: Rails' `match via: :all`
 - `fn` **check**`(self: &Self) -> RouteCheck` — Runs every check the boot runs: errors (a verb and path drawn twice,
 - `fn` **constraint_fn**`(self: &mut Self, check: F) -> &mut Self where F: Fn + Send + Sync` — Requires every request to the current scope to pass `check`: Rails'
@@ -1702,6 +1799,15 @@ since they restate the trait's own API.
 
 - `fn` **get**`(self: &Self, name: &str) -> Result<&Db>` — The database called `name`
 - `fn` **new**`(dbs_config: HashMap<String, Database>) -> Result<Self>` — Open every database in `dbs_config`, on the system clock
+## `db::encryption`
+
+- `trait` **KeySource** — Where the encryption keys come from
+- `struct` **MasterKey** — Keys made from the one secret in `LOCO_MASTER_KEY`
+- `fn` **install**`(sources: &[&dyn KeySource]) -> Result<bool>` — Makes the keys of the first of `sources` that has any the ones `#[encrypts]`
+
+### `KeySource`
+
+- `fn` **keys**`(self: &Self) -> Result<Option<EncryptionConfig>>` — The keys; `None` when this source has none
 ## `doctor`
 
 - `struct` **Check**` { status: CheckStatus, message: String, description: Option<String> }` — Represents the result of a resource check
@@ -1717,6 +1823,7 @@ since they restate the trait's own API.
 - `fn` **check_queue**`(config: &Config) -> Check` — Checks the Redis connection
 - `fn` **check_routes**`() -> Check` — The boot-time route check, without booting: every conflict the router
 - `fn` **check_spawn**`(root: &Path) -> Check` — Finds each bare `tokio::spawn` whose future reaches the ORM
+- `fn` **check_unscoped**`(root: &Path) -> Check` — Finds ORM statements on a path with no database scope: a
 - `fn` **check_wiring**`(ctx: &AppContext, root: &Path) -> Result<Vec<Check>>` — Finds code that exists but is never reached
 - `fn` **run_all**`(app_context: &AppContext, production: bool) -> Result<BTreeMap<Resource, Check>>` — Runs checks for all configured resources
 
@@ -1743,6 +1850,7 @@ since they restate the trait's own API.
 - `variant` **Queue**
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
 - `variant` **Spawn** — A bare `tokio::spawn` whose future reaches the ORM
+- `variant` **Unscoped** — ORM statements on a path with no database scope: a thread, a
 - `variant` **Wiring** — Hand-written code that exists but is never reached
 ## `environment`
 
@@ -1889,6 +1997,29 @@ since they restate the trait's own API.
 - `variant` **Hourly**
 - `variant` **Minutely**
 - `variant` **Never**
+## `logger::filter`
+
+- `const` **DEFAULT_PARAMETERS** — The parts of a name that filter its value when `logger.filter_parameters`
+- `const` **FILTERED** — What a filtered value shows as
+- `struct` **Filtered** — A [`MakeWriter`] whose lines go through the filter before `W` gets them
+- `struct` **FilteredFields** — Formats `tracing` fields as the default does, with a filtered field's whole
+- `struct` **FilteredWriter** — The writer of [`Filtered`]. An event is written in one call, so a value is
+- `struct` **ParameterFilter** — Which names have their values filtered
+- `fn` **add**`(name: &str)` — Adds `name` to the filter, as Rails does for an `encrypts` column
+- `fn` **current**`() -> Arc<ParameterFilter>` — The filter log lines go through now
+- `fn` **install**`(parameters: Option<&[String]>)` — Makes `parameters` (`logger.filter_parameters`), or the defaults, the
+
+### `Filtered<W>`
+
+- `fn` **new**`(writer: W) -> Self` — Filters what goes to `writer`, in the `compact` or `json` format
+- `fn` **pretty**`(writer: W) -> Self` — Filters the `pretty` format, which lists fields as `name: value`
+
+### `ParameterFilter`
+
+- `fn` **line**`(self: &Self, line: &str) -> Cow<str>` — `line` with the value of every filtered name in it replaced
+- `fn` **matches**`(self: &Self, name: &str) -> bool` — Whether the value of `name` is filtered
+- `fn` **new**`(parts: impl Trait) -> Self` — Filters every name that contains one of `parts`, ignoring case
+- `fn` **without**`(self: &Self, part: &str) -> Self` — This filter without `part`
 ## `mailer`
 
 - `struct` **Args**` { from: Option<String>, to: String, reply_to: Option<String>, locals: Value, bcc: Option<String>, cc: Option<String>, headers: Option<EmailHeaders> }` — The arguments struct for specifying email details such as sender, recipient,

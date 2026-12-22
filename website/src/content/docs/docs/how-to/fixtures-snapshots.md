@@ -24,7 +24,7 @@ use insta::assert_debug_snapshot;
 use loco_rs::testing::prelude::*;
 
 let boot = boot_test::<App>().await.unwrap();
-let user = User::find_by_email("user1@example.com", &boot.app_context.db).await;
+let user = User::find_by_email("user1@example.com").on(&boot.app_context.db).await;
 
 assert_debug_snapshot!(user);
 ```
@@ -33,13 +33,13 @@ The first run writes a `.snap` file under a `snapshots/` folder next to your tes
 
 ## 3. Redact dynamic fields before snapshotting
 
-A freshly created user has a random UUID `pid`, an incrementing `id`, a bcrypt `password` hash, and `created_at`/`updated_at` timestamps — all of which change every run and would break the snapshot. Wrap the assertion in `insta::with_settings!` with one of Loco's cleanup filter sets:
+A freshly created user has an incrementing `id`, a `password_digest` with a new salt each time, and `created_at`/`updated_at` timestamps — all of which change every run and would break the snapshot. `cleanup_user_model()` does not match a `password_digest` field, so snapshot the fields you care about or add a filter for it. Wrap the assertion in `insta::with_settings!` with one of Loco's cleanup filter sets:
 
 ```rust
 use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::testing::prelude::*;
 
-let res = User::create_with_password(&params, &boot.app_context.db).await;
+let res = User::register("new@example.com", "securepassword").await;
 
 with_settings!({
     filters => cleanup_user_model()
@@ -81,7 +81,7 @@ macro_rules! configure_insta {
 
 #[tokio::test]
 #[serial]
-async fn can_find_by_pid() {
+async fn can_find_by_email() {
     configure_insta!();
     // ...
 }

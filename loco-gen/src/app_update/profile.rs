@@ -139,7 +139,10 @@ pub fn detect(root: &Path) -> Result<Settings> {
     let background = background(&config)?;
     let asset = if root.join("frontend").is_dir() {
         Some(Asset { kind: "client" })
-    } else if root.join("assets").is_dir() {
+    } else if root.join("src/initializers/view_engine.rs").is_file()
+        || root.join("assets/static").is_dir()
+    {
+        // Not `assets/` alone: mail templates live there in every app.
         Some(Asset { kind: "server" })
     } else {
         None
@@ -148,7 +151,9 @@ pub fn detect(root: &Path) -> Result<Settings> {
     Ok(Settings {
         package_name: name.to_string(),
         module_name: heck::ToSnakeCase::to_snake_case(name),
-        auth: root.join("src/controllers/auth.rs").is_file(),
+        // `generate authentication`, or the controller older apps started with.
+        auth: root.join("src/models/session.rs").is_file()
+            || root.join("src/controllers/auth.rs").is_file(),
         mailer: root.join("src/mailers").is_dir(),
         db,
         background,
@@ -160,6 +165,7 @@ pub fn detect(root: &Path) -> Result<Settings> {
         features,
         loco_version_text,
         os: if cfg!(windows) { "windows" } else { "linux" },
+        kamal: root.join("config/deploy.yml").is_file(),
     })
 }
 

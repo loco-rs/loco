@@ -7,7 +7,7 @@
 # secret or a localhost database is worse than one that refuses to boot.
 #
 # The variables this file requires:
-#   DATABASE_URL, JWT_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
+#   DATABASE_URL, JWT_SECRET, SESSION_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
 #   depending on which features you generated.
 
 # Application logging configuration
@@ -37,6 +37,9 @@ server:
   # The UI hostname or IP address that mailers will point to.
   # Required: links in outgoing mail have to name the real host.
   host: <%= get_env(name="HOST") %>
+  # The hosts this app answers for; any other gets a 403. Without a list it is
+  # the one in `host`. `.example.com` includes the subdomains.
+  # hosts: [example.com, .example.com]
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
   {%- if settings.asset %}
@@ -87,13 +90,23 @@ queue:
   # Dangerously flush all data in Redis on startup. dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_flush: false
   {% elif settings.background.queue_kind == "Postgres" %}
-  # Postgres connection URI. Commonly the same value as DATABASE_URL.
+  {%- if settings.db and settings.db.kind == "pg" %}
+  # The queue lives in the app database.
+  uri: <%= get_env(name="DATABASE_URL") %>
+  {%- else %}
+  # Postgres connection URI.
   uri: <%= get_env(name="QUEUE_URL") %>
+  {%- endif %}
   # Dangerously flush all data in the queue table on startup. dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_flush: false
   {% elif settings.background.queue_kind == "Sqlite" %}
+  {%- if settings.db and settings.db.kind == "sqlite" %}
+  # The queue lives in the app database.
+  uri: <%= get_env(name="DATABASE_URL") %>
+  {%- else %}
   # SQLite connection URI
   uri: <%= get_env(name="QUEUE_URL") %>
+  {%- endif %}
   # Dangerously flush all data in the queue table on startup. dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_flush: false
   {% endif %}

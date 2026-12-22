@@ -29,11 +29,8 @@ const LOCO_MACROS_DEP: (&str, &str) = ("Cargo.toml", r"(?m)^loco-macros [^,]*,")
 // rejects it outright ("crate version already uploaded"), and the version a
 // user sees from `loco --version` names a release the binary is not.
 const LOCO_NEW_VERSION: (&str, &str) = ("loco-new/Cargo.toml", r"(?m)^version.*$");
-// loco-gen renders `app update` with the CLI crate's templates.
-const LOCO_NEW_DEP: (&str, &str) = (
-    "loco-gen/Cargo.toml",
-    r#"(?m)^(loco-new = \{.*version = )"[^"]*""#,
-);
+// loco-rs embeds the CLI crate's templates for `app update`.
+const LOCO_NEW_DEP: (&str, &str) = ("Cargo.toml", r#"(?m)^(loco-new = \{.*version = )"[^"]*""#);
 const LOCO_VERSION_CONST: (&str, &str) = (
     "loco-new/src/lib.rs",
     r#"(?m)^pub const LOCO_VERSION: &str = "[^"]*";$"#,
@@ -164,8 +161,8 @@ pub fn bump_version(version: &Version) -> Result<()> {
     have to be on the index first. Publishing out of order fails at the last
     step, not the first.
 
-    $ cd loco-new && cargo publish      # the `loco new` CLI, crate `loco`
     $ cd loco-gen && cargo publish
+    $ cd loco-new && cargo publish      # the `loco new` CLI, crate `loco`
     $ cd loco-macros && cargo publish
     $ cargo publish
 

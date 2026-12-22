@@ -35,7 +35,7 @@ use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
 
-use crate::bgworker::JobStatus;
+use crate::bgworker::{inspect::JobView, JobFilter, JobStatus, Queue};
 use crate::{
     app::{AppContext, Hooks},
     boot::{
@@ -456,6 +456,10 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
     },
+    /// Generate sign-in with an email address and a password: the `User` and
+    /// `Session` models, their migration, controllers and mailer
+    #[cfg(loco_db)]
+    Authentication {},
     /// Generate OAuth sign-in for a provider (github, google, or a generic
     /// OAuth2/OIDC provider): a controller, its config and the `oauth`
     /// feature.
@@ -595,6 +599,8 @@ impl ComponentArg {
             Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),
             Self::Data { name } => Ok(loco_gen::Component::Data { name }),
+            #[cfg(loco_db)]
+            Self::Authentication {} => Ok(loco_gen::Component::Authentication {}),
             Self::Oauth { provider } => Ok(loco_gen::Component::OAuth { provider }),
             Self::Deployment { kind } => Ok(kind.to_generator_component(config)),
             Self::Override {
@@ -794,6 +800,23 @@ fn default_purge_statuses() -> Vec<JobStatus> {
 
 #[derive(Subcommand)]
 enum JobsCommands {
+    /// Lists jobs, newest first.
+    List {
+        /// Only jobs on this queue
+        #[arg(long)]
+        queue: Option<String>,
+        /// Only jobs in these statuses, comma separated
+        #[arg(long, use_value_delimiter = true)]
+        status: Option<Vec<JobStatus>>,
+        /// At most this many jobs
+        #[arg(long, default_value_t = 100)]
+        limit: usize,
+    },
+    /// Shows one job: its arguments, attempts and last error.
+    Show {
+        /// The job's id
+        id: String,
+    },
     /// Cancels jobs with the specified names, setting their status to
     /// `cancelled`.
     Cancel {
@@ -1135,7 +1158,8 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
 
     let app_context = create_context::<H>(&environment, config).await?;
 
-    if !H::init_logger(&app_context)? {
+    // `--json` prints one object on stdout and nothing else.
+    if !cli.output.json && !H::init_logger(&app_context)? {
         match &cli.command {
             // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
             Commands::Db { verbose, .. } => {
@@ -1221,7 +1245,7 @@ async fn dispatch_common<H: Hooks>(
             run_task::<H>(&app_context, name.as_ref(), &vars).await?;
         }
         Commands::Jobs { command } => {
-            handle_job_command(command, &app_context).await?;
+            return handle_job_command(command, &app_context).await;
         }
         Commands::Scheduler {
             name,
@@ -1437,7 +1461,8 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
     let config = H::load_config(&environment).await?;
     let app_context = create_context::<H>(&environment, config).await?;
 
-    if !H::init_logger(&app_context)? {
+    // `--json` prints one object on stdout and nothing else.
+    if !cli.output.json && !H::init_logger(&app_context)? {
         logger::init::<H>(&app_context.config.logger)?;
     }
 
@@ -1528,17 +1553,108 @@ fn start_mode_from_flags(
     }
 }
 
-async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> crate::Result<()> {
-    let Some(queue) = app_context.queue_provider.clone() else {
-        return Err(Error::Message("queue not configured".to_string()));
+fn job_table(jobs: &[JobView]) -> String {
+    let mut out = format!(
+        "{:<26}  {:<24}  {:<12}  {:<10}  {:>8}  ERROR",
+        "ID", "NAME", "QUEUE", "STATUS", "ATTEMPTS"
+    );
+    for job in jobs {
+        let _ = write!(
+            out,
+            "\n{:<26}  {:<24}  {:<12}  {:<10}  {:>8}  {}",
+            job.id,
+            job.name,
+            job.queue,
+            job.status.to_string(),
+            job.attempts,
+            job.error_line(60)
+        );
+    }
+    out
+}
+
+fn job_details(job: &JobView) -> String {
+    let time = |t: Option<chrono::DateTime<chrono::Utc>>| {
+        t.map_or_else(|| "-".to_string(), |t| t.to_rfc3339())
     };
+    let mut out = format!(
+        "id:       {}\nname:     {}\nqueue:    {}\nstatus:   {}\nattempts: {}\npriority: {}\ntags:     \
+         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nargs:     {}",
+        job.id,
+        job.name,
+        job.queue,
+        job.status,
+        job.attempts,
+        job.priority,
+        job.tags.join(", "),
+        job.run_at.to_rfc3339(),
+        time(job.created_at),
+        time(job.updated_at),
+        job.args
+    );
+    if let Some(error) = &job.last_error {
+        let _ = write!(out, "\nlast error:\n{error}");
+    }
+    if let Some(backtrace) = &job.backtrace {
+        let _ = write!(out, "\nbacktrace:\n{backtrace}");
+    }
+    out
+}
+
+async fn handle_job_command(
+    command: JobsCommands,
+    app_context: &AppContext,
+) -> Result<Reply, CliError> {
+    let Some(queue) = app_context.queue_provider.clone() else {
+        return Err(CliError::new("not_configured", "queue not configured")
+            .hint("set `queue:` in the environment's config file"));
+    };
+    let failed = |err: Error| CliError::new("queue_error", err.to_string());
 
     match &command {
-        JobsCommands::Cancel { name } => queue.cancel_jobs(name).await,
+        JobsCommands::List {
+            queue: name,
+            status,
+            limit,
+        } => {
+            let filter = JobFilter {
+                queue: name.clone(),
+                status: status.clone(),
+                limit: Some(*limit),
+                ..JobFilter::default()
+            };
+            let jobs = queue.list_jobs(&filter).await.map_err(failed)?;
+            let jobs: Vec<JobView> = jobs.iter().map(JobView::from).collect();
+            Ok(Reply {
+                text: job_table(&jobs),
+                json: serde_json::json!({ "jobs": jobs }),
+            })
+        }
+        JobsCommands::Show { id } => {
+            let job = queue.get_job(id).await.map_err(failed)?.ok_or_else(|| {
+                CliError::not_found("job_not_found", format!("no job with id `{id}`"))
+                    .hint("run `cargo loco jobs list` to list jobs")
+            })?;
+            let job = JobView::from(&job);
+            Ok(Reply {
+                text: job_details(&job),
+                json: serde_json::json!({ "job": job }),
+            })
+        }
+        other => Ok(run_job_operation(other, &queue).await?),
+    }
+}
+
+/// The operations on the queue.
+async fn run_job_operation(command: &JobsCommands, queue: &Queue) -> crate::Result<Reply> {
+    match command {
+        // Answered by the caller.
+        JobsCommands::List { .. } | JobsCommands::Show { .. } => {}
+        JobsCommands::Cancel { name } => queue.cancel_jobs(name).await?,
         JobsCommands::Tidy {} => {
             queue
                 .clear_by_status(vec![JobStatus::Completed, JobStatus::Cancelled])
-                .await
+                .await?;
         }
         JobsCommands::Purge {
             max_age,
@@ -1546,37 +1662,42 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
             dump,
         } => {
             let status = status.clone().unwrap_or_else(default_purge_statuses);
-
-            if let Some(path) = dump {
-                let dump_path = queue
-                    .dump(path.as_path(), Some(&status), Some(*max_age))
-                    .await?;
-
-                say!("Jobs successfully dumped to: {}", dump_path.display());
+            let dumped = match dump {
+                Some(path) => Some(
+                    queue
+                        .dump(path.as_path(), Some(&status), Some(*max_age))
+                        .await?,
+                ),
+                None => None,
+            };
+            queue.clear_jobs_older_than(*max_age, &status).await?;
+            if let Some(path) = dumped {
+                return Ok(dump_reply(&path));
             }
-
-            queue.clear_jobs_older_than(*max_age, &status).await
         }
         JobsCommands::Dump { status, folder } => {
-            let dump_path = queue.dump(folder.as_path(), status.as_ref(), None).await?;
-            say!("Jobs successfully dumped to: {}", dump_path.display());
-            Ok(())
+            let path = queue.dump(folder.as_path(), status.as_ref(), None).await?;
+            return Ok(dump_reply(&path));
         }
-        JobsCommands::Import { file } => queue.import(file.as_path()).await,
+        JobsCommands::Import { file } => queue.import(file.as_path()).await?,
         JobsCommands::Retry { id } => {
             let retried = queue.retry_failed(id.as_deref()).await?;
             // The count is the whole point: `--id` on an already-retried or
             // non-existent job is not an error, it just matches nothing.
-            say!("{retried} job(s) moved back to the queue");
-            if retried > 0 {
-                say!(
-                    "note: on the Redis provider these are queued to `default` — the queue a job \
-                     was submitted to is not recorded once it fails"
-                );
-            }
-            Ok(())
+            return Ok(Reply {
+                json: serde_json::json!({ "retried": retried }),
+                text: format!("{retried} job(s) moved back to the queue"),
+            });
         }
-        JobsCommands::Requeue { from_age } => queue.requeue(from_age).await,
+        JobsCommands::Requeue { from_age } => queue.requeue(from_age).await?,
+    }
+    Ok(Reply::silent())
+}
+
+fn dump_reply(path: &std::path::Path) -> Reply {
+    Reply {
+        json: serde_json::json!({ "path": path }),
+        text: format!("Jobs successfully dumped to: {}", path.display()),
     }
 }
 

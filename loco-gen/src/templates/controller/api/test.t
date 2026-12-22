@@ -17,7 +17,10 @@ use serial_test::serial;
 async fn can_get_{{ name | plural | snake_case }}() {
     request::<App, _, _>(|request, _ctx| async move {
         let res = request.get("/api/{{ name | plural | snake_case }}").await;
-{% if auth %}        // this route takes an `auth::JWT` extractor, so an anonymous request is
+{% if closed and not extractor %}        // every route needs a signed-in user unless `src/routes.rs` draws it in
+        // `routes.allow_unauthenticated(..)`
+        assert_eq!(res.status_code(), 401);
+{% elif auth %}        // this route takes an `auth::JWT` extractor, so an anonymous request is
         // rejected. To exercise the handler itself, register and log in a user
         // first and send `Authorization: Bearer <token>` -- see
         // https://loco.rs/docs/how-to/jwt-auth
@@ -35,7 +38,7 @@ async fn can_get_{{ name | plural | snake_case }}() {
 async fn can_call_{{action.name}}() {
     request::<App, _, _>(|request, _ctx| async move {
         let res = request.{{action.verb}}("/api/{{ name | plural | snake_case }}{{action.test_path}}").await;
-        assert_eq!(res.status_code(), {% if auth %}401{% else %}200{% endif %});
+        assert_eq!(res.status_code(), {% if closed %}401{% else %}200{% endif %});
     })
     .await;
 }

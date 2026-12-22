@@ -8,6 +8,7 @@
 use std::{future::Future, sync::Arc};
 
 use crate::{
+    app::AppContext,
     config::{Errors, ValidationResponse},
     controller::routing::RouteTable,
 };
@@ -15,6 +16,7 @@ use crate::{
 tokio::task_local! {
     static ERRORS: Arc<Errors>;
     static ROUTES: RouteTable;
+    static CONTEXT: Arc<AppContext>;
 }
 
 /// Runs `future` with `errors` as the config error responses are built from.
@@ -30,6 +32,18 @@ pub fn validation_response() -> ValidationResponse {
     ERRORS
         .try_with(|errors| errors.validation_response)
         .unwrap_or_default()
+}
+
+/// Runs `future` with `ctx` as the app a layer on a route belongs to.
+#[allow(clippy::future_not_send)]
+pub async fn with_context<F: Future>(ctx: Arc<AppContext>, future: F) -> F::Output {
+    CONTEXT.scope(ctx, future).await
+}
+
+/// The app serving this request; `None` outside a request. A tower layer on a
+/// route has no other way to it.
+pub fn context() -> Option<Arc<AppContext>> {
+    CONTEXT.try_with(Clone::clone).ok()
 }
 
 /// Runs `future` with `routes` as the table `path()` builds URLs from.

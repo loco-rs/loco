@@ -1,6 +1,7 @@
 mod anchors;
 #[cfg(feature = "with-db")]
 mod attachments;
+mod authentication;
 mod controller;
 mod deployment;
 #[cfg(feature = "with-db")]

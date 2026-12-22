@@ -6,7 +6,7 @@ pub mod fix;
 mod profile;
 pub mod template;
 
-use std::{fs, path::Path, process::Command};
+use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
 pub use profile::detect;
 
@@ -15,9 +15,11 @@ use crate::{Error, Result};
 /// The paths the framework owns: compared unless every file is asked for. The
 /// rest of a generated app is the app's own code, as in Rails.
 const OWNED_DIRS: &[&str] = &[
-    "config/", ".cargo/", ".github/", ".claude/", ".agents/", "src/bin/",
+    "bin/", ".kamal/", "config/", ".cargo/", ".github/", ".claude/", ".agents/", "src/bin/",
 ];
 const OWNED_FILES: &[&str] = &[
+    "Dockerfile",
+    ".dockerignore",
     ".gitignore",
     ".rustfmt.toml",
     "rust-analyzer.toml",
@@ -100,7 +102,13 @@ pub fn write(root: &Path, path: &str, content: &[u8]) -> Result<()> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(target, content)?;
+    fs::write(&target, content)?;
+    // As `loco new` leaves the scripts it writes.
+    #[cfg(unix)]
+    if path.starts_with("bin/") {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o755))?;
+    }
     Ok(())
 }
 
@@ -108,26 +116,87 @@ fn owned(path: &str) -> bool {
     OWNED_FILES.contains(&path) || OWNED_DIRS.iter().any(|dir| path.starts_with(dir))
 }
 
-/// Renders `loco new` for `settings` into a temporary directory.
-fn render(settings: &template::Settings) -> Result<tree_fs::Tree> {
+/// The version and name of a migration file: `m20250101_120000`, `create_users`.
+fn migration(path: &str) -> Option<(&str, &str)> {
+    let module = path.strip_prefix("src/migrations/")?.strip_suffix(".rs")?;
+    let (version, name) = (module.get(..16)?, module.get(16..)?);
+    let digits = version.bytes().enumerate().all(|(i, b)| match i {
+        0 => b == b'm',
+        9 => b == b'_',
+        _ => b.is_ascii_digit(),
+    });
+    (digits && name.starts_with('_')).then_some((version, &name[1..]))
+}
+
+/// A generated migration is stamped with the time it was rendered. Give it the
+/// name the app's own has, so the two are compared; `known` keeps one name per
+/// migration across renderings.
+fn settle_migrations(
+    rendered: template::Rendered,
+    root: &Path,
+    known: &mut BTreeMap<String, String>,
+) -> template::Rendered {
+    let apps: Vec<String> = fs::read_dir(root.join("src/migrations"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| format!("src/migrations/{}", e.file_name().to_string_lossy()))
+        .collect();
+    let mut renames = Vec::new();
+    for path in rendered.keys() {
+        let Some((version, name)) = migration(path) else {
+            continue;
+        };
+        let made = format!("{version}_{name}");
+        let module = known.entry(name.to_string()).or_insert_with(|| {
+            apps.iter()
+                .filter_map(|p| migration(p))
+                .find(|(_, other)| *other == name)
+                .map_or_else(|| made.clone(), |(v, n)| format!("{v}_{n}"))
+        });
+        renames.push((made, module.clone()));
+    }
+    rendered
+        .into_iter()
+        .map(|(mut path, mut content)| {
+            for (from, to) in &renames {
+                path = path.replace(from, to);
+                if let Ok(text) = std::str::from_utf8(&content)
+                    && text.contains(from)
+                {
+                    content = text.replace(from, to).into_bytes();
+                }
+            }
+            (path, content)
+        })
+        .collect()
+}
+
+/// Writes a rendering into a temporary directory.
+fn lay_out(rendered: &template::Rendered) -> Result<tree_fs::Tree> {
     let out = tree_fs::TreeBuilder::default()
         .drop(true)
         .create()
         .map_err(|e| Error::Message(format!("cannot create a temporary directory: {e}")))?;
-    template::write_all(&template::render(settings)?, &out.root)?;
+    template::write_all(rendered, &out.root)?;
     Ok(out)
 }
 
 /// The generated secrets differ on every render: a line that does is taken from
 /// the app's line with the same key, so a secret is never offered for change.
 fn keep_secrets(first: &str, second: &str, current: &str) -> String {
-    let mut theirs = current.lines().filter(|l| key_of(l).is_some());
+    // The n-th `secret` of the template is the app's n-th.
+    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
     let mut out = String::new();
     for (line, again) in first.lines().zip(second.lines()) {
-        let kept = (line != again)
-            .then(|| key_of(line))
-            .flatten()
-            .and_then(|key| theirs.find(|l| key_of(l) == Some(key)));
+        let mut kept = None;
+        if let Some(key) = key_of(line) {
+            let nth = seen.entry(key).or_insert(0);
+            if line != again {
+                kept = current.lines().filter(|l| key_of(l) == Some(key)).nth(*nth);
+            }
+            *nth += 1;
+        }
         out.push_str(kept.unwrap_or(line));
         out.push('\n');
     }
@@ -166,11 +235,13 @@ fn format_rust(root: &Path, rendered: &Path, path: &str) {
 /// # Errors
 ///
 /// When `root` is not a Loco app or the templates cannot be rendered.
-pub fn plan(root: &Path, all: bool) -> Result<Vec<FileUpdate>> {
+pub fn plan(root: &Path, all: bool, templates: &template::Templates) -> Result<Vec<FileUpdate>> {
     let settings = detect(root)?;
-    let paths: Vec<String> = template::render(&settings)?.into_keys().collect();
-    let first = render(&settings)?;
-    let second = render(&settings)?;
+    let mut known = BTreeMap::new();
+    let first = settle_migrations(template::render(templates, &settings)?, root, &mut known);
+    let second = settle_migrations(template::render(templates, &settings)?, root, &mut known);
+    let paths: Vec<String> = first.keys().cloned().collect();
+    let (first, second) = (lay_out(&first)?, lay_out(&second)?);
     let mut files = Vec::new();
     for path in paths {
         // The placeholder a fresh app has until its frontend is built.
@@ -212,10 +283,10 @@ pub fn plan(root: &Path, all: bool) -> Result<Vec<FileUpdate>> {
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+    use std::{borrow::Cow, path::PathBuf, sync::Arc};
 
     use loco_new::{
-        generator::{executer::FileSystem, extract_default_template, Generator},
+        generator::{executer::FileSystem, extract_default_template, operations, Generator},
         settings,
         wizard::{AssetsOption, BackgroundOption, DBOption},
         OS,
@@ -238,6 +309,23 @@ mod tests {
         }
     }
 
+    /// The templates as `loco-rs` embeds them.
+    fn templates() -> template::Templates {
+        let source = extract_default_template().unwrap();
+        let files = template::read_all(&source.root)
+            .unwrap()
+            .into_iter()
+            .map(|(path, content)| (path, Cow::Owned(content)))
+            .collect();
+        fs::remove_dir_all(&source.root).ok();
+        let operations = operations::record().unwrap();
+        template::Templates {
+            lists: operations.lists,
+            keys: operations.keys,
+            files,
+        }
+    }
+
     fn new_app(settings: settings::Settings) -> tree_fs::Tree {
         let source = extract_default_template().unwrap();
         let out = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
@@ -253,6 +341,7 @@ mod tests {
     #[test]
     fn a_new_app_is_up_to_date() {
         use loco_new::wizard::Selections;
+        let templates = templates();
         for (db, bg, asset) in [
             (
                 DBOption::Sqlite,
@@ -294,7 +383,7 @@ mod tests {
             let ignore = app.root.join(".gitignore");
             let crlf = fs::read_to_string(&ignore).unwrap().replace('\n', "\r\n");
             fs::write(&ignore, crlf).unwrap();
-            let plan = plan(&app.root, true).unwrap();
+            let plan = plan(&app.root, true, &templates).unwrap();
             assert!(plan.len() > 10);
             let stale: Vec<String> = plan
                 .iter()
@@ -315,6 +404,7 @@ mod tests {
     /// apart from the generated secrets.
     #[test]
     fn a_replay_is_what_loco_new_writes() {
+        let templates = templates();
         for (db, background, asset, auth) in [
             (
                 DBOption::Sqlite,
@@ -343,6 +433,7 @@ mod tests {
                 features: settings::Features::default(),
                 loco_version_text: r#"version = "1.0""#.to_string(),
                 os: OS::Linux,
+                kamal: auth,
             };
             let ours = template::Settings {
                 package_name: "demo".to_string(),
@@ -374,6 +465,7 @@ mod tests {
                 },
                 loco_version_text: r#"version = "1.0""#.to_string(),
                 os: "linux",
+                kamal: auth,
             };
 
             let source = extract_default_template().unwrap();
@@ -385,7 +477,13 @@ mod tests {
             let mut expected = BTreeMap::new();
             read(&out.root, PathBuf::new(), &mut expected);
 
-            let actual = template::render(&ours).unwrap();
+            // Migrations are named after the second they were made in.
+            let expected = settle_migrations(expected, &out.root, &mut BTreeMap::new());
+            let actual = settle_migrations(
+                template::render(&templates, &ours).unwrap(),
+                &out.root,
+                &mut BTreeMap::new(),
+            );
             assert_eq!(
                 actual.keys().collect::<Vec<_>>(),
                 expected.keys().collect::<Vec<_>>()
@@ -412,12 +510,13 @@ mod tests {
 
     #[test]
     fn a_secret_stays_the_apps_own() {
-        let first = "auth:\n  secret: AAAA\n  expiration: 1\n";
-        let second = "auth:\n  secret: BBBB\n  expiration: 1\n";
-        let current = "auth:\n  secret: mine\n  expiration: 2\n";
+        // The first `secret` is fixed, the second generated.
+        let first = "auth:\n  secret: dev\n  secret: AAAA\n  expiration: 1\n";
+        let second = "auth:\n  secret: dev\n  secret: BBBB\n  expiration: 1\n";
+        let current = "auth:\n  secret: dev\n  secret: mine\n  expiration: 2\n";
         assert_eq!(
             keep_secrets(first, second, current),
-            "auth:\n  secret: mine\n  expiration: 1\n"
+            "auth:\n  secret: dev\n  secret: mine\n  expiration: 1\n"
         );
     }
 }

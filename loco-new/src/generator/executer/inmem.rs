@@ -40,6 +40,12 @@ impl Inmem {
 }
 
 impl Executer for Inmem {
+    fn authentication(&self, _app_name: &str) -> super::Result<()> {
+        Err(super::Error::msg(
+            "the in-memory target has no directory to generate into",
+        ))
+    }
+
     fn copy_file(&self, file_path: &Path) -> super::Result<PathBuf> {
         let file_content = fs_extra::file::read_to_string(self.source_path.join(file_path))?;
         self.file_store

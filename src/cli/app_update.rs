@@ -7,7 +7,8 @@ use std::{
 };
 
 use clap::Subcommand;
-use loco_gen::app_update::{self, diff, fix::Fix, FileUpdate};
+use include_dir::{include_dir, Dir, DirEntry};
+use loco_gen::app_update::{self, diff, fix::Fix, template::Templates, FileUpdate};
 use serde_json::{json, Value};
 
 use super::{
@@ -38,6 +39,27 @@ pub(super) enum AppCommands {
     },
 }
 
+/// `loco new`'s templates and what its script copies, from the build script.
+static TEMPLATES: Dir<'_> = include_dir!("$OUT_DIR/base_template");
+const OPERATIONS: &str = include_str!(concat!(env!("OUT_DIR"), "/app_update_ops.json"));
+
+fn templates() -> Result<Templates, CliError> {
+    let mut files = std::collections::BTreeMap::new();
+    let mut pending = vec![&TEMPLATES];
+    while let Some(dir) = pending.pop() {
+        for entry in dir.entries() {
+            match entry {
+                DirEntry::Dir(dir) => pending.push(dir),
+                DirEntry::File(file) => {
+                    let path = file.path().to_string_lossy().replace('\\', "/");
+                    files.insert(path, file.contents().into());
+                }
+            }
+        }
+    }
+    Templates::new(OPERATIONS, files).map_err(failed)
+}
+
 /// Runs the command; the caller prints the outcome.
 pub(super) fn run(command: &AppCommands, flags: &OutputArgs) -> Result<Reply, CliError> {
     let AppCommands::Update { all, fix, pretend } = command;
@@ -60,7 +82,7 @@ pub(super) fn run(command: &AppCommands, flags: &OutputArgs) -> Result<Reply, Cl
     if *fix {
         run_fixes(&root, mode, &mut prompt)
     } else {
-        let plan = app_update::plan(&root, *all).map_err(failed)?;
+        let plan = app_update::plan(&root, *all, &templates()?).map_err(failed)?;
         run_files(&root, &plan, mode, &mut prompt)
     }
 }

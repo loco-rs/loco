@@ -1,7 +1,4 @@
-{%- if settings.auth -%}
-mod auth;
-mod prepare_data;
-{%- else -%}
+{%- if not settings.auth -%}
 mod home;
 {%- endif -%}
 {%- if settings.asset and settings.asset.kind == "server" %}

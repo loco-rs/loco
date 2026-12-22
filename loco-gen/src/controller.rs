@@ -45,7 +45,11 @@ pub fn generate(
             "member": member,
         }));
     }
-    let vars = json!({"name": name, "actions": stubs, "auth": auth, "pkg_name": appinfo.app_name});
+    let mut vars =
+        json!({"name": name, "actions": stubs, "auth": auth, "pkg_name": appinfo.app_name});
+    let protected = r#gen::has_authentication(rrgen);
+    vars["extractor"] = json!(auth && !protected);
+    vars["closed"] = json!(auth || protected);
     r#gen::render_template(rrgen, Path::new("controller/api"), &vars)
 }
 

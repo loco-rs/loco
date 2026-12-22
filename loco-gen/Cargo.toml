@@ -15,7 +15,7 @@ rust-version.workspace = true
 [features]
 with-db = []
 # `app update`: renders `loco new`'s templates to compare an app against them.
-app-update = ["dep:loco-new", "dep:toml", "dep:tree-fs", "dep:rand", "dep:tera1"]
+app-update = ["with-db", "dep:toml", "dep:tree-fs", "dep:rand", "dep:tera1"]
 
 [lib]
 path = "src/lib.rs"
@@ -48,15 +48,9 @@ tera1 = { package = "tera", version = "1.20", default-features = false, optional
 toml = { version = "0.8", optional = true }
 tree-fs = { version = "0.3", optional = true }
 
-# The `loco` CLI's library: the app templates and the script that copies them, at
-# exactly this crate's version (`build.rs` reads its internals). A build
-# dependency only: see `build.rs`.
-[build-dependencies]
-loco-new = { package = "loco", path = "../loco-new", version = "=1.4.0", optional = true }
-serde_json = { workspace = true }
-
 [dev-dependencies]
-# To check that a replayed rendering is what `loco new` writes.
+# To check that a replayed rendering is what `loco new` writes. A cycle cargo
+# allows: `loco` depends on this crate.
 loco-new = { package = "loco", path = "../loco-new" }
 tree-fs = { version = "0.3" }
 syn = { version = "2", features = ["full"] }

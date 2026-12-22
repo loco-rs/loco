@@ -1,8 +1,10 @@
 //! The storage and signing the attachment methods, which take no `ctx`, use:
-//! the app's in scope (a request, job or task), else the last booted app's, as
-//! the database is found.
+//! the app's in scope (a request, job or task), else that of the app whose
+//! database is in scope (`ctx.db.scope(..)`). There is no process default, as
+//! there is none for the database.
 
 use std::{
+    collections::BTreeMap,
     future::Future,
     sync::{Arc, Mutex, PoisonError, RwLock},
     time::Duration,
@@ -16,14 +18,15 @@ use crate::{
     app::AppContext,
     config::Config,
     environment::Environment,
-    orm::{MessageVerifier, Timestamp},
+    orm::{Current, Db, MessageVerifier, Role, Timestamp},
     storage::Storage,
     Error, Result,
 };
 
 tokio::task_local! { static SCOPED: Arc<Service>; }
 
-static DEFAULT: RwLock<Option<Arc<Service>>> = RwLock::new(None);
+/// Each booted app's, by the pool of its database.
+static APPS: RwLock<BTreeMap<u64, Arc<Service>>> = RwLock::new(BTreeMap::new());
 
 static PENDING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
 
@@ -202,9 +205,11 @@ pub(crate) fn matches_declared(blob: &Blob, data: &[u8]) -> bool {
         && blob.checksum.as_deref().is_none_or(|c| c == checksum(data))
 }
 
-/// The process default: the app booted last.
-pub(crate) fn set_default(service: Arc<Service>) {
-    *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Some(service);
+/// Records the app whose database is `db`.
+pub(crate) fn register(db: &Db, service: Arc<Service>) {
+    APPS.write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(db.pool_id(Role::Writing), service);
 }
 
 /// The service in scope only, without the process default: what a spawned task
@@ -217,9 +222,15 @@ pub(crate) fn current() -> Result<Arc<Service>> {
     if let Ok(service) = SCOPED.try_with(Clone::clone) {
         return Ok(service);
     }
-    DEFAULT
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone()
-        .ok_or_else(|| Error::string("no storage in scope: boot the app first"))
+    Current::db()
+        .map(|db| db.pool_id(Role::Writing))
+        .and_then(|pool| {
+            APPS.read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(&pool)
+                .cloned()
+        })
+        .ok_or_else(|| {
+            Error::string("no storage in scope: run inside the app's `ctx.db.scope(..)`")
+        })
 }

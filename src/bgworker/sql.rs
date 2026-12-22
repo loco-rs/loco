@@ -39,6 +39,31 @@ where
     Ok(())
 }
 
+/// A row's `task_data`.
+///
+/// `SQLite` gives a `JSON` column numeric affinity, so arguments that are a
+/// bare number come back as an integer or a real, not as text.
+fn task_data<R>(row: &R) -> Result<serde_json::Value>
+where
+    R: sqlx::Row,
+    for<'a> &'a str: sqlx::ColumnIndex<R>,
+    for<'r> serde_json::Value: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
+    for<'r> Option<i64>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
+    for<'r> Option<f64>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
+{
+    let error = match row.try_get::<serde_json::Value, _>("task_data") {
+        Ok(data) => return Ok(data),
+        Err(error) => error,
+    };
+    if let Ok(Some(integer)) = row.try_get::<Option<i64>, _>("task_data") {
+        return Ok(integer.into());
+    }
+    if let Ok(Some(real)) = row.try_get::<Option<f64>, _>("task_data") {
+        return Ok(real.into());
+    }
+    Err(error.into())
+}
+
 /// Converts a database row into a [`Job`] object.
 ///
 /// This function manually extracts the necessary fields from a row to populate a
@@ -62,6 +87,8 @@ where
     for<'r> Option<i64>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
     for<'r> i32: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
     for<'r> i64: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
+    for<'r> Option<f64>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
+    for<'r> Option<String>: sqlx::Decode<'r, R::Database> + sqlx::Type<R::Database>,
 {
     let tags_json: Option<serde_json::Value> = row.try_get("tags").unwrap_or_default();
     let tags = tags_json.and_then(|json_val| {
@@ -81,7 +108,7 @@ where
     Ok(Job {
         id: row.get("id"),
         name: row.get("name"),
-        data: row.get("task_data"),
+        data: task_data(row)?,
         status: row.get::<String, _>("status").parse().map_err(|err| {
             let status: String = row.get("status");
             tracing::error!(status, err = %err, "Unsupported job status in database");
@@ -99,6 +126,8 @@ where
             .or_else(|| row.try_get::<i32, _>("attempts").ok().map(i64::from))
             .and_then(|n| u32::try_from(n).ok())
             .unwrap_or_default(),
+        error_message: row.try_get("last_error").unwrap_or_default(),
+        backtrace: row.try_get("backtrace").unwrap_or_default(),
     })
 }
 
@@ -169,10 +198,12 @@ pub trait Driver: Send + Sync + 'static {
         error: &crate::Error,
     ) -> impl std::future::Future<Output = crate::Result<()>> + Send;
 
-    /// Counts one more failed attempt for a job and returns the new count.
+    /// Counts one more failed attempt for a job, keeps why it failed and
+    /// returns the new count.
     fn record_attempt(
         pool: &Self::Pool,
         id: &JobId,
+        error: &crate::Error,
     ) -> impl std::future::Future<Output = crate::Result<u32>> + Send;
 
     /// Puts a failed job back in the queue to run again at `run_at`.
@@ -229,8 +260,15 @@ async fn handle_failure<D: Driver>(
 ) -> Result<()> {
     // Every failed run counts, retried or not, so a failed job shows how many
     // runs it took (`jobs show`).
-    let attempts = D::record_attempt(pool, &job.id).await?;
-    if let Some(policy) = policy
+    // Whatever goes wrong here, the job must not stay `processing`.
+    let attempts = match D::record_attempt(pool, &job.id, err).await {
+        Ok(attempts) => Some(attempts),
+        Err(record_err) => {
+            error!(error = %record_err, job_id = %job.id, "Failed to record job attempt");
+            None
+        }
+    };
+    if let Some((policy, attempts)) = policy.zip(attempts)
         && attempts <= policy.max_retries
     {
         let delay = chrono::Duration::from_std(policy.delay(attempts))

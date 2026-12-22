@@ -50,11 +50,19 @@ impl Driver for PgDriver {
         fail_job(pool, id, error).await
     }
 
-    async fn record_attempt(pool: &Self::Pool, id: &JobId) -> crate::Result<u32> {
+    async fn record_attempt(
+        pool: &Self::Pool,
+        id: &JobId,
+        error: &crate::Error,
+    ) -> crate::Result<u32> {
+        let (message, backtrace) = super::error_parts(error);
         let attempts: i32 = sqlx::query_scalar(
-            "UPDATE pg_loco_queue SET attempts = attempts + 1 WHERE id = $1 RETURNING attempts",
+            "UPDATE pg_loco_queue SET attempts = attempts + 1, last_error = $2, backtrace = $3 \
+             WHERE id = $1 RETURNING attempts",
         )
         .bind(id)
+        .bind(message)
+        .bind(backtrace)
         .fetch_one(pool)
         .await?;
         Ok(u32::try_from(attempts).unwrap_or(u32::MAX))
@@ -380,6 +388,8 @@ pub async fn initialize_database(pool: &PgPool) -> Result<()> {
         r"
             ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS attempts INT NOT NULL DEFAULT 0;
             ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS unique_key VARCHAR;
+            ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS last_error TEXT;
+            ALTER TABLE pg_loco_queue ADD COLUMN IF NOT EXISTS backtrace TEXT;
             CREATE UNIQUE INDEX IF NOT EXISTS pg_loco_queue_unique_queued
                 ON pg_loco_queue (name, unique_key) WHERE {UNIQUE_QUEUED};
             CREATE INDEX IF NOT EXISTS pg_loco_queue_dequeue
@@ -689,12 +699,13 @@ async fn complete_job(pool: &PgPool, id: &JobId, interval_ms: Option<i64>) -> Re
 }
 
 async fn fail_job(pool: &PgPool, id: &JobId, error: &crate::Error) -> Result<()> {
-    let msg = error.to_string();
+    let (msg, _) = super::error_parts(error);
     debug!(job_id = %id, error = %msg, "Marking job as failed");
     let error_json = serde_json::json!({ "error": msg });
     sqlx::query(
-        "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), task_data = task_data || \
-         $2::jsonb WHERE id = $3",
+        "UPDATE pg_loco_queue SET status = $1, updated_at = NOW(), task_data = CASE WHEN \
+         jsonb_typeof(task_data) IN ('object', 'null') THEN task_data || $2::jsonb ELSE task_data \
+         END WHERE id = $3",
     )
     .bind(JobStatus::Failed.to_string())
     .bind(error_json)

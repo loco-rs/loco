@@ -1,5 +1,7 @@
 //! initialization application logger.
 
+pub mod filter;
+
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
@@ -125,6 +127,7 @@ pub(crate) fn init_for_db_command<H: Hooks>(config: &config::Logger, verbose: bo
 // The body lives outside the generic so each app does not compile its own
 // copy of the subscriber stack.
 fn init_for_app(app_name: &str, config: &config::Logger, quiet_sql: bool) -> Result<()> {
+    filter::install(config.filter_parameters.as_deref());
     let mut layers: Vec<Box<dyn Layer<Registry> + Sync + Send>> = Vec::new();
 
     if let Some(file_appender_config) = config.file_appender.as_ref()
@@ -270,6 +273,8 @@ fn env_filter_for_app(
 /// [`crate::app::Hooks::init_logger`] can attach Loco's formatted layer to a
 /// custom writer (a socket, an in-memory buffer, a second sink) without
 /// reimplementing the compact/pretty/json formatting choice.
+///
+/// The lines it writes are filtered ([`filter`]).
 pub fn init_layer<W2>(
     make_writer: W2,
     format: &Format,
@@ -281,17 +286,18 @@ where
     match format {
         Format::Compact => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(make_writer)
+            .with_writer(filter::Filtered::new(make_writer))
+            .fmt_fields(filter::FilteredFields)
             .compact()
             .boxed(),
         Format::Pretty => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(make_writer)
+            .with_writer(filter::Filtered::pretty(make_writer))
             .pretty()
             .boxed(),
         Format::Json => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(make_writer)
+            .with_writer(filter::Filtered::new(make_writer))
             .json()
             .boxed(),
     }
@@ -403,6 +409,33 @@ mod tests {
             "pretty format should render across multiple lines, got: {output}"
         );
         assert!(output.contains("hello world"), "output: {output}");
+    }
+
+    #[test]
+    fn every_format_filters_secrets() {
+        for format in [Format::Compact, Format::Pretty, Format::Json] {
+            for ansi in [false, true] {
+                let writer = BufferWriter::default();
+                let layer = init_layer(writer.clone(), &format, ansi);
+                let subscriber = tracing_subscriber::registry().with(layer);
+                tracing::subscriber::with_default(subscriber, || {
+                    let span = tracing::info_span!("request", uri = "/reset?token=leak1");
+                    let _entered = span.enter();
+                    tracing::info!(
+                        password = "leak2 words",
+                        api_key = %"leak3 more",
+                        kept = "shown",
+                        "sent {{\"secret\":\"leak4\"}}"
+                    );
+                });
+                let output = writer.contents();
+                assert!(output.contains("[FILTERED]"), "{output}");
+                assert!(output.contains("shown"), "{output}");
+                for part in ["leak", "words", "more"] {
+                    assert!(!output.contains(part), "{format:?} ansi={ansi}: {output}");
+                }
+            }
+        }
     }
 
     #[cfg(loco_db)]

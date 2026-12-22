@@ -109,4 +109,20 @@ expression: table_info
         dflt_value: None,
         pk: false,
     },
+    TableInfo {
+        cid: 12,
+        name: "last_error",
+        _type: "TEXT",
+        notnull: false,
+        dflt_value: None,
+        pk: false,
+    },
+    TableInfo {
+        cid: 13,
+        name: "backtrace",
+        _type: "TEXT",
+        notnull: false,
+        dflt_value: None,
+        pk: false,
+    },
 ]

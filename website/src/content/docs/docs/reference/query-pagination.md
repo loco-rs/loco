@@ -227,6 +227,6 @@ pub trait Authenticable: Clone {
 ```
 (`src/model/mod.rs`)
 
-A user model (typically `User` in `src/models/users.rs`) implements `Authenticable` so the auth extractors (`JWT`, `JWTWithUser`, `ApiToken` under `prelude::auth`, feature `auth`) can look the caller up: `find_by_claims_key` resolves a JWT's claims subject to a model instance; `find_by_api_key` resolves a bearer/API-key header the same way. Both are `async` (the trait itself is `#[async_trait]`) and return `ModelResult<Self>`, so a lookup failure surfaces as a `ModelError` (typically `EntityNotFound`).
+A user model implements `Authenticable` so the `JWTWithUser` and `ApiToken` extractors (under `prelude::auth`, feature `auth`) can look the caller up. (The generated `User` implements [`SessionUser`](/docs/how-to/jwt-auth) instead, which `CurrentUser` uses.) In `Authenticable`, `find_by_claims_key` resolves a JWT's claims subject to a model instance; `find_by_api_key` resolves a bearer/API-key header the same way. Both are `async` (the trait itself is `#[async_trait]`) and return `ModelResult<Self>`, so a lookup failure surfaces as a `ModelError` (typically `EntityNotFound`).
 
 Model errors and `Authenticable` are re-exported from `loco_rs::prelude` behind `with-db`. The two tenant traits are re-exported behind `multi-tenancy`.

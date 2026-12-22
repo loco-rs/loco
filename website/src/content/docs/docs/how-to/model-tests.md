@@ -35,18 +35,18 @@ database:
 ```
 
 ```rust
-use demo::{app::App, models::users::User};
+use demo::{app::App, models::user::User};
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
 #[tokio::test]
 #[serial] // required: tests share one DB, so they must not interleave
-async fn can_find_by_pid() {
+async fn can_find_by_email() {
     let boot = boot_test::<App>().await.expect("failed to boot test app");
     seed::<App>(&boot.app_context).await.expect("failed to seed");
 
-    let existing = User::find_by_pid("11111111-1111-1111-1111-111111111111", &boot.app_context.db).await;
-    assert!(existing.is_ok());
+    let existing = User::find_by_email("user1@example.com").on(&boot.app_context.db).await;
+    assert!(existing.expect("query failed").is_some());
 }
 ```
 
@@ -123,7 +123,7 @@ drop(tx); // never committed: the rows are gone
 
 ```rust
 let fixtures = Fixtures::new()
-    .table::<User>("ann:\n  pid: 11111111-1111-1111-1111-111111111111\n  api_key: lo-ann\n  email: ann@example.com\n  password: x\n  name: Ann\n")?
+    .table::<User>("ann:\n  email: ann@example.com\n  password_digest: x\n")?
     .table::<Post>("welcome:\n  title: Welcome\n  user: ann\n")?
     .refer(Post::user);
 ```
@@ -140,4 +140,4 @@ Defaults, `$LABEL`, polymorphic references, join-table files, loading from a dir
 cargo test
 ```
 
-For pattern A, run the whole suite (or at least the model tests) together so `#[serial]` can do its job — running a single test in isolation (`cargo test can_find_by_pid`) also works, but mixing serial and non-serial DB tests in the same binary without `#[serial]` on all of them will produce flaky failures from concurrent truncation.
+For pattern A, run the whole suite (or at least the model tests) together so `#[serial]` can do its job — running a single test in isolation (`cargo test can_find_by_email`) also works, but mixing serial and non-serial DB tests in the same binary without `#[serial]` on all of them will produce flaky failures from concurrent truncation.
