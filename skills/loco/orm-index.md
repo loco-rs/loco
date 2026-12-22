@@ -1761,7 +1761,7 @@ since they restate the trait's own API.
 - `fn` **after_commit**`(self: &Self, f: F)` — [`Transaction::after_commit`] of the transaction statements run in; with none open the work already…
 - `fn` **after_rollback**`(self: &Self, f: F)` — [`Transaction::after_rollback`] of the transaction statements run in; with none open nothing can…
 - `fn` **db**`() -> Option<Db>` — The database [`Current::get`] resolves to; in a transaction scope, the pool behind it
-- `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block, else the default database…
+- `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block
 - `fn` **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>` — [`Transaction::savepoint`] in the transaction statements run in (Rails…
 - `fn` **set_rollback_only**`(self: &Self)` — [`Transaction::set_rollback_only`] of the block statements run in; nothing outside one
 - `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — [`Transaction::transaction`]: inside a transaction, `f` runs in a savepoint of it (Rails…
@@ -1785,7 +1785,6 @@ since they restate the trait's own API.
 - **clear_schema_cache**`(self: &Self)`
 - **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
 - **columns_hash**`(self: &Self, table: impl Trait) -> Result<Arc<Vec<CachedColumn>>>`
-- **connect**`(url: &str) -> Result<Self>`
 - **connect_with**`(options: ConnectOptions) -> Result<Self>`
 - **connected_to**`(self: &Self, role: Role) -> RoleDb`
 - **create_database**`(url: &str, options: Option<&str>) -> Result<bool>`
@@ -1803,7 +1802,6 @@ since they restate the trait's own API.
 - **reset_column_information**`(self: &Self, table: impl Trait)`
 - **scope**`(self: &Self, fut: F) -> impl Trait`
 - **set_callback**`(self: &Self, phase: CallbackPhase, name: &str, on: Option<Op>, run: impl Trait)`
-- **set_default**`(self: &Self)`
 - **set_deprecated_associations**`(self: &Self, config: DeprecatedAssociations)`
 - **set_query_logs**`(self: &Self, logs: QueryLogs)`
 - **shared_cache**`(self: &Self) -> bool`
@@ -1830,6 +1828,7 @@ since they restate the trait's own API.
 - **collation**`(self: &Self) -> Result<Option<String>>`
 - **column_names**`(self: &Self, table: impl Trait) -> Result<Vec<String>>`
 - **columns_hash_cached**`(self: &Self, table: impl Trait) -> bool`
+- **connect**`(url: &str) -> Result<Self>`
 - **connection_pool**`(self: &Self) -> PoolHandle`
 - **database_exists**`(url: &str) -> Result<bool>`
 - **default_isolation**`(self: &Self) -> Option<Isolation>`
