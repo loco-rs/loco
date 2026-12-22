@@ -5,7 +5,13 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 description = "The unsafe calls loco-orm needs: strict (non double-quoted) strings and interrupting a running statement"
-publish = false
+homepage = "https://loco.rs/"
+documentation = "https://docs.rs/loco-orm-sqlite-ffi"
+repository = "https://github.com/loco-rs/loco"
+readme = "README.md"
+keywords = ["sqlite", "orm", "loco"]
+categories = ["database"]
+include = ["/src/**", "/README.md", "/LICENSE"]
 
 [dependencies]
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite"] }

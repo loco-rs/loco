@@ -1,3 +1,8 @@
+# Its own workspace: Sea-ORM and Diesel are opponents to measure against and must
+# not reach the lock file or the default build of the root workspace.
+[workspace]
+members = ["models"]
+
 [package]
 name = "loco-orm-bench"
 version = "0.1.0"
@@ -18,7 +23,6 @@ diesel-postgres = ["diesel/postgres"]
 [dependencies]
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "derive"] }
-# The Sea-ORM version the Loco workspace uses (root Cargo.toml: `sea-orm = "2.0"`).
 sea-orm = { version = "2.0", features = ["runtime-tokio-rustls", "macros", "sqlx-sqlite", "sqlx-postgres"] }
 diesel = { version = "2", default-features = false, features = ["sqlite", "returning_clauses_for_sqlite_3_35"] }
 libsqlite3-sys = { version = "*", features = ["bundled"] }

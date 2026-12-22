@@ -174,10 +174,21 @@ pub fn bump_version(version: &Version) -> Result<()> {
     have to be on the index first. Publishing out of order fails at the last
     step, not the first.
 
-    $ cd loco-gen && cargo publish
+    The ORM crates keep their own version, which this command does not bump.
+    Publish each one that changed since the last release, after raising its
+    version and the requirements on it:
+
+    $ cargo publish -p loco-inflector
+    $ cargo publish -p loco-orm-macros
+    $ cargo publish -p loco-orm-sqlite-ffi
+    $ cargo publish -p loco-orm
+
+    Then the crates that share the release version:
+
+    $ cargo publish -p loco-macros
+    $ cargo publish -p loco-gen
     $ cd loco-new && cargo publish      # the `loco new` CLI, crate `loco`
-    $ cd loco-macros && cargo publish
-    $ cargo publish
+    $ cargo publish -p loco-rs
 
     = docs =
 

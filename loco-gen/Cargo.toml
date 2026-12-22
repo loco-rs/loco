@@ -1,16 +1,18 @@
 [package]
 name = "loco-gen"
-version = "1.4.0"
+version = "2.0.0"
 description = "Loco generators"
 homepage = "https://loco.rs/"
 documentation = "https://docs.rs/loco-gen"
 # Without this, the crates.io page for loco-gen has no link back to the source.
 repository = "https://github.com/loco-rs/loco"
+readme = "README.md"
 keywords = ["loco", "codegen", "scaffold", "generator", "rails"]
 categories = ["development-tools", "web-programming"]
 license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+include = ["/src/**", "!/src/testutil.rs", "/README.md", "/LICENSE"]
 
 [features]
 with-db = []
@@ -27,7 +29,7 @@ required-features = ["with-db"]
 [dependencies]
 
 cruet = "1.0"
-loco-inflector = { path = "../loco-inflector" }
+loco-inflector = { path = "../loco-inflector", version = "0.1.0" }
 tera = { workspace = true }
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 glob = "0.3"

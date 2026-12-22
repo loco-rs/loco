@@ -34,7 +34,7 @@ const CARGO_TOML: &str = "[package]
 name = \"tester\"
 
 [dependencies]
-loco-rs = { version = \"1.4\", default-features = false, features = [\"sqlite\"] }
+loco-rs = { version = \"2.0\", default-features = false, features = [\"sqlite\"] }
 ";
 
 fn app(html: bool) -> tree_fs::Tree {

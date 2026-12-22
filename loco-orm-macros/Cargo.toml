@@ -5,7 +5,13 @@ edition = "2024"
 rust-version = "1.94"
 description = "Procedural macros for loco-orm"
 license = "Apache-2.0"
-publish = false
+homepage = "https://loco.rs/"
+documentation = "https://docs.rs/loco-orm-macros"
+repository = "https://github.com/loco-rs/loco"
+readme = "README.md"
+keywords = ["orm", "derive", "macros", "rails", "loco"]
+categories = ["database", "development-tools::procedural-macro-helpers"]
+include = ["/src/**", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [lib]
 proc-macro = true
@@ -19,4 +25,4 @@ syn = { version = "2.0.119", features = ["full", "extra-traits"] }
 quote = "1.0.47"
 proc-macro2 = "1.0.107"
 regex = "1"
-loco-inflector = { path = "../loco-inflector" }
+loco-inflector = { path = "../loco-inflector", version = "0.1.0" }

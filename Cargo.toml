@@ -1,7 +1,8 @@
 [workspace]
-members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-inflector", "loco-orm-sqlite-ffi", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-bench", "loco-orm-bench/models", "loco-orm-corpus", "loco-orm-corpus/maturity/fault"]
+members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-inflector", "loco-orm-sqlite-ffi", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-corpus", "loco-orm-corpus/maturity/fault"]
 # `loco-new` is its own workspace; the build script reads its templates.
-exclude = ["starters", "examples", "tests/golden", "loco-new"]
+# `loco-orm-bench` is its own workspace too, so the ORMs it compares with never reach this lock file.
+exclude = ["starters", "examples", "tests/golden", "loco-new", "loco-orm-bench"]
 
 [workspace.package]
 edition = "2024"
@@ -12,7 +13,7 @@ license = "Apache-2.0"
 
 [package]
 name = "loco-rs"
-version = "1.4.0"
+version = "2.0.0"
 description = "The one-person framework for Rust"
 homepage = "https://loco.rs/"
 documentation = "https://docs.rs/loco-rs"
@@ -23,17 +24,20 @@ license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
-# Without this the published .crate carries the documentation site — a large
-# share of the download that no consumer of the library needs. `examples/`,
-# `xtask/`, `loco-new/` and `loco-gen/` are already left out automatically as
-# nested packages.
-exclude = [
-    "website/",
-    "media/",
-    ".vscode/",
-    ".github/",
-    "snipdoc.yml",
-    "AGENTS.md",
+readme = "README.md"
+
+# What a user of the crate needs, and nothing else: anything not listed here is
+# absent from the published crate.
+include = [
+    "/src/**",
+    "!/src/**/snapshots/**",
+    "!/src/**/tests.rs",
+    "!/src/**/*_tests.rs",
+    "/build/**",
+    "/build.rs",
+    "/README.md",
+    "/LICENSE",
+    "/THIRD-PARTY-NOTICES.md",
 ]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -192,8 +196,8 @@ embedded_assets = ["embedded-assets"]
 testing-core = ["testing"]
 
 [dependencies]
-loco-gen = { version = "1.4.0", path = "./loco-gen", optional = true }
-loco-macros = { version = "1.4.0", path = "./loco-macros" }
+loco-gen = { version = "2.0.0", path = "./loco-gen", optional = true }
+loco-macros = { version = "2.0.0", path = "./loco-macros" }
 loco-orm = { path = "loco-orm", version = "0.1.0", default-features = false, optional = true }
 backtrace_printer = { version = "1.3.0" }
 
@@ -370,7 +374,7 @@ features = ["testing", "testing-html", "postgres", "oauth"]
 [build-dependencies]
 # The `loco` CLI's library, for the templates `app update` compares with. Exactly
 # this release: they are what `loco new` of this version writes.
-loco-new = { package = "loco", path = "./loco-new", version = "=1.4.0", optional = true }
+loco-new = { package = "loco", path = "./loco-new", version = "=2.0.0", optional = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]

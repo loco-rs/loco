@@ -5,7 +5,14 @@ edition = "2024"
 rust-version = "1.94"
 description = "Active Support's English inflector (pluralize, singularize)"
 license = "Apache-2.0"
-publish = false
+homepage = "https://loco.rs/"
+documentation = "https://docs.rs/loco-inflector"
+repository = "https://github.com/loco-rs/loco"
+readme = "README.md"
+keywords = ["inflector", "pluralize", "singularize", "rails", "loco"]
+categories = ["text-processing"]
+# The cases file is Rails' own test table: it stays in the repository.
+include = ["/src/lib.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [dependencies]
 regex = "1"

@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "loco"
-version = "1.4.0"
+version = "2.0.0"
 dependencies = [
  "clap",
  "colored",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "loco-gen"
-version = "1.4.0"
+version = "2.0.0"
 dependencies = [
  "chrono",
  "clap",
