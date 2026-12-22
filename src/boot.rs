@@ -334,6 +334,8 @@ pub enum RunDbCommand {
     /// Replace the rows of every table that has a fixture file in the folder (Rails
     /// `db:fixtures:load`).
     FixturesLoad(PathBuf),
+    /// Record in `schema_migrations` the migrations Loco 1.x applied, or only print them.
+    MigrationsImport { dry_run: bool },
 }
 
 /// The file `cargo loco db schema` writes (Rails' `db/schema.rb`).
@@ -394,6 +396,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
+            db::check_imported::<H>(&app_context.db).await?;
             H::truncate(app_context).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
@@ -444,8 +447,12 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             }
         }
         RunDbCommand::FixturesLoad(from) => {
+            db::check_imported::<H>(&app_context.db).await?;
             let loaded = db::load_fixtures(&app_context.db, &from).await?;
             println!("Loaded {loaded} fixture rows from '{}'", from.display());
+        }
+        RunDbCommand::MigrationsImport { dry_run } => {
+            db::import_migrations::<H>(&app_context.db, dry_run).await?;
         }
     }
     Ok(())
