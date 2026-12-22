@@ -5,6 +5,15 @@ use crate::{
     Generator, Ident, IdentExt, MorphInfo, Result, Tokens, Type,
 };
 
+/// A type no value can have, there only for the compiler to name: see `__names`.
+pub(crate) fn decoy(name: &Ident) -> Tokens {
+    quote! {
+        pub struct #name {
+            never: ::core::convert::Infallible,
+        }
+    }
+}
+
 impl Generator<'_> {
     pub(crate) fn module(&self) -> Result<Tokens> {
         let krate = &self.krate;
@@ -39,14 +48,14 @@ impl Generator<'_> {
         for field in self.transients {
             let ident = &field.ident;
             col_aliases.push(quote! { pub type #ident = super::#ident; });
-            decoys.push(quote! { pub enum #ident {} });
+            decoys.push(decoy(ident));
             items.push(column_impl(field, &format!("~{}", ident.unraw()), None));
         }
         for field in self.fields {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
-            decoys.push(quote! { pub enum #ident {} });
+            decoys.push(decoy(ident));
             col_aliases.push(quote! { pub type #ident = super::#ident; });
             match &field.kind {
                 FieldKind::Plain if field.spike_plain() => {

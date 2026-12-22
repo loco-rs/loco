@@ -1,9 +1,9 @@
 //! `Generator::relation_markers`: each relation's items in the model's module.
 
 use crate::{
-    dependent_tokens, format_ident, module_of, quote, quote_spanned, rel_hash, singular,
-    snake_case, Error, Expr, Generator, Ident, IdentExt, NestedReject, RelationKind, Result,
-    Spanned, Tokens, Type,
+    dependent_tokens, format_ident, gen_module::decoy, module_of, quote, quote_spanned, rel_hash,
+    singular, snake_case, Error, Expr, Generator, Ident, IdentExt, NestedReject, RelationKind,
+    Result, Spanned, Tokens, Type,
 };
 
 impl Generator<'_> {
@@ -21,7 +21,7 @@ impl Generator<'_> {
             let name = &relation.name;
             let target = &relation.target;
             let relation_name = name.to_string();
-            decoys.push(quote! { pub enum #name {} });
+            decoys.push(decoy(name));
             {
                 let hash = rel_hash(&name.unraw().to_string());
                 items.push(quote! {
