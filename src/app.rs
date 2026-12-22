@@ -518,17 +518,14 @@ impl AppContext {
         self.routes.path(handler, params)
     }
 
-    /// The absolute URL of the route `handler` answers: `server.host`, `:`,
-    /// `server.port` from the config, then [`AppContext::path`].
+    /// The absolute URL of the route `handler` answers: the app's public URL
+    /// ([`Server::full_url`](crate::config::Server::full_url), from
+    /// `server.host`), then [`AppContext::path`].
     ///
     /// ```rust,ignore
-    /// // server: { host: http://localhost, port: 5150 }
-    /// let link = ctx.url_for(auth::verify, token)?; // "http://localhost:5150/verify/abc"
+    /// // server: { host: https://example.com }
+    /// let link = ctx.url_for(auth::verify, token)?; // "https://example.com/verify/abc"
     /// ```
-    ///
-    /// The port is always written, even 80 or 443. Behind a proxy that serves
-    /// the app on its default port, build the URL from your own setting
-    /// instead: `format!("{base}{}", ctx.path(auth::verify, token)?)`.
     ///
     /// # Errors
     ///
