@@ -1,0 +1,154 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+//! The pages of `Post`, in `frontend/src/pages/posts/`.
+
+use loco_rs::prelude::*;
+
+use crate::{
+    models::posts::{self, Post},
+    models::user::User,
+    views::{
+        common::Page,
+        posts::{PostStatus, PostView},
+    },
+};
+
+/// What the form sends: the owner key is never in it.
+#[derive(serde::Deserialize)]
+pub struct Params {
+    title: String,
+    status: PostStatus,
+    views: Option<i64>,
+    live: bool,
+    published_at: Option<Timestamp>,
+    meta: serde_json::Value,
+}
+
+#[debug_handler(state = AppContext)]
+pub async fn index(
+    CurrentUser(user): CurrentUser<User>,
+    inertia: Inertia,
+    Query(pagination): Query<PaginationQuery>,
+) -> Result<Response> {
+    let page = Post::query()
+        .filter(Post::user_id.eq(user.id))
+        .order(Post::id)
+        .paginate(pagination.page, pagination.page_size)
+        .await?;
+
+    let posts: Page<PostView> = Page::from_orm(page);
+    inertia.render("posts/Index", data!({ "posts": posts }))
+}
+
+#[debug_handler(state = AppContext)]
+pub async fn show(
+    CurrentUser(user): CurrentUser<User>,
+    inertia: Inertia,
+    Path(id): Path<Id<Post>>,
+) -> Result<Response> {
+    let item = find(&user, id).await?;
+    inertia.render("posts/Show", data!({ "item": PostView::new(&item) }))
+}
+
+#[debug_handler(state = AppContext)]
+pub async fn new(inertia: Inertia) -> Result<Response> {
+    inertia.render("posts/New", data!({}))
+}
+
+/// Shows the new row, or the form again with what the model refused.
+#[debug_handler(state = AppContext)]
+pub async fn create(
+    CurrentUser(user): CurrentUser<User>,
+    inertia: Inertia,
+    session: Session,
+    Json(params): Json<Params>,
+) -> Result<Response> {
+    let created = Post::create(
+        Post::new()
+            .set(Post::title, params.title)
+            .set(Post::status, posts::PostStatus::from(params.status))
+            .set(Post::views, params.views)
+            .set(Post::live, params.live)
+            .set(Post::published_at, params.published_at)
+            .set(Post::meta, orm::Json(params.meta))
+            .set(Post::user_id, user.id),
+    )
+    .await;
+
+    let (session, to) = match created {
+        Ok(item) => (
+            session.flash("notice", "Post was created.")?,
+            path(show, item.id)?,
+        ),
+        Err(orm::Error::Validation(errors)) => (session.flash_errors(&errors.into())?, path(new, ())?),
+        Err(err) => return Err(err.into()),
+    };
+    Ok((session, inertia.redirect(&to)?).into_response())
+}
+
+#[debug_handler(state = AppContext)]
+pub async fn edit(
+    CurrentUser(user): CurrentUser<User>,
+    inertia: Inertia,
+    Path(id): Path<Id<Post>>,
+) -> Result<Response> {
+    let item = find(&user, id).await?;
+    inertia.render("posts/Edit", data!({ "item": PostView::new(&item) }))
+}
+
+/// Shows the row, or the form again with what the model refused.
+#[debug_handler(state = AppContext)]
+pub async fn update(
+    CurrentUser(user): CurrentUser<User>,
+    inertia: Inertia,
+    session: Session,
+    Path(id): Path<Id<Post>>,
+    Json(params): Json<Params>,
+) -> Result<Response> {
+    let item = find(&user, id).await?;
+    let updated = item
+        .change()
+        .set(Post::title, params.title)
+        .set(Post::status, posts::PostStatus::from(params.status))
+        .set(Post::views, params.views)
+        .set(Post::live, params.live)
+        .set(Post::published_at, params.published_at)
+        .set(Post::meta, orm::Json(params.meta))
+        .update()
+        .await;
+
+    let (session, to) = match updated {
+        Ok(_) => (
+            session.flash("notice", "Post was updated.")?,
+            path(show, id)?,
+        ),
+        Err(orm::Error::Validation(errors)) => (session.flash_errors(&errors.into())?, path(edit, id)?),
+        Err(err) => return Err(err.into()),
+    };
+    Ok((session, inertia.redirect(&to)?).into_response())
+}
+
+#[debug_handler(state = AppContext)]
+pub async fn destroy(
+    CurrentUser(user): CurrentUser<User>,
+    inertia: Inertia,
+    session: Session,
+    Path(id): Path<Id<Post>>,
+) -> Result<Response> {
+    let item = find(&user, id).await?;
+    item.destroy().await?;
+
+    let session = session.flash("notice", "Post was deleted.")?;
+    Ok((session, inertia.redirect(&path(index, ())?)?).into_response())
+}
+
+/// The row with this id. Someone else's looks the same as a missing one.
+async fn find(user: &User, id: Id<Post>) -> Result<Post> {
+    let item = Post::find(id).await?;
+    if item.user_id != user.id {
+        return Err(Error::NotFound);
+    }
+    Ok(item)
+}

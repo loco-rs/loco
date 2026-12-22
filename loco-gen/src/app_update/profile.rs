@@ -137,7 +137,9 @@ pub fn detect(root: &Path) -> Result<Settings> {
     };
 
     let background = background(&config)?;
-    let asset = if root.join("frontend").is_dir() {
+    let asset = if crate::is_inertia(root) {
+        Some(Asset { kind: "inertia" })
+    } else if root.join("frontend").is_dir() {
         Some(Asset { kind: "client" })
     } else if root.join("src/initializers/view_engine.rs").is_file()
         || root.join("assets/static").is_dir()

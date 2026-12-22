@@ -1,0 +1,71 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+import { Head, Link, router, usePage } from '@inertiajs/react'
+import type { Page } from '../../bindings/Page'
+import type { PostView } from '../../bindings/PostView'
+
+interface Props {
+  posts: Page<PostView>
+}
+
+export default function Index({ posts }: Props) {
+  const { flash } = usePage()
+  const { items, page, page_size, total_pages } = posts
+
+  return (
+    <main>
+      <Head title="Posts" />
+      <h1>Posts</h1>
+      {flash.notice && <p role="status">{flash.notice}</p>}
+      <p>
+        <Link href="/posts/new">New Post</Link>
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Status</th>
+            <th>Views</th>
+            <th>Live</th>
+            <th>Published at</th>
+            <th>Meta</th>
+            <th>User id</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td>
+                <Link href={`/posts/${item.id}`}>{item.title}</Link>
+              </td>
+              <td>{item.status}</td>
+              <td>{item.views}</td>
+              <td>{item.live ? 'Yes' : 'No'}</td>
+              <td>{item.published_at}</td>
+              <td>{JSON.stringify(item.meta)}</td>
+              <td>{item.user_id}</td>
+              <td>
+                <Link href={`/posts/${item.id}/edit`}>Edit</Link>{' '}
+                <button type="button" onClick={() => router.delete(`/posts/${item.id}`)}>
+                  Delete
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {total_pages > 1 && (
+        <p>
+          {page > 1 && <Link href={`?page=${page - 1}&page_size=${page_size}`}>Previous</Link>} Page{' '}
+          {page} of {total_pages}{' '}
+          {page < total_pages && (
+            <Link href={`?page=${page + 1}&page_size=${page_size}`}>Next</Link>
+          )}
+        </p>
+      )}
+    </main>
+  )
+}
