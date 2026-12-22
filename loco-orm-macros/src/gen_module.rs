@@ -6,7 +6,7 @@ use crate::{
 };
 
 /// A type no value can have, there only for the compiler to name: see `__names`.
-pub(crate) fn decoy(name: &Ident) -> Tokens {
+pub fn decoy(name: &Ident) -> Tokens {
     quote! {
         pub struct #name {
             never: ::core::convert::Infallible,
