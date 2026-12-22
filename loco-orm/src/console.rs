@@ -427,7 +427,7 @@ mod tests {
 
     #[test]
     fn waiting_outside_a_console_is_an_error() {
-        let e = wait(async { Ok::<_, crate::Error>(1) }).unwrap_err();
+        let e = wait(async { Ok::<_, crate::error::Error>(1) }).unwrap_err();
         assert!(e.to_string().contains("no console"), "{e}");
     }
 }

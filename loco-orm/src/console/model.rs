@@ -252,7 +252,7 @@ impl<M: Model> ConsoleRecord<M> {
 }
 
 /// The entered console's database.
-fn database() -> ScriptResult<crate::Db> {
+fn database() -> ScriptResult<crate::exec::Db> {
     super::HERE
         .with(|here| here.borrow().as_ref().map(|runtime| runtime.db.clone()))
         .ok_or_else(|| error("no console is running on this thread"))
