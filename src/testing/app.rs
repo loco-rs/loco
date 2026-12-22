@@ -74,8 +74,11 @@ impl TestApp {
     /// use when none is named, and attachments go to this app's storage:
     /// `app.scope(async { Post::published().count().await })`.
     #[cfg(loco_db)]
-    pub async fn scope<F: Future>(&self, fut: F) -> F::Output {
-        self.ctx.db_scope(|| fut).await
+    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
+        // Boxed before anything wraps it: a test body is one large future, and
+        // its layout counts toward the test crate's `recursion_limit`.
+        let fut = Box::pin(fut);
+        async move { self.ctx.db_scope(|| fut).await }
     }
 
     /// Without a database there is nothing to scope: `fut` runs as it is, so
