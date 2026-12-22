@@ -356,11 +356,15 @@ macro_rules! foo_datetimes {
 
 foo_datetimes!(
     /// `created_at` precision 0, `updated_at` precision 6.
-    ViFooP0P6, 0, 6
+    ViFooP0P6,
+    0,
+    6
 );
 foo_datetimes!(
     /// `created_at` precision 0, `updated_at` precision 4.
-    ViFooP0P4, 0, 4
+    ViFooP0P4,
+    0,
+    4
 );
 
 /// `add_column :foos, :created_at, :datetime, precision: nil` and `:updated_at, :datetime`: the
