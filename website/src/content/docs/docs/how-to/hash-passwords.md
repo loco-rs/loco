@@ -1,26 +1,65 @@
 ---
 title: Hash and Verify Passwords
-description: "Use loco_rs::hash to Argon2id-hash passwords, verify them on login, and generate random tokens for reset links or API keys."
+description: "Store passwords with #[has_secure_password], hash other secrets with loco_rs::hash, and generate random tokens."
 sidebar:
   order: 43
 ---
 
-Goal: store passwords safely at registration, verify them at login, and generate random strings for things like reset tokens or API keys.
+Goal: store passwords safely, check them at sign-in, and generate random strings for things like API keys.
+
+## Passwords on a model: `#[has_secure_password]`
+
+`cargo loco generate authentication` (already run in a new app with a database) writes a `User` with it, as Rails' `has_secure_password`:
+
+```rust
+#[model(crate = loco_rs::orm, timestamps)]
+#[has_secure_password]
+pub struct User {
+    pub id: Id<User>,
+    #[validate(email, uniqueness)]
+    pub email: String,
+}
+```
+
+It adds the `password_digest` column (bcrypt; your migration declares it with `t.string("password_digest")`) and three fields that are never stored: `password`, `password_confirmation` and `password_challenge`. A password is required, at most 72 bytes, and must match the confirmation when one is given.
+
+```rust
+let user = User::new()
+    .set(User::email, "ann@example.com")
+    .set(User::password, "correct horse battery")
+    .create()
+    .await?;
+
+assert!(user.authenticate("correct horse battery"));
+
+// the record the condition finds, if the password is its password
+let found = User::authenticate_by(User::email.eq("ann@example.com"), "correct horse battery").await?;
+
+// a signed token for a reset link: 15 minutes, and a new password ends it
+let token = user.password_reset_token()?;
+let same = User::find_by_password_reset_token(&token).await?;
+```
+
+The options are `#[has_secure_password(recovery_password, cost = 12, reset_token = false, validations = false)]`: another attribute name, the bcrypt cost, no reset token, no rules. `reset_token(expires_in = seconds)` changes how long a token lasts.
+
+## Other secrets: `loco_rs::hash`
+
+For anything that is not a model's password.
 
 `loco_rs::hash` wraps Argon2id (`argon2` crate) for password hashing and a random alphanumeric generator for tokens. Unlike the JWT auth machinery, this module is **not** feature-gated — it's always available, with no Cargo feature to enable.
 
-## Hash a password on registration
+## Hash a value
 
 ```rust
 use loco_rs::hash;
 
 let hashed = hash::hash_password("the-users-plaintext-password")?;
-// store `hashed` in your user row, never the plaintext
+// store `hashed`, never the plaintext
 ```
 
 Both functions need the `auth` feature, which is on by default. `hash_password` uses Argon2id with a fresh random salt (`OsRng`) per call, so hashing the same password twice produces two different strings — that's expected; `verify_password` (below) handles the comparison. It returns Loco's `Result<String>`; a hashing failure surfaces as `Error::Message` via `Error::msg`.
 
-## Verify a password on login
+## Verify it against the hash
 
 ```rust
 use loco_rs::hash;
@@ -43,7 +82,7 @@ let reset_token = hash::random_string(32);
 let api_key = hash::random_string(40);
 ```
 
-`random_string(length)` returns an alphanumeric string of exactly `length` characters, suitable for password-reset tokens or per-user API keys — see [Protect a route with an API key](/docs/how-to/api-key-auth) for wiring a generated key into `Authenticable::find_by_api_key`.
+`random_string(length)` returns an alphanumeric string of exactly `length` characters, suitable for password-reset tokens or per-user API keys — see [Protect a route with an API key](/docs/how-to/api-key-auth) for wiring a generated key into `find_by_api_key`.
 
 ## Verify it works
 
@@ -60,5 +99,6 @@ assert!(!hash::verify_password("wrong password", &hashed));
 ## Related
 
 - [Protect a route with an API key](/docs/how-to/api-key-auth) — use `random_string` to mint the key, `find_by_api_key` to look it up.
-- [Protect a route with JWT](/docs/how-to/jwt-auth) — issue a token once `verify_password` confirms the login.
+- [Add a model](/docs/how-to/add-model#8-encrypt-a-column) — `#[encrypts]` for values you have to read back.
+- [Protect a route](/docs/how-to/jwt-auth) — sign-in, sessions and tokens.
 - [Error model reference](/docs/reference/errors) — how `Error::msg`/`Error::Message` fit into the crate's error type.

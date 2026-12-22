@@ -31,6 +31,7 @@ required-features = []
 
 
 [dependencies]
+loco-gen = { path = "../loco-gen", version = "1.4.0", features = ["with-db"] }
 thiserror = { version = "2.0" }
 clap = { version = "4.4.7", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

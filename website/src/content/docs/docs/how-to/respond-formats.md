@@ -184,7 +184,7 @@ The middleware strips `.json` or the prefix, routes the request to the same hand
 
 Cookies and other headers are kept, and `304 Not Modified` passes through with its `ETag`. A real static file ending in `.json` is still served: when no route answers the stripped path, a `GET` tries the original path, and that answer is used only if it found something. A JSON `404` from your own handler is returned as it is. Plain `Accept: application/json` requests to the normal path are left alone — only `.json` and the prefix opt into the conversion.
 
-Pick a `prefix` none of your routes use. Requests under it are routed with the prefix removed, so with `prefix: /api` the starter app's own `/api/auth/...` routes would no longer be found. `/api/v1` does not clash with them.
+Pick a `prefix` none of your routes use. Requests under it are routed with the prefix removed, so with `prefix: /api` the starter app's own `/api/session` route would no longer be found. `/api/v1` does not clash with them.
 
 :::caution
 The middleware wraps the whole app. A middleware layered after it in `Hooks::middlewares` sees the path the client sent (`/admin.json`, `/api/v1/admin`), not the route that runs, so a guard there that matches on the path can be stepped around. Guard routes with `Routes::layer` or in the handler instead.

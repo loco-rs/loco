@@ -16,6 +16,7 @@ use loco_orm::{
 };
 
 mod clock;
+pub mod encryption;
 pub(crate) mod own;
 #[cfg(test)]
 mod scope_tests;

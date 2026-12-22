@@ -6,8 +6,8 @@ error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `
   |                         |
   |                         required by a bound introduced by this call
   |
-help: the trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
-      but trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, std::string::String>` is implemented for it
+  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
+help: the trait `loco_orm::expr::Value<X, std::string::String>` is implemented for `&str`
  --> src/expr.rs
   |
   |               impl<X> Value<X, $t> for $v {
@@ -21,7 +21,6 @@ help: the trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32
   | |     serde_json::Value => [serde_json::Value];
   | | }
   | |_- in this macro invocation
-  = help: for that trait implementation, expected `std::string::String`, found `i32`
 note: required by a bound in `between`
  --> src/expr.rs
   |

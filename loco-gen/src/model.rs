@@ -149,6 +149,17 @@ fn require_morph_targets(rrgen: &RRgen, self_module: &str, morphs: &[Value]) -> 
     Ok(())
 }
 
+/// Points `target` at `src/models/user.rs` when that is the file the app has,
+/// as `generate authentication` writes it, and not `src/models/users.rs`.
+fn use_singular_module(rrgen: &RRgen, target: &mut Value) {
+    let plural = target["module"].as_str().unwrap_or_default().to_string();
+    let singular = to_snake_case(target["model"].as_str().unwrap_or_default());
+    let exists = |module: &str| rrgen.exists(&format!("src/models/{module}.rs"));
+    if !exists(&plural) && exists(&singular) {
+        target["module"] = json!(singular);
+    }
+}
+
 /// The references whose target model file exists in the app: those models
 /// get a `has_many` back to the new one. A target that is not there yet
 /// (or is the model itself) is left alone.
@@ -192,7 +203,10 @@ pub fn generate(
     let pkg_name: &str = &appinfo.app_name;
     let ts = crate::migration::next_timestamp(&appinfo.working_dir);
 
-    let (mut columns, references) = get_columns_and_references(fields)?;
+    let (mut columns, mut references) = get_columns_and_references(fields)?;
+    for reference in &mut references {
+        use_singular_module(rrgen, reference);
+    }
     // Enums are namespaced by their model (`PostStatus`), so two models can
     // both have a `status` column.
     let prefix = name.to_singular().to_upper_camel_case();
@@ -210,7 +224,14 @@ pub fn generate(
     }
     let module = to_snake_case(&name.to_plural());
     require_reference_targets(rrgen, &module, &references)?;
-    let morphs = morph_vars(fields)?;
+    let mut morphs = morph_vars(fields)?;
+    for target in morphs
+        .iter_mut()
+        .filter_map(|m| m["targets"].as_array_mut())
+        .flatten()
+    {
+        use_singular_module(rrgen, target);
+    }
     require_morph_targets(rrgen, &module, &morphs)?;
     let targets = has_many_targets(rrgen, &module, &references);
     let imports = model_imports(&module, &references, &morphs);

@@ -256,6 +256,8 @@ impl QueueProvider for TestQueue {
                 tags: None,
                 priority: 0,
                 attempts: 0,
+                error_message: None,
+                backtrace: None,
             })
             .collect())
     }

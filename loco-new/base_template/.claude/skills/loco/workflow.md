@@ -47,7 +47,8 @@ a combination of these, and each maps to exactly one generator:
 | "…and the request shouldn't wait for it" | a background job | `generate job` |
 | "every night at 3am, do X" | a **task**, plus a scheduler entry | `generate task`, then `generate scheduler` |
 | "I need to backfill / import / run something by hand" | a task | `generate task` |
-| "only logged-in users can do this" | nothing — an extractor in the handler | (see `recipes/auth.md`) |
+| "only logged-in users can do this" | nothing — `RequireAuthentication` routes and `CurrentUser<User>` | (see `recipes/auth.md`) |
+| "users sign up and sign in" | the sign-in a new db app already has | `generate authentication` |
 | "remember this value so we don't recompute it" | nothing — `ctx.cache` | (see `doctrine.md` P1) |
 | "make this configurable" | nothing — `config/*.yaml` → `ctx.config` | (never `std::env::var`) |
 
@@ -72,6 +73,8 @@ cargo loco generate controller <name> [actions]... [--auth]
 cargo loco generate task <name>
 cargo loco generate job <name>
 cargo loco generate mailer <name>
+cargo loco generate authentication
+cargo loco generate oauth <provider>
 cargo loco generate scheduler
 cargo loco generate data <name>
 cargo loco generate deployment docker|nginx|lambda
@@ -88,8 +91,10 @@ There is no kind flag: generators are adaptive in 1.0. `scaffold` also emits
 React pages when the app has a `frontend/` and only the backend otherwise;
 `controller` always emits a JSON controller plus a request test. `--html` and
 `--htmx` are rejected (no generator emits Tera views any more), and `--api` is
-a silent no-op — leave it off. Scaffolded handlers require a JWT unless you
-pass `--no-auth`; generated controllers are public unless you pass `--auth`.
+a silent no-op — leave it off. Scaffolded routes need a signed-in user unless
+you pass `--no-auth`. In an app with `generate authentication` controllers are
+protected too (`RequireAuthentication`); elsewhere they are public unless
+you pass `--auth`.
 
 ### The column DSL
 

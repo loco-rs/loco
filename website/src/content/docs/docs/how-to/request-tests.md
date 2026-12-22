@@ -44,7 +44,7 @@ Mark tests `#[serial]` (from the `serial_test` crate) whenever they share app-le
 
 If your test needs a real, freshly created database (registering a user, then reading it back), use `request_with_create_db` instead — see [DB model tests](/docs/how-to/model-tests) for the full story on DB-backed tests and cleanup.
 
-An app generated with a database already has its own pair in `tests/support/mod.rs`: `crate::support::request(|request, ctx| ..)` and `crate::support::boot_test()`. They boot the app on a SQLite file of its own per test binary (or, with `ORM_PG_URL`, a PostgreSQL database made for the test and dropped after it), and the generated tests use them. `tests/requests/prepare_data.rs` has `init_user_login` (register, verify and log in a user, returning its token) and `auth_header(token)` for calling routes that need a JWT:
+An app generated with a database already has its own pair in `tests/support/mod.rs`: `crate::support::request(|request, ctx| ..)` and `crate::support::boot_test()`. They boot the app on a SQLite file of its own per test binary (or, with `ORM_PG_URL`, a PostgreSQL database made for the test and dropped after it), and the generated tests use them. `tests/requests/prepare_data.rs` has `init_user_login` (create a user and sign them in) and `auth_header` (the header that sends that sign-in: a bearer token for a JSON app, a cookie for a server-rendered one), for routes behind sign-in:
 
 ```rust
 use super::prepare_data::{auth_header, init_user_login};
@@ -71,11 +71,11 @@ async fn can_create_a_post() {
 `request`/`response` come straight from axum-test — the common assertions:
 
 ```rust
-let response = request.post("/api/auth/login").json(&payload).await;
+let response = request.post("/api/session").json(&payload).await;
 
 assert_eq!(response.status_code(), 200);
 response.assert_json(&serde_json::json!({ "token": "..." }));
-let body: LoginResponse = serde_json::from_str(&response.text()).unwrap();
+let body: SessionView = serde_json::from_str(&response.text()).unwrap();
 ```
 
 For HTML/HTMX responses, parse `response.text()` with the [HTML selector assertions](/docs/how-to/fixtures-snapshots#html-assertions-with-select) (`assert_css_exists`, `assert_css_eq`, `select`, ...) instead of string-matching raw markup.

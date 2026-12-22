@@ -5,11 +5,11 @@ Rails puts cross-cutting behaviour in `ApplicationController` via
 
 - **Per-request infrastructure** (CORS, compression, timeouts, limits, logging)
   is **middleware**, configured in `config/<env>.yaml` — not code.
-- **Per-handler requirements** ("must be logged in") are **extractors** in the
-  handler signature. See `auth.md`.
+- **Route requirements** ("must be logged in") are `RequireAuthentication`
+  and **extractors** in the handler signature. See `auth.md`.
 
-Loco ships 14 built-in middlewares, each implementing `MiddlewareLayer` and
-configured under `server.middlewares.<key>`.
+Loco ships its built-in middlewares as `MiddlewareLayer`s, most configured
+under `server.middlewares.<key>`.
 
 ## Two traps that account for most middleware bugs
 
@@ -114,6 +114,30 @@ forgery_protection:
 The full catalog — every key, its type, and its real default — is in the docs
 under **Reference → Middleware catalog**. Check there before inventing a key;
 an unknown key is silently ignored, so a typo produces no error and no effect.
+
+## Set on `server`, not under `middlewares`
+
+```yaml
+server:
+  hosts: [example.com, .example.org]   # other hosts get 403
+  csp:
+    default_src: [self, https]
+    script_src: [self, https]
+    object_src: [none]
+```
+
+- `server.hosts` is Rails' `config.hosts`. In production it is on without the
+  key, for the host in `server.host`; `hosts: []` turns it off. `/_ping`,
+  `/_health` and `/_readiness` always answer.
+- `server.csp` sends `Content-Security-Policy` with a nonce per request.
+  Templates use `<script nonce="{{ csp_nonce() }}">` (or `csp_meta_tag()`);
+  handlers take `CspNonce` from
+  `loco_rs::controller::middleware::content_security_policy`.
+- HTML forms reach `PATCH`, `PUT` and `DELETE` routes with a hidden
+  `_method` field. On by default (`method_override`).
+
+For request limits see "Rate limit" in `auth.md`: it is a route method, not
+config.
 
 ## Scoping a layer to one route group
 

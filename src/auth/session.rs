@@ -64,9 +64,16 @@ use serde_json::Value;
 
 use super::{
     cookies::{self, CookieOptions, Key, SignedCookies, DEFAULT_SESSION_COOKIE},
+    jwt,
     session_store::{self, Op, Restored, SessionStore},
 };
-use crate::{app::AppContext, validation::ModelValidationErrors, Error, Result};
+use crate::{
+    app::AppContext,
+    config::AuthStrategy,
+    controller::extractor::auth::{extract_token_from_header, validate_jwt},
+    validation::ModelValidationErrors,
+    Error, Result,
+};
 
 /// The session key holding the signed-in user's id.
 pub const USER_ID_KEY: &str = "_uid";
@@ -89,23 +96,6 @@ const FLASH_SEAL_TTL: u64 = 60 * 60;
 /// half of what a single cookie could hold.
 const MAX_FLASH_VALUE: usize = 2048;
 
-/// Parts of a field name that keep the field out of [`Session::flash_input`],
-/// matched case-insensitively anywhere in the name and at any depth: Rails'
-/// `filter_parameters` defaults, minus `email`, which a form wants back.
-const FILTERED_FIELDS: [&str; 11] = [
-    "passw",
-    "secret",
-    "token",
-    "_key",
-    "crypt",
-    "salt",
-    "certificate",
-    "otp",
-    "ssn",
-    "cvv",
-    "cvc",
-];
-
 /// The name of the flash cookie that goes with the session cookie
 /// `session_cookie`.
 pub(crate) fn flash_cookie_name(session_cookie: &str) -> String {
@@ -114,8 +104,10 @@ pub(crate) fn flash_cookie_name(session_cookie: &str) -> String {
 
 /// Whether [`Session::flash_input`] drops the field `name`.
 fn is_filtered(name: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    FILTERED_FIELDS.iter().any(|part| name.contains(part))
+    // The log's filter, minus the email address: a form wants that back.
+    crate::logger::filter::current()
+        .without("email")
+        .matches(name)
 }
 
 /// `value` without the filtered fields of every object in it, however deeply
@@ -1032,6 +1024,18 @@ pub trait SessionUser: Clone + Send + Sync + Sized + 'static {
     /// Loads the user whose session id is `id`.
     async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>>;
 
+    /// Loads the user a JSON web token names (`auth.strategies: [jwt]`). The
+    /// default takes the token's `pid` as the session id.
+    async fn find_by_claims(ctx: &AppContext, claims: &jwt::UserClaims) -> Result<Option<Self>> {
+        Self::find_by_session_id(ctx, &claims.pid).await
+    }
+
+    /// Loads the user an API key belongs to (`auth.strategies: [api_key]`).
+    /// The default knows no keys.
+    async fn find_by_api_key(_ctx: &AppContext, _key: &str) -> Result<Option<Self>> {
+        Ok(None)
+    }
+
     /// The response [`CurrentUser`] rejects a signed-out request with, like
     /// Devise's failure app. The default, [`signed_out`], redirects
     /// navigational requests to `auth.session.sign_in_path` and answers the
@@ -1078,17 +1082,49 @@ pub struct MaybeCurrentUser<U>(pub Option<U>);
 #[derive(Clone)]
 struct Loaded<U>(Option<U>);
 
-async fn load<U: SessionUser>(parts: &mut Parts, ctx: &AppContext) -> Result<Option<U>> {
+pub(crate) async fn load<U: SessionUser>(parts: &mut Parts, ctx: &AppContext) -> Result<Option<U>> {
     if let Some(Loaded(user)) = parts.extensions.get::<Loaded<U>>() {
         return Ok(user.clone());
     }
-    let session = Session::from_parts(parts, ctx).await?;
-    let user = match session.user_id() {
-        Some(id) => U::find_by_session_id(ctx, &id).await?,
-        None => None,
-    };
+    let strategies = ctx
+        .config
+        .auth
+        .as_ref()
+        .and_then(|auth| auth.strategies.as_deref())
+        .unwrap_or(&[AuthStrategy::Session]);
+    let mut user = None;
+    for strategy in strategies {
+        user = by_strategy(*strategy, parts, ctx).await?;
+        if user.is_some() {
+            break;
+        }
+    }
     parts.extensions.insert(Loaded(user.clone()));
     Ok(user)
+}
+
+/// The user one of `auth.strategies` finds. A credential that is missing or
+/// not valid finds none, so the next strategy gets its turn.
+async fn by_strategy<U: SessionUser>(
+    strategy: AuthStrategy,
+    parts: &Parts,
+    ctx: &AppContext,
+) -> Result<Option<U>> {
+    match strategy {
+        AuthStrategy::Session => match Session::from_parts(parts, ctx).await?.user_id() {
+            Some(id) => U::find_by_session_id(ctx, &id).await,
+            None => Ok(None),
+        },
+        AuthStrategy::Jwt => match validate_jwt(ctx, parts) {
+            Ok(claims) => U::find_by_claims(ctx, &claims).await,
+            Err(Error::Unauthorized(_)) => Ok(None),
+            Err(err) => Err(err),
+        },
+        AuthStrategy::ApiKey => match extract_token_from_header(&parts.headers) {
+            Ok(key) => U::find_by_api_key(ctx, &key).await,
+            Err(_) => Ok(None),
+        },
+    }
 }
 
 /// The default query parameter carrying the path back to the page that
@@ -1102,6 +1138,24 @@ pub fn return_to_param(ctx: &AppContext) -> &str {
     session_config(ctx)
         .and_then(|s| s.return_to_param.as_deref())
         .unwrap_or(DEFAULT_RETURN_TO_PARAM)
+}
+
+const MAX_RETURN_TO: usize = 2048;
+
+/// `value` if it is a path on this site, else `None`.
+///
+/// Accepts only absolute paths. Rejects `//evil.example` and `/\evil.example`
+/// (both protocol-relative to browsers), any backslash, control characters,
+/// and anything with a scheme — so a crafted sign-in link cannot bounce the
+/// user to another site after they authenticate (open redirect).
+#[must_use]
+pub fn safe_return_to(value: &str) -> Option<String> {
+    let ok = value.starts_with('/')
+        && !value.starts_with("//")
+        && value.len() <= MAX_RETURN_TO
+        && !value.contains('\\')
+        && !value.chars().any(char::is_control);
+    ok.then(|| value.to_string())
 }
 
 /// Whether a signed-out request is redirected to sign in.

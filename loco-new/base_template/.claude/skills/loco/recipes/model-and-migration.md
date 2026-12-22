@@ -52,7 +52,7 @@ cargo loco generate model comments content:text! post:references user:references
 `src/models/posts.rs` starts as:
 
 ```rust
-use super::users::User;
+use super::user::User;
 use loco_rs::prelude::*;
 
 #[model(crate = loco_rs::orm, timestamps)]
@@ -241,7 +241,25 @@ renders as a **422** carrying the per-field messages (`400` with
 `errors.validation_response: bad_request`). There is nothing to catch in the
 handler — see `endpoint.md`.
 
-`src/models/users.rs` in the starter app is a working instance.
+`src/models/user.rs` in the starter app is a working instance.
+
+## Secrets in columns
+
+```rust no-syntax-check="fields of a model"
+#[encrypts]
+pub ssn: Option<String>,
+#[encrypts(deterministic, downcase)]
+pub phone: Option<String>,
+```
+
+`#[encrypts]` (Rails `encrypts`) goes on a `String` or `Option<String>` field
+over a `text` column. `deterministic` allows `filter`/`find_by` by equality;
+`downcase` lowercases the value. The keys are the credentials
+`active_record_encryption.{primary_key, deterministic_key, key_derivation_salt}`
+(all three), else made from `LOCO_MASTER_KEY` (`openssl rand -hex 32`). Changing
+from one to the other makes stored values unreadable. With neither the app
+boots, and reading or writing such a column is an error. Passwords are not encrypted: use
+`#[has_secure_password]` (`auth.md`).
 
 ## Relations, enums and locks
 

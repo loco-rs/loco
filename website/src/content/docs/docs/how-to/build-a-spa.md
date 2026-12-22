@@ -26,7 +26,7 @@ myapp/
 │       ├── routes.tsx       # the route table
 │       ├── api/client.ts    # fetch wrapper: bearer token, error mapping
 │       ├── bindings/        # GENERATED TypeScript — never edit by hand
-│       ├── auth/            # token storage, Login, RequireAuth
+│       ├── auth/            # token storage, Login, password reset, RequireAuth
 │       └── pages/
 └── config/
 ```
@@ -185,7 +185,7 @@ export function RequireAuth() {
 }
 ```
 
-Scaffolded routes are injected **inside** the `RequireAuth` branch of the route table, matching the backend: generated controllers require a JWT. See [JWT authentication](/docs/how-to/jwt-auth) for the server side.
+Scaffolded routes are injected **inside** the `RequireAuth` branch of the route table, matching the backend: generated controllers require a signed-in user. See [JWT authentication](/docs/how-to/jwt-auth) for the server side.
 
 The generated token store uses `localStorage`. That is the simplest thing that works for a getting-started app; if XSS-resistant storage matters for your threat model, move the token to an httpOnly cookie and switch the server to the cookie JWT location — see [JWT locations](/docs/how-to/jwt-locations).
 

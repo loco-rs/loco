@@ -10,6 +10,10 @@ publish = false
 [lib]
 proc-macro = true
 
+[features]
+# `#[model]` also implements `loco_orm::console::ConsoleRegister`.
+console = []
+
 [dependencies]
 syn = { version = "2.0.119", features = ["full", "extra-traits"] }
 quote = "1.0.47"

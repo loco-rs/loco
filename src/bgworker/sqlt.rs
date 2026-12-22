@@ -50,11 +50,19 @@ impl Driver for SqliteDriver {
         fail_job(pool, id, error).await
     }
 
-    async fn record_attempt(pool: &Self::Pool, id: &JobId) -> crate::Result<u32> {
+    async fn record_attempt(
+        pool: &Self::Pool,
+        id: &JobId,
+        error: &crate::Error,
+    ) -> crate::Result<u32> {
+        let (message, backtrace) = super::error_parts(error);
         let attempts: i64 = sqlx::query_scalar(
-            "UPDATE sqlt_loco_queue SET attempts = attempts + 1 WHERE id = $1 RETURNING attempts",
+            "UPDATE sqlt_loco_queue SET attempts = attempts + 1, last_error = $2, backtrace = $3 \
+             WHERE id = $1 RETURNING attempts",
         )
         .bind(id)
+        .bind(message)
+        .bind(backtrace)
         .fetch_one(pool)
         .await?;
         Ok(u32::try_from(attempts).unwrap_or(u32::MAX))
@@ -364,6 +372,8 @@ pub async fn initialize_database(pool: &SqlitePool) -> Result<()> {
     for (column, definition) in [
         ("attempts", "INTEGER NOT NULL DEFAULT 0"),
         ("unique_key", "TEXT"),
+        ("last_error", "TEXT"),
+        ("backtrace", "TEXT"),
     ] {
         let exists: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('sqlt_loco_queue') WHERE name = $1)",
@@ -710,12 +720,13 @@ async fn complete_job(pool: &SqlitePool, id: &JobId, interval_ms: Option<i64>) -
 }
 
 async fn fail_job(pool: &SqlitePool, id: &JobId, error: &crate::Error) -> Result<()> {
-    let msg = error.to_string();
+    let (msg, _) = super::error_parts(error);
     debug!(job_id = %id, error = %msg, "Marking job as failed");
     let error_json = serde_json::json!({ "error": msg });
     sqlx::query(
         "UPDATE sqlt_loco_queue SET status = $1, updated_at = CURRENT_TIMESTAMP, task_data = \
-         json_patch(task_data, $2) WHERE id = $3",
+         CASE WHEN json_type(task_data) IN ('object', 'null') THEN json_patch(task_data, $2) \
+         ELSE task_data END WHERE id = $3",
     )
     .bind(JobStatus::Failed.to_string())
     .bind(error_json)

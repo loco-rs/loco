@@ -26,6 +26,9 @@ use serde::{
 /// ```
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct Auth {
+    /// How a request may say who it is, tried in order. Default `[session]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strategies: Option<Vec<AuthStrategy>>,
     /// JWT authentication config
     pub jwt: Option<JWT>,
     /// Signed cookies and the cookie-backed session. Read by the
@@ -36,6 +39,19 @@ pub struct Auth {
     /// feature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth: Option<OAuthConfig>,
+}
+
+/// A way for a request to say who it is, behind the same `CurrentUser`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthStrategy {
+    /// The signed session cookie (`auth.session`).
+    Session,
+    /// A JSON web token at `auth.jwt.location`: the `Authorization: Bearer`
+    /// header unless configured.
+    Jwt,
+    /// An API key in the `Authorization: Bearer` header.
+    ApiKey,
 }
 
 /// The secret every signed cookie is keyed off when `auth.session.secret` is

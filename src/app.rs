@@ -750,6 +750,16 @@ pub trait Hooks: Send + 'static {
         async { Ok(()) }
     }
 
+    /// The user model behind
+    /// [`RequireAuthentication`](crate::auth::RequireAuthentication):
+    /// `Authentication::by::<User>()`. The default takes the id in the
+    /// session as it is.
+    #[cfg(feature = "auth")]
+    #[must_use]
+    fn authentication() -> crate::auth::Authentication {
+        crate::auth::Authentication::default()
+    }
+
     /// Draws the app's routes.
     ///
     /// ```rust,ignore
@@ -759,7 +769,8 @@ pub trait Hooks: Send + 'static {
     /// }
     /// ```
     ///
-    /// Loco adds its own `/_ping`, `/_health` and `/_readiness`, except at a
+    /// Loco adds its own `/_ping`, `/_health`, `/_readiness`, `/up` and the
+    /// development jobs dashboard under `/_loco/jobs`, except at a
     /// path drawn here.
     fn routes(routes: &mut RouteSet);
 

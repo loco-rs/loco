@@ -167,6 +167,52 @@ routes
     .constraint("id", r"\d+");
 ```
 
+## 8. Rate limit a route
+
+`.rate_limit(to, within)` limits one route, per client address (Rails' `rate_limit to: 10, within: 3.minutes`):
+
+```rust
+use std::time::Duration;
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes
+        .post("/session", controllers::sessions::create)
+        .rate_limit(10, Duration::from_secs(180));
+}
+```
+
+A request over the limit gets `429 Too Many Requests` with `Retry-After`. For another key, answer or name, pass a `RateLimit` to `.layer(..)` on the route, or on a scope for all its routes:
+
+```rust
+use std::time::Duration;
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.post("/passwords", controllers::passwords::create).layer(
+        RateLimit::new(10, Duration::from_secs(180))
+            .by(|parts| {
+                parts
+                    .headers
+                    .get("x-api-key")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or_default()
+                    .to_string()
+            })
+            .with(|_| (StatusCode::TOO_MANY_REQUESTS, "Slow down").into_response())
+            .name("by-key"),
+    );
+}
+```
+
+Requests are counted in `ctx.cache`, so a shared cache (`Redis`, `Database`) limits across processes. A `Null` cache limits nothing and logs an error. Behind a proxy, configure the `remote_ip` middleware, or every client shares the proxy's address.
+
+An HTML form reaches a `patch`, `put` or `delete` route by posting a hidden `_method` field.
+
 ## Verify
 
 ```sh

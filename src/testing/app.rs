@@ -472,7 +472,7 @@ async fn test_database<H: Hooks>(
         let support = super::db::SqliteTest::new(&uri)?;
         let copy = SqliteFile::parse(support.get_connection_str())
             .ok_or_else(|| Error::string("the SQLite test database has no file"))?;
-        std::fs::copy(&sqlite.path, &copy.path)?;
+        sqlite.copy_to(&uri, &copy.path).await?;
         config.database.uri = support.get_connection_str().to_string();
         return Ok(Database {
             made: Some(TestDb {
@@ -582,5 +582,26 @@ impl SqliteFile {
 
     const fn in_memory(&self) -> bool {
         self.memory
+    }
+
+    /// Copies the database to `to`. While another connection has the file
+    /// open, its latest commits are in the write-ahead log beside it and not
+    /// in the file, so then `SQLite` writes the copy.
+    async fn copy_to(&self, uri: &str, to: &Path) -> Result<()> {
+        let mut log = self.path.clone().into_os_string();
+        log.push("-wal");
+        if std::fs::metadata(log).map_or(true, |log| log.len() == 0) {
+            std::fs::copy(&self.path, to)?;
+            return Ok(());
+        }
+        let to = to.to_string_lossy().replace('\'', "''");
+        let db = loco_orm::Db::connect(uri).await?;
+        let copied = db
+            .raw_connection()
+            .execute(&format!("VACUUM INTO '{to}'"))
+            .await;
+        db.close().await;
+        copied?;
+        Ok(())
     }
 }

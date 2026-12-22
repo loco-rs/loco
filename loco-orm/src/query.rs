@@ -2369,7 +2369,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.first_unchecked(db).await
     }
 
-    async fn first_unchecked<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
+    pub(crate) async fn first_unchecked<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
     {
@@ -2412,7 +2412,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.last_unchecked(db).await
     }
 
-    async fn last_unchecked<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    pub(crate) async fn last_unchecked<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
     {

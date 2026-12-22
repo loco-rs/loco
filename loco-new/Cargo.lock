@@ -144,7 +144,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "145052bdd345b87320e369255277e3fb5152762ad123a901ef5c262dd38fe8d2"
 dependencies = [
  "iana-time-zone",
+ "js-sys",
  "num-traits",
+ "serde",
+ "wasm-bindgen",
  "windows-link",
 ]
 
@@ -297,6 +300,15 @@ name = "crossbeam-utils"
 version = "0.8.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28"
+
+[[package]]
+name = "cruet"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "28049cb85be0d073a0e90983c15b50d730f59292985cd17bfab0ce090f158c31"
+dependencies = [
+ "regex",
+]
 
 [[package]]
 name = "crunchy"
@@ -693,6 +705,7 @@ dependencies = [
  "heck",
  "include_dir",
  "insta",
+ "loco-gen",
  "mockall",
  "rand 0.9.3",
  "regex",
@@ -703,7 +716,7 @@ dependencies = [
  "serde_yaml_ng",
  "serial_test",
  "strum",
- "tera",
+ "tera 1.20.1",
  "thiserror 2.0.18",
  "toml",
  "tracing",
@@ -712,6 +725,35 @@ dependencies = [
  "unicode-xid",
  "uuid",
  "walkdir",
+]
+
+[[package]]
+name = "loco-gen"
+version = "1.4.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "colored",
+ "cruet",
+ "duct",
+ "glob",
+ "heck",
+ "include_dir",
+ "loco-inflector",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "tera 2.4.0",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
+name = "loco-inflector"
+version = "0.1.0"
+dependencies = [
+ "regex",
 ]
 
 [[package]]
@@ -1515,6 +1557,17 @@ dependencies = [
  "serde_json",
  "slug",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "tera"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "61e0cadeeb54426080b4c5395d59769ce8293f542cc25511c167c742b2175809"
+dependencies = [
+ "globset",
+ "serde",
+ "walkdir",
 ]
 
 [[package]]

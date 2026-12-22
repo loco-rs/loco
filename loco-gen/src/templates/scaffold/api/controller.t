@@ -8,9 +8,17 @@ injections:
 - into: src/routes.rs
   after: "fn draw\\("
   content: |2-
+{%- if open %}
+        routes.allow_unauthenticated(|routes| {
+            routes.namespace("api", |api| {
+                api.resources(resources!(controllers::{{ snake_plural }}, except: [new, edit]));
+            });
+        });
+{%- else %}
         routes.namespace("api", |api| {
             api.resources(resources!(controllers::{{ snake_plural }}, except: [new, edit]));
         });
+{%- endif %}
 ---
 #![allow(clippy::unused_async)]
 use axum::http::StatusCode;
@@ -18,11 +26,11 @@ use loco_rs::prelude::*;
 
 use crate::{
 {%- if has_owner and model_after_users %}
-    models::users::User,
+    models::{{ user_module }}::User,
 {%- endif %}
     models::{{ snake_plural }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %},
 {%- if has_owner and not model_after_users %}
-    models::users::User,
+    models::{{ user_module }}::User,
 {%- endif %}
 {%- if enums %}
     views::{
@@ -49,14 +57,14 @@ pub struct Params {
 
 #[debug_handler]
 pub async fn index(
-{% if has_owner %}    auth: auth::JWTWithUser<User>,
-{% elif auth %}    _auth: auth::JWT,
+{% if has_owner %}    {{ owner_param }},
+{% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Query(pagination): Query<PaginationQuery>,
 ) -> Result<Json<Page<{{ pascal_singular }}View>>> {
     let page = {{ pascal_singular }}::query()
 {%- for f in fields %}{% if f.owner %}
-        .filter({{ pascal_singular }}::{{ f.field_name }}.eq(auth.user.id))
+        .filter({{ pascal_singular }}::{{ f.field_name }}.eq({{ owner_id }}))
 {%- endif %}{% endfor %}
         .order({{ pascal_singular }}::id)
         .paginate(pagination.page, pagination.page_size)
@@ -68,14 +76,14 @@ pub async fn index(
 
 #[debug_handler]
 pub async fn show(
-{% if has_owner %}    auth: auth::JWTWithUser<User>,
-{% elif auth %}    _auth: auth::JWT,
+{% if has_owner %}    {{ owner_param }},
+{% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<Id<{{ pascal_singular }}>>,
 ) -> Result<Response> {
     let item = {{ pascal_singular }}::find(id).on(&ctx.db).await?;
 {% for f in fields %}{% if f.owner %}    // Someone else's row looks the same as a missing one.
-    if item.{{ f.field_name }} != auth.user.id {
+    if item.{{ f.field_name }} != {{ owner_id }} {
         return not_found();
     }
 {% endif %}{% endfor %}    Ok(Json({{ pascal_singular }}View::new(&item)).into_response())
@@ -83,8 +91,8 @@ pub async fn show(
 
 #[debug_handler]
 pub async fn create(
-{% if has_owner %}    auth: auth::JWTWithUser<User>,
-{% elif auth %}    _auth: auth::JWT,
+{% if has_owner %}    {{ owner_param }},
+{% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Json(params): Json<Params>,
 ) -> Result<Response> {
@@ -92,7 +100,7 @@ pub async fn create(
         {{ pascal_singular }}::new()
         {%- for f in fields %}
         {%- if f.owner %}
-            .set({{ pascal_singular }}::{{ f.field_name }}, auth.user.id)
+            .set({{ pascal_singular }}::{{ f.field_name }}, {{ owner_id }})
         {%- else %}
             .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
         {%- endif %}
@@ -106,14 +114,14 @@ pub async fn create(
 
 #[debug_handler]
 pub async fn update(
-{% if has_owner %}    auth: auth::JWTWithUser<User>,
-{% elif auth %}    _auth: auth::JWT,
+{% if has_owner %}    {{ owner_param }},
+{% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<Id<{{ pascal_singular }}>>,
     Json(params): Json<Params>,
 ) -> Result<Response> {
     let item = {{ pascal_singular }}::find(id).on(&ctx.db).await?;
-{% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != auth.user.id {
+{% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != {{ owner_id }} {
         return Err(Error::CustomError(
             StatusCode::FORBIDDEN,
             loco_rs::controller::ErrorDetail::with_reason("forbidden"),
@@ -135,13 +143,13 @@ pub async fn update(
 
 #[debug_handler]
 pub async fn destroy(
-{% if has_owner %}    auth: auth::JWTWithUser<User>,
-{% elif auth %}    _auth: auth::JWT,
+{% if has_owner %}    {{ owner_param }},
+{% elif extractor %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<Id<{{ pascal_singular }}>>,
 ) -> Result<Response> {
     let item = {{ pascal_singular }}::find(id).on(&ctx.db).await?;
-{% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != auth.user.id {
+{% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != {{ owner_id }} {
         return Err(Error::CustomError(
             StatusCode::FORBIDDEN,
             loco_rs::controller::ErrorDetail::with_reason("forbidden"),

@@ -10,6 +10,7 @@
 pub mod auth_session;
 pub mod catch_panic;
 pub mod compression;
+pub mod content_security_policy;
 pub mod cors;
 pub mod error_pages;
 pub mod etag;
@@ -18,8 +19,10 @@ pub mod fallback;
 pub mod flash;
 pub mod forgery_protection;
 pub mod format;
+pub mod host_authorization;
 pub mod limit_payload;
 pub mod logger;
+pub mod method_override;
 pub mod powered_by;
 pub mod remote_ip;
 pub mod request_id;
@@ -103,6 +106,8 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
 /// layer configured from `config/<env>.yaml`. The app edits it in
 /// [`Hooks::middleware`](crate::app::Hooks::middleware).
 #[allow(clippy::unnecessary_lazy_evaluations)]
+// One flat list, a layer per entry: splitting it would hide the order.
+#[allow(clippy::too_many_lines)]
 #[must_use]
 pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     // Shortened reference to middlewares
@@ -179,6 +184,11 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
         enable: false,
         ..Default::default()
     }));
+    // The CSP header with its nonce, `server.csp`. Inside `secure_headers`,
+    // whose preset policy yields to it.
+    stack.unshift(content_security_policy::Middleware::new(
+        ctx.config.server.csp.clone(),
+    ));
     // Secure Headers middleware with a default if none
     stack.unshift(middlewares.secure_headers.clone().unwrap_or_else(|| {
         secure_headers::SecureHeader {
@@ -226,6 +236,15 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
         &middlewares.respond_to.clone().unwrap_or_default(),
         ctx,
     ));
+    // `PATCH` and `DELETE` from an HTML form (`_method`). It changes what is
+    // routed, so it wraps the finished app too.
+    stack.unshift(method_override::MethodOverride::new(
+        middlewares.method_override.clone().unwrap_or_default(),
+        ctx,
+    ));
+    // Refuses a `Host` the app does not serve, before anything else reads the
+    // request; `server.hosts`, on in production.
+    stack.unshift(host_authorization::HostAuthorization::new(ctx));
     // Powered by middleware with a default identifier
     stack.unshift(powered_by::new(ctx.config.server.ident.as_deref()));
     stack
@@ -401,6 +420,9 @@ pub struct Config {
     /// Request ID
     pub request_id: Option<request_id::RequestId>,
 
+    /// `PATCH`, `PUT` and `DELETE` from an HTML form's `_method` field
+    pub method_override: Option<method_override::Config>,
+
     /// Answer `.json` paths and a JSON prefix from the same actions.
     pub respond_to: Option<respond_to::Config>,
 
@@ -515,8 +537,8 @@ mod default_stack_tests {
     use super::*;
     use crate::tests_cfg::app::get_app_context;
 
-    /// The order the `Vec` this stack replaced had, innermost first.
-    const OLD_VEC_ORDER: &[&str] = &[
+    /// The order of the default stack, innermost first.
+    const ORDER: &[&str] = &[
         "limit_payload",
         "auth_session",
         "flash",
@@ -528,6 +550,7 @@ mod default_stack_tests {
         "timeout_request",
         "static",
         "spa",
+        "content_security_policy",
         "secure_headers",
         "forgery_protection",
         "logger",
@@ -535,17 +558,19 @@ mod default_stack_tests {
         "error_pages",
         "fallback",
         "respond_to",
+        "method_override",
+        "host_authorization",
         "powered_by",
     ];
 
     #[tokio::test]
-    async fn the_typed_stack_keeps_the_old_order() {
+    async fn the_default_stack_keeps_its_order() {
         let ctx = get_app_context().await;
         let innermost_first: Vec<&str> = default_middleware_stack(&ctx)
             .iter()
             .map(|m| m.name())
             .collect();
-        let want: Vec<&str> = OLD_VEC_ORDER
+        let want: Vec<&str> = ORDER
             .iter()
             .copied()
             .filter(|n| cfg!(feature = "auth") || !matches!(*n, "auth_session" | "flash"))

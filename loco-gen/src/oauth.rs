@@ -14,7 +14,7 @@ use super::{AppInfo, Error, GenerateResults, Result};
 use crate::RRgen;
 
 /// The environments a generated app has, and how each gets its values.
-const ENVIRONMENTS: [&str; 3] = ["development", "test", "production"];
+pub const ENVIRONMENTS: [&str; 3] = ["development", "test", "production"];
 
 /// Generates OAuth sign-in for `provider`.
 ///
@@ -61,7 +61,11 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
     let mut results = crate::render_template(
         rrgen,
         Path::new("oauth"),
-        &json!({"provider": provider, "pkg_name": appinfo.app_name}),
+        &json!({
+            "provider": provider,
+            "pkg_name": appinfo.app_name,
+            "protected": crate::has_authentication(rrgen),
+        }),
     )?;
     for (path, content) in writes {
         fs::write(path, content)?;
@@ -247,6 +251,71 @@ pub fn add_provider(
         lines.splice(at..at, block);
     }
     Ok(finish(&lines, content))
+}
+
+/// Adds `auth.strategies` and, if absent, `auth.session` to a Loco config
+/// file. As [`add_provider`], it works on text so comments and `<%= %>`
+/// survive. What is already set stays.
+pub fn ensure_session(
+    content: &str,
+    env: &str,
+    strategies: &str,
+    sign_in_path: Option<&str>,
+) -> String {
+    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
+    let auth = (0..lines.len())
+        .find(|&i| lines[i] == "auth:" || lines[i].starts_with("auth: "))
+        .unwrap_or_else(|| {
+            lines.extend([
+                String::new(),
+                "# Authentication Configuration".to_string(),
+                "auth:".to_string(),
+            ]);
+            lines.len() - 1
+        });
+    let end = (auth + 1..lines.len())
+        .find(|&i| is_top_level(&lines[i]))
+        .unwrap_or(lines.len());
+    let sign_in = sign_in_path.map(|path| format!("    sign_in_path: {path}"));
+    // Back to front, so earlier indices stay valid.
+    if let Some(session) = find_key(&lines, auth + 1, end, 2, "session") {
+        let session_end = block_end(&lines, session, 2);
+        if find_key(&lines, session + 1, session_end, 4, "sign_in_path").is_none()
+            && let Some(line) = sign_in
+        {
+            lines.insert(session + 1, line);
+        }
+    } else {
+        let mut block = indent(&session_stanza(env), 2);
+        if let Some(line) = sign_in {
+            block.push("    # Where a signed-out browser is sent.".to_string());
+            block.push(line);
+        }
+        insert_after(&mut lines, auth, block);
+    }
+    let end = (auth + 1..lines.len())
+        .find(|&i| is_top_level(&lines[i]))
+        .unwrap_or(lines.len());
+    if find_key(&lines, auth + 1, end, 2, "strategies").is_none() {
+        insert_after(
+            &mut lines,
+            auth,
+            [
+                "  # How a request says who it is, tried in order: `session` (the cookie),"
+                    .to_string(),
+                "  # `jwt` or `api_key` (`Authorization: Bearer`).".to_string(),
+                format!("  strategies: [{strategies}]"),
+            ],
+        );
+    }
+    finish(&lines, content)
+}
+
+/// Inserts `block` below line `at`.
+fn insert_after(lines: &mut Vec<String>, at: usize, block: impl IntoIterator<Item = String>) {
+    let rest = lines.split_off(at + 1);
+    lines.extend(block);
+    lines.extend(rest);
 }
 
 fn finish(lines: &[String], original: &str) -> String {

@@ -15,7 +15,7 @@ cd tour_app
 ```
 
 <div class="infobox">
-Picking a database (<code>--db sqlite</code>) also gives this app a ready-made authentication suite at <code>/api/auth/*</code> — that's covered separately in <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>. This tour ignores it and builds its own resources alongside it.
+Picking a database (<code>--db sqlite</code>) also gives this app sign-in by email and password and a password reset, with <code>routes.layer(RequireAuthentication)</code> in <code>src/routes.rs</code> closing every route that is not listed as open. That is covered separately in <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>. This tour ignores it and builds its own resources alongside it.
 </div>
 
 ## Models and controllers: a scaffold, and a plain model with a relation
@@ -287,11 +287,11 @@ Tasks are compiled into your app binary and are environment-aware (`cargo loco t
 $ cargo loco routes
 ```
 
-lists every route across every controller — the scaffolded `posts` CRUD, the hand-written `comments` routes, the nested `posts/{id}/comments` route you added by hand, and the `/api/auth/*` suite that came bundled with the database.
+lists every route across every controller — the scaffolded `posts` CRUD, the hand-written `comments` routes, the nested `posts/{id}/comments` route you added by hand, and the `/api/session` and `/api/passwords` routes that came with the database.
 
 ## Next
 
-- [Build a small authenticated app](/docs/tutorials/saas-with-auth) — use that bundled auth suite for real: register, log in, and protect a route with a JWT.
+- [Build a small authenticated app](/docs/tutorials/saas-with-auth) — use that sign-in for real: create a user, sign in, and protect a resource.
 - [Add a model](/docs/how-to/add-model) and [Generators & field types](/docs/reference/generators) — the full field-type mini-language you saw a slice of here.
 - [Schema & ColType DSL](/docs/reference/schema-dsl) — every column type the migration DSL supports.
 - [Add a background worker](/docs/how-to/add-worker), [Write a one-off task](/docs/how-to/write-task), [Schedule recurring jobs](/docs/how-to/schedule-jobs) — the full picture behind this tour's background-job and task sections.

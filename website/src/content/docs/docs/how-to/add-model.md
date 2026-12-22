@@ -46,7 +46,7 @@ $ cargo loco db migrate
 The model file looks like this — the struct is the schema as Rust sees it, so add methods to an `impl Post` block below it:
 
 ```rust
-use super::users::User;
+use super::user::User;
 use loco_rs::prelude::*;
 
 #[model(crate = loco_rs::orm, timestamps)]
@@ -241,7 +241,31 @@ let post = Post::new()
 assert_eq!(post.title, "hello");
 ```
 
-**Result:** a `posts` table exists in your database, the `Post` model compiles against it, and `src/models/posts.rs` is where you add custom methods (e.g. `Post::find_by_title`) the same way `src/models/users.rs` in a generated app adds `User::find_by_email`.
+**Result:** a `posts` table exists in your database, the `Post` model compiles against it, and `src/models/posts.rs` is where you add custom methods (e.g. `Post::find_by_title`) the same way `src/models/user.rs` in a generated app adds `User::find_by_email`.
+
+## 8. Encrypt a column
+
+For a value you must read back but that should not be readable in the database, put `#[encrypts]` on a `String` or `Option<String>` field over a `text` column (Rails' `encrypts`):
+
+```rust no-syntax-check="fields of a model"
+#[encrypts]
+pub ssn: Option<String>,
+#[encrypts(deterministic, downcase)]
+pub phone: Option<String>,
+```
+
+The record reads and writes plain text; the row holds ciphertext. A `deterministic` column can be queried by equality (`User::find_by(User::phone.eq("555-abc"))`); the default encrypts the same text differently each time. `downcase` lowercases the value.
+
+The keys are read from the encrypted credentials (`cargo loco credentials edit`), as in Rails:
+
+```yaml
+active_record_encryption:
+  primary_key: <openssl rand -hex 32>
+  deterministic_key: <openssl rand -hex 32>
+  key_derivation_salt: <openssl rand -hex 32>
+```
+
+Without them the keys are made from the `LOCO_MASTER_KEY` environment variable. Adding the credentials later changes the keys, and values stored before can no longer be read. With neither, the app boots, and reading or writing an encrypted column is an error. The column's name is also added to the [log filter](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log). Passwords are not encrypted: see [Hash and verify passwords](/docs/how-to/hash-passwords).
 
 ## Next
 
