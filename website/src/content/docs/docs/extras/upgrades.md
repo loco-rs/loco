@@ -25,6 +25,843 @@ These are the major ones:
 - [SQLx](https://github.com/launchbadge/sqlx), [CHANGELOG](https://github.com/launchbadge/sqlx/blob/main/CHANGELOG.md)
 - [Axum](https://github.com/tokio-rs/axum), [CHANGELOG](https://github.com/tokio-rs/axum/blob/main/axum/CHANGELOG.md)
 
+## Upgrade from 1.x to 2.0
+
+2.0 replaces SeaORM with [loco-orm](#migrating-from-seaorm-to-loco-orm), draws
+every route in `src/routes.rs`, and drops some old names. The database keeps
+its tables and rows: one command tells 2.0 which migrations it already has.
+
+Do the steps in order on a branch. The app does not compile again until step
+12, so make each change everywhere before you go on. When an error is unclear,
+look it up in [Errors you meet on the way](#errors-you-meet-on-the-way).
+
+Before you start:
+
+- Be on 1.4 with its tests passing, and with every migration applied in every
+  environment (`cargo loco db status`).
+- Check the crates you use against
+  [Extensions that do not work with 2.0](#extensions-that-do-not-work-with-20).
+- Back up the production database, and try steps 13 to 15 on a restored copy
+  first.
+
+### Step 1: `Cargo.toml`
+
+```toml
+# before
+[workspace]
+members = [".", "migration"]
+
+[workspace.dependencies]
+loco-rs = { version = "1.4", default-features = false }
+
+[dependencies]
+loco-rs = { workspace = true, features = ["auth", "cli", "with-db", "cache_inmem", "worker", "db-postgres", "compression", "generators", "mailer"] }
+migration = { path = "migration" }
+sea-orm = { version = "2.0", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros"] }
+chrono = { version = "0.4" }
+validator = { version = "0.20" }
+uuid = { version = "1.6", features = ["v4"] }
+
+[dev-dependencies]
+loco-rs = { workspace = true, features = ["testing-core"] }
+serial_test = { version = "3.1.1" }
+
+# after
+[workspace]
+
+[workspace.dependencies]
+loco-rs = { version = "2.0", default-features = false }
+
+[dependencies]
+loco-rs = { workspace = true, features = ["postgres", "auth", "mailer", "cli"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+[dev-dependencies]
+loco-rs = { workspace = true, features = ["testing"] }
+```
+
+Keep `validator` and `uuid` if your own code names them; `Uuid` and `Validate`
+are in `loco_rs::prelude`. Remove a direct `sqlx` dependency or match its
+version to Loco's.
+
+Several features were renamed. The old names still work in 2.0 and are removed
+in the release after it:
+
+| 1.x | 2.0 |
+|---|---|
+| `db-sqlite`, `db-postgres` | `sqlite`, `postgres` |
+| `with-db` | remove it: naming a database is enough |
+| `worker`, `cache_inmem`, `compression`, `macros` | remove them: always on |
+| `generators` | `cli` |
+| `auth_session`, `auth_session_encrypted` | `auth` |
+| `auth_oauth` | `oauth` |
+| `worker_redis`, `cache_redis`, `redis_tls` | `redis` |
+| `storage_aws_s3`, `storage_azure`, `storage_gcp` | `storage-s3`, `storage-azure`, `storage-gcs` |
+| `embedded_assets` | `embedded-assets` |
+| `testing-core` | `testing` |
+
+Three of them mean something else now:
+
+- The default features include SQLite only. An app that relied on them for
+  PostgreSQL must add `postgres`.
+- `with-db` alone no longer gives you a database.
+- `testing` no longer includes the HTML assertions (`assert_css_*`); add
+  `testing-html` if you use them.
+
+### Step 2: migrations
+
+Port each file of `migration/src/` to `src/migrations/`, then delete the
+`migration/` crate. **Keep every file name**: it is how the database's records
+are matched in step 13. A file may contain the same steps written differently,
+because an applied migration does not run again; new databases (tests, a new
+laptop) are built from it, so it must describe the same tables.
+
+```rust no-syntax-check="before and after in one block"
+// before: migration/src/m20261222_101823_posts.rs
+#[async_trait::async_trait]
+impl MigrationTrait for Migration {
+    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        create_table(
+            m,
+            "posts",
+            &[
+                ("id", ColType::PkAuto),
+                ("title", ColType::String),
+                ("content", ColType::TextNull),
+                ("published_at", ColType::TimestampWithTimeZoneNull),
+                ("views", ColType::BigIntegerNull),
+            ],
+            &[("user", "")],
+        )
+        .await
+    }
+
+    async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        drop_table(m, "posts").await
+    }
+}
+
+// after: src/migrations/m20261222_101823_posts.rs
+use loco_rs::orm::migrate::prelude::*;
+
+pub struct Migration;
+
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("posts", |t| {
+            t.id();
+            t.string("title");
+            t.text("content").null();
+            t.timestamp("published_at").null();
+            t.bigint("views").null();
+            t.references("user_id", "users")
+                .index(false)
+                .foreign_key(true)
+                .on_delete(OnDelete::Cascade)
+                .on_update(OnDelete::Cascade);
+            t.timestamps();
+        });
+    }
+}
+```
+
+There is no `down` to write: `change` is reversed for you. `create_table`
+added `created_at` and `updated_at` by itself in 1.x; `t.timestamps()` does it
+now. A 1.x reference also deleted the children with their parent
+(`ON DELETE CASCADE`; `SET NULL` for `"user?"`) and had no index, which is what
+the options on `t.references` say. Leave them out and your tests run against
+rules that production does not have.
+
+| 1.x `ColType` | 2.0 |
+|---|---|
+| `PkAuto`, `PkUuid` | `t.id()`, `t.uuid_id()` |
+| `String`, `StringLen(n)`, `Text` | `t.string(..)`, `t.string(..).limit(n)`, `t.text(..)` |
+| `SmallInteger`, `Integer`, `BigInteger` | `t.small_integer(..)`, `t.integer(..)`, `t.bigint(..)` |
+| `Float`, `Double`, `DecimalLen(p, s)`, `Money` | `t.float(..)`, `t.double(..)`, `t.decimal(.., p, s)`, `t.money(..)` |
+| `Boolean`, `Uuid`, `Blob`, `Binary` | `t.boolean(..)`, `t.uuid(..)`, `t.binary(..)` |
+| `Date`, `Time` | `t.date(..)`, `t.time(..)` |
+| `TimestampWithTimeZone`, `DateTime` | `t.timestamp(..)`, `t.datetime(..)` |
+| `Json`, `JsonBinary` | `t.json(..)` |
+| `Array(..)`, `Enum(name, ..)` | `t.array(.., \|e\| { e.text(); })`, `t.enum_native(.., name)` |
+| `..Null` | `.null()`; without it a column is `NOT NULL` |
+| `..Uniq` | `.unique()` |
+| `..WithDefault(v)` | `.default(v)` |
+| reference `("user", "")` | `t.references("user_id", "users")` with the options above |
+| reference `("user?", "")` | the same with `.null()`, `.on_delete(OnDelete::SetNull)` and no `on_update` |
+| `add_column`, `remove_column`, `add_reference` | the same names on `s` |
+
+Tables from before 1.0, with `integer` keys or timestamps without a time zone,
+work with the same models; nothing has to be converted on PostgreSQL.
+
+`s.execute("..")` runs SQL the DSL does not cover, and
+`s.on(Dialect::Postgres, |s| ..)` limits steps to one database. See the
+[Schema DSL](/docs/reference/schema-dsl).
+
+List the files, in order, in `src/migrations/mod.rs`:
+
+```rust
+loco_rs::orm::migrations!(crate = loco_rs::orm;
+    m20220101_000001_users,
+    m20261222_101823_posts,
+    // inject-above (do not remove this comment)
+);
+```
+
+### Step 3: values stored by 1.x on SQLite
+
+Skip this step on PostgreSQL, where 1.x and 2.0 store the same values.
+
+SQLite has no date, time or UUID type, and 1.x wrote them in another form than
+2.0 does:
+
+| Column | 1.x | 2.0 |
+|---|---|---|
+| timestamp | `2024-03-05T09:07:08.5+03:00` or `2024-03-05 06:07:08+00:00` | `2024-03-05 06:07:08.500000` (UTC, fraction only when there is one) |
+| time | `06:07:08` | `2000-01-01 06:07:08` |
+| UUID | 16 bytes | `67e55044-10b1-426f-9247-bb680e5fe0c8` |
+
+Until they are converted, `WHERE created_at > ..` and `ORDER BY` give **wrong
+results** on old rows without an error, and a row with a UUID cannot be read
+(`cannot decode User.pid: invalid utf-8 sequence`). Dates, numbers, booleans,
+JSON and text are the same in both.
+
+Add this migration as the last one, list your own tables and columns in
+`change`, and keep only the helpers you call. It rewrites those values in
+place, keeps the instant they name to the microsecond, leaves `NULL` and
+anything it does not recognise alone, and does nothing the second time. It
+cannot be rolled back, so back the file up first.
+
+```rust
+// src/migrations/m20261223_000001_convert_sqlite_values.rs
+use loco_rs::orm::migrate::prelude::*;
+
+pub struct Migration;
+
+/// `2024-03-05T09:07:08.5+03:00` and `2024-03-05 06:07:08.500` become
+/// `2024-03-05 06:07:08.500000`: UTC, with a fraction only when it is not zero.
+fn datetimes(s: &mut Schema, table: &str, columns: &[&str]) {
+    for c in columns {
+        s.execute(&format!(
+            r#"UPDATE "{table}" SET "{c}" =
+  strftime('%Y-%m-%d %H:%M:%S', substr("{c}", 1, 19) || ltrim(substr("{c}", 20), '.0123456789'))
+  || CASE WHEN substr("{c}", 20, 1) = '.'
+       AND substr(substr("{c}", 21, length(substr("{c}", 21)) - length(ltrim(substr("{c}", 21), '0123456789'))) || '000000', 1, 6) <> '000000'
+     THEN '.' || substr(substr("{c}", 21, length(substr("{c}", 21)) - length(ltrim(substr("{c}", 21), '0123456789'))) || '000000', 1, 6)
+     ELSE '' END
+WHERE "{c}" GLOB '????-??-??[T ]??:??:??*'
+  AND strftime('%s', substr("{c}", 1, 19) || ltrim(substr("{c}", 20), '.0123456789')) IS NOT NULL"#
+        ));
+    }
+}
+
+/// `06:07:08.5` becomes `2000-01-01 06:07:08.500000`.
+fn times(s: &mut Schema, table: &str, columns: &[&str]) {
+    for c in columns {
+        s.execute(&format!(
+            r#"UPDATE "{table}" SET "{c}" = '2000-01-01 ' || substr("{c}", 1, 8)
+  || CASE WHEN substr(substr("{c}", 10) || '000000', 1, 6) <> '000000'
+     THEN '.' || substr(substr("{c}", 10) || '000000', 1, 6) ELSE '' END
+WHERE "{c}" GLOB '??:??:??*'"#
+        ));
+    }
+}
+
+/// The 16 bytes of a UUID become its text, `67e55044-10b1-426f-9247-bb680e5fe0c8`.
+fn uuids(s: &mut Schema, table: &str, columns: &[&str]) {
+    for c in columns {
+        s.execute(&format!(
+            r#"UPDATE "{table}" SET "{c}" = lower(
+  substr(hex("{c}"), 1, 8) || '-' || substr(hex("{c}"), 9, 4) || '-' || substr(hex("{c}"), 13, 4)
+  || '-' || substr(hex("{c}"), 17, 4) || '-' || substr(hex("{c}"), 21))
+WHERE typeof("{c}") = 'blob' AND length("{c}") = 16"#
+        ));
+    }
+}
+
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.on(Dialect::Sqlite, |s| {
+            uuids(s, "users", &["pid"]);
+            datetimes(s, "users", &["created_at", "updated_at", "reset_sent_at"]);
+            datetimes(s, "posts", &["created_at", "updated_at", "published_at"]);
+            times(s, "shops", &["opens_at"]);
+        });
+    }
+}
+```
+
+### Step 4: models
+
+Delete `src/models/_entities/`. Each table is one `#[model]` struct, with the
+relations and validations on it.
+
+```rust no-syntax-check="before and after in one block"
+// before: src/models/users.rs, beside the generated _entities/users.rs
+pub use super::_entities::users::{self, ActiveModel, Entity, Model};
+
+#[derive(Debug, Validate, Deserialize)]
+pub struct Validator {
+    #[validate(length(min = 2, message = "Name must be at least 2 characters long."))]
+    pub name: String,
+    #[validate(email(message = "invalid email"))]
+    pub email: String,
+}
+
+impl Validatable for ActiveModel { /* .. */ }
+
+#[async_trait::async_trait]
+impl ActiveModelBehavior for ActiveModel {
+    async fn before_save<C>(self, _db: &C, insert: bool) -> Result<Self, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        self.validate()?;
+        if insert {
+            let mut this = self;
+            this.pid = ActiveValue::Set(Uuid::new_v4());
+            this.api_key = ActiveValue::Set(format!("lo-{}", Uuid::new_v4()));
+            Ok(this)
+        } else {
+            Ok(self)
+        }
+    }
+}
+
+// after: src/models/users.rs
+fn new_api_key() -> String {
+    format!("lo-{}", Uuid::new_v4())
+}
+
+#[model(crate = loco_rs::orm)]
+#[derive(Deserialize)]
+#[has_many(posts: super::posts::Post)]
+pub struct User {
+    pub id: Id<User>,
+    #[column(generate = Uuid::new_v4)]
+    pub pid: Uuid,
+    #[validate(email, uniqueness)]
+    pub email: String,
+    pub password: String,
+    #[column(generate = new_api_key)]
+    pub api_key: String,
+    #[validate(length(minimum = 2))]
+    pub name: String,
+    pub reset_token: Option<String>,
+    pub reset_sent_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+```
+
+- The struct lists every column of the table, `NULL`able ones as `Option`.
+- `created_at` and `updated_at` are set for you; delete the `before_save` that
+  did it. Other callbacks are described in
+  [Validations and callbacks](/docs/how-to/model-validations-callbacks).
+- The default validation messages differ (`is invalid`, `is too short (minimum
+  is 2 characters)`), so an API client or snapshot that matches on the text
+  needs updating.
+- A table whose name is not the plural of the struct's needs
+  `#[model(crate = loco_rs::orm, table_name = "..")]`.
+- `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `Date` →
+  `chrono::NaiveDate`, `Decimal` → `loco_rs::orm::Decimal`, an `i64` key →
+  `Id<User>`.
+
+More shapes are in [Entities are gone](#entities-are-gone-the-model-struct-is-the-model).
+
+### Step 5: queries
+
+Queries name no database: they run on the request's. Remove the `db` argument
+from your own finders too, and `users::Model` becomes `User` everywhere, in
+mailers, tasks and views as well.
+
+```rust no-syntax-check="before and after in one block"
+// before
+impl Model {
+    pub async fn find_by_email(db: &DatabaseConnection, email: &str) -> ModelResult<Self> {
+        let user = users::Entity::find()
+            .filter(model::query::condition().eq(users::Column::Email, email).build())
+            .one(db)
+            .await?;
+        user.ok_or_else(|| ModelError::EntityNotFound)
+    }
+}
+
+let txn = db.begin().await?;
+let mut user = user.into_active_model();
+user.name = Set(name);
+let user = user.update(&txn).await?;
+txn.commit().await?;
+
+// after
+impl User {
+    pub async fn find_by_email(email: &str) -> ModelResult<Self> {
+        Ok(Self::find_by(Self::email.eq(email)).await.required()?)
+    }
+}
+
+let user = ctx.db.transaction(async |_tx| {
+    user.change().set(User::name, name).update().await
+}).await?;
+```
+
+`find_by` gives an `Option`; `.required()` turns `None` into the not-found
+error. The full list is in [Query API mapping](#query-api-mapping).
+
+### Step 6: routes
+
+Controllers no longer have a `routes()` function. Handlers are `pub`, and
+`src/routes.rs` draws them all.
+
+```rust no-syntax-check="before and after in one block"
+// before: src/controllers/posts.rs
+async fn list(State(ctx): State<AppContext>) -> Result<Response> { /* .. */ }
+
+pub fn routes() -> Routes {
+    Routes::new()
+        .prefix("/api/posts")
+        .add("/", get(list))
+        .add("/", post(create))
+        .add("/{id}", get(get_one))
+        .add("/{id}", put(update))
+        .add("/{id}", delete(remove))
+}
+
+// before: src/app.rs
+fn routes(_ctx: &AppContext) -> AppRoutes {
+    AppRoutes::with_default_routes()
+        .add_route(controllers::posts::routes())
+        .add_route(controllers::auth::routes())
+}
+
+// after: src/routes.rs
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.namespace("api", |api| {
+        api.resources(resources!(controllers::posts, except: [new, edit]));
+    });
+    routes.scope("/api/auth", |auth| {
+        auth.post("/register", controllers::auth::register);
+        auth.get("/verify/{token}", controllers::auth::verify);
+    });
+    routes.get("/", controllers::page::index);
+}
+
+// after: src/app.rs
+fn routes(routes: &mut RouteSet) {
+    routes::draw(routes);
+}
+```
+
+| 1.x | 2.0 |
+|---|---|
+| `Routes::new().add("/posts", get(index))` | `routes.get("/posts", controllers::posts::index)` |
+| `.prefix("/api")` | `routes.scope("/api", \|api\| { .. })` |
+| `.layer(l)` on a `Routes` | `scope.layer(l)` inside the scope |
+| `list`, `get_one`, `add`, `remove` handlers | `index`, `show`, `create`, `destroy`, if you use `resources!` |
+| `AppRoutes::with_default_routes()` | nothing: the health checks are always there |
+| `.add_route(oauth::routes::<OAuth>())` | `oauth::routes::<OAuth>(routes)` |
+| `boot::list_endpoints::<App>(&ctx)` | `boot::drawn_routes::<App>()` |
+| `AppRoutes::to_router(..)` | `boot::build_router::<App>(routes, ctx, Router::new())` |
+
+`resources!` answers updates on both `PATCH` and `PUT`. Compare the paths with
+`cargo loco routes` before and after: nothing else checks that you drew them
+all.
+
+### Step 7: controllers
+
+```rust no-syntax-check="before and after in one block"
+// before
+#[debug_handler]
+async fn list(
+    State(ctx): State<AppContext>,
+    Query(pagination): Query<query::PaginationQuery>,
+) -> Result<Json<Page<PostDto>>> {
+    let res = query::paginate(
+        &ctx.db,
+        Entity::find().order_by_asc(Column::Id),
+        None,
+        &pagination,
+    )
+    .await?;
+    Ok(Json(Page::from_query(res)))
+}
+
+// after
+#[debug_handler(state = AppContext)]
+pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Page<PostDto>>> {
+    let page = Post::query()
+        .order(Post::id)
+        .paginate(pagination.page, pagination.page_size)
+        .await?;
+    Ok(Json(Page::from_orm(page)))
+}
+```
+
+- `loco_rs::orm::Page<T>` replaces `query::PageResponse<T>`. It has `items`,
+  `page`, `page_size`, `total_pages` and `total_items`.
+- `#[debug_handler]` needs `(state = AppContext)` in a handler that no longer
+  takes `State(ctx)`.
+- An `i64` from a request becomes a key with `Id::new(params.user_id)`.
+  `Path(id): Path<Id<Post>>` works directly.
+- The prelude no longer exports SeaORM's names (`Set`, `EntityTrait`,
+  `ColumnTrait`, `DatabaseConnection`, ..). It has new ones that can clash with
+  yours: `Clock`, `clock`, `Service`, `Settings`, `path`, `StatusCode`. An
+  explicit `use` of your own wins.
+- Errors that no handler shaped answer with `{"error": .., "description": ..}`,
+  and a browser gets `assets/views/errors/<status>.html` when the app has that
+  template.
+
+### Step 8: views and DTOs
+
+```rust no-syntax-check="before and after in one block"
+// before
+use sea_orm::prelude::{Date, DateTimeWithTimeZone};
+
+impl From<posts::Model> for PostDto {
+    fn from(m: posts::Model) -> Self {
+        Self { id: m.id, user_id: m.user_id, created_at: m.created_at }
+    }
+}
+
+// after
+use chrono::NaiveDate;
+use loco_rs::orm::Timestamp;
+
+impl From<Post> for PostDto {
+    fn from(m: Post) -> Self {
+        Self { id: m.id.into_inner(), user_id: m.user_id.into_inner(), created_at: m.created_at }
+    }
+}
+```
+
+`Timestamp` is in UTC and is written to JSON as `2024-03-05T06:07:08Z`, where
+1.x wrote `2024-03-05T06:07:08+00:00`. Both are RFC 3339; a client that compares
+the text sees a difference. Tera templates need no change.
+
+### Step 9: mailers
+
+The `Mailer` trait, the templates and `mail_template` are unchanged. Only the
+model type in the arguments differs:
+
+```rust no-syntax-check="before and after in one block"
+// before
+use crate::models::users;
+pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> { /* .. */ }
+
+// after
+use crate::models::users::User;
+pub async fn send_welcome(ctx: &AppContext, user: &User) -> Result<()> { /* .. */ }
+```
+
+- `ctx.mailer` is no longer an `Option`: drop the `.unwrap()` or `if let`.
+- Links in mails are built from `server.host`. Check that it holds the public
+  address in production.
+
+### Step 10: workers and tasks
+
+A job names the type in `Hooks::jobs`, and the queue finds it by its **name**.
+Jobs that 1.x queued run in 2.0 when a job with the same name takes the same
+arguments, so keep both.
+
+```rust no-syntax-check="before and after in one block"
+// before: src/workers/report.rs
+pub struct Worker {
+    pub ctx: AppContext,
+}
+
+#[async_trait]
+impl BackgroundWorker<WorkerArgs> for Worker {
+    fn build(ctx: &AppContext) -> Self {
+        Self { ctx: ctx.clone() }
+    }
+    fn class_name() -> String {
+        "Report".to_string()
+    }
+    async fn perform(&self, args: WorkerArgs) -> Result<()> { /* .. */ }
+}
+
+Worker::perform_later(&ctx, WorkerArgs {}).await?;
+
+// after: src/jobs/report.rs
+pub struct Report;
+
+impl Job for Report {
+    type Args = Json<ReportArgs>;
+
+    async fn perform(ctx: &AppContext, Json(args): Json<ReportArgs>) -> Result<()> { /* .. */ }
+}
+
+Report::perform_later(&ctx, &Json(ReportArgs {})).await?;
+```
+
+A job's name is its struct's name. `cargo loco generate worker` wrote
+`struct Worker` with `class_name()` `"Report"`: call the struct `Report`, or
+return the old name from `job_name`. A worker without `class_name` was already
+named after its struct.
+
+Tasks lose `#[async_trait]` and are otherwise unchanged:
+
+```rust no-syntax-check="before and after in one block"
+// before
+#[async_trait]
+impl Task for UserDelete { /* .. */ }
+
+// after
+impl Task for UserDelete { /* .. */ }
+```
+
+### Step 11: `app.rs`, `main.rs` and `lib.rs`
+
+```rust no-syntax-check="before and after in one block"
+// before: src/app.rs
+#[async_trait]
+impl Hooks for App {
+    async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
+        create_app::<Self, Migrator>(mode, environment, config).await
+    }
+    fn routes(_ctx: &AppContext) -> AppRoutes { /* .. */ }
+    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
+        queue.register(crate::workers::report::Worker::build(ctx)).await?;
+        Ok(())
+    }
+    fn register_tasks(tasks: &mut Tasks) {
+        tasks.register(tasks::user_delete::UserDelete);
+    }
+    async fn truncate(ctx: &AppContext) -> Result<()> {
+        truncate_table(&ctx.db, users::Entity).await?;
+        Ok(())
+    }
+    async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string())
+            .await?;
+        Ok(())
+    }
+}
+
+// after: src/app.rs
+impl Hooks for App {
+    async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
+        create_app::<Self>(mode, environment, config).await
+    }
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
+    }
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
+    }
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<Report>();
+    }
+    fn tasks(tasks: &mut Tasks) {
+        tasks.register(tasks::user_delete::UserDelete);
+    }
+    async fn truncate(ctx: &AppContext) -> Result<()> {
+        db::truncate::<User>(&ctx.db).await?;
+        Ok(())
+    }
+    async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
+        Ok(())
+    }
+}
+```
+
+- Remove `#[async_trait]` from `impl Hooks`. `Initializer` and `Mailer` keep
+  it.
+- `src/bin/main.rs`: `cli::main::<App, Migrator>()` → `cli::main::<App>()`, and
+  drop `use migration::Migrator`.
+- `src/lib.rs`: add `pub mod jobs;`, `pub mod migrations;` and
+  `pub mod routes;`, remove `pub mod workers;`.
+
+### Step 12: tests and fixtures
+
+`boot_test` now gives each test its own rolled-back database state, so
+`serial_test`, `seed::<App>` and the `_with_create_db` variants are gone. Your
+model's queries run inside `app.scope(..)`, and inside `request` as they are.
+
+```rust no-syntax-check="before and after in one block"
+// before
+#[tokio::test]
+#[serial]
+async fn can_find_by_email() {
+    let boot = boot_test::<App>().await.unwrap();
+    seed::<App>(&boot.app_context).await.unwrap();
+    let user = Model::find_by_email(&boot.app_context.db, "user1@example.com").await;
+    assert!(user.is_ok());
+}
+
+// after
+#[tokio::test]
+async fn can_find_by_email() {
+    let app = boot_test::<App>().await.unwrap();
+    app.scope(async {
+        let user = User::find_by_email("user1@example.com").await;
+        assert!(user.is_ok());
+    })
+    .await;
+}
+```
+
+| 1.x | 2.0 |
+|---|---|
+| `boot.app_context` | `app.ctx` |
+| `boot_test_with_create_db`, `boot_test_unique_port` | `boot_test` |
+| `request_with_create_db`, `request_config_with_create_db` | `request`, `request_with_config` |
+| `ctx.mailer.unwrap().deliveries()` | `ctx.mailer.deliveries()` |
+| `Worker::perform_later(..)` | `Report::perform_later(..)`, then `app.perform_enqueued_jobs()` |
+
+Test data moves from `src/fixtures/users.yaml`, a list, to
+`tests/fixtures/users.yml`, where each row has a name. Every test starts with
+it loaded:
+
+```yaml
+# before: src/fixtures/users.yaml
+---
+- id: 1
+  email: user1@example.com
+
+# after: tests/fixtures/users.yml
+user1:
+  id: 1
+  email: user1@example.com
+```
+
+For a list whose rows start with `- id:`, this writes the new file:
+
+```sh
+mkdir -p tests/fixtures
+sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' src/fixtures/users.yaml > tests/fixtures/users.yml
+```
+
+Keep `src/fixtures/` if `Hooks::seed` reads it.
+
+The old test database has 1.x's tables and records. Delete it once, so that it
+is built from the new migrations: remove the `*_test.sqlite*` files, or run
+`dropdb myapp_test && createdb myapp_test`.
+
+Then `cargo check`, `cargo loco routes` and `cargo test` must pass before you
+touch a database with data in it.
+
+### Step 13: carry the migration records over
+
+SeaORM recorded applied migrations in `seaql_migrations`; loco-orm uses
+`schema_migrations`. Until the records are carried over, `cargo loco db
+migrate`, the other `db` commands that change the schema or empty tables, and
+`auto_migrate` at boot stop with an error that names this command, before they
+change anything.
+
+```sh
+cargo loco db migrations import --dry-run   # shows what it would record
+cargo loco db migrations import             # in production, add --write
+cargo loco db status                        # every old migration is `up`
+```
+
+It matches each record to the file of the same name in `src/migrations/` and
+writes the versions to `schema_migrations`, in one transaction. No other table
+is changed, `seaql_migrations` stays, and a second run does nothing. If a record
+has no matching file, it lists it and records nothing: add the missing file, or
+correct its name.
+
+- A migration that is in the app and not in the records is listed as pending.
+  `db migrate` runs it, as it does the one from step 3.
+- If your 1.x migrator overrode `migration_table_name`, Loco cannot see its
+  records, so nothing stops `db migrate` either. Rename that table to
+  `seaql_migrations` first.
+- Once the upgrade has settled you can drop `seaql_migrations`. Rolling back
+  every imported migration while it exists makes the commands ask for the
+  import again.
+
+### Step 14: configuration
+
+1.x configuration files load as they are. Check these, whose meaning or default
+changed:
+
+| Key | What to do |
+|---|---|
+| `server.hosts` | list every public host name: production answers `403` to others ([details](#hosts-log-filtering-and-the-starters-sign-in)) |
+| `server.host` | set the public address: links in mails, OAuth callbacks and `url_for` use it |
+| `logger.filter_parameters` | personal data and secrets are now filtered from the log; extend the list if you have more |
+| `errors.pages` | on by default; `false` keeps JSON errors for browsers when `assets/views/errors/` has templates |
+| `.env` | read in development and test; production does not read it |
+
+Commands that write in production need `--write`, in deploy scripts, cron and
+CI too ([details](#production-writes-need---write)). `cargo loco app update
+--pretend` shows the optional differences with a new app's files.
+
+### Step 15: deploy
+
+1. Let the 1.x queue drain, or leave the jobs: they are kept, and run in 2.0 if
+   step 10 kept their names.
+2. Stop every 1.x process, web and worker. The two versions must not work on
+   one queue or one SQLite file at the same time.
+3. Back up the database.
+4. `cargo loco db migrations import --write`, check `cargo loco db status`, then
+   `cargo loco db migrate --write`.
+5. Start 2.0.
+
+Do this by hand for the first deployment: an entrypoint that runs
+`db prepare --write`, or `auto_migrate: true`, stops with the error of step 13.
+
+A queued job whose name no registered job has is logged as `No handler
+registered for job` (`no handler found for job` on Redis) and stays
+`processing`. Register a job with that name, then put it back with
+`cargo loco jobs requeue --write`.
+
+To go back to 1.x, restore the backup. On PostgreSQL 1.x also runs on the
+upgraded database, as long as no new migration has run; on SQLite it does not
+after step 3.
+
+### Extensions that do not work with 2.0
+
+A crate built for Loco 1.x compiles against `loco-rs` 1.x, whose types are not
+those of 2.0, so none of the published ones works until it is released for 2.0.
+This is the state of crates.io in December 2026:
+
+| Crate | Needs | Instead |
+|---|---|---|
+| `loco-oauth2` | loco-rs 0.16, SeaORM | the `oauth` feature: [OAuth sign-in](/docs/how-to/oauth-sign-in) |
+| `loco-openapi` | loco-rs 0.16 | none built in |
+| `loco-extras` | loco-rs 0.4 | none needed |
+| `loco-keycloak-auth` | loco-rs 0.15 | the `oauth` feature |
+| `loco-inertia` | loco-rs 1.2 | `Inertia` in the prelude |
+| `loco-admin`, `muy-loco-admin`, `vein-admin` | loco-rs 0.16 to 1.4, SeaORM | none built in |
+| `loco_shrine` | loco-rs 1.4 | [Attach files](/docs/how-to/attach-files) |
+| `rhai-loco` | loco-rs 1.1 | none built in for Tera scripts |
+| `dynamic-config-loco`, `memdet-loco` | loco-rs 1.x | none built in |
+| `fhir-loco`, `openehr-loco` | loco-rs 1.x | none built in |
+| `opensearch-client`, `rustbasic-passport` | loco-rs 0.16, only for their optional Loco support | use them without it |
+| `loco_ransack`, `reefadmin`, `rust_llm_loco` | SeaORM entities | none built in |
+
+A crate that depends on neither `loco-rs` nor SeaORM (`loco_rqrcode`,
+`vld-web`, `fluent-templates` 0.15, `axum-extra` 0.10) keeps working. An
+extension can move to 2.0 with the steps on this page.
+
+Of the example apps, [chat-rooms](https://github.com/loco-rs/chat-rooms) and
+[todo-list](https://github.com/loco-rs/todo-list) are written for 1.x or older.
+The starters are part of `loco new`, which writes 2.0 apps.
+
+### Errors you meet on the way
+
+| Error | Step |
+|---|---|
+| `unresolved import migration`, `loco_rs::schema` | 2 |
+| `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior`, `ConnectionTrait`; `cannot find type DbErr` | 4 |
+| `unresolved import loco_rs::model::query`; `cannot find type DatabaseConnection` | 5 |
+| `cannot find type Routes`; `unresolved import loco_rs::controller::AppRoutes` | 6 |
+| `cannot find module or crate query`; `cannot find function Set` | 7 |
+| `column .. is Id<..> and NOT NULL; it cannot take i64` | 7 |
+| `lifetime parameters or bounds on associated function .. do not match the trait declaration` (E0195) | 10 for a task, 11 for `Hooks` |
+| `not all trait items implemented, missing: migrations`; `method register_tasks is not a member of trait Hooks` | 11 |
+| `cannot find function seed`; `unresolved import serial_test`; `fixture is not a hash` | 12 |
+| `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
+| the same at boot or from a `db` command | 13 |
+| `cannot decode User.pid: invalid utf-8 sequence` | 3 |
+
+`skills/loco/errors.md` has the fix for each one.
+
 ## Production writes need `--write`
 
 In production, `cargo loco db` commands that change the database, `jobs` commands that change the queue, and `task <name>` now exit with status 3 unless given `--write`. Add it to deploy scripts, cron entries and CI, including `bin/docker-entrypoint` (`db prepare --write`). See [See what a request did](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production).
@@ -80,8 +917,9 @@ Your own model methods that take `db: &Db` keep their signature, and so do their
 Loco no longer depends on SeaORM, `sea-orm-migration` or sea-query. Its only
 ORM is **loco-orm**, re-exported as `loco_rs::orm` (`pub use loco_orm as orm`)
 and globbed into `loco_rs::prelude`. `AppContext::db` is a `loco_rs::orm::Db`
-instead of a `DatabaseConnection`. The `with-db` feature (on by default) now
-means loco-orm + sqlx; `orm` is kept as an alias of `with-db`.
+instead of a `DatabaseConnection`. The `sqlite` and `postgres` features
+turn the database on; `with-db` and `orm` are kept for one release and do
+nothing by themselves.
 
 The full guide to the ORM lives in the Loco repository under
 `loco-orm/docs/guide/`, and `examples/orm_saas/src/models/` is a worked example
@@ -153,10 +991,9 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    - `cli::main::<App, Migrator>()` → `cli::main::<App>()` in `src/bin/main.rs`
 
 4. **Existing databases.** SeaORM recorded applied versions in
-   `seaql_migrations`; loco-orm records them in `schema_migrations`. Insert
-   the versions of the ported migrations that are already applied into
-   `schema_migrations` (or start from one baseline migration of the current
-   schema) instead of re-running them.
+   `seaql_migrations`; loco-orm records them in `schema_migrations`. Run
+   `cargo loco db migrations import` to carry them over
+   ([step 13](#step-13-carry-the-migration-records-over)).
 
 `Hooks::truncate`, `Hooks::seed`, `connect_workers` and `tasks` (was
 `register_tasks`) now have defaults, so delete bodies that did nothing. `db seed --dump-tables` is
@@ -206,7 +1043,7 @@ Other API changes that come with it:
 `cargo loco db entities` no longer exists, so you can uninstall `sea-orm-cli`
 and drop it from CI. `cargo loco doctor` no longer checks for it. The
 database commands are `cargo loco db create | migrate | down | redo | reset |
-status | truncate | seed | schema` (see the [CLI reference](/docs/reference/cli)).
+status | truncate | seed | schema | migrations import` (see the [CLI reference](/docs/reference/cli)).
 
 ## Upgrade from 1.0.x to 1.1
 

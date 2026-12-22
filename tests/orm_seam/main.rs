@@ -6,6 +6,9 @@
 #![cfg(loco_db)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod convert_sqlite_values;
+mod loco_1;
+
 use std::path::Path as FsPath;
 use std::sync::atomic::{AtomicU32, Ordering};
 

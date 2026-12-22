@@ -101,10 +101,9 @@ problem. Without it you are guessing. The usual underlying causes:
 
 ## 4. "the router state is not inferred" / state type mismatch
 
-Every handler in a `Routes` must take `State(ctx): State<AppContext>` — even
-handlers that do not use `ctx`. Axum infers the router's state type from the
-handlers; one handler without it and the whole router fails to type-check, with
-an error that points at the router rather than the handler.
+A `#[debug_handler]` on a handler that does not take `State(ctx): State<AppContext>`
+cannot tell which state the app has, for example when an `auth::JWT` or
+`Inertia` extractor needs it. Name it: `#[debug_handler(state = AppContext)]`.
 
 ## 5. "only traits defined in the current crate can be implemented for types defined outside of the crate" (E0117)
 
@@ -290,6 +289,37 @@ A *compile* error at a `path(posts::show, ..)` call is the feature working:
 the handler was renamed, removed, or is private to its module (make it
 `pub`). "the trait `PathParams` is not implemented" means the params value is
 not one of the accepted shapes (see `recipes/endpoint.md`, "Building URLs").
+
+## 15. An app upgraded from Loco 1.x
+
+Work through [the upgrade guide](/docs/extras/upgrades#upgrade-from-1x-to-20) in
+order; most of these disappear a step at a time.
+
+| Error | Fix |
+|---|---|
+| `unresolved import migration` / `loco_rs::schema` (E0432) | The `migration` crate is gone. Port each file to `src/migrations/` with the same name, as `impl Change for Migration`. |
+| `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior` / `ConnectionTrait`; `cannot find type DbErr` / `DatabaseConnection`; `undeclared type ActiveValue` / `Condition` | SeaORM is gone. One `#[model]` struct per table, no `db` argument on finders: `User::find_by(User::email.eq(email)).await.required()?`. |
+| `cannot find Model in users` (E0433), `users::ActiveModel`, `users::Entity` | They are all `User`. |
+| `unresolved import loco_rs::model::query`; `cannot find module or crate query` | `Post::query()`, with `PaginationQuery` from the prelude and `.paginate(page, page_size)`. |
+| `cannot find function Set` (E0425) | `Post::new().set(Post::title, title)` or `post.change().set(..).update()`. |
+| `cannot find type Routes` / `unresolved import loco_rs::controller::AppRoutes` | Draw the route in `src/routes.rs`; remove `routes()` from the controller and make its handlers `pub`. |
+| `lifetime parameters or bounds on associated function boot do not match the trait declaration` (E0195) | A leftover `#[async_trait]`. Remove it from `impl Hooks`, `impl Task` and `impl Job`. |
+| `not all trait items implemented, missing: migrations` (E0046) | `fn migrations() -> loco_rs::orm::migrate::Migrations { crate::migrations::all() }`. |
+| `method register_tasks is not a member of trait Hooks` (E0407) | It is `fn tasks(tasks: &mut Tasks)`. |
+| `struct takes 0 generic arguments` / `function takes 1 generic argument but 2 were supplied` on `create_app` or `cli::main` | Drop `Migrator`: `create_app::<Self>`, `cli::main::<App>()`. |
+| `column .. is Id<..> and NOT NULL; it cannot take i64` (E0277) | `Id::new(params.user_id)`, or take `Id<User>` in the params. |
+| `expected &Json<ReportArgs>` at `perform_later` (E0308) | It takes a reference: `Report::perform_later(&ctx, &Json(args))`. |
+| `Result is ambiguous` (E0659) | `use loco_rs::orm::*` beside the prelude. Import only the names you need. |
+| `cannot find function seed`; `unresolved import serial_test` in tests | Remove both: `boot_test` isolates each test and loads `tests/fixtures/*.yml`. |
+
+At run time:
+
+| Message | Fix |
+|---|---|
+| ``no matching record in `schema_migrations` .. cargo loco db migrations import`` / `UnimportedMigrations` | The database was migrated by 1.x. Run `cargo loco db migrations import --dry-run`, then without `--dry-run`. For a test database, delete it instead. |
+| `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
+| `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
+| `No handler registered for job` / `no handler found for job` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
 
 ## Failures that are not your code
 
