@@ -6,7 +6,6 @@ use loco_orm::{migrate::Migrations, Db};
 
 use crate::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::Queue,
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
@@ -57,10 +56,6 @@ impl Hooks for AppHook {
         config: Config,
     ) -> Result<BootResult> {
         Box::pin(create_app::<Self>(mode, environment, config)).await
-    }
-
-    async fn connect_workers(_ctx: &AppContext, _q: &Queue) -> Result<()> {
-        Ok(())
     }
 
     fn tasks(tasks: &mut Tasks) {

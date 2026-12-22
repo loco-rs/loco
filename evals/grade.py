@@ -177,8 +177,8 @@ def main():
           "loco generate model" in cmdlog or "loco generate scaffold" in cmdlog)
     check(results, 2, "used the generator for the controller",
           "loco generate controller" in cmdlog or "loco generate scaffold" in cmdlog)
-    check(results, 2, "used the generator for the worker",
-          "loco generate worker" in cmdlog)
+    check(results, 2, "used the generator for the job",
+          "loco generate job" in cmdlog)
     check(results, 2, "used the generator for the task",
           "loco generate task" in cmdlog)
     check(results, 2, "ran db migrate + db entities",
@@ -206,15 +206,15 @@ def main():
 
 
     # ---- Bar 3: placement and vocabulary -------------------------------------
-    workers = list((run / "src" / "workers").glob("*.rs")) if (run / "src" / "workers").exists() else []
+    jobs = list((run / "src" / "jobs").glob("*.rs")) if (run / "src" / "jobs").exists() else []
     tasks = list((run / "src" / "tasks").glob("*.rs")) if (run / "src" / "tasks").exists() else []
     models = [p for p in (run / "src" / "models").glob("*.rs")] if (run / "src" / "models").exists() else []
     views = list((run / "src" / "views").glob("*.rs")) if (run / "src" / "views").exists() else []
     ctrls = list((run / "src" / "controllers").glob("*.rs")) if (run / "src" / "controllers").exists() else []
 
-    # starter ships downloader.rs; anything beyond it is the agent's
-    check(results, 3, "wrote a background worker",
-          len([w for w in workers if w.stem not in ("mod", "downloader")]) > 0)
+    # starter ships download_job.rs; anything beyond it is the agent's
+    check(results, 3, "wrote a background job",
+          len([j for j in jobs if j.stem not in ("mod", "download_job")]) > 0)
     check(results, 3, "wrote a task",
           len([t for t in tasks if t.stem not in ("mod", "user_create", "user_delete")]) > 0)
     check(results, 3, "wrote a mailer",

@@ -213,9 +213,9 @@ enum Commands {
         /// sense on a development machine.
         #[arg(short, long, action)]
         production: bool,
-        /// Check that every file under `src/{controllers,workers,tasks,mailers,
-        /// initializers}` is declared with `mod`, and that every worker, task
-        /// and controller is registered in `src/app.rs`.
+        /// Check that every file under `src/{controllers,jobs,tasks,mailers,
+        /// initializers}` is declared with `mod`, and that every job and task is
+        /// registered in `src/app.rs`.
         ///
         /// Run from the project root.
         #[arg(long, action, conflicts_with = "config")]
@@ -504,11 +504,6 @@ After running the migration, follow these steps to complete the process:
     /// Set up file attachments: the migration for their two tables and the
     /// route that serves them
     Attachments {},
-    /// Generate a `BackgroundWorker` (new code: `generate job`)
-    Worker {
-        /// Name of the thing to generate
-        name: String,
-    },
     /// Generate a background job, queued with `perform_later`
     Job {
         /// Name of the thing to generate
@@ -668,7 +663,6 @@ impl ComponentArg {
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
             #[cfg(loco_db)]
             Self::Attachments {} => Ok(loco_gen::Component::Attachments {}),
-            Self::Worker { name } => Ok(loco_gen::Component::Worker { name }),
             Self::Job { name } => Ok(loco_gen::Component::Job { name }),
             Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),
@@ -729,9 +723,8 @@ enum DbCommands {
         /// Dumps the database through `Hooks::dump`.
         #[arg(short, long)]
         dump: bool,
-        /// Specifies the folder containing seed files (defaults to
-        /// 'src/fixtures').
-        #[arg(long, default_value = "src/fixtures")]
+        /// The folder of seed files
+        #[arg(long, default_value = "db/seeds")]
         from: PathBuf,
     },
     /// Dump the database schema to `db/schema.rs` (the default), or load it

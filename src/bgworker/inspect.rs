@@ -70,18 +70,15 @@ mod tests {
 
     use super::*;
     use crate::{
-        app::AppContext,
-        bgworker::{BackgroundWorker, JobFilter, Queue},
+        bgworker::{JobFilter, Queue},
+        jobs::Json,
     };
 
     struct Explode;
 
-    #[async_trait::async_trait]
-    impl BackgroundWorker<i64> for Explode {
-        fn build(_ctx: &AppContext) -> Self {
-            Self
-        }
-        async fn perform(&self, id: i64) -> crate::Result<()> {
+    impl crate::jobs::Job for Explode {
+        type Args = Json<i64>;
+        async fn perform(_ctx: &crate::app::AppContext, Json(id): Json<i64>) -> crate::Result<()> {
             Err(crate::Error::string(&format!("post {id} is gone")))
         }
     }
@@ -106,7 +103,8 @@ mod tests {
         let queue = std::sync::Arc::new(queue);
         queue.setup().await.unwrap();
         queue.clear().await.unwrap();
-        queue.register(Explode).await.unwrap();
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        queue.register_job::<Explode>(&ctx).await.unwrap();
 
         let id = queue
             .enqueue("Explode".to_string(), None, 7, None, None)

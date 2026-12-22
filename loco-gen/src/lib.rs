@@ -35,7 +35,6 @@ mod scaffold;
 pub mod template;
 #[cfg(test)]
 mod testutil;
-mod worker;
 
 #[derive(Debug)]
 pub struct GenerateResults {
@@ -151,10 +150,6 @@ pub enum Component {
     /// The tables and route of file attachments.
     #[cfg(feature = "with-db")]
     Attachments {},
-    Worker {
-        /// Name of the thing to generate
-        name: String,
-    },
     /// A background job: `src/jobs/<name>_job.rs`, registered in `Hooks::jobs`.
     Job {
         /// Name of the thing to generate
@@ -268,7 +263,6 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             let vars = json!({"pkg_name": appinfo.app_name});
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
-        Component::Worker { name } => worker::generate(rrgen, &name, appinfo)?,
         Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
         Component::Mailer { name } => {
             let vars = json!({ "name": name });
@@ -410,7 +404,7 @@ fn is_listed(list: &str, module: &str) -> bool {
     })
 }
 
-/// Whether the app's queue runs workers in a separate process
+/// Whether the app's queue runs jobs in a separate process
 /// (`workers.mode: BackgroundQueue`, which is also what an app with no
 /// `workers` block gets). `BackgroundAsync` and `ForegroundBlocking` run them
 /// inside the server, so `start --worker` would be no use there. A config

@@ -250,6 +250,21 @@ pub(super) async fn run_with_heartbeat<D: Driver>(
     }
 }
 
+/// Fails a job no registered job is named after. Retrying cannot help, so the
+/// first failure is final.
+async fn fail_unregistered<D: Driver>(pool: &D::Pool, job: &Job) {
+    let err = super::unregistered(&job.name);
+    error!(job_id = %job.id, job_name = %job.name, error = %err, "Job failed");
+    if let Err(fail_err) = handle_failure::<D>(pool, job, None, &err).await {
+        error!(
+            error = %fail_err,
+            job_id = %job.id,
+            job_name = %job.name,
+            "Failed to mark job as failed"
+        );
+    }
+}
+
 /// Records a failed run: requeues the job with a backoff while `policy` has
 /// retries left, and marks it failed otherwise.
 async fn handle_failure<D: Driver>(
@@ -313,7 +328,7 @@ impl JobRegistry {
     }
 
     /// Inserts a pre-erased job handler under `name` (see
-    /// [`super::erase_worker`]).
+    /// [`super::erase_job`]).
     ///
     /// # Errors
     /// Fails if cannot register worker
@@ -417,7 +432,7 @@ impl JobRegistry {
                                 },
                             }
                         } else {
-                            error!(job_name = %job.name, "No handler registered for job");
+                            fail_unregistered::<D>(&pool, &job).await;
                         }
                     } else {
                         // Use tokio::select! to wait for interval or cancellation

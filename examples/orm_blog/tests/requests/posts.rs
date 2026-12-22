@@ -141,7 +141,7 @@ async fn create_update_publish_delete() {
         let res = server.delete(&format!("/api/posts/{id}")).add_header(bn, bv).await;
         assert_eq!(res.status_code(), 403);
 
-        // Publish runs the worker (in the foreground in tests): reading time is set.
+        // Publish runs the job (in the foreground in tests): reading time is set.
         let res = server
             .post(&format!("/api/posts/{id}/publish"))
             .add_header(n.clone(), v.clone())

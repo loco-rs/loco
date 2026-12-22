@@ -1,26 +1,26 @@
 ---
 title: Seed data
-description: "Load fixture data into a fresh database, wire it into Hooks::seed, and dump/import table contents with cargo loco db seed."
+description: "Load seed data into a fresh database, wire it into Hooks::seed, and dump/import table contents with cargo loco db seed."
 sidebar:
   order: 4
 ---
 
-**Goal:** populate a freshly-migrated database with known rows from YAML fixture files — for local development and reproducing an environment's data elsewhere.
+**Goal:** populate a freshly-migrated database with known rows from YAML seed files — for local development and reproducing an environment's data elsewhere.
 
 This assumes a working model (see [Add a model](/docs/how-to/add-model)).
 
-## 1. Write a fixture file
+## 1. Write a seed file
 
-Fixtures live under `src/fixtures/`, one YAML file per table, containing a plain list of records:
+Seeds live under `db/seeds/`, one YAML file per table, containing a plain list of records:
 
 ```
-src/
-  fixtures/
+db/
+  seeds/
     users.yaml
 ```
 
 ```yaml
-# src/fixtures/users.yaml — everyone's password is `12341234`
+# db/seeds/users.yaml — everyone's password is `12341234`
 ---
 - id: 1
   email: user1@example.com
@@ -31,9 +31,9 @@ src/
 
 Include every `NOT NULL` column your migration defined; nullable columns can be omitted.
 
-## 2. Wire the fixture into `Hooks::seed`
+## 2. Wire the file into `Hooks::seed`
 
-Add a call to `db::seed::<Model>` in your app's `Hooks::seed` implementation, one line per fixture file:
+Add a call to `db::seed::<Model>` in your app's `Hooks::seed` implementation, one line per seed file:
 
 ```rust
 use std::path::Path;
@@ -58,25 +58,25 @@ impl Hooks for App {
 $ cargo loco db seed
 ```
 
-By default this reads from `src/fixtures` and inserts into whatever environment you're targeting (`-e`/`--environment`, default `development`). Common flags:
+By default this reads from `db/seeds` and inserts into whatever environment you're targeting (`-e`/`--environment`, default `development`). Common flags:
 
 ```sh
 # clear all data before seeding — useful for a repeatable dev/test reset
 $ cargo loco db seed --reset
 
-# seed from a different folder (e.g. environment-specific fixtures)
-$ cargo loco db seed --from src/fixtures/staging
+# seed from a different folder (e.g. environment-specific seeds)
+$ cargo loco db seed --from db/seeds/staging
 
 # target a specific environment
 $ cargo loco db seed -e test
 ```
 
-## 4. Dump existing data back to fixtures
+## 4. Dump existing data back to seed files
 
-The same command can go the other direction: export live table contents to YAML files, e.g. to capture a snapshot of production-like data for local fixtures.
+The same command can go the other direction: export live table contents to YAML files, e.g. to capture a snapshot of production-like data for local use.
 
 ```sh
-# call Hooks::dump with --from's folder (default: src/fixtures)
+# dump to --from's folder (default: db/seeds)
 $ cargo loco db seed --dump
 ```
 
@@ -84,8 +84,8 @@ $ cargo loco db seed --dump
 
 ## 5. Tests use their own fixtures
 
-Tests don't read `src/fixtures`. `boot_test` loads `tests/fixtures/*.yml`, keyed by label: see [DB model tests](/docs/how-to/model-tests).
+Tests don't read `db/seeds`. `boot_test` loads `tests/fixtures/*.yml`, keyed by label: see [DB model tests](/docs/how-to/model-tests).
 
 ## Result
 
-`cargo loco db seed` (optionally with `--reset`) leaves your database populated with the exact rows in `src/fixtures/*.yaml`, and `cargo loco db seed --dump` lets you regenerate those same fixture files from a live database whenever your schema or sample data changes.
+`cargo loco db seed` (optionally with `--reset`) leaves your database populated with the exact rows in `db/seeds/*.yaml`, and `cargo loco db seed --dump` lets you regenerate those same files from a live database whenever your schema or sample data changes.

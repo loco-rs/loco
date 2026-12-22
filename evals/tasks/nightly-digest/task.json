@@ -5,7 +5,7 @@
     "P2",
     "P6"
   ],
-  "note": "Targets task-vs-worker-vs-scheduler. Tempting wrong answers: a BackgroundWorker that re-enqueues itself, a tokio::spawn loop, or logic written into a scheduler entry.",
+  "note": "Targets task-vs-job-vs-scheduler. Tempting wrong answers: a Job that re-enqueues itself, a tokio::spawn loop, or logic written into a scheduler entry.",
   "skill": [
     "doctrine.md",
     "recipes/task-and-schedule.md",

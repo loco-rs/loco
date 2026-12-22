@@ -19,7 +19,6 @@ use loco_orm::error::{Op, Violation};
 use loco_orm::migrate::{Change, MigrationState, Migrations, Schema};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::Queue,
     boot::{create_app, BootResult, StartMode},
     config::{Config, ValidationResponse},
     controller::RouteSet,
@@ -202,10 +201,6 @@ impl Hooks for SeamApp {
         });
         routes.get("/me/jwt", me_jwt);
         routes.get("/me/key", me_key);
-    }
-
-    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-        Ok(())
     }
 
     fn tasks(tasks: &mut Tasks) {

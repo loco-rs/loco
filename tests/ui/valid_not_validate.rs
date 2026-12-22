@@ -1,8 +1,5 @@
-// `JsonValidate` is deprecated; this case is about its trait bound.
-#![allow(deprecated)]
-
 use axum::extract::FromRequest;
-use loco_rs::controller::extractor::validate::JsonValidate;
+use loco_rs::prelude::*;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -14,5 +11,5 @@ fn assert_extractor<T: FromRequest<()>>() {}
 
 fn main() {
     // `Params` does not derive `validator::Validate`.
-    assert_extractor::<JsonValidate<Params>>();
+    assert_extractor::<Valid<Json<Params>>>();
 }

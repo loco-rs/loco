@@ -29,11 +29,7 @@ use crate::{
     Result,
 };
 #[cfg(feature = "mailer")]
-use crate::{
-    config,
-    mailer::{EmailSender, MailerWorker},
-    prelude::BackgroundWorker,
-};
+use crate::{config, mailer::EmailSender};
 
 /// Represents the application startup mode.
 #[derive(Debug, PartialEq, Eq)]
@@ -342,7 +338,7 @@ pub enum RunDbCommand {
 #[cfg(loco_db)]
 pub const SCHEMA_DUMP_FILE: &str = "db/schema.rs";
 
-/// A deployed app has no seed directory (`src/fixtures` holds development
+/// A deployed app has no seed directory (`db/seeds` holds development
 /// data): a seed that only missed its files had nothing to load.
 #[cfg(loco_db)]
 fn unless_no_seeds(seeded: Result<()>, seeds: &Path) -> Result<()> {
@@ -357,7 +353,41 @@ fn unless_no_seeds(seeded: Result<()>, seeds: &Path) -> Result<()> {
 
 /// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
 #[cfg(loco_db)]
-const SEED_DIR: &str = "src/fixtures";
+const SEED_DIR: &str = "db/seeds";
+
+/// Where seed files were before 2.0.
+#[cfg(loco_db)]
+const OLD_SEED_DIR: &str = "src/fixtures";
+
+/// Refuse to seed `from` while seed files are left in the old folder, where
+/// nothing reads them.
+#[cfg(loco_db)]
+fn refuse_old_seeds(root: &Path, from: &Path) -> Result<()> {
+    if from != Path::new(SEED_DIR) && from != Path::new(OLD_SEED_DIR) {
+        return Ok(());
+    }
+    let Ok(entries) = std::fs::read_dir(root.join(OLD_SEED_DIR)) else {
+        return Ok(());
+    };
+    let mut left: Vec<String> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|ext| ext == "yaml" || ext == "yml")
+        })
+        .filter_map(|path| Some(path.file_name()?.to_string_lossy().into_owned()))
+        .collect();
+    if left.is_empty() {
+        return Ok(());
+    }
+    left.sort();
+    Err(Error::string(&format!(
+        "seed files are read from `{SEED_DIR}`, but `{OLD_SEED_DIR}` still has {}: move them \
+         to `{SEED_DIR}` (test fixtures go in `tests/fixtures`)",
+        left.join(", ")
+    )))
+}
 
 /// Handles database commands.
 #[cfg(loco_db)]
@@ -401,6 +431,8 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::Seed { reset, from, dump } => {
             tracing::warn!(reset = reset, from = %from.display(), "seed:");
+            // Before `--reset` empties the database.
+            refuse_old_seeds(Path::new(""), &from)?;
 
             if dump {
                 H::dump(app_context, &from).await?;
@@ -440,6 +472,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
                 }
                 migrator.up().await?;
                 let seeds = Path::new(SEED_DIR);
+                refuse_old_seeds(Path::new(""), seeds)?;
                 let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
                 unless_no_seeds(seeded, seeds)?;
             } else {
@@ -749,16 +782,15 @@ pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Resu
             queue.scope_jobs_to(app_context);
             #[cfg(feature = "mailer")]
             {
-                queue.register(MailerWorker::build(app_context)).await?;
-                queue
-                    .register_job::<crate::mailer::DeliverMailJob>(app_context)
-                    .await?;
+                use crate::mailer::{DeliverMailJob, MailerWorker, MultiMailerWorker};
+                queue.register_job::<MailerWorker>(app_context).await?;
+                queue.register_job::<MultiMailerWorker>(app_context).await?;
+                queue.register_job::<DeliverMailJob>(app_context).await?;
             }
             #[cfg(feature = "notifications")]
             crate::notifications::register_worker(app_context, queue).await?;
             app_context
                 .db_scope(|| async {
-                    H::connect_workers(app_context, queue).await?;
                     let mut jobs = crate::jobs::Jobs::new();
                     H::jobs(&mut jobs);
                     jobs.connect(queue, app_context).await
@@ -768,7 +800,7 @@ pub(crate) async fn register_workers<H: Hooks>(app_context: &AppContext) -> Resu
             return Err(Error::QueueProviderMissing);
         }
 
-        debug!("done registering workers and queues");
+        debug!("done registering jobs");
     }
     Ok(())
 }
@@ -936,7 +968,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
-    use crate::{bgworker::Queue, tests_cfg::app::get_app_context};
+    use crate::tests_cfg::app::get_app_context;
 
     /// A `Hooks` impl whose only interesting behavior is `on_shutdown`: it
     /// flips a flag stashed in the `AppContext`'s `shared_store` so tests can
@@ -960,10 +992,6 @@ mod tests {
             _environment: &Environment,
             _config: Config,
         ) -> Result<BootResult> {
-            unreachable!("not exercised by this test")
-        }
-
-        async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
@@ -1013,10 +1041,6 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-            unreachable!("not exercised by this test")
-        }
-
         fn tasks(_tasks: &mut task::Tasks) {
             unreachable!("not exercised by this test")
         }
@@ -1039,6 +1063,32 @@ mod tests {
         fn routes(routes: &mut RouteSet) {
             routes.get("/auth/verify/{token}", verify);
         }
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn seed_files_in_the_old_folder_are_refused_with_the_new_path() {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("src/fixtures/users.yaml", "---")
+            .create()
+            .unwrap();
+        for from in [SEED_DIR, OLD_SEED_DIR] {
+            let err = refuse_old_seeds(&tree.root, Path::new(from))
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("users.yaml"), "{err}");
+            assert!(err.contains("move them to `db/seeds`"), "{err}");
+        }
+        // A folder named on the command line is the app's own choice.
+        assert!(refuse_old_seeds(&tree.root, Path::new("db/seeds/staging")).is_ok());
+
+        let moved = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("db/seeds/users.yaml", "---")
+            .create()
+            .unwrap();
+        assert!(refuse_old_seeds(&moved.root, Path::new(SEED_DIR)).is_ok());
     }
 
     #[tokio::test]

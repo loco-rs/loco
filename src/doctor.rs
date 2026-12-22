@@ -268,33 +268,28 @@ pub async fn run_all<H: crate::app::Hooks>(
 /// Finds code that exists but is never reached.
 ///
 /// That is a file under `src/controllers`,
-/// `workers`, `tasks`, `mailers` or `initializers` that its `mod.rs` does not
-/// declare, and a worker, task or controller that the app's hooks
-/// ([`Hooks::connect_workers`](crate::app::Hooks::connect_workers),
+/// `jobs`, `tasks`, `mailers` or `initializers` that its `mod.rs` does not
+/// declare, and a job, task or controller that the app's hooks
+/// ([`Hooks::jobs`](crate::app::Hooks::jobs),
 /// [`tasks`](crate::app::Hooks::tasks),
 /// [`routes`](crate::app::Hooks::routes)) never register. Each problem names
 /// the line to add. This is `cargo loco doctor --wiring`; it is not part of
 /// [`run_all`].
 ///
-/// The hooks are called once to see what they register: workers against a
-/// queue with no provider, so nothing connects to Redis or the database.
+/// The hooks are called once to see what they register; nothing connects to
+/// the queue or the database.
 ///
 /// `root` is the app directory (the one holding `src/`).
 ///
 /// # Errors
 /// Reserved for failures that stop the checks from running at all; problems
 /// found in the app are returned as [`Check`]s.
+#[allow(clippy::unused_async)] // public signature
 pub async fn check_wiring<H: crate::app::Hooks>(
     ctx: &crate::app::AppContext,
     root: &std::path::Path,
 ) -> Result<Vec<Check>> {
-    wiring::check::<H>(ctx, root).await
-}
-
-/// Records, while `check_wiring` runs the app's hooks, that a worker was
-/// registered. Does nothing otherwise.
-pub(crate) fn record_worker(type_name: &str) {
-    wiring::record(|recorded| recorded.workers.push(type_name.to_string()));
+    Ok(wiring::check::<H>(ctx, root))
 }
 
 /// Records that a job was registered in `Hooks::jobs`. Does nothing outside

@@ -4,7 +4,7 @@ use loco_rs::{db, prelude::*};
 
 use crate::models::{comments::Comment, posts::Post, tags::Tag, users::User};
 
-/// Two authors, a few posts, tags and a comment, from `src/fixtures/*.yaml`.
+/// Two authors, a few posts, tags and a comment, from `db/seeds/*.yaml`.
 /// `cargo loco task seed_blog`.
 pub struct SeedBlog;
 
@@ -17,7 +17,7 @@ impl Task for SeedBlog {
     }
 
     async fn run(&self, ctx: &AppContext, _vars: &task::Vars) -> Result<()> {
-        seed(ctx, Path::new("src/fixtures")).await
+        seed(ctx, Path::new("db/seeds")).await
     }
 }
 

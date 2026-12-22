@@ -153,7 +153,7 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 | `reset` | — | Drop all tables, then reapply every migration |
 | `status` | — | Show migration status |
 | `truncate` | — | Truncate table data without dropping tables |
-| `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `src/fixtures`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` |
+| `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `db/seeds`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` |
 | `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, or empty the database and build it from `Hooks::schema` |
 | `fixtures load` | — | Replace the rows of every table that has a fixture file |
 | `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |

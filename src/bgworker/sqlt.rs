@@ -1066,7 +1066,7 @@ mod tests {
     use tokio::time::sleep;
 
     use super::*;
-    use crate::{bgworker::BackgroundWorker, tests_cfg};
+    use crate::{jobs::Json, tests_cfg};
 
     #[derive(Debug, Serialize, FromRow)]
     pub struct TableInfo {
@@ -2157,20 +2157,22 @@ mod tests {
             .await
             .expect("Failed to enqueue job");
 
-        struct PanicWorker;
-        #[async_trait::async_trait]
-        impl BackgroundWorker<()> for PanicWorker {
-            fn build(_ctx: &crate::app::AppContext) -> Self {
-                Self
-            }
-            async fn perform(&self, _args: ()) -> crate::Result<()> {
+        struct PanicJob;
+        impl crate::jobs::Job for PanicJob {
+            type Args = Json<()>;
+            async fn perform(
+                _ctx: &crate::app::AppContext,
+                Json(_args): Json<()>,
+            ) -> crate::Result<()> {
                 panic!("intentional panic for testing");
             }
         }
 
         let mut registry = JobRegistry::new();
-        let handler =
-            crate::bgworker::erase_worker(PanicWorker, crate::bgworker::JobScope::default());
+        let handler = crate::bgworker::erase_job::<PanicJob>(
+            tests_cfg::app::get_app_context().await,
+            crate::bgworker::JobScope::default(),
+        );
         assert!(registry
             .insert_handler("PanicJob".to_string(), handler)
             .is_ok());
@@ -2621,14 +2623,12 @@ mod tests {
         runs: Arc<std::sync::atomic::AtomicUsize>,
     }
 
-    #[async_trait::async_trait]
-    impl BackgroundWorker<()> for Flaky {
-        fn build(_ctx: &crate::app::AppContext) -> Self {
-            unreachable!()
-        }
-        async fn perform(&self, (): ()) -> crate::Result<()> {
-            let run = self.runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if run < self.fail_first {
+    impl crate::jobs::Job for Flaky {
+        type Args = Json<()>;
+        async fn perform(ctx: &crate::app::AppContext, Json(()): Json<()>) -> crate::Result<()> {
+            let flaky = ctx.shared_store.get_ref::<Self>().unwrap();
+            let run = flaky.runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if run < flaky.fail_first {
                 Err(crate::Error::string("flaky failure"))
             } else {
                 Ok(())
@@ -2636,12 +2636,14 @@ mod tests {
         }
     }
 
-    fn registry_with(worker: Flaky, policy: Option<RetryPolicy>) -> JobRegistry {
+    async fn registry_with(flaky: Flaky, policy: Option<RetryPolicy>) -> JobRegistry {
+        let ctx = tests_cfg::app::get_app_context().await;
+        ctx.shared_store.insert(flaky);
         let mut registry = JobRegistry::new();
         registry
             .insert_handler(
                 "Flaky".to_string(),
-                crate::bgworker::erase_worker(worker, crate::bgworker::JobScope::default()),
+                crate::bgworker::erase_job::<Flaky>(ctx, crate::bgworker::JobScope::default()),
             )
             .unwrap();
         if let Some(policy) = policy {
@@ -2686,7 +2688,7 @@ mod tests {
             fail_first: usize::MAX,
             runs: runs.clone(),
         };
-        let registry = registry_with(flaky, Some(retrying(2, Duration::ZERO)));
+        let registry = registry_with(flaky, Some(retrying(2, Duration::ZERO))).await;
 
         run_for(&registry, &pool, Duration::from_millis(1500)).await;
 
@@ -2714,7 +2716,7 @@ mod tests {
             fail_first: 1,
             runs: runs.clone(),
         };
-        let registry = registry_with(flaky, Some(retrying(3, Duration::ZERO)));
+        let registry = registry_with(flaky, Some(retrying(3, Duration::ZERO))).await;
 
         run_for(&registry, &pool, Duration::from_millis(1500)).await;
 
@@ -2741,7 +2743,7 @@ mod tests {
             fail_first: usize::MAX,
             runs: runs.clone(),
         };
-        let registry = registry_with(flaky, Some(retrying(5, Duration::from_secs(3600))));
+        let registry = registry_with(flaky, Some(retrying(5, Duration::from_secs(3600)))).await;
 
         run_for(&registry, &pool, Duration::from_millis(1500)).await;
 
@@ -2774,7 +2776,7 @@ mod tests {
             fail_first: usize::MAX,
             runs: runs.clone(),
         };
-        let registry = registry_with(flaky, None);
+        let registry = registry_with(flaky, None).await;
 
         run_for(&registry, &pool, Duration::from_millis(1500)).await;
 

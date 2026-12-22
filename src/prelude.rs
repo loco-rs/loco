@@ -52,13 +52,6 @@ pub use crate::auth::{
 pub use crate::controller::extractor::auth;
 #[cfg(feature = "auth")]
 pub use crate::controller::extractor::webhook::{SignedWebhook, WebhookSource};
-// The deprecated `SharedStore<T>` extractor stays in the prelude until 2.0;
-// apps using it see the deprecation note at their use site.
-#[allow(deprecated)]
-pub use crate::controller::extractor::shared_store::SharedStore;
-// Deprecated in favour of `Valid<Json<T>>`; in the prelude until 2.0.
-#[allow(deprecated)]
-pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithMessage};
 #[cfg(feature = "auth")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
 #[cfg(loco_db)]
@@ -67,7 +60,7 @@ pub use crate::model::{Authenticable, ModelError, ModelResult};
 pub use crate::model::{TenantModel, TenantQueryExt};
 pub use crate::{
     app::{AppContext, Initializer},
-    bgworker::{BackgroundWorker, Queue},
+    bgworker::Queue,
     clock::{self, Clock},
     controller::{
         bad_request, format,

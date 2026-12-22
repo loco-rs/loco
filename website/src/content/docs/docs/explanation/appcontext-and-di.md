@@ -73,8 +73,6 @@ pub async fn index(
 
 If `T` was never inserted, the extractor rejects the request with a 500 and logs the missing type's name, which is the right failure mode for "the app forgot to wire something up," as opposed to a client-facing 4xx. For a type that isn't `Clone`, skip the extractor and reach for `ctx.shared_store.get_ref::<T>()` directly off an ordinary `State<AppContext>` extraction instead: you get a reference-counted guard rather than a copy.
 
-The older `SharedStore<T>` extractor still works but is deprecated in favour of `Service<T>`, which removes the name clash with the `loco_rs::app::SharedStore` container type.
-
 ## Why this shape, instead of a global registry
 
 The alternative designs are familiar from other ecosystems — a service locator singleton, or a compile-time DI container that resolves a dependency graph. Loco deliberately avoids both:

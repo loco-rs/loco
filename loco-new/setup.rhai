@@ -94,7 +94,7 @@ if db {
         gen.copy_file("src/tasks/user_delete.rs");
 
         // Fixtures and test setup for authentication
-        gen.copy_dir("src/fixtures");                              // Database fixtures directory
+        gen.copy_dir("db/seeds");                                  // Rows `cargo loco db seed` loads
 
         // Test modules related to user models
         gen.copy_template("tests/tasks/user_create.rs.t");
