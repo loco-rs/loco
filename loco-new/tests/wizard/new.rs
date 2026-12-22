@@ -328,11 +328,13 @@ fn test_combination(
                     [
                         RouteCheck {
                             path: "/movies_apis",
-                            status: 302,
+                            accept: "text/html",
+                            status: 303,
                             body_contains: &[],
                         },
                         RouteCheck {
                             path: "/public_notes",
+                            accept: "text/html",
                             status: 200,
                             body_contains: &["public_notes/Index", "\"items\"", "\"total_items\""],
                         },
@@ -341,11 +343,13 @@ fn test_combination(
                     [
                         RouteCheck {
                             path: "/api/movies_apis",
+                            accept: "*/*",
                             status: 401,
                             body_contains: &[],
                         },
                         RouteCheck {
                             path: "/api/public_notes",
+                            accept: "*/*",
                             status: 200,
                             body_contains: &[
                                 "\"items\"",
@@ -519,12 +523,12 @@ fn process_is_alive(pid: u32) -> bool {
 /// client and TLS stack; "did this return 200 over loopback" needs neither.
 /// The body comes back raw — callers only ever substring-match it, so response
 /// framing (`content-length` or chunked) does not have to be interpreted.
-fn http_get(port: u16, path: &str) -> std::io::Result<(u16, String)> {
+fn http_get(port: u16, path: &str, accept: &str) -> std::io::Result<(u16, String)> {
     let mut stream = TcpStream::connect(("127.0.0.1", port))?;
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: {accept}\r\nConnection: close\r\n\r\n"
     )?;
 
     let mut response = Vec::new();
@@ -548,13 +552,15 @@ fn http_get(port: u16, path: &str) -> std::io::Result<(u16, String)> {
 }
 
 fn http_status(port: u16, path: &str) -> std::io::Result<u16> {
-    http_get(port, path).map(|(status, _)| status)
+    http_get(port, path, "*/*").map(|(status, _)| status)
 }
 
-/// One assertion about a booted app's HTTP surface: the path to request, the
+/// One assertion about a booted app's HTTP surface: the request, the
 /// status it must answer, and substrings its body must contain.
 struct RouteCheck<'a> {
     path: &'a str,
+    /// The `Accept` header: a browser asks for `text/html`.
+    accept: &'a str,
     status: u16,
     body_contains: &'a [&'a str],
 }
@@ -704,7 +710,7 @@ impl Tester {
 
         let route_results: Vec<_> = routes
             .iter()
-            .map(|check| (check, http_get(port, check.path)))
+            .map(|check| (check, http_get(port, check.path, check.accept)))
             .collect();
 
         let _ = server.kill();
