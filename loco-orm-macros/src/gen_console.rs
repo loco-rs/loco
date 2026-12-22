@@ -11,7 +11,7 @@ use syn::{Error, FnArg, Ident, ImplItem, ImplItemFn, ItemImpl, Result, ReturnTyp
 use crate::model::Generator;
 
 /// The most arguments a scope or `#[console]` method may take from a script.
-pub(crate) const MAX_ARGUMENTS: usize = 2;
+pub const MAX_ARGUMENTS: usize = 2;
 
 impl Generator<'_> {
     /// `impl ConsoleRegister for Model`, when the macros are built with the console.
@@ -62,7 +62,7 @@ impl Generator<'_> {
 
 /// The closure arguments `__a0, __a1`, and the statements that read each as its type into
 /// `__v0, __v1`, with the expressions to call with. `None` for a type a script cannot pass.
-pub(crate) fn arguments(
+pub fn arguments(
     krate: &Tokens,
     types: &[&Type],
 ) -> Option<(Vec<Ident>, Vec<Tokens>, Vec<Tokens>)> {
@@ -102,7 +102,7 @@ fn borrows(ty: &Tokens) -> bool {
 }
 
 /// Brings the traits [`arguments`] reads through into scope.
-pub(crate) fn argument_traits(krate: &Tokens) -> Tokens {
+pub fn argument_traits(krate: &Tokens) -> Tokens {
     quote! {
         #[allow(unused_imports)]
         use #krate::console::model::{ArgumentDeserialize as _, ArgumentOther as _};

@@ -137,7 +137,7 @@ fn ensure_views_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
 /// The request test is injected into `tests/requests/mod.rs`; an app written
 /// before request tests existed gets the (empty) file here, and its
 /// `tests/mod.rs` gets the `mod requests;` line that makes cargo compile it.
-pub(crate) fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
+pub fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
     if !rrgen.exists("tests/requests/mod.rs") {
         let dir = appinfo.working_dir.join("tests/requests");
         std::fs::create_dir_all(&dir)?;
@@ -278,56 +278,14 @@ fn build_field(
     let label = humanize_label(&field_name);
 
     if let ColumnKind::Scalar(ScalarType::Enum { values }) = &col.kind {
-        let enum_base = col.name.to_singular().to_upper_camel_case();
-        let enum_type = format!("{pascal_singular}{enum_base}");
-        let options_const = format!("{}_OPTIONS", col.name.to_uppercase());
-
-        let variants: Vec<Value> = values
-            .iter()
-            .map(|v| json!({ "variant": v.to_upper_camel_case(), "value": v }))
-            .collect();
-
-        let rust_type = if col.nullable {
-            format!("Option<{enum_type}>")
-        } else {
-            enum_type.clone()
-        };
-        // The model's enum (`#[db_enum]`) and the view's are two types with the
-        // same variants; `From` impls in the view file convert between them.
-        let from_expr = if col.nullable {
-            format!("m.{field_name}.map({enum_type}::from)")
-        } else {
-            format!("{enum_type}::from(m.{field_name})")
-        };
-        // Spelled out: a bare `.into()` leaves the setter's argument type ambiguous (E0283).
-        let model_enum = format!("{snake_plural}::{enum_type}");
-        let set_expr = if col.nullable {
-            format!("params.{field_name}.map({model_enum}::from)")
-        } else {
-            format!("{model_enum}::from(params.{field_name})")
-        };
-
-        let field = json!({
-            "field_name": field_name,
-            "rust_type": rust_type,
-            "ts_override": Value::Null,
-            "from_expr": from_expr,
-            "set_expr": set_expr,
-            "label": label,
-            "nullable": col.nullable,
-            "owner": false,
-            "sample": format!("\"{}\"", values[0]),
-            "is_enum": true,
-            "enum_type": enum_type,
-            "options_const": options_const,
-            "input_kind": "select",
-            "initial_value": format!("\"{}\"", values[0]),
-        });
-        let enum_entry = json!({
-            "enum_type": enum_type,
-            "variants": variants,
-            "options_const": options_const,
-        });
+        let (field, enum_entry) = build_enum_field(
+            col,
+            values,
+            &field_name,
+            &label,
+            pascal_singular,
+            snake_plural,
+        );
         return (field, Some(enum_entry));
     }
 
@@ -389,6 +347,68 @@ fn build_field(
         "initial_value": initial_value,
     });
     (field, None)
+}
+
+/// The field and the enum entry of an enum column, for [`build_field`].
+fn build_enum_field(
+    col: &Column,
+    values: &[String],
+    field_name: &str,
+    label: &str,
+    pascal_singular: &str,
+    snake_plural: &str,
+) -> (Value, Value) {
+    let enum_base = col.name.to_singular().to_upper_camel_case();
+    let enum_type = format!("{pascal_singular}{enum_base}");
+    let options_const = format!("{}_OPTIONS", col.name.to_uppercase());
+
+    let variants: Vec<Value> = values
+        .iter()
+        .map(|v| json!({ "variant": v.to_upper_camel_case(), "value": v }))
+        .collect();
+
+    let rust_type = if col.nullable {
+        format!("Option<{enum_type}>")
+    } else {
+        enum_type.clone()
+    };
+    // The model's enum (`#[db_enum]`) and the view's are two types with the
+    // same variants; `From` impls in the view file convert between them.
+    let from_expr = if col.nullable {
+        format!("m.{field_name}.map({enum_type}::from)")
+    } else {
+        format!("{enum_type}::from(m.{field_name})")
+    };
+    // Spelled out: a bare `.into()` leaves the setter's argument type ambiguous (E0283).
+    let model_enum = format!("{snake_plural}::{enum_type}");
+    let set_expr = if col.nullable {
+        format!("params.{field_name}.map({model_enum}::from)")
+    } else {
+        format!("{model_enum}::from(params.{field_name})")
+    };
+
+    let field = json!({
+        "field_name": field_name,
+        "rust_type": rust_type,
+        "ts_override": Value::Null,
+        "from_expr": from_expr,
+        "set_expr": set_expr,
+        "label": label,
+        "nullable": col.nullable,
+        "owner": false,
+        "sample": format!("\"{}\"", values[0]),
+        "is_enum": true,
+        "enum_type": enum_type,
+        "options_const": options_const,
+        "input_kind": "select",
+        "initial_value": format!("\"{}\"", values[0]),
+    });
+    let enum_entry = json!({
+        "enum_type": enum_type,
+        "variants": variants,
+        "options_const": options_const,
+    });
+    (field, enum_entry)
 }
 
 /// Builds the full Tera context for the API scaffold's `view.t`/`controller.t`

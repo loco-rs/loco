@@ -68,15 +68,16 @@ pub fn explain(error: &EvalAltResult) -> Option<String> {
     let (name, arguments) = signature
         .split_once(" (")
         .unwrap_or((signature.as_str(), ""));
+    let receiver = arguments.split([',', ')']).next().unwrap_or_default();
+    let receiver = receiver.trim_start_matches("&mut ").trim();
     let models = MODELS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let receiver = arguments.split([',', ')']).next().unwrap_or_default();
-    let receiver = receiver.trim_start_matches("&mut ").trim();
     let on_model = name
         .split_once("::")
         .is_some_and(|(namespace, _)| models.contains(namespace))
         || models.contains(receiver.strip_suffix("Query").unwrap_or(receiver));
+    drop(models);
     let name = name.rsplit("::").next().unwrap_or(name);
     on_model.then(|| {
         if BUILT_IN.contains(&name) {
@@ -116,7 +117,7 @@ impl<M: Model> ConsoleRecord<M> {
     }
 
     /// Runs `f` on the record; what it changes is what the script sees, and what `save` writes.
-    pub fn record_mut(&mut self) -> &mut M {
+    pub const fn record_mut(&mut self) -> &mut M {
         &mut self.record
     }
 
@@ -420,7 +421,7 @@ fn plain<M: Model>() -> Query<M> {
     Query::from_ast(M::query().into_ast())
 }
 
-fn column_node<M: Model>(column: &'static str) -> Node {
+const fn column_node<M: Model>(column: &'static str) -> Node {
     Node::Column {
         table: M::TABLE,
         column,

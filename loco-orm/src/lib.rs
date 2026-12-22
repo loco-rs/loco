@@ -30,8 +30,8 @@ mod driver;
 mod render;
 
 pub mod coded;
-/// Absent from trybuild's probe builds, as the guide below: with Rhai loaded rustc writes
-/// `std::iter::Iterator` where the recorded `.stderr` files have `Iterator`.
+// Absent from trybuild's probe builds, as the guide below: with Rhai loaded rustc writes
+// `std::iter::Iterator` where the recorded `.stderr` files have `Iterator`.
 #[cfg(all(feature = "console", not(trybuild)))]
 pub mod console;
 /// What the macros generate for the console goes through this, so that it is there exactly when

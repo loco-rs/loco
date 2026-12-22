@@ -19,7 +19,7 @@ use loco_orm::{raw, Current, Db, Executor, Role};
 
 /// Whether the current task is inside a transaction block on `db`'s pool, so
 /// that `.on(&db)` joins it. A task in no scope at all is not.
-pub(crate) fn in_block_on(db: &Db) -> bool {
+pub fn in_block_on(db: &Db) -> bool {
     let Ok(current) = Current::get() else {
         return false;
     };
@@ -42,7 +42,7 @@ static SAVEPOINTS: AtomicU64 = AtomicU64::new(0);
 /// # Errors
 ///
 /// `f`'s error, or the savepoint's own.
-pub(crate) async fn contained<T, E>(
+pub async fn contained<T, E>(
     db: &Db,
     name: &str,
     f: impl AsyncFnOnce() -> Result<T, E>,

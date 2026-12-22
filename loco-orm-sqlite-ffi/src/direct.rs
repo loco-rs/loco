@@ -194,7 +194,7 @@ impl ReadConn {
         Self::open_with(path, busy_ms, pragmas, false)
     }
 
-    /// Open `path` read-write (never creating it) for [`ReadConn::execute`].
+    /// Open `path` read-write (never creating it) so that [`ReadConn::query`] can run a write.
     ///
     /// # Errors
     /// [`Fallback`] when the file cannot be opened read-write.
@@ -271,7 +271,7 @@ impl ReadConn {
         }
     }
 
-    /// Turn double-quoted string literals off (Rails `strict: true`), like [`set_strict_strings`].
+    /// Turn double-quoted string literals off (Rails `strict: true`), like [`crate::set_strict_strings`].
     ///
     /// # Errors
     /// [`Fallback`] when SQLite refuses the setting.

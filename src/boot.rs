@@ -759,8 +759,9 @@ fn route_table<H: Hooks>(config: &Config) -> RouteTable {
     RouteTable::from_routes(&drawn_routes::<H>()).with_host(config.server.full_url())
 }
 
-/// Serves `routes` alone the way boot serves an app's: mounted on `app`,
-/// behind the middleware of `H`, with `ctx` as the state. `ctx.routes` is the
+/// Serves `routes` alone the way boot serves an app's.
+///
+/// They are mounted on `app`, behind the middleware of `H`, with `ctx` as the state. `ctx.routes` is the
 /// table of `routes`, so `path()` finds them. For a test that needs a router
 /// without booting an app.
 ///

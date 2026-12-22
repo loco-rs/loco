@@ -2794,7 +2794,7 @@ impl<M: Writable, S, L> Query<M, S, L> {
 /// Record-by-record deletes: each row is loaded and goes through its own `destroy`.
 #[loco_orm_macros::terminals]
 impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
-    /// Load the matching rows and delete each through its own [`destroy`](Record::destroy), hooks
+    /// Load the matching rows and delete each through its own [`destroy`](crate::model::Record::destroy), hooks
     /// and `dependent:` relations included (Rails `destroy_all`). Answers the records that were
     /// deleted; a row a `before_destroy` hook aborts stays and is left out (Rails returns it too,
     /// unfrozen). Preloads on the query are not read.

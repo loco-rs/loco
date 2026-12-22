@@ -256,13 +256,13 @@ pub fn json_mode() -> bool {
 /// stdout normally, stderr under `--json`. Use it instead of `println!` in
 /// anything a CLI command calls.
 pub fn say_args(args: fmt::Arguments<'_>) {
+    use std::io::Write as _;
     if let Ok(mut said) = SAID.lock()
         && said.len() < 10_000
     {
         said.push(args.to_string());
     }
     // A closed pipe (`| head`) is not a reason to fail, or to panic.
-    use std::io::Write as _;
     if json_mode() {
         let _ = writeln!(std::io::stderr().lock(), "{args}");
     } else {
