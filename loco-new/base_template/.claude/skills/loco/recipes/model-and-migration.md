@@ -331,3 +331,29 @@ cargo loco db status
 
 `db migrate`, `down`, `redo` and `reset` print one line per migration and no SQL;
 add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.
+
+## Files on a record (Active Storage)
+
+`cargo loco generate attachments` once (two tables and the serving route), then
+declare on the model:
+
+```rust,ignore
+#[model(crate = loco_rs::orm, timestamps)]
+#[has_one_attached(avatar)]
+#[has_many_attached(photos)]
+pub struct User { /* .. */ }
+```
+
+```rust,ignore
+user.avatar().attach(Upload::from_field(field).await?).await?; // or Upload::new(name, bytes)
+user.avatar().attached().await?;
+user.avatar().url(&ctx)?;                 // signed path, no query
+for photo in user.photos().blobs().await? { photo.url(&ctx)?; }
+user.avatar().purge().await?;
+```
+
+Files go to `ctx.storage`. `destroy` purges a record's attachments; `delete`
+does not. Do not add `avatar_path` columns or write your own upload tables.
+Browser-to-storage uploads: `loco_rs::attachments::direct_upload_routes(..)`.
+Anyone who reaches it can store files, so draw it inside a scope that requires
+sign-in.

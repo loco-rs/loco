@@ -755,3 +755,88 @@ pub async fn enqueue(ctx: &AppContext, post: &Post) -> Result<()> {
     .await?;
     Ok(())
 }
+
+// how-to/see-what-a-request-did.md and skills/loco/recipes/observability.md
+
+struct Counting(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl loco_rs::error_reporter::ErrorSink for Counting {
+    fn name(&self) -> &'static str {
+        "counting"
+    }
+
+    fn report(&self, report: &loco_rs::error_reporter::ErrorReport) {
+        self.0.lock().unwrap().push(report.message.clone());
+    }
+}
+
+#[test]
+fn a_registered_sink_receives_a_report_when_it_is_named() {
+    let errors = loco_rs::error_reporter::ErrorReporter::new(vec!["counting".to_string()]);
+    let seen = std::sync::Arc::default();
+    errors.register(Counting(std::sync::Arc::clone(&seen)));
+
+    let err = Error::string("card declined");
+    errors.report(&err, loco_rs::context!(post_id = 7));
+
+    assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+#[cfg(feature = "testing")]
+mod attachments {
+    use loco_rs::{attachments::Upload, prelude::*};
+
+    #[model(crate = loco_rs::orm, table_name = "doc_members", timestamps)]
+    #[has_one_attached(avatar)]
+    #[has_many_attached(photos)]
+    pub struct Member {
+        pub id: Id<Member>,
+        pub name: String,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+    }
+
+    // Compiled, not run: attaching needs a booted app's storage.
+    #[allow(dead_code)]
+    async fn attach(ctx: &AppContext, member: &Member, bytes: Vec<u8>) -> Result<()> {
+        member.avatar().attach(Upload::new("me.png", bytes)).await?;
+        if member.avatar().attached().await? {
+            let _src = member.avatar().url(ctx)?;
+        }
+        for photo in member.photos().blobs().await? {
+            let _href = photo.url(ctx)?;
+        }
+        member.avatar().purge().await?;
+        Ok(())
+    }
+
+    #[allow(dead_code)]
+    pub async fn avatar(
+        Path(id): Path<Id<Member>>,
+        mut form: axum::extract::Multipart,
+    ) -> Result<Response> {
+        let member = Member::find(id).await?;
+        while let Some(field) = form
+            .next_field()
+            .await
+            .map_err(|e| Error::BadRequest(e.body_text()))?
+        {
+            if field.name() == Some("avatar") {
+                member
+                    .avatar()
+                    .attach(Upload::from_field(field).await?)
+                    .await?;
+            }
+        }
+        format::empty()
+    }
+
+    #[allow(dead_code)]
+    pub fn draw(routes: &mut RouteSet) {
+        loco_rs::attachments::routes(routes);
+        routes.scope("/", |signed_in| {
+            signed_in.layer(RequireAuthentication);
+            loco_rs::attachments::direct_upload_routes(signed_in);
+        });
+    }
+}

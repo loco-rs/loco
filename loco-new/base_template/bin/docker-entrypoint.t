@@ -9,6 +9,7 @@ if [ "$#" -gt 0 ]; then
 fi
 {%- if settings.db %}
 
-./bin/{{settings.module_name}}-cli db prepare
+# A write in production: `--write` allows it, `LOCO_ACTOR` names it in the log.
+LOCO_ACTOR="${LOCO_ACTOR:-docker-entrypoint}" ./bin/{{settings.module_name}}-cli db prepare --write
 {%- endif %}
 exec ./bin/{{settings.module_name}}-cli start --all

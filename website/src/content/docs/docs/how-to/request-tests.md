@@ -33,6 +33,8 @@ async fn lists_posts() -> Result<()> {
 }
 ```
 
+On PostgreSQL the tests share one database, so a test that updates or destroys a row, or inserts a unique value, uses one no other test touches (see [model tests](/docs/how-to/model-tests#4-options)).
+
 ## 3. Sign in
 
 `sign_in` (Devise's `sign_in user`) puts a session cookie on the test server without going through the sign-in form. `generate authentication` writes `sign_in_ann` in `tests/requests/prepare_data.rs`:

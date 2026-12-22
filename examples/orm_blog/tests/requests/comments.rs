@@ -1,10 +1,8 @@
 use serde_json::{json, Value};
-use serial_test::serial;
 
 use crate::support::{bearer, published, token, user};
 
 #[tokio::test]
-#[serial]
 async fn comment_then_approve() {
     crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;

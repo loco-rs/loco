@@ -41,7 +41,7 @@ injections:
 // `deploy` creates the function, an execution role, and a public Function URL,
 // then prints the HTTPS endpoint. Set secrets with `--env-var KEY=VALUE`.
 //
-// Keep migrations out of the request path: run `cargo loco db migrate` from CI
+// Keep migrations out of the request path: run `cargo loco db migrate --write` from CI
 // or a one-off task, and set the runtime environment (via `LOCO_ENV`) to a
 // config whose `database` does not auto-migrate on boot.
 use lambda_http::{run, Error};

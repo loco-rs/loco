@@ -87,6 +87,7 @@ Then, by subject:
 | `recipes/middleware.md` | Middleware composition, ordering, config |
 | `recipes/auth.md` | Sign-in, protecting routes, JWT, API keys, OAuth, rate limits |
 | `recipes/testing.md` | Request tests, model tests, fixtures, snapshots |
+| `recipes/observability.md` | Why did a request fail or run slowly: request log, `cargo loco logs`, error reporting, strict loading, production `--write` |
 
 ## Do not guess API names
 

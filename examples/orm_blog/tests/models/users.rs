@@ -1,11 +1,9 @@
 use loco_rs::model::ModelError;
 use orm_blog::models::users::{RegisterParams, User};
-use serial_test::serial;
 
 use crate::support::{draft, published, user};
 
 #[tokio::test]
-#[serial]
 async fn create_hashes_the_password_and_generates_keys() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
@@ -32,7 +30,6 @@ async fn create_hashes_the_password_and_generates_keys() {
 }
 
 #[tokio::test]
-#[serial]
 async fn email_is_unique_and_name_has_a_length() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
@@ -53,7 +50,6 @@ async fn email_is_unique_and_name_has_a_length() {
 }
 
 #[tokio::test]
-#[serial]
 async fn stats_count_posts_per_status() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;

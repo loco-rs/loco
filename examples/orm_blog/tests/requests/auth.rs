@@ -1,10 +1,8 @@
 use serde_json::{json, Value};
-use serial_test::serial;
 
 use crate::support::{bearer, token, user};
 
 #[tokio::test]
-#[serial]
 async fn register_login_and_current() {
     crate::support::request(|server, _ctx| async move {
         let payload = json!({"name": "Ada", "email": "ada@example.com", "password": "12341234"});
@@ -40,7 +38,6 @@ async fn register_login_and_current() {
 }
 
 #[tokio::test]
-#[serial]
 async fn short_name_is_unprocessable() {
     crate::support::request(|server, _ctx| async move {
         let res = server
@@ -54,7 +51,6 @@ async fn short_name_is_unprocessable() {
 }
 
 #[tokio::test]
-#[serial]
 async fn writes_need_a_token() {
     crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;

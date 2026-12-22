@@ -44,11 +44,12 @@ directly wraps the call in `app.scope(..)` (or names it: `.on(&app.ctx.db)`).
 
 Options go before the `.await`: `.fixture_path("tests/fixtures")`,
 `.isolated()` (a database of its own, for tests that need a real commit),
-`.config(|c| ..)` and `.request_config(..)`.
+`.config(config)` and `.request_config(..)`.
 
-On Postgres two tests that change the same shared row wait on each other and
-fail after the lock timeout, so a test that updates or destroys a row creates
-its own.
+On Postgres all tests share one database, and two that change the same row, or
+insert the same unique value (an email), wait on each other until the lock
+times out. So a test that updates or destroys a row creates its own, with its
+own unique values; where that is awkward, boot `.isolated()`.
 
 (An app with server-rendered pages signs in with a form at `/session`; its
 `tests/requests/sessions.rs` shows that.)

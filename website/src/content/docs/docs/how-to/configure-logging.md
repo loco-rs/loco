@@ -21,7 +21,7 @@ logger:
 ```
 
 - `level`: `off` | `trace` | `debug` | `info` | `warn` | `error`.
-- `format`: `compact` | `pretty` | `json`.
+- `format`: `rails` | `compact` | `pretty` | `json`.
 - `pretty_backtrace`: when `true`, forces `RUST_BACKTRACE=1` and nicely-formatted panic backtraces. It's a development convenience — turn it off in performance-sensitive production deployments.
 
 ## 2. Know the filtering precedence
@@ -46,7 +46,8 @@ Three ways to control this, in strict precedence order:
 
 ## 3. Choose a format per environment
 
-- `compact` — human-readable single-line output; good default for local development.
+- `rails` — one block per request with its SQL, as Rails' development log; what `loco new` writes for development. See [See what a request did](/docs/how-to/see-what-a-request-did).
+- `compact` — human-readable single-line output.
 - `pretty` — multi-line, more spacious human-readable output.
 - `json` — structured, one JSON object per line; use this in production so a log aggregator (Loki, CloudWatch, Datadog, etc.) can parse fields directly.
 
@@ -99,7 +100,7 @@ Start the app and confirm the shape you expect shows up:
 
 ```sh
 cargo loco start
-# ... watch stdout for compact/pretty/json-formatted lines at the level you set
+# ... watch stdout for lines in the format and level you set
 ```
 
 If you enabled a file appender, tail the log directory:

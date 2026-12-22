@@ -10,6 +10,7 @@ sidebar:
 - Create a clean branch in your code repo.
 - Update the Loco version in your main `Cargo.toml`
 - Consult with the [CHANGELOG](https://github.com/loco-rs/loco/blob/master/CHANGELOG.md) to find breaking changes and refactorings you should do (if any).
+- Run `cargo loco app update` to bring the files Loco wrote for you up to date, as Rails' `app:update`. It asks `(y)es (n)o (d)iff (m)erge` for each file that differs; `--pretend` only reports, `--yes` takes every change, `--all` covers every file of the template, and `--fix` applies code changes (the `src/workers/` to `src/jobs/` rename).
 - Run `cargo loco doctor` inside your project to verify that your app and environment is compatible with the new version
 
 As always, if anything turns wrong, [open an issue](https://github.com/loco-rs/loco/issues) and ask for help.
@@ -23,6 +24,12 @@ These are the major ones:
 - loco-orm, Loco's own ORM, which lives in the Loco repository (`loco-orm/`) and ships with each Loco release. Before it, Loco used [SeaORM](https://www.sea-ql.org/SeaORM); see [Migrating from SeaORM to loco-orm](#migrating-from-seaorm-to-loco-orm).
 - [SQLx](https://github.com/launchbadge/sqlx), [CHANGELOG](https://github.com/launchbadge/sqlx/blob/main/CHANGELOG.md)
 - [Axum](https://github.com/tokio-rs/axum), [CHANGELOG](https://github.com/tokio-rs/axum/blob/main/axum/CHANGELOG.md)
+
+## Production writes need `--write`
+
+In production, `cargo loco db` commands that change the database, `jobs` commands that change the queue, and `task <name>` now exit with status 3 unless given `--write`. Add it to deploy scripts, cron entries and CI, including `bin/docker-entrypoint` (`db prepare --write`). See [See what a request did](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production).
+
+`cargo loco app update` compares your app's config, `bin/`, CI and tooling files with what `loco new` writes now, and asks about each difference. `--pretend` only reports.
 
 ## Hosts, log filtering and the starter's sign-in
 
