@@ -179,7 +179,7 @@ server:
 
 See the middleware catalog (`forgery_protection`) for the token-mode keys.
 
-`Server::full_url() -> String` returns `"{host}:{port}"` (`server.rs:52-55`).
+`Server::full_url() -> String` returns `server.host`, the app's public URL, as written (without a trailing slash). Only a plain-HTTP loopback host that names no port (`http://localhost`) gets `:{port}` added.
 
 ## `workers`
 

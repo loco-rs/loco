@@ -227,10 +227,10 @@ let link = ctx.url_for(passwords::edit, &token)?;          // "http://localhost:
   keeps its `/`. A value of `.` or `..` (or such a segment, or an empty one,
   inside a `{*rest}` value) is an `Err`: a browser would resolve it to
   another route.
-- `url_for` prefixes `ctx.config.server.full_url()`, which is
-  `{server.host}:{server.port}`: the port is always written. Set
-  `server.host` and `server.port` per environment; behind a proxy on the
-  default port, join your own base URL with `ctx.path(..)` instead.
+- `url_for` prefixes `ctx.config.server.full_url()`: `server.host` as
+  written, so set it to the public URL (`https://example.com`) per
+  environment. Only a plain-HTTP loopback host with no port
+  (`http://localhost`) gets `server.port` added.
 - In Tera, `to` is the handler's name or any `::`-suffix of its full path
   (`posts::show`); every other argument fills the `{param}` of that name, and
   must be a string, an integer or a bool.
