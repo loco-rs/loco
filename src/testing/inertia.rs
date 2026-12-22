@@ -5,9 +5,10 @@ use serde_json::Value;
 
 const OPEN: &str = r#"<script data-page="app" type="application/json">"#;
 
-/// The page object of an [Inertia](crate::controller::inertia) response: its
-/// `component`, `props`, `url`, `version` and `flash`. Reads the HTML a
-/// browser visit gets as well as the JSON the Inertia client gets.
+/// The page object of an [Inertia](crate::controller::inertia) response.
+///
+/// It holds `component`, `props`, `url`, `version` and `flash`, read from the
+/// HTML a browser visit gets or the JSON the Inertia client gets.
 ///
 /// ```rust,ignore
 /// let page = inertia_page(&app.request.get("/posts").await);
