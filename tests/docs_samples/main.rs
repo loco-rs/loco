@@ -685,3 +685,73 @@ async fn two_databases_each_named() {
     };
     check.await.unwrap();
 }
+
+/// model-and-migration.md, doctrine.md: finders and transitions on the model
+/// run on the database in scope.
+impl Post {
+    pub async fn find_by_title(title: &str) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::title.eq(title)).await
+    }
+
+    pub async fn publish(self) -> orm::Result<Self> {
+        self.change()
+            .set(Post::published_at, Some(orm::now()?))
+            .update()
+            .await
+    }
+}
+
+#[tokio::test]
+async fn a_model_transition_uses_the_database_in_scope() {
+    let db = sqlite().await;
+    post(&db, "Draft", 0, false).await;
+    db.scope(async {
+        let draft = Post::find_by_title("Draft").await?.unwrap();
+        assert!(draft.publish().await?.published_at.is_some());
+        Ok::<_, loco_rs::orm::Error>(())
+    })
+    .await
+    .unwrap();
+}
+
+/// add-worker.md, background-job.md: a job takes a record, or plain values in `Json`.
+pub struct AnnouncePostJob;
+
+impl Job for AnnouncePostJob {
+    type Args = Post;
+
+    async fn perform(_ctx: &AppContext, post: Post) -> Result<()> {
+        tracing::info!(title = post.title, "announcing");
+        Ok(())
+    }
+}
+
+pub struct ResizeJob;
+
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+pub struct ResizeArgs {
+    pub upload_id: i64,
+    pub width: u32,
+}
+
+impl Job for ResizeJob {
+    type Args = Json<ResizeArgs>;
+
+    async fn perform(_ctx: &AppContext, Json(args): Json<ResizeArgs>) -> Result<()> {
+        tracing::info!(upload_id = args.upload_id, width = args.width, "resizing");
+        Ok(())
+    }
+}
+
+pub async fn enqueue(ctx: &AppContext, post: &Post) -> Result<()> {
+    AnnouncePostJob::perform_later(ctx, post).await?;
+    ResizeJob::perform_later(
+        ctx,
+        &Json(ResizeArgs {
+            upload_id: 1,
+            width: 640,
+        }),
+    )
+    .await?;
+    Ok(())
+}
