@@ -336,7 +336,12 @@ fn test_combination(
                             path: "/public_notes",
                             accept: "text/html",
                             status: 200,
-                            body_contains: &["public_notes/Index", "\"items\"", "\"total_items\""],
+                            // `/` is escaped in the page object.
+                            body_contains: &[
+                                r#""component":"public_notes\/Index""#,
+                                "\"items\"",
+                                "\"total_items\"",
+                            ],
                         },
                     ]
                 } else {
