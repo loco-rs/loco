@@ -1,6 +1,6 @@
 use axum::http::{HeaderName, HeaderValue};
 use loco_rs::orm::Required;
-use loco_rs::{app::AppContext, TestServer};
+use loco_rs::TestServer;
 use orm_saas::{models::users::User, views::auth::LoginResponse};
 
 const USER_EMAIL: &str = "test@loco.com";
@@ -11,7 +11,7 @@ pub struct LoggedInUser {
     pub token: String,
 }
 
-pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedInUser {
+pub async fn init_user_login(request: &TestServer) -> LoggedInUser {
     let register_payload = serde_json::json!({
         "name": "loco",
         "email": USER_EMAIL,
@@ -23,10 +23,7 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
         .post("/api/auth/register")
         .json(&register_payload)
         .await;
-    let user = User::find_by_email(USER_EMAIL, &ctx.db)
-        .await
-        .required()
-        .unwrap();
+    let user = User::find_by_email(USER_EMAIL).await.required().unwrap();
 
     let verify_payload = serde_json::json!({
         "token": user.email_verification_token,
@@ -45,10 +42,7 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
     let login_response: LoginResponse = serde_json::from_str(&response.text()).unwrap();
 
     LoggedInUser {
-        user: User::find_by_email(USER_EMAIL, &ctx.db)
-            .await
-            .required()
-            .unwrap(),
+        user: User::find_by_email(USER_EMAIL).await.required().unwrap(),
         token: login_response.token,
     }
 }

@@ -149,8 +149,9 @@ pub fn migrations(input: TokenStream) -> TokenStream {
 
 mod migration_list;
 
-/// On an `impl Model` block: the methods marked `#[console]` can be called from `cargo loco
-/// console` (`post.publish()`). Calling one that is not marked says to mark it. Without the
+/// On an `impl Model` block: the methods marked `#[console]` can be called in the console.
+///
+/// `cargo loco console` then runs `post.publish()`. Calling one that is not marked says to mark it. Without the
 /// `console` feature the block is only the methods themselves.
 ///
 /// ```rust,ignore

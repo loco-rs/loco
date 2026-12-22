@@ -51,7 +51,8 @@ impl ValidationErrors {
     }
 
     /// The full message of the first failure a `strict` rule filed: what Rails raises as
-    /// `ActiveModel::StrictValidationFailed`. A write that meets one answers [`Error::StrictValidation`].
+    /// `ActiveModel::StrictValidationFailed`. A write that meets one answers
+    /// [`Error::StrictValidation`](crate::Error::StrictValidation).
     #[must_use]
     pub fn strict_failure(&self) -> Option<String> {
         let at = *self.strict.as_deref()?.0.iter().min()?;

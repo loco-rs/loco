@@ -18,7 +18,7 @@ use syn::{
 };
 
 /// The ORM crate the arguments of `#[attribute(crate = path)]` name, `::loco_orm` when none.
-pub(crate) fn orm_crate(args: Tokens, attribute: &str) -> Result<Tokens> {
+pub fn orm_crate(args: Tokens, attribute: &str) -> Result<Tokens> {
     let mut krate = None;
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(args)?;
     for meta in metas {

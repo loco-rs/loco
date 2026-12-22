@@ -2,7 +2,6 @@ use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::orm::Required;
 use loco_rs::testing::prelude::*;
 use orm_saas::{app::App, models::users::User};
-use serial_test::serial;
 
 use super::prepare_data;
 
@@ -18,11 +17,10 @@ macro_rules! configure_insta {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_register() {
     configure_insta!();
 
-    crate::support::request(|request, ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
         let email = "test@loco.com";
         let payload = serde_json::json!({
             "name": "loco",
@@ -36,7 +34,7 @@ async fn can_register() {
             200,
             "Register request should succeed"
         );
-        let saved_user = User::find_by_email(email, &ctx.db)
+        let saved_user = User::find_by_email(email)
             .await
             .required()
             .expect("registration should have persisted a user");
@@ -54,26 +52,24 @@ async fn can_register() {
         );
         assert_debug_snapshot!((saved_user.email, saved_user.name));
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 
         // with_settings!({
         //     filters => cleanup_email()
         // }, {
-        //     assert_debug_snapshot!(ctx.mailer.unwrap().deliveries());
+        //     assert_debug_snapshot!(ctx.mailer.deliveries());
         // });
     })
     .await;
 }
 
 #[tokio::test]
-#[serial]
 async fn can_login_with_verify_valid_password() {
     can_login_with_verify("login_with_valid_password", "12341234").await;
 }
 
 #[tokio::test]
-#[serial]
 async fn can_login_with_verify_invalid_password() {
     can_login_with_verify("login_with_invalid_password", "invalid-password").await;
 }
@@ -81,7 +77,7 @@ async fn can_login_with_verify_invalid_password() {
 async fn can_login_with_verify(test_name: &str, password: &str) {
     configure_insta!();
 
-    crate::support::request(|request, ctx| async move {
+    request::<App, _, _>(|request, _ctx| async move {
         let email = "test@loco.com";
         let register_payload = serde_json::json!({
             "name": "loco",
@@ -101,10 +97,7 @@ async fn can_login_with_verify(test_name: &str, password: &str) {
             "Register request should succeed"
         );
 
-        let user = User::find_by_email(email, &ctx.db)
-            .await
-            .required()
-            .unwrap();
+        let user = User::find_by_email(email).await.required().unwrap();
         let email_verification_token = user
             .email_verification_token
             .expect("Email verification token should be generated");
@@ -122,7 +115,7 @@ async fn can_login_with_verify(test_name: &str, password: &str) {
             .await;
 
         // Make sure email_verified_at is set
-        let user = User::find_by_email(email, &ctx.db)
+        let user = User::find_by_email(email)
             .await
             .required()
             .expect("Failed to find user by email");
@@ -143,11 +136,10 @@ async fn can_login_with_verify(test_name: &str, password: &str) {
 }
 
 #[tokio::test]
-#[serial]
 async fn login_with_un_existing_email() {
     configure_insta!();
 
-    crate::support::request(|request, _ctx| async move {
+    request::<App, _, _>(|request, _ctx| async move {
 
         let login_response = request
             .post("/api/auth/login")
@@ -164,11 +156,10 @@ async fn login_with_un_existing_email() {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_login_without_verify() {
     configure_insta!();
 
-    crate::support::request(|request, _ctx| async move {
+    request::<App, _, _>(|request, _ctx| async move {
         let email = "test@loco.com";
         let password = "12341234";
         let register_payload = serde_json::json!({
@@ -214,11 +205,10 @@ async fn can_login_without_verify() {
 }
 
 #[tokio::test]
-#[serial]
 async fn invalid_verification_token() {
     configure_insta!();
 
-    crate::support::request(|request, _ctx| async move {
+    request::<App, _, _>(|request, _ctx| async move {
         let response = request.get("/api/auth/verify/invalid-token").await;
 
         assert_eq!(response.status_code(), 401, "Verify request should reject");
@@ -227,12 +217,11 @@ async fn invalid_verification_token() {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_reset_password() {
     configure_insta!();
 
-    crate::support::request(|request, ctx| async move {
-        let login_data = prepare_data::init_user_login(&request, &ctx).await;
+    request::<App, _, _>(|request, ctx| async move {
+        let login_data = prepare_data::init_user_login(&request).await;
 
         let forgot_payload = serde_json::json!({
             "email": login_data.user.email,
@@ -244,7 +233,7 @@ async fn can_reset_password() {
             "Forget request should succeed"
         );
 
-        let user = User::find_by_email(&login_data.user.email, &ctx.db)
+        let user = User::find_by_email(&login_data.user.email)
             .await
             .required()
             .expect("Failed to find user by email");
@@ -271,10 +260,7 @@ async fn can_reset_password() {
             "Reset password request should succeed"
         );
 
-        let user = User::find_by_email(&user.email, &ctx.db)
-            .await
-            .required()
-            .unwrap();
+        let user = User::find_by_email(&user.email).await.required().unwrap();
 
         assert!(user.reset_token.is_none());
         assert!(user.reset_sent_at.is_none());
@@ -295,7 +281,7 @@ async fn can_reset_password() {
             "Login request should succeed"
         );
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 2, "Exactly one email should be sent");
         // with_settings!({
         //     filters => cleanup_email()
@@ -307,10 +293,9 @@ async fn can_reset_password() {
 }
 
 #[tokio::test]
-#[serial]
 async fn cannot_reset_password_with_an_expired_token() {
-    crate::support::request(|request, ctx| async move {
-        let login_data = prepare_data::init_user_login(&request, &ctx).await;
+    request::<App, _, _>(|request, ctx| async move {
+        let login_data = prepare_data::init_user_login(&request).await;
 
         let forgot_payload = serde_json::json!({
             "email": login_data.user.email,
@@ -322,7 +307,7 @@ async fn cannot_reset_password_with_an_expired_token() {
             "Forget request should succeed"
         );
 
-        let user = User::find_by_email(&login_data.user.email, &ctx.db)
+        let user = User::find_by_email(&login_data.user.email)
             .await
             .required()
             .expect("Failed to find user by email");
@@ -341,10 +326,7 @@ async fn cannot_reset_password_with_an_expired_token() {
         // The endpoint answers the same either way, so as not to reveal tokens.
         assert_eq!(reset_response.status_code(), 200);
 
-        let user = User::find_by_email(&user.email, &ctx.db)
-            .await
-            .required()
-            .unwrap();
+        let user = User::find_by_email(&user.email).await.required().unwrap();
         assert!(
             user.reset_token.is_some(),
             "an expired reset token must not change the password"
@@ -355,12 +337,11 @@ async fn cannot_reset_password_with_an_expired_token() {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_get_current_user() {
     configure_insta!();
 
-    crate::support::request(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
+    request::<App, _, _>(|request, _ctx| async move {
+        let user = prepare_data::init_user_login(&request).await;
 
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
         let response = request
@@ -384,12 +365,9 @@ async fn can_get_current_user() {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_auth_with_magic_link() {
     configure_insta!();
-    crate::support::request(|request, ctx| async move {
-        seed::<App>(&ctx).await.unwrap();
-
+    request::<App, _, _>(|request, ctx| async move {
         let payload = serde_json::json!({
             "email": "user1@example.com",
         });
@@ -400,7 +378,7 @@ async fn can_auth_with_magic_link() {
             "Magic link request should succeed"
         );
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 
         // let redact_token = format!("[a-zA-Z0-9]{{{}}}", users::MAGIC_LINK_LENGTH);
@@ -414,7 +392,7 @@ async fn can_auth_with_magic_link() {
         //     assert_debug_snapshot!(deliveries.messages);
         // });
 
-        let user = User::find_by_email("user1@example.com", &ctx.db)
+        let user = User::find_by_email("user1@example.com")
             .await
             .required()
             .expect("User should be found");
@@ -441,10 +419,9 @@ async fn can_auth_with_magic_link() {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_reject_invalid_email() {
     configure_insta!();
-    crate::support::request(|request, _ctx| async move {
+    request::<App, _, _>(|request, _ctx| async move {
         let invalid_email = "user1@temp-mail.com";
         let payload = serde_json::json!({
             "email": invalid_email,
@@ -460,12 +437,9 @@ async fn can_reject_invalid_email() {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_reject_invalid_magic_link_token() {
     configure_insta!();
-    crate::support::request(|request, ctx| async move {
-        seed::<App>(&ctx).await.unwrap();
-
+    request::<App, _, _>(|request, _ctx| async move {
         let magic_link_response = request.get("/api/auth/magic-link/invalid-token").await;
         assert_eq!(
             magic_link_response.status_code(),
@@ -477,11 +451,10 @@ async fn can_reject_invalid_magic_link_token() {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_resend_verification_email() {
     configure_insta!();
 
-    crate::support::request(|request, ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
         let email = "test@loco.com";
         let payload = serde_json::json!({
             "name": "loco",
@@ -509,14 +482,14 @@ async fn can_resend_verification_email() {
             "Resend verification email should succeed"
         );
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
 
         assert_eq!(
             deliveries.count, 2,
             "Two emails should have been sent: welcome and re-verification"
         );
 
-        let user = User::find_by_email(email, &ctx.db)
+        let user = User::find_by_email(email)
             .await
             .required()
             .expect("User should exist");
@@ -532,11 +505,10 @@ async fn can_resend_verification_email() {
 }
 
 #[tokio::test]
-#[serial]
 async fn cannot_resend_email_if_already_verified() {
     configure_insta!();
 
-    crate::support::request(|request, ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
         let email = "verified@loco.com";
         let payload = serde_json::json!({
             "name": "verified",
@@ -547,10 +519,7 @@ async fn cannot_resend_email_if_already_verified() {
         request.post("/api/auth/register").json(&payload).await;
 
         // Verify user
-        let user = User::find_by_email(email, &ctx.db)
-            .await
-            .required()
-            .unwrap();
+        let user = User::find_by_email(email).await.required().unwrap();
         if let Some(token) = user.email_verification_token.clone() {
             request.get(&format!("/api/auth/verify/{token}")).await;
         }
@@ -569,7 +538,7 @@ async fn cannot_resend_email_if_already_verified() {
             "Should return 200 even if already verified"
         );
 
-        let deliveries = ctx.mailer.unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(
             deliveries.count, 1,
             "Only the original welcome email should be sent"

@@ -85,8 +85,7 @@ impl KeySource for MasterKey {
 fn from_master_key(key: &str) -> Result<EncryptionConfig> {
     if key.len() < MIN_LENGTH {
         return Err(Error::Message(format!(
-            "{} is shorter than {MIN_LENGTH} characters; make one with `openssl rand -hex 32`",
-            MASTER_KEY_VAR
+            "{MASTER_KEY_VAR} is shorter than {MIN_LENGTH} characters; make one with `openssl rand -hex 32`",
         )));
     }
     Ok(config(

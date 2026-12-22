@@ -37,7 +37,7 @@ impl PostStatus {
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct PostDto {
+pub struct PostView {
     #[ts(type = "number")]
     pub id: i64,
     pub title: String,
@@ -51,7 +51,7 @@ pub struct PostDto {
     pub created_at: Timestamp,
 }
 
-impl From<Post> for PostDto {
+impl From<Post> for PostView {
     fn from(m: Post) -> Self {
         Self {
             id: m.id.into_inner(),

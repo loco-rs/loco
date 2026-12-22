@@ -93,9 +93,8 @@ impl CacheHit<'_> {
 
 type HitHook = Arc<dyn Fn(&CacheHit<'_>) + Send + Sync>;
 
-/// The caches whose writes empty each other: every cache over one pool is in the pool's group, and
-/// [`Cached::in_group`] adds it to another (Rails clears the query cache of every pool of the
-/// handler, and of every thread sharing a connection, when a write goes through one of them).
+/// The caches whose writes empty each other: every cache over one pool is in the pool's group (Rails
+/// clears the query cache of every thread sharing a connection pool when a write goes through one).
 #[derive(Clone, Default)]
 pub struct CacheGroup {
     members: Arc<Mutex<Vec<std::sync::Weak<State>>>>,

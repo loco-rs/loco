@@ -1,27 +1,30 @@
 use loco_rs::testing::prelude::*;
-use reference_spa::app::App;
-use serial_test::serial;
-
-macro_rules! configure_insta {
-    ($($expr:expr),*) => {
-        let mut settings = insta::Settings::clone_current();
-        settings.set_prepend_module_to_snapshot(false);
-        let _guard = settings.bind_to_scope();
-    };
-}
+use reference_spa::{app::App, models::posts::Post};
 
 #[tokio::test]
-#[serial]
-async fn test_model() {
-    configure_insta!();
+async fn listed_filters_by_status() {
+    let app = boot_test::<App>().await.unwrap();
 
-    let boot = crate::support::boot_test().await.unwrap();
-    seed::<App>(&boot.app_context).await.unwrap();
+    app.scope(async {
+        let post = Post::new()
+            .set(Post::title, "one")
+            .set(Post::content, "body")
+            .set(Post::status, "draft")
+            .set(Post::price, Decimal::ZERO)
+            .set(Post::published_at, None)
+            .create()
+            .await
+            .unwrap();
 
-    // query your model, e.g.:
-    //
-    // let item = models::posts::Post::query().all(&boot.app_context.db).await;
-
-    // snapshot the result:
-    // assert_debug_snapshot!(item);
+        assert_eq!(
+            Post::listed(Some("draft")).all().await.unwrap()[0].id,
+            post.id
+        );
+        assert!(Post::listed(Some("published"))
+            .all()
+            .await
+            .unwrap()
+            .is_empty());
+    })
+    .await;
 }
