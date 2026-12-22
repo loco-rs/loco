@@ -1,4 +1,4 @@
-//! The attribute types Rails names (D2803, corpus app `attrtypes2`): `DecimalAttr<P, S>`, `BooleanAttr`, `DateAttr`, `JsonAttr`; the date forms
+//! The attribute types Rails names: `DecimalAttr<P, S>`, `BooleanAttr`, `DateAttr`, `JsonAttr`; the date forms
 //! `DD/MM/YYYY` and `YYYYMMDD`; and an attribute default that the database does not supply is a change of a new record.
 //! SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

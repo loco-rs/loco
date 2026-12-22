@@ -1,6 +1,6 @@
-//! Compile-time probes p1–p7 (SPEC §15) and the D54 Replica case. Every `p*` and
-//! `replica_*` file must fail to compile, and so must the `g1_*` files (the G1 review
-//! findings), the `w1_*` files (D71), the `q_*` files (D75) and the `r2_*` files
+//! Compile-time probes p1–p7 (SPEC §15) and the Replica case. Every `p*` and
+//! `replica_*` file must fail to compile, and so must the `g1_*` files (further
+//! rejected forms), the `w1_*` files, the `q_*` files and the `r2_*` files
 //! (migration builders); `ok_*` files must compile.
 //!
 //! The expected diagnostics (`.stderr`) are recorded by the verify pass, never by hand.
@@ -16,7 +16,7 @@
 
 #[test]
 fn ui() {
-    // D258: verify.sh compiles the probes once per crate, in the sqlite run; its other runs
+    // A full check compiles the probes once per crate, in the SQLite run; its other runs
     // (sqlite-rev, perturb, postgres) set ORM_UI_SKIP=1 and take those results.
     if std::env::var_os("ORM_UI_SKIP").is_some_and(|v| v == "1") {
         return;

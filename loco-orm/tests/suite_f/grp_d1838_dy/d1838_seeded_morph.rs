@@ -1,4 +1,4 @@
-//! D1838: `inverse_of` on a polymorphic `has_many as:`. `related(..).with_seeded(Comment::subject
+//! `inverse_of` on a polymorphic `has_many as:`. `related(..).with_seeded(Comment::subject
 //! .seeded(record))` hands every row its owner as the reference with no further statement
 //! (Rails `has_many :comments, as: :subject, inverse_of: :subject`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

@@ -1,4 +1,4 @@
-//! Extension migrations (unit BK, `deferred(pg-extensions)`): Rails'
+//! Extension migrations: Rails'
 //! `PostgresqlExtensionMigrationTest`. `enable_extension "schema.name"` creates the extension in
 //! that schema, `disable_extension` refuses while objects depend on it and `CASCADE` drops them.
 //! PostgreSQL runs when `ORM_PG_URL` is set; SQL text is checked on both dialects.

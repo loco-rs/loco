@@ -1,4 +1,4 @@
-//! `dependent = restrict_with_error` (unit AG, D392): a `destroy` of a parent that still has
+//! `dependent = restrict_with_error`: a `destroy` of a parent that still has
 //! children answers `Err(Error::Validation)` carrying Rails' base message, and changes nothing.
 //! Runs against SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §147 is `guide_restrict_with_error`.

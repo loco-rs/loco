@@ -1,4 +1,4 @@
-//! Typed fixture accessors (D653): `Fixtures::get`/`get_all`/`all` and `fixture_accessors!`
+//! Typed fixture accessors: `Fixtures::get`/`get_all`/`all` and `fixture_accessors!`
 //! (Rails' generated `users(:david)`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

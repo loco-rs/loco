@@ -1,4 +1,4 @@
-//! D1030: `hstore` (round-trip cycles, `hstore[]`, migration columns), `citext` and bit
+//! `hstore` (round-trip cycles, `hstore[]`, migration columns), `citext` and bit
 //! strings. SQLite refuses every one; behaviour runs on Postgres when `ORM_PG_URL` is set.
 
 #![allow(

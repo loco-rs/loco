@@ -1,4 +1,4 @@
-//! `build_added` / `discard_built` and the join relation's add callbacks (D460, unit CB):
+//! `build_added` / `discard_built` and the join relation's add callbacks:
 //! the callbacks see a new record, nothing is written; a through `create` fires the join
 //! relation's callbacks around the join insert. Runs on SQLite always and Postgres when
 //! `ORM_PG_URL` is set. Rails: `collection.build` and `collection.delete` of a built record.

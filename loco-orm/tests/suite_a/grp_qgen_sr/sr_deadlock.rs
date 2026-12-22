@@ -1,4 +1,4 @@
-//! Legacy L43, `stock_transfer_race` (unit SR, D789): two transfers move one unit between the same two
+//! `stock_transfer_race`: two transfers move one unit between the same two
 //! stock rows in opposite directions. Each updates its source row, waits for the other to hold
 //! its own, then updates its destination, so PostgreSQL finds a real deadlock and aborts one with
 //! `Error::Deadlock`. `TxOptions::retry` re-runs the victim and both transfers land. SQLite has

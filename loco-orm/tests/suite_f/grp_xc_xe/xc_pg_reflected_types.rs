@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1834): the *reflected* column type Rails asserts in `test_column` for the
+//! The *reflected* column type Rails asserts in `test_column` for the
 //! domain and composite families (`adapters/postgresql/{domain,composite}_test.rb`). The earlier
 //! ports read `information_schema` by hand; these read the ORM's own `db.schema().table(..)`, which
 //! is what a caller sees. A domain is reported under its own name (`custom_money`, reading as the

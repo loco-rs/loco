@@ -1,4 +1,4 @@
-//! `allow_retry` of a read (Rails `payload[:allow_retry]`, D2212): a typed select is retryable; a raw SQL fragment, or a
+//! `allow_retry` of a read (Rails `payload[:allow_retry]`): a typed select is retryable; a raw SQL fragment, or a
 //! SQL function that is not an aggregate, is not, unless the fragment says `retryable()` (`Arel.sql(.., retryable: true)`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

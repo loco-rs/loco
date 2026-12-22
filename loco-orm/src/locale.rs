@@ -1,4 +1,4 @@
-//! Locale switching for validation and error messages (D1039, Rails `I18n.with_locale`).
+//! Locale switching for validation and error messages (Rails `I18n.with_locale`).
 //!
 //! A [`Messages`] is one locale's catalogue; [`Locales`] holds several, each under its tag
 //! (`"en"`, `"es"`, `"pt-BR"`), with an optional parent tag to fall back to (`I18n::Backend::Fallbacks`)

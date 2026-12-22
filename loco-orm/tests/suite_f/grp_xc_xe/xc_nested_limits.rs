@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1859c): `limit` and `reject_if` as Rails gives them beyond a number and a proc
+//! `limit` and `reject_if` as Rails gives them beyond a number and a proc
 //! of the attributes: `limit_fn = f` (`limit: -> { n }`), `limit_of = f` (`limit: :method`, called on the
 //! owner) and `reject_if_of = f` (`reject_if: :method`, the owner's method taking the attributes).
 //! The owner-aware forms see a stored owner (`Graph::of` / `update`); a new owner has no record yet.

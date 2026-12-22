@@ -1,4 +1,4 @@
-//! `With::into_parts` (D1315): a loaded record comes apart into the row and what was loaded with
+//! `With::into_parts`: a loaded record comes apart into the row and what was loaded with
 //! it, owned, in the order of the `includes(..)` calls. SQLite always, Postgres when `ORM_PG_URL` is
 //! set. Guide `associations.md` §8.3.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

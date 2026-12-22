@@ -1,4 +1,4 @@
-//! The catalog queries behind `db.schema()` and the schema dump (SPEC §10.7, §10.9, D160):
+//! The catalog queries behind `db.schema()` and the schema dump (SPEC §10.7, §10.9):
 //! one statement per (dialect, kind of object). Every whole-schema read takes an optional
 //! table filter as its first bind (`$1 IS NULL OR table = $1`), so the dump (`NULL`) and
 //! `db.schema().table(t)` (the name) send the same text. Each is ordered so the result is

@@ -21,7 +21,7 @@ use crate::model::{Keyed, Model, Morph, MorphTo};
 use crate::query::{fetch_models, model_columns, plain_join, Query, TargetMeta};
 use crate::types::{Bind, CompositeKey, SqlType};
 
-/// The most keys one preload statement binds (D170).
+/// The most keys one preload statement binds.
 const BIND_CHUNK: usize = 10_000;
 
 /// A bind as a map key, without formatting it: an integer key (every `Id`) is held as itself,
@@ -61,7 +61,7 @@ pub(crate) fn bkey(bind: &Bind) -> BindKey {
 }
 
 /// Keys per statement for a key of `width` columns: a statement binds at most 32766 values on
-/// SQLite, so a composite key takes `30000 / width` keys (D206).
+/// SQLite, so a composite key takes `30000 / width` keys.
 pub(crate) fn chunk_of(width: usize) -> usize {
     (30_000 / width.max(1)).clamp(1, BIND_CHUNK)
 }
@@ -89,7 +89,7 @@ fn push_new<T: PartialEq>(list: &mut Vec<T>, item: T) {
     }
 }
 
-/// The statements a batch of preloaders sends, merged by shape (D207): includes whose
+/// The statements a batch of preloaders sends, merged by shape: includes whose
 /// statement differs only in its key list are one entry with the union of their keys.
 #[doc(hidden)]
 #[derive(Default)]
@@ -98,12 +98,12 @@ pub struct Plan {
     followers: Vec<Follower>,
     /// Shapes a later round will ask for again (the leaf of a nested level): an entry of such a
     /// shape waits while other statements are pending, so the later ask joins it (Rails'
-    /// `Preloader::Batch` holds a loader back while another can still load its class, D449e).
+    /// `Preloader::Batch` holds a loader back while another can still load its class).
     expected: Vec<SelectAst>,
 }
 
 /// Called after each round of statements with everything fetched so far; adds the next
-/// round's statements (a hop-by-hop through preload, EP, D248).
+/// round's statements (a hop-by-hop through preload).
 /// Makes the statement for a chunk of keys.
 type BuildFn = Box<dyn Fn(&[Bind]) -> SelectAst + Send + Sync>;
 
@@ -357,13 +357,13 @@ pub trait Cardinality: Send + Sync + 'static {
         model: &'static str,
     ) -> Result<Self::Wrap<T>>;
     /// What `record.related(rel)` answers: a [`Query`], or a [`ReadonlyQuery`](crate::ReadonlyQuery)
-    /// for a relation declared `readonly` (D219).
+    /// for a relation declared `readonly`.
     #[doc(hidden)]
     type Rows<M: Model>;
     #[doc(hidden)]
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M>;
     /// [`Cardinality::Rows`] for the target of the relation `R`: the load list also carries the mark
-    /// of a relation declared `strict_loading` (D1345).
+    /// of a relation declared `strict_loading`.
     #[doc(hidden)]
     type RowsIn<R: Relation<Card = Self>>;
     #[doc(hidden)]
@@ -374,7 +374,7 @@ pub trait Cardinality: Send + Sync + 'static {
     where
         Self: Sized;
     /// The load set `L` of rows read lazily through an owner, with the slot of the inverse `I` in
-    /// front when `I` reaches one row (the owner is in hand: Rails' `inverse_of`, D1913).
+    /// front when `I` reaches one row (the owner is in hand: Rails' `inverse_of`).
     #[doc(hidden)]
     type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>>: LoadSet<I::Source>
     where
@@ -386,8 +386,8 @@ pub trait Cardinality: Send + Sync + 'static {
     ) -> Self::LazySeed<I, L>
     where
         Self: Sized;
-    /// [`Cardinality::RowsIn`] read lazily by a record in `strict_loading!(mode: :n_plus_one_only)`
-    /// (D1907): a collection's rows come back strict (Rails `Association#set_strict_loading`), a
+    /// [`Cardinality::RowsIn`] read lazily by a record in `strict_loading!(mode: :n_plus_one_only)`:
+    /// a collection's rows come back strict (Rails `Association#set_strict_loading`), a
     /// single row's are as ever.
     #[doc(hidden)]
     type RowsInN<R: Relation<Card = Self>>;
@@ -403,7 +403,7 @@ pub trait Cardinality: Send + Sync + 'static {
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T>;
     /// The load set `N` of an `I` row's own relations, with the slot of the inverse `I`
     /// in front when `I` reaches one row: the inverse of a `has_many` is a `belongs_to`
-    /// and is shared; a `has_many` inverse is not (Rails' `has_many_inversing`, D110).
+    /// and is shared; a `has_many` inverse is not (Rails' `has_many_inversing`).
     #[doc(hidden)]
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>: LoadSet<I::Source>
     where
@@ -508,7 +508,7 @@ impl Cardinality for OptionalOne {
     }
 }
 
-/// A relation declared `readonly` (Rails `-> { readonly }`, D219): it reaches what `C` reaches,
+/// A relation declared `readonly` (Rails `-> { readonly }`): it reaches what `C` reaches,
 /// and every row it loads is a [`Readonly`](crate::Readonly) one. No inverse slot is seeded.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
@@ -618,7 +618,7 @@ impl Cardinality for Many {
     }
 }
 
-/// The decoder [`Hop::key`] holds for a relation whose key is `K` (EP, D248).
+/// The decoder [`Hop::key`] holds for a relation whose key is `K`.
 #[doc(hidden)]
 pub fn decode_key<K: SqlType>(row: &crate::driver::Row, index: usize) -> Result<Option<Bind>> {
     Ok(K::decode(row, index)?.map(|key| key.to_bind()))
@@ -639,21 +639,21 @@ pub struct Hop {
     pub to_col: &'static str,
     /// `(table, type column, stored type)`.
     pub extra: Option<(&'static str, &'static str, &'static str)>,
-    /// The relation's own scope on the rows this link reaches (SPEC §5.1, D101).
+    /// The relation's own scope on the rows this link reaches (SPEC §5.1).
     pub scope: HopScope,
-    /// The further `(from column, to column)` pairs of a composite link (D206): the link
+    /// The further `(from column, to column)` pairs of a composite link: the link
     /// compares `to_col = from_col` and each pair here, in key order. Empty for a link of one
     /// column.
     pub rest: &'static [(&'static str, &'static str)],
     /// Reads this link's key (its `from_col` / `to_col`) from a row as a [`Bind`]; stamped from the
-    /// relation's key type (EP, D248), so a hop-by-hop preload decodes keys of tables it has no
+    /// relation's key type, so a hop-by-hop preload decodes keys of tables it has no
     /// model for.
     pub key: Option<KeyFn>,
 }
 
 /// The typed scope of a relation (`scope = |q| q.filter(..).order(..)`): a condition on
 /// the rows the link reaches, the order they come in and `distinct`. It applies on preload,
-/// join, `related`, `exists`/`any`/`missing` and `dependent` (D101).
+/// join, `related`, `exists`/`any`/`missing` and `dependent`.
 #[doc(hidden)]
 #[derive(Clone, Debug, Default, PartialEq)]
 #[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
@@ -669,37 +669,37 @@ pub struct HopScope {
     pub reordering: bool,
     /// A construct a relation scope cannot hold (a join, ..).
     pub pending: Option<&'static str>,
-    /// `limit` of the rows the relation reaches from one owner (K1, D121): read through
+    /// `limit` of the rows the relation reaches from one owner: read through
     /// `related` only.
     pub limit: Option<u64>,
     /// `offset`, as `limit`.
     pub offset: Option<u64>,
     /// Joins the scope adds (`-> { left_joins(:comments).where(..) }`), as `limit`.
     pub joins: Vec<crate::ast::JoinAst>,
-    /// Join text the scope adds (`-> { joins("LEFT OUTER JOIN ..") }`, D2226): written as given after the link.
+    /// Join text the scope adds (`-> { joins("LEFT OUTER JOIN ..") }`): written as given after the link.
     pub raw_joins: Vec<String>,
-    /// `unscope(:order)` ran in the scope (HT, D202): the order of the links before this one
+    /// `unscope(:order)` ran in the scope: the order of the links before this one
     /// goes, as Rails' `-> { unscope(:order) }` on a `through` does.
     pub unorders: bool,
     /// The link is a `has_one`: a `through` chain that runs over it keeps the first row (in
     /// the link's order) per owner before it takes the next step (Rails' `has_one` preloader).
     pub first: bool,
-    /// `annotate` notes (D166): written on the statements that read the rows the link
+    /// `annotate` notes: written on the statements that read the rows the link
     /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
     /// ignores them.
     pub annotations: Vec<&'static str>,
     /// The `#[soft_delete]` column of the link's target: its `IS NULL` term is in `filter`
-    /// and `with_deleted` / `only_deleted` know which term to lift (D215).
+    /// and `with_deleted` / `only_deleted` know which term to lift.
     pub soft: Option<&'static str>,
     /// The terms the target's `default_scope` adds over its own `raw()` conditions: what
     /// [`Deleted::Unscoped`] takes off the link.
     pub unscopable: Vec<Node>,
-    /// The joins the target's `default_scope` adds (a scope that joins, D1337): what
+    /// The joins the target's `default_scope` adds (a scope that joins): what
     /// [`Deleted::Unscoped`] takes off the link with the terms.
     pub unscopable_joins: Vec<crate::ast::JoinAst>,
     /// The terms of `filter` that come from the target's default scope: `related` writes them
     /// before the owner's key, as Rails merges the association's scope over the target's own
-    /// (`target_scope.merge!(association_scope)`, D246).
+    /// (`target_scope.merge!(association_scope)`).
     pub lead: Option<Node>,
     /// `GROUP BY` of a scope that groups (`-> { group(:title) }`, via `Grouped::records`): read
     /// through `related` and a preload only; a join refuses it (see [`GROUPED_SCOPE`]).
@@ -708,7 +708,7 @@ pub struct HopScope {
     pub having: Option<Node>,
     /// The scope preloads (`-> { includes(:tagging) }`): planned once the link's rows are in.
     pub loads: Option<ScopeLoads>,
-    /// Tables the scope names with `references` (`-> { references(:foo) }`, D2814): carried to the
+    /// Tables the scope names with `references` (`-> { references(:foo) }`): carried to the
     /// relation the link reads (Rails `firm.association_with_references.references_values`).
     pub references: Vec<String>,
 }
@@ -775,7 +775,7 @@ impl ScopeLoads {
 pub(crate) const GROUPED_SCOPE: &str =
     "a relation scope that groups (`group` / `having`) is read through `related` and preload only";
 
-/// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
+/// What `with_deleted` / `only_deleted` ask of a relation's load or join.
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deleted {
@@ -785,11 +785,11 @@ pub enum Deleted {
     Only,
     /// Without the target's `default_scope` (Rails `Target.unscoped { .. }`): the terms
     /// the default scope added leave the target link; the single-table-inheritance `type IN (..)`
-    /// and the soft-delete term stay, as `Model::unscoped` keeps them (D116, D215).
+    /// and the soft-delete term stay, as `Model::unscoped` keeps them.
     Unscoped,
 }
 
-/// Apply `deleted` to the links of a chain (D215).
+/// Apply `deleted` to the links of a chain.
 pub(crate) fn apply_deleted(hops: &mut [Hop], deleted: Option<Deleted>) {
     let Some(deleted) = deleted else { return };
     let last = hops.len().saturating_sub(1);
@@ -819,13 +819,13 @@ pub(crate) fn apply_deleted(hops: &mut [Hop], deleted: Option<Deleted>) {
     }
 }
 
-/// Why a relation whose scope reads one owner (`limit`, `offset`, an instance scope) cannot be joined, preloaded or used in `exists` (K1, D121).
+/// Why a relation whose scope reads one owner (`limit`, `offset`, an instance scope) cannot be joined, preloaded or used in `exists`.
 #[doc(hidden)]
 pub const OWNER_ONLY: &str =
     "a relation scope with limit, offset or an owner argument reads one owner: use `record.related(..)`";
 
 /// Why a write (`dependent`, a through or habtm writer) refuses a link whose scope joins another
-/// table: the write would drop the join and touch rows the read never reaches (D214).
+/// table: the write would drop the join and touch rows the read never reaches.
 #[doc(hidden)]
 pub const WRITE_SCOPE_JOINS: &str =
     "a write along a relation whose scope joins another table would drop the join: read the rows with `record.related(..)` and write them yourself";
@@ -930,7 +930,7 @@ pub fn through_owner_scope<R: Relation, T: Model>(query: Query<T>, owner: &R::So
 #[doc(hidden)]
 pub type LinkScope = Option<(SelectAst, SelectAst)>;
 
-/// What a `through` relation's owner-scoped link builds for `owner` (D448).
+/// What a `through` relation's owner-scoped link builds for `owner`.
 #[doc(hidden)]
 pub fn link_scope_ast<L: Relation>(owner: &L::Source) -> LinkScope {
     Some(crate::query::owner_scope_ast::<L>(owner))
@@ -956,11 +956,11 @@ pub fn scope_last<M: Model, S, L: LoadSet<M>>(
     let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
     let mut scope = hop_scope_of(ast);
     scope.loads = ScopeLoads::of::<M, L>(loads, inverse);
-    // `unscope(:order)` drops the order of the links before this one (HT, D202).
+    // `unscope(:order)` drops the order of the links before this one.
     scope.unorders = clauses.contains(&crate::ast::Clause::Order);
     if let Some(last) = hops.last_mut() {
         // An `unscope` inside the scope acts on the default scope under it (Rails'
-        // `Merger` applies the scope's `unscope_values` first, D201).
+        // `Merger` applies the scope's `unscope_values` first).
         last.scope.unscope(&clauses, &columns);
         last.scope.merge_over(scope);
     }
@@ -990,13 +990,13 @@ pub(crate) fn lift_default_scope<M: Model>(ast: &mut SelectAst) {
         .retain(|join| !scope.unscopable_joins.contains(join));
 }
 
-/// The default scope of `M` as the scope of the link that reaches it (D109): every
+/// The default scope of `M` as the scope of the link that reaches it: every
 /// consumer of a relation (preload, join, `related`, `exists`, `dependent`) reads it.
 #[doc(hidden)]
 #[must_use]
 pub fn default_hop_scope<M: Model>() -> HopScope {
     // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
-    // reads the same condition in a preload, a join and a through hop (D126).
+    // reads the same condition in a preload, a join and a through hop.
     let mut scope = if M::SCOPED {
         let mut scope = hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast());
         let base = Query::<M>::raw()
@@ -1108,7 +1108,7 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
         for note in &hop.scope.annotations {
             ast.annotate(note);
         }
-        // `unscope(:order)` in this link's scope drops the order of the links before it (HT, D202).
+        // `unscope(:order)` in this link's scope drops the order of the links before it.
         ordered &= !hop.scope.unorders;
     }
 }
@@ -1132,7 +1132,7 @@ impl PartialEq for Hop {
 }
 
 impl Hop {
-    /// Whether the link compares more than one column pair (D206).
+    /// Whether the link compares more than one column pair.
     pub(crate) const fn is_composite(&self) -> bool {
         !self.rest.is_empty()
     }
@@ -1197,7 +1197,7 @@ impl Hop {
 
 impl Hop {
     /// As [`Hop::on`], with the tables read under other names: `from` for the source side,
-    /// `to` for the target side (an alias, D79).
+    /// `to` for the target side (an alias).
     pub(crate) fn on_as(&self, from: &'static str, to: &'static str) -> Node {
         let mut on = link_eq(self, from, to);
         if let Some((table, column, stored)) = self.extra {
@@ -1271,7 +1271,7 @@ pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
                     .cloned()
                     .zip(split_bind(key))
                     .map(|(c, b)| match b {
-                        // A nullable key component holding NULL is `IS NULL` (D251).
+                        // A nullable key component holding NULL is `IS NULL`.
                         Bind::Null(_) => Node::IsNull(Box::new(c)),
                         b => c.binary(BinOp::Eq, Node::Bind(b)),
                     })
@@ -1384,7 +1384,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
     ast.reports
         .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
     // A table the chain reaches again (the source table, or one a join already brought in)
-    // is read under an alias, one per extra visit (`through-alias`). The target is the
+    // is read under an alias, one per extra visit. The target is the
     // table typed columns name, so it keeps its own name.
     let mut hops = R::hops();
     apply_deleted(&mut hops, deleted);
@@ -1396,7 +1396,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // A through chain whose first links an earlier call already joined shares them (Rails'
     // JoinDependency merges the tree): only the links after that prefix are joined. Only a chain
     // whose links carry scope joins shares a prefix: two unrelated relations over one table keep
-    // their own joins, which D190's table-name collisions rely on (D214).
+    // their own joins, which the table-name collisions rely on.
     let mut skip = 0;
     let mut resume = from.unwrap_or_else(|| hops.first().map_or(ast.table, |hop| hop.from_table));
     {
@@ -1417,7 +1417,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         }
         // A partial prefix is shared only where the link carries a scope that joins (the tree
         // merge of `general_posts` and `general_categorizations`): two unrelated relations
-        // that happen to start with the same table read it twice, under an alias (D190).
+        // that happen to start with the same table read it twice, under an alias.
         let shared = found.len() == hops.len()
             || found
                 .iter()
@@ -1451,7 +1451,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // read this one under an alias, as Rails does (`follower_favorite_reference_jobs_friendships`).
     // The source table cannot be aliased (typed columns name it), nor can an eager load's.
     // A nested `eager_load` names its alias the way Rails' `alias_tracker` does
-    // (`author_addresses_authors`, EP D248), the caller passes it in `target_alias`.
+    // (`author_addresses_authors`), the caller passes it in `target_alias`.
     // A plain `joins` back to the query's own table (`Post.joins(comments: :post)`) is aliased too
     // (`posts_comments`): its columns are the root's, which is how Rails reads the name, and
     // `join_alias` is the typed way to filter on the aliased read.
@@ -1491,7 +1491,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
     let mut from_name = resume;
     if target_taken {
         // The target is the table the query reads (or one it already joined) and cannot be
-        // aliased: typed columns name it by its own name (GAPS-PP `self-join-alias`).
+        // aliased: typed columns name it by its own name.
         ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
     }
     for (hop_at, (hop, name)) in hops.iter().zip(names).enumerate().skip(skip) {
@@ -1501,7 +1501,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
         }
-        // A scope that joins (D214): Rails keeps the conditions on the link's own table in its
+        // A scope that joins: Rails keeps the conditions on the link's own table in its
         // `ON`, then reads the scope's joins, and the conditions on their tables go to the `ON`
         // of the last of them.
         let (on, tail) = if hop.scope.joins.is_empty() && hop.scope.raw_joins.is_empty() {
@@ -1509,7 +1509,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         } else {
             scope_join_on(hop, from_name, name)
         };
-        // Join text the scope adds (D2226) follows the link; the conditions that are not on the
+        // Join text the scope adds follows the link; the conditions that are not on the
         // link's own table go to the statement's `WHERE`, where Rails reads them.
         let tail = if hop.scope.raw_joins.is_empty() {
             tail
@@ -1577,7 +1577,7 @@ fn on_named(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
     Some(on)
 }
 
-/// The `ON` of a link whose scope joins (D214), and the conditions of the scope that name other
+/// The `ON` of a link whose scope joins, and the conditions of the scope that name other
 /// tables than the link's target: the first is `key AND <own conditions>`, the second goes to the
 /// `ON` of the scope's last join. `(None, None)` when the link is read under an alias.
 fn scope_join_on(
@@ -1613,7 +1613,7 @@ fn scope_join_on(
 /// statement already reads is joined under Rails' alias (`alias_tracker.rb`): the second read is
 /// `<plural association name>_<link table>` (`posts_comments`), the third `..._2`, the fourth
 /// `..._3`, cut to 63 bytes; a link in the middle of a `through` chain adds `_join` to the base. The scope's conditions keep naming the table, as Rails leaves them,
-/// and the join's own `ON` follows the alias. `Err` when the join cannot be rewritten (D214).
+/// and the join's own `ON` follows the alias. `Err` when the join cannot be rewritten.
 fn scope_joins_of(
     hop: &Hop,
     taken: &mut Vec<&'static str>,
@@ -1640,7 +1640,7 @@ fn scope_joins_of(
 }
 
 /// The `ON` of `hop` read from `from` into `to`, an alias the caller chose, and the joins its scope
-/// adds after it (D214). Conditions on the link's own table stay in its `ON` under the alias; the
+/// adds after it. Conditions on the link's own table stay in its `ON` under the alias; the
 /// others go to the `ON` of the scope's last join, as in an unaliased link. `Err` names what the
 /// statement cannot spell.
 pub(crate) fn aliased_link(
@@ -1714,7 +1714,7 @@ fn scope_mixed_term(hop: &Hop) -> Option<&'static str> {
 /// The longest alias Postgres accepts (`table_alias_length`, 63). SQLite takes 64 (Rails'
 /// `max_identifier_length`), but an eager load's joins are named when the query is built, before
 /// any database is known, so one spelling serves both: the two differ only for an alias of
-/// exactly 64 bytes or more (GAPS-PP `alias-length-sqlite`).
+/// exactly 64 bytes or more.
 const ALIAS_LENGTH: usize = 63;
 
 /// Rails' `AliasTracker#aliased_table_for` name for a table read again: `base` cut to the alias
@@ -1758,7 +1758,7 @@ pub(crate) fn plural_name<R: Relation>() -> &'static str {
 }
 
 /// A table a relation scope joins that the statement already reads (Rails aliases it; a typed
-/// scope names its tables, so it is refused, D214).
+/// scope names its tables, so it is refused).
 const SCOPE_JOIN_TAKEN: &str = "a relation scope joins a table the statement already reads";
 
 /// A link whose condition names a table the chain reads under an alias cannot be spelled.
@@ -1794,7 +1794,7 @@ pub(crate) fn intern(name: String) -> &'static str {
     leaked
 }
 
-/// The links of `hops` as a `disable_joins` read (DJ, D231): each link's table, the columns it is
+/// The links of `hops` as a `disable_joins` read: each link's table, the columns it is
 /// found by and the columns the next link reads, with the type tests and the scope of its own.
 pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJoins {
     let last = hops.len().saturating_sub(1);
@@ -1865,7 +1865,7 @@ pub(crate) fn chain_select_in(
     used.extend(outer);
     // A chain that ends in the outer row's own table (`Member.where.missing(:apprentices)`,
     // Rails `members apprentices_members`) reads its target under an alias, so the outer
-    // reference keeps the table's own name (D1841, `self-join-alias`).
+    // reference keeps the table's own name.
     let target_name = if outer == Some(table) {
         let alias = fresh_alias(table, &used);
         used.push(alias);
@@ -1912,7 +1912,7 @@ pub(crate) fn chain_select_in(
             if names[j + 1] == hop.to_table {
                 ast.and_filter(filter.clone());
             } else if let Some(filter) = filter.retable(hop.to_table, names[j + 1]) {
-                // A link read under an alias names the alias in its scope (D214).
+                // A link read under an alias names the alias in its scope.
                 ast.and_filter(filter);
             } else {
                 ast.pending = Some(ALIASED_SCOPE);
@@ -1922,7 +1922,7 @@ pub(crate) fn chain_select_in(
             ast.pending = Some(why);
         }
     }
-    // The joins a scope adds (`-> { left_joins(:tag).where(..) }`, D214): read by `related`, a
+    // The joins a scope adds (`-> { left_joins(:tag).where(..) }`): read by `related`, a
     // preload and `exists`, after the links back to the owner.
     // `names[0]` is the owner's table: read only when the caller joins it or correlates with it.
     let mut taken: Vec<&'static str> = names[1..].to_vec();
@@ -1969,7 +1969,7 @@ pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
 /// Reads a row's key at a column.
 pub type KeyFn = fn(&crate::driver::Row, usize) -> Result<Option<Bind>>;
 
-/// A `before_add`-style collection callback (D209).
+/// A `before_add`-style collection callback.
 pub type CollectionHook<S, T> =
     fn(crate::write::Owner<'_, S>, crate::write::Member<'_, T>) -> Result<()>;
 
@@ -2045,7 +2045,7 @@ type Pooled<R> = (
 pub trait Habtm: Relation {}
 
 /// The scope of a query over a `through` relation's target: the target and the middle table the
-/// read joins (D547). A relation read without joins (`disable_joins`) has none.
+/// read joins. A relation read without joins (`disable_joins`) has none.
 #[doc(hidden)]
 pub trait ThroughScope: Relation {
     /// `(Target, Middle)`.
@@ -2073,42 +2073,42 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
     #[doc(hidden)]
     const KIND: &'static str;
-    /// `deprecated` on the declaration: every use of the relation is reported (D131).
+    /// `deprecated` on the declaration: every use of the relation is reported.
     #[doc(hidden)]
     const DEPRECATED: bool = false;
-    /// `strict_loading` on the declaration (Rails `has_many :x, strict_loading: true`, D1907): a lazy
+    /// `strict_loading` on the declaration (Rails `has_many :x, strict_loading: true`): a lazy
     /// `related(..)` of this relation is `Error::StrictLoading`, whatever the owner's mark; a
     /// `includes(..)` preload reads as usual and its rows are not marked.
     #[doc(hidden)]
     const STRICT_LAZY: bool = false;
     /// Declared `strict_loading = false` (Rails `belongs_to :x, strict_loading: false`): the relation reads lazily
     /// whatever the record says, on a strict-by-default model too (`Association#violates_strict_loading?`:
-    /// `return reflection.strict_loading? if reflection.options.key?(:strict_loading)`, D2807).
+    /// `return reflection.strict_loading? if reflection.options.key?(:strict_loading)`).
     const STRICT_LAZY_OFF: bool = false;
-    /// Declared with `through = ..` (HB, D218).
+    /// Declared with `through = ..`.
     #[doc(hidden)]
     const THROUGH: bool = false;
-    /// Declared with `disable_joins` (DJ, D231): read one statement per link, no join.
+    /// Declared with `disable_joins`: read one statement per link, no join.
     #[doc(hidden)]
     const DISABLE_JOINS: bool = false;
     /// The column of the target the link finds it by (Rails `association_primary_key`): the
     /// target's key, a `belongs_to`'s `primary_key = ..`, or, for a `through`, its source link's.
     #[doc(hidden)]
     fn association_primary_key() -> Option<RelColumn>;
-    /// The key column of the model the relation is declared on, when it has one (D223).
+    /// The key column of the model the relation is declared on, when it has one.
     #[doc(hidden)]
     #[must_use]
     fn source_primary_key() -> Option<RelColumn> {
         None
     }
-    /// The owner's count column of a `has_many` declared with `counter_cache` (HB, D218).
+    /// The owner's count column of a `has_many` declared with `counter_cache`.
     #[doc(hidden)]
     #[must_use]
     fn counter_cache() -> Option<RelColumn> {
         None
     }
     /// `false` for `counter_cache(active = false)`: the column is named but the association
-    /// neither reads nor keeps it (Rails `has_active_cached_counter?`, D223).
+    /// neither reads nor keeps it (Rails `has_active_cached_counter?`).
     #[doc(hidden)]
     const COUNTER_ACTIVE: bool = true;
     /// A `belongs_to` with `counter_cache` and `touch`: given the parent record, the write also
@@ -2122,29 +2122,29 @@ pub trait Relation: Copy + Send + Sync + 'static {
     fn chain() -> Vec<RelationInfo> {
         vec![RelationInfo::of::<Self>()]
     }
-    /// The deprecated relations a `through` chain passes over (D131).
+    /// The deprecated relations a `through` chain passes over.
     #[doc(hidden)]
     #[must_use]
     fn nested_uses(_outer: Option<crate::ast::UseContext>) -> Vec<crate::ast::AssociationUse> {
         Vec::new()
     }
-    /// `autosave` / `autosave = false` on the declaration (D114); `None` when not written.
+    /// `autosave` / `autosave = false` on the declaration; `None` when not written.
     #[doc(hidden)]
     const AUTOSAVE: Option<bool> = None;
-    /// `validate` / `validate = false` on the declaration (D114); `None` when not written.
+    /// `validate` / `validate = false` on the declaration; `None` when not written.
     #[doc(hidden)]
     const VALIDATE: Option<bool> = None;
-    /// `size(min = n, max = m)` on the declaration (D221): `validates_size_of` bounds.
+    /// `size(min = n, max = m)` on the declaration: `validates_size_of` bounds.
     #[doc(hidden)]
     const SIZE_MIN: Option<usize> = None;
     /// The upper bound of `size(..)`.
     #[doc(hidden)]
     const SIZE_MAX: Option<usize> = None;
     /// `presence` on the declaration (Rails `validates :players, presence: true`): an empty association is
-    /// `blank` (D1850). It also sets `SIZE_MIN` to 1.
+    /// `blank`. It also sets `SIZE_MIN` to 1.
     #[doc(hidden)]
     const PRESENCE: bool = false;
-    /// `before_add = f` on a collection (D209): runs before a record is added, `Err` aborts.
+    /// `before_add = f` on a collection: runs before a record is added, `Err` aborts.
     #[doc(hidden)]
     const BEFORE_ADD: &'static [CollectionHook<Self::Source, Self::Target>] = &[];
     /// `after_add = f`: runs after a record was added.
@@ -2156,7 +2156,7 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `after_remove = f`: runs after a record was removed.
     #[doc(hidden)]
     const AFTER_REMOVE: &'static [CollectionHook<Self::Source, Self::Target>] = &[];
-    /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`] (D110).
+    /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`].
     #[doc(hidden)]
     type Inv: Inverse<Self>;
     /// The links from the source table to the target table: one for a plain relation,
@@ -2166,10 +2166,10 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The source's value of the first link's column.
     #[doc(hidden)]
     fn source_key(source: &Self::Source) -> Option<Self::Key>;
-    /// Declared with `scope_with = |q, owner| ..`: a preload reads it once per owner (EP, D248).
+    /// Declared with `scope_with = |q, owner| ..`: a preload reads it once per owner.
     #[doc(hidden)]
     const OWNER_SCOPED: bool = false;
-    /// A `through` whose link declares `scope_with` (D448): the first link reads one statement per
+    /// A `through` whose link declares `scope_with`: the first link reads one statement per
     /// distinct owner scope.
     #[doc(hidden)]
     const LINK_OWNER_SCOPED: bool = false;
@@ -2179,19 +2179,19 @@ pub trait Relation: Copy + Send + Sync + 'static {
         None
     }
     /// The owner-taking scope of a `through` relation's link, merged into the read of `related`
-    /// only (the preloaders carry the link scope by [`Relation::link_owner_scope_ast`], D548).
+    /// only (the preloaders carry the link scope by [`Relation::link_owner_scope_ast`]).
     #[doc(hidden)]
     fn link_scope_merge(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
         query
     }
-    /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
+    /// A scope that takes the owner (`->(author) { .. }`): applied by `related`.
     #[doc(hidden)]
     fn owner_scope(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
         query
     }
 }
 
-/// The other side of a relation, as `inverse_of = other` declared it (D110). The loaders
+/// The other side of a relation, as `inverse_of = other` declared it. The loaders
 /// use it to fill the `other` slot of each loaded row with the row it was loaded through,
 /// without a statement.
 #[doc(hidden)]
@@ -2204,14 +2204,14 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
         nested: N::Values,
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values;
     /// The load list of `record.related(rel)`: the target's default loads `L`, plus the mark a
-    /// relation declared `strict_loading` puts on the rows it reaches (D1345).
+    /// relation declared `strict_loading` puts on the rows it reaches.
     type Lazy<L: LoadSet<R::Target>>: LoadSet<R::Target>;
     /// [`Inverse::Lazy`] as a value: `owner` is the record the rows are read through, handed to each
-    /// of them as its inverse when one is declared and reaches one row (Rails `inverse_of`, D1913).
+    /// of them as its inverse when one is declared and reaches one row (Rails `inverse_of`).
     fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L>;
     /// The nested loads an `eager_load` of the relation carries: the mark a relation declared
     /// `strict_loading` puts on the rows its join reads (Rails `join_dependency.rb`:
-    /// `model.strict_loading! if node.strict_loading?`, D2807). A preload leaves the rows alone.
+    /// `model.strict_loading! if node.strict_loading?`). A preload leaves the rows alone.
     type Eager: LoadSet<R::Target>;
     /// [`Inverse::Eager`] as a value.
     fn eager() -> Self::Eager;
@@ -2221,7 +2221,7 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     /// `owner` (its inverse slot was just filled).
     fn found(_target: &R::Target, _owner: &R::Source) {}
     /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
-    /// relation to name, so it answers `true` with no [`info`](Self::info) (D264).
+    /// relation to name, so it answers `true` with no [`info`](Self::info).
     #[must_use]
     fn declared() -> bool {
         Self::info().is_some()
@@ -2271,7 +2271,7 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
 
 /// A polymorphic `belongs_to` field that a target model `S` can be read back through: the record a
 /// row of `Self::Target` (the model holding the `#[polymorphic]` field) gets as its reference when it is
-/// read through its owner `S` (`has_many :notes, as: :subject`, D1913). `#[model]` writes one per
+/// read through its owner `S` (`has_many :notes, as: :subject`). `#[model]` writes one per
 /// `#[polymorphic(..)]` target.
 #[doc(hidden)]
 pub trait MorphSeed<S: Model>: Copy + 'static {
@@ -2284,7 +2284,7 @@ pub trait MorphSeed<S: Model>: Copy + 'static {
 }
 
 /// The slot of a loaded row that holds its polymorphic reference, filled from the owner the row was
-/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`, D1913).
+/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`).
 #[doc(hidden)]
 pub struct SeededMorph<P: MorphSeed<S>, S: Model>(Option<P::Record>, PhantomData<fn() -> (P, S)>);
 
@@ -2386,7 +2386,7 @@ where
     }
 }
 
-/// `inverse_of = I` on a `through` relation (SX, D536): a declaration only. A through relation
+/// `inverse_of = I` on a `through` relation: a declaration only. A through relation
 /// has no single row to hand back, so nothing is seeded; `has_inverse` and `inverse_of` answer.
 #[doc(hidden)]
 pub struct InfoInverseOf<I>(PhantomData<fn() -> I>);
@@ -2400,7 +2400,7 @@ where
 }
 
 /// An inverse as `#[model]` writes it for every relation: what the target model marks its rows
-/// with by default (`#[model(strict_loading_by_default)]`, D1345) goes in front of the loads of
+/// with by default (`#[model(strict_loading_by_default)]`) goes in front of the loads of
 /// the rows the relation reaches.
 #[doc(hidden)]
 pub struct Declared<I>(PhantomData<fn() -> I>);
@@ -2449,7 +2449,7 @@ declared_inverse!(Declared, I::Eager, I::eager(), I::strict_lazy());
 /// `Error::StrictLoading` whatever the record says. The rows a preload reads are not marked
 /// (Rails `Association#violates_strict_loading?` answers `reflection.strict_loading?` for the
 /// association itself and leaves the loaded records alone); the rows an `eager_load` joins are
-/// (`join_dependency.rb`: `model.strict_loading! if node.strict_loading?`, D2807).
+/// (`join_dependency.rb`: `model.strict_loading! if node.strict_loading?`).
 #[doc(hidden)]
 pub struct DeclaredStrict<I>(PhantomData<fn() -> I>);
 
@@ -2467,7 +2467,7 @@ pub type LazyLoads<R> =
 
 /// The slot of a loaded row that holds the row it was loaded through (the inverse of the
 /// relation it was loaded by). A loader fills it; a query of `related` fills it from the record
-/// in hand with `Query::with_owner` (D1104).
+/// in hand with `Query::with_owner`.
 #[doc(hidden)]
 pub struct Seeded<I: Relation>(
     Option<<I::Card as Cardinality>::Wrap<I::Target>>,
@@ -2546,12 +2546,12 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
 /// counted by the same rules as [`RelationOps::related_count`].
 #[doc(hidden)]
 pub struct WithCount<R: Relation, A = ()> {
-    /// Count only the related rows matching this condition (`with_count(rel.filter(..))`, D1342).
+    /// Count only the related rows matching this condition (`with_count(rel.filter(..))`).
     filter: Option<Node>,
     _relation: PhantomData<fn() -> (R, A)>,
 }
 
-/// The name a counted relation is answered under (D1348). `()` is the relation's own
+/// The name a counted relation is answered under. `()` is the relation's own
 /// `<relation>_count()`; a marker type that implements [`CountAlias`] gives a second count of
 /// the same relation its own accessor, `count_as::<Marker>()`.
 #[doc(hidden)]
@@ -2584,7 +2584,7 @@ impl<A: CountAlias> CountName for A {
 
 /// Declare the marker of a named count: `count_alias!(pub OpenComments = "open_comments");`, then
 /// `Post::query().with_count_as::<OpenComments, _, _>(Post::comments.filter(..))` and
-/// `post.count_as::<OpenComments, _, _>()` (D1348).
+/// `post.count_as::<OpenComments, _, _>()`.
 #[macro_export]
 macro_rules! count_alias {
     ($vis:vis $name:ident = $text:literal) => {
@@ -2595,7 +2595,7 @@ macro_rules! count_alias {
     };
 }
 
-/// A load list that holds the count named `A` (D1348): what `count_as::<A>()` reads.
+/// A load list that holds the count named `A`: what `count_as::<A>()` reads.
 #[doc(hidden)]
 pub trait CountedAs<M: Model, A, I>: LoadSet<M> {
     #[doc(hidden)]
@@ -2639,7 +2639,7 @@ impl<R: Relation, A> WithCount<R, A> {
 }
 
 /// What [`Query::with_count`], [`Model::count_for`] and `Include::with_count` take: a has_many
-/// relation, or an [`Include`] of it whose `filter(..)` restricts what is counted (D1342).
+/// relation, or an [`Include`] of it whose `filter(..)` restricts what is counted.
 #[doc(hidden)]
 pub trait CountArg<M: Model, I> {
     /// The counted relation.
@@ -2689,7 +2689,7 @@ impl<R: Relation, A> Clone for WithCount<R, A> {
 
 impl<R: Relation, A: 'static> WithCount<R, A> {
     /// The counts keyed by the parents' key, one entry per distinct key (a parent without a
-    /// key has none). The aligned list of [`Load::load`] read the other way (D1347).
+    /// key has none). The aligned list of [`Load::load`] read the other way.
     pub(crate) async fn load_keyed<E: Executor>(
         &self,
         parents: &[R::Source],
@@ -2760,7 +2760,7 @@ pub fn strict_loading_by_default() -> bool {
     STRICT_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The mark `strict_loading` puts in a load list (Rails `strict_loading!`, D1326): it loads nothing,
+/// The mark `strict_loading` puts in a load list (Rails `strict_loading!`): it loads nothing,
 /// and a row whose set holds it refuses `related(..)` with [`Error::StrictLoading`].
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -2781,7 +2781,7 @@ impl<M: Model> Load<M> for StrictMark {
 
 /// The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading`
 /// runs in `load_target`): every row of the loaded collection is strict, but a single row read through the
-/// collection (`first`, `find`) is not (D2807).
+/// collection (`first`, `find`) is not.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CollectionMark {
     single: bool,
@@ -2807,7 +2807,7 @@ impl<M: Model> Load<M> for CollectionMark {
 }
 
 /// The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)`
-/// on a relation, D2114): a set with it at its head is not strict-loading, whatever else it carries
+/// on a relation): a set with it at its head is not strict-loading, whatever else it carries
 /// (a strict-by-default model's rows included). Added by `Record::strict_loading_off()` and
 /// `Query::strict_loading_off()`; what the set preloaded is untouched.
 #[derive(Clone, Copy, Debug, Default)]
@@ -2869,7 +2869,7 @@ adopt_unchanged! {
 }
 
 /// One head of a load list, rewritten so the rows it loads carry `Mk` too (the propagation of a
-/// query's strict mark into its nested includes, D1343). A head with no nested loads is itself.
+/// query's strict mark into its nested includes). A head with no nested loads is itself.
 #[doc(hidden)]
 pub trait MarkHead<M: Model, Mk>: Load<M> {
     /// The head with the mark added to what it loads.
@@ -2930,7 +2930,7 @@ where
 }
 
 /// A polymorphic reference loads rows of several models: the mark reaches what is loaded under
-/// each of them (`under`), D1346. The reference's own rows are `T` records without a load list,
+/// each of them (`under`). The reference's own rows are `T` records without a load list,
 /// so they carry no mark.
 impl<M, B, N, Mk> MarkHead<M, Mk> for MorphWith<B, N>
 where
@@ -2981,7 +2981,7 @@ where
     }
 }
 
-/// What a head of a load list does to an include added after it (D1346): a strict mark marks
+/// What a head of a load list does to an include added after it: a strict mark marks
 /// it, so a mark called before `includes(..)` reaches the include too; any other head leaves it.
 #[doc(hidden)]
 pub trait AdoptHead<M: Model, X: Load<M>>: Load<M> {
@@ -3157,7 +3157,7 @@ impl RelationInfo {
     }
 
     /// Rails `reflection.association_primary_key`, which raises when the target has no
-    /// primary key: `Error::UnknownPrimaryKey` naming the target (D223).
+    /// primary key: `Error::UnknownPrimaryKey` naming the target.
     ///
     /// # Errors
     /// `Error::UnknownPrimaryKey` when the target (a `through`'s source target) is keyless.
@@ -3191,7 +3191,7 @@ impl RelationInfo {
     }
 
     /// Every foreign-key column of a direct link, in key order (Rails `reflection.foreign_key`
-    /// for a relation over several columns, `foreign_key: [:blog_id, :blog_post_id]`, D235):
+    /// for a relation over several columns, `foreign_key: [:blog_id, :blog_post_id]`):
     /// one for an ordinary link, the components of a composite one. Empty for a `through`,
     /// which has one link per hop.
     #[must_use]
@@ -3220,7 +3220,7 @@ impl RelationInfo {
 /// names in lexical order joined by `_`, where a prefix both share (ending in `_`) is written
 /// once (`catalog_categories` + `catalog_products` = `catalog_categories_products`).
 /// `has_and_belongs_to_many(.., join_table = "..")` names the table; this is the name Rails
-/// would have picked (HB, D218).
+/// would have picked.
 #[must_use]
 pub fn habtm_join_table(left: &str, right: &str) -> String {
     let (a, b) = if left <= right {
@@ -3240,7 +3240,7 @@ pub fn habtm_join_table(left: &str, right: &str) -> String {
     }
 }
 
-/// A column a relation names: its table and its name (HB, D218). `name()` is the text for display.
+/// A column a relation names: its table and its name. `name()` is the text for display.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RelColumn {
     table: &'static str,
@@ -3267,8 +3267,8 @@ impl RelColumn {
     }
 }
 
-/// The key column of a target that has one, read without requiring it (autoref specialisation,
-/// HB D218): `(&KeyProbe::<T>::new()).key_column()` is `Some(T::KEY_COLUMN)` when `T: Keyed`.
+/// The key column of a target that has one, read without requiring it (autoref specialisation):
+/// `(&KeyProbe::<T>::new()).key_column()` is `Some(T::KEY_COLUMN)` when `T: Keyed`.
 #[doc(hidden)]
 pub struct KeyProbe<T>(std::marker::PhantomData<T>);
 
@@ -3296,7 +3296,7 @@ pub trait ViaKeyed {
 impl<T: Keyed> ViaKeyed for KeyProbe<T> {
     fn key_column(&self) -> Option<RelColumn> {
         // Read through `KEY_COLUMNS`: a composite key has no single column, and its
-        // `KEY_COLUMN` is a compile-time error (D187).
+        // `KEY_COLUMN` is a compile-time error.
         match T::KEY_COLUMNS {
             [column] => Some(RelColumn::new(T::TABLE, column)),
             _ => None,
@@ -3315,19 +3315,19 @@ pub trait ViaNone {
 
 impl<T> ViaNone for &KeyProbe<T> {}
 
-/// Rails' `reflection.chain` of `relation` (HB, D218).
+/// Rails' `reflection.chain` of `relation`.
 #[must_use]
 pub fn chain_of<R: Relation>(_relation: R) -> Vec<RelationInfo> {
     R::chain()
 }
 
-/// The column a link of `relation` finds its target by (the `through` source's, HB D218).
+/// The column a link of `relation` finds its target by (the `through` source's).
 #[doc(hidden)]
 pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn> {
     R::association_primary_key()
 }
 
-/// How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`, D2814):
+/// How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`):
 /// a relation with the same name on another model has its own list, inherited from nothing.
 #[must_use]
 pub fn before_add_count<R: Relation>(_relation: R) -> usize {
@@ -3398,20 +3398,20 @@ where
 pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// What is attached to each row.
     type Value: Clone + Debug + Send + Sync + 'static;
-    /// Whether this load marks the rows strict (`strict_loading`, D1326): only [`StrictMark`].
+    /// Whether this load marks the rows strict (`strict_loading`): only [`StrictMark`].
     #[doc(hidden)]
     const STRICT: bool = false;
-    /// Whether this load switches strict loading off for the row (`strict_loading!(false)`,
-    /// D2114): only [`LooseMark`]. It wins over every strict mark behind it in the set.
+    /// Whether this load switches strict loading off for the row (`strict_loading!(false)`):
+    /// only [`LooseMark`]. It wins over every strict mark behind it in the set.
     #[doc(hidden)]
     const LOOSE: bool = false;
-    /// Whether the row carrying `value` is strict at run time (D1343):
+    /// Whether the row carrying `value` is strict at run time:
     /// a mark whose value is decided at run time.
     #[doc(hidden)]
     fn strict_value(_value: &Self::Value) -> bool {
         false
     }
-    /// The read is of one row (`first`, `find`), not of a collection (D2807): a mark that
+    /// The read is of one row (`first`, `find`), not of a collection: a mark that
     /// applies to a loaded collection only ([`CollectionMark`]) stands down.
     #[doc(hidden)]
     fn single(&mut self) {}
@@ -3423,7 +3423,7 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send;
     /// Name the statement this load needs for `parents` so a batch can merge it with the
-    /// statements of other preloaders (D207). The default asks for nothing: the load sends
+    /// statements of other preloaders. The default asks for nothing: the load sends
     /// its own statements.
     #[doc(hidden)]
     fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
@@ -3435,7 +3435,7 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     fn relation_name(&self) -> Option<&'static str> {
         None
     }
-    /// Whether `Query::includes` may read this load through a plan shared with its siblings (D422).
+    /// Whether `Query::includes` may read this load through a plan shared with its siblings.
     /// False keeps it on its own path: a hop-by-hop through chain.
     #[doc(hidden)]
     fn groups(&self) -> bool {
@@ -3451,7 +3451,7 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
         self.load(parents, db)
     }
-    /// The columns this load adds to the parent statement (`eager_load`, D174): none for a
+    /// The columns this load adds to the parent statement (`eager_load`): none for a
     /// preload.
     #[doc(hidden)]
     fn eager_columns(&self) -> Vec<Node> {
@@ -3466,7 +3466,7 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// `eager_loading?`): the statement's join is pushed. Only a plain include with no nested loads can.
     #[doc(hidden)]
     fn promote(&mut self, _ast: &mut SelectAst) {}
-    /// Join the tables of an `eager_load` this load reads from the parent statement (EP, D248).
+    /// Join the tables of an `eager_load` this load reads from the parent statement.
     #[doc(hidden)]
     fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
     /// As [`Load::load`], when the parent statement carried [`Load::eager_columns`]: `rows`
@@ -3492,11 +3492,11 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     type Values: Clone + Debug + Send + Sync + 'static;
     /// What the query returns per row: `M` when nothing is loaded.
     type Output: Clone + Debug + Send + Sync + 'static;
-    /// Whether the set carries a [`StrictMark`]: the rows are strict-loading (D1326).
+    /// Whether the set carries a [`StrictMark`]: the rows are strict-loading.
     #[doc(hidden)]
     const STRICT: bool;
     /// Whether the row carrying `values` refuses a lazy association read: a [`StrictMark`] in the
-    /// set (D1326, D1343).
+    /// set.
     #[doc(hidden)]
     fn strict_in(values: &Self::Values) -> bool;
     /// [`Load::single`] for every load of the set.
@@ -3541,7 +3541,7 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
     /// Load a set of two or more through one [`Plan`], so that members whose statements (and
-    /// filter binds) are equal send one (Rails' `Preloader` groups by shape, D422). A set of one,
+    /// filter binds) are equal send one (Rails' `Preloader` groups by shape). A set of one,
     /// and a member that does not group, keeps its own path.
     #[doc(hidden)]
     fn load_together<E: Executor>(
@@ -3706,7 +3706,7 @@ where
     }
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
         // Oldest include first: the set nests the newest `includes` at the head, and Rails reads in
-        // the order the includes were written (D542).
+        // the order the includes were written.
         self.1.plan_grouped(parents, plan);
         if self.0.groups() {
             self.0.plan(parents, plan);
@@ -3772,7 +3772,7 @@ where
     }
 }
 
-/// What one load of a nested list adds to the scope of an `eager_load` (EP, D248): nothing for a
+/// What one load of a nested list adds to the scope of an `eager_load`: nothing for a
 /// preload, the joined target for a [`JoinedNested`].
 #[doc(hidden)]
 pub trait EagerStep {
@@ -3928,22 +3928,22 @@ pub struct Include<R: Relation, N = ()> {
     deleted: Option<Deleted>,
     filter: Option<Node>,
     order: Vec<OrderAst>,
-    /// Read from the parent statement's own JOIN (`Query::eager_load`, D174).
+    /// Read from the parent statement's own JOIN (`Query::eager_load`).
     joined: bool,
-    /// The alias the joined target is read under (`Query::eager_load_as`, D214).
+    /// The alias the joined target is read under (`Query::eager_load_as`).
     alias: Option<&'static str>,
     /// The alias a nested `eager_load` chose for a table the statement already read (Rails'
-    /// `alias_tracker`, EP D248); set once, when the joins are pushed.
+    /// `alias_tracker`); set once, when the joins are pushed.
     auto_alias: std::sync::OnceLock<&'static str>,
-    /// Target rows already in hand, reused instead of read ([`Include::available`], D207).
+    /// Target rows already in hand, reused instead of read ([`Include::available`]).
     pool: Vec<R::Target>,
-    /// A loaded middle record of a `through` chain per owner (`Include::via_loaded`, D449d): the
+    /// A loaded middle record of a `through` chain per owner (`Include::via_loaded`): the
     /// stage it stands for and each owner's (key, next stage's key).
     middle: Option<(usize, Vec<(Bind, Bind)>)>,
-    /// At most this many target rows per parent (`limit_per_parent`, D1325).
+    /// At most this many target rows per parent (`limit_per_parent`).
     per_parent: Option<u64>,
     /// The relation's links, built on first use: a default scope is a function, and one preload
-    /// applies it once, however many steps look at the links (D246).
+    /// applies it once, however many steps look at the links.
     hops: std::sync::OnceLock<Vec<Hop>>,
     _relation: PhantomData<fn() -> R>,
 }
@@ -3996,7 +3996,7 @@ impl<R: Relation> Include<R, ()> {
         }
     }
 
-    /// A default include read from the statement's own JOIN (`default_eager_load`, D1340).
+    /// A default include read from the statement's own JOIN (`default_eager_load`).
     #[doc(hidden)]
     #[must_use]
     pub fn __eager() -> Self {
@@ -4130,7 +4130,7 @@ impl<R: Relation, N> Include<R, N> {
         self
     }
 
-    /// Also count a `has_many` of the target rows, next to them (nested `with_count`, D1342):
+    /// Also count a `has_many` of the target rows, next to them (nested `with_count`):
     /// `includes(Post::comments.with_count(Comment::replies))` loads each comment's `replies_count()`
     /// in one more statement. `Comment::replies.filter(..)` counts a subset.
     pub fn with_count<A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>
@@ -4140,7 +4140,7 @@ impl<R: Relation, N> Include<R, N> {
         self.map_loads(|n| (relation.into_count(), n))
     }
 
-    /// [`with_count`](Self::with_count) under a name of its own (D1348).
+    /// [`with_count`](Self::with_count) under a name of its own.
     pub fn with_count_as<B, A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel, B>, N)>
     where
         B: CountAlias,
@@ -4150,8 +4150,8 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
-    /// children, D1326): their own lazy `related(..)` reads fail, and so do those of the rows
-    /// the includes already added under it load (D1343).
+    /// children): their own lazy `related(..)` reads fail, and so do those of the rows
+    /// the includes already added under it load.
     pub fn strict_loading(self) -> Include<R, (StrictMark, N::Out)>
     where
         N: MarkSet<R::Target, StrictMark>,
@@ -4172,7 +4172,7 @@ impl<R: Relation, N> Include<R, N> {
     /// A middle record of a `through` chain already in hand for `owner` (Rails reuses a loaded
     /// through association): a `Preloader` that reads this include skips the stages up to it and
     /// starts at the one after. It applies when every owner of the batch carries one; a
-    /// chain with no link into `middle`'s table is left as it was (D449d).
+    /// chain with no link into `middle`'s table is left as it was.
     #[must_use]
     pub fn via_loaded<T: Model>(mut self, owner: &R::Source, middle: &T) -> Self {
         let hops = self.hops();
@@ -4201,7 +4201,7 @@ impl<R: Relation, N> Include<R, N> {
 
     /// Target rows already in hand (Rails `Preloader.new(.., available_records: pool)`): a
     /// parent whose key matches one of them is given that row and its key is not read; when
-    /// every key is covered no statement is sent (D207).
+    /// every key is covered no statement is sent.
     ///
     /// Only a `belongs_to` or `has_one` reaches one row, so only they take a pool. The pool is
     /// used when the link is a single plain hop: a relation scope, a `filter` on the include,
@@ -4413,7 +4413,7 @@ where
             // it under the candidate (`Developer.includes(projects: :developers)`:
             // `developers_projects_2`). A first-level load back to the root is a self-join and is
             // named the same way (`Person.eager_load(:primary_contact)`: `primary_contacts_people`),
-            // as Rails' alias tracker does (D2227); `eager_load_as` names it by a typed alias instead.
+            // as Rails' alias tracker does; `eager_load_as` names it by a typed alias instead.
             let target_alias = hops.last().zip(hops.first()).and_then(|(last, first)| {
                 let mut taken: Vec<&'static str> = vec![ast.table];
                 taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
@@ -4446,7 +4446,7 @@ where
     }
 }
 
-// ---- hop-by-hop through preload (EP, D248) ------------------------------------------------------
+// ---- hop-by-hop through preload ------------------------------------------------------
 
 /// Whether a link is read by a plain statement of its own table: no polymorphic type, no
 /// composite key, no scope part a single-table statement cannot hold, a key decoder stamped.
@@ -4473,12 +4473,12 @@ fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) ->
         }
         columns
     } else {
-        // A middle table has no model here: `t.*`, and the keys are found by name (D542).
+        // A middle table has no model here: `t.*`, and the keys are found by name.
         vec![Node::TableStar(table)]
     };
     let mut ast = SelectAst::new(table, columns);
     // A polymorphic link tests the type column of the table it holds: the reached table here,
-    // the table this stage reads when the next link starts from it (D542).
+    // the table this stage reads when the next link starts from it.
     if let Some(extra) = hop.extra.filter(|extra| extra.0 == hop.to_table) {
         ast.and_filter(extra_node(extra));
     }
@@ -4502,7 +4502,7 @@ fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) ->
     if k + 1 == hops.len() && hop.scope.distinct {
         ast.distinct = true;
     }
-    // The relation's own `annotate` comment rides every stage it reads (D542).
+    // The relation's own `annotate` comment rides every stage it reads.
     if let Some(last) = hops.last() {
         for note in &last.scope.annotations {
             ast.annotate(note);
@@ -4542,7 +4542,7 @@ fn owner_stamp((blank, mut scoped): (SelectAst, SelectAst)) -> Option<SelectAst>
     Some(stamp)
 }
 
-/// A `through` whose first link reads the owner (D448): one statement of the link per distinct
+/// A `through` whose first link reads the owner: one statement of the link per distinct
 /// stamp and chunk of owner keys; the `(match key -> next keys)` map and the next keys, in order.
 #[allow(clippy::type_complexity)]
 async fn read_links<E: Executor>(
@@ -4595,7 +4595,7 @@ async fn read_links<E: Executor>(
             let statement = crate::render::select(&ast, db.dialect())?;
             let mut taken = FxHashSet::default();
             for row in &db.__fetch(statement).await? {
-                // The link table is read as `t.*` (D542): its keys are found by name.
+                // The link table is read as `t.*`: its keys are found by name.
                 let at_match = row.index_of(hops[0].to_col).ok_or_else(no_decoder)?;
                 let at_next = row.index_of(hops[1].from_col).ok_or_else(no_decoder)?;
                 let (Some(m), Some(n)) = (decode_match(row, at_match)?, decode_next(row, at_next)?)
@@ -4625,7 +4625,7 @@ async fn read_reached<E: Executor>(
     db: &E,
 ) -> Result<Vec<(Bind, crate::driver::Row)>> {
     let decode_next = rest[0].key.ok_or_else(no_decoder)?;
-    // The key sits where the target's own column is when it has one (D542).
+    // The key sits where the target's own column is when it has one.
     let width = owner_slot(t, rest);
     let mut out = Vec::new();
     for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
@@ -4846,7 +4846,7 @@ fn select_of(
     chunk: &[Bind],
 ) -> SelectAst {
     let mut columns = t.columns_nodes();
-    // Built once: a default scope is a function and a read applies it once (D246).
+    // Built once: a default scope is a function and a read applies it once.
     let mut hops = base.to_vec();
     apply_deleted(&mut hops, deleted);
     let (mut ast, first) = chain_select_hops(&hops, t.table, Vec::new());
@@ -4938,7 +4938,7 @@ where
     N: LoadSet<R::Target>,
 {
     /// The statement this include sends, with one placeholder key: what a batch compares to merge
-    /// includes (D422). An empty key list is the constant false and drops every other condition,
+    /// includes. An empty key list is the constant false and drops every other condition,
     /// so the shapes of two relations that differ only in their scope would be equal.
     fn shape(&self) -> SelectAst {
         let width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
@@ -4990,7 +4990,7 @@ where
         }
     }
 
-    /// Whether a `Preloader` reads this include hop by hop (EP, D248): a `through` chain of plain
+    /// Whether a `Preloader` reads this include hop by hop: a `through` chain of plain
     /// links with no filter, order or composite key of its own.
     fn hop_mode(&self) -> bool {
         let hops = self.hops();
@@ -5006,7 +5006,7 @@ where
             // `distinct` reads on the last link only (Rails' `records.uniq!` over the source's scope).
             && hops[..hops.len() - 1].iter().all(|h| !h.scope.distinct)
             // Rails reads a polymorphic chain whose scopes hold a condition in one join-based
-            // statement, not hop by hop (`nested_through_associations_test`, D542).
+            // statement, not hop by hop (`nested_through_associations_test`).
             && (hops.iter().all(|h| h.extra.is_none()) || hops.iter().all(|h| h.scope.filter.is_none()))
     }
 
@@ -5091,7 +5091,7 @@ where
         }
     }
 
-    /// A `through` whose first link declares `scope_with` (D448): owners whose link scope renders
+    /// A `through` whose first link declares `scope_with`: owners whose link scope renders
     /// equal share one statement of the link (Rails groups the preloader branches by the merged
     /// scope), then one statement reads the rest of the chain for every link row found.
     fn link_scoped_rows<E: Executor>(
@@ -5376,7 +5376,7 @@ where
     /// Relations nested under this include can join the batch's plan: a plain statement of
     /// its own (no hops, join, owner-dependent scope or `disable_joins`).
     const fn nests_planned(&self) -> bool {
-        // A hop-by-hop through nests too: the level below asks once the last stage is in (D449f).
+        // A hop-by-hop through nests too: the level below asks once the last stage is in.
         !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !R::LINK_OWNER_SCOPED
     }
 
@@ -5566,7 +5566,7 @@ where
             let mut rows = pooled_rows::<R>(pooled);
             // A through chain of plain links goes hop by hop (Rails' preloader reads the middle rows,
             // then the targets: `Post.includes(:tags)` is posts, taggings, tags), so a `has_one`
-            // link hands one row per owner on and the statement count is Rails' (D1860).
+            // link hands one row per owner on and the statement count is Rails'.
             let own = if fetched.is_none() && !R::DISABLE_JOINS && self.hop_mode() {
                 let mut plan = Plan::default();
                 self.plan_hops(parents, &mut plan, false);
@@ -5576,7 +5576,7 @@ where
             };
             let fetched = fetched.or(own.as_ref());
             if R::DISABLE_JOINS {
-                // `disable_joins` (D231): one statement per link over every owner's key.
+                // `disable_joins`: one statement per link over every owner's key.
                 let binds: Vec<Bind> = unique.iter().map(SqlType::to_bind).collect();
                 rows.extend(
                     crate::query::disabled::preload_rows::<R, E>(
@@ -5757,7 +5757,7 @@ where
 }
 
 /// Whether a joined row of `eager_load` matched a target: the target's key columns (or, with no key, the column the
-/// last link joins on) are non-NULL in the row, whose target columns start at `offset` (D174, D2523).
+/// last link joins on) are non-NULL in the row, whose target columns start at `offset`.
 fn joined_present(row: &crate::driver::Row, offset: usize, keys: &[usize]) -> Result<bool> {
     for at in keys {
         if row.is_null(offset + at)? {
@@ -5859,7 +5859,7 @@ pub trait RelationOps: Relation {
     }
 
     /// Also join a relation of the target into the same `eager_load` statement
-    /// (`Shop::items.eager_load(Item::tags)`, EP, D248).
+    /// (`Shop::items.eager_load(Item::tags)`).
     fn eager_load<E>(self, spec: E) -> Include<Self, (JoinedNested<E::Include>, ())>
     where
         E: EagerSpec,
@@ -5876,13 +5876,13 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().filter(condition)
     }
 
-    /// At most `n` target rows for each parent (Rails `limit_per_parent`, D1325): the first `n`
+    /// At most `n` target rows for each parent (Rails `limit_per_parent`): the first `n`
     /// in the include's `order`, in one statement.
     fn limit_per_parent(self, n: u64) -> Include<Self, ()> {
         Include::<Self, ()>::new().limit_per_parent(n)
     }
 
-    /// Also count a `has_many` of the target rows (nested `with_count`, D1342).
+    /// Also count a `has_many` of the target rows (nested `with_count`).
     fn with_count<A, I>(self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())>
     where
         A: CountArg<Self::Target, I>,
@@ -5893,7 +5893,7 @@ pub trait RelationOps: Relation {
     /// The number of related rows of each of `parents`, in one grouped statement per chunk of
     /// parents and aligned to `parents` (`counts[i]` is `parents[i]`'s count; a parent with none, or
     /// without a key, counts `0`). `Post::count_for(Post::comments, &posts)` is the same call
-    /// from the model (D1341).
+    /// from the model.
     fn count_for<E: Executor>(
         self,
         parents: &[Self::Source],
@@ -5907,7 +5907,7 @@ pub trait RelationOps: Relation {
     }
 
     /// [`count_for`](RelationOps::count_for) keyed by the parents' key instead of aligned to the
-    /// list: `counts[&post.id]` (D1347). A composite key is a tuple. A parent without a key has
+    /// list: `counts[&post.id]`. A composite key is a tuple. A parent without a key has
     /// no entry; one with no related rows has `0`.
     fn count_for_keyed<E: Executor>(
         self,
@@ -5921,7 +5921,7 @@ pub trait RelationOps: Relation {
         async move { count.load_keyed(parents, db).await }
     }
 
-    /// Load the rows strict: their own lazy `related(..)` reads fail (D1326).
+    /// Load the rows strict: their own lazy `related(..)` reads fail.
     fn strict_loading(self) -> Include<Self, (StrictMark, ())> {
         Include::<Self, ()>::new().strict_loading()
     }
@@ -5942,7 +5942,7 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().with_deleted()
     }
 
-    /// Target rows already in hand, used instead of read ([`Include::available`], D207).
+    /// Target rows already in hand, used instead of read ([`Include::available`]).
     fn available<P>(self, pool: P) -> Include<Self, ()>
     where
         Self::Card: SingleCard,
@@ -5951,7 +5951,7 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().available(pool)
     }
 
-    /// A loaded middle record of a `through` chain, for `owner` (`Include::via_loaded`, D449d).
+    /// A loaded middle record of a `through` chain, for `owner` (`Include::via_loaded`).
     fn via_loaded<T: Model>(self, owner: &Self::Source, middle: &T) -> Include<Self, ()> {
         Include::<Self, ()>::new().via_loaded(owner, middle)
     }
@@ -6050,8 +6050,8 @@ pub trait RelationOps: Relation {
     /// Source rows that have no related row. One link is `NOT EXISTS`; a `through` chain follows
     /// Rails' `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
     /// key `IS NULL`: a row is reported when any link on some path dead-ends, so an owner with
-    /// one empty middle row is missing even if its other middle rows lead somewhere (D1046).
-    /// A query's `filter` writes exactly that join, so the rows repeat as Rails' do (D1891); inside
+    /// one empty middle row is missing even if its other middle rows lead somewhere.
+    /// A query's `filter` writes exactly that join, so the rows repeat as Rails' do; inside
     /// an `or` or a `not`, where Rails has no equivalent, it is the nested `EXISTS`, once per row.
     fn missing(self) -> Cond<Self::Source> {
         let node = missing_node(&Self::hops(), <Self::Target as Model>::TABLE);
@@ -6202,7 +6202,7 @@ impl<S: Keyed, B, P: MorphTo<S>> MorphProbeSub for MorphProbe<S, B, P> {
 fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
     assert!(
         P::ID_COLUMNS.len() == 1,
-        "a `has_many(as = ..)` over a composite-key `#[polymorphic(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+        "a `has_many(as = ..)` over a composite-key `#[polymorphic(.., id = (..))]` is not built yet"
     );
     let table = <P::Model as Model>::TABLE;
     Hop {
@@ -6266,7 +6266,7 @@ pub const fn foreign_key_of<P: Morph>(_field: P) -> RelColumn {
 pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
     assert!(
         P::ID_COLUMNS.len() == 1,
-        "a `through` over a composite-key `#[polymorphic(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+        "a `through` over a composite-key `#[polymorphic(.., id = (..))]` is not built yet"
     );
     let table = <P::Model as Model>::TABLE;
     Hop {
@@ -6311,7 +6311,7 @@ where
 {
 }
 
-/// A `has_many` declared with `counter_cache = col`: the owner's count column (D165). Only
+/// A `has_many` declared with `counter_cache = col`: the owner's count column. Only
 /// such a relation can be `reset` by `Model::counters`, so a missing option is a compile error.
 pub trait Counted: Relation {
     /// `false` when declared `counter_cache(active = false)`: `size` counts rows.
@@ -6345,7 +6345,7 @@ pub const fn counter_column<T: Model, C: crate::model::Column<Model = T>>(
 }
 
 /// What a loaded polymorphic reference reads as: the record enum (`&Record`) or, for a
-/// `.optional()` preload, `Option<&Record>` (D170).
+/// `.optional()` preload, `Option<&Record>`.
 #[doc(hidden)]
 pub trait MorphView {
     /// The accessor's answer.
@@ -6367,7 +6367,7 @@ impl<T> MorphView for Option<T> {
 }
 
 /// A loaded polymorphic reference read as one target model: the record it holds when it is a
-/// `T` (D449). The macro implements it for the record enum, once per target model.
+/// `T`. The macro implements it for the record enum, once per target model.
 #[doc(hidden)]
 pub trait MorphVariant<T> {
     /// The `T` row, when the reference points at one.
@@ -6642,14 +6642,14 @@ impl<B, N> EagerStep for MorphWith<B, N> {
     type Step<S: crate::scope::Scope> = S;
 }
 
-/// The name of a column (`primary_key = Target::col` on a relation, D170).
+/// The name of a column (`primary_key = Target::col` on a relation).
 #[doc(hidden)]
 pub const fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 
 /// The target column a `has_one` / `has_many` names as its `foreign_key` (or the default
-/// `<owner>_id`): a name the target does not have is a compile error (D220).
+/// `<owner>_id`): a name the target does not have is a compile error.
 #[doc(hidden)]
 pub const fn foreign_key_column<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
@@ -6819,10 +6819,10 @@ impl<M: Model, L: LoadSet<M>> SameSet<M> for L {
 }
 
 // ---------------------------------------------------------------------------
-// A preloader over rows already in hand (Rails `Preloader`, D207).
+// A preloader over rows already in hand (Rails `Preloader`).
 //
 // `Preloader::on(rows).includes(Post::author).run()` loads the relations for rows the caller
-// holds with the statements `Query::includes(..).preload_onto(rows, db)` sends (D185); a relation can be
+// holds with the statements `Query::includes(..).preload_onto(rows, db)` sends; a relation can be
 // given target rows that are reused instead of read ([`Include::available`]). Rows of several
 // models load together with `also`: includes of different preloaders that read the same target,
 // key and scope share one statement (Rails' grouped preloader). Only the first level of each
@@ -6876,7 +6876,7 @@ impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
     }
 
     /// Preload for `rows`, of which some already carry every relation of this preloader
-    /// (Rails' `Preloader` skips an association that is loaded on a record, D431). A
+    /// (Rails' `Preloader` skips an association that is loaded on a record). A
     /// `Row::Loaded` comes back as it is, with no statement for it; a `Row::Plain` is loaded.
     /// The rows come back in the order given, all of one type.
     #[must_use]
@@ -6947,7 +6947,7 @@ impl<M: Model, B: LoadSet<M>, H: Load<M>, T: JoinSet<M, B>> JoinSet<M, B> for (H
 
 impl<M: Model> Preloader<M, ()> {
     /// Preload more relations on rows that already carry some (Rails' `Preloader` skips an
-    /// association a record has loaded, D431): `Preloader::loaded(rows).includes(Invoice::shipping_lines)`.
+    /// association a record has loaded): `Preloader::loaded(rows).includes(Invoice::shipping_lines)`.
     /// The relations in the rows' type are not read again; the ones named here are planned
     /// together, so those that read the same target, key and scope share one statement. The
     /// result type carries both, so a level is skipped by not naming it again.
@@ -7378,7 +7378,7 @@ mod chunk_tests {
     use super::*;
 
     /// A statement binds at most 32766 values on SQLite: a key of `n` columns takes
-    /// `30000 / n` keys, and never more than `BIND_CHUNK` (D206).
+    /// `30000 / n` keys, and never more than `BIND_CHUNK`.
     #[test]
     fn chunk_of_keeps_the_binds_of_a_statement_under_the_limit() {
         for width in 0..=4 {

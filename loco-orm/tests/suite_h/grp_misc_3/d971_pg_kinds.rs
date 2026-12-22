@@ -1,4 +1,4 @@
-//! D971: operators of the box, lseg, line and path types, NULL in every PostgreSQL-only column,
+//! Operators of the box, lseg, line and path types, NULL in every PostgreSQL-only column,
 //! and `DbColumn::pg_kind` reflection (arrays included). Runs on Postgres when `ORM_PG_URL` is set.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -283,7 +283,7 @@ async fn reflection_reports_each_type_and_array() -> Result<()> {
     Ok(())
 }
 
-/// D1600: a point column is searched by a viewport box with `lies_in` (`point <@ box`).
+/// A point column is searched by a viewport box with `lies_in` (`point <@ box`).
 #[tokio::test]
 async fn point_lies_in_box() -> Result<()> {
     let Some((db, _g)) = db().await else {

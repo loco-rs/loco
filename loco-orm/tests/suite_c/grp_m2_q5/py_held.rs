@@ -1,4 +1,4 @@
-//! A value its column type refuses to serialise is held as the model's value (D531): it can be
+//! A value its column type refuses to serialise is held as the model's value: it can be
 //! assigned again and read back, and only the write fails, before anything is sent. SQL snapshots
 //! for SQLite and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL`
 //! is set. `docs/guide/querying.md` §162 is `guide_held_value`.

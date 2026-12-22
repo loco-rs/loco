@@ -1,4 +1,4 @@
-//! Single-table inheritance, second pass (unit T3, D126): a subtype's `type IN (..)` reaches
+//! Single-table inheritance, second pass: a subtype's `type IN (..)` reaches
 //! the join and the preload of an association to it (not only `related`), `Query::widen` reads
 //! a subtype's query as its base (Rails `Post.where(..).or(SpecialPost.all)`), and
 //! `Query::create`, `insert_all` and `upsert` write the subtype's discriminator. SQL

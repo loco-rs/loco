@@ -1,4 +1,4 @@
-//! Unit FC (D198): a raw row that is a model followed by extra columns (`raw::WithValues`, Rails'
+//! A raw row that is a model followed by extra columns (`raw::WithValues`, Rails'
 //! virtual attributes from `find_by_sql`). SQLite always, Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §100 is `guide_with_values`.
 

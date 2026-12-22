@@ -1,4 +1,4 @@
-//! Fixtures into named database handles (D657): per-name sets and one set into every shard.
+//! Fixtures into named database handles: per-name sets and one set into every shard.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::fixtures::{FixtureSets, Fixtures};

@@ -1,4 +1,4 @@
-//! Operators over a range whose bounds may be infinite (unit EA, D719). A `PgRange<Infinitable<_>>`
+//! Operators over a range whose bounds may be infinite. A `PgRange<Infinitable<_>>`
 //! column has every `RangeOps` operator; `contains_value`, `lower_bound` and `upper_bound`
 //! (`RangePointOps`) stay with ranges whose bound type is itself a column type. PostgreSQL only; the
 //! live run needs `ORM_PG_URL`.

@@ -1,4 +1,4 @@
-//! PostgreSQL geometric and network values as Rails reads them (D792, D793): text forms parse,
+//! PostgreSQL geometric and network values as Rails reads them: text forms parse,
 //! arrays of points round-trip, defaults and the schema dump keep the type. SQLite refuses.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

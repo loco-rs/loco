@@ -1,4 +1,4 @@
-//! D1927: `collection.size` of a `has_many` without a counter cache is a COUNT (Rails `size` of a
+//! `collection.size` of a `has_many` without a counter cache is a COUNT (Rails `size` of a
 //! collection that is not loaded), and an extension written as a trait on the proxy reads
 //! `proxy_association.owner` through `HasManyOf::owner`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

@@ -1,4 +1,4 @@
-//! Unit PK (D190): a `through` chain that visits one table twice reads it under an alias.
+//! A `through` chain that visits one table twice reads it under an alias.
 //! A join names the target by its own name and the earlier visits of the table by
 //! `<table>_<n>`; `related`, `includes` and `exists` do the same inside the chain. SQL snapshots for
 //! SQLite and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL`
@@ -170,7 +170,7 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
         .map(|p| p.name)
         .collect();
     assert_eq!(managers, ["Boss", "Mid"]);
-    // A join that ends in the table the query reads is read under an alias (D698): the statement
+    // A join that ends in the table the query reads is read under an alias: the statement
     // is valid, the typed columns keep naming the root.
     let bosses: Vec<String> = Person::query()
         .joins(Person::reports_of_reports)

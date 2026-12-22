@@ -1,7 +1,7 @@
 //! Active Support's English inflector (`ActiveSupport::Inflector.pluralize` / `singularize`),
 //! ported rule for rule from `active_support/inflections.rb` (Rails 8.1) and applied the way
 //! `apply_inflections` does: an uncountable word is returned as it is, otherwise the rules run
-//! newest first and the first one that matches rewrites the word. D1119.
+//! newest first and the first one that matches rewrites the word.
 
 use std::fmt::Write as _;
 use std::sync::OnceLock;

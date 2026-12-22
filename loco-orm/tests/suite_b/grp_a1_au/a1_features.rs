@@ -1,4 +1,4 @@
-//! Association options of unit A1 (D95): `through` (+ `source`, `source_type`), polymorphic
+//! Association options: `through` (+ `source`, `source_type`), polymorphic
 //! `as`, `dependent`, `counter_cache`, nested joins, grouping over a joined column and
 //! `Select::exists`. SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite
 //! always and Postgres when `ORM_PG_URL` is set.
@@ -565,7 +565,7 @@ async fn through_scopes(db: &Db) -> Result<()> {
             .await?),
         ["ann"]
     );
-    // `missing` over a `through` is Rails' `where.missing` (a left join along the chain, D1046): ann's
+    // `missing` over a `through` is Rails' `where.missing` (a left join along the chain): ann's
     // P3 has no comment, so ann is missing though her other posts have some; `!exists()` is the
     // "no comment at all" answer.
     assert_eq!(

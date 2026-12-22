@@ -1,7 +1,7 @@
-//! The per-dialect constants of the SQL writer (arch-sql-writer §2.2, step S1).
+//! The per-dialect constants of the SQL writer.
 //!
-//! S1 ships what the core buffer needs: the placeholder style, the array switch and the
-//! dialect tag. Later steps add the remaining constants of §2.2 beside them.
+//! This holds what the core buffer needs: the placeholder style, the array switch and the
+//! dialect tag.
 
 use crate::error::Dialect;
 

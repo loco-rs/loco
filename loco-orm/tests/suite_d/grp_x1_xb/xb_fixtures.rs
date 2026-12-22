@@ -1,4 +1,4 @@
-//! Rails `virtual_column_test#test_build_fixture_sql` (sqlite3 and postgresql, unit XB, D1833):
+//! Rails `virtual_column_test#test_build_fixture_sql` (sqlite3 and postgresql):
 //! `create_fixtures(:virtual_columns)` loads two rows into a table that has a generated column,
 //! the generated column is left to the database, and a fixture that names it is refused.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.

@@ -1,4 +1,4 @@
-//! The executor statements run on when none is named (D3822): the enclosing `Db::scope`, the
+//! The executor statements run on when none is named: the enclosing `Db::scope`, the
 //! transaction of the enclosing block. Every test here runs inside a scope and never reads the
 //! process default; that one is tested in its own process (`tests/default_db.rs`).
 #![allow(clippy::unwrap_used)]

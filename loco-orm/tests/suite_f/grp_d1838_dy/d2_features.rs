@@ -1,4 +1,4 @@
-//! Unit D2 (D163): changeset dirty-tracking additions and read-only columns.
+//! Changeset dirty-tracking additions and read-only columns.
 //!
 //! - `will_change(col)` (Rails `attribute_will_change!`): the column is in `changes()` with the
 //!   same value before and after, and the update writes it.

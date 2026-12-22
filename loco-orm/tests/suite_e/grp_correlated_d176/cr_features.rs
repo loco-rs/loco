@@ -1,4 +1,4 @@
-//! Relations over a composite key (unit CR, D206): `foreign_key = (a, b)` on `belongs_to`,
+//! Relations over a composite key: `foreign_key = (a, b)` on `belongs_to`,
 //! `has_many` and `has_one` maps the foreign-key fields onto the target's (or the owner's)
 //! composite key in key order, and `primary_key = (a, b)` names the owner fields a link reads
 //! instead of its key. SQLite always, Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §108 is `guide_composite_relations`.
@@ -389,7 +389,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert_eq!(of_o1.iter().map(|i| i.id).collect::<Vec<_>>(), [a.id, b.id]);
 
     // `available`: the rows of a pool stand in for the statement when they cover the keys; the
-    // pool row is matched on both columns of the link (D207 over a composite key).
+    // pool row is matched on both columns of the link, over a composite key.
     take(&log);
     let pooled = Item::query()
         .filter(Item::order.is(&o1)?)
@@ -571,7 +571,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     );
 
     // More owners than one statement takes: SQLite refuses an expression nested deeper than
-    // 1000, so the preload reads the keys in chunks (D206).
+    // 1000, so the preload reads the keys in chunks.
     for n in 0..1200 {
         let owner = Purchase::new()
             .set(Purchase::shop_id, 9)
@@ -611,7 +611,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
 }
 
 /// The checks are one long async fn, whose unoptimized future is larger than a test thread's default
-/// stack in a debug build (D771, D2104): run it on a thread with room for it.
+/// stack in a debug build: run it on a thread with room for it.
 fn on_big_stack<F, Fut>(make: F) -> Result<()>
 where
     F: FnOnce() -> Fut + Send + 'static,
@@ -638,7 +638,7 @@ fn sqlite() -> Result<()> {
 
 async fn sqlite_run() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    // Boxed: the unoptimized future is too big for a test thread's stack (D1831).
+    // Boxed: the unoptimized future is too big for a test thread's stack.
     Box::pin(guide_composite_relations(&db, &SQLITE_DDL, Dialect::Sqlite)).await
 }
 

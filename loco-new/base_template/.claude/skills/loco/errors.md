@@ -96,14 +96,16 @@ problem. Without it you are guessing. The usual underlying causes:
 
 - an extractor that is not last when it consumes the body (`Json<T>`,
   `Form<T>`, `Multipart` must come **last** in the argument list)
-- a return type that is not `Result<Response>`
+- a return type that is not a response (handlers return `Result<Response>`)
 - a parameter type that is not an extractor at all
 
-## 4. "the router state is not inferred" / state type mismatch
+## 4. "`AppContext: FromRef<()>` is not satisfied" / state type mismatch
 
-A `#[debug_handler]` on a handler that does not take `State(ctx): State<AppContext>`
-cannot tell which state the app has, for example when an `auth::JWT` or
-`Inertia` extractor needs it. Name it: `#[debug_handler(state = AppContext)]`.
+`#[debug_handler]` reads the state type from a `State<..>` argument and assumes
+`()` when there is none. A handler with an extractor that needs the context
+(`auth::JWT`, `Settings`, `Service`, `Db`, `Inertia`) and no `State<AppContext>` fails this
+way: add `State(ctx): State<AppContext>`, or write
+`#[debug_handler(state = AppContext)]`.
 
 ## 5. "only traits defined in the current crate can be implemented for types defined outside of the crate" (E0117)
 
@@ -141,7 +143,7 @@ into the model layer to run one query.
 A caller that needs another database names it on the query with `.on(&db)`.
 Inside `db.transaction(async |tx| ..)` the model method's queries join the
 transaction. See
-[how a query finds its database](/docs/explanation/finding-the-database).
+[how a query finds its database](https://loco.rs/docs/explanation/finding-the-database).
 
 The same `?` family, at runtime rather than compile time:
 

@@ -1,4 +1,4 @@
-//! Typed `CREATE DATABASE` options (D1368): Rails `active_schema_test` /
+//! Typed `CREATE DATABASE` options: Rails `active_schema_test` /
 //! `postgresql_rake_test` create-with-options rows. SQL text on every host; the live checks
 //! need `ORM_PG_URL`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

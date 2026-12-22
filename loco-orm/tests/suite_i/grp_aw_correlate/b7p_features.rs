@@ -1,4 +1,4 @@
-//! Association proxies after B7-P (D156): `db` is the last argument of every writer,
+//! Association proxies: `db` is the last argument of every writer,
 //! `first_or_create` / `find_or_create_by` answer `(row, created)`, `replace` and `set_ids`
 //! answer how many links they added, the proxy keeps only `load`, `contains`, `ids` and
 //! `collection` (everything else is `owner.related(rel)`), and `Loaded` is `Collection`.

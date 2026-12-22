@@ -1,4 +1,4 @@
-//! Unit Q3 (D162): `#[model(implicit_order_column = [..])]` and `Composed` value objects. SQL
+//! `#[model(implicit_order_column = [..])]` and `Composed` value objects. SQL
 //! snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §68 is `guide_page`.
 #![allow(

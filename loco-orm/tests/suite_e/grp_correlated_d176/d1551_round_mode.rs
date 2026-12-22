@@ -1,4 +1,4 @@
-//! D1551: `round_mode` matches `rust_decimal`'s strategies on SQLite (always) and PostgreSQL
+//! `round_mode` matches `rust_decimal`'s strategies on SQLite (always) and PostgreSQL
 //! (when `ORM_PG_URL` is set).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

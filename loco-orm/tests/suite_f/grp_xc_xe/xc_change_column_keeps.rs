@@ -1,6 +1,6 @@
 //! `change_column` leaves nullability and the default alone unless they are given (Rails' PostgreSQL
 //! `change_column_sql`: `if options.key?(:default)`, `if options.key?(:null)`); `.null()` / `.not_null()` /
-//! `.default(..)` say them (D2202). SQLite keeps them too (Rails' SQLite rebuild resets them: reported). SQLite
+//! `.default(..)` say them. SQLite keeps them too (Rails' SQLite rebuild resets them: reported). SQLite
 //! always, PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

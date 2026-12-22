@@ -1,4 +1,4 @@
-//! Unit XA (D1909): an attribute type decides what a change is (`changed?`), and an expression is read
+//! An attribute type decides what a change is (`changed?`), and an expression is read
 //! through an attribute type (`typed_as` / `as_db`). SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

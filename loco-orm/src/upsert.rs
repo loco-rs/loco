@@ -268,7 +268,7 @@ impl<M: Writable, S, R> UpsertOn<M, S, R> {
     /// [`target_where`](Self::target_where) as the SQL text of the index's own predicate, for a partial index
     /// whose predicate the database must find again in the statement (`ON CONFLICT (sku) WHERE active`). A typed
     /// condition binds its values, and SQLite and PostgreSQL only match an index predicate written out
-    /// (Rails copies the predicate of the index named by `unique_by:`). D2005.
+    /// (Rails copies the predicate of the index named by `unique_by:`).
     pub fn target_where_sql(mut self, predicate: &str) -> Self {
         self.target_where = Some(crate::ast::Node::Fragment {
             text: predicate.to_owned(),
@@ -511,7 +511,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             let keep = !self.target.contains(column)
                 && !info.is_some_and(|c| c.primary_key || c.readonly)
                 // A `created_at` the caller gave is a key like any other (Rails `updatable_columns` is
-                // `keys - readonly - unique_by`); the one Loco stamps itself is not (D2005).
+                // `keys - readonly - unique_by`); the one Loco stamps itself is not.
                 && (!M::CREATED_AT.contains(column) || explicit_stamps.contains(column))
                 && (!M::UPDATED_AT.contains(column) || explicit_stamps.contains(column))
                 && !copy.contains(column);

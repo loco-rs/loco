@@ -1,5 +1,5 @@
-//! Structure dump/load options and failures (unit BK, D890): Rails `postgresql_rake_test`
-//! / `sqlite_rake_test` behaviours the ST round trip leaves out. SQLite always; PG with
+//! Structure dump/load options and failures: Rails `postgresql_rake_test`
+//! / `sqlite_rake_test` behaviours the basic round trip leaves out. SQLite always; PG with
 //! `ORM_PG_URL`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

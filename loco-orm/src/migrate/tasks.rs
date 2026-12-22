@@ -122,7 +122,7 @@ impl DbConfig {
         }
     }
 
-    /// A database at `url` whose query string carries the Rails config keys (`UrlConfig`, D2136):
+    /// A database at `url` whose query string carries the Rails config keys (`UrlConfig`):
     /// `schema_dump` (`false` disables the dump, another value names the file), `query_cache`
     /// (`false`, a count, or a word), `replica` (`false` is `false`, any other value `true`),
     /// `database_tasks` and `use_metadata_table` (`false` is `false`, anything else `true`) and `seeds`

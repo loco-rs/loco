@@ -1,4 +1,4 @@
-//! SQLite connection config (unit ST, D1004): Rails `sqlite3_adapter_test` /
+//! SQLite connection config: Rails `sqlite3_adapter_test` /
 //! `sqlite3_create_folder_test` behaviours: parent directories are created, pragma overrides
 //! apply, a bad pragma errors, `read_only` refuses writes, `Db::database_exists`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

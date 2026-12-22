@@ -1,6 +1,6 @@
 //! Rails `activerecord/test/cases/encryption/{contexts,key_provider,derived_secret_key_provider,
-//! deterministic_key_provider,envelope_encryption_key_provider}_test.rb`, one test per manifest row
-//! (the function name is the manifest id). Database rows run on SQLite, then on PostgreSQL when
+//! deterministic_key_provider,envelope_encryption_key_provider}_test.rb`, one test per Rails test
+//! (the function name is the Rails test name). Database rows run on SQLite, then on PostgreSQL when
 //! `ORM_PG_URL` is set.
 #![allow(
     non_snake_case,

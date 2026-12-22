@@ -1,5 +1,5 @@
-//! KPI 12 (D1700): CTEs, set operations, windows, bulk writes, expression selects and orders,
-//! `none`, `in_order_of` and keyset paging executed under the contexts of the maturity space on
+//! CTEs, set operations, windows, bulk writes, expression selects and orders,
+//! `none`, `in_order_of` and keyset paging executed under each execution context on
 //! SQLite and PostgreSQL (when `ORM_PG_URL` is set). `DISTINCT ON` (`page.distinct_on`) has no
 //! typed API in loco-orm, so it is not covered here.
 

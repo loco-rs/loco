@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1853): a read statement sent with `execute` through a reading-role executor
+//! A read statement sent with `execute` through a reading-role executor
 //! runs (Rails `connected_to(role: :reading) { connection.execute("SELECT 1") }`); a write is
 //! `Error::ReadOnly`. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

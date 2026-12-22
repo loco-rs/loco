@@ -1,6 +1,6 @@
 //! Grouped statements write integer arithmetic operands into the SQL (Arel: `year / 10`), so the
 //! select list, `GROUP BY` and `ORDER BY` carry the same expression; PostgreSQL rejects `$1` and
-//! `$2` as different expressions (D2510, corpus app `groupx`). Ungrouped statements still bind.
+//! `$2` as different expressions. Ungrouped statements still bind.
 
 use loco_orm::expr::count;
 use loco_orm::prelude::*;

@@ -1,4 +1,4 @@
-//! Unit BX (D236): batch walks with a direction per key column, composite `start` / `finish`,
+//! Batch walks with a direction per key column, composite `start` / `finish`,
 //! the ignored-order warning and error, `Query::explain` and `exec_explain`, and a join and
 //! binds inside a `from_query`. SQLite always, Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §129 is `guide_batches` and `guide_explain`.

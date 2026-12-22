@@ -1,4 +1,4 @@
-//! Transaction options, timeouts, default isolation and lazy transactions (unit TO, D216,
+//! Transaction options, timeouts, default isolation and lazy transactions (
 //! SPEC §7.3, §7.5, guide §116). The same body runs on SQLite and on PostgreSQL where the
 //! behaviour exists on both; the rest checks what each dialect says no to.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

@@ -1,4 +1,4 @@
-//! Rails-shaped connection slots (D2312): the bookkeeping of `ActiveRecord::ConnectionAdapters::ConnectionPool`
+//! Rails-shaped connection slots: the bookkeeping of `ActiveRecord::ConnectionAdapters::ConnectionPool`
 //! in front of a driver connection.
 //!
 //! A pool holds *slots*, Rails' adapter objects: a slot exists before it is connected (a lazy connect),

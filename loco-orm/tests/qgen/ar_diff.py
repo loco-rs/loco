@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KPI 14 ActiveRecord leg (D763): diff loco's dumped answers against ar_check.rb's.
+"""ActiveRecord leg of the random query tests: diff loco's dumped answers against ar_check.rb's.
 usage: ar_diff.py dump.json ar.json   (exit 0 = no differences)"""
 import json, sys
 d = json.load(open(sys.argv[1])); ar = json.load(open(sys.argv[2]))

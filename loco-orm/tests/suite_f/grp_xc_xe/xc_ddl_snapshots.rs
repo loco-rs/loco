@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1834): SQL snapshots on both dialects for the DDL added with the audit:
+//! SQL snapshots on both dialects for the DDL:
 //! `t.serial` / `t.bigserial` / `t.smallserial` / `t.ltree`, and `remove_index` with a
 //! schema-qualified index name (Rails `PostgreSQL::SchemaStatements#remove_index`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -64,7 +64,7 @@ async fn remove_index_with_a_schema_qualified_name() -> Result<()> {
         .await?
         .ends_with(r#"DROP INDEX "s"."things_Index""#));
     // A schema on the index name that differs from the table's raises in Rails (`schema_statements.rb:570-582`);
-    // the base's `remove_index` (D1830) does not check it. Reported in D1834.md.
+    // the base's `remove_index` does not check it.
     // An unqualified name is addressed in the table's schema, as before.
     let plain = Drop(|s| {
         s.remove_index("s.things", "name").name("things_Index");

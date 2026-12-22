@@ -758,7 +758,7 @@ both!(
     finds_encrypted
 );
 
-/// `find_by("name" => "Dune")`: the column is looked up by its name (coordinator ruling, D980).
+/// `find_by("name" => "Dune")`: the column is looked up by its name.
 async fn string_attribute_names(db: &Db) {
     unencrypted_book(db, "Dune").await;
     encrypted_book(db, "Dune").await;
@@ -796,7 +796,7 @@ both!(
 );
 
 /// Rails' clean-text "previous type" downcases like the scheme: a lowercase legacy plaintext row
-/// is found by a mixed-case query, a mixed-case legacy row is not (D985).
+/// is found by a mixed-case query, a mixed-case legacy row is not.
 async fn downcased_clean_text(db: &Db) {
     unencrypted_book(db, "dune").await;
     unencrypted_book(db, "Arrakis").await;
@@ -950,8 +950,8 @@ pub struct ListenerBook {
 static DECLARED: std::sync::Mutex<Vec<(&'static str, &'static str)>> =
     std::sync::Mutex::new(Vec::new());
 
-/// A listener hears each encrypted column of a model once, when the model is registered
-/// (coordinator ruling, D980).
+/// A listener hears each encrypted column of a model once, when the model is
+/// registered.
 #[allow(
     clippy::significant_drop_tightening,
     reason = "the guard is held for the whole body on purpose"
@@ -971,7 +971,7 @@ fn encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_d
         .collect();
     assert_eq!(mine, vec![&("er_queries_listener_books", "isbn")]);
 }
-// ---- string attribute names (D2055) -----------------------------------------------------
+// ---- string attribute names -----------------------------------------------------
 
 /// `UnencryptedBook.create! "name" => "Dune"; EncryptedBook.find_by("name" => "Dune")`: the name
 /// is a string, resolved to the typed column at run time, and finds the clear-text row through

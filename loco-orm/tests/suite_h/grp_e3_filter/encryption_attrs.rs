@@ -1,4 +1,4 @@
-//! Encrypted attribute options (D911): downcase, previous schemes, `ciphertext_for`,
+//! Encrypted attribute options: downcase, previous schemes, `ciphertext_for`,
 //! encrypted?, and extended deterministic queries.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

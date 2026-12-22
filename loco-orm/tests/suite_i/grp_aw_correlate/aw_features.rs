@@ -1,4 +1,4 @@
-//! Unit AW (D252): `HasOneOf::set_over`, a `has_one` writer for an owner that already holds its
+//! `HasOneOf::set_over`, a `has_one` writer for an owner that already holds its
 //! target. Runs on SQLite always and on Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md`
 //! §140 is `guide_example`.
 

@@ -1,4 +1,4 @@
-//! `#[validate(..)]` on model fields (D96, SPEC §6.9). A rule is checked before the
+//! `#[validate(..)]` on model fields (SPEC §6.9). A rule is checked before the
 //! statement is sent, so a failed write sends no SQL and so has no snapshot; the tests run
 //! against SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/basics.md` "Validations" is `guide_validations`.

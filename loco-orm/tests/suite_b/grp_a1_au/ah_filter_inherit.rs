@@ -1,4 +1,4 @@
-//! D1253: `filter_attributes` through a typed parent-trait default (Rails `inherited_test.rb:33/37`, where
+//! `filter_attributes` through a typed parent-trait default (Rails `inherited_test.rb:33/37`, where
 //! `self.inherited` seeds each subclass's list). `filter_attributes = [..Parent::defaults("car")]` splices
 //! an iterable of `AttrFilter`s, and `Model::filter_attributes()` lists the names.
 

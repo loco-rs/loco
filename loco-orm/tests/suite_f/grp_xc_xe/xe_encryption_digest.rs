@@ -1,4 +1,4 @@
-//! `hash_digest_class` on `EncryptionConfig` (unit XE, D2400): keys derive with SHA-256 unless the
+//! `hash_digest_class` on `EncryptionConfig`: keys derive with SHA-256 unless the
 //! configuration says `sha1` (Rails' bare default). The SHA-1 ciphertext of `Dune` under Rails' test keys
 //! is the one `encryptable_record_test#test_deterministic_ciphertexts_remain_constant` recorded.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

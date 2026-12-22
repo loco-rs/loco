@@ -1,4 +1,4 @@
-//! Unit JS (D214): `eager_load_as` (a relation whose target is the owner's own table, read under
+//! `eager_load_as` (a relation whose target is the owner's own table, read under
 //! a typed alias) and joins inside relation scopes. The statements are snapshotted on SQLite and
 //! Postgres; behaviour runs on SQLite always and on Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §114 is `guide_js_page`.

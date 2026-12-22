@@ -1,4 +1,4 @@
-//! A record read with a column subset, as Rails (unit XE, D1915): the key column is always an attribute (nil when `select`
+//! A record read with a column subset, as Rails: the key column is always an attribute (nil when `select`
 //! left it out: `Topic.select(:title).first.id` is nil, `attribute_names` ends with `"id"`), `read_attribute` and
 //! `attribute_present?` of a missing column answer nil / false instead of raising, the typed reader and `[]` raise
 //! `MissingAttributeError` with Rails' message `missing attribute 'age' for Account`. Corpus `attrassign.09`-`11` diff it

@@ -1,4 +1,4 @@
-//! `Correlated::scalar` and `sql::seconds_between` (D947): `UPDATE visits SET ended_at = (SELECT
+//! `Correlated::scalar` and `sql::seconds_between`: `UPDATE visits SET ended_at = (SELECT
 //! MAX(at) FROM evts WHERE visit_id = visits.id), duration_s = <seconds between>`. SQLite always;
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` "Set a column from a subquery" is
 //! `guide_close_visits`.

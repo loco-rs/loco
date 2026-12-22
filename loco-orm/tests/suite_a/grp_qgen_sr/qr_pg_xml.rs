@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/xml_test.rb` (bucket pg-xml, D1056).
+//! Rails `adapters/postgresql/xml_test.rb`.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,

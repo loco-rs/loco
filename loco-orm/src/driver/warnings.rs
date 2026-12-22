@@ -1,4 +1,4 @@
-//! Server warnings (Rails `db_warnings_action`, D1987): what to do with the `WARNING` a
+//! Server warnings (Rails `db_warnings_action`): what to do with the `WARNING` a
 //! PostgreSQL statement raises. [`Db::warnings`](crate::Db::warnings) sets the policy.
 //!
 //! sqlx 0.9.1 hands a server notice to nobody: it only emits it as a `tracing` event on the

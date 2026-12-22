@@ -1,4 +1,4 @@
-//! Fixtures follow-ups to D802 (D649): `composite_identify`, and a Postgres serial sequence
+//! More fixture behaviour: `composite_identify`, and a Postgres serial sequence
 //! moved past the fixture ids so the next plain insert does not collide.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

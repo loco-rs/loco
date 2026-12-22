@@ -1,4 +1,4 @@
-//! Graph additions of unit A5 (D164): `Graph::habtm`, stored records attached to a new owner,
+//! Graph additions: `Graph::habtm`, stored records attached to a new owner,
 //! an invalid new `belongs_to` parent or `validate = false` child left unsaved, and the full
 //! message of a nested error. SQL snapshots for SQLite and Postgres; the behaviour runs against
 //! SQLite always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §70 is

@@ -1,4 +1,4 @@
-//! Validation options (D2200): numericality checks come in Rails' order (the comparisons, then `odd` / `even`,
+//! Validation options: numericality checks come in Rails' order (the comparisons, then `odd` / `even`,
 //! then `in`) whatever order they are written in, `in_range = a..=b` is one `:in` error ("must be in 1..5"), and
 //! `when = f` / `unless = f` gate a field's rules like `if:` / `unless:`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

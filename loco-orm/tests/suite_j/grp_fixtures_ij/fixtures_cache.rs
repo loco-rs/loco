@@ -1,4 +1,4 @@
-//! `create_fixtures` cache (D654): an unchanged, already-loaded set is skipped; a changed
+//! `create_fixtures` cache: an unchanged, already-loaded set is skipped; a changed
 //! one (or an invalidated cache) loads again.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

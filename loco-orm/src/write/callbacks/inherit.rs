@@ -1,4 +1,4 @@
-//! Named and inherited callbacks (D1925): Rails `skip_callback` and the callbacks a subclass takes from its
+//! Named and inherited callbacks: Rails `skip_callback` and the callbacks a subclass takes from its
 //! parent. A subtype is its own model over the base's table, so its chain takes the base's callbacks through
 //! `becomes`: each base callback is wrapped to read the subtype's row (or draft) as the base's, in the order
 //! the base registered them and before the subtype's own, and `skip_callback` switches one of them off by

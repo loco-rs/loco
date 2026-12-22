@@ -1,4 +1,4 @@
-//! Schema dump and database tasks (D129, SPEC §10.9, §10.10): the dump of a small schema,
+//! Schema dump and database tasks (SPEC §10.9, §10.10): the dump of a small schema,
 //! character for character, on SQLite and PostgreSQL, and the typed tasks. The behaviour
 //! runs against SQLite always and PostgreSQL when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §64 is `guide_dump`.

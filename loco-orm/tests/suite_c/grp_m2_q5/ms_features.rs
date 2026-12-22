@@ -1,4 +1,4 @@
-//! Unit MS (D247): `select_partial` (`Partial<M>`), `from_cte` and the CTEs of a `merge`.
+//! `select_partial` (`Partial<M>`), `from_cte` and the CTEs of a `merge`.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §135 is `guide_partial_records`
 //! and `guide_cte_as_table`.
@@ -339,7 +339,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(posts[0].get(Post::note)?, None);
     assert_eq!(posts[1].get(Post::note)?, Some("n".to_owned()));
-    // Rails: title, note and the key as nil (D1915).
+    // Rails: title, note and the key as nil.
     assert_eq!(posts[1].len(), 3);
     guide_cte_as_table(db).await?;
     // A projection of 16 entries (SPEC §4.6) reads and decodes every one.

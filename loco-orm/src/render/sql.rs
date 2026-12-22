@@ -1,5 +1,5 @@
-//! The SQL buffer and the bind sink of loco-orm's own writer (arch-sql-writer §2.1,
-//! §2.4, step S1). Nothing routes through it yet.
+//! The SQL buffer and the bind sink of loco-orm's own writer.
+//!
 
 use std::fmt::Write as _;
 use std::marker::PhantomData;
@@ -28,7 +28,7 @@ pub trait Sink {
         self.bind(&Bind::I64(i64::try_from(n).map_err(|_| out_of_range(n))?))
     }
     /// Like [`Sink::bind_u64`], but an out-of-range value is reported at the end of the
-    /// statement, where legacy converted its values (after every expression error).
+    /// statement, where sea-query converted its values (after every expression error).
     /// Sinks that do not collect (the default) fail at once.
     fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
         self.bind_u64(n)
@@ -38,7 +38,7 @@ pub trait Sink {
     fn inline_lists(&self) -> bool {
         false
     }
-    /// Write the integer operands of arithmetic as literals (a grouped statement, D2510).
+    /// Write the integer operands of arithmetic as literals (a grouped statement).
     fn arith_inline(&self) -> bool {
         false
     }
@@ -198,13 +198,13 @@ impl<D: SqlDialect> SqlBuf<D> {
         // Count after the checks: a failed bind writes nothing.
         let n = self.binds.len() + 1;
         match cast {
-            // `money` reads its text by `lc_monetary`; a number goes through `numeric` (D960).
+            // `money` reads its text by `lc_monetary`; a number goes through `numeric`.
             Some("money") => {
                 self.sql.push_str("CAST(CAST(");
                 D::placeholder(&mut self.sql, n);
                 self.sql.push_str(" AS numeric) AS money)");
             }
-            // sqlx cannot describe a multirange type, so the text goes in as `text` (D1611).
+            // sqlx cannot describe a multirange type, so the text goes in as `text`.
             Some(ty) if ty.ends_with("multirange") => {
                 self.sql.push_str("CAST(CAST(");
                 D::placeholder(&mut self.sql, n);
@@ -354,7 +354,7 @@ pub trait SinkExt: Sink {
             self.ident(part);
         }
     }
-    /// `schema.t` as ONE identifier, `"schema.t"` (Q9, phase A only).
+    /// `schema.t` as ONE identifier, `"schema.t"`.
     fn table_one(&mut self, name: &str) {
         self.ident(name);
     }
@@ -428,14 +428,14 @@ fn out_of_range(n: u64) -> Error {
     }
 }
 
-/// §2.4: the `bind_to_value` / `value_to_bind` round trip, applied directly. An array
+/// The `bind_to_value` / `value_to_bind` round trip, applied directly. An array
 /// becomes its PostgreSQL text form (the cast name is returned beside it); a null array
 /// becomes `Null(Text)` under the cast; `Unencodable` is a configuration error; an
 /// array on SQLite is `Unsupported`, before anything is written.
 /// An array bind as its text literal under the array type's cast (a null array stays null); an
 /// error on SQLite. `b` is an array or a null array.
 fn array_normalised(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
-    // Legacy builds the text form first, so a bad element is a configuration
+    // The text form is built first, so a bad element is a configuration
     // error even on SQLite.
     let (bind, element) = match b {
         Bind::Array(element, items) => (Bind::Text(array_literal(items)?), *element),
@@ -715,7 +715,7 @@ mod tests {
     }
 
     /// Every non-array kind is what `value_to_bind(bind_to_value(b))` gives: the same
-    /// bind. (sea-query's pair was checked in S0-S6; this pins the identity.)
+    /// bind. (This pins the identity.)
     #[test]
     fn scalar_binds_normalise_to_the_round_trip() {
         let nulls = [
@@ -893,7 +893,7 @@ mod tests {
         assert!(!BindsOnly::WRITES_SQL && only.0.is_empty());
     }
 
-    // D1426: mutation-pass killers for the sinks, `normalise` and `array_literal`.
+    // Edge cases of the sinks, `normalise` and `array_literal`.
     fn held(text: &str) -> crate::types::Held {
         crate::types::Held::by_text(text.to_owned(), ())
     }

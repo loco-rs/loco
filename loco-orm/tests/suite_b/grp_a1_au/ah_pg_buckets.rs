@@ -1,4 +1,4 @@
-//! Deferred PostgreSQL buckets (unit AH): `tsvector` and domain columns.
+//! PostgreSQL `tsvector` and domain columns.
 //! Behaviour runs on Postgres when `ORM_PG_URL` is set; SQLite refuses what it cannot do.
 
 #![allow(

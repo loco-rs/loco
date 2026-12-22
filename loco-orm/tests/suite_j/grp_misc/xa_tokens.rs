@@ -1,4 +1,4 @@
-//! Unit XA (D1868): a signed id or generated token is expired at its expiry instant (Rails reads
+//! A signed id or generated token is expired at its expiry instant (Rails reads
 //! it as fresh only while `now < expires_at`), and `has_secure_password`'s validations of the
 //! virtual `password`, `password_confirmation` and `password_challenge` (`validate_password`).
 

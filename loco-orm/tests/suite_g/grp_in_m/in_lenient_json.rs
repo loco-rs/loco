@@ -1,4 +1,4 @@
-//! Unit IN (D773): `LenientJson<T>`, a JSON column read as Rails reads one: stored text that is
+//! `LenientJson<T>`, a JSON column read as Rails reads one: stored text that is
 //! not JSON is `nil` with the text kept (`payload_before_type_cast`), and an update replaces it.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` (§217).
 

@@ -1,4 +1,4 @@
-//! `loco_orm::sql::json_text` (D945): the text of one key of a JSON document, compared in SQL;
+//! `loco_orm::sql::json_text`: the text of one key of a JSON document, compared in SQL;
 //! `->>` on PostgreSQL, `json_extract` on SQLite. SQLite always; Postgres when `ORM_PG_URL` is
 //! set. `docs/guide/querying.md` "Read a JSON key" is `guide_json_text`.
 

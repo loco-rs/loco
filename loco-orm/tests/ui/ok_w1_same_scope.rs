@@ -7,7 +7,7 @@ pub struct Post {
     pub votes: i32,
 }
 
-// D71.1: conditions over one table combine into a condition over that table, so a
+// Conditions over one table combine into a condition over that table, so a
 // named scope can be typed `-> Cond<Post>`.
 fn popular() -> Cond<Post> {
     Post::votes.gt(10) & Post::title.ne("")

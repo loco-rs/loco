@@ -1,4 +1,4 @@
-//! `array_test#test_mutate_array`, `test_mutate_value_in_array` (ST, D1420): the typed form is
+//! `array_test#test_mutate_array`, `test_mutate_value_in_array`: the typed form is
 //! copy, edit, set; the changeset sees the difference and `update` persists it. Rails'
 //! `x.tags << "three"` has no form because a record never changes in place (SPEC §12.8).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -78,7 +78,7 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     assert_eq!(x.hstores.0[1].as_ref().unwrap().get("b"), Some("b"));
     assert!(!x.change().has_changes_to_save());
 
-    // Leave the shared database as found (D1401): a leftover hstore[] column
+    // Leave the shared database as found: a leftover hstore[] column
     // blocks `DROP EXTENSION hstore` in the extension tests of later runs.
     for sql in [
         "DROP TABLE IF EXISTS st_arr_mut",

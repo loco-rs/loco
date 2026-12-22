@@ -1,4 +1,4 @@
-//! Typed autosave graphs (D114, SPEC §6.10): save a record together with the associated
+//! Typed autosave graphs (SPEC §6.10): save a record together with the associated
 //! records the caller attached, in one transaction.
 //!
 //! Rails keeps built children in the parent's association target and `save` walks them. Here
@@ -76,10 +76,10 @@ pub type Sized = (&'static str, Option<usize>, Option<usize>, bool, bool);
 pub trait Parent: Relation {}
 
 /// The record an association callback (`before_add`, `after_add`, `before_remove`,
-/// `after_remove`, D209) is told about: a new record that has no row yet, or a stored one.
+/// `after_remove`) is told about: a new record that has no row yet, or a stored one.
 ///
 /// Rails passes the record itself, new or stored, and a callback tells them apart by
-/// `id.nil?`. A draft is not a record here (D93), so the two are a type.
+/// `id.nil?`. A draft is not a record here, so the two are a type.
 #[derive(Debug)]
 pub enum Member<'a, T> {
     /// A record about to be written: the columns it will be written with.
@@ -88,7 +88,7 @@ pub enum Member<'a, T> {
     Stored(&'a T),
 }
 
-/// The columns a record that has no row yet will be written with (D209): a callback reads one
+/// The columns a record that has no row yet will be written with: a callback reads one
 /// the way it reads a stored row's, by typed column.
 #[derive(Debug)]
 pub struct NewValues<'a, T> {
@@ -126,8 +126,8 @@ impl<'a, T> NewValues<'a, T> {
 }
 
 /// One record attached under a relation of a graph that is being built, read back before the
-/// save (Rails `owner.targets` before `save`, D264). It is a typed *draft*, never a model value
-/// (D93): the columns a new record will be written with, or a stored record queued for
+/// save (Rails `owner.targets` before `save`). It is a typed *draft*, never a model value:
+/// the columns a new record will be written with, or a stored record queued for
 /// destruction.
 #[derive(Debug)]
 pub struct Attached<'a, T> {
@@ -158,7 +158,7 @@ impl<'a, T> Attached<'a, T> {
     /// The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or
     /// when the target is not a nested entry. Such a target is a stored record the entry
     /// assigns to: [`get`](Self::get) reads the values it assigns (Rails
-    /// `birds_attributes=` over a loaded or unloaded target, D392).
+    /// `birds_attributes=` over a loaded or unloaded target).
     #[must_use]
     pub fn key_text(&self) -> Option<String> {
         self.key.map(super::nested::bind_text)
@@ -267,7 +267,7 @@ impl<'a, T> Member<'a, T> {
 
 /// The owner an association callback is told about: a record that is not written yet (the
 /// owner of a [`Graph::create`] attachment, where Rails runs the callbacks at `build`), or a
-/// stored row (D209).
+/// stored row.
 #[derive(Debug)]
 pub enum Owner<'a, S> {
     /// The owner has no row yet.
@@ -329,7 +329,7 @@ pub(super) fn removed_new<R: Relation>(
     after_remove::<R>(owner, Member::New(NewValues::of(values)))
 }
 
-/// The four association callbacks of a collection (D209).
+/// The four association callbacks of a collection.
 macro_rules! collection_callback {
     ($($name:ident: $list:ident;)+) => {$(
         pub(super) fn $name<R: Relation>(
@@ -721,7 +721,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
 
 impl<M: Keyed + Writable, K> Graph<M, K> {
     /// Queue this record for destruction when it is attached to another graph (Rails
-    /// `record.mark_for_destruction` on a record that was never saved, D264): it is not
+    /// `record.mark_for_destruction` on a record that was never saved): it is not
     /// validated, does not count for a presence / size rule, and is never written.
     /// `Destroy(record)` is the same for a stored record.
     pub const fn mark_for_destruction(mut self) -> Self {
@@ -750,7 +750,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self
     }
 
-    /// Attach a record to a `has_many … through` over one plain link (D209): the target is
+    /// Attach a record to a `has_many … through` over one plain link: the target is
     /// saved as `has_many` saves it, then the join row that links the two is written with
     /// both keys in the same save. The join record's own rules are checked first.
     pub fn through<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>
@@ -763,7 +763,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     }
 
     /// Attach a record to a `has_one … through` over one plain link (Rails `member.club = club` on a member that is
-    /// not saved, D2808): the target is saved, then the join row that links the two is written with both keys in the same
+    /// not saved): the target is saved, then the join row that links the two is written with both keys in the same
     /// save. `joins` gives the join row what the link's scope would (`current_membership`'s `type`).
     pub fn through_one<R, G, I, J>(
         self,
@@ -1007,7 +1007,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 }
             }
         }
-        // `size(min, max)` over the records attached to a relation (D221).
+        // `size(min, max)` over the records attached to a relation.
         if sized {
             errors.nest_flat(&self.size_failures(&[]));
         }
@@ -1101,7 +1101,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// Whether the records attached under a `has_one` / `has_many` have their parent set in
     /// memory (Rails `book.association(:order).loaded?` after `order.book = book`, the inverse
     /// the declaration names): a record is attached, and the relation declares an inverse (an
-    /// `as =` relation has one, the target's polymorphic `belongs_to`, D2814).
+    /// `as =` relation has one, the target's polymorphic `belongs_to`).
     /// Nothing is read.
     #[must_use]
     pub fn inverse_loaded<R: Relation<Source = M>>(&self, relation: R) -> bool {
@@ -1121,7 +1121,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// Whether the graph changes the link of a `belongs_to` (Rails `parent_changed?`), read before
     /// the save: the owner's foreign-key changes, or a new parent attached with
-    /// [`belongs_to`](Self::belongs_to) that the save will insert first (D434).
+    /// [`belongs_to`](Self::belongs_to) that the save will insert first.
     #[must_use]
     pub fn association_changed<R: Relation<Source = M>>(&self, relation: R) -> bool {
         if let Root::Existing(changes) = &self.root
@@ -1134,7 +1134,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// `validates_presence_of :relation` over what is attached: a record marked for destruction
     /// does not count (Rails' `PresenceValidator` skips them), so only marked ones is `Blank`
-    /// under the relation (D264).
+    /// under the relation.
     pub fn validate_presence_of<R: Relation<Source = M>>(
         &self,
         relation: R,
@@ -1152,7 +1152,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     }
 
     /// `validates_absence_of :relation` over what is attached: a record marked for destruction
-    /// does not count, one that is not marked files `Present` once however many there are (D264).
+    /// does not count, one that is not marked files `Present` once however many there are.
     pub fn validate_absence_of<R: Relation<Source = M>>(
         &self,
         relation: R,
@@ -1202,7 +1202,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// The records attached under `relation`, oldest first, read back before the save (Rails
     /// `owner.relation.to_a` on a record being built). Each is a typed draft, never a model
-    /// value (D93, D264). Nothing is read from the database.
+    /// value. Nothing is read from the database.
     pub fn targets<R: Relation<Source = M>>(&self, _relation: R) -> Vec<Attached<'_, R::Target>> {
         let mut raw = Vec::new();
         self.kids.__targets(R::NAME, &mut raw);
@@ -1301,7 +1301,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// The keys [`set_ids`](Self::set_ids) named for `relation`, in the order given (Rails
     /// `company.contract_ids` on a record that is not saved, after `company.contract_ids = [..]`):
-    /// empty when none were set. Nothing is read from the database (D1350).
+    /// empty when none were set. Nothing is read from the database.
     #[must_use]
     pub fn ids<R: Relation<Source = M>>(&self, _relation: R) -> Vec<<R::Target as Keyed>::Key>
     where
@@ -1675,7 +1675,7 @@ impl ValidationErrors {
         }
     }
 
-    /// `validates_associated` (D221): file `is invalid` under `relation` when any of the
+    /// `validates_associated`: file `is invalid` under `relation` when any of the
     /// associated records' own validations failed (one error however many failed, Rails'
     /// `validates_associated`). Each item is what `valid()` / `validate()` of the associated
     /// record answered.
@@ -1688,7 +1688,7 @@ impl ValidationErrors {
         }
     }
 
-    /// `validates_size_of :items, within: 1..2` (D221): the association holds `len` records;
+    /// `validates_size_of :items, within: 1..2`: the association holds `len` records;
     /// outside `min..=max` files `too_short` / `too_long` under the relation (Rails counts the
     /// association target, built records included).
     pub fn size_of<R: Relation>(
@@ -1720,7 +1720,7 @@ impl ValidationErrors {
     }
 
     /// The failures of the relation's children seen from the owner (Rails
-    /// `errors.objects.select { |e| e.is_a?(NestedError) }`, D249): each is a child's error filed
+    /// `errors.objects.select { |e| e.is_a?(NestedError) }`): each is a child's error filed
     /// as `relation[i].column` or `relation.column`. `owner` is the record the errors belong to,
     /// which the caller holds; [`NestedError::base`] hands it back.
     pub fn nested<'a, R: Relation>(
@@ -1831,12 +1831,12 @@ macro_rules! attachment_defaults {
         fn __holds(&self, _name: &str, _key: &Bind) -> bool {
             false
         }
-        /// Whether a `belongs_to` called `name` holds a new parent that is not saved yet (D434).
+        /// Whether a `belongs_to` called `name` holds a new parent that is not saved yet.
         #[doc(hidden)]
         fn __link_pending(&self, _name: &str) -> bool {
             false
         }
-        /// The records attached under the relation called `name`, oldest first (D264).
+        /// The records attached under the relation called `name`, oldest first.
         #[doc(hidden)]
         fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
         /// The records a `through` relation reaches: those attached under the `source` relation of each record attached under the
@@ -1858,10 +1858,10 @@ macro_rules! attachment_defaults {
             _out: &mut Vec<RawTarget<'a>>,
         ) {
         }
-        /// The keys a [`Graph::set_ids`] names for the relation called `name` (D1350).
+        /// The keys a [`Graph::set_ids`] names for the relation called `name`.
         #[doc(hidden)]
         fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
-        /// The parents saved by `belongs_to` attachments (D205).
+        /// The parents saved by `belongs_to` attachments.
         #[doc(hidden)]
         fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
         /// See the attachment.
@@ -1886,7 +1886,7 @@ macro_rules! attachment_defaults {
         fn __precheck(&self) -> Result<()> {
             Ok(())
         }
-        /// One entry per attached record of a relation with `size(..)`: name, min, max (D221).
+        /// One entry per attached record of a relation with `size(..)`: name, min, max.
         #[doc(hidden)]
         fn __sizes(&self, _out: &mut Vec<Sized>) {}
         /// For a stored owner: per relation with `size(..)`, the rows the table holds and how many
@@ -2118,7 +2118,7 @@ pub trait Kid<M: Keyed + Writable>: Send {
     );
 }
 
-/// Run the add callbacks of a new owner's attachment now, as Rails does at `build` (D209); whether any ran.
+/// Run the add callbacks of a new owner's attachment now, as Rails does at `build`; whether any ran.
 fn fire_adds<R, G>(child: &G) -> Result<bool>
 where
     R: Relation,
@@ -2598,7 +2598,7 @@ where
     async fn __after<E: Executor>(&mut self, _: &M, _: bool, skip: bool, db: &E) -> Result<()> {
         // A parent given as a record, under a `counter_cache` + `touch` relation: the counter
         // update is silent, and the given parent runs its touch callbacks (Rails
-        // `target.increment!(touch:)` on a loaded target; by id the touch stays silent, D2208).
+        // `target.increment!(touch:)` on a loaded target; by id the touch stays silent).
         if R::COUNTER_TOUCH
             && let Some(kept) = &self.kept
             && let Some(parent) = kept.downcast_ref::<R::Target>()
@@ -2868,7 +2868,7 @@ where
     }
 }
 
-/// A `has_many … through` attachment (D209): the target is saved like a `has_many` child, then
+/// A `has_many … through` attachment: the target is saved like a `has_many` child, then
 /// one join row links it to the owner.
 #[derive(Clone)]
 pub struct Through<R, G> {

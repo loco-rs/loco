@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KPI 14 ActiveRecord leg (D763): QGEN_TREES=600 QGEN_SEED=n ORM_PG_URL=... loco-orm/tests/qgen/run.sh
+# ActiveRecord leg of the random query tests: QGEN_TREES=600 QGEN_SEED=n ORM_PG_URL=... loco-orm/tests/qgen/run.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 d=$(mktemp -d)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step B codemod (D3822): terminals take no executor argument.
+"""Codemod: terminals take no executor argument.
 
     Post::filter(..).first(&ctx.db)      ->  Post::filter(..).first()
     Post::create(new, &ctx.db)           ->  Post::create(new)
@@ -263,7 +263,7 @@ FORCE_MULTI_DB = set()
 
 
 def opens_many_dbs(text):
-    """D3822: a file that opens more than one `Db` (replicas, sharding) keeps its explicit executors."""
+    """A file that opens more than one `Db` (replicas, sharding) keeps its explicit executors."""
     return len(re.findall(r'\bDb::connect(?:_with)?\s*\(|\.connect_with\s*\(', text)) > 1
 
 

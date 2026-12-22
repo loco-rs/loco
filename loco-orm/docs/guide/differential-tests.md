@@ -6,25 +6,25 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 
 **Contents**
 
-- [300. Relation-chain differential generator (ST, D1402)](#300-relation-chain-differential-generator-st-d1402)
-- [301. Bulk-write differential generator (ST, D1403)](#301-bulk-write-differential-generator-st-d1403)
-- [302. Schema-migration differential generator (ST, D1404)](#302-schema-migration-differential-generator-st-d1404)
-- [306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes (ST, D1411)](#306-corpus-app-newsdesk-multi-schema-collation-generated-columns-error-classes-st-d1411)
-- [307. Concurrency stress on PostgreSQL (ST, D1412)](#307-concurrency-stress-on-postgresql-st-d1412)
-- [331. Row locks and optimistic locking across contexts (CM, D928)](#331-row-locks-and-optimistic-locking-across-contexts-cm-d928)
-- [332. Nested, filtered and counted preloads across contexts (CM, D929)](#332-nested-filtered-and-counted-preloads-across-contexts-cm-d929)
-- [333. Migrations and the runner across contexts (CM, D930)](#333-migrations-and-the-runner-across-contexts-cm-d930)
-- [334. Filters, ordering and paging across contexts (CM, D931)](#334-filters-ordering-and-paging-across-contexts-cm-d931)
-- [335. Column types across contexts (CM, D932)](#335-column-types-across-contexts-cm-d932)
-- [336. Joins across contexts (CM, D1700)](#336-joins-across-contexts-cm-d1700)
-- [337. Validations and write helpers across contexts (CM, D1701)](#337-validations-and-write-helpers-across-contexts-cm-d1701)
-- [338. CTEs, set operations, windows and bulk writes across contexts (CM, D1702)](#338-ctes-set-operations-windows-and-bulk-writes-across-contexts-cm-d1702)
-- [339. Soft delete and write hooks across contexts (CM, D1703)](#339-soft-delete-and-write-hooks-across-contexts-cm-d1703)
-- [453. A JSON, CTE, window and bulk-write workout (SX, D1116)](#453-a-json-cte-window-and-bulk-write-workout-sx-d1116)
+- [300. Relation-chain differential generator](#300-relation-chain-differential-generator)
+- [301. Bulk-write differential generator](#301-bulk-write-differential-generator)
+- [302. Schema-migration differential generator](#302-schema-migration-differential-generator)
+- [306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes](#306-corpus-app-newsdesk-multi-schema-collation-generated-columns-error-classes)
+- [307. Concurrency stress on PostgreSQL](#307-concurrency-stress-on-postgresql)
+- [331. Row locks and optimistic locking across contexts](#331-row-locks-and-optimistic-locking-across-contexts)
+- [332. Nested, filtered and counted preloads across contexts](#332-nested-filtered-and-counted-preloads-across-contexts)
+- [333. Migrations and the runner across contexts](#333-migrations-and-the-runner-across-contexts)
+- [334. Filters, ordering and paging across contexts](#334-filters-ordering-and-paging-across-contexts)
+- [335. Column types across contexts](#335-column-types-across-contexts)
+- [336. Joins across contexts](#336-joins-across-contexts)
+- [337. Validations and write helpers across contexts](#337-validations-and-write-helpers-across-contexts)
+- [338. CTEs, set operations, windows and bulk writes across contexts](#338-ctes-set-operations-windows-and-bulk-writes-across-contexts)
+- [339. Soft delete and write hooks across contexts](#339-soft-delete-and-write-hooks-across-contexts)
+- [453. A JSON, CTE, window and bulk-write workout](#453-a-json-cte-window-and-bulk-write-workout)
 
-## 300. Relation-chain differential generator (ST, D1402)
+## 300. Relation-chain differential generator
 
-`loco-orm/tests/qgen_kpi14b.rs` extends the KPI 14 random-query rounds to relations. A parent
+`loco-orm/tests/qgen_kpi14b.rs` extends the random-query comparisons to relations. A parent
 table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
@@ -53,7 +53,7 @@ Parent::query().includes(Parent::kids.order(Kid::id)); // preload; .eager_load(P
 # Ok(()) }
 ```
 
-## 301. Bulk-write differential generator (ST, D1403)
+## 301. Bulk-write differential generator
 
 `tests/qgen_kpi14c.rs` applies random bulk writes to two identical databases, SQLite and
 PostgreSQL (`ORM_PG_URL`), and compares the returned count and a digest of the whole table after
@@ -91,7 +91,7 @@ does not); rows are keyed by the unique `code`. `.target_where(..)` needs a part
 and raises `Configuration` otherwise, which both dialects do alike.
 Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.
 
-## 302. Schema-migration differential generator (ST, D1404)
+## 302. Schema-migration differential generator
 
 `tests/qgen_kpi14d.rs` generates random migration sequences and applies each step to SQLite and
 PostgreSQL (`ORM_PG_URL`) with rows seeded in between (inserts that violate FK / CHECK /
@@ -127,7 +127,7 @@ Rollback of `remove_column` on a NOT NULL column without a default cannot restor
 the same way), so the generator only removes such a column from an empty table.
 Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d -- --test-threads=1`.
 
-## 306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes (ST, D1411)
+## 306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes
 
 `loco-orm-corpus/apps/newsdesk` runs ten steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL. It uses only
 the typed surface that already exists: `sql::collate(col, Collation::Binary)`, `#[column(generated)]` columns read back
@@ -151,7 +151,7 @@ assert_eq!(r.unwrap_err().label(), "statement_timeout");
 A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`; `Timestamp` is `timestamptz` and fails to decode a
 zoneless column. No library change was needed.
 
-## 307. Concurrency stress on PostgreSQL (ST, D1412)
+## 307. Concurrency stress on PostgreSQL
 
 `tests/st_stress_pg.rs` (needs `ORM_PG_URL`) drives the pool with futures joined by `futures::future::join_all` (no
 `tokio::spawn`). Checked, all green: `eager_load` is one `SELECT` for 30 parents; `EXPLAIN` through `Query::explain`
@@ -162,7 +162,7 @@ re-runs them with the total conserved; `with_lock` and `update_counters` lose no
 `SERIALIZABLE` + retry prevents write skew; a transaction future dropped mid-block releases its row lock and leaves
 no `idle in transaction` session; a server-cancelled statement does not leak its timeout to the pool; a two-connection
 pool queues twelve transactions. No library bug was found.
-### 339.3 Value shapes across dialects (CM, D1709)
+### 339.3 Value shapes across dialects
 
 `kpi12_sval` runs 33 value-shape cells on SQLite and PostgreSQL: integer bounds and overflow, NaN and
 infinity, decimal precision, booleans, empty and padded strings, `LIKE` metacharacters, quoting, 1 MB
@@ -174,7 +174,7 @@ enforce `varchar(n)` (`#[validate(length(maximum = n))]` works on both); SQLite 
 violation; a U+0000 character is rejected on PostgreSQL only; default NULL ordering differs, so use
 `nulls_first` / `nulls_last` to be portable.
 
-### 339.4 Sizes and structures across dialects (CM, D1710)
+### 339.4 Sizes and structures across dialects
 
 `kpi12_sshape` runs 27 tests on SQLite and PostgreSQL: empty, single, 1e5 and 1e6 rows (streamed), bulk
 sizes and duplicates in a batch, `IN` lists past the bind limit (single keys chunk; composite keys do
@@ -185,7 +185,7 @@ paging, joins and unique indexes, a 119-column model, schema drift under `check_
 populated tables. The SQLite migrator refuses to rebuild a table that a raw `execute()` changed
 (`Error::Unsupported`), so order raw triggers after column rebuilds.
 
-## 331. Row locks and optimistic locking across contexts (CM, D928)
+## 331. Row locks and optimistic locking across contexts
 
 `lock()`, `for_share()`, `.skip_locked()` and `.nowait()` run the same on a `Db`, a transaction, a savepoint and a
 pool of one connection. On PostgreSQL a second session that meets a held row gets `Error::LockTimeout` from
@@ -194,7 +194,7 @@ no row locks: it renders no lock clause (as Rails does), so the same reads answe
 transaction itself serialises writers. `#[lock_version]` behaves alike on both dialects: the loser of a race on one
 row gets `Error::Stale` from `update` and from `delete`.
 
-## 332. Nested, filtered and counted preloads across contexts (CM, D929)
+## 332. Nested, filtered and counted preloads across contexts
 
 `.includes(Shop::items.order(Item::name).includes(Item::notes))` loads two levels in one batch per level, and the same
 call gives the same rows on a `Db`, a transaction, a savepoint, a pool of one connection and a current-thread runtime.
@@ -203,7 +203,7 @@ empty list, and a missing `has_one` gives `None`. A soft-deleted target is left 
 `with_deleted()` or `only_deleted()`. When the parents are paged with `limit`, the preload follows that page.
 A count per parent is `Shop::items.related_count()` in a filter: it counts live rows only, as the preload does.
 
-## 333. Migrations and the runner across contexts (CM, D930)
+## 333. Migrations and the runner across contexts
 
 A `Migrations` set of reversible steps (create/drop table, add/rename/remove column, add/remove index and reference,
 enum create/drop, `execute_with_down`) runs the same way on SQLite and PG: `up`, `up_to`, `down`, `down_to`, `redo`
@@ -215,7 +215,7 @@ unique index over duplicates and a drop of a referenced table all fail with a ty
 Two runners started together apply every step once between them; on PG a runner that cannot take the advisory lock
 within `lock_timeout` returns `Error::MigrationLocked`.
 
-## 334. Filters, ordering and paging across contexts (CM, D931)
+## 334. Filters, ordering and paging across contexts
 
 The comparison filters (`eq`, `ne`, `gt`, `ge`, `lt`, `le`, `between`), the set filters (`in_list`, `not_in_list`, with
 an empty list matching nothing and everything), `is_null` / `is_not_null`, the pattern filters (`like`, `not_like`,
@@ -226,7 +226,7 @@ sign, not a wildcard. Ordering by `asc()` / `desc()` with `nulls_first()` / `nul
 `offset`, `paginate(page, size, ex)` (a page past the end is empty and keeps the total) and `select(..).distinct()`
 agree on both dialects.
 
-## 335. Column types across contexts (CM, D932)
+## 335. Column types across contexts
 
 A row of every scalar type (`i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `String` in `varchar` and in `text`, `Vec<u8>`,
 `Date`, `Time`, `Timestamp`, `Decimal`, `Uuid`, `serde_json::Value`, a `#[db_enum]`, `Option<_>` of each, and the `Id<M>`
@@ -236,7 +236,7 @@ never goes through a float, quotes, backslashes and non-ASCII text, bytes contai
 absent optional. An equality filter on a uuid, decimal, timestamp, enum or date column finds the row. A `#[db_enum]`
 binds as text, so on PG the column is `text` with a `CHECK`; a native PG enum type is not bound by the model yet.
 
-## 336. Joins across contexts (CM, D1700)
+## 336. Joins across contexts
 
 `joins` and `left_joins` along a declared `belongs_to` or `has_many`, and `join_alias` / `left_join_alias` for a self-join
 (a player and their coach), return the same rows on a `Db`, a transaction, a savepoint, a one-connection pool, a
@@ -244,7 +244,7 @@ current-thread runtime, a reader and a non-default PG schema. An inner join drop
 keeps it with an absent (`Option`) right side, a filter on the joined table narrows the join, and an aliased left join
 keeps the root with no coach.
 
-## 337. Validations and write helpers across contexts (CM, D1701)
+## 337. Validations and write helpers across contexts
 
 `presence`, `length(min, max)`, `format`, `numericality`, `custom` and `unique` validations return the same typed
 `ErrorKind` (`Blank`, `TooShort`, `TooLong`, `Invalid`, `NotANumber`, `Custom`, `Taken`) on a `Db`, a transaction, a
@@ -253,7 +253,7 @@ row is stored. Timestamps set `created_at` and `updated_at` equal on create and 
 moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counter without moving `updated_at` unless
 `.touch()` is chained.
 
-## 338. CTEs, set operations, windows and bulk writes across contexts (CM, D1702)
+## 338. CTEs, set operations, windows and bulk writes across contexts
 
 `cte` and `recursive_cte` (attached with `with_cte`), `union` and `union_all`, `rank()` / `sum()` with `.over(Window)`,
 `insert_all`, `upsert` and `upsert_all`, expression selects and orderings (`score + 1`, `upper`, `case()`),
@@ -261,7 +261,7 @@ moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counte
 one-connection pool and a PG schema. The bulk writes may send several statements, so they take a transaction (a savepoint
 inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered.
 
-## 339. Soft delete and write hooks across contexts (CM, D1703)
+## 339. Soft delete and write hooks across contexts
 
 `delete` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
 `only_deleted` returns just them, `restore` clears the marker and `force_destroy` removes a live or marked row, on a `Db`,
@@ -270,7 +270,7 @@ a transaction, a savepoint, a one-connection pool and a PG schema. `before_write
 Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A model
 with callbacks writes only inside a transaction.
 
-### 339.1 Relations, transactions, connections and raw filters across contexts (CM, D1704)
+### 339.1 Relations, transactions, connections and raw filters across contexts
 
 Polymorphic `has_many`, `belongs_to` (`includes(..)`, `is_a::<T>()`) and `has_one`, a self-referencing relation through an alias,
 `touch` of a parent on a child write (flushed at commit inside a transaction), `column_cmp`, correlated `exists`, `in_query`,
@@ -281,7 +281,7 @@ statement timeout is `Error::StatementTimeout`, `raw::execute` returns the affec
 returns to the pool, and `check_schema` reports `DriftKind::MissingTable` for a model without a table. A bulk
 `delete_all` needs `.all_rows()`, and an update to the value a record already holds sends nothing, so it touches nothing.
 
-### 339.2 Typed faults, lock errors and native enums across contexts (CM, D1705-D1708)
+### 339.2 Typed faults, lock errors and native enums across contexts
 
 The error a caller sees is a typed `Error` variant, never a message to match on. Measured on
 PostgreSQL and SQLite (tests `kpi12_elock`, `kpi12_efault`): a deadlock is `Deadlock`, a failed
@@ -294,10 +294,10 @@ are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. 
 `busy_timeout`. `#[db_enum(native = "type")]` and `Vec<T>` columns round-trip on PostgreSQL
 (`kpi12_types`), and `distinct_on` is `Unsupported` on SQLite (`kpi12_distinct`).
 
-## 453. A JSON, CTE, window and bulk-write workout (SX, D1116)
+## 453. A JSON, CTE, window and bulk-write workout
 
 The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_all(..).returning().on(tx)` and `upsert_all(..).set(col, excluded(col))` with `.returning().on(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
 
 Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
 
-**`insert_all` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning().on(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
+**`insert_all` with rows that set different columns.** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning().on(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.

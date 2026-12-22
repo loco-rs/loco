@@ -761,4 +761,4 @@ error it is (`500`), not flashed.
 cargo loco routes      # every route actually registered
 ```
 
-If your handler is not listed, it was never wired into `src/app.rs`.
+If your handler is not listed, it was never wired into `src/routes.rs`.

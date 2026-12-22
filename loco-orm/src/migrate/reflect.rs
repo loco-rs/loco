@@ -6,7 +6,7 @@
 //! struct); table and column names are therefore plain strings here, the one place
 //! they are. The catalog SQL lives in `render::reflect`, the rows come back through
 //! the executor like any other statement. The schema dump (`migrate::dump`) reads through
-//! the same statements and the same types (D160).
+//! the same statements and the same types.
 
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
@@ -79,7 +79,7 @@ pub enum DbColumnType {
     Other,
 }
 
-/// A PostgreSQL-only column type the typed API has a value type for (D971): what
+/// A PostgreSQL-only column type the typed API has a value type for: what
 /// [`DbColumn::pg_kind`] reports for a column whose [`DbColumnType`] is `Other`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PgKind {
@@ -621,7 +621,7 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
 
     /// A reader whose statements are internal: not reported to `on_statement` hooks, as
     /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
-    /// behind a uniqueness validation, D230). Query logs still comment them, as Rails does.
+    /// behind a uniqueness validation). Query logs still comment them, as Rails does.
     pub(crate) const fn internal(exec: &'e E) -> Self {
         Self {
             exec,
@@ -2767,7 +2767,7 @@ mod column_of_tests {
 
     #[test]
     fn a_type_suffix_after_the_arguments_stays_in_the_type_name() {
-        // KPI 8 (r05): the text after `)` is the rest of the name, without the `)`.
+        // The text after `)` is the rest of the name, without the `)`.
         let c = column_of("t".into(), "timestamp(3) with time zone", true, None);
         assert_eq!(c.precision, Some(3));
         assert!(matches!(c.ty, DbColumnType::MomentTz), "{:?}", c.ty);

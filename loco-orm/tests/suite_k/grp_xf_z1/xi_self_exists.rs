@@ -1,5 +1,5 @@
-//! `exists` / `missing` / `any` over a relation whose target is the owner's own table (D1841,
-//! GAPS-PP `self-join-alias`): Rails `Member.where.missing(:apprentices)` reads the target as
+//! `exists` / `missing` / `any` over a relation whose target is the owner's own table:
+//! Rails `Member.where.missing(:apprentices)` reads the target as
 //! `members apprentices_members`; here the correlated subquery reads it as `<table>_1`, so the
 //! outer row keeps the table's own name. SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -21,7 +21,7 @@ pub struct Person {
 
 async fn names(q: Query<Person>, db: &Db) -> Vec<String> {
     // The ordering column is selected too: PostgreSQL rejects `SELECT DISTINCT` with an `ORDER BY` outside the select
-    // list, as Rails sends it (D2513).
+    // list, as Rails sends it.
     let rows: Vec<(String, Id<Person>)> = q
         .order(Person::id)
         .select((Person::name, Person::id))
@@ -73,7 +73,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .on(db)
         .await?;
 
-    // Rails `Person.where.associated(:reports)` joins: a boss with two reports is two rows, `.distinct` makes it one (D1891).
+    // Rails `Person.where.associated(:reports)` joins: a boss with two reports is two rows, `.distinct` makes it one.
     assert_eq!(
         names(Person::filter(Person::reports.exists()), db).await,
         ["Ann", "Ann", "Bob"]

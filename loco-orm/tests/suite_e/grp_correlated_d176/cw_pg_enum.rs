@@ -2,7 +2,7 @@
 //! the rows expressible with today's API. PostgreSQL only (SQLite has no enum types): runs when
 //! `ORM_PG_URL` is set, else prints a skip.
 //!
-//! The typed rows use `#[db_enum(native = "..")]` (IN D782): writes cast to the type, reads
+//! The typed rows use `#[db_enum(native = "..")]`: writes cast to the type, reads
 //! decode the label. `drop_enum`, schema scoping and the migrations are `pg_enum_ddl.rs`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

@@ -1,7 +1,7 @@
 //! An open transaction on a pooled connection, with `BEGIN`, `COMMIT` and `ROLLBACK` sent as
 //! text of our own. sqlx's `Transaction` sends a fixed `COMMIT` / `ROLLBACK`, so the query-log
 //! comment Rails puts on every statement of a transaction (`COMMIT /*application:blog*/`)
-//! could not reach them (D1941). This owns the connection instead: a transaction that is
+//! could not reach them. This owns the connection instead: a transaction that is
 //! dropped before it ended rolls back on a task of its own (or, with no runtime to run it on,
 //! its connection is closed), so it never goes back to the pool open.
 

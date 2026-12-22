@@ -1,4 +1,4 @@
-//! Unit HB (D218): a Rails reflection is typed relation metadata (`RelationInfo::describe`,
+//! A Rails reflection is typed relation metadata (`RelationInfo::describe`,
 //! `chain_of`, `habtm_join_table`), and an association extension is a trait implemented for the
 //! writer proxy over one relation, reading the collection through `query()`. SQL snapshots for
 //! SQLite and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL`

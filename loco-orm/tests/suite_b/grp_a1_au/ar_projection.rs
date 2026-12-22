@@ -1,4 +1,4 @@
-//! `#[derive(Row)]` with `raw::query::<T>` and `#[projection(M)]` with `select_as` (D1336): a
+//! `#[derive(Row)]` with `raw::query::<T>` and `#[projection(M)]` with `select_as`: a
 //! named struct instead of a tuple for a raw or a typed select. SQLite always, Postgres when
 //! `ORM_PG_URL` is set. Guide `querying.md` §354.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

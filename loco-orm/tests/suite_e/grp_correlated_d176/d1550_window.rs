@@ -1,4 +1,4 @@
-//! D1550: `lag_by/lag_or/lead_by/lead_or`, `first_value/last_value`, `ntile` render on both dialects.
+//! `lag_by/lag_or/lead_by/lead_or`, `first_value/last_value`, `ntile` render on both dialects.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

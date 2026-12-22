@@ -1,4 +1,4 @@
-//! `null_relation_test.rb` metadata rows (unit QR, D1051): `none` renders `WHERE (1=0)` and
+//! `null_relation_test.rb` metadata rows: `none` renders `WHERE (1=0)` and
 //! `where_values_hash` reports the pinned columns.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case)]
@@ -30,7 +30,7 @@ fn null_relation__test_null_relation_where_values_hash() {
     assert!(!h.has(Dev::name));
 }
 
-// D1052: Rails `merge(where: .., readonly: ..)` is typed as `merge(Query)`; the hash's keys are
+// Rails `merge(where: .., readonly: ..)` is typed as `merge(Query)`; the hash's keys are
 // the query's own methods, so an unknown key cannot be written at all.
 #[test]
 fn relation__test_merging_a_hash_into_a_relation() {
@@ -51,7 +51,7 @@ fn relation__predicate_builder__test_does_not_mutate() {
     assert_eq!(first, second);
 }
 
-// D1053: `raw::condition` is the typed form of Rails `where("foo = ?", "bar")`.
+// `raw::condition` is the typed form of Rails `where("foo = ?", "bar")`.
 #[tokio::test]
 async fn relation__test_merging_a_hash_interpolates_conditions() {
     use loco_orm::raw;

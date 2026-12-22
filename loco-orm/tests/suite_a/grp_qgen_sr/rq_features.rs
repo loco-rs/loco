@@ -1,4 +1,4 @@
-//! Unit RQ (D196): `Query::excluding` / `excluding_query` (Rails `excluding`), `in_order_of` /
+//! `Query::excluding` / `excluding_query` (Rails `excluding`), `in_order_of` /
 //! `in_order_of_unfiltered` (Rails `in_order_of`) and `delete_all` over a composite key with a join.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §98 is `guide_excluding_page`,
@@ -230,7 +230,7 @@ async fn guide_composite_delete_page(db: &Db) -> Result<()> {
 }
 
 /// `Author.distinct.delete_all` selects rows that are not rows of the table: refused as
-/// `Unsupported` (Rails: `ActiveRecordError`). A CTE leads the `DELETE` (D924), so a CTE relation
+/// `Unsupported` (Rails: `ActiveRecordError`). A CTE leads the `DELETE`, so a CTE relation
 /// is refused as `Unsupported` too (Rails: `ActiveRecordError`).
 async fn guide_unpermitted_delete_page(db: &Db) -> Result<()> {
     let distinct = Book::query().distinct().delete_all().on(db).await;

@@ -1,4 +1,4 @@
-//! `Query::preload_onto` (A6, D185): the relations a query names with `includes(..)` are loaded for rows
+//! `Query::preload_onto`: the relations a query names with `includes(..)` are loaded for rows
 //! already in hand (Rails `Preloader.new(records: rows, associations: ..).call`). One statement
 //! per relation, no read of the query's own table. Guide §87.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

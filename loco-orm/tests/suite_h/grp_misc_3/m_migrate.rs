@@ -1,4 +1,4 @@
-//! Unit M (D74.3, D76): recorded operations with their arguments, `change_table`'s
+//! Recorded operations with their arguments, `change_table`'s
 //! `change` / `change_default` / `change_null`, `references(..).foreign_key(false)`,
 //! index `desc` / `length`, and `Migrator::current_version`. SQLite always, Postgres
 //! with `ORM_PG_URL`.
@@ -505,7 +505,7 @@ async fn references_without_foreign_key() {
 
 #[tokio::test]
 async fn references_default_adds_no_foreign_key_and_true_adds_one() {
-    // Rails `t.references` defaults to `foreign_key: false` (schema_definitions.rb:207, D1835).
+    // Rails `t.references` defaults to `foreign_key: false` (schema_definitions.rb:207).
     for db in dbs("m_references_fk").await {
         let migrator = Migrator::new(
             &db,

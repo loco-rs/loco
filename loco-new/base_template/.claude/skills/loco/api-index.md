@@ -78,7 +78,7 @@ since they restate the trait's own API.
 - `fn` **dump**`(_ctx: &AppContext, _base: &Path) -> impl Trait` — Dumps database tables to YAML fixtures under `base`, the counterpart to
 - `fn` **init_logger**`(_ctx: &AppContext) -> Result<bool>` — Override and return `Ok(true)` to provide an alternative logging and
 - `fn` **initializers**`(_ctx: &AppContext) -> impl Trait` — Provide a list of initializers
-- `fn` **jobs**`(_jobs: &mut Jobs)` — Lists the app's [`Job`](crate::jobs::Job) types (`jobs.register::<NotifyCommentersJob>()`),
+- `fn` **jobs**`(_jobs: &mut Jobs)` — Lists the app's `Job` types (`jobs.register::<NotifyCommentersJob>()`),
 - `fn` **load_config**`(env: &Environment) -> impl Trait` — Loads the configuration settings for the application based on the given environment
 - `fn` **log_layers**`(_ctx: &AppContext) -> Result<Vec<BoxedLayer>>` — More tracing layers next to Loco's own, such as an OpenTelemetry
 - `fn` **middleware**`(_stack: &mut MiddlewareStack)` — Changes the order of the middleware and adds the app's own layers, by
@@ -90,7 +90,7 @@ since they restate the trait's own API.
 - `fn` **schema**`() -> Option<_>` — The schema `cargo loco db schema load` builds the database from (Rails'
 - `fn` **seed**`(_ctx: &AppContext, path: &Path) -> impl Trait` — Seeds the database with initial data from the fixtures under `path`
 - `fn` **serve**`(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> impl Trait` — Start serving the Axum web application on the specified address and
-- `fn` **tasks**`(_tasks: &mut Tasks)` — Lists the app's [`Task`](crate::task::Task)s (`tasks.register(PublishPost)`),
+- `fn` **tasks**`(_tasks: &mut Tasks)` — Lists the app's `Task`s (`tasks.register(PublishPost)`),
 - `fn` **truncate**`(ctx: &AppContext) -> impl Trait` — Empties the database. Runs when `database.dangerously_truncate` is set
 
 ### `Initializer`
@@ -150,7 +150,7 @@ since they restate the trait's own API.
 
 - `fn` **compose**`(self: Self, value: &V) -> Self` — Assign a value object to every column it maps (Rails `customer.address = value`)
 - `fn` **compose_from**`(self: Self, input: In) -> Self` — Assign what the aggregate's converter makes of `input` (Rails `converter:` on
-- `fn` **compose_from_nil**`(self: Self, input: In) -> Self` — [`compose_from`](Self::compose_from) for an `allow_nil` aggregate whose
+- `fn` **compose_from_nil**`(self: Self, input: In) -> Self` — `compose_from` for an `allow_nil` aggregate whose
 - `fn` **compose_none**`(self: Self) -> Self` — Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
 - `fn` **set**`(self: Self, key: K, value: V) -> Self where K: ChangeKey<Attachment, V, W>` — Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
 - `fn` **set_some**`(self: Self, _column: C, value: Option<V>) -> Self where C: Column<Model = Attachment> + Settable, V: Into<C::Type>` — Set the column when the value is `Some`; `None` leaves it untouched (the
@@ -181,7 +181,7 @@ since they restate the trait's own API.
 
 - `fn` **compose**`(self: Self, value: &V) -> Self` — Assign a value object to every column it maps (Rails `customer.address = value`)
 - `fn` **compose_from**`(self: Self, input: In) -> Self` — Assign what the aggregate's converter makes of `input` (Rails `converter:` on
-- `fn` **compose_from_nil**`(self: Self, input: In) -> Self` — [`compose_from`](Self::compose_from) for an `allow_nil` aggregate whose
+- `fn` **compose_from_nil**`(self: Self, input: In) -> Self` — `compose_from` for an `allow_nil` aggregate whose
 - `fn` **compose_none**`(self: Self) -> Self` — Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
 - `fn` **set**`(self: Self, key: K, value: V) -> Self where K: ChangeKey<Blob, V, W>` — Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
 - `fn` **set_some**`(self: Self, _column: C, value: Option<V>) -> Self where C: Column<Model = Blob> + Settable, V: Into<C::Type>` — Set the column when the value is `Some`; `None` leaves it untouched (the
@@ -285,7 +285,7 @@ since they restate the trait's own API.
 - `fn` **from_headers**`(headers: &HeaderMap, key: Key, options: CookieOptions) -> Self` — A jar over `headers`' cookies, verified with `key`
 - `fn` **get**`(self: &Self, name: &str) -> Option<Cookie>` — The verified cookie `name`, if present and untampered
 - `fn` **into_inner**`(self: Self) -> SignedCookieJar` — The underlying axum-extra jar
-- `fn` **options**`(self: &Self) -> &CookieOptions` — The app's cookie attributes, for building cookies to [`add`](Self::add)
+- `fn` **options**`(self: &Self) -> &CookieOptions` — The app's cookie attributes, for building cookies to `add`
 - `fn` **remove**`(self: Self, name: &str) -> Self` — Removes the cookie `name`, using the app's cookie attributes so the
 ## `auth::jwt`
 
@@ -393,7 +393,7 @@ since they restate the trait's own API.
 - `const` **DEFAULT_RETURN_TO_PARAM** — The default query parameter carrying the path back to the page that
 - `struct` **Flash** — The flash a previous request left for this one: messages, field errors and
 - `struct` **MaybeCurrentUser** — The signed-in user, or `None`. Never rejects for being signed out
-- `struct` **Session** — The session. See the [module docs](self)
+- `struct` **Session** — The session. See the module docs
 - `trait` **SessionUser** — How [`CurrentUser`] loads the signed-in user from the id in the session
 - `const` **USER_ID_KEY** — The session key holding the signed-in user's id
 - `fn` **encode**`(value: &str) -> String` — Percent-encodes `value` for a query string
@@ -688,13 +688,13 @@ since they restate the trait's own API.
 - `fn` **clear**`(self: &Self) -> CacheResult<()>` — Clears all key-value pairs from the cache
 - `fn` **contains_key**`(self: &Self, key: &str) -> CacheResult<bool>` — Checks if a key exists in the cache
 - `fn` **decrement**`(self: &Self, key: &str, delta: i64) -> CacheResult<i64>` — Subtracts `delta` from the counter under `key` and returns the new
-- `fn` **decrement_with_expiry**`(self: &Self, key: &str, delta: i64, ttl: Duration) -> CacheResult<i64>` — Like [`decrement`](Self::decrement), and the counter expires `ttl`
+- `fn` **decrement_with_expiry**`(self: &Self, key: &str, delta: i64, ttl: Duration) -> CacheResult<i64>` — Like `decrement`, and the counter expires `ttl`
 - `fn` **get**`(self: &Self, key: &str) -> CacheResult<Option<T>>` — Retrieves a value from the cache based on the provided key and deserializes it
 - `fn` **get_or_insert**`(self: &Self, key: &str, f: F) -> LocoResult<T> where T: Serialize + DeserializeOwned + Send + Sync, F: Future<Output = LocoResult<T>> + Send` — Retrieves and deserializes the value associated with the given key from the cache,
 - `fn` **get_or_insert_with_expiry**`(self: &Self, key: &str, duration: Duration, f: F) -> LocoResult<T> where T: Serialize + DeserializeOwned + Send + Sync, F: Future<Output = LocoResult<T>> + Send` — Retrieves and deserializes the value associated with the given key from the cache,
 - `fn` **get_or_refresh**`(self: &Self, key: &str, refresh: Refresh, f: F) -> Result<T, E> where T: Serialize + DeserializeOwned + Send + Sync, F: FnOnce + Send, Fut: Future<Output = Result<T, E>> + Send, E: From<CacheError> + Send` — Stale-while-revalidate (Rails: `fetch(race_condition_ttl:)`). Returns
 - `fn` **increment**`(self: &Self, key: &str, delta: i64) -> CacheResult<i64>` — Adds `delta` to the counter under `key` and returns the new value. A
-- `fn` **increment_with_expiry**`(self: &Self, key: &str, delta: i64, ttl: Duration) -> CacheResult<i64>` — Like [`increment`](Self::increment), and the counter expires `ttl`
+- `fn` **increment_with_expiry**`(self: &Self, key: &str, delta: i64, ttl: Duration) -> CacheResult<i64>` — Like `increment`, and the counter expires `ttl`
 - `fn` **insert**`(self: &Self, key: &str, value: &T) -> CacheResult<()>` — Inserts a serializable value into the cache with the provided key
 - `fn` **insert_with_expiry**`(self: &Self, key: &str, value: &T, duration: Duration) -> CacheResult<()>` — Inserts a serializable value into the cache with the provided key and expiry duration
 - `fn` **lock**`(self: &Self, key: &str, ttl: Duration) -> CacheResult<Option<CacheLock>>` — Tries to take the lock named `key` for at most `ttl`, without
@@ -998,13 +998,13 @@ since they restate the trait's own API.
 
 ### `Server`
 
-- `fn` **full_url**`(self: &Self) -> String` — The URL links to the app start with: [`host`](Self::host) as
+- `fn` **full_url**`(self: &Self) -> String` — The URL links to the app start with: `host` as
 - `field` **host** — The public URL of the app, as Rails' `default_url_options`:
 - `field` **port** — The port on which the server should listen for incoming connections
 
 ### `SessionConfig`
 
-- `field` **navigational_formats** — Which requests are redirected to [`sign_in_path`](Self::sign_in_path)
+- `field` **navigational_formats** — Which requests are redirected to `sign_in_path`
 - `field` **remember_for** — Lifetime of the remember-me cookie and its server-side token, in
 - `field` **sign_in_path** — Where `CurrentUser` redirects a signed-out browser (a request in one
 - `field` **store** — Where the session data lives. Default [`SessionStoreKind::Cookie`]
@@ -1129,7 +1129,7 @@ since they restate the trait's own API.
 - `fn` **is_empty**`(self: &Self) -> bool` — `true` when no rule has failed so far
 - `fn` **new**`(db: &Db) -> Self` — An empty set of failures, checking against `db`
 - `fn` **unique**`(self: &mut Self, field: &str, condition: Cond<M>) -> Result<()>` — Fails `field` with "has already been taken" when a row of `M` matches
-- `fn` **unique_except**`(self: &mut Self, field: &str, condition: Cond<M>, this: Cond<M>) -> Result<()>` — [`unique`](Self::unique) for an update: the row matching `this` (usually
+- `fn` **unique_except**`(self: &mut Self, field: &str, condition: Cond<M>, this: Cond<M>) -> Result<()>` — `unique` for an update: the row matching `this` (usually
 
 ### `ValidPayload`
 
@@ -1249,10 +1249,10 @@ since they restate the trait's own API.
 - `struct` **MiddlewareStack** — The ordered middleware of an app, outermost first. See the
 - `trait` **MiddlewareStackExt** — Ergonomic, Rails-style edits to a middleware stack
 - `fn` **build_stack**`(ctx: &AppContext) -> Result<MiddlewareStack>` — The stack `H` serves: [`default_stack`] edited by
-- `fn` **default_middleware_stack**`(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` — The layers [`Hooks::middlewares`](crate::app::Hooks::middlewares) applies
+- `fn` **default_middleware_stack**`(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` — The layers `Hooks::middlewares` applies
 - `fn` **default_stack**`(ctx: &AppContext) -> MiddlewareStack` — The built-in middleware as a [`MiddlewareStack`], outermost first, each
 - `fn` **layers_of**`(ctx: &AppContext) -> Result<Vec<Box<dyn MiddlewareLayer>>>` — The layers `H` serves, innermost first (as the router takes them), or the
-- `fn` **take_stack_error**`(ctx: &AppContext) -> Result<()>` — Turns what the last [`Hooks::middlewares`](crate::app::Hooks::middlewares)
+- `fn` **take_stack_error**`(ctx: &AppContext) -> Result<()>` — Turns what the last `Hooks::middlewares`
 
 ### `MiddlewareLayer`
 
@@ -1299,7 +1299,7 @@ since they restate the trait's own API.
 - `struct` **Compression**` { enable: bool }`
 ## `controller::middleware::content_security_policy`
 
-- `struct` **ContentSecurityPolicy**` { default_src: Option<Vec<String>>, script_src: Option<Vec<String>>, style_src: Option<Vec<String>>, img_src: Option<Vec<String>>, font_src: Option<Vec<String>>, connect_src: Option<Vec<String>>, media_src: Option<Vec<String>>, object_src: Option<Vec<String>>, frame_src: Option<Vec<String>>, child_src: Option<Vec<String>>, worker_src: Option<Vec<String>>, manifest_src: Option<Vec<String>>, base_uri: Option<Vec<String>>, form_action: Option<Vec<String>>, frame_ancestors: Option<Vec<String>>, upgrade_insecure_requests: bool, report_uri: Option<String>, report_only: bool, nonce_directives: Vec<String> }` — The policy. See the [module docs](self)
+- `struct` **ContentSecurityPolicy**` { default_src: Option<Vec<String>>, script_src: Option<Vec<String>>, style_src: Option<Vec<String>>, img_src: Option<Vec<String>>, font_src: Option<Vec<String>>, connect_src: Option<Vec<String>>, media_src: Option<Vec<String>>, object_src: Option<Vec<String>>, frame_src: Option<Vec<String>>, child_src: Option<Vec<String>>, worker_src: Option<Vec<String>>, manifest_src: Option<Vec<String>>, base_uri: Option<Vec<String>>, form_action: Option<Vec<String>>, frame_ancestors: Option<Vec<String>>, upgrade_insecure_requests: bool, report_uri: Option<String>, report_only: bool, nonce_directives: Vec<String> }` — The policy. See the module docs
 - `struct` **CspNonce** — This request's nonce. As an argument of a handler it fails with a `500`
 - `struct` **Middleware** — The `content_security_policy` middleware: `server.csp`
 
@@ -1339,7 +1339,7 @@ since they restate the trait's own API.
 - `fn` **cors**`(self: &Self) -> Result<CorsLayer>` — Creates cors layer
 ## `controller::middleware::error_pages`
 
-- `struct` **ErrorPages** — The error pages middleware; see the [module docs](self)
+- `struct` **ErrorPages** — The error pages middleware; see the module docs
 - `fn` **error_pages_middleware**`(req: Request, next: Next) -> Response` — Renders `errors/<status>.html` for a browser's error response
 
 ### `ErrorPages`
@@ -1377,7 +1377,7 @@ since they restate the trait's own API.
 - `fn` **field**`(self: &Self) -> &str` — The form field name the middleware reads
 - `fn` **header**`(self: &Self) -> &str` — The request header the middleware reads
 - `fn` **masked**`(self: &Self) -> String` — A masked copy of the token, safe to embed in a page
-- `fn` **verify**`(self: &Self, candidate: &str) -> bool` — Whether `candidate` (a value from [`masked`](Self::masked)) matches
+- `fn` **verify**`(self: &Self, candidate: &str) -> bool` — Whether `candidate` (a value from `masked`) matches
 
 ### `Middleware`
 
@@ -1493,7 +1493,7 @@ since they restate the trait's own API.
 - `fn` **up**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Rails' `/up`: 200 once the application has booted, 503 until then
 ## `controller::rate_limit`
 
-- `struct` **RateLimit** — A limit on the routes it is layered on. See the [module docs](self)
+- `struct` **RateLimit** — A limit on the routes it is layered on. See the module docs
 - `struct` **RateLimited** — The service of [`RateLimit`]
 
 ### `RateLimit`
@@ -1629,7 +1629,7 @@ since they restate the trait's own API.
 - `fn` **constraints**`(self: &Self) -> &[Constraint]` — The constraints, the route's own and its scopes'
 - `fn` **controller**`(self: &Self) -> &str` — The controller path: `api/posts`. Empty for a redirect, a mount or a
 - `fn` **default_params**`(self: &Self) -> &[(&str, &str)]` — The default parameters: `[("format", "json")]`
-- `fn` **defaults**`(self: &mut Self, defaults: I) -> &mut Self where I: IntoIterator<Item = (&str, &str)>` — Default parameters, read by [`Format`](crate::prelude::Format):
+- `fn` **defaults**`(self: &mut Self, defaults: I) -> &mut Self where I: IntoIterator<Item = (&str, &str)>` — Default parameters, read by `Format`:
 - `fn` **endpoint**`(self: &Self) -> &Endpoint` — What the route runs
 - `fn` **handler_id**`(self: &Self) -> Option<TypeId>` — The handler's type, for a route that runs a handler
 - `fn` **layer**`(self: &mut Self, layer: L) -> &mut Self where L: Layer<AxumRoute> + Clone + Send + Sync, L::Service: Service<Request> + Clone + Send + Sync, L::Service::Response: IntoResponse, L::Service::Error: Into<Infallible>, L::Service::Future: Send` — Wraps this route alone in `layer`, inside any scope layers
@@ -1697,8 +1697,8 @@ since they restate the trait's own API.
 - `fn` **redirect**`(self: &mut Self, path: &str, to: &str, status: u16) -> &mut Route` — `GET path` redirects to `to`, with each `{param}` of `to` filled from
 - `fn` **remove**`(self: &mut Self, name: &str) -> Result<Route>` — Removes the route named `name` and returns it
 - `fn` **replace**`(self: &mut Self, name: &str, handler: H) -> Result<&mut Route> where H: Handler<T, AppContext>` — Makes the route named `name` run `handler`, keeping its path, verbs,
-- `fn` **resource**`(self: &mut Self, resource: impl Trait)` — Draws a singular resource (see [`resource!`](crate::resource))
-- `fn` **resources**`(self: &mut Self, resources: impl Trait)` — Draws `resources` (see [`resources!`](crate::resources)): the
+- `fn` **resource**`(self: &mut Self, resource: impl Trait)` — Draws a singular resource (see `resource!`)
+- `fn` **resources**`(self: &mut Self, resources: impl Trait)` — Draws `resources` (see `resources!`): the
 - `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
 - `fn` **scope**`(self: &mut Self, path: &str, draw: F) where F: FnOnce` — Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`
 
@@ -1710,14 +1710,14 @@ since they restate the trait's own API.
 - `fn` **len**`(self: &Self) -> usize` — The number of routes
 - `fn` **new**`(routes: Vec<Route>) -> Self` — The table of `routes`, in drawing order
 - `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — The path of the route `handler` answers, its `{params}` filled:
-- `fn` **path_by_name**`(self: &Self, name: &str, params: &BTreeMap<String, String>) -> Result<String>` — Like [`path`](Self::path), with the handler given by name: the full
+- `fn` **path_by_name**`(self: &Self, name: &str, params: &BTreeMap<String, String>) -> Result<String>` — Like `path`, with the handler given by name: the full
 - `fn` **path_for**`(self: &Self, record: &M) -> Result<String>` — Where `record` lives: the route linked to its type with
 - `fn` **path_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — The path of the route named `name` (`post`, `new_post_comment`)
 - `fn` **recognize**`(self: &Self, method: &Method, path: &str) -> Option<Recognized>` — The route that answers `method` at `path`, with the values the path
 - `fn` **resolve**`(self: Self, _handler: H) -> Self where H: Handler<T, AppContext>` — Links records of type `M` to `handler`, so
 - `fn` **routes**`(self: &Self) -> &[Route]` — Every route, in drawing order
-- `fn` **url**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — [`path`](Self::path) with the configured host in front
-- `fn` **url_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — [`path_named`](Self::path_named) with the configured host in front
+- `fn` **url**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — `path` with the configured host in front
+- `fn` **url_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — `path_named` with the configured host in front
 - `fn` **with_host**`(self: Self, host: impl Trait) -> Self` — The same table with `host` (`http://localhost:5150`) in front of the
 
 ### `Segment`
@@ -2009,7 +2009,7 @@ since they restate the trait's own API.
 - `fn` **load_from_folder**`(self: &Self, path: &Path) -> Result<Config>` — Load environment variables from the given config path
 ## `error_reporter`
 
-- `type` **Context** — The extra facts of one report; build it with [`context!`](crate::context)
+- `type` **Context** — The extra facts of one report; build it with `context!`
 - `struct` **ErrorReport**` { message: String, details: String, context: Context, handled: bool }` — One reported error
 - `struct` **ErrorReporter** — `ctx.errors`: clones share their sinks
 - `trait` **ErrorSink** — A destination for error reports
@@ -2439,7 +2439,7 @@ since they restate the trait's own API.
 ## `notifications::destination`
 
 - `struct` **Destination**` { url: String, secret: Option<String>, headers: BTreeMap<String, String> }` — Where one delivery goes, as returned by [`Destinations::resolve`]
-- `trait` **Destinations** — Resolves the keys of [`Channel::slack_for`](super::Channel::slack_for)
+- `trait` **Destinations** — Resolves the keys of `Channel::slack_for`
 - `fn` **has_destinations**`(ctx: &AppContext) -> bool` — Whether `ctx` has [`Destinations`] registered
 - `fn` **set_destinations**`(ctx: &AppContext, destinations: impl Trait)` — Registers the app's [`Destinations`]. Call it once, from
 
@@ -2807,7 +2807,7 @@ since they restate the trait's own API.
 - `const` **TEST_PORT_SERVER** — The port on which the test server will run
 - `fn` **get_available_port**`() -> i32` — Returns a unique port number. Usually increments by 1 starting from 59126
 - `fn` **get_base_url_port**`(port: i32) -> String` — Constructs and returns the base URL used for the test server
-- `fn` **request**`(callback: F) where F: FnOnce, Fut: Future<Output = ()>` — Boots the app with [`boot_test`](super::app::boot_test) and calls `callback`
+- `fn` **request**`(callback: F) where F: FnOnce, Fut: Future<Output = ()>` — Boots the app with `boot_test` and calls `callback`
 - `fn` **request_with_config**`(config: RequestConfig, callback: F) where F: FnOnce, Fut: Future<Output = ()>` — [`request`] with a custom [`RequestConfig`]
 
 ### `RequestConfigBuilder`

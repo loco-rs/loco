@@ -1,4 +1,4 @@
-//! Unit H4 (D176): `HasManyOf::destroy`, `destroy_many` and `destroy_all` (Rails
+//! `HasManyOf::destroy`, `destroy_many` and `destroy_all` (Rails
 //! `collection.destroy(record)`, `collection.destroy([a, b])`, `collection.destroy_all`): the
 //! children are deleted through their own `DELETE` (callbacks run) whatever `dependent` says,
 //! where `delete` honours it (a relation with no `dependent` clears the key). The behaviour runs
@@ -116,7 +116,7 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
     assert_eq!(Bird::query().count().on(db).await?, 3);
 
     // Rails' `destroy` runs `destroy!` on the records it is given (`delete_records`): there is no read
-    // and no owner check, so another owner's child goes too (D1938).
+    // and no owner check, so another owner's child goes too.
     assert_eq!(birds.destroy(&stray).on(db).await?.len(), 1);
     assert!(
         Bird::find(stray.id).on(db).await.is_err(),

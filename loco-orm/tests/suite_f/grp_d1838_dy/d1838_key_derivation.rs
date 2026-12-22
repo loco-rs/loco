@@ -1,4 +1,4 @@
-//! D1838: `KeyGenerator::derive_key_from` is Rails' `ActiveSupport::KeyGenerator#generate_key`
+//! `KeyGenerator::derive_key_from` is Rails' `ActiveSupport::KeyGenerator#generate_key`
 //! (PBKDF2-HMAC, 2^16 iterations, `key_generator.rb`), so a key derived here equals the key
 //! Rails derives from the same password and salt. The expected hex strings come from
 //! `ruby -ropenssl -e 'puts OpenSSL::PKCS5.pbkdf2_hmac("some password", "salt", 65536, 32, OpenSSL::Digest::SHA256.new).unpack1("H*")'` (and SHA1 / SHA512 with 70 bytes) in Ruby 3.3.6.

@@ -1,4 +1,4 @@
-//! Unit XA (D2001): `#[column(normalize = f, apply_to_nil)]` (Rails `normalizes .., apply_to_nil: true`).
+//! `#[column(normalize = f, apply_to_nil)]` (Rails `normalizes .., apply_to_nil: true`).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

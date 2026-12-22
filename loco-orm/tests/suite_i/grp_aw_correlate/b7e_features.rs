@@ -1,4 +1,4 @@
-//! Unit B7-E (D159): one generic `transaction`, the `Writes<M>` bound, `Page` fields and
+//! One generic `transaction`, the `Writes<M>` bound, `Page` fields and
 //! `map`, `sum` / `minimum` / `maximum` / `average`, `find_or_create_by` /
 //! `create_or_find_by`, typed validation codes, error helpers, `Db::create_database` /
 //! `drop_database` / `reset_key_sequence`. SQL snapshots for both dialects; behaviour on
@@ -397,7 +397,7 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
         .await?;
     assert!(created);
     // The row exists and the model validates `unique`: Rails' `create` returns the invalid record
-    // without raising, so `create_or_find_by` reads nothing back (D1893); here that is the
+    // without raising, so `create_or_find_by` reads nothing back; here that is the
     // validation error, and an enclosing transaction is still usable.
     db.transaction(async |tx| {
         let refused = Tag::query()

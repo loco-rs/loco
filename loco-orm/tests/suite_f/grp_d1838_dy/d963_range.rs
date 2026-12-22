@@ -1,4 +1,4 @@
-//! Range functions and set operators (D963): `lower`, `upper`, `isempty`, `range_merge`, union,
+//! Range functions and set operators: `lower`, `upper`, `isempty`, `range_merge`, union,
 //! intersection and difference over `PgRange<T>` columns.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

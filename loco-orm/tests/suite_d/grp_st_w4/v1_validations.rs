@@ -1,4 +1,4 @@
-//! Unit V1 (D102): `#[validate(uniqueness)]`, `unique(scope = ..)`, `case_insensitive`,
+//! `#[validate(uniqueness)]`, `unique(scope = ..)`, `case_insensitive`,
 //! `allow_null`, and validation contexts (`on = create|update|name`). The uniqueness
 //! rule queries the database on the write's own executor (so inside its transaction),
 //! and leaves the record itself out on an update. SQL snapshots and behaviour run on

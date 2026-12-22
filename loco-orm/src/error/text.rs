@@ -118,7 +118,7 @@ pub mod fx {
     pub type FxHashSet<T> = HashSet<T, BuildHasherDefault<FxHasher>>;
 }
 
-/// `"MercedesCar".pluralize` (D249): Active Support's English plural rules, newest first
+/// `"MercedesCar".pluralize`: Active Support's English plural rules, newest first
 /// (irregulars, then the defaults down to `$` -> `s`), and its uncountable words.
 pub fn pluralize(word: &str) -> String {
     let w = Word {

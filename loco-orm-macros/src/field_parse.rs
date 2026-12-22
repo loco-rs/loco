@@ -136,7 +136,7 @@ pub fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                 continue;
             }
             // `foreign_type = imageable_class`, `foreign_key = imageable_identifier`: the two
-            // columns when they are not `<field>_type` and `<field>_id` (D223).
+            // columns when they are not `<field>_type` and `<field>_id`.
             Meta::NameValue(pair)
                 if pair.path.is_ident("foreign_type") || pair.path.is_ident("foreign_key") =>
             {
@@ -149,7 +149,7 @@ pub fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                 }
                 continue;
             }
-            // `id = (title, author)`: the composite key of the targets, one column each (D394).
+            // `id = (title, author)`: the composite key of the targets, one column each.
             Meta::NameValue(pair) if pair.path.is_ident("id") => {
                 let Expr::Tuple(tuple) = &pair.value else {
                     return Err(Error::new(
@@ -186,7 +186,7 @@ pub fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                 no_from = true;
                 continue;
             }
-            // `scope = f`: a typed scope over every target (D510b).
+            // `scope = f`: a typed scope over every target.
             Meta::NameValue(pair) if pair.path.is_ident("scope") => {
                 scope = Some(pair.value.clone());
                 continue;
@@ -307,7 +307,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
     let mut precision: Option<u32> = None;
-    // `#[column(decimal(p, s))]`: the scale Rails rounds an assigned decimal to (D2503).
+    // `#[column(decimal(p, s))]`: the scale Rails rounds an assigned decimal to.
     let mut decimal_scale: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_password: Option<u32> = None;
@@ -443,7 +443,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                         )?);
                     }
                     ("precision", Meta::NameValue(pair)) => {
-                        // `#[column(precision = n)]` (D266): a time column keeps `n` fractional
+                        // `#[column(precision = n)]`: a time column keeps `n` fractional
                         // digits, as Rails' `precision:` casts on assignment. It is a
                         // `normalize` with the type's truncation.
                         let digits: u32 = int_value(
@@ -640,7 +640,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
         ));
     }
     let timestamp_name = name == "created_at" || name == "updated_at";
-    // `created_at` / `updated_at` are managed whether the column is NOT NULL or nullable (Rails allows a NULL stamp: D2505).
+    // `created_at` / `updated_at` are managed whether the column is NOT NULL or nullable (Rails allows a NULL stamp).
     let implicit = !unmanaged && declared.is_none() && timestamp_name && is_timestamp(&ty);
     let stamp = declared.or_else(|| {
         implicit.then(|| {
@@ -663,7 +663,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
             ),
         ));
     }
-    // `generate = f` may fill a key (a `Uuid` primary key, D221); the bare callback form may not.
+    // `generate = f` may fill a key (a `Uuid` primary key); the bare callback form may not.
     let key_field = key_attr || name == "id";
     if generate.is_some()
         && (managed
@@ -731,7 +731,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
     let kind = match morph_attr {
-        // `Option<Morph>`: both columns are NULL together (SPEC §5.5, D207).
+        // `Option<Morph>`: both columns are NULL together (SPEC §5.5).
         Some(attr) => FieldKind::Morph(Box::new(parse_morph(&attr, &ty)?)),
         None => FieldKind::Plain,
     };
@@ -772,7 +772,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
 }
 
 // ---------------------------------------------------------------------------
-/// `#[delegated_type(role(A, B), over = field)]` (D235): a typed closed set of delegates that
+/// `#[delegated_type(role(A, B), over = field)]`: a typed closed set of delegates that
 /// reads one `#[polymorphic]` field.
 pub struct DelegatedDecl {
     pub(crate) role: Ident,
@@ -833,7 +833,7 @@ pub fn replace_self_type(ty: &mut syn::Type, name: &syn::Ident) {
     }
 }
 
-/// D1971, Rails-style: declarations imply columns. A lone `belongs_to(rel: Parent)` adds
+/// Rails-style: declarations imply columns. A lone `belongs_to(rel: Parent)` adds
 /// `rel_id: Id<Parent>` (`Option` when `optional`), `#[model(timestamps)]` adds
 /// `created_at` / `updated_at`, and a `has_many(.., counter_cache)` adds its `i64` count column
 /// (default 0). A field the struct lists itself always wins, so nothing already written changes.

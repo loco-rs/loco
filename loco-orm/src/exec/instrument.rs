@@ -1,4 +1,4 @@
-//! Statement instrumentation (SPEC §7.8, D73): every statement an executor sends is
+//! Statement instrumentation (SPEC §7.8): every statement an executor sends is
 //! reported to the hooks registered on its `Db`, with its binds, timing and outcome.
 
 use std::panic::Location;
@@ -41,7 +41,7 @@ pub enum DeprecationMode {
 }
 
 /// `deprecated_associations_options`: the mode, and whether a report carries the call
-/// site (`backtrace`; kept for the API, see D131).
+/// site (`backtrace`; kept for the API, unused: an async chain has no call site).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DeprecatedAssociations {
     /// What a use does.
@@ -216,7 +216,7 @@ pub struct Hooks {
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
     inst_list: RwLock<Vec<InstHook>>,
-    /// `ActiveRecord.action_on_strict_loading_violation = :log` (D1907): a lazy read on a strict row
+    /// `ActiveRecord.action_on_strict_loading_violation = :log`: a lazy read on a strict row
     /// runs and is reported to `strict_list` instead of failing.
     strict_log: std::sync::atomic::AtomicBool,
     strict_list: RwLock<Vec<StrictHook>>,
@@ -228,33 +228,33 @@ pub struct Hooks {
     commit_reverse: std::sync::atomic::AtomicBool,
     /// `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`.
     commit_first: std::sync::atomic::AtomicBool,
-    /// Upsert conflict targets already checked against the table's unique indexes (D220):
+    /// Upsert conflict targets already checked against the table's unique indexes:
     /// a target is read once per pool, and only a target that passed is kept.
     verified_targets: std::sync::Mutex<std::collections::HashSet<String>>,
-    /// Rails' `schema_cache.indexes`: a table's indexes, read once per pool (D230).
-    /// The pool's query-log configuration (D230).
+    /// Rails' `schema_cache.indexes`: a table's indexes, read once per pool.
+    /// The pool's query-log configuration.
     query_logs: RwLock<Option<Arc<crate::query_logs::Active>>>,
     /// Whether `query_logs` holds a configuration: read first, so a pool without one never
-    /// touches the lock on a statement (P11).
+    /// touches the lock on a statement.
     query_logs_on: std::sync::atomic::AtomicBool,
     /// The column lists of a table's unique, non-partial, non-expression indexes.
     index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
     /// Rails' `schema_cache.columns_hash` reduced to what `unsaved` reads: each column's
-    /// literal default text, per table (D403).
+    /// literal default text, per table.
     default_cache: std::sync::Mutex<std::collections::HashMap<String, ColumnTexts>>,
     /// Rails' `schema_cache.columns_hash`: a table's columns as the pool last read them, kept
     /// until `reset_column_information`, a `create_table` / `drop_table` / `rename_table`, or
     /// `clear_schema_cache` (an `add_column` does not clear it, as in Rails).
     column_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<CachedColumn>>>>,
-    /// The pool's signing verifiers (D241).
+    /// The pool's signing verifiers.
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
     /// The statements the pool has sent, least recently used first (Rails' adapter
-    /// `@statements`, D250); bounded by `statement_cache_capacity`.
+    /// `@statements`); bounded by `statement_cache_capacity`.
     prepared: std::sync::RwLock<Vec<String>>,
     prepared_capacity: Capacity,
     /// The pool's dialect, to write values into a statement when it is not prepared.
     dialect: std::sync::OnceLock<super::Dialect>,
-    /// `default_timezone(Local)` (D1849).
+    /// `default_timezone(Local)`.
     local: std::sync::atomic::AtomicBool,
 }
 
@@ -564,7 +564,7 @@ impl Hooks {
         {
             active.tag(statement, context);
         }
-        // `default_timezone :local` (D1849): the statement says so, and a timestamp is local wall time in
+        // `default_timezone :local`: the statement says so, and a timestamp is local wall time in
         // the text SQLite stores and in a literal written into the SQL.
         let local = self.local();
         statement.local = local;
@@ -581,7 +581,7 @@ impl Hooks {
                 }
             }
         }
-        // `prepared_statements: false`: Rails writes the values into the SQL (D1901).
+        // `prepared_statements: false`: Rails writes the values into the SQL.
         if !self.prepares_statements()
             && !statement.binds.is_empty()
             && let Some(dialect) = self.dialect.get().copied()
@@ -1251,7 +1251,7 @@ impl StrictLoadingEvent<'_> {
     }
 }
 
-/// A result set turned into records (Rails `instantiation.active_record`, D235): the model
+/// A result set turned into records (Rails `instantiation.active_record`): the model
 /// and how many rows were instantiated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InstantiationEvent<'a> {

@@ -1,4 +1,4 @@
-//! Features of unit T1 (D99): `has_one … through` with `source_type`. SQL snapshots for
+//! `has_one … through` with `source_type`. SQL snapshots for
 //! SQLite and Postgres; the behaviour runs against SQLite always and Postgres when
 //! `ORM_PG_URL` is set.
 

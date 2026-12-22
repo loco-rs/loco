@@ -1,4 +1,4 @@
-//! Unit SC: a target's `default_scope` read through associations, as Rails reads it. The
+//! A target's `default_scope` read through associations, as Rails reads it. The
 //! association reader, `joins`, `left_joins`, `includes`, `preload` and `eager_load` all carry
 //! the target's default scope; `Model::unscoped` on the owner leaves it on the association; the
 //! `*_unscoped` forms are Rails' `Target.unscoped { owner.assoc }`.

@@ -389,7 +389,7 @@ impl Erased<'_> {
     }
 }
 
-/// An executor that can take row locks: the primary, not a `Replica` (D71.5).
+/// An executor that can take row locks: the primary, not a `Replica`.
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot take row locks; `lock` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)",

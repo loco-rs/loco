@@ -1,4 +1,4 @@
-//! Unit RR (D219): record-level persistence features. `Query::readonly()` rows that cannot be
+//! Record-level persistence features. `Query::readonly()` rows that cannot be
 //! written, `#[column(normalize = f)]`, `#[column(secure_token)]` with `regenerate`, `touch_at`
 //! and `touch_later`. SQL snapshots run for both dialects; behaviour runs on SQLite always and on
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §119 is `guide_record_page`.

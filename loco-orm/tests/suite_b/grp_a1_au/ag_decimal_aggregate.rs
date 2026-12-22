@@ -1,4 +1,4 @@
-//! D866: a `Decimal` compared against a numeric aggregate on SQLite. A text bind is only
+//! A `Decimal` compared against a numeric aggregate on SQLite. A text bind is only
 //! coerced by a column's affinity, never against `SUM(..)`, so `HAVING SUM(x) <> 0` was true
 //! for every group.
 

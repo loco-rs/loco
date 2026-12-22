@@ -1,5 +1,5 @@
 //! A `has_one` with `dependent: :delete` / `:nullify` loads its row and writes only when there is one (Rails
-//! `HasOneAssociation#delete`); a `has_many` `delete_all` / `nullify` sends its statement whatever is there (D2210).
+//! `HasOneAssociation#delete`); a `has_many` `delete_all` / `nullify` sends its statement whatever is there.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use super::scratch;

@@ -1,4 +1,4 @@
-//! D870+ (D960): `change_column` type changes — a custom `USING` expression, `timestamp`
+//! `change_column` type changes — a custom `USING` expression, `timestamp`
 //! ↔ `datetime`, arrays — on PostgreSQL (`ORM_PG_URL`) and SQLite. These are the
 //! `adapters/postgresql/{change_schema,array,timestamp,uuid}_test.rb` behaviours.
 

@@ -1,4 +1,4 @@
-//! A filtered `with_count(rel.filter(..))` and a nested `includes(rel.with_count(..))` (D1342): the
+//! A filtered `with_count(rel.filter(..))` and a nested `includes(rel.with_count(..))`: the
 //! count restricted by a condition, and a count loaded for the rows of a preload. Statements and
 //! rows on SQLite always, Postgres when `ORM_PG_URL` is set. Guide §357.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

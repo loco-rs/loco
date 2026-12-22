@@ -1,4 +1,4 @@
-//! `update_counters` and `reset_counters` (Rails `CounterCache`, D165): one builder over the
+//! `update_counters` and `reset_counters` (Rails `CounterCache`): one builder over the
 //! keys of the rows, `Topic::counters([id]).add(Topic::replies_count, 2).update().on(&db)`.
 //!
 //! A delta is `col = COALESCE(col, 0) + n` (never a read-modify-write), the lock version of a

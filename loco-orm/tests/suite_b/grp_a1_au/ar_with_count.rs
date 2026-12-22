@@ -1,4 +1,4 @@
-//! `Query::with_count(Model::relation)` (D1324): the number of rows a `has_many` reaches, loaded
+//! `Query::with_count(Model::relation)`: the number of rows a `has_many` reaches, loaded
 //! next to the rows in one extra statement, as `<relation>_count()`. SQLite always, Postgres
 //! when `ORM_PG_URL` is set. Guide `querying.md` §351.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

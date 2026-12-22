@@ -1,4 +1,4 @@
-//! D659: column collation, reflected and changed (Rails `adapters/{postgresql,sqlite3}/
+//! Column collation, reflected and changed (Rails `adapters/{postgresql,sqlite3}/
 //! collation_test.rb`): a string/text column keeps its collation across `create_table`,
 //! `add_column` and `change_column`, and `connection.columns` reports it. SQLite always,
 //! Postgres when `ORM_PG_URL` is set.

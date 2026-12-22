@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pg_isolate.sh CMD...: run CMD against a private PostgreSQL database (D1421).
+# pg_isolate.sh CMD...: run CMD against a private PostgreSQL database.
 # Creates `orm_iso_<pid>_<rand>` on the server ORM_PG_URL points at, exports ORM_PG_URL (and
 # DATABASE_URL, if it was equal to it) for that database, runs CMD, then drops the database.
 # Two commands wrapped this way never share tables, so PG test binaries need no --test-threads=1

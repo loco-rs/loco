@@ -1,4 +1,4 @@
-//! Range value mechanics the Rails `range_test` rows exercise (D1613): every range type reads
+//! Range value mechanics the Rails `range_test` rows exercise: every range type reads
 //! back normalised, endless, beginless and empty ranges, microsecond and time zone fidelity,
 //! range arrays, equality and `IN` over ranges, bulk update, and the migration DDL. PostgreSQL
 //! only (SQLite reports `Unsupported`); the live run needs `ORM_PG_URL`.
@@ -228,7 +228,7 @@ async fn range_rows() -> Result<()> {
     assert_eq!(row.r4, Some(PgRange::from(100..200)));
 
     // Infinite bounds: a finite-bounded range type refuses them (typed decode error), and an
-    // `Infinitable` range holds them and round-trips (D1614).
+    // `Infinitable` range holds them and round-trips.
     raw::execute(
         "INSERT INTO d1613_spans (name, ts) VALUES ('inf', '[-infinity,infinity]'::tsrange)",
     )

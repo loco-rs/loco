@@ -1,4 +1,4 @@
-//! D2701: `as_json` key order. `only` lists the keys in the order it names them; without `only` the keys
+//! `as_json` key order. `only` lists the keys in the order it names them; without `only` the keys
 //! follow the model's columns; an included relation comes after the columns, in the order `include` names them.
 use loco_orm::prelude::*;
 use loco_orm::raw;

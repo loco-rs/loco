@@ -1,5 +1,5 @@
 //! Key providers (Rails `ActiveRecord::Encryption::{KeyProvider, DerivedSecretKeyProvider,
-//! DeterministicKeyProvider, EnvelopeEncryptionKeyProvider}`; D1300).
+//! DeterministicKeyProvider, EnvelopeEncryptionKeyProvider}`).
 //!
 //! A provider answers two questions: *which key encrypts a new value* and *which keys may
 //! decrypt this stored message*. [`Encryptor`](crate::Encryptor) asks it on every call, so a
@@ -18,7 +18,7 @@ use crate::crypto::{
 };
 
 /// The id of a key: a short fingerprint stored in the message when `store_key_references` is on
-/// (Rails `Key#id`: the first four hex digits of the SHA-1 of the secret, D2123).
+/// (Rails `Key#id`: the first four hex digits of the SHA-1 of the secret).
 #[must_use]
 pub fn key_id(key: &Key) -> String {
     let digest = sha1::Sha1::digest(&key.secret);

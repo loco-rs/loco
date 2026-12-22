@@ -1,4 +1,4 @@
-//! PARTIAL rows from the deferred audit: serial columns with collided / long sequence names,
+//! PostgreSQL reflection cases: serial columns with collided / long sequence names,
 //! the reflected `ltree` column, and `citext` added to an existing table.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

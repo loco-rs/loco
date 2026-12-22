@@ -1,4 +1,4 @@
-//! SQL log bind filtering (unit ST, D1010): a default filter masks the bind, and the log shows it
+//! SQL log bind filtering: a default filter masks the bind, and the log shows it
 //! again once the filter is reset.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

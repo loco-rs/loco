@@ -1,4 +1,4 @@
-//! Constraint names are Rails' (D1934): a foreign key is `fk_rails_` and the first ten hex digits of the SHA-256 of
+//! Constraint names are Rails': a foreign key is `fk_rails_` and the first ten hex digits of the SHA-256 of
 //! `"<table>_<column>_fk"` and keeps its name through `rename_table`; a named check keeps the name it is given.
 //! SQLite always (the names are in the table's SQL), PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

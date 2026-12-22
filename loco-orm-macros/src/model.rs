@@ -63,7 +63,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     inject_secure_fields(&mut named.named, &secure);
     let mut parsed = Vec::new();
     for field in &mut named.named {
-        // `id: Id<Self>` reads as the model's own key (D756).
+        // `id: Id<Self>` reads as the model's own key.
         replace_self_type(&mut field.ty, &item.ident);
         let krate = crate_tokens(args.krate.as_ref());
         apply_encrypts(field, &krate)?;
@@ -71,7 +71,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =
         parsed.into_iter().partition(|f| !f.transient);
-    // A `#[polymorphic]` over a column pair an earlier one stores is an alias of it (D447).
+    // A `#[polymorphic]` over a column pair an earlier one stores is an alias of it.
     for at in 0..fields.len() {
         let FieldKind::Morph(morph) = &fields[at].kind else {
             continue;
@@ -96,7 +96,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             fields[at].alias_of = Some(primary);
         }
     }
-    // A key column of `id = (..)` that is also an ordinary field is read from the field (D447).
+    // A key column of `id = (..)` that is also an ordinary field is read from the field.
     for at in 0..fields.len() {
         let FieldKind::Morph(morph) = &fields[at].kind else {
             continue;
@@ -204,7 +204,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     // (reflection.rb `derive_fk_query_constraints`): the list is at most two columns and holds the
     // primary key; the key's place takes `<owner>_id` (`model_name.foreign_key`, whatever the key is
     // called) and the other column keeps its name on the
-    // target. The link then runs over the constraints (`primary_key = (..)`, D206).
+    // target. The link then runs over the constraints (`primary_key = (..)`).
     if !args.constraints.is_empty() {
         let owner = item.ident.to_string();
         let key_name = fields.iter().find(|f| f.key).map(|f| f.ident.clone());
@@ -268,7 +268,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         return Err(Error::new(
             relation.name.span(),
             "a `has_many` or `has_one` over a composite key names its foreign key as a \
-             tuple: `foreign_key = (shop_id, order_id)` (D206)",
+             tuple: `foreign_key = (shop_id, order_id)`",
         ));
     }
     if let Some(key) = key
@@ -282,7 +282,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     if key.is_none()
         && let Some(relation) = relations.iter().find(|r| {
             !matches!(r.kind, RelationKind::BelongsTo)
-                // A composite-key model's relations carry a composite link (D206).
+                // A composite-key model's relations carry a composite link.
                 && (composite.is_empty()
                     || (r.foreign_key_rest.is_empty()
                         && r.primary_key.is_none()
@@ -364,7 +364,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         },
     );
     // Every generated function is `#[inline]`: compiled where it is called, not as a root of
-    // the model's crate (D3790).
+    // the model's crate.
     let generated = generator.generate()?;
     let generated = inline_fns::inline_fns(quote! { #debug #generated });
     Ok(quote! {
@@ -436,7 +436,7 @@ fn alias_relative_targets(model: &syn::Ident, relations: &mut [RelationDecl]) ->
     })
 }
 
-/// The `Debug` of a model (D254): the derived output, one `Show` hook per column for `filter_attributes`.
+/// The `Debug` of a model: the derived output, one `Show` hook per column for `filter_attributes`.
 pub fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], krate: Option<&syn::Path>) -> Tokens {
     let krate = crate_tokens(krate);
     let p = quote!(#krate::__private);
@@ -491,7 +491,7 @@ pub struct Generator<'a> {
     pub(crate) key: Option<&'a FieldInfo>,
     /// The fields of a composite key (`primary_key = (a, b)`), empty for any other model.
     pub(crate) composite: Vec<&'a FieldInfo>,
-    /// The fields of `query_constraints = (..)`, in the order declared (D251).
+    /// The fields of `query_constraints = (..)`, in the order declared.
     pub(crate) constraints: Vec<&'a FieldInfo>,
     /// Not a view: `new`, `insert_all`, setters and bulk writes are generated.
     pub(crate) writable: bool,
@@ -512,7 +512,7 @@ pub struct Generator<'a> {
     pub(crate) default_load: Vec<Ident>,
     pub(crate) default_eager: Vec<Ident>,
     pub(crate) strict_by_default: bool,
-    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`, D2114).
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`).
     pub(crate) n_plus_one: bool,
     pub(crate) implicit: Vec<Ident>,
     pub(crate) implicit_only: bool,
@@ -618,7 +618,7 @@ impl<'a> Generator<'a> {
             sti,
             filter: args.filter.clone(),
             extras: args.extras.clone(),
-            // `base = Base` (D1836) names the model the polymorphic reference stores; it is the first
+            // `base = Base` names the model the polymorphic reference stores; it is the first
             // widening target, as `within = [Base, ..]` would say.
             sti_within: args
                 .sti
@@ -640,7 +640,7 @@ impl<'a> Generator<'a> {
         }
     }
 
-    /// The `Model` items of Rails' `Integration` (D255): cache key settings, the cache
+    /// The `Model` items of Rails' `Integration`: cache key settings, the cache
     /// timestamp and the `to_param` text.
     pub(crate) fn integration_items(&self) -> Tokens {
         let p = &self.krate;
@@ -708,7 +708,7 @@ impl<'a> Generator<'a> {
         self.key.is_some() || !self.composite.is_empty()
     }
 
-    /// `Model::__static_sql` (D3798): written for a model with one key column, plain columns, no
+    /// `Model::__static_sql`: written for a model with one key column, plain columns, no
     /// single-table inheritance, no soft delete, no `select_star` and no `query_constraints`; the others keep the
     /// trait's default and render every statement.
     pub(crate) fn static_sql(&self) -> Option<Tokens> {
@@ -873,7 +873,7 @@ impl<'a> Generator<'a> {
         })
     }
 
-    // -- scope key and CTE shape (D71.1, D71.7) ---------------------------
+    // -- scope key and CTE shape ---------------------------
 
     /// `ScopeKey`: the table name's 64-bit FNV-1a hash as 32 base-4 digit types,
     /// so `Cond<Self> & Cond<Self>` stays `Cond<Self>`. `Shaped`: the row type a

@@ -1,4 +1,4 @@
-//! Rails `sqlite3_adapter_test` pragma overrides not pinned elsewhere (unit XB, D1833):
+//! Rails `sqlite3_adapter_test` pragma overrides not pinned elsewhere:
 //! `test_overriding_default_{foreign_keys,synchronous,journal_mode,journal_size_limit,mmap_size,
 //! cache_size}_pragma` on both a file and an in-memory database, the Rails spellings of a
 //! boolean (`false`, `0`, `off`) and a number given as text, and a malformed value that errors.

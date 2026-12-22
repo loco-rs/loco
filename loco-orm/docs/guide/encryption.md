@@ -216,7 +216,7 @@ checks it: one query per key (the current ciphertext, each previous scheme's, th
 is supported), and one `taken` for each query that finds a row. A previous scheme that serializes to the current
 ciphertext (Rails ignores `key:` for a deterministic attribute) reports the same row twice, as Rails' `errors.details`
 does; on a `DOWNCASE` scheme the previous queries lowercase the ciphertext text, as Rails does under `without_encryption`,
-and find nothing (XF, D1863; `tests/xf_encrypt_unique.rs`).
+and find nothing (`tests/xf_encrypt_unique.rs`).
 
 ## 5. Fixtures
 
@@ -364,7 +364,7 @@ assert!(Reverse.encrypted("cba"));
 ## 7. Not covered
 
 (deferred: encryption) Default / opted-in uniqueness "mixing" with unencrypted data, which
-needs extended queries (RF); old-scheme uniqueness (RF previous schemes); fixture
+needs extended queries; old-scheme uniqueness (previous schemes); fixture
 `ignore_case`; Rails `TypeError` rows, impossible to write against typed
 columns; MessagePack on a text column (the type system routes it to `EncryptedBinary`).
 
@@ -428,7 +428,7 @@ insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<De
 **Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column
 already holds is no change (`saved_change_to_attribute` is false), though a fresh seal of it differs.
 
-## 229. Encrypted attributes that ignore case (RF, D972)
+## 229. Encrypted attributes that ignore case
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
 and an `original_name` column that keeps the case. Here that is two typed fields tied by
@@ -474,14 +474,14 @@ Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
 `read` falls back to the folded value for a row that has no `original_name`. `Name::queries(..)`
 gives the `in_list` candidates over previous schemes and unencrypted data.
 
-## 230. Encryption row tests: messages, properties, serializer, unencrypted data (RF, D973)
+## 230. Encryption row tests: messages, properties, serializer, unencrypted data
 
 `tests/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
-## 231. Names added by other units, as the guide now states them (HP, D1154)
+## 231. Names added by other units, as the guide now states them
 
 **Encryption** (`loco_orm::crypto`, `loco_orm::encryption`). `Cipher` is AES-256-GCM, whose `iv_length()`
 is its nonce size. A `Compressor` turns a payload into bytes with `deflate` and back with `inflate`;
@@ -679,7 +679,7 @@ protecting_encrypted_data_sync(|| {
 # Ok(()) }
 ```
 
-## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
+## 454. STI, encrypted columns, counters and callbacks together
 
 The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(uniqueness)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
 
@@ -687,11 +687,11 @@ Three things to know when the column text must equal Rails':
 
 - `#[db_enum(text)]` stores the `snake_case` variant name. An STI column that holds `Patient` needs `#[stored("Patient")]` on the variant.
 - `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
-- Table names and `through` source names use a port of Active Support's inflector (D1119): `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
+- Table names and `through` source names use a port of Active Support's inflector: `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
 
 Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
 
-## 522. Lossy plaintext, SQLite pragma values (XB, D1833)
+## 522. Lossy plaintext, SQLite pragma values
 
 `Encrypted::<S>::from_utf8_lossy(bytes)` builds an encrypted value from bytes that may not be UTF-8:
 invalid sequences become `U+FFFD` before the value is encrypted, which is Rails'
@@ -752,7 +752,7 @@ On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789
 
 An aggregate over a limited relation follows Rails: `limit(n)` for n above zero still aggregates every row, but `limit(0)` or any `offset` leaves no row, so `sum` is zero and `maximum`, `minimum` and `average` are `None`. `count` is different: it counts the limited relation (a subquery). Keyset pages are an ordinary `filter(id.gt(last)).order(id).limit(n)`; `in_batches(of)` takes `.start`, `.finish` and `.order(BatchOrder::Desc)`, and a limit on the query bounds the total.
 
-## 584. `frozen_encryption` as a context property (XB, D2139)
+## 584. `frozen_encryption` as a context property
 
 `EncryptionContext::new().frozen_encryption(true)` (Rails `with_encryption_context frozen_encryption: true`) makes a write that changes an encrypted attribute invalid ("can't be modified because it is encrypted"); other attributes save as usual. `protecting_encrypted_data` is this plus the encrypting-only mode, so it is frozen too unless a nested scope says `frozen_encryption(false)`.
 
@@ -782,7 +782,7 @@ let r = with_encryption_context(EncryptionContext::new().frozen_encryption(true)
 # Ok(()) }
 ```
 
-## 592. Reference: the remaining public names (D3817)
+## 592. Reference: the remaining public names
 
 Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
 
@@ -799,7 +799,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 |---|---|
 | `EncryptedDocument` | A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T` is written as JSON, the JSON text is encrypted, and the encrypt |
 | `auto_filtered_parameters` | The parameter names an application should filter from its logs for the encrypted columns of `M` (Rails `ActiveRecord::Encryption::AutoFilteredParameters`): `mod |
-| `compressor_id` | The compressor of this key set (Rails `encryptor.compressor`), as its type: crate::crypto::Zlib unless Encryptor::with_compressor set another (D2129). |
+| `compressor_id` | The compressor of this key set (Rails `encryptor.compressor`), as its type: crate::crypto::Zlib unless Encryptor::with_compressor set another. |
 | `try_with_compressor` | Encryptor::with_compressor that reports the refused combination: a custom compressor with `compress` off is `Errors::Configuration` ("compressor: can't be used  |
 | `unique_forms` | The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the current ciphertext, each previous deterministic scheme's, then  |
 
@@ -814,4 +814,4 @@ Public names the topics of this page use that no earlier section names. Each is 
 | Name | What it is |
 |---|---|
 | `PasswordInput` | What an assignment of the virtual `password`, `password_confirmation` and `password_challenge` attributes of Rails' `has_secure_password` carries (`None`: not a |
-| `validate_password` | Rails' `has_secure_password` validations (D1868), as `(attribute, message)` pairs in Rails' order. |
+| `validate_password` | Rails' `has_secure_password` validations, as `(attribute, message)` pairs in Rails' order. |

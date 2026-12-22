@@ -1,4 +1,4 @@
-//! Encrypted attributes (D908): `Encrypted<S>` columns, deterministic and not, keys from config,
+//! Encrypted attributes: `Encrypted<S>` columns, deterministic and not, keys from config,
 //! key rotation, unencrypted-data support, and equality queries on deterministic columns.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

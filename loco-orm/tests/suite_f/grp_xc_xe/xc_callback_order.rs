@@ -1,4 +1,4 @@
-//! Callback order and halting (D1917). Rails keeps `before_save`, `around_save` and `after_save` in one list:
+//! Callback order and halting. Rails keeps `before_save`, `around_save` and `after_save` in one list:
 //! a callback runs where it stands in it (`before`s front to back, an `around` nests the rest, `after`s back
 //! to front), `prepend: true` puts one first, and every `after_*` is registered with `prepend: true`
 //! (`activemodel/lib/active_model/callbacks.rb` `_define_after_model_callback`), so its own `prepend` changes

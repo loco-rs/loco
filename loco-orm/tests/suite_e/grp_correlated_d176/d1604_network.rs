@@ -1,4 +1,4 @@
-//! Network addresses (D1604): `inet`, `cidr`, `macaddr` read and write, `<<` `>>` `<<=` `>>=`,
+//! Network addresses: `inet`, `cidr`, `macaddr` read and write, `<<` `>>` `<<=` `>>=`,
 //! `family` `masklen` `host` `network` `broadcast` `netmask` `set_masklen`, address arithmetic,
 //! `trunc` and bit operators on `macaddr`. PostgreSQL only; SQLite reports `Unsupported`.
 

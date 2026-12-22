@@ -1,4 +1,4 @@
-//! `Model.new(..)` as a value (D403): an unsaved record that compares the way Rails'
+//! `Model.new(..)` as a value: an unsaved record that compares the way Rails'
 //! `ActiveRecord::Core#==` does.
 
 use std::marker::PhantomData;

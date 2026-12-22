@@ -1,7 +1,7 @@
 //! Time-zone-aware attributes (`time_zone_aware_attributes`, `datetime_with_timezone_awareness`,
-//! the pg/timestamp zone rows; ST, D1424). loco-orm has one zone: a `Timestamp` is a UTC instant. An
+//! the pg/timestamp zone rows). loco-orm has one zone: a `Timestamp` is a UTC instant. An
 //! offset time converts on the way in and the instant, not the offset, is stored and read back, on
-//! both dialects. Per-attribute zone conversion is an intentional divergence (R17).
+//! both dialects. Per-attribute zone conversion is an intentional divergence.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::{DateTime, FixedOffset, Utc};

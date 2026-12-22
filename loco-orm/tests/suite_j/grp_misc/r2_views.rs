@@ -1,4 +1,4 @@
-//! R2: `#[model(view)]` (read-only, keyed only by an explicit `#[primary_key]`) and
+//! `#[model(view)]` (read-only, keyed only by an explicit `#[primary_key]`) and
 //! `#[model(primary_key = none)]` (writable, no key), on SQLite and (with `ORM_PG_URL`)
 //! Postgres. The examples of `docs/guide/basics.md` §4.1 are the items between
 //! the `// guide:` markers here, verbatim. The compile-time halves are

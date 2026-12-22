@@ -1,4 +1,4 @@
-//! Single-table inheritance (unit T2, D116): a subtype is a model over the base table with a
+//! Single-table inheritance: a subtype is a model over the base table with a
 //! `type IN (..)` condition that survives `unscoped()`; creating one writes its discriminator;
 //! `becomes` reads a row as a sibling; a closed `#[sti_enum]` family answers what a base row
 //! is, and an unknown discriminator is `Error::Decode`. SQL snapshots for SQLite and

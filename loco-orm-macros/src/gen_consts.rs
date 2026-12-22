@@ -73,7 +73,7 @@ impl Generator<'_> {
                 });
                 enums.push(quote! {
                     /// The delegate classes of a polymorphic reference: Rails' `entryable_class`,
-                    /// as a closed set (D235).
+                    /// as a closed set.
                     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
                     #vis enum #class {
                         #(#variants,)*
@@ -355,7 +355,7 @@ impl Generator<'_> {
         let mut consts: Vec<Tokens> = names
             .map(|name| quote! { pub const #name: #module::__col::#name = #module::#name; })
             .collect();
-        // `alias_attribute :heading, :title` (D1897): a second const of the same column, so a
+        // `alias_attribute :heading, :title`: a second const of the same column, so a
         // condition, an order, a select or a group by the alias is the column.
         for (alias, target) in &self.aliases {
             let Some(field) = self.fields.iter().find(|f| f.column == *target) else {
@@ -486,7 +486,7 @@ impl Generator<'_> {
 
                 /// A new record that starts from another record's attributes (Rails `dup` /
                 /// `clone` of a stored record): every column but the key, the managed
-                /// timestamps and the lock version (D741: a copy starts at the default) is copied, so the draft holds what the record holds and is dirty
+                /// timestamps and the lock version (a copy starts at the default) is copied, so the draft holds what the record holds and is dirty
                 /// in each column that differs from a fresh `new()`.
                 #[must_use]
                 pub fn new_from(record: &#model) -> #krate::Build<#model> {
@@ -816,7 +816,7 @@ impl Generator<'_> {
         });
         let normalize_impl = (!normalize_fns.is_empty())
             .then(|| quote! { impl #model { #(#normalize_fns)* } #(#normalize_cmp)* });
-        // `strict_loading_by_default` with `strict_loading_mode = "n_plus_one_only"` (D2114): a plain
+        // `strict_loading_by_default` with `strict_loading_mode = "n_plus_one_only"`: a plain
         // record lazy-loads, and the rows a `has_many` reads come back strict (`NPlusOneRecord`).
         // The inherent methods shadow `Record`'s, so the mode applies to `row.related(..)` of the model.
         let n_plus_one_impl = self.n_plus_one.then(|| {

@@ -1,4 +1,4 @@
-//! A typed role/shard registry (D1413): Rails `connects_to` + `connected_to(role:, shard:)`,
+//! A typed role/shard registry: Rails `connects_to` + `connected_to(role:, shard:)`,
 //! `connected_to_many` and the per-class swaps of `connection_swapping_nested_test`, as values.
 //!
 //! * [`Registry`] maps a [`Base`] (the abstract class a family of models hangs off) and a

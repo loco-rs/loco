@@ -1,6 +1,6 @@
-//! KPI 12, E axis: the lock, constraint, race, pool, read-only and schema-change fault cells of
-//! `taxonomy.toml` `[E.values]`, each injected for real (a second session, a barrier, a closed
-//! pool, a DDL under a cached statement) on SQLite and, where the cell's `d` list says so and
+//! Error injection: the lock, constraint, race, pool, read-only and schema-change fault cells,
+//! each injected for real (a second session, a barrier, a closed
+//! pool, a DDL under a cached statement) on SQLite and, where the cell applies to it and
 //! `ORM_PG_URL` is set, on PostgreSQL. Every cell asserts the error is the typed one
 //! (`Error::Deadlock`, `UniqueViolation`, ..), what `is_retryable` says, and what the database
 //! holds afterwards.
@@ -669,7 +669,7 @@ async fn e_sqlite_busy() {
 
             let timed = |what: &str, out: Result<()>, t: Instant| {
                 let err = out.unwrap_err();
-                // SQLite BUSY is a `StatementTimeout`, as Rails maps it (D1838).
+                // SQLite BUSY is a `StatementTimeout`, as Rails maps it.
                 assert!(
                     matches!(err, Error::StatementTimeout { .. }),
                     "{mode:?} {what}: {err:?}"

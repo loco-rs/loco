@@ -1,4 +1,4 @@
-//! Scoped, explicit write guards (D219): [`NoTouch`] is Rails' `Model.no_touching { .. }` and
+//! Scoped, explicit write guards: [`NoTouch`] is Rails' `Model.no_touching { .. }` and
 //! [`Suppressed`] is `Model.suppress { .. }`, as values instead of a block over class state.
 //!
 //! A guard wraps one executor and answers for the tables it names. Nothing is ambient: a
@@ -179,7 +179,7 @@ macro_rules! guard {
 }
 
 guard!(
-    /// `Model.no_touching { .. }` as a value (D219): `touch`, `touch_later` and the touches a
+    /// `Model.no_touching { .. }` as a value: `touch`, `touch_later` and the touches a
     /// `belongs_to(.., touch)` makes leave the named tables alone while a write goes through
     /// this executor. Made by `Executor::no_touching` / `Executor::no_touching_all`.
     NoTouch,
@@ -187,14 +187,14 @@ guard!(
 );
 
 guard!(
-    /// `Model.suppress { .. }` as a value (D219): a `create` or `update` of the named tables
+    /// `Model.suppress { .. }` as a value: a `create` or `update` of the named tables
     /// through this executor writes nothing and answers `Error::Suppressed`. Reads, deletes and
     /// every other table go through. Made by `Executor::suppress`.
     Suppressed,
     suppress
 );
 
-/// The executor a `load_async` handle runs its query on (D235): every statement it sends is
+/// The executor a `load_async` handle runs its query on: every statement it sends is
 /// marked, so its event says `is_async()`. A value wrapped around one executor, as the guards
 /// are: nothing is ambient.
 #[allow(clippy::redundant_pub_crate, reason = "`pub` would show in tests/ui")]
@@ -232,7 +232,7 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
 impl<E: Primary> Primary for AsyncLoad<'_, E> {}
 impl<E: InTransaction> InTransaction for AsyncLoad<'_, E> {}
 
-/// The executor a `before_save_in` / `before_destroy_in` hook receives (D395): the write path
+/// The executor a `before_save_in` / `before_destroy_in` hook receives: the write path
 /// is generic over every [`Executor`], so the hook is handed this value wrapped around the
 /// one the write runs on. It answers every call as the inner executor does and counts as
 /// [`Primary`], because a hook only runs inside a write, and a write only starts on a primary.

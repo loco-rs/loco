@@ -1,4 +1,4 @@
-//! D778: the public quoting surface, and a round trip of each quoted literal through both dialects.
+//! The public quoting surface, and a round trip of each quoted literal through both dialects.
 
 use loco_orm::error::Dialect;
 use loco_orm::raw::quoting::*;

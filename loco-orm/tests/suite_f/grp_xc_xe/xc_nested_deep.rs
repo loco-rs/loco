@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1859b): attributes of nested attributes (`birds_attributes: [{ parts_attributes:
+//! Attributes of nested attributes (`birds_attributes: [{ parts_attributes:
 //! [..] }]`), with Rails' param shape (a list, or the `{"0": {..}}` hash, at every level; `_destroy`
 //! at each), saved with the owner in one transaction, errors filed with both positions.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.

@@ -1,4 +1,4 @@
-//! `loco_orm::sql::date_trunc` (D944): a timestamp cut to the start of its hour, day, month or
+//! `loco_orm::sql::date_trunc`: a timestamp cut to the start of its hour, day, month or
 //! year; `date_trunc` on PostgreSQL, `strftime` on SQLite. SQLite always; Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` "Truncate a timestamp" is `guide_date_trunc`.
 

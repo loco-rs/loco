@@ -1,4 +1,4 @@
-//! D1039: locale switching for validation messages (Rails `I18n.with_locale`): per-call
+//! Locale switching for validation messages (Rails `I18n.with_locale`): per-call
 //! (`Locales::in_locale`, `translate_in`) and per-scope (`with_locale`), typed catalogues with a
 //! fallback chain. SQLite always, Postgres when `ORM_PG_URL` is set. Guide §490.
 

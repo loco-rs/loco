@@ -1,4 +1,4 @@
-//! Proof PD (PLAN §3): the create shape. `create` exists only once every required
+//! The create shape. `create` exists only once every required
 //! column has a value; this file is the accept half, `tests/ui/p4_*.rs` and
 //! `tests/ui/p6_*.rs` are the reject half.
 //!

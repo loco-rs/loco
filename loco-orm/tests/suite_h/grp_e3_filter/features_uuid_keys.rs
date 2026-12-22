@@ -1,4 +1,4 @@
-//! Feature `uuid_keys` (KPI 7): a `Uuid` primary key the application generates, and a
+//! Feature `uuid_keys`: a `Uuid` primary key the application generates, and a
 //! `Uuid` foreign key that a relation follows. A key is never `#[column(generate)]`: the
 //! caller supplies it, or on PostgreSQL the column default does (`#[column(default)]`). SQLite stores the text form, PostgreSQL
 //! the `uuid` type. Guide: `basics.md` §16.

@@ -1,4 +1,4 @@
-//! Proof PC (PLAN §3): a polymorphic reference is a closed enum. The field holds
+//! A polymorphic reference is a closed enum. The field holds
 //! "which model and which key" (`Subject`), a preload yields "which record"
 //! (`SubjectRecord`), and a `match` over either is exhaustive.
 //!

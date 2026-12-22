@@ -1,4 +1,4 @@
-//! The Rails 8 password-reset token of a `#[column(secure_password)]` column (D2107): found by its
+//! The Rails 8 password-reset token of a `#[column(secure_password)]` column: found by its
 //! column, ended by a new password, 15 minutes by default, `reset_token(expires_in = ..)`, and none
 //! with `reset_token = false`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]

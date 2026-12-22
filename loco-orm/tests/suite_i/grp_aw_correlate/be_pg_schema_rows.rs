@@ -1,4 +1,4 @@
-//! Rails `postgresql/schema_test.rb` rows for schema DDL and schema-qualified tables (D2030):
+//! Rails `postgresql/schema_test.rb` rows for schema DDL and schema-qualified tables:
 //! `create_schema` (plain, `force`, `if_not_exists`, both is an error), `drop_schema`
 //! (`if_exists`), `rename_schema`, and `rename_table` / `rename_index` / `remove_index` /
 //! foreign keys / join tables on `schema.table` names. PostgreSQL only (`ORM_PG_URL`).

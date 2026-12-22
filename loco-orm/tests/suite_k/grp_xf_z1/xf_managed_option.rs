@@ -1,4 +1,4 @@
-//! Unit XF (D2505): a managed `created_at` / `updated_at` may be `Option<Timestamp>` (Rails allows a NULL stamp). Create and update
+//! A managed `created_at` / `updated_at` may be `Option<Timestamp>` (Rails allows a NULL stamp). Create and update
 //! stamp it, `touch` stamps a NULL one, the cache key of a NULL-stamped row has no timestamp (`notes/1`), a changeset tracks it.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 

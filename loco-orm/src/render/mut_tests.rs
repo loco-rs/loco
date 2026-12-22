@@ -1,4 +1,4 @@
-//! Tests written to kill the mutants cargo-mutants left alive in `render/{mod,dml}.rs` (D959).
+//! Edge-case tests for `render/{mod,dml}.rs`.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

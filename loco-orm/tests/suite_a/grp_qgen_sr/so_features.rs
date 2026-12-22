@@ -1,4 +1,4 @@
-//! Unit SO (D215): soft delete (§6.7). `#[soft_delete] deleted_at: Option<Timestamp>` makes
+//! Soft delete (§6.7). `#[soft_delete] deleted_at: Option<Timestamp>` makes
 //! every query add `deleted_at IS NULL` (find, query, join, preload, exists/any, count,
 //! `update_all`, association load), `delete` and `delete_all` set the marker and
 //! `updated_at` in one UPDATE, and `restore`, `force_destroy`, `force_delete_all`,
@@ -863,7 +863,7 @@ async fn behaviour_c(db: &Db, world: &World, _clock: &Moving) -> Result<()> {
 }
 
 /// `#[model(default_scope = f)]` and the soft-delete filter compose: both apply, and
-/// `unscoped()` lifts the default scope only (D215).
+/// `unscoped()` lifts the default scope only.
 async fn composition(db: &Db) -> Result<()> {
     for (owner, body) in [("me", "a"), ("me", "b"), ("you", "c")] {
         Memo::new()
@@ -1209,7 +1209,7 @@ async fn hooks_and_counters(db: &Db, clock: &Moving) -> Result<()> {
     assert_eq!(marked.deleted_at, Some(at(T2 + 3100)));
 
     // a record in hand is written by key: update and touch work on a marked row and leave
-    // the marker (ruling: the marker hides a row from queries, not from its own record)
+    // the marker (the marker hides a row from queries, not from its own record)
     clock.0.store(T2 + 3200, Ordering::SeqCst);
     let renamed = marked
         .clone()
@@ -1644,7 +1644,7 @@ async fn every_check(db: &Db, ddl: &[&str], clock: &Moving) -> Result<()> {
 }
 
 /// The checks are one long async fn, whose unoptimized future is larger than a test thread's default
-/// stack in a debug build (D771, D2104): run it on a thread with room for it.
+/// stack in a debug build: run it on a thread with room for it.
 fn on_big_stack<F, Fut>(make: F) -> Result<()>
 where
     F: FnOnce() -> Fut + Send + 'static,

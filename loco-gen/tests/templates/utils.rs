@@ -31,7 +31,7 @@ impl Hooks for App {
 /// `examples/reference_spa/frontend/src/routes.tsx`, but carrying the
 /// `// scaffold:imports` / `// scaffold:routes` anchor comments the Api
 /// scaffold's `frontend_list.t` injects into. The once-per-app base
-/// `routes.tsx` (workstream 2c) must ship these two markers for real apps.
+/// `routes.tsx` must ship these two markers for real apps.
 #[cfg(feature = "with-db")]
 pub const ROUTES_TSX_FIXTURE: &str = r"import { createBrowserRouter } from 'react-router'
 import { App } from './App'

@@ -1,4 +1,4 @@
-//! `run_after_transaction_callbacks_in_order_defined` (D2108): the pool's setting decides the order of a
+//! `run_after_transaction_callbacks_in_order_defined`: the pool's setting decides the order of a
 //! model's `after_commit` / `after_rollback` callbacks (written order by default, as in a new Rails 8.1
 //! app); a chain's `commit_in_reverse_order()` / `commit_in_definition_order()` wins over it.
 #![allow(clippy::unwrap_used, clippy::expect_used)]

@@ -1,4 +1,4 @@
-//! Query features of D75: SQL snapshots for SQLite and Postgres, and the same
+//! Query features: SQL snapshots for SQLite and Postgres, and the same
 //! constructs run against SQLite always and Postgres when `ORM_PG_URL` is set. The
 //! examples of `docs/guide/querying.md` §25–§30 are the `guide_*` functions here,
 //! verbatim. The compile-time halves are `tests/ui/q_*.rs`.
@@ -1117,7 +1117,7 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
         .await?;
     assert_eq!(nothing, 0);
 
-    // Rows that set different columns are refused, as Rails' `insert_all` does (D1838) ...
+    // Rows that set different columns are refused, as Rails' `insert_all` does ...
     let refused = db
         .transaction(async |tx| {
             let row = |name: &str| {

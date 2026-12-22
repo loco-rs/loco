@@ -1,4 +1,4 @@
-//! `Author::books.order(..).limit_per_parent(n)` (D1325): the first `n` rows of each parent in
+//! `Author::books.order(..).limit_per_parent(n)`: the first `n` rows of each parent in
 //! one windowed preload statement. SQLite always, Postgres when `ORM_PG_URL` is set. Guide
 //! `querying.md` §352.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

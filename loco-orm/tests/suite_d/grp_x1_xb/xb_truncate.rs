@@ -1,4 +1,4 @@
-//! Rails `adapter_test` reset rows (unit XB, D1833): `test_reset_empty_table_with_custom_pk`
+//! Rails `adapter_test` reset rows: `test_reset_empty_table_with_custom_pk`
 //! (an emptied table whose key is not called `id`: after `reset_pk_sequence!` the next insert
 //! gets key 1) and `test_reset_table_with_non_integer_pk` (no sequence, nothing to reset, the
 //! text key is still insertable). PostgreSQL resets the sequence; SQLite has none, so the call

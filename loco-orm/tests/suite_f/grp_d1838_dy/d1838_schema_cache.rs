@@ -1,4 +1,4 @@
-//! D1838: `Db::dump_schema_cache` / `load_schema_cache` (Rails `schema_cache.dump_to` and loading a
+//! `Db::dump_schema_cache` / `load_schema_cache` (Rails `schema_cache.dump_to` and loading a
 //! dump): a pool that loaded a dump sends no reflection statement for the tables in it.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

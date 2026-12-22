@@ -1,4 +1,4 @@
-//! `Select::size`, `is_empty` and `many` (unit R5, D181): Rails' `size`, `empty?` and `many?`
+//! `Select::size`, `is_empty` and `many`: Rails' `size`, `empty?` and `many?`
 //! on a relation that carries a `select(..)`. Behaviour (the SQL of each statement is compared by the conformance ports) on SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §84 is `guide_select_state`.
 

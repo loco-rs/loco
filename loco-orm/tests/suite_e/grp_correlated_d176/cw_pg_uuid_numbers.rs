@@ -1,5 +1,5 @@
-//! Native tests for the `adapters/postgresql/{uuid,numbers}_test.rb` rows that the audit lists
-//! as PARTIAL (oracle-trace only). SQLite always; PostgreSQL when `ORM_PG_URL` is set.
+//! Native tests for the `adapters/postgresql/{uuid,numbers}_test.rb` rows that were only
+//! partly covered (by oracle traces alone). SQLite always; PostgreSQL when `ORM_PG_URL` is set.
 //!
 //! Rails' invalid-UUID rows (`"foobar"` assigned to a uuid attribute) cannot be expressed
 //! here: a `Uuid` field only ever holds a valid uuid, so the premise is impossible by type.

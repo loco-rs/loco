@@ -11,7 +11,7 @@ use crate::error::{Dialect, Error, Result};
 /// time) does not compile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Isolation {
-    /// PostgreSQL runs it as `ReadCommitted`, as the standard allows. On SQLite it is the only level, and needs a shared-cache connection (D666).
+    /// PostgreSQL runs it as `ReadCommitted`, as the standard allows. On SQLite it is the only level, and needs a shared-cache connection.
     ReadUncommitted,
     /// `READ COMMITTED`: each statement sees what was committed before it began.
     ReadCommitted,
@@ -267,7 +267,7 @@ impl TxOptions {
         let isolation = self.isolation.or(default);
         let lazy = self.lazy.unwrap_or(lazy);
         if dialect == Dialect::Sqlite {
-            // Rails: only `:read_uncommitted`, and only on a shared-cache connection (D666).
+            // Rails: only `:read_uncommitted`, and only on a shared-cache connection.
             let (setup, teardown) = match isolation {
                 None => (Vec::new(), Vec::new()),
                 Some(Isolation::ReadUncommitted) if shared_cache => (

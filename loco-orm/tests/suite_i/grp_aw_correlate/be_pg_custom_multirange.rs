@@ -1,6 +1,6 @@
 //! A multirange over a user-defined range type (Rails `test_custom_range_values` family): the
 //! server merges overlapping ranges, a write is parameterised, and an update reads back. The
-//! range type itself is D1615's `CustomRangeType`. The live run needs `ORM_PG_URL`.
+//! range type itself is `CustomRangeType`. The live run needs `ORM_PG_URL`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

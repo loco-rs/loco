@@ -1,4 +1,4 @@
-//! Unit EA (D710): the `#[cte]` marker. A struct is a common table: keyless, read-only, built
+//! The `#[cte]` marker. A struct is a common table: keyless, read-only, built
 //! with `from(select)` / `recursive(base, step)`. SQLite always; Postgres when `ORM_PG_URL` is set.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

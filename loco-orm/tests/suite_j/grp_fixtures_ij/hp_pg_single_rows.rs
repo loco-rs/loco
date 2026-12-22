@@ -1,5 +1,5 @@
-//! Rails `adapters/postgresql/{connection_test,case_insensitive_test}.rb`, one row each
-//! (D1171, D1172). One function per manifest id; no oracle trace exists, so none is flipped (D960).
+//! Rails `adapters/postgresql/{connection_test,case_insensitive_test}.rb`, one case
+//! each. One function per Rails test; no recorded SQL trace exists for them.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,

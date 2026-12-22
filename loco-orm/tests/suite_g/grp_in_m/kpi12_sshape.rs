@@ -1,4 +1,4 @@
-//! KPI 12 (D1700), S axis (data shape): row counts, bulk sizes, bind-limit lists, page edges,
+//! Data shapes: row counts, bulk sizes, bind-limit lists, page edges,
 //! key kinds, relation fan-out, trees, soft-deleted mixes, a 120-column model, schema drift and
 //! DDL on a populated table. Every test runs on SQLite (a file database) and on PostgreSQL (a
 //! schema per test, `kh_<name>`) when `ORM_PG_URL` is set. Raw SQL is DDL only.
@@ -672,7 +672,7 @@ async fn s_in_over_bind_limit_preload_and_tuples() {
                 .map_err(|e| e.to_string().len()),
             by_filter
         );
-        // D1711: `find_many` sends a composite list in chunks under the limit. `filter_keys`
+        // `find_many` sends a composite list in chunks under the limit. `filter_keys`
         // is one statement in the caller's query, so past the limit it is the driver's error.
         assert_eq!(found.map(|v| v.len()).unwrap(), pairs, "{d}");
         assert!(
@@ -1697,7 +1697,7 @@ async fn s_key_composite3() {
             .collect();
         let found = C3::find_many(wanted.clone()).on(&db).await;
         let counted = C3::query().filter_keys(wanted).count().on(&db).await;
-        // D1711: `find_many` chunks the 3-part key list; `filter_keys` stays one statement.
+        // `find_many` chunks the 3-part key list; `filter_keys` stays one statement.
         assert_eq!(found.map(|v| v.len()).unwrap(), n, "{d}");
         assert!(
             matches!(counted, Err(Error::Database(_))),
@@ -2183,8 +2183,8 @@ async fn s_rel_poly_unknown() {
             .on(&db)
             .await
             .unwrap();
-        // A uuid-keyed target: a morph key is an integer column (a known gap, D184
-        // `morph-string-key`), so PostgreSQL refuses the write with a typed error; SQLite's weak
+        // A uuid-keyed target: a morph key is an integer column (a known gap,
+        // string morph keys), so PostgreSQL refuses the write with a typed error; SQLite's weak
         // typing stores the text. Either way the row is removed before the integer cases.
         let uuid_note = PolyNote::new()
             .set(PolyNote::subject, Some(Subject::from(b.id)))
@@ -4235,7 +4235,7 @@ async fn s_schema_drift() {
             .unwrap();
         assert_eq!(DrExtra::find(e.id).on(&db).await.unwrap().name, "x", "{d}");
         let extra_drift = drift_kinds(&db.check_schema::<DrExtra>().await.unwrap());
-        // D1712: a rowid-alias `INTEGER PRIMARY KEY AUTOINCREMENT` is not flagged as nullable.
+        // A rowid-alias `INTEGER PRIMARY KEY AUTOINCREMENT` is not flagged as nullable.
         let want = vec![("extra".to_string(), DriftKind::ExtraColumn)];
         assert_eq!(extra_drift, want, "{d}");
 
@@ -4762,7 +4762,7 @@ async fn s_ddl_populated() {
             "{d}: view survived"
         );
         // A rebuild after the raw trigger: SQLite reflects the table live, rebuilds it and replays its
-        // triggers (D1178, D1715);
+        // triggers;
         // Postgres alters in place. Both apply, and both reverse.
         let widen = Migrator::new(
             &db,

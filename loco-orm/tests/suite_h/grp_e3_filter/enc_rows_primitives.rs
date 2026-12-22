@@ -1,4 +1,4 @@
-//! One test per Rails encryption primitive row, named exactly as the manifest id (D979):
+//! One test per Rails encryption primitive row, named after the Rails test:
 //! `aes256_gcm`, cipher, configurable, encryptors, key, `key_generator`, message, message
 //! serializers (JSON and `MessagePack`), properties and scheme. Rows Rust's types decide are
 //! listed in `enc_rows_primitives.impossible.txt`. The primitives are pure Rust: no database.
@@ -561,7 +561,7 @@ fn encryption__message_serializer__test_detects_random_json_data_and_raises_a_de
             "{text:?}"
         );
     }
-    // Rails `JSON::ParserError` -> `Errors::Encoding` (D2119); the encryptor turns it into Decryption.
+    // Rails `JSON::ParserError` -> `Errors::Encoding`; the encryptor turns it into Decryption.
     for text in ["not json at all", ""] {
         assert_eq!(
             JsonSerializer::load(text).unwrap_err().kind(),

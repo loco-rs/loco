@@ -1,4 +1,4 @@
-//! Unit AR (D1337, D1338): a `default_scope` that joins (Rails `default_scope { joins(..).where(..) }`)
+//! A `default_scope` that joins (Rails `default_scope { joins(..).where(..) }`)
 //! and joining to a model that has one. SQL per dialect, rows on SQLite and Postgres (the
 //! Postgres run needs `ORM_PG_URL`). `docs/guide/querying.md` §355 is `guide_scope_join`.
 #![allow(

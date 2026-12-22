@@ -1,4 +1,4 @@
-//! Callback order Rails gets from declaration order (unit XE, D1836); the corpus app `workflow` runs the same shapes
+//! Callback order Rails gets from declaration order; the corpus app `workflow` runs the same shapes
 //! against `ActiveRecord`.
 //!
 //! * `chain.autosave(relation)` also places the `accepts_nested_attributes_for` entries (they were saved after

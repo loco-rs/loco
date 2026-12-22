@@ -1,4 +1,4 @@
-//! Feature `pagination` (KPI 7): `paginate(page, size, db)` returns one page, the total
+//! Feature `pagination`: `paginate(page, size, db)` returns one page, the total
 //! and the page count, over any filtered, ordered query. Guide: `basics.md` §17.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

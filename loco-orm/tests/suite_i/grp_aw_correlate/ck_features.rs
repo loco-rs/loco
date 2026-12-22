@@ -1,4 +1,4 @@
-//! Composite keys end to end (unit CK, D243): a key order that differs from the struct's field
+//! Composite keys end to end: a key order that differs from the struct's field
 //! order, and `through` writers over composite hops (`push`, `create`, `replace`, `clear`,
 //! `delete`). SQLite always, Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §133 is
 //! `guide_composite_through`.

@@ -1,4 +1,4 @@
-//! Generated columns and collation (unit SR, D790 and D791). A column the database computes is
+//! Generated columns and collation. A column the database computes is
 //! declared in a migration (`generated`, `generated_virtual`) and on the model with
 //! `#[column(generated)]`: the row reads it, the create shape and the changeset have no setter
 //! for it. `sql::collate(expr, Collation)` compares, sorts and groups text under a collation

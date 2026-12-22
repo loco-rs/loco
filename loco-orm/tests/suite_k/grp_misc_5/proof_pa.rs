@@ -1,4 +1,4 @@
-//! Proof PA (PLAN §3): a condition carries the tables it reads in its type, so one
+//! A condition carries the tables it reads in its type, so one
 //! condition value is reusable in every query whose scope contains those tables —
 //! the model's own query, a joined query from either side, a relation condition and
 //! a filtered preload. The reject half lives in `tests/ui/p3_*.rs`.

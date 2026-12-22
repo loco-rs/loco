@@ -1,5 +1,5 @@
-//! Pool management on `Db` (unit QR, D1050): the `connection_pool_test.rb` rows that were
-//! `deferred(pool-config)`. Rails reads and sets `@idle_since` on its own connection objects;
+//! Pool management on `Db`: the `connection_pool_test.rb` cases:
+//! Rails reads and sets `@idle_since` on its own connection objects;
 //! the driver's pool keeps idle age itself, so the idle and lifetime rows are driven by the
 //! real clock with short limits, and the flush rows by `Db::flush_idle`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

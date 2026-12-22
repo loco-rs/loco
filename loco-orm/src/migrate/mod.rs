@@ -121,7 +121,7 @@ pub trait Change: Send + Sync + 'static {
         s.revert(|s| self.change(s));
     }
 
-    /// The Rails release this migration was written for (`ActiveRecord::Migration[5.2]`, D3104):
+    /// The Rails release this migration was written for (`ActiveRecord::Migration[5.2]`):
     /// the schema DSL applies that release's defaults while it runs. The current release by default.
     fn compat(&self) -> Compat {
         Compat::Current
@@ -141,7 +141,7 @@ struct Entry {
     /// A migration that only runs when its scope is asked for (Rails `20240101_name.mysql.rb`).
     scope: Option<String>,
     migration: Arc<dyn Change>,
-    /// Put around every table name (D229).
+    /// Put around every table name.
     names: TableNames,
 }
 
@@ -156,7 +156,7 @@ impl Entry {
         self.record_with(direction, Probe::default())
     }
 
-    /// The body recorded with `probe` answering `column_exists` / `index_exists` (D2011).
+    /// The body recorded with `probe` answering `column_exists` / `index_exists`.
     fn record_with(&self, direction: Direction, probe: Probe) -> Result<Vec<Op>> {
         let mut s = Schema::with_probe(probe);
         s.compat(self.migration.compat());
@@ -202,7 +202,7 @@ impl Entry {
     }
 
     /// The operations for `dialect` with `column_exists` / `index_exists` answered from the
-    /// live schema (D2011): the body is recorded once to learn which tables it asks
+    /// live schema: the body is recorded once to learn which tables it asks
     /// about, those tables are read, and it is recorded again with the answers.
     async fn live_ops(
         &self,
@@ -377,7 +377,7 @@ impl Migrations {
             .collect())
     }
 
-    /// The recorded operations of one migration with their arguments (D76.1).
+    /// The recorded operations of one migration with their arguments.
     pub fn recorded(&self, version: i64, direction: Direction) -> Result<Vec<RecordedOp>> {
         Ok(self
             .entry(version)?

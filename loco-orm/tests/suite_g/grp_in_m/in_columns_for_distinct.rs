@@ -1,4 +1,4 @@
-//! D785: Rails' PostgreSQL `columns_for_distinct`, and its output running as a `SELECT DISTINCT`.
+//! Rails' PostgreSQL `columns_for_distinct`, and its output running as a `SELECT DISTINCT`.
 
 use loco_orm::raw::quoting::columns_for_distinct as cfd;
 

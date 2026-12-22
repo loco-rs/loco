@@ -1,4 +1,4 @@
-//! P9: a hooked create or update whose hooks need no transaction runs without `BEGIN`/`COMMIT`.
+//! A hooked create or update whose hooks need no transaction runs without `BEGIN`/`COMMIT`.
 //!
 //! The skip holds only when the model keeps every transaction-needing `Callbacks` method at its
 //! default (`before_save_in`, `after_write`, `after_write_in`, `before_commit_in`,
@@ -746,14 +746,14 @@ async fn pinned(db: &Db) -> Result<()> {
 }
 
 #[tokio::test]
-async fn p9_bare_write() -> Result<()> {
-    let path = scratch::path(format!("p9_bare_write_{}.db", std::process::id()));
+async fn bare_write_without_transaction() -> Result<()> {
+    let path = scratch::path(format!("bare_write_{}.db", std::process::id()));
     let url = format!("sqlite://{}?mode=rwc", path.to_path_buf().display());
     let db = Db::connect(&url).await?;
     run(&db, true).await?;
     pinned(&db).await?;
     let Ok(url) = crate::common::pg_url() else {
-        eprintln!("p9_bare_write: ORM_PG_URL is not set; the Postgres run is skipped");
+        eprintln!("bare_write: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
     let db = Db::connect(&url).await?;

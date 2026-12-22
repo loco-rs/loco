@@ -1,4 +1,4 @@
-//! `DatabaseUrl`: a connection URL as typed parts (unit ST, D1001).
+//! `DatabaseUrl`: a connection URL as typed parts.
 //!
 //! Rails resolves `DATABASE_URL` / `url:` into a hash and merges it over the explicit keys of a
 //! configuration. Here the parts are fields, the adapter is an enum (an unknown scheme is an
@@ -38,7 +38,7 @@ pub struct DatabaseUrl {
 }
 
 impl std::fmt::Debug for DatabaseUrl {
-    /// The password is not shown (Rails `HashConfig#inspect`, D2134).
+    /// The password is not shown (Rails `HashConfig#inspect`).
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DatabaseUrl")
             .field("dialect", &self.dialect)
@@ -295,7 +295,7 @@ impl Adapters {
     /// Let `scheme` stand for `dialect`.
     #[must_use]
     pub fn alias(mut self, scheme: &str, dialect: Dialect) -> Self {
-        // `protocol_adapters.custom_protocol` answers the scheme `custom-protocol` (D2135).
+        // `protocol_adapters.custom_protocol` answers the scheme `custom-protocol`.
         let scheme = scheme.to_ascii_lowercase().replace('_', "-");
         self.aliases.retain(|(s, _)| *s != scheme);
         self.aliases.push((scheme, dialect));

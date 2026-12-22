@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/infinity_test.rb` and `date_test.rb` (bucket pg-infinity, D1163).
+//! Rails `adapters/postgresql/infinity_test.rb` and `date_test.rb`.
 //!
 //! Rails casts `"infinity"` and `Float::INFINITY` into a datetime or date column dynamically.
 //! Here the column type carries it: `Infinitable<Date | NaiveDateTime | Timestamp>`, and a

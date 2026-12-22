@@ -213,9 +213,9 @@ Config sections you never write do not fail — they fall back to an inert
 default. On SQLite, Loco sets production PRAGMAs (WAL, `busy_timeout`, `foreign_keys`, ...)
 on every pooled connection; extend or override them with
 `database.sqlite.pragmas:` (and `queue.pragmas:` for the SQLite queue), not
-`run_on_start`, which reaches only one connection. `cache:` is the one that bites most often: `loco new` writes no
-`cache:` block, so `ctx.cache` is a `Null` cache that accepts every write and
-returns nothing, silently. See `recipes/cache.md`.
+`run_on_start`, which reaches only one connection. `cache:` is one to know: `loco new` writes a
+`cache:` block, but without one `ctx.cache` is a `Null` cache, where every read
+misses and every write returns an error. See `recipes/cache.md`.
 
 The general rule: if a subsystem "isn't working" and nothing is logged, check
 that its block exists in the `config/<env>.yaml` for the environment you are

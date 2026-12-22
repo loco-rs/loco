@@ -1,4 +1,4 @@
-//! What `migrationsx2` found (D2206). A boolean default in migration DDL is `TRUE`/`FALSE` on SQLite as in
+//! What `migrationsx2` found. A boolean default in migration DDL is `TRUE`/`FALSE` on SQLite as in
 //! Rails (`quoted_true`; a bind is `1`/`0`), and `change_column_comment` / `change_table_comment` raise on SQLite
 //! (Rails: "`SQLite3Adapter` does not support changing column comments") while a `create_table` comment is
 //! ignored there.

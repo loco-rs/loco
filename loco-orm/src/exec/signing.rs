@@ -1,4 +1,4 @@
-//! Signed messages (D241): Rails' `ActiveSupport::MessageVerifier`, the `purpose!` markers
+//! Signed messages: Rails' `ActiveSupport::MessageVerifier`, the `purpose!` markers
 //! signed ids use and the [`MessageVerifiers`] registry: process-wide, set once at boot
 //! ([`MessageVerifiers::install`]), with an optional per-pool override.
 //!
@@ -350,7 +350,7 @@ fn hex_decode(text: &str) -> Option<Vec<u8>> {
 /// from the environment. The process-wide set is [`install`](Self::install)ed at boot (Loco does it
 /// from `auth.session.secret`, its `secret_key_base`), so signing needs no database; a pool given
 /// its own ([`ConnectOptions::message_verifiers`](crate::ConnectOptions::message_verifiers))
-/// uses those instead while it is in scope (D241).
+/// uses those instead while it is in scope.
 #[derive(Clone, Debug, Default)]
 pub struct MessageVerifiers {
     signed_id: Option<Arc<MessageVerifier>>,

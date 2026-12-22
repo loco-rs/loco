@@ -1,4 +1,4 @@
-//! PostgreSQL array columns (unit AG, D1372): Rails `postgresql/array_test` rows — strings with
+//! PostgreSQL array columns: Rails `postgresql/array_test` rows — strings with
 //! quotes, commas, braces, `NULL`, whitespace, empty strings, UTF-8, nils, where-by-array, mutation,
 //! uniqueness and defaults — through typed `Vec` attributes on a live database.
 #![allow(clippy::unwrap_used, clippy::panic)]

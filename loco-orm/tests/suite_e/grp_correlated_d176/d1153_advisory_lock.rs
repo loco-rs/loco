@@ -1,4 +1,4 @@
-//! Session-level advisory locks (D1153): the Rails `connection_test` shape — a lock is taken
+//! Session-level advisory locks: the Rails `connection_test` shape — a lock is taken
 //! on a pinned connection, shows in `pg_locks`, releases, and a lock not held releases false.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

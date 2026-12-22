@@ -1,4 +1,4 @@
-//! KPI 12 (D1700), the E (error-injection) axis, connection and server cells, PostgreSQL only,
+//! Error injection, connection and server cells, PostgreSQL only,
 //! through the scripted proxy of `faultproxy`: `conn.drop_before_stmt`, `conn.drop_mid_stmt`,
 //! `conn.drop_mid_result`, `conn.drop_mid_tx`, `conn.drop_during_commit`, `conn.blackhole`,
 //! `net.delay`, `server.restart`, `server.down`. Each test runs a read, a write and a

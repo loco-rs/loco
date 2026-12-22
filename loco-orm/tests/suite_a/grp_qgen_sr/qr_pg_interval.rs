@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/interval_test.rb` (bucket pg-interval, D1061).
+//! Rails `adapters/postgresql/interval_test.rb`.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,

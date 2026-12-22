@@ -1,5 +1,5 @@
 //! Rails `adapters/postgresql/bit_string_test.rb` and `quoting_test.rb#test_quote_bit_string`
-//! (bucket pg-bit-string, D1167). `BitString` is a typed value: a string that is not bits (or
+//! `BitString` is a typed value: a string that is not bits (or
 //! `0x` hex) does not parse, so it never reaches the database, and there is nothing to quote.
 #![allow(
     clippy::panic,

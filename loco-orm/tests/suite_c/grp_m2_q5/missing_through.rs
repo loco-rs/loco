@@ -1,4 +1,4 @@
-//! D1046: `missing()` over a `has_many … through` chain is Rails' `where.missing`, a `LEFT JOIN`
+//! `missing()` over a `has_many … through` chain is Rails' `where.missing`, a `LEFT JOIN`
 //! along the whole chain with the last table's key `IS NULL`, so an owner with one dead-end path
 //! is reported even if its other paths lead to a row. 1-, 2- and 3-hop chains, SQLite always and
 //! Postgres when `ORM_PG_URL` is set.

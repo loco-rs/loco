@@ -196,7 +196,7 @@ impl<M: Model> FromRow for M {
     }
 }
 
-/// A model followed by extra columns (Rails' virtual attributes, D198): `SELECT firms.*,
+/// A model followed by extra columns (Rails' virtual attributes): `SELECT firms.*,
 /// AVG(accounts.credit_limit) AS avg` read as the model's columns, then the extra values by
 /// position. `raw::query::<WithValues<Firm, (f64,)>>(text)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -256,7 +256,7 @@ impl<T: SqlType> RawValue for Option<T> {
     }
 }
 
-/// Read the column called `name` of a raw row (what `#[derive(Row)]` expands to, D1336): `T` for a
+/// Read the column called `name` of a raw row (what `#[derive(Row)]` expands to): `T` for a
 /// column that is never NULL, `Option<T>` otherwise. A statement without that column is a
 /// `Decode` error naming it. The first column of that name wins.
 #[doc(hidden)]
@@ -345,7 +345,7 @@ impl<T: FromRow> RawQuery<T> {
     }
 }
 
-// ---- the result object (SPEC §4.12, D250) -------------------------------------------
+// ---- the result object (SPEC §4.12) -------------------------------------------
 
 /// One value of a [`ResultSet`] row.
 #[derive(Clone, Debug, PartialEq)]
@@ -983,7 +983,7 @@ impl RawInsert {
     /// The adapter with `insert_returning: false`: the id is read after the insert from the
     /// connection's own counter: SQLite `last_insert_rowid()`, PostgreSQL
     /// `currval(pg_get_serial_sequence(table, pk))`. The counter belongs to the connection, so on a
-    /// pool the insert and the read run in one transaction (D2602); on a pinned `Connection` or
+    /// pool the insert and the read run in one transaction; on a pinned `Connection` or
     /// inside a transaction they share the connection already. A statement that took no id from
     /// the sequence answers `None` on PostgreSQL.
     #[must_use]
@@ -1182,7 +1182,7 @@ impl InsertValue {
 
 /// `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped
 /// (Rails `create_values_list([[1, Arel.sql("DEFAULT")]])`); built by [`insert_values`].
-/// The typed `insert_all` binds every value of its column type (D1838); this is the escape hatch.
+/// The typed `insert_all` binds every value of its column type; this is the escape hatch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawInsertValues {
     table: String,

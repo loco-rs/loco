@@ -1,4 +1,4 @@
-//! Rails' mutable callback chains (D2521, queue 205, coordinator ruling): `set_callback(:commit, :after, name, on:)`
+//! Rails' mutable callback chains: `set_callback(:commit, :after, name, on:)`
 //! and `skip_callback` at run time, per pool, layered over the static `Callbacks`. After-commit callbacks run
 //! in reverse of the order set (`run_after_transaction_callbacks_in_order_defined` is false in Rails' own suite
 //! and in `ConnectOptions` by default only when the caller says so); `on:` limits one to an operation. SQLite.

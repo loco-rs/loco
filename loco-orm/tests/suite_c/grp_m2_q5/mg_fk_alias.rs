@@ -1,5 +1,5 @@
 //! A `has_many` that names no `foreign_key` finds the child's one `belongs_to` to the owner,
-//! whatever that relation is called (KPI 9 trial 11, class D).
+//! whatever that relation is called.
 use loco_orm::{prelude::*, RelationInfo};
 
 #[model]

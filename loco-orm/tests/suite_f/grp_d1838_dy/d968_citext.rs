@@ -1,4 +1,4 @@
-//! `citext` (D968): case-insensitive text round trip, comparison and a unique index.
+//! `citext`: case-insensitive text round trip, comparison and a unique index.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

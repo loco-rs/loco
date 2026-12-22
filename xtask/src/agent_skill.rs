@@ -956,7 +956,7 @@ fn summary_of(entry: &Value) -> Option<String> {
     if first.is_empty() {
         return None;
     }
-    Some(first.trim_end_matches('.').to_string())
+    Some(unlink(first.trim_end_matches('.')))
 }
 
 /// First sentence of an item's doc comment, if it has one.
@@ -973,7 +973,33 @@ fn sentence_of(entry: &Value) -> Option<String> {
         .collect::<Vec<_>>()
         .join(" ");
     let sentence = first_sentence(&paragraph).trim_end_matches('.').trim();
-    (!sentence.is_empty()).then(|| clip(sentence, SENTENCE_CAP))
+    (!sentence.is_empty()).then(|| clip(&unlink(sentence), SENTENCE_CAP))
+}
+
+/// Replace a rustdoc intra-doc link, `[text](Self::add)`, with its text: the
+/// target is a Rust path, which resolves to nothing in a Markdown file. URLs,
+/// anchors and file paths are kept.
+fn unlink(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(mid) = rest.find("](") {
+        let (head, tail) = rest.split_at(mid);
+        let target = tail[2..].split_once(')').map(|(target, _)| target);
+        match (head.rfind('['), target) {
+            (Some(open), Some(target)) if !target.starts_with('#') && !target.contains('/') => {
+                out.push_str(&head[..open]);
+                out.push_str(&head[open + 1..]);
+                rest = &tail[target.len() + 3..];
+            }
+            _ => {
+                out.push_str(head);
+                out.push_str("](");
+                rest = &tail[2..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The longest summary the compact style keeps, in characters. A first
@@ -1266,7 +1292,7 @@ fn render_type(ty: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{clip, first_sentence};
+    use super::{clip, first_sentence, unlink};
 
     #[test]
     fn first_sentence_skips_abbreviations_and_code() {
@@ -1286,5 +1312,13 @@ mod tests {
         assert_eq!(clip("short", 10), "short");
         assert_eq!(clip("one two three four", 10), "one two…");
         assert_eq!(clip("see `long_name here` too", 12), "see…");
+    }
+
+    #[test]
+    fn unlink_keeps_the_text_of_rust_paths_only() {
+        assert_eq!(
+            unlink("Like [`add`](Self::add), see [docs](https://loco.rs)."),
+            "Like `add`, see [docs](https://loco.rs)."
+        );
     }
 }

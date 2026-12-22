@@ -1,4 +1,4 @@
-//! R2: blocks that choose what runs in each direction — `reversible`, `up_only` and
+//! Blocks that choose what runs in each direction — `reversible`, `up_only` and
 //! `revert_migration` — recorded, planned, nested in `revert`, and run up and down on
 //! SQLite and (with `ORM_PG_URL`) Postgres.
 

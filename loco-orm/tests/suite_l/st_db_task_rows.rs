@@ -1,6 +1,6 @@
-//! The `database-tasks` rows (unit ST, D1408): Rails `sqlite_rake_test`, `postgresql_rake_test`,
+//! The `database-tasks` rows: Rails `sqlite_rake_test`, `postgresql_rake_test`,
 //! `postgresql/active_schema_test` and `postgresql_adapter_test` (`database_exists?`). Those
-//! files have no recorded oracle trace, so each Rails test maps to a behaviour here (see the
+//! files have no recorded SQL trace, so each Rails test maps to a behaviour here (see the
 //! table in guide §304). SQLite always; PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

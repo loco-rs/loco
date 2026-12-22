@@ -1,4 +1,4 @@
-//! `references` and `eager_loading?` (Rails `references_values`, `eager_loading?`, D2222): a `includes(..)` include whose table the
+//! `references` and `eager_loading?` (Rails `references_values`, `eager_loading?`): a `includes(..)` include whose table the
 //! query refers to is read through a join.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

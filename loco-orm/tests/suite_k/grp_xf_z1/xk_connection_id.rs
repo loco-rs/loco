@@ -1,4 +1,4 @@
-//! `QueryContext::connection` (XK, D3036/D3037): a dedicated connection names the pooled slot it holds, as Rails'
+//! `QueryContext::connection`: a dedicated connection names the pooled slot it holds, as Rails'
 //! `context[:connection]` names the leased adapter. Two connections held at once differ; a slot leased again after
 //! it was returned has the same id; an explicit `with_connection` is not overridden. SQLite always, PostgreSQL when
 //! `ORM_PG_URL` is set.

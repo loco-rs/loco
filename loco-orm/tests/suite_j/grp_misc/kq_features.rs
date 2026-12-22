@@ -1,4 +1,4 @@
-//! `query_constraints` (unit KQ, D251): `#[model(query_constraints = (a, b))]`, SPEC §2.2. A row is
+//! `query_constraints`: `#[model(query_constraints = (a, b))]`, SPEC §2.2. A row is
 //! addressed for `update`, `reload`, `delete` by those columns instead of its key; a constraint
 //! field may be nullable (`IS NULL`), the key stays what `find` and relations use. SQLite always,
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §139 is `guide_query_constraints`.

@@ -1,4 +1,4 @@
-//! Query features of D81: SQL snapshots for SQLite and Postgres, and the same
+//! Query features: SQL snapshots for SQLite and Postgres, and the same
 //! constructs run against SQLite always and Postgres when `ORM_PG_URL` is set. The
 //! example of `docs/guide/querying.md` §33 is `guide_widening`, verbatim. The
 //! compile-time halves are `tests/ui/a3_*.rs`.

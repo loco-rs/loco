@@ -6,7 +6,7 @@
 //! and runs prepare / bind / step / copy on the calling thread into owned [`Cell`]s, with a
 //! per-connection prepared-statement cache. Reads only. Any failure is [`Fallback`]: the caller
 //! reruns the statement through sqlx, which keeps its error text and semantics (reads are
-//! idempotent). `lock_handle()` is NOT used: it deadlocks under repeated use (BENCH.md).
+//! idempotent). `lock_handle()` is NOT used: it deadlocks under repeated use.
 
 use libsqlite3_sys as ffi;
 use std::ffi::{c_char, c_int, c_void};

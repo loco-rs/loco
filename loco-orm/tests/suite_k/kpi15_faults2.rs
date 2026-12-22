@@ -1,4 +1,4 @@
-//! KPI 15, the scenarios D626/D628 left (D1451): a statement timeout inside a nested
+//! More fault scenarios: a statement timeout inside a nested
 //! savepoint, an exhausted pool while a savepoint is open, a cancelled bulk insert, and a
 //! server restart between prepare and execute. Same pass criteria as `kpi15_faults`: no
 //! panic, bounded time, no wrong data, a typed error with the right `is_retryable`; and

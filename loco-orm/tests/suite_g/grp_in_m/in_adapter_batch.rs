@@ -1,4 +1,4 @@
-//! D788: text/binary limit validation, public `table_alias_for`, NaN-aware dirty tracking.
+//! Text/binary limit validation, public `table_alias_for`, NaN-aware dirty tracking.
 #![allow(dead_code)]
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::prelude::*;

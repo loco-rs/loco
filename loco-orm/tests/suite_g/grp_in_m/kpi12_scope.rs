@@ -1,4 +1,4 @@
-//! KPI 12: `select.scope` (a named, reusable scope composed into a query) over a soft-delete
+//! `select.scope` (a named, reusable scope composed into a query) over a soft-delete
 //! model, under the pool and a transaction, on SQLite and, when `ORM_PG_URL` is set, PostgreSQL.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

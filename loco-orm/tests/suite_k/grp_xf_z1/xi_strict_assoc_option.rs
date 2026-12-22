@@ -1,4 +1,4 @@
-//! The `strict_loading` option of one association (D1841), Rails `has_many :x, strict_loading: true`:
+//! The `strict_loading` option of one association, Rails `has_many :x, strict_loading: true`:
 //! `Association#violates_strict_loading?` answers `reflection.strict_loading?` when the option is given, so
 //! the lazy read of that association is refused whatever the owner says, while a preload still reads and
 //! the rows it reads are not marked. SQLite always, Postgres when `ORM_PG_URL` is set.

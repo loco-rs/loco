@@ -1,4 +1,4 @@
-//! SQLite config rows not pinned elsewhere (unit EA, D2043): `connection_no_db` (an empty
+//! SQLite config rows not pinned elsewhere: `connection_no_db` (an empty
 //! config is an error, not a connection) and the three `strict_strings_by_default` rows as
 //! typed options: default off, explicit `strict_strings(true)` rejects a double-quoted token
 //! that names no column, explicit `strict_strings(false)` accepts it, including in an index.

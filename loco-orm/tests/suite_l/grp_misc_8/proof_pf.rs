@@ -1,4 +1,4 @@
-//! Proof PF (PLAN §3): projections and grouped aggregates are typed. The row type of
+//! Projections and grouped aggregates are typed. The row type of
 //! a `select` follows from the expressions: `T`, `Option<T>` where the value can be
 //! NULL (a nullable column, a left-joined table, an aggregate over no rows), or a
 //! tuple of those. Every `let` below spells the type it gets.
@@ -199,7 +199,7 @@ async fn grouped_counts() -> Result<()> {
         carol,
     } = setup().await?;
 
-    // The shape PLAN names: a typed key and a count per group.
+    // A typed key and a count per group.
     let per_user: Vec<(Id<User>, i64)> = Post::query()
         .group(Post::user_id)
         .select((Post::user_id, count()))

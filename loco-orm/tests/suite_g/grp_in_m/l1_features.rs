@@ -1,4 +1,4 @@
-//! Unit L1 (D130): `in_batches` (a batch is a relation), `load_async`, and strict loading.
+//! `in_batches` (a batch is a relation), `load_async`, and strict loading.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §65 is `guide_in_batches`.
 

@@ -1,4 +1,4 @@
-//! Unit HM (D201): an `unscope` / `rewhere` inside a relation scope acts on the target's default
+//! An `unscope` / `rewhere` inside a relation scope acts on the target's default
 //! scope (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`). Statement snapshots for
 //! SQLite and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL`
 //! is set. `docs/guide/querying.md` §104 is `guide_unscope_relation_page`.
@@ -81,7 +81,7 @@ fn an_unscope_in_a_relation_scope_drops_the_default_scope_condition() {
     let car = Car { id: Id::new(1) };
     same(
         sql(|d| car.related(Car::bulbs).to_sql(d)),
-        // Rails: the target's default scope, then the owner's key (D246).
+        // Rails: the target's default scope, then the owner's key.
         r#"SELECT "hm_bulbs"."id", "hm_bulbs"."car_id", "hm_bulbs"."name" FROM "hm_bulbs" WHERE "hm_bulbs"."name" = ? AND "hm_bulbs"."car_id" = ?"#,
     );
     same(

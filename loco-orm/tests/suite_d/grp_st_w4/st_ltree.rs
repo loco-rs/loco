@@ -1,4 +1,4 @@
-//! `ltree` (D1013): the label-path type round-trips through a model, its ancestor and
+//! `ltree`: the label-path type round-trips through a model, its ancestor and
 //! descendant operators filter, and SQLite reports it `Unsupported`. Runs on Postgres when
 //! `ORM_PG_URL` is set; a server without the `ltree` extension skips.
 

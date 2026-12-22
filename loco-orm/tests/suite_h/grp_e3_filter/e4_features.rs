@@ -1,4 +1,4 @@
-//! Unit E4 (D174): `eager_load(R)`, a LEFT OUTER JOIN that reads the relation from the parent
+//! `eager_load(R)`, a LEFT OUTER JOIN that reads the relation from the parent
 //! statement itself (Rails' `eager_load`). The statements it sends are snapshotted on SQLite
 //! and Postgres; behaviour runs on SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §78 is `guide_eager_load_page`.

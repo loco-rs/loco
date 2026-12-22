@@ -1,4 +1,4 @@
-//! `find_each` / `find_in_batches` with loaded relations (D1841): Rails `Document.includes(:reviews)
+//! `find_each` / `find_in_batches` with loaded relations: Rails `Document.includes(:reviews)
 //! .find_each(batch_size: 2)` hands over records whose association is preloaded, one preload per batch.
 //! Here the closure receives the loaded value (`includes(..)`, `eager_load(..)`); with nothing loaded it is the
 //! plain model as before. SQLite always, Postgres when `ORM_PG_URL` is set.

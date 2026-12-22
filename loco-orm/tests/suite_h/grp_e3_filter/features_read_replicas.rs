@@ -1,4 +1,4 @@
-//! Feature `read_replicas` (KPI 7): `ConnectOptions::replica_url` opens a second pool;
+//! Feature `read_replicas`: `ConnectOptions::replica_url` opens a second pool;
 //! `db.replica()` reads from it and cannot write (typed writes need `Primary`), while
 //! the `Db` itself reads and writes the primary. Without a replica URL the replica
 //! reads the primary. Guide: `basics.md` §14 and §11.

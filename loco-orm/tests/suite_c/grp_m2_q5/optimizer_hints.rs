@@ -1,4 +1,4 @@
-//! D660: `optimizer_hints` (Rails `adapters/postgresql/optimizer_hints_test.rb`): the hint is the
+//! `optimizer_hints` (Rails `adapters/postgresql/optimizer_hints_test.rb`): the hint is the
 //! first thing after `SELECT`, survives `count` over a limited query, is sanitized, comes off
 //! with `unscope(Clause::OptimizerHints)` and follows `or` from the left side only. SQLite
 //! always; Postgres when `ORM_PG_URL` is set (the hint is a plain comment without

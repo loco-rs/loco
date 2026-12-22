@@ -92,7 +92,7 @@ pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
-/// Read a raw statement's rows into a struct by column name (D1336).
+/// Read a raw statement's rows into a struct by column name.
 ///
 /// `#[derive(Row)]` on a struct of named fields implements what `raw::query::<T>(sql)` needs. `Option<T>` fields read a column
 /// that can be NULL; `#[row(rename = "total")]` names the column when it is not the field's name.
@@ -104,7 +104,7 @@ pub fn derive_row(input: TokenStream) -> TokenStream {
     }
 }
 
-/// A named shape of a model's select list (D1336).
+/// A named shape of a model's select list.
 ///
 /// `#[projection(Book)]` on a struct whose fields are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression, selected
 /// under the field's name as Rails' `select("expr AS name")`), selected with `Book::query().select_as::<Struct>()`.
@@ -291,14 +291,14 @@ fn rel_hash(name: &str) -> u64 {
     })
 }
 
-/// Active Support's `singularize` (D1119), whole-string as Rails applies it: the name a
+/// Active Support's `singularize`, whole-string as Rails applies it: the name a
 /// `has_many … through` looks for on the join model when `source` is not written, the
 /// relation's name, singular (`tags` reads `tag`).
 fn singular(name: &str) -> String {
     loco_inflector::singularize(name)
 }
 
-/// Active Support's `pluralize` (D1119): the table of a model (`Diagnosis` is `diagnoses`).
+/// Active Support's `pluralize`: the table of a model (`Diagnosis` is `diagnoses`).
 fn pluralize(snake: &str) -> String {
     loco_inflector::pluralize(snake)
 }
@@ -418,7 +418,7 @@ const RESERVED: &[&str] = &[
     "update",
     "into_model",
     // The rest of what `Model`, `Keyed`, `Record` and `Writable` put on a model as `Post::verb`
-    // (D220): a relation of that name would shadow the verb.
+    //: a relation of that name would shadow the verb.
     "becomes",
     "becomes_as",
     "unscoped",

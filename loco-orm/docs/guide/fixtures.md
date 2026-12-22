@@ -152,7 +152,7 @@ starts from the same rows without truncating tables. `commit` keeps them (a seed
 
 ## 5. Not covered
 
-A fixture file for a join table with no model of its own is built (D1552): see below. A join
+A fixture file for a join table with no model of its own is built: see below. A join
 table with columns of its own is a model and a file.
 
 Built, although an earlier version of this page listed them: `!omap` ordering and `!binary`
@@ -233,7 +233,7 @@ already loaded and unchanged; `invalidate()` makes the next load write again. `g
 returns several labelled rows in the order given, and `identify_uuid(label)` is Rails' uuid for a
 fixture label on a uuid primary key.
 
-## 571. Asserting on the statements a block sends: `assert_queries_count` (D2702)
+## 571. Asserting on the statements a block sends: `assert_queries_count`
 
 Rails' `assert_queries_count`, `assert_no_queries`, `assert_queries_match` and `assert_no_queries_match` are in
 `loco_orm::query_assertions`. Each takes the block as a future (`.on(&db)` picks the pool, the ambient one without it), runs the block and panics, with Rails'
@@ -256,7 +256,7 @@ assert_no_queries_match("ORDER BY title", async { let _ = Book::query().first().
 # Ok(()) }
 ```
 
-## 583. The model a fixture file is loaded as: `table_as` (XB, D2137)
+## 583. The model a fixture file is loaded as: `table_as`
 
 `Fixtures::table::<M>(yaml)` rejects a file whose `_fixture: model_class:` names another model. `Fixtures::table_as::<M>(yaml)` loads the file as `M` whatever it names, the way Rails' `set_fixture_class bad_posts: Post` prevails over the file's own `model_class`. An unquoted all-zero scalar (`000`, which Psych reads as the octal integer 0) is the integer 0 in an integer column.
 
@@ -271,7 +271,7 @@ let fx = Fixtures::new().table_as::<Post>("_fixture:\n  model_class: BadPostMode
 # Ok(()) }
 ```
 
-## 596. Reference: the remaining public names (D3817)
+## 596. Reference: the remaining public names
 
 Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
 
@@ -284,7 +284,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `all_table_names` | The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under each of `paths`, at any depth, named by its path below that director |
 | `composite_key` | The key tuple of the composite-key row labelled `label`: each key column's value as the row gives it, else Rails' `composite_identify` for that column (a partia |
 | `config_model_class` | The `_fixture: model_class:` that `M`'s file named (Rails `FixtureSet::File#model_class`). |
-| `encrypted_document` | encrypted for a `json` column: the YAML mapping is encrypted as a JSON document and stored as the column's JSON value (`EncryptedDocument`, D2131). |
+| `encrypted_document` | encrypted for a `json` column: the YAML mapping is encrypted as a JSON document and stored as the column's JSON value (`EncryptedDocument`). |
 | `enum_names_bool` | enum_names for a boolean enum (Rails' `enum :boolean_status, &#123; enabled: true, disabled: false }`). |
 | `enum_names_nullable` | enum_names for an enum with a name for NULL (Rails' `enum :last_read, &#123; unread: 0, forgotten: nil }`): `None` stands for NULL. |
 | `from_parts` | The key from one value per key column, `None` when the width differs. |

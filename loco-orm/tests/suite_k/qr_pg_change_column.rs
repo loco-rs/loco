@@ -1,5 +1,5 @@
 //! Rails `adapters/postgresql/{change_schema,uuid,array,timestamp}_test.rb` `change_column` and
-//! `add_column` rows (bucket change-table, D1058).
+//! `add_column` rows (Rails change table).
 #![allow(
     clippy::panic,
     clippy::unwrap_used,

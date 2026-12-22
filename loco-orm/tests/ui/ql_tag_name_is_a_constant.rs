@@ -1,4 +1,4 @@
-// A custom tag is named by a typed `TagName`, never a bare string (D230).
+// A custom tag is named by a typed `TagName`, never a bare string.
 
 use loco_orm::prelude::*;
 use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};

@@ -1,4 +1,4 @@
-//! Default scope and `unscope` (unit D1, D109): a scope declared on the model applies to
+//! Default scope and `unscope`: a scope declared on the model applies to
 //! every select, count, `update_all`, `delete_all` and association load; `unscoped()` and
 //! `unscope(..)` take it off. SQL snapshots for SQLite and Postgres; the behaviour runs
 //! against SQLite always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md`

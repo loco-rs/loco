@@ -1,6 +1,6 @@
 //! Rails `PostgresqlConnectionTest` session-variable and advisory-lock rows, and
-//! `PostgresqlDeferredConstraintsTest` (buckets pg-session-variables, advisory-lock,
-//! pg-deferred-constraints). The features are BK's (D889); locks are QR's (D1062).
+//! `PostgresqlDeferredConstraintsTest` (session variables, advisory locks,
+//! deferred constraints).
 #![allow(non_snake_case)]
 use super::common;
 

@@ -1,4 +1,4 @@
-//! Unit EG (D203): a relation scope that calls `reorder` replaces the order the link already
+//! A relation scope that calls `reorder` replaces the order the link already
 //! has (the target's default scope), as Rails' `has_one :last_post, -> { reorder(title: :desc) }`.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §106 is `guide_reorder_page`.

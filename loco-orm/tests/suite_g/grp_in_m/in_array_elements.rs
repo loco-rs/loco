@@ -1,4 +1,4 @@
-//! D779: array columns of `timestamp`, `timestamptz` and `numeric`, round-tripped on
+//! Array columns of `timestamp`, `timestamptz` and `numeric`, round-tripped on
 //! PostgreSQL; SQLite has no arrays and says so.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
@@ -93,7 +93,7 @@ pub struct Holes {
     pub prices: Vec<Option<Decimal>>,
 }
 
-/// D780: `Vec<Option<T>>` holds NULL elements and reads them back.
+/// `Vec<Option<T>>` holds NULL elements and reads them back.
 #[tokio::test]
 async fn postgres_nullable_elements() {
     let Ok(url) = crate::common::pg_url() else {

@@ -1,4 +1,4 @@
-//! Feature `validations` (KPI 7) and the guide page `basics.md` §18: every rule kind, a
+//! Feature `validations` and the guide page `basics.md` §18: every rule kind, a
 //! rule limited to a context, a cross-column rule in the callback chain, `skip_validation`,
 //! `validate()` and `validate_with(db)`. `guide_page` below is the page's example.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.
@@ -234,7 +234,7 @@ async fn guide_page(db: &Db) -> Result<()> {
     );
 
     // A rule limited to updates does not run on create (`good!` set no note), and does on
-    // update, which validates the whole merged record (D1850): clearing the note fails, and so
+    // update, which validates the whole merged record: clearing the note fails, and so
     // does changing another column while the stored note is blank.
     let cleared = first
         .clone()

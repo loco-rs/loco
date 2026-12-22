@@ -1,4 +1,4 @@
-//! Foreign tables (unit BK, `deferred(pg-foreign-table)`): `Schema::foreign_tables`,
+//! Foreign tables: `Schema::foreign_tables`,
 //! `foreign_table_exists` and foreign tables as data sources, plus a model over one. Rails'
 //! `ForeignTableTest`. PostgreSQL only: runs when `ORM_PG_URL` is set and `file_fdw` can be
 //! created (a superuser; the fixture uses `file_fdw`, because `postgres_fdw` is not loadable everywhere, so

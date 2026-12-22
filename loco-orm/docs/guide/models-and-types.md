@@ -10,23 +10,23 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [27. Keys as integers](#27-keys-as-integers)
 - [53. Single-table inheritance](#53-single-table-inheritance)
 - [68. `composed_of`, `implicit_order_column` and `alias_attribute`](#68-composedof-implicitordercolumn-and-aliasattribute)
-- [89. Composite primary keys (CK, D187)](#89-composite-primary-keys-ck-d187)
-- [93. Integer-backed enums (EN, D191)](#93-integer-backed-enums-en-d191)
-- [108. Relations over a composite key (CR, D206)](#108-relations-over-a-composite-key-cr-d206)
-- [128. Delegated types, typed events, and what Rails reads from strings (DT, D235)](#128-delegated-types-typed-events-and-what-rails-reads-from-strings-dt-d235)
-- [132. Signed ids and `generates_token_for` (SG, D241)](#132-signed-ids-and-generatestokenfor-sg-d241)
-- [139. `query_constraints`, and a composite key with a NULL component (KQ, D251)](#139-queryconstraints-and-a-composite-key-with-a-null-component-kq-d251)
-- [141. Attribute predicates and `composed_of` assignment (AT, D254)](#141-attribute-predicates-and-composedof-assignment-at-d254)
-- [142. Cache keys, `to_param` and secure passwords (BM, D255)](#142-cache-keys-toparam-and-secure-passwords-bm-d255)
-- [143. Serialized documents: `serialize :content, type: Hash` (AT, D254)](#143-serialized-documents-serialize-content-type-hash-at-d254)
-- [146. Precision and the attributes API (VI, D266)](#146-precision-and-the-attributes-api-vi-d266)
-- [151. Trimming a model's JSON (serializable_hash, D396)](#151-trimming-a-models-json-serializablehash-d396)
-- [165. `alias_attribute`, `has_attribute` and a table alias for `from` (CB, D556, D700)](#165-aliasattribute-hasattribute-and-a-table-alias-for-from-cb-d556-d700)
-- [354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as` (AR, D1336)](#354-named-rows-deriverow-for-raw-sql-and-projection-with-selectas-ar-d1336)
-- [431. Lenient `UuidAttr` and `ArrayAttr<T>` casts (IN, D777)](#431-lenient-uuidattr-and-arrayattrt-casts-in-d777)
-- [432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard (IN, D778)](#432-quoting-quote-quotestring-typecast-the-wide-integer-guard-in-d778)
-- [455. Named types you meet in signatures (SX, D1121)](#455-named-types-you-meet-in-signatures-sx-d1121)
-- [525. Time-zone-aware attributes (XG, D1838)](#525-time-zone-aware-attributes-xg-d1838)
+- [89. Composite primary keys](#89-composite-primary-keys)
+- [93. Integer-backed enums](#93-integer-backed-enums)
+- [108. Relations over a composite key](#108-relations-over-a-composite-key)
+- [128. Delegated types, typed events, and what Rails reads from strings](#128-delegated-types-typed-events-and-what-rails-reads-from-strings)
+- [132. Signed ids and `generates_token_for`](#132-signed-ids-and-generatestokenfor)
+- [139. `query_constraints`, and a composite key with a NULL component](#139-queryconstraints-and-a-composite-key-with-a-null-component)
+- [141. Attribute predicates and `composed_of` assignment](#141-attribute-predicates-and-composedof-assignment)
+- [142. Cache keys, `to_param` and secure passwords](#142-cache-keys-toparam-and-secure-passwords)
+- [143. Serialized documents: `serialize :content, type: Hash`](#143-serialized-documents-serialize-content-type-hash)
+- [146. Precision and the attributes API](#146-precision-and-the-attributes-api)
+- [151. Trimming a model's JSON (serializable_hash)](#151-trimming-a-models-json-serializablehash)
+- [165. `alias_attribute`, `has_attribute` and a table alias for `from`](#165-aliasattribute-hasattribute-and-a-table-alias-for-from)
+- [354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as`](#354-named-rows-deriverow-for-raw-sql-and-projection-with-selectas)
+- [431. Lenient `UuidAttr` and `ArrayAttr<T>` casts](#431-lenient-uuidattr-and-arrayattrt-casts)
+- [432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard](#432-quoting-quote-quotestring-typecast-the-wide-integer-guard)
+- [455. Named types you meet in signatures](#455-named-types-you-meet-in-signatures)
+- [525. Time-zone-aware attributes](#525-time-zone-aware-attributes)
 
 ## 17. Enums
 
@@ -121,12 +121,12 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 
 As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update().on(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
 
-`rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
+`rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking: the `Cat` still holds
 `kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
 `(Dog, Cat)` (Rails `cat.kind_change`).
 
 A base with `sti(column = kind, default = Kind::Dog)` starts a create that names no kind as a `Dog`
-(Rails' `inheritance_column` default, D455); an explicit kind, `kind(None)` included, wins.
+(Rails' `inheritance_column` default); an explicit kind, `kind(None)` included, wins.
 
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
@@ -219,10 +219,10 @@ Topic::query().order(Topic::heading.asc());
 # Ok(()) }
 ```
 
-Also in this unit: `unscope(column)` now removes an `OR` group whose every branch tests that column
+Also: `unscope(column)` now removes an `OR` group whose every branch tests that column
 (`where(title: ["a", nil])`), as Rails does.
 
-## 89. Composite primary keys (CK, D187)
+## 89. Composite primary keys
 
 A table keyed by two to four columns (`PRIMARY KEY (author_id, id)`) is a model that names them in
 the struct's field order. The key of such a model is the tuple of its field types, and every
@@ -258,7 +258,7 @@ renamed.destroy().on(db).await?;
 `reset_pk_sequence` as a call is not (fixtures reset a sequence after loading).
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
 
-## 93. Integer-backed enums (EN, D191)
+## 93. Integer-backed enums
 
 Rails' `enum :last_read, { unread: 0, reading: 2, read: 3 }` is `#[db_enum(int)]`: a unit enum
 whose explicit discriminants are the stored integers. Every variant names its integer; a
@@ -308,7 +308,7 @@ An integer enum is also an STI discriminator (`sti(column = kind)` on the base a
 `create` writes it, and an integer outside the enum is `Error::Decode`.
 `tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
 
-## 108. Relations over a composite key (CR, D206)
+## 108. Relations over a composite key
 
 A foreign key of several columns is a tuple (Rails `foreign_key: [:shop_id, :order_id]`). On a `belongs_to` the fields
 are the owner's and map onto the target's key in key order; on a `has_many` / `has_one` they are columns of the target
@@ -350,10 +350,10 @@ reads instead of the key (Rails `primary_key: [..]`): `#[has_many(tags: Tag, for
 primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` move the parent addressed by both
 columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
 primary-key column when the target is nil). A writer on a `through` relation over a composite link
-writes every column of both links (§133, §350); `query_constraints` stays the model's `key = (..)` declaration (D187).
+writes every column of both links (§133, §350); `query_constraints` stays the model's `key = (..)` declaration.
 `tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 
-## 128. Delegated types, typed events, and what Rails reads from strings (DT, D235)
+## 128. Delegated types, typed events, and what Rails reads from strings
 
 **`delegated_type`.** Rails' `delegated_type :entryable, types: %w[Message Comment]` is a polymorphic
 `belongs_to` plus a set of methods over a string type column. Here the set is typed: the `#[polymorphic]`
@@ -418,7 +418,7 @@ column of a composite link; `query_constraints = (..)` on a relation does not co
 advice (use `foreign_key = (a, b)`). `tests/dt_features.rs` runs this page on SQLite and Postgres
 (`guide_delegated_page`).
 
-## 132. Signed ids and `generates_token_for` (SG, D241)
+## 132. Signed ids and `generates_token_for`
 
 Rails' `signed_id` and `generates_token_for` hand out a short string that names a record and can
 not be forged. Both are built on one message verifier: HMAC-SHA256 over a JSON envelope (the
@@ -514,7 +514,7 @@ reproduced: a Loco token is only read by Loco.
 `tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
 `guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.
 
-### The prepared-statement registry (MI, D250)
+### The prepared-statement registry
 
 `db.prepared_statements()` lists the SQL every statement the pool has sent (Rails' adapter
 `@statements`), least recently used first and as sent, query-log comment included; it holds at most
@@ -523,7 +523,7 @@ list and the driver's cache of every idle connection. Rails leaves an `IN (..)` 
 `where("sql ?")` out of the registry because it inlines their values; here every value is a bind, so
 every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*`).
 
-### Schema cache files and the result object (MI, D250)
+### Schema cache files and the result object
 
 `DatabaseTasks::dump_schema_cache(&db, path)` writes the tables, columns and indexes the database reports as YAML
 (`version: 1`, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
@@ -531,7 +531,7 @@ every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*
 `ResultSet::new(columns, rows, types)` and call `cast_values()`. `CopyOptions::default().on(&db)` numbers copied
 migrations from the pool's clock. Errors reading or writing files are `Error::Io { path, kind, message }`.
 
-## 139. `query_constraints`, and a composite key with a NULL component (KQ, D251)
+## 139. `query_constraints`, and a composite key with a NULL component
 
 Rails' `query_constraints :clothing_type, :color` names the columns a *row is addressed by* for
 `update`, `reload`, `delete` and `destroy`, while the primary key (`id`) stays what `find` and
@@ -701,7 +701,7 @@ let remark = writer.related(Writer::first_remark).first().on(db).await?;
 
 Covered by `guide_has_one_through_many` in `tests/kq_features.rs`.
 
-## 141. Attribute predicates and `composed_of` assignment (AT, D254)
+## 141. Attribute predicates and `composed_of` assignment
 
 **Attribute predicates.** Rails' `title?` and `attribute_present?(:title)` are two methods on a record, a create
 shape or any value. The column is its typed marker, never a string.
@@ -1195,7 +1195,7 @@ must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is
 `guide_store_saved_key_changes`, `guide_model_filter_attributes`, `guide_default_filter_attributes`,
 `guide_name_patterns_and_rewrites`).
 
-### Float-backed enums and attribute defaults (D322)
+### Float-backed enums and attribute defaults
 
 Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }` over a float column is `#[db_enum(float)]`: every
 variant names its stored value with `#[stored(0.5)]` (a float literal, optionally negative; a missing, integer
@@ -1246,10 +1246,10 @@ assert_eq!(Book::new().attribute(Book::status), Some(Status::Published));
 # }
 ```
 
-A label that stands for NULL (`enum :last_read, { forgotten: nil }`) is `Option::None`; the oracle prints it as
+A label that stands for NULL (`enum :last_read, { forgotten: nil }`) is `Option::None`; Rails prints it as
 the label, and this crate prints `None`.
 
-## 142. Cache keys, `to_param` and secure passwords (BM, D255)
+## 142. Cache keys, `to_param` and secure passwords
 
 A model declares Rails' `ActiveRecord::Integration` class attributes on `#[model(..)]`, so each is fixed per
 model (there is no class-level setting to flip in a test; a second model over the same table has the other
@@ -1349,7 +1349,7 @@ User::query()
 
 `tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
 
-## 143. Serialized documents: `serialize :content, type: Hash` (AT, D254)
+## 143. Serialized documents: `serialize :content, type: Hash`
 
 Rails' `serialize :content, type: Hash` reads a NULL column as `{}`, not as `nil`. `Json<T>` reads NULL as `None`;
 `Serialized<T>` is the document type whose NULL reads as `T::default()`. Declare the column `Option<..>` (it is
@@ -1418,7 +1418,7 @@ A record that reads NULL as `Some(default)` compares that value, not the NULL, s
 keep a column on `Json<T>` when that must stay unchanged. The document type needs `Default`; one without does not
 compile.
 
-## 146. Precision and the attributes API (VI, D266)
+## 146. Precision and the attributes API
 
 **Precision.** `#[column(precision = n)]` (n at most 6) is Rails' `precision: n` on a `datetime`/`time` column: the
 value is truncated to `n` fractional digits when it is assigned, so what the draft holds is what the database
@@ -1483,10 +1483,10 @@ assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 `FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
 `DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
 
-Not built (known gap): array and range type objects. Not ported (R17): in-place mutation of an attribute (`<<`, SPEC §12.8),
+Not built (known gap): array and range type objects. Not ported (deliberately): in-place mutation of an attribute (`<<`, SPEC §12.8),
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
-## 151. Trimming a model's JSON (serializable_hash, D396)
+## 151. Trimming a model's JSON (serializable_hash)
 
 A model has no `to_json`: derive `serde::Serialize` and, when a response needs fewer columns, wrap the value in
 `Serializable` and name columns and relations by their typed constants.
@@ -1518,7 +1518,7 @@ The keys come out as Rails lists them: in the order `only` names them, else in t
 included relation in the order `include` names it. A Loco model's column order is its struct's field order (Rails reads
 the table), so declare the fields in the table's order, as `generate model` does. `Spec::method` names a computed key
 for an included level; `root("name")` wraps the outer object only, and an included relation never gets a root.
-`loco-orm-corpus/apps/jsonx2` runs these options against ActiveRecord (D2701).
+`loco-orm-corpus/apps/jsonx2` runs these options against ActiveRecord.
 
 `only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
 relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
@@ -1531,7 +1531,7 @@ Dirty tracking compares binds: a record read from NULL holds `Some(Serialized(de
 counts as a change (NULL against `{}`), where Rails sees none. A model that needs Rails' "nil stays unchanged" keeps
 `Json<T>` for that column.
 
-### Composite keys from strings, readonly relations, module table names (D400)
+### Composite keys from strings, readonly relations, module table names
 
 A string id is parsed at the caller boundary into the key's Rust type, then handed to the writer:
 `author.assoc(CrAuthor::books).set_ids(parsed).on(&tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
@@ -1539,7 +1539,7 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
 
-## 165. `alias_attribute`, `has_attribute` and a table alias for `from` (CB, D556, D700)
+## 165. `alias_attribute`, `has_attribute` and a table alias for `from`
 
 `#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
 true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
@@ -1568,14 +1568,14 @@ or a changeset's `will_save_change_to` / `attribute_was` / `attribute_change` is
 A record is read through its field (`topic.title`): a method `heading()` would clash with the const, which is
 Rust-forced. Errors are keyed by the column the rule is on (`#[validate]` sits on the field), and
 `errors.on(Topic::heading)` reads the same list; Rails keys them by the name the rule was written with.
-Corpus app `aliases` (D1897); `tests/xj_trial.rs`.
+Corpus app `aliases`; `tests/xj_trial.rs`.
 
 `Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
 subselect or a self-join can name its own table.
 
 Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
-## 354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as` (AR, D1336)
+## 354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as`
 
 A tuple names nothing. `#[derive(Row)]` reads a raw statement's rows into a struct by column
 **name**, so the select list can be in any order and can return more columns than the struct
@@ -1671,7 +1671,7 @@ Not built: `select_as` over a column of a joined model (a projection names the c
 one model it is declared for; select a tuple across a join), a `#[cte]` struct (`derive(Row)`
 does not make one), `stream` for a named row, and `#[derive(Row)]` on a tuple struct or enum.
 
-## 431. Lenient `UuidAttr` and `ArrayAttr<T>` casts (IN, D777)
+## 431. Lenient `UuidAttr` and `ArrayAttr<T>` casts
 
 `Attr<UuidAttr>::cast(text)` is PostgreSQL's uuid cast: braces, a hyphen after any group of four
 digits, any case and no hyphens all give the same `Uuid`; a blank or invalid string is `None`.
@@ -1679,7 +1679,7 @@ digits, any case and no hyphens all give the same `Uuid`; a blank or invalid str
 (`""` and a non-literal give `[]`; `NULL` elements are left out). `parse_uuid_lenient` and
 `parse_pg_array_literal` are the underlying parsers.
 
-## 432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard (IN, D778)
+## 432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard
 
 `loco_orm::raw::quoting` is Rails' adapter `Quoting`: `quote(&Bind, dialect)` writes a value as a SQL literal
 (`'NaN'`, `'Infinity'` and `'-Infinity'` for non-finite floats; a bare decimal; a time of day pinned to
@@ -1704,7 +1704,7 @@ assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err(
 # Ok(()) }
 ```
 
-## 455. Named types you meet in signatures (SX, D1121)
+## 455. Named types you meet in signatures
 
 Thirteen public names turn up in compiler messages and rustdoc before they turn up in an example. Each is a value you
 already hold; naming it lets you store it, pass it on or write it in a signature.
@@ -1797,7 +1797,7 @@ let insert: RawInsert = raw::insert("INSERT INTO books (title) VALUES (?)").bind
 # let _ = (update, insert, db);
 # Ok(()) }
 ```
-### 339.5 Fixes from the size cells (CM, D1711, D1712)
+### 339.5 Fixes from the size cells
 
 `Model::find_many` with a composite key sends the list in chunks of `30000 / key width`, so a list past
 the driver's variable limit no longer fails (`Query::filter_keys` is one statement in your query, so a
@@ -1805,7 +1805,7 @@ list past the limit there is still the driver's error: use `find_many`). `check_
 longer reports `NullabilityMismatch` for a single-column `INTEGER PRIMARY KEY [AUTOINCREMENT]`, which is
 the rowid alias and never holds NULL even when the DDL leaves out `NOT NULL`.
 
-## 521. Another stored text for a variant: `#[also("..")]` (XF, D1872)
+## 521. Another stored text for a variant: `#[also("..")]`
 
 Rails maps a stored `type` to a class with `find_sti_class`, so a table can hold names the class family no longer writes (`Legacy` rows that are cars).
 A `#[db_enum]` variant takes `#[also("Legacy")]` (any number of them): that text reads as the variant and is never written. A subtype's query
@@ -1829,11 +1829,11 @@ pub enum Kind {
 
 `loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
 
-## 530. Blank secure tokens (XB, D2100)
+## 530. Blank secure tokens
 
 A `#[column(secure_token)]` column given an empty or whitespace-only string gets a generated token on create, like an absent one (Rails `has_secure_token`: `new_record? && !query_attribute(attribute)`). A non-blank value is kept. `loco-orm-corpus/apps/tokensx2` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 534. `store` over a text column and a NULL `serialize` (XC, D1924)
+## 534. `store` over a text column and a NULL `serialize`
 
 Rails' default `store :settings, accessors: [:color], coder: JSON` keeps the hash in a `text` column. Declare the column
 `Option<AsText<Json<Settings>>>` and each accessor as `Key::text_json(Profile::settings, |s| s.color.clone())` (a json
@@ -1843,11 +1843,11 @@ column takes `Key::new`, an `hstore` column `Key::hstore`): `will_save_change_to
 name of the const. A NULL `serialize :prefs, type: Hash` column (`Option<AsText<Serialized<Map>>>`) is `{}` for
 `attribute_was` as well as for a read.
 
-## 540. Function and sequence defaults: `default_function` (XB, D2103)
+## 540. Function and sequence defaults: `default_function`
 
 A column the database fills with a function or a sequence (`DEFAULT CURRENT_DATE`, `nextval(..)`) is `#[column(default_function)]`: `new()` holds nil, `create` leaves it out of the `INSERT` and reads the value back through `RETURNING` (not on SQLite for a generated column). Assigning nil is no change, as in Rails (partial inserts), so `.code(None)` does not override the default. A static default is `#[column(default, initial = f)]` (an explicit nil is then NULL). `loco-orm-corpus/apps/dbdefaults` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 543. `decimal(p, s)` rounds on assignment (XF, D2503)
+## 543. `decimal(p, s)` rounds on assignment
 
 `#[column(decimal(12, 2))]` on a `Decimal` (or `Option<Decimal>`) field does what Rails' decimal cast does with the column's
 scale: an assigned value is rounded to `s` digits, half away from zero (`BigDecimal#round`: `2.675` is `2.68`, `-0.005` is `-0.01`,
@@ -1871,11 +1871,11 @@ pub struct Price {
 The precision (`p`) is not checked here: PostgreSQL refuses an overflowing `numeric(p, s)` itself (`value_out_of_range`) and
 SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.rs` runs this on SQLite and PostgreSQL.
 
-## 545. The password reset token (XB, D2107)
+## 545. The password reset token
 
 Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token).on(db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 525. Time-zone-aware attributes (XG, D1838)
+## 525. Time-zone-aware attributes
 
 `loco_orm::rails_time::Zone` is Rails' `Time.zone` as a value (no ambient zone). The database keeps the UTC
 instant; the zone converts at the edges, as `time_zone_aware_attributes` does.
@@ -1893,7 +1893,7 @@ assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // 
 earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
 `timestamptz[]`) in `tests/d1838_time_zone.rs`.
 
-## 554. A text enum whose key is not its stored text: `#[label]` (XI, D2801)
+## 554. A text enum whose key is not its stored text: `#[label]`
 
 Rails' `enum :tag, { red: "r", blue: "b" }` keys a variant by one word and stores another. `#[stored("r")]` is the stored text; `#[label("red")]`
 is the key `EnumLabels` answers with (`label()`, `from_label`, `LABELS`, the mapping `Post.tags`). A variant without `#[label]` keeps the stored text as its key.
@@ -1922,15 +1922,15 @@ An integer enum's key is the snake_case variant name, as before. Rails' generate
 `loco-orm/tests/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
 `default:`, `validate:` and `scopes: false` against ActiveRecord.
 
-## 558. A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)
+## 558. A store that clears to NULL: `AsText<Serialized<T>>`
 
 Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed store is `Option<AsText<Serialized<Settings>>>` (a text column) or `Option<Json<Options>>` (a json column, `store_accessor`): `Serialized<T>` writes `T::default()` as NULL and reads NULL as `T::default()`. A key is `Key::text_serialized(Account::settings, |s| s.color.clone())` (text) or `Key::new(Account::options, |o| ..)` (json), and its dirty forms (`will_save_change_to_key`, `attribute_change_key`, `saved_key_change`, ..) are `color_changed?`, `color_change`, `saved_change_to_color`. `Key::text_json` is the key of an `AsText<Json<T>>` column, which keeps `{}`. A store with arbitrary keys is `AsText<Serialized<Map>>`. `loco-orm-corpus/apps/storex` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 561. `stored_attributes` and reading a store by key (XB, D2115)
+## 561. `stored_attributes` and reading a store by key
 
 `#[column(stored(color, size))]` on a store column names its keys (Rails `store :settings, accessors: [:color, :size]` / `store_accessor :options, :language`); `Account::stored_attributes()` answers the list, `[("settings", ["color", "size"]), ..]`, in declaration order, like Rails' `stored_attributes`. The `Stored` trait (in the prelude) reads a store by key name, the counterpart of `record.settings[:color]` (a typed store has one spelling of a key, so symbol/string indifference is the `&str`): `account.settings.stored("color")` is the JSON value or `None` (absent, null, or a NULL store), and `stored_keys()` lists the keys the document holds. It works on `Serialized<T>`, `AsText<..>`, `Json<T>` and an `Option` of them. `loco-orm-corpus/apps/storex` (Z06) matches ActiveRecord on SQLite and PostgreSQL.
 
-## 564. `DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)
+## 564. `DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names
 
 `attribute :price, :decimal, precision: 5, scale: 2`, `:boolean`, `:date` and `:json` over a column are `Attr<T>` fields of these types:
 
@@ -1948,11 +1948,11 @@ equal values are not a change (as before).
 Not mirrored: Rails' `:date` returns an Integer assigned to it unchanged (`born = 20260304`); a typed `Date` cannot hold it.
 `loco-orm/tests/xi_attr_builtin.rs` runs this on SQLite and Postgres; the corpus app `attrtypes2` (12 steps) diffs it against ActiveRecord.
 
-## 566. A coded column writes NULL for its default (XB, D2118)
+## 566. A coded column writes NULL for its default
 
 Rails' `serialize` writes NULL for a value equal to what the coder loads from NULL (`Type::Serialized#serialize`: `return if default_value?(value)`): an empty `Hash` for a JSON coder, and for a custom coder whatever `load(nil)` answers (`[]` for a CSV coder is NULL, not `""`). `Coded<C>` follows: a value whose `dump` equals the dump of `C::load(None)` is bound as NULL, so a cleared column and a never-set one are the same row. A stored document of the wrong type fails the read, a plain model over the table reads the stored text, `update_all` and `select(col)` go through the coder. `loco-orm-corpus/apps/serializex2` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 568. Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)
+## 568. Decimals: projections take the column's scale, `numericality` takes a `Decimal`
 
 A `#[column(decimal(p, s))]` column casts what a projection reads to its scale, as Rails casts a plucked value with the column type:
 `Line::query().select(Line::price)` and a `group` tuple read `19.995` (which SQLite keeps when an expression wrote it) as `19.99`
@@ -1966,11 +1966,11 @@ Text that is not a number (`"abc"`) is never a `Decimal`: `cast::decimal` reads 
 `loco-orm/tests/xi_decimal_read.rs` runs this on SQLite and Postgres; the corpus app `decimalx` (10 steps) diffs rounding on write, reads, aggregates, `where`
 with text / decimals / floats, numericality, expressions in `update_all`, ordering and grouping, and JSON against ActiveRecord.
 
-## 586. Asking a model about its family: `sti_name`, `base_class_name` (XB, D2141)
+## 586. Asking a model about its family: `sti_name`, `base_class_name`
 
 `Dog::sti_name()` is what a `Dog` writes in the inheritance column: the kind's `#[stored("..")]` text (`"Namespaced::Company"` if the kind says so, which is Rails' `store_full_sti_class` as a declaration), or the model's name for a model that is not a subtype. `Puppy::base_class_name()` is the root of the family (`"Animal"`, from `within = [Animal]`); `Dog::base_class()` and `Dog::descends_from_base()` are `false` for a subtype and `true` for a base model (Rails `base_class?`, `descends_from_active_record?`). Rails' abstract classes, `compute_type` and string-named class lookups have no counterpart: the family is the set of declared models.
 
-## 591. Reference: the remaining public names (D3817)
+## 591. Reference: the remaining public names
 
 Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
 
@@ -1992,10 +1992,10 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `AbstractModel` | Rails `self.abstract_class = true` (D2813): a parent that maps no table. |
+| `AbstractModel` | Rails `self.abstract_class = true`: a parent that maps no table. |
 | `ByKey` | A model with a single-column primary key. |
 | `Instantiable` | A class that can be instantiated (Rails `new`): every writable `#model`. |
-| `NPlusOneRecord` | A record in Rails' `strict_loading!(mode: :n_plus_one_only)` (D1907). |
+| `NPlusOneRecord` | A record in Rails' `strict_loading!(mode: :n_plus_one_only)`. |
 | `attribute_inspect` | Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string over 50 characters is cut and ends in `...`, a NULL is `nil`, a filte |
 | `attributes_for_inspect` | Rails `Model.attributes_for_inspect`: the columns `inspect` and `pretty_print` list, in order; `None` is Rails' `:all` (every column, the default). |
 | `bind_is_blank` | Whether a bound value is a blank string (Rails `blank?`: empty or only whitespace): a secure token column given one is generated, as `query_attribute` is false  |

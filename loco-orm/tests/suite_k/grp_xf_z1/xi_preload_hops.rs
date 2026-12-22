@@ -1,4 +1,4 @@
-//! `includes` of a `has_many :through` reads hop by hop (D1860): Rails' preloader reads the owners,
+//! `includes` of a `has_many :through` reads hop by hop: Rails' preloader reads the owners,
 //! then the join rows, then the targets (`Post.includes(:tags)` is three statements), also nested
 //! under another include (`Author.includes(posts: :tags)` is four). SQLite always, Postgres when
 //! `ORM_PG_URL` is set.

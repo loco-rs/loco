@@ -1,4 +1,4 @@
-//! Select-list features of unit MG (D458): `Query::narrow_select` (a scope that narrows the select
+//! Select-list features: `Query::narrow_select` (a scope that narrows the select
 //! list), `Query::reselect`, and `Select::merge_select`. SQL snapshots for SQLite and Postgres; the
 //! behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md`
 //! §169 is `guide_narrowed_scope`.

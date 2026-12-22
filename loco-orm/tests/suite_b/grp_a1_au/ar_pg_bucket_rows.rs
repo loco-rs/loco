@@ -1,4 +1,4 @@
-//! Id-named rows for the small PostgreSQL buckets (unit AR, D2024): `serial_test`, `enum_test`
+//! Id-named rows for a few small PostgreSQL files: `serial_test`, `enum_test`
 //! (`drop_enum`, schema scoping), `invertible_migration_test` (enum revert) and both
 //! `collation_test` files. Each test is named after its manifest id and asks the question the
 //! Rails test asked. PostgreSQL rows run when `ORM_PG_URL` is set; the SQLite collation rows

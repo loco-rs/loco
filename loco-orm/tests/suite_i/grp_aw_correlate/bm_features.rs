@@ -1,4 +1,4 @@
-//! Cache keys, `to_param` and secure passwords (unit BM, D255). `docs/guide/querying.md` §142 is
+//! Cache keys, `to_param` and secure passwords. `docs/guide/querying.md` §142 is
 //! `guide_cache_keys_page`. SQLite always, Postgres when `ORM_PG_URL` is set.
 
 #![allow(

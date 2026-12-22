@@ -1,4 +1,4 @@
-//! D2700: `errors.details` records `value:` for inclusion, exclusion, format and numericality as Rails
+//! `errors.details` records `value:` for inclusion, exclusion, format and numericality as Rails
 //! does; a message catalog or a rule's own message fills `%{value}` / `%{count}` / `%{attribute}`;
 //! `delete` keeps each remaining entry's value with it; `Messages::full_messages` uses custom names.
 use loco_orm::error::ErrorKind;

@@ -1,4 +1,4 @@
-//! Unit XF (D2503): `#[column(decimal(p, s))]` rounds an assigned `Decimal` to the column's scale, half away from zero,
+//! `#[column(decimal(p, s))]` rounds an assigned `Decimal` to the column's scale, half away from zero,
 //! as Rails' decimal cast does (`BigDecimal#round`), on create, update and `insert_all`; NULL is left alone.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 

@@ -1,4 +1,4 @@
-//! `sql::add_days` (D948) and a typed recursive CTE day series LEFT `JOINed` to events, the gap-filled
+//! `sql::add_days` and a typed recursive CTE day series LEFT `JOINed` to events, the gap-filled
 //! series. SQLite always; Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` "Generate a
 //! day series with a recursive CTE" is `guide_daily_counts`.
 

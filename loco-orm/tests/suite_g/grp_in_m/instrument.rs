@@ -1,4 +1,4 @@
-//! D73: statement instrumentation. Every statement an executor sends reaches the
+//! Statement instrumentation. Every statement an executor sends reaches the
 //! hooks of `Db::on_statement` with its SQL, its bound values, its timing and its
 //! outcome: reads, writes, raw SQL, migration DDL and transaction control, through
 //! the pool, a connection, a transaction and a savepoint. SQLite always, Postgres

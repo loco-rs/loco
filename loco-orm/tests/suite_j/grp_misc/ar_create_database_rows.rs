@@ -1,5 +1,5 @@
 //! `postgresql/active_schema_test` create-database rows and the two `postgresql_adapter_test`
-//! `database_exists?` rows (unit AR, D2022): each test is named after its manifest id. The SQL is
+//! `database_exists?` rows: each test is named after the Rails test. The SQL is
 //! asserted verbatim from Rails; the `database_exists` rows run on SQLite always and on
 //! PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

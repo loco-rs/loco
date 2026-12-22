@@ -1,4 +1,4 @@
-//! PostgreSQL `xml` columns (unit PY, D669): Rails `adapters/postgresql/xml_test.rb`.
+//! PostgreSQL `xml` columns: Rails `adapters/postgresql/xml_test.rb`.
 //! `Xml` is a typed value that is sent as `xml` and read back as its text.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

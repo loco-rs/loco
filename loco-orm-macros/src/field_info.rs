@@ -11,7 +11,7 @@ pub struct MorphTarget {
     pub(crate) variant: Ident,
     pub(crate) stored: String,
     /// `primary_key = col`: the reference holds this column's text, not the target's key
-    /// (Rails `belongs_to :writer, primary_key: :name, polymorphic: true`, D415).
+    /// (Rails `belongs_to :writer, primary_key: :name, polymorphic: true`).
     pub(crate) primary_key: Option<Ident>,
 }
 
@@ -26,34 +26,34 @@ pub struct MorphInfo {
     /// (Rails `belongs_to :x, polymorphic: true, dependent: :destroy`, `delegated_type .., dependent: :destroy`).
     pub(crate) dependent: bool,
     /// `touch = col`: the target column that moves with `updated_at` (Rails
-    /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`, D235).
+    /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`).
     pub(crate) touch_columns: Vec<Ident>,
-    /// `no_from`: no `From<Key>` per target, for targets that share a key type (D235): the
+    /// `no_from`: no `From<Key>` per target, for targets that share a key type: the
     /// reference is built from the enum's variants.
     pub(crate) no_from: bool,
     /// `scope = f`: a `fn(Query<Target>) -> Query<Target>` applied to every target when this
-    /// field is loaded (Rails `belongs_to :x, -> { where .. }, polymorphic: true`, D510b);
+    /// field is loaded (Rails `belongs_to :x, -> { where .. }, polymorphic: true`);
     /// reads only, a write ignores it.
     pub(crate) scope: Option<Expr>,
     /// `counter_cache = col`: every target's count column, moved when this record is written
     /// (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
     pub(crate) counter_cache: Option<Ident>,
     /// `foreign_type = col`: the column holding the target's kind (Rails `foreign_type:`);
-    /// `<field>_type` otherwise (D223).
+    /// `<field>_type` otherwise.
     pub(crate) foreign_type: Option<String>,
     /// `foreign_key = col`: the column holding the target's key; `<field>_id` otherwise.
     pub(crate) foreign_key: Option<String>,
-    /// `id = (a, b)`: the target's composite key spread over these columns (D394); empty for a
+    /// `id = (a, b)`: the target's composite key spread over these columns; empty for a
     /// single key column.
     pub(crate) id_columns: Vec<String>,
     /// Per `id = (..)` column: the ordinary model field (index into the fields) that is the
-    /// same column. The morph owns no such column; it reads the field's value (D447).
+    /// same column. The morph owns no such column; it reads the field's value.
     pub(crate) shared: Vec<Option<usize>>,
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`): the target must exist
-    /// (D260, Rails `belongs_to :x, polymorphic: true, required: true`).
+    /// (Rails `belongs_to :x, polymorphic: true, required: true`).
     pub(crate) required: Option<bool>,
     /// `id_text`: the key column is text (`varchar`) while the targets' keys are not (Rails
-    /// `t.string :resource_id` on a polymorphic reference, D415). The key is written and
+    /// `t.string :resource_id` on a polymorphic reference). The key is written and
     /// compared as its text and parsed back on a read.
     pub(crate) id_text: bool,
 }
@@ -227,7 +227,7 @@ pub struct FieldInfo {
     /// (a nil assigned to it is no change and is left out of the `INSERT`).
     pub(crate) default_function: bool,
     /// `#[column(stored(color, size))]` (Rails `store_accessor` / `store accessors:`): the keys of a
-    /// store column, listed by `Model::stored_attributes()` (D2115).
+    /// store column, listed by `Model::stored_attributes()`.
     pub(crate) stored: Vec<String>,
     /// `#[column(stored(..Parent, width))]`: the keys the parent model's store column already lists (Rails: a
     /// subclass's `stored_attributes` start with its parent's).
@@ -243,7 +243,7 @@ pub struct FieldInfo {
     pub(crate) readonly: bool,
     /// `#[param(skip)]`: never read from request params (the `NewPost` field is `serde(skip)`).
     pub(crate) param_skip: bool,
-    /// `#[column(generated)]` (a generated column, D790): the database computes it, so no
+    /// `#[column(generated)]` (a generated column): the database computes it, so no
     /// setter, no INSERT or UPDATE column; the row still reads it.
     pub(crate) generated: bool,
     pub(crate) kind: FieldKind,
@@ -253,15 +253,15 @@ pub struct FieldInfo {
     /// `#[column(generate)]` / `#[column(generate = path)]`: a column the create shape does
     /// not require.
     pub(crate) generate: Option<Generate>,
-    /// `#[column(normalize = path)]` (Rails `normalizes`, D219): `path` runs on every value the
+    /// `#[column(normalize = path)]` (Rails `normalizes`): `path` runs on every value the
     /// create shape or a changeset writes to the column.
     pub(crate) normalize: Option<syn::Path>,
     /// `#[column(normalize = f, apply_to_nil)]` (Rails `normalizes .., apply_to_nil: true`): `f` takes and
     /// returns an `Option`, and also runs when the value written is NULL.
     pub(crate) normalize_nil: bool,
-    /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
+    /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`).
     pub(crate) secure_token: Option<usize>,
-    /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`, D255):
+    /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`):
     /// the digest column; the cost is the bcrypt cost.
     pub(crate) secure_password: Option<u32>,
     /// `secure_password(reset_token(expires_in = secs))`: the password-reset token's life; `None` for
@@ -269,24 +269,24 @@ pub struct FieldInfo {
     pub(crate) secure_reset_expires: Option<u64>,
     /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
     pub(crate) secure_initialize: bool,
-    /// `#[column(initial = path)]` (D266, Rails `attribute :x, default: -> { .. }`): `Model::new()`
+    /// `#[column(initial = path)]` (Rails `attribute :x, default: -> { .. }`): `Model::new()`
     /// holds `path()` already; a function is called again by every `new()`.
     pub(crate) initial: Option<syn::Path>,
-    /// `#[transient]` (D219): an attribute that is not a column. It is defaulted on decode, set
+    /// `#[transient]`: an attribute that is not a column. It is defaulted on decode, set
     /// on the create shape and the changeset, and read by validators; nothing is stored.
     pub(crate) transient: bool,
-    /// `#[transient(decimal(precision = p, scale = s))]` (D249): assignment casts a float, text
+    /// `#[transient(decimal(precision = p, scale = s))]`: assignment casts a float, text
     /// or decimal as Rails' `attribute :n, :decimal` does.
     pub(crate) decimal_cast: Option<(Option<u32>, Option<u32>)>,
-    /// `#[column(char = N)]` (D788): a fixed-width text column. Writes and finders right-pad the
+    /// `#[column(char = N)]`: a fixed-width text column. Writes and finders right-pad the
     /// value with spaces to `N`; a record read trims the padding.
     pub(crate) char_len: Option<u32>,
-    /// `#[column(decimal(p, s))]` (D1854): a record read casts the value as Rails' decimal type does: rounded to
+    /// `#[column(decimal(p, s))]`: a record read casts the value as Rails' decimal type does: rounded to
     /// the scale, then to `p` significant digits (at most 16 for a float, `Float::DIG + 1`).
     pub(crate) decimal_pq: Option<(u32, u32)>,
     /// A second `#[polymorphic]` over the column pair an earlier field already stores (Rails
     /// `belongs_to :thing, polymorphic: true, foreign_type: .., foreign_key: ..` next to
-    /// `belongs_to :sponsorable, polymorphic: true`, D447): the index of that earlier field.
+    /// `belongs_to :sponsorable, polymorphic: true`): the index of that earlier field.
     /// The alias owns no column; it reads the pair and writes through to it.
     pub(crate) alias_of: Option<usize>,
 }
@@ -330,7 +330,7 @@ impl FieldInfo {
             && self.secure_token.is_none()
     }
 
-    /// S13 spike: a column that needs no per-column impl (a plain column without the rare features).
+    /// A column that needs no per-column impl (a plain column without the rare features).
     pub(crate) const fn spike_plain(&self) -> bool {
         matches!(self.kind, FieldKind::Plain)
             && self.decimal_pq.is_none()
@@ -486,9 +486,9 @@ pub fn parse_validate(
                 let mut scope: Vec<Ident> = Vec::new();
                 let (mut ci, mut allow_null, mut message) = (false, false, None);
                 // `case_sensitive`: Rails' explicit `case_sensitive: true`, which keeps the check
-                // from being skipped on an unchanged record (D230).
+                // from being skipped on an unchanged record.
                 let mut explicit_case = false;
-                // `conditions = f` (D221): `f: fn(&Draft<Self>) -> Cond<Self>` limits the rows
+                // `conditions = f`: `f: fn(&Draft<Self>) -> Cond<Self>` limits the rows
                 // that count (Rails `conditions: -> { where(approved: true) }`).
                 let mut conditions: Option<syn::Path> = None;
                 if let Meta::List(list) = &meta {

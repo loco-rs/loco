@@ -1,4 +1,4 @@
-//! KPI 14, second generator (D1402): random relation reads over a parent and a child table,
+//! Second query generator: random relation reads over a parent and a child table,
 //! checked against a plain-Rust oracle on the loaded rows and across dialects (SQLite vs
 //! PostgreSQL when `ORM_PG_URL` is set). Per tree: `IN` / `NOT IN` / `EXISTS` subqueries and
 //! `any` over a relation, `includes` (preload) and `eager_load` trees, `distinct` + `count`,

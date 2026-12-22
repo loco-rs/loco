@@ -1,4 +1,4 @@
-//! W2c: `#[belongs_to(.., touch)]`: the parent's `updated_at` moves when a child is
+//! `#[belongs_to(.., touch)]`: the parent's `updated_at` moves when a child is
 //! created, updated (and, when the key moved, the old parent too) or deleted. Behaviour
 //! on SQLite always and on Postgres when `ORM_PG_URL` is set; the statement log of the
 //! three writes on both.

@@ -1,5 +1,5 @@
 //! Generated from ActiveSupport 8.1.4.1 `test/inflector_test_cases.rb` (SingularToPlural, Irregularities).
-//! Do not edit by hand; D1119.
+//! Do not edit by hand.
 
 pub const SINGULAR_TO_PLURAL: &[(&str, &str)] = &[
     ("search", "searches"),

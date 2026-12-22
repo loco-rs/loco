@@ -1,4 +1,4 @@
-//! Secure passwords (D255): Rails' `has_secure_password` digest and `authenticate_by`.
+//! Secure passwords: Rails' `has_secure_password` digest and `authenticate_by`.
 //!
 //! A digest column is declared `#[column(secure_password)]` (or `secure_password(cost = n)`),
 //! which implements [`SecurePassword`] for the column's type. The digest is bcrypt, as Rails'.
@@ -481,7 +481,7 @@ pub struct PasswordInput<'a> {
     pub challenge: Option<&'a str>,
 }
 
-/// Rails' `has_secure_password` validations (D1868), as `(attribute, message)` pairs in Rails' order.
+/// Rails' `has_secure_password` validations, as `(attribute, message)` pairs in Rails' order.
 /// `digest` is the digest the record would be saved with, `digest_was` the stored one:
 /// - `password` "can't be blank" when `digest` is missing or empty;
 /// - `password_challenge` "is invalid" when a challenge is given and the stored digest does not match it;

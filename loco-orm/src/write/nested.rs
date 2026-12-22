@@ -1,4 +1,4 @@
-//! Typed nested attributes (D124, SPEC §6.10): `accepts_nested_attributes_for` as a relation
+//! Typed nested attributes (SPEC §6.10): `accepts_nested_attributes_for` as a relation
 //! option plus a serde shape per model.
 //!
 //! `#[has_many(comments: Comment, nested(allow_destroy, limit = 10, reject_if = blank))]`
@@ -326,7 +326,7 @@ fn many<R: Relation>() -> bool {
 }
 
 /// The join table of a `has_and_belongs_to_many` and the owner's key: its target rows are
-/// linked by join rows, not by a foreign key (nested attributes over a habtm, D223).
+/// linked by join rows, not by a foreign key (nested attributes over a habtm).
 type JoinRows = ((Hop, Hop), Bind);
 
 /// What one entry turned into.
@@ -361,7 +361,7 @@ where
     drafts: Vec<Draft>,
     /// The operations the entries turned into, read before anything is written.
     prepared: Option<Prepared<R::Target>>,
-    /// The entries were written where the chain's `autosave(relation)` marker stands (D1836).
+    /// The entries were written where the chain's `autosave(relation)` marker stands.
     written: bool,
     /// What each entry became once written, in entry order (Rails `nested_attributes_target`):
     /// `None` for an entry that was rejected.
@@ -855,7 +855,7 @@ where
             values.push((super::SKIP_VALIDATION, Bind::Bool(true)));
         }
         // Rails runs `before_add` / `after_add` when the attributes are assigned,
-        // before the record has a row: the member is still a draft (D392).
+        // before the record has a row: the member is still a draft.
         before_add::<R>(owner, Member::New(NewValues::of(&values)))?;
         after_add::<R>(owner, Member::New(NewValues::of(&values)))?;
         let saved = insert_in::<R::Target, E>(values, db).await?;
@@ -985,7 +985,7 @@ where
         errors: &mut ValidationErrors,
         db: &E,
     ) -> Result<()> {
-        // `tires_attributes=` on a `deprecated` association reports the use (D2807).
+        // `tires_attributes=` on a `deprecated` association reports the use.
         db.__report(&crate::load::uses_of_type::<R>(
             crate::ast::UseContext::Method(crate::ast::MethodKind::NestedAttributes),
         ))?;
@@ -1078,7 +1078,7 @@ where
 
     /// Where the chain's `autosave(relation)` marker stands (Rails registers the autosave of
     /// `accepts_nested_attributes_for` as an `after_create` / `after_update` callback at the
-    /// position the association is declared, D1836): the entries of a `has_one` / `has_many`
+    /// position the association is declared): the entries of a `has_one` / `has_many`
     /// are written there; `__after` then has nothing left to do.
     async fn __after_at<E: Executor>(
         &mut self,
@@ -1141,7 +1141,7 @@ where
 }
 
 /// A query whose new rows are saved with nested attributes (Rails
-/// `Model.create_with(children_attributes: [..]).create!`, D459): the query's scope fills the
+/// `Model.create_with(children_attributes: [..]).create!`): the query's scope fills the
 /// row, the nested entries ride along, and `create` writes both in one transaction.
 /// Build it with [`Query::create_with_nested`](crate::query::Query::create_with_nested).
 #[must_use = "a scoped graph does nothing until `.create(new)` is awaited"]

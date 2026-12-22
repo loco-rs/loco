@@ -1,4 +1,4 @@
-//! `PoolSettings`: the pool keys of a database configuration as typed values (unit ST, D1002).
+//! `PoolSettings`: the pool keys of a database configuration as typed values.
 //!
 //! Rails' `HashConfig` reads strings and symbols out of a hash, with `nil`, `false`, `0` and
 //! `-1` each meaning something per key. Here the settings are a struct built from the raw

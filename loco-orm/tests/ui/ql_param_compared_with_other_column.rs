@@ -1,4 +1,4 @@
-// A parameter stands where a value of its own type goes: a `String` slot is not an `Id` (D230).
+// A parameter stands where a value of its own type goes: a `String` slot is not an `Id`.
 
 use loco_orm::prelude::*;
 use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};

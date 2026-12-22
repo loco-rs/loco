@@ -1,4 +1,4 @@
-//! Implicit numeric promotion (D1156): a decimal or `f64` times an integer, and integers of
+//! Implicit numeric promotion: a decimal or `f64` times an integer, and integers of
 //! different widths compared, without `cast`. SQLite always; Postgres when `ORM_PG_URL` is
 //! set. `docs/guide/querying.md` §411 is `guide_promotion`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

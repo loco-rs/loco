@@ -1,4 +1,4 @@
-//! Composite primary keys (unit CK, D187): `#[model(primary_key = (a, b))]`, SPEC §2.2. The key of such a
+//! Composite primary keys: `#[model(primary_key = (a, b))]`, SPEC §2.2. The key of such a
 //! model is the tuple of its field types; `find`, `find_many`, `contains`, `ids`, `reload`,
 //! `update`, `delete` and the batch walks address a row by `a = ? AND b = ?`. SQLite always,
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §89 is `guide_composite_keys`.

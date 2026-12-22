@@ -1,4 +1,4 @@
-//! Unit XA (D1851): an assignment that normalizes to the stored value is not a change (Rails
+//! An assignment that normalizes to the stored value is not a change (Rails
 //! `normalizes` runs on assignment), and a NOT NULL column of the attribute API (`Attr<T>`)
 //! takes an `Attr` value in a changeset. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 

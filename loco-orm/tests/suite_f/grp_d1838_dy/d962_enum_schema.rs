@@ -1,4 +1,4 @@
-//! Schema-qualified enum types (D962, pg-enum-ddl): `create_enum("s.mood", ..)`, a column of
+//! Schema-qualified enum types (pg-enum-ddl): `create_enum("s.mood", ..)`, a column of
 //! that type, rename/add/drop in the schema, reversal, and reflection naming. PostgreSQL only;
 //! SQLite keeps the `CHECK` and ignores the type DDL.
 

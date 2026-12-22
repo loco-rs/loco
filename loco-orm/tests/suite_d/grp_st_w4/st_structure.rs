@@ -1,4 +1,4 @@
-//! `structure::{dump, load, purge}`, `Db::charset`, `Db::collation` (unit ST, D1003):
+//! `structure::{dump, load, purge}`, `Db::charset`, `Db::collation`:
 //! Rails `sqlite_rake_test` / `postgresql_rake_test` structure and purge tasks, against a
 //! real SQLite file and (with `ORM_PG_URL`) a real Postgres database.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

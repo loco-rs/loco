@@ -1,4 +1,4 @@
-//! Operators and column plumbing for the PostgreSQL value types (D960, D963): the `Operand`/
+//! Operators and column plumbing for the PostgreSQL value types: the `Operand`/
 //! `Value` impls a column of those types needs and the `RangeOps`, `HstoreOps`, `GeometricOps` and
 //! `NetOps` traits. The values themselves live in `pg_value`; `loco_orm::pg` shows both.
 
@@ -215,7 +215,7 @@ where
     type Member = PgRange<T>;
 }
 
-/// Operators of a multirange column (`int4multirange` and the others, D1611). PostgreSQL only.
+/// Operators of a multirange column (`int4multirange` and the others). PostgreSQL only.
 ///
 /// A multirange is never described to sqlx: binds go out as text and a selected multirange
 /// reads back as an array of ranges, so these work on the same terms as [`RangeOps`].
@@ -358,7 +358,7 @@ where
 }
 impl<X: IntoExpr> HstoreOps for X where X::Type: HstoreType {}
 
-/// The key tests and edits PostgreSQL has over an `hstore`, beyond [`HstoreOps`] (D969).
+/// The key tests and edits PostgreSQL has over an `hstore`, beyond [`HstoreOps`].
 pub trait HstoreEdit: IntoExpr
 where
     Self::Type: HstoreType,
@@ -1025,8 +1025,8 @@ impl crate::expr::Summable for Money {
 }
 
 /// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
-/// the value is `false` when another session holds it (D1064). The pinned-`Connection`
-/// helpers over raw SQL are D1153 (`raw::try_advisory_lock`); this is the typed expression form. Run it with
+/// the value is `false` when another session holds it. The pinned-`Connection`
+/// helpers over raw SQL are `raw::try_advisory_lock`; this is the typed expression form. Run it with
 /// [`select`](crate::query::select) on one connection: the lock belongs to that
 /// session. PostgreSQL only.
 pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
@@ -1036,7 +1036,7 @@ pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
 }
 
 /// `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
-/// `false` when the session did not hold it (D1064). PostgreSQL only.
+/// `false` when the session did not hold it. PostgreSQL only.
 pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
     key: X,
 ) -> Expr<X::Scope, bool, crate::types::NotNull> {
@@ -1063,7 +1063,7 @@ where
 }
 impl<X: IntoExpr> LtreeOps for X where X::Type: LtreeType {}
 
-// ---- Full-text search (D679) ----
+// ---- Full-text search ----
 // to_tsvector, the *_tsquery builders, `@@`, ts_rank/ts_rank_cd, setweight, ts_headline.
 // Rendered in `render/`; `Unsupported` on SQLite.
 
@@ -1265,7 +1265,7 @@ pub trait TsvectorMore: IntoExpr<Type = Tsvector> {
 impl<X: IntoExpr<Type = Tsvector>> TsvectorMore for X {}
 
 /// The select node for a column or expression of `logical`: a multirange is wrapped so it
-/// reads as an array of ranges (D1611).
+/// reads as an array of ranges.
 #[must_use]
 pub fn read_node(node: Node, logical: crate::types::LogicalType) -> Node {
     if matches!(logical, crate::types::LogicalType::Pg(k) if k.is_multirange()) {

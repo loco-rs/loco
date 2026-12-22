@@ -1,8 +1,8 @@
-//! Persistence gaps of unit P1 (D103): several managed timestamps per role and `Date`
+//! Persistence: several managed timestamps per role and `Date`
 //! stamps on an upsert, `no_touch`, `returning_keys`, a key handed to a create by a hook,
 //! and a schema-qualified table. SQL snapshots for both dialects; the behaviour runs
 //! against SQLite always and Postgres when `ORM_PG_URL` is set.
-//! `docs/guide/querying.md` §43 is `guide_p1`.
+//! `docs/guide/querying.md` §43 is `guide_timestamps`.
 
 // Tests fail by panicking.
 #![allow(
@@ -111,7 +111,7 @@ fn schema_qualified_table_is_quoted_per_part() {
 
 /// `Gadget.upsert_all`: `created_at` only on insert, every `updated` stamp only when a
 /// written value changes.
-async fn guide_p1(db: &Db) -> Result<()> {
+async fn guide_timestamps(db: &Db) -> Result<()> {
     let old = day(2016, 1, 1);
     Gadget::new()
         .set(Gadget::name, "lamp")
@@ -274,7 +274,7 @@ async fn every_check(db: &Db, ddl: &[&str], schemas: bool) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    guide_p1(db).await?;
+    guide_timestamps(db).await?;
     no_touch_checks(db).await?;
     returning_keys_checks(db).await?;
     prefetched_key_checks(db).await?;

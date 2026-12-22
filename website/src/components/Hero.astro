@@ -1,14 +1,14 @@
 ---
-// Ported from the reference `.hero` block (markup + styles), see
-// docs/superpowers/specs/2026-07-17-homepage-direction-a-reference.html.
+// The homepage `.hero` block: eyebrow, headline, call to action and the
+// illustration column.
 //
 // The `.art` wrapper (position + the floating `.code` terminal card) lives
-// here; the `.frame` postcard itself is PostcardFrame.astro (Task 5) —
+// here; the `.frame` postcard itself is PostcardFrame.astro —
 // placed directly inside `.art` so `.art .frame` resolves at runtime for
 // home.ts's parallax code (`document.querySelector('.art .frame')`).
 //
 // `#term`/`.codebody` starts empty and is streamed into by `home.ts`'s
-// `initHome` (wired in Task 8); its fixed `height:104px; overflow:hidden`
+// `initHome` (wired by home.entry.ts); its fixed `height:104px; overflow:hidden`
 // below is what keeps scroll-streamed content from growing the card.
 import PostcardFrame from './PostcardFrame.astro';
 // Read from the workspace Cargo.toml — the eyebrow and the trust row both
@@ -229,7 +229,7 @@ import { locoVersion } from '../lib/versions';
     gap: 14px;
     margin-top: 30px;
   }
-  /* .btn/.btn-primary are Nav.astro-scoped (Task 5); Astro CSS scoping is
+  /* .btn/.btn-primary are Nav.astro-scoped; Astro CSS scoping is
      per-file, so the hero's own CTA needs the same rules duplicated here —
      matching the existing .wrap duplication pattern in Nav/Footer. */
   .btn {

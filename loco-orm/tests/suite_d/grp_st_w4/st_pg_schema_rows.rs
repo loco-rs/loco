@@ -1,5 +1,5 @@
 //! Behaviour tests for the Rails `schema_test` rows that need schema-qualified models
-//! (`deferred(pg-schema-qualified)`, no trace): habtm over a qualified join table, a
+//! (no oracle trace): habtm over a qualified join table, a
 //! non-ASCII table name, and a statement that survives a schema change. PostgreSQL only.
 
 use super::common;

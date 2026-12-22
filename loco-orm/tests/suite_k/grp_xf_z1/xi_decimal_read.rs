@@ -1,4 +1,4 @@
-//! A decimal read through a projection takes the column's scale (D2804, corpus app `decimalx`): Rails casts a plucked value with the column
+//! A decimal read through a projection takes the column's scale: Rails casts a plucked value with the column
 //! type, so a `decimal(8, 2)` holding `19.995` (SQLite keeps what an expression wrote) reads as `19.99`. `numericality` takes a `Decimal` column.
 //! SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

@@ -1,4 +1,4 @@
-//! Unit EA (D525, D526): `Query::reads_alias` and `Query::group_by_relation`. SQL snapshots
+//! `Query::reads_alias` and `Query::group_by_relation`. SQL snapshots
 //! for SQLite and Postgres; the behaviour runs against SQLite always and Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §161 is `guide_group_by_relation`.
 
@@ -96,7 +96,7 @@ async fn guide_group_by_relation(db: &Db) -> Result<()> {
 }
 
 /// `Shop.includes(:items, :parent).where("parents.name = 'North'").order(:id).limit(1)`: a limit
-/// over the `has_many`, a condition on the self-joined `parent` (D527).
+/// over the `has_many`, a condition on the self-joined `parent`.
 async fn guide_self_join_limit(db: &Db) -> Result<()> {
     let shops = Shop::query()
         .eager_load(Shop::items)

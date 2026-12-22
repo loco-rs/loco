@@ -98,7 +98,7 @@ pub mod msgpack;
 pub mod password;
 mod pg_func;
 mod pg_value;
-/// PostgreSQL value types and their operators (D960).
+/// PostgreSQL value types and their operators.
 pub mod pg {
     pub use crate::coded::{CodedHstore, HstoreCodec};
     pub use crate::pg_func::*;
@@ -127,7 +127,7 @@ pub mod zone;
 ///
 /// Absent from trybuild's probe builds (`--cfg trybuild`): these models implement the column
 /// traits, so under `--all-features` rustc's "other types implement `X`" help list would name
-/// them and the recorded `.stderr` files would differ between feature sets (D605).
+/// them and the recorded `.stderr` files would differ between feature sets.
 #[cfg(all(feature = "guide", not(trybuild)))]
 #[doc(hidden)]
 #[path = "scope/bookstore.rs"]

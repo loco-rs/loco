@@ -1,7 +1,7 @@
-//! The BRIEF scenario (research/orm-eval): the same ten steps every evaluated ORM
-//! runs. It runs on SQLite always and on Postgres when `ORM_PG_URL` is set, and the
+//! A ten-step scenario with an `ActiveRecord` counterpart: the same ten steps in both.
+//! It runs on SQLite always and on Postgres when `ORM_PG_URL` is set, and the
 //! ten values are compared with the `ActiveRecord` reference output, loaded from
-//! `research/orm-eval/activerecord/out.json`. No expected value is typed here; the
+//! its recorded `out.json`. No expected value is typed here; the
 //! reference's `"sql"` key is a log and is not compared.
 
 // Tests fail by panicking.

@@ -1,4 +1,4 @@
-//! Unit HY (D260): `belongs_to .. required`. A save checks in its validation phase that the
+//! `belongs_to .. required`. A save checks in its validation phase that the
 //! parent exists ("Parent must exist"), by one `SELECT` when the key is new or changed and by none
 //! when it did not move (`required = always` looks anyway). SQLite always, Postgres when
 //! `ORM_PG_URL` is set.

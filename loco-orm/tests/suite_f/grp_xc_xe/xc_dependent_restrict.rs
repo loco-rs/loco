@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1859a): `dependent: :restrict_with_error` and `:restrict_with_exception` are
+//! `dependent: :restrict_with_error` and `:restrict_with_exception` are
 //! different outcomes, as in Rails. The error form refuses the delete and files a base error
 //! ("Cannot delete record because dependent locks exist"; `try_destroy` answers `Ok(false)`, Rails
 //! `destroy` returns false). The exception form is `Error::DeleteRestricted` (Rails raises

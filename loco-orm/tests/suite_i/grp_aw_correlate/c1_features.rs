@@ -1,4 +1,4 @@
-//! Collection operations (unit C1, D115): `author.assoc(Author::books).load(&db)`, `contains`,
+//! Collection operations: `author.assoc(Author::books).load(&db)`, `contains`,
 //! `ids`, `count`, `exists`, `find_each`, `delete_all(db, how)`, `first_or_create` and their
 //! siblings. SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §52 is `guide_example`.

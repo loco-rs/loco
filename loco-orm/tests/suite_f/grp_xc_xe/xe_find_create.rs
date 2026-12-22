@@ -1,4 +1,4 @@
-//! `create_or_find_by` and `find_or_create_by` over a model with a `unique` validation (unit XE, D1893).
+//! `create_or_find_by` and `find_or_create_by` over a model with a `unique` validation.
 //! Rails' `create_or_find_by` is `transaction(requires_new: true) { create(attributes) } rescue RecordNotUnique
 //! { find_by!(attributes) }` (activerecord relation.rb `create_or_find_by`): a failed validation is not an
 //! exception, `create` returns the invalid record, so no row is read back. Loco returns the validation error;

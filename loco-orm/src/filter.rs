@@ -1,4 +1,4 @@
-//! `filter_attributes` (Rails `ActiveRecord::Base.filter_attributes`, D254): attribute values a model's
+//! `filter_attributes` (Rails `ActiveRecord::Base.filter_attributes`): attribute values a model's
 //! `Debug` (`inspect`) and `{:#?}` (`pretty_print`) show as `[FILTERED]`.
 //!
 //! A filter is an [`AttrFilter`]. A model lists its own in `#[model(filter_attributes = [..])]`, which replaces
@@ -161,7 +161,7 @@ pub fn set_default(filters: impl IntoIterator<Item = AttrFilter>) -> DefaultFilt
 }
 
 /// Whether `filters` hide the bind named `name` in the SQL log (Rails
-/// `ActiveRecord::Base.filter_attributes` applied by `LogSubscriber#render_bind`, D1010). Only the
+/// `ActiveRecord::Base.filter_attributes` applied by `LogSubscriber#render_bind`). Only the
 /// name-based entries ([`AttrFilter::name_contains`], [`AttrFilter::name_where`]) apply: a log bind
 /// knows its column's name, not its model.
 fn bind_masked(filters: &[AttrFilter], name: &str) -> bool {

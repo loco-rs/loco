@@ -1,4 +1,4 @@
-//! Association writers (unit W1, D111): `author.assoc(Author::books).create(new, &db)` and
+//! Association writers: `author.assoc(Author::books).create(new, &db)` and
 //! its siblings. SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite
 //! always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §48 is
 //! `guide_example`.

@@ -1,4 +1,4 @@
-//! Unit LT (D189): an explicit lock version (`expect_lock_version`), `touch` on a `#[polymorphic]`,
+//! An explicit lock version (`expect_lock_version`), `touch` on a `#[polymorphic]`,
 //! and managed timestamps already set when `before_create` runs. Runs on SQLite always and on
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §91 is `guide_lt_page`.
 
@@ -148,7 +148,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
         .await?;
 
     // `belongs_to :wheelable, polymorphic: true, touch: true`. Rails queues the touch with
-    // `touch_later` and sends it before the commit (D262), so each scenario is its own
+    // `touch_later` and sends it before the commit, so each scenario is its own
     // transaction and the stamps are read once it has committed. Each touch starts from a
     // stamp the clock did not write, so a stamp equal to the clock is the touch's.
     let past = "2000-01-01 00:00:00";

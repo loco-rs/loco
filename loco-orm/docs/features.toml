@@ -1,8 +1,8 @@
-# The 33 features of CRITERIA.md §13 (PLAN §6, KPI 7). scripts/orm/features.py checks this file:
+# The features the ORM guide must cover, each with its tests. scripts/orm/features.py checks this file:
 # every named test must pass in every results file that ran it, and the guide anchor must resolve.
-# Tests named like Rails tests are conformance rows (run on SQLite and PostgreSQL against the oracle);
+# Tests named like Rails tests are comparisons with Rails (run on SQLite and PostgreSQL);
 # the others are loco-orm/tests/features_*.rs, each of which runs on SQLite always and on PostgreSQL
-# when ORM_PG_URL is set (savepoints_nest_and_roll_back_independently also runs; the Rails rows count). soft_delete is not built (D213 finding 1): it names no tests.
+# when ORM_PG_URL is set (savepoints_nest_and_roll_back_independently also runs; the Rails rows count).
 
 [[feature]]
 id = "belongs_to"
@@ -72,7 +72,7 @@ guide = "basics.md#timestamps-under-other-names"
 [[feature]]
 id = "soft_delete"
 tests = ["join_statements_snapshot", "so_soft_delete_not_option", "so_soft_delete_not_timestamp", "so_with_deleted_plain_model", "so_restore_plain_model", "so_replica_restore", "so_replica_delete_all", "so_replica_force_delete", "so_replica_force_delete_all", "s_soft_deleted_mix", "s_soft_deleted_unique_index"]
-guide = "writes.md#115-soft-delete-so-d215"
+guide = "writes.md#115-soft-delete"
 
 [[feature]]
 id = "optimistic_locking"
@@ -137,7 +137,7 @@ guide = "basics.md#16-uuid-keys"
 [[feature]]
 id = "composite_keys"
 tests = ["primary_keys__test_composite_primary_key", "finder__test_find_with_a_multiple_sets_of_composite_primary_key", "persistence__test_delete_with_multiple_composite_primary_keys", "batches__test_find_each_iterates_over_composite_primary_key"]
-guide = "models-and-types.md#89-composite-primary-keys-ck-d187"
+guide = "models-and-types.md#89-composite-primary-keys"
 
 [[feature]]
 id = "counter_cache"

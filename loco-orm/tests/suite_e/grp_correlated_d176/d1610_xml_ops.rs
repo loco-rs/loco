@@ -1,4 +1,4 @@
-//! `xml` queries: `xpath`, `xpath_exists`, `xml_is_well_formed` (D1610). PostgreSQL only;
+//! `xml` queries: `xpath`, `xpath_exists`, `xml_is_well_formed`. PostgreSQL only;
 //! SQLite reports `Unsupported`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

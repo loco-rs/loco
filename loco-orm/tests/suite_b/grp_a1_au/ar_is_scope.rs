@@ -1,4 +1,4 @@
-//! `Compare::is(Option<_>)` and `Query::scope(fn)` (D1320): a value that may be absent is
+//! `Compare::is(Option<_>)` and `Query::scope(fn)`: a value that may be absent is
 //! `= ?` or `IS NULL`; a scope function reads left to right. SQLite always, Postgres when
 //! `ORM_PG_URL` is set. Guide `querying.md` §3.1 and §15.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

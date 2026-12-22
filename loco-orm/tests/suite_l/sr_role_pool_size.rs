@@ -1,4 +1,4 @@
-//! Per-role pool sizes (unit SR, D1653): `replica_max_connections` sizes the replica pool on
+//! Per-role pool sizes: `replica_max_connections` sizes the replica pool on
 //! its own; the primary keeps its settings. SQLite files (the pools are dialect-independent).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

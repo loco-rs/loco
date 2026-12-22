@@ -1,4 +1,4 @@
-//! Unit EA (D705): `related` over a `through` chain that reads a scoped table twice
+//! `related` over a `through` chain that reads a scoped table twice
 //! (Rails `test_has_many_through_with_scope_should_respect_table_alias`): the scope of the
 //! earlier read follows the alias. SQLite and Postgres (`ORM_PG_URL`). `querying.md` §421.
 

@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1834), PostgreSQL type families: the schema-dump round trip Rails pins for
+//! PostgreSQL type families: the schema-dump round trip Rails pins for
 //! `serial`/`bigserial` (`serial_test.rb` `test_schema_dump_with_shorthand`,
 //! `test_schema_dump_with_not_serial`, the collided-name and long-name tests), `ltree`
 //! (`ltree_test.rb`), `citext`, `money` and `interval` (`money_test.rb` `test_schema_dumping`,

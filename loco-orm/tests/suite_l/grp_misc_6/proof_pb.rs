@@ -1,4 +1,4 @@
-//! Proof PB (PLAN §3): what a query loaded is part of the result type, two levels
+//! What a query loaded is part of the result type, two levels
 //! deep. Each `includes` adds an accessor; the accessor of a relation that was not asked
 //! for does not type-check (reject half: `tests/ui/p5_*.rs`).
 //!

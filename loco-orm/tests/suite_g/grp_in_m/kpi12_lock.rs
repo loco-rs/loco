@@ -1,4 +1,4 @@
-//! KPI 12 lock cells (D928): `lock.lock`, `for_share`, `skip_locked`, `nowait` (PostgreSQL;
+//! Lock cells: `lock.lock`, `for_share`, `skip_locked`, `nowait` (PostgreSQL;
 //! SQLite answers `Unsupported`) and `lock.optimistic` (`#[lock_version]`, both dialects), over the
 //! pool, a transaction, savepoints, a pool of one connection and a current-thread runtime. A
 //! second session then holds a row, and the four forms answer as the lock rules say.
@@ -166,7 +166,7 @@ async fn lock_current_thread() {
     }
 }
 
-/// `f` on another session: a spawned task is outside the transaction block (D3822), so `.on(&db)`
+/// `f` on another session: a spawned task is outside the transaction block, so `.on(&db)`
 /// there takes a connection of its own, as a second Rails thread does.
 async fn elsewhere<T: Send + 'static>(
     f: impl std::future::Future<Output = Result<T>> + Send + 'static,

@@ -1,4 +1,4 @@
-//! hstore key tests and edits (D969): `?&`, `?|`, `||`, `- key`, plus the `Hstore` helpers.
+//! hstore key tests and edits: `?&`, `?|`, `||`, `- key`, plus the `Hstore` helpers.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

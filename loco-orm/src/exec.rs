@@ -153,7 +153,7 @@ pub(crate) fn strict_strings_by_default() -> bool {
 }
 
 /// How `timestamp` values are spelled in the database (Rails `ActiveRecord.default_timezone`).
-/// A per-connection option here, not process state (D1849).
+/// A per-connection option here, not process state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DefaultTimezone {
     /// UTC wall time (the default).
@@ -220,7 +220,7 @@ pub struct ConnectOptions {
 }
 
 /// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
-/// show secrets, D2134).
+/// show secrets).
 #[must_use]
 pub(crate) fn redact_url(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {
@@ -583,7 +583,7 @@ impl ConnectOptions {
         self
     }
 
-    /// SQLite strict strings (Rails `strict: true`, D668; an explicit value, either way, wins over
+    /// SQLite strict strings (Rails `strict: true`; an explicit value, either way, wins over
     /// [`set_strict_strings_by_default`]): a double-quoted token that names no
     /// column is an error (`no such column`) instead of a string literal, for DML and DDL, on
     /// every connection of the pool. Off by default, as in SQLite and Rails. A no-op on
@@ -694,7 +694,7 @@ impl ConnectOptions {
 
     /// PostgreSQL: end any statement round-trip that takes longer than `d` with
     /// `Error::ConnectionLost` and discard its connection instead of returning it to the pool,
-    /// so a blackholed network ends by this deadline and never by waiting for TCP (D629).
+    /// so a blackholed network ends by this deadline and never by waiting for TCP.
     /// The phase says what is known: a read or a statement that never reached a transaction
     /// is `BeforeSend` (retryable), a statement inside a transaction is `InTransaction`
     /// (retry the block), an autocommit write is `AutocommitWrite` (outcome unknown). Off by
@@ -756,7 +756,7 @@ impl ConnectOptions {
         self
     }
 
-    /// The verifiers `signed_id` and `generate_token_for` sign with (D241). The secret is
+    /// The verifiers `signed_id` and `generate_token_for` sign with. The secret is
     /// passed in here (the Loco seam reads it from `ctx.config`), never from the environment.
     #[must_use]
     pub fn message_verifiers(mut self, verifiers: MessageVerifiers) -> Self {
@@ -918,7 +918,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
         None
     }
     /// The transaction or savepoint statements run in, for writes that must hold records
-    /// of other types behind one erased handle (a hook's `Pending` children, D416).
+    /// of other types behind one erased handle (a hook's `Pending` children).
     #[doc(hidden)]
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         None
@@ -972,8 +972,8 @@ pub trait Executor: sealed::Sealed + Send + Sync {
             hooks.instantiated(model, count);
         }
     }
-    /// Whether the upsert target `key` already passed its unique-index check on this pool
-    /// (D220); `verified` records it.
+    /// Whether the upsert target `key` already passed its unique-index check on this pool;
+    /// `verified` records it.
     #[doc(hidden)]
     fn __target_verified(&self, key: &str) -> bool {
         self.__hooks()
@@ -990,7 +990,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// executor has anything to forget.
     #[doc(hidden)]
     fn __dirty_cache(&self) {}
-    /// The hooks shared by every executor of this pool: the schema cache lives there (D230).
+    /// The hooks shared by every executor of this pool: the schema cache lives there.
     #[doc(hidden)]
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
         None
@@ -1001,13 +1001,13 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __pool(&self) -> Option<&Db> {
         None
     }
-    /// This executor when it is a bare [`Db`], never a wrapper around one (D3835).
+    /// This executor when it is a bare [`Db`], never a wrapper around one.
     #[doc(hidden)]
     fn __as_db(&self) -> Option<&Db> {
         None
     }
-    /// The pool a bulk write opens its own transaction on when it needs several statements
-    /// (D157). A query cache over a pool answers it too, and empties itself first.
+    /// The pool a bulk write opens its own transaction on when it needs several statements.
+    /// A query cache over a pool answers it too, and empties itself first.
     #[doc(hidden)]
     fn __bulk_pool(&self) -> Option<&Db> {
         self.__pool()
@@ -1034,11 +1034,11 @@ type Callback = Box<dyn FnOnce(crate::error::Op) -> Result<()> + Send>;
 
 type BoxFuture<'a> = std::pin::Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>;
 
-/// A `before_commit_in` hook: runs inside the committing transaction and may write (D395).
+/// A `before_commit_in` hook: runs inside the committing transaction and may write.
 type BeforeIn =
     Box<dyn for<'a, 'b> FnOnce(crate::error::Op, &'a Transaction<'b>) -> BoxFuture<'a> + Send>;
 
-/// An `after_commit_in` hook: runs after the `COMMIT`, on the pool, and may write (D395).
+/// An `after_commit_in` hook: runs after the `COMMIT`, on the pool, and may write.
 type AfterIn = Box<dyn for<'a> FnOnce(crate::error::Op, &'a Db) -> BoxFuture<'a> + Send>;
 
 /// Work queued on a transaction by a write: what to run when it commits and what to
@@ -1209,7 +1209,7 @@ impl Deferred {
 pub trait InTransaction: Executor {}
 
 /// An executor that reaches the primary database and may write through the typed
-/// API (D54). `Replica` is the one executor that is not `Primary`. Sealed.
+/// API. `Replica` is the one executor that is not `Primary`. Sealed.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)",
     label = "this executor cannot write"
@@ -1307,7 +1307,7 @@ impl WriteKind for MultiStatement {
 pub trait Suits<W>: Primary {}
 impl<E: Executor + Primary> Suits<SingleStatement> for E {}
 impl<E: InTransaction + Primary> Suits<MultiStatement> for E {}
-/// A pool runs a multi-statement write in a transaction of its own (D87).
+/// A pool runs a multi-statement write in a transaction of its own.
 impl Suits<MultiStatement> for Db {}
 impl Suits<MultiStatement> for Current {}
 /// So does a query cache over a pool.
@@ -1401,7 +1401,7 @@ struct DbInner {
     /// Callers blocked taking a connection (`acquire`, a transaction `BEGIN`).
     waiting: std::sync::atomic::AtomicUsize,
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
-    /// `disable_lazy_transactions!`, D240).
+    /// `disable_lazy_transactions!`).
     eager_transactions: std::sync::atomic::AtomicBool,
     /// `ConnectOptions::advisory_locks`.
     advisory_locks: bool,
@@ -1435,8 +1435,8 @@ impl<E: Primary> RawConnection<'_, E> {
     }
 }
 
-/// What a task runs in: the executor of the enclosing [`Db::scope`] or transaction block
-/// (D3822), and, inside a [`Run::on`] statement, the scope its caller had (for the caller's
+/// What a task runs in: the executor of the enclosing [`Db::scope`] or transaction block,
+/// and, inside a [`Run::on`] statement, the scope its caller had (for the caller's
 /// callbacks; `None` once a callback runs back in that scope). One task-local, so a statement
 /// adds one layer to its future.
 #[derive(Clone, Default)]
@@ -1743,14 +1743,14 @@ where
 pub struct Db {
     inner: Arc<DbInner>,
     default_isolation: Option<Isolation>,
-    /// The query-log context this handle carries (D230); transactions, connections and
+    /// The query-log context this handle carries; transactions, connections and
     /// replicas taken from it keep it.
     query_context: Option<Arc<crate::query_logs::ContextSlot>>,
     /// The `no_touching` / `suppress` guards this handle carries: a write that opens its own
     /// transaction on the pool keeps them (Rails' `no_touching` is class state, so it holds
     /// inside every transaction the save opens).
     guards: Option<Arc<Guards>>,
-    scoped: Option<Arc<dyn DynExec>>, // this handle as a `Db::scope` slot (D3837); None if derived
+    scoped: Option<Arc<dyn DynExec>>, // this handle as a `Db::scope` slot; None if derived
     /// The transaction this handle is pinned to ([`Db::pinned`]); clones share it.
     pin: Option<Arc<pinned::Pin>>,
 }
@@ -2359,7 +2359,7 @@ impl Db {
     }
 
     /// [`Db::scope`] for the future `make` returns, built in place inside the scope, so a large
-    /// future is not moved in (D3838): `db.scope_with(|| handler(req))`.
+    /// future is not moved in: `db.scope_with(|| handler(req))`.
     #[inline(always)]
     pub fn scope_with<F: Future>(
         &self,
@@ -2391,7 +2391,7 @@ impl Db {
         Arc::ptr_eq(&self.inner, &other.inner)
     }
 
-    /// The scope slot: the one `connect` built (D3837), or a fresh one for a derived handle.
+    /// The scope slot: the one `connect` built, or a fresh one for a derived handle.
     fn slot(&self) -> Arc<dyn DynExec> {
         let slot = self.scoped.clone();
         slot.unwrap_or_else(|| Arc::new(self.clone()))
@@ -2545,7 +2545,7 @@ impl Db {
     }
 
     /// Call `hook` whenever a result set becomes records (Rails `instantiation.active_record`):
-    /// the model and the number of rows instantiated (D235).
+    /// the model and the number of rows instantiated.
     pub fn on_instantiation<F>(&self, hook: F)
     where
         F: Fn(&InstantiationEvent<'_>) + Send + Sync + 'static,
@@ -2590,7 +2590,7 @@ impl Db {
         self.inner.hooks.set_commit_first(on);
     }
 
-    /// `ActiveRecord.action_on_strict_loading_violation =` (D1907): `Raise` (the default) makes a lazy
+    /// `ActiveRecord.action_on_strict_loading_violation =`: `Raise` (the default) makes a lazy
     /// read on a strict row `Error::StrictLoading`; `Log` runs it and reports it to
     /// [`on_strict_loading_violation`](Self::on_strict_loading_violation) instead.
     pub fn set_action_on_strict_loading_violation(&self, action: StrictLoadingAction) {
@@ -2599,7 +2599,7 @@ impl Db {
             .set_strict_log(action == StrictLoadingAction::Log);
     }
 
-    /// `ActiveRecord.action_on_strict_loading_violation` (D2807).
+    /// `ActiveRecord.action_on_strict_loading_violation`.
     #[must_use]
     pub fn action_on_strict_loading_violation(&self) -> StrictLoadingAction {
         if self.inner.hooks.strict_log() {
@@ -3103,13 +3103,13 @@ impl Db {
         self.__fetch(plain("SELECT 1".to_owned())).await.map(|_| ())
     }
 
-    /// The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance (D2312).
+    /// The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance.
     #[must_use]
     pub fn connection_pool(&self) -> crate::connection_pool::PoolHandle {
         crate::connection_pool::PoolHandle::new(self.inner.pool.share())
     }
 
-    /// The pool's cached columns of `table`, if read (the schema cache; D1906).
+    /// The pool's cached columns of `table`, if read (the schema cache).
     pub(crate) fn cached_table_columns(
         &self,
         table: &str,
@@ -3117,7 +3117,7 @@ impl Db {
         self.inner.hooks.cached_columns(table)
     }
 
-    /// Keep `columns` as the pool's read of `table` (D1906).
+    /// Keep `columns` as the pool's read of `table`.
     pub(crate) fn store_table_columns(
         &self,
         table: &str,
@@ -3201,7 +3201,7 @@ impl Db {
         Cached::with_setting(self, self.inner.query_cache)
     }
 
-    /// Rails `ActiveRecord.default_timezone` for this pool (D1849).
+    /// Rails `ActiveRecord.default_timezone` for this pool.
     #[must_use]
     pub fn default_timezone(&self) -> DefaultTimezone {
         if self.inner.hooks.local() {
@@ -3426,7 +3426,7 @@ impl Executor for Db {
             }
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() {
-                // Boxed so this rare path does not size every read (D3835).
+                // Boxed so this rare path does not size every read.
                 return Ok(Box::pin(self.__fetch(statement)).await?.into_iter().next());
             }
             self.inner.hooks.report(&statement.reports)?;
@@ -3728,7 +3728,7 @@ pub struct HeldConn {
     disconnected: std::sync::atomic::AtomicBool,
     /// The transaction a [`Connection::begin_transaction`] opened (Rails' transaction manager on the connection).
     tx: StdMutex<ConnTx>,
-    /// The `on_transaction` view of that transaction (D2147): a materialized transaction reports
+    /// The `on_transaction` view of that transaction: a materialized transaction reports
     /// `Started`, and how it ends.
     events: StdMutex<Option<Arc<TxEvents>>>,
     /// What this connection knows about its own health (Rails `@verified`, `@last_activity`): a statement
@@ -3739,7 +3739,7 @@ pub struct HeldConn {
 /// Rails `verify_timeout` (2 seconds): a connection used this recently is trusted without a check.
 const VERIFY_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// A held connection's own bookkeeping of whether it can be trusted (D2151).
+/// A held connection's own bookkeeping of whether it can be trusted.
 #[derive(Clone, Copy, Debug)]
 struct Health {
     verified: bool,
@@ -4227,7 +4227,7 @@ impl Connection {
         self.conn.lock().await.cancel_key().await
     }
 
-    /// `retire` for a `Drop` (D3832); a connection still locked is left to the pool.
+    /// `retire` for a `Drop`; a connection still locked is left to the pool.
     pub(crate) fn cancel_now(&self, key: Option<i64>) {
         if let Ok(mut conn) = self.conn.try_lock() {
             conn.retire(key);
@@ -4315,7 +4315,7 @@ async fn send_later(
 ) -> Result<()> {
     for entry in later {
         let mut statement = entry.statement;
-        // Tagged like any statement: query logs and `default_timezone` apply (D1849).
+        // Tagged like any statement: query logs and `default_timezone` apply.
         open.hooks.tag(&mut statement, open.context.as_deref());
         let traced = open.hooks.start(&statement, dialect);
         instrument::executed(traced, tx.execute(statement).await)?;
@@ -4403,7 +4403,7 @@ async fn after_commit_callbacks(
 
 /// A statement on a held connection that has not finished: dropped before it does (a cancelled
 /// future, Rails' non-`StandardError` interrupt), the connection is distrusted and checked before its
-/// next statement (D2151).
+/// next statement.
 struct InFlight<'a> {
     on: &'a Connection,
     armed: bool,
@@ -4436,7 +4436,7 @@ impl Drop for InFlight<'_> {
 /// The rows a delete call chain is deleting: `(table, key)`.
 pub(crate) type DeletingRows = StdMutex<Vec<(&'static str, String)>>;
 
-/// A `touch_later` (D219) waiting for the end of its transaction or savepoint.
+/// A `touch_later` waiting for the end of its transaction or savepoint.
 struct Later {
     seq: u64,
     key: String,
@@ -4453,7 +4453,7 @@ pub(crate) struct TxCore {
     /// SQL queued by savepoints that were dropped without being finished; it runs
     /// before the next statement.
     pending: StdMutex<Vec<String>>,
-    /// `touch_later` (D219): the `UPDATE`s queued by record, sent once just before the commit.
+    /// `touch_later`: the `UPDATE`s queued by record, sent once just before the commit.
     later: StdMutex<Vec<Later>>,
     /// The sequence number the next queued touch takes; a savepoint remembers it when it opens.
     later_seq: AtomicU64,
@@ -4470,7 +4470,7 @@ pub(crate) struct TxCore {
     /// A statement failed with "cached plan must not change result type" (Rails `PreparedStatementCacheExpired`): when
     /// the outermost transaction rolls back, the connection's statement cache is cleared (`after_failure_actions`).
     cache_expired: AtomicBool,
-    /// `Open` until the transaction ends (D622); shared with every [`TransactionHandle`].
+    /// `Open` until the transaction ends; shared with every [`TransactionHandle`].
     state: Arc<AtomicU8>,
     deferred: StdMutex<Vec<Deferred>>,
     /// The first error an `after_rollback` callback of a rolled-back savepoint returned; the
@@ -4484,7 +4484,7 @@ pub(crate) struct TxCore {
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     open: TxOpen,
-    /// The pool this transaction came from: an `after_commit_in` hook writes on it (D395).
+    /// The pool this transaction came from: an `after_commit_in` hook writes on it.
     pool: Db,
     /// Rails `Transaction#uuid`: made the first time it is asked for, then kept.
     uuid: std::sync::OnceLock<String>,
@@ -4829,7 +4829,7 @@ impl TxCore {
     /// every open block that needs one, outermost first.
     async fn materialize(&self, tx: &mut driver::Tx) -> Result<()> {
         if tx.is_pending() {
-            // The `BEGIN` carries the query-log comment, as Rails comments it (D250).
+            // The `BEGIN` carries the query-log comment, as Rails comments it.
             let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
             let traced = self.open.hooks.start_control(&begin, self.dialect);
             instrument::opened(traced, tx.materialize(begin).await)?;
@@ -4988,7 +4988,7 @@ impl TxCore {
 
     /// A block inside the transaction. The future is boxed: a block nested in a block would
     /// otherwise hold every level's state inline, and a debug build's stack (a 2 MB test
-    /// thread) overflows at a nesting depth of five (D2101).
+    /// thread) overflows at a nesting depth of five.
     pub(crate) async fn savepoint<F, T, Er>(
         self: &Arc<Self>,
         f: F,
@@ -5042,7 +5042,7 @@ impl TxCore {
         // Rails `begin_transaction`: a transaction begun under a non-joinable one runs its own
         // commit callbacks (`run_commit_callbacks = !current_transaction.joinable?`). A write
         // made straight on a `joinable(false)` transaction is wrapped in such a savepoint by
-        // `save`, so its callbacks run as the write ends (D1838).
+        // `save`, so its callbacks run as the write ends.
         if !self.joinable && lock(&self.blocks).stack.is_empty() {
             let result = deferred
                 .before_committing()
@@ -5083,7 +5083,7 @@ impl TxCore {
             queue.split_off(at)
         };
         // Once per row; the first error is kept for the end of the transaction, and the rows after
-        // it run no callback (Rails `rollback_records`: the exception unwinds `run_action_on_records`, D2116).
+        // it run no callback (Rails `rollback_records`: the exception unwinds `run_action_on_records`).
         for deferred in Deferred::dedupe(taken) {
             if let Err(e) = deferred.rolled_back() {
                 lock(&self.callback_error).get_or_insert(e);
@@ -5408,7 +5408,7 @@ impl Transaction<'_> {
         }
     }
 
-    /// A queued `touch_later` is a write: the transaction begins for it even though nothing else was sent (D262).
+    /// A queued `touch_later` is a write: the transaction begins for it even though nothing else was sent.
     async fn begin_for_touch_later(&self) -> Result<()> {
         if !lock(&self.core.later).is_empty() {
             let mut guard = self.core.tx.lock().await;
@@ -5488,7 +5488,7 @@ impl Transaction<'_> {
             Err(poisoned) => poisoned.into_inner(),
         };
         // The first error of an `after_rollback` is the error of the rollback; the rows after it run
-        // no callback (Rails `rollback_records`, D2116).
+        // no callback (Rails `rollback_records`).
         let mut first = callback_error
             .into_inner()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -5705,7 +5705,7 @@ impl Savepoint<'_> {
     /// `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and
     /// keep it open (Rails `rollback_to_savepoint`), so the block can try again and
     /// still `release` it. Like Rails' raw `rollback_to_savepoint` this is invisible to the
-    /// transaction manager (D1836): the rows are undone, but a write inside still gets its
+    /// transaction manager: the rows are undone, but a write inside still gets its
     /// `after_commit` when the transaction commits and no `after_rollback`. A block opened with
     /// `transaction(..)` (Rails `requires_new: true`) does track its writes.
     pub async fn rollback_to(&self) -> Result<()> {

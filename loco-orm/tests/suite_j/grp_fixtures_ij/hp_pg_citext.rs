@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/citext_test.rb` (bucket pg-citext, D1168). The `citext`
+//! Rails `adapters/postgresql/citext_test.rb`. The `citext`
 //! extension is database-wide, so the tests take a lock and drop it again (the schema-dump
 //! tests expect no extensions).
 #![allow(

@@ -1,4 +1,4 @@
-//! D1957: the Rails `adapter_test` reconnect/retry rows, mapped to the driver's typed
+//! The Rails `adapter_test` reconnect/retry rows, mapped to the driver's typed
 //! behaviour on PostgreSQL. Rails reconnects and retries inside the adapter; here a dead
 //! connection is discarded by the pool, the next statement gets a fresh one, and a failure
 //! that surfaces is a typed `Error::ConnectionLost` whose phase and `is_retryable()` say
@@ -44,7 +44,7 @@ async fn kill(admin: &Db, pid: i32) {
 }
 
 /// The tests that call `setup` share one table and run in parallel threads of this
-/// binary; the guard keeps one at a time (D1831: verify 124 raced DROP/CREATE).
+/// binary; the guard keeps one at a time (parallel DROP/CREATE races).
 static TABLE: scratch::Serial = scratch::Serial::new("ea_adapter_retry_TABLE");
 
 async fn setup(db: &Db) -> scratch::SerialGuard {

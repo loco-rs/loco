@@ -1,4 +1,4 @@
-//! A scripted TCP proxy between a `Db` and PostgreSQL (D628, PLAN §5A.5). It sits in the
+//! A scripted TCP proxy between a `Db` and PostgreSQL. It sits in the
 //! test crate on tokio only. Modes: pass, delay, cut after N client bytes, cut when the client
 //! sends a given byte pattern (with or without forwarding it first), blackhole (keep the
 //! sockets open, move nothing), close every connection, stop and restart the listener.

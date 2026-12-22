@@ -1,4 +1,4 @@
-//! `database_configurations/hash_config_test.rb` pool rows (unit QR, D1050): each test is named
+//! `database_configurations/hash_config_test.rb` pool rows: each test is named
 //! after its manifest id and asks `PoolSettings` the question the Rails test asked. `nil` is
 //! `None`; a key left out is not in the pairs.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

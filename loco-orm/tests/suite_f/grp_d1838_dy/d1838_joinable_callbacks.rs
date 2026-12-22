@@ -1,4 +1,4 @@
-//! D1838: a transaction begun with `joinable(false)` runs commit callbacks the way Rails does
+//! A transaction begun with `joinable(false)` runs commit callbacks the way Rails does
 //! for a transaction under a non-joinable parent (`run_commit_callbacks`,
 //! `transaction.rb:529`): a write made straight on it commits as it ends, and its outermost
 //! block commits its writes at the block's end. SQLite always, PostgreSQL when `ORM_PG_URL` is set.

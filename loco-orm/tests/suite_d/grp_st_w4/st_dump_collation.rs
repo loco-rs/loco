@@ -1,4 +1,4 @@
-//! The schema dump writes a column's collation (D1013, SX's D659 gap): `.collation(..)` for a
+//! The schema dump writes a column's collation: `.collation(..)` for a
 //! non-default one, nothing for a default one. SQLite always, PostgreSQL with `ORM_PG_URL`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

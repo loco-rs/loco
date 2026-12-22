@@ -1,4 +1,4 @@
-//! PostgreSQL `COPY FROM STDIN` for large multi-row `INSERT`s (D145).
+//! PostgreSQL `COPY FROM STDIN` for large multi-row `INSERT`s.
 //!
 //! The renderer emits `INSERT INTO t (a, b) VALUES ($1, $2), ($3, $4)`. When that is the
 //! whole statement (no `RETURNING`, no `ON CONFLICT`) and it carries at least the

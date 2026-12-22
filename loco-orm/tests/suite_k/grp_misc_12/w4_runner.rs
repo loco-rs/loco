@@ -1,4 +1,4 @@
-//! W4: the runner (SPEC §10.4) — versions table, status, `up_to`/`down_to`/`redo`/`reset`,
+//! The runner (SPEC §10.4) — versions table, status, `up_to`/`down_to`/`redo`/`reset`,
 //! irreversible operations, failed and non-transactional migrations, the lock,
 //! events and `plan`. SQLite always, Postgres with `ORM_PG_URL`.
 
@@ -588,7 +588,7 @@ async fn one_connection(name: &str) -> (scratch::Scratch, Vec<(Db, &'static str)
     (path, out)
 }
 
-/// A run dropped mid-statement stops that statement (D3832): the next borrower of the one
+/// A run dropped mid-statement stops that statement: the next borrower of the one
 /// connection runs a query the cancel must not reach, and the next runner takes the lock at once
 /// instead of waiting for the dead run's statement to end.
 #[tokio::test]

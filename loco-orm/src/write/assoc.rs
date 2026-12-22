@@ -1,4 +1,4 @@
-//! Association writers (SPEC §5.2, D111): `post.assoc(Post::comments).create(new).on(&db)`.
+//! Association writers (SPEC §5.2): `post.assoc(Post::comments).create(new).on(&db)`.
 //!
 //! `record.assoc(Relation)` answers a proxy chosen by the relation's kind, so a method that
 //! does not exist for the kind (`set` on a `has_many`) does not compile. Every method takes
@@ -188,7 +188,7 @@ pub trait Owns: Relation {
 /// `HasManyThroughCantAssociateThroughHasOneOrManyReflection` (`HasOneThrough…`) for a
 /// `has_many` / `has_one` source and `…NestedAssociationsAreReadonly` for a `source` that is
 /// itself a `through`; here the writers (`push`, `create`, `replace`, `delete`, `clear`, `set`
-/// ..) are bounded by it, so they do not compile for a `has_many` / `has_one` source (D220).
+/// ..) are bounded by it, so they do not compile for a `has_many` / `has_one` source.
 /// Emitted by `#[model]` next to [`Parent`](crate::write::Parent).
 #[doc(hidden)]
 pub trait ThroughSource {}
@@ -222,7 +222,7 @@ pub trait ThroughJoin: Relation {
     /// The join model.
     type Join: Joined;
     /// The relation that leads to the join model (`has_many :pet_treasures`): its add
-    /// callbacks run on the join row a through attach writes (D460).
+    /// callbacks run on the join row a through attach writes.
     #[doc(hidden)]
     type JoinRel: Relation<Source = Self::Source, Target = Self::Join>;
     /// The name of the relation that leads to the join model (`categorizations`).
@@ -243,7 +243,7 @@ pub trait ThroughJoin: Relation {
 }
 
 /// Hooks of a join model that has no primary key (`#[model(primary_key = none, join_hooks)]`), whose rows an association removes by their
-/// column values: Rails' `after_destroy` of `LessonStudent` (D2808). A keyed join model has the whole `Callbacks` chain.
+/// column values: Rails' `after_destroy` of `LessonStudent`. A keyed join model has the whole `Callbacks` chain.
 pub trait JoinHooks: Sized {
     /// Run after the association took `self` out of the join.
     fn after_destroy(&self) -> Result<()> {
@@ -396,7 +396,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
 }
 
 /// The columns a `nullify` of the rows `hop` reaches clears: the key, and for a polymorphic
-/// `has_many as:` the type column too (an optional `#[polymorphic]` on the target, D207).
+/// `has_many as:` the type column too (an optional `#[polymorphic]` on the target).
 pub fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
     let mut sets: Vec<(&'static str, Bind)> = hop
         .to_cols()
@@ -417,7 +417,7 @@ pub(super) fn null_bind<M: Model>(column: &'static str) -> Bind {
     )
 }
 
-/// Run `body` inside a transaction when `db` is a pool, else on `db` itself (D87).
+/// Run `body` inside a transaction when `db` is a pool, else on `db` itself.
 macro_rules! in_tx {
     ($db:expr, $body:expr ; $($arg:expr),*) => {
         match $db.__pool() {
@@ -465,7 +465,7 @@ pub(super) fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static
 /// The values a new target starts with from the relation's own scope (Rails
 /// `association.scope.scope_for_create`): the equality conditions of the link's scope and of the
 /// target's default scope, e.g. `belongs_to :bob_firm, -> { where name: "Bob" }` starts a firm
-/// named Bob. A column the new row already has is left alone (D217).
+/// named Bob. A column the new row already has is left alone.
 pub(super) fn scope_defaults<R: Relation>() -> Vec<(&'static str, Bind)> {
     let (chain, _) = crate::load::chain_select::<R>(Vec::new());
     chain
@@ -787,7 +787,7 @@ where
     }
 
     /// [`build`](Self::build) with the collection's `before_add` / `after_add` callbacks run
-    /// (`post.comments.build`): the callbacks see the record as new, nothing is written (D460).
+    /// (`post.comments.build`): the callbacks see the record as new, nothing is written.
     pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
         let built = self.build(new);
         let mut values = built.values.clone();
@@ -1249,7 +1249,7 @@ where
 }
 
 /// Take `found` out of `owner`'s collection as `how` says, each child between `before_remove`
-/// and `after_remove` (D209).
+/// and `after_remove`.
 async fn leave<R, E>(
     owner: &R::Source,
     found: &[R::Target],
@@ -1342,7 +1342,7 @@ where
     }
 
     /// [`build`](Self::build) that reports the use of a deprecated association (`build_account`
-    /// on a `deprecated: true` relation, D540); `db` only receives the report, no statement is sent.
+    /// on a `deprecated: true` relation); `db` only receives the report, no statement is sent.
     ///
     /// # Errors
     ///
@@ -1380,7 +1380,7 @@ where
             // Rails `save` answers false for a failed validation or a halted callback (the old
             // target still goes), and raises for the database's own refusal: the error is the
             // caller's, and on Postgres the aborted transaction would answer any further read
-            // with `TransactionAborted` instead (D1841).
+            // with `TransactionAborted` instead.
             if let Err(e) = &created
                 && !matches!(e, Error::Validation(_) | Error::Aborted { .. })
             {
@@ -1503,7 +1503,7 @@ where
     /// columns the target's `belongs_to(.., counter_cache = col)` keeps on this owner's table
     /// move in memory by the one the new link adds (`posts(:thinking).tagging = tagging` leaves
     /// the held `thinking` one `tags_count` up; its stored row nets out against the old
-    /// target's decrement). A target that was already this owner's moves nothing (D577).
+    /// target's decrement). A target that was already this owner's moves nothing.
     pub async fn set_counted<E>(&self, target: &R::Target, db: &E) -> Result<(R::Target, R::Source)>
     where
         R::Source: Model,
@@ -1567,7 +1567,7 @@ where
     /// [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded):
     /// `held` is that target (`None`: loaded, and there is none). No read of the current target
     /// is sent: the same row is a no-op that sends nothing, another row replaces `held` as
-    /// `dependent` says and is then saved (Rails `replace` over a loaded target, D252).
+    /// `dependent` says and is then saved (Rails `replace` over a loaded target).
     pub async fn set_over<E>(
         &self,
         held: Option<&R::Target>,
@@ -1625,7 +1625,7 @@ where
     /// [`clear`](Self::clear) for an owner that already holds its target (`firm.account`
     /// loaded): `held` is that target (`None`: loaded, and there is none). No read of the
     /// current target is sent; with none held nothing is sent at all (Rails `replace(nil)`
-    /// over a loaded target, D252). Answers whether there was one.
+    /// over a loaded target). Answers whether there was one.
     pub async fn clear_over<E>(&self, held: Option<&R::Target>, db: &E) -> Result<bool>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
@@ -1657,7 +1657,7 @@ where
 // ---- belongs_to -------------------------------------------------------------------------------
 
 /// The value a `belongs_to` owner stores for `target`: the target's `primary_key` column
-/// (its key unless the relation names another column, D170).
+/// (its key unless the relation names another column).
 fn linked_bind<R: Relation>(to_col: &str, target: &R::Target) -> Bind
 where
     R::Target: Keyed,
@@ -1666,7 +1666,7 @@ where
 }
 
 /// `(owner column, value)` for each column of a `belongs_to` link that points at `target`:
-/// the target's `primary_key` column, component by component for a composite link (D206).
+/// the target's `primary_key` column, component by component for a composite link.
 pub(super) fn linked_sets<R: Relation>(hop: &Hop, target: &R::Target) -> Vec<(&'static str, Bind)>
 where
     R::Target: Keyed,
@@ -1693,7 +1693,7 @@ where
     if !to_target.is_composite() {
         return Ok(linked_bind::<R>(to_target.to_col, target));
     }
-    // A composite source hop (D243): the target's columns the link names, in key order; a
+    // A composite source hop: the target's columns the link names, in key order; a
     // column that is not a field of the target is the same position of its key.
     let key = crate::load::split_bind(target.key().to_bind());
     let mut parts = Vec::new();
@@ -1740,7 +1740,7 @@ where
     }
 
     /// [`build`](Self::build) that reports the use of a deprecated association
-    /// (`build_deprecated_car`, D540); `db` only receives the report, no statement is sent.
+    /// (`build_deprecated_car`); `db` only receives the report, no statement is sent.
     ///
     /// # Errors
     ///
@@ -1890,7 +1890,7 @@ pub(super) fn through_hops<R: Relation>(dialect: crate::error::Dialect) -> Resul
 }
 
 /// The target a join row points at: the join's column of the source hop, a row of them for a
-/// composite link (D243).
+/// composite link.
 fn join_row_target<J: Joined>(row: &J, to_target: &Hop) -> Option<Bind> {
     let mut parts = to_target
         .source_cols()
@@ -1942,7 +1942,7 @@ fn join_values<R: ThroughJoin>(
 
 /// A writer reads and writes the link rows by their own table and condition: a link whose scope
 /// joins another table (`-> { joins(:shop).where(..) }`) is not one a write can reproduce, so it is
-/// refused rather than written without the join (D214).
+/// refused rather than written without the join.
 use crate::load::WRITE_SCOPE_JOINS;
 
 fn refuse_scope_joins<'a, E: Executor>(
@@ -2093,7 +2093,7 @@ where
 }
 
 /// The `UPDATE` of [`nullify_through`]: `SET fk = NULL` (each component of a composite link the
-/// owner side does not also name, D1314), a locked join model's version moved up by one as
+/// owner side does not also name), a locked join model's version moved up by one as
 /// `update_all` does, `WHERE` the join scope, the target keys (`=` for one, `IN` for several,
 /// `1=0` for none) and then the through scope's own attributes again (`through_scope_attributes`:
 /// the polymorphic type of an `as:` link).
@@ -2177,7 +2177,7 @@ where
 
 /// The join-row columns that link to the target: every component of a composite link, except one
 /// the link to the owner also names when `nullify` clears them (`blog_id` of a sharded join row
-/// keeps the row attached to its owner, D1314).
+/// keeps the row attached to its owner).
 fn nullified_link_columns(to_join: &Hop, to_target: &Hop, nullify: bool) -> Vec<&'static str> {
     if nullify && to_target.is_composite() {
         let owner_side = to_join.to_cols();
@@ -2222,7 +2222,7 @@ async fn remove_join_rows<J: Joined, E: Executor>(
 ) -> Result<()> {
     // `nullify` sets the join row's foreign-key columns NULL: every component of the link to the
     // target, except one the link to the owner also names (`blog_id` of a sharded join row), which
-    // keeps the row attached to its owner (D1314).
+    // keeps the row attached to its owner.
     let columns = nullified_link_columns(to_join, to_target, how == Some(Dependent::Nullify));
     J::__remove(rows, &columns, how, db).await
 }
@@ -2285,7 +2285,7 @@ where
     }
 
     /// A create shape for the target (`post.people.build`) with the relation's `before_add` /
-    /// `after_add` callbacks run on it as a new record; nothing is written (D460).
+    /// `after_add` callbacks run on it as a new record; nothing is written.
     pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
         let values = new.__partial();
         super::graph::added_new::<R>(self.owner, &values)?;
@@ -2294,7 +2294,7 @@ where
 
     /// Drop a record [`build_added`](Self::build_added) shaped (`post.people = [..]` replacing
     /// an unsaved member): the relation's `before_remove` / `after_remove` run on it as a new
-    /// record; nothing is written (D460).
+    /// record; nothing is written.
     pub fn discard_built(&self, built: &Built<R::Target>) -> Result<()> {
         super::graph::removed_new::<R>(self.owner, built.values())
     }
@@ -2605,7 +2605,7 @@ where
     /// loaded): `held` is that target. No read of the join rows is sent: the targets of `held`
     /// that leave (Rails' `difference`, occurrence by occurrence) are unlinked as
     /// [`delete`](Self::delete) does, by key, and the missing ones are inserted (Rails `replace`
-    /// over a loaded target, D252).
+    /// over a loaded target).
     pub async fn replace_over<E>(
         &self,
         held: &[R::Target],
@@ -2958,7 +2958,7 @@ where
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, &[], db).await?;
             if let Some(row) = rows.first() {
-                // A column both links name (`blog_id`) keeps the owner's value (D1314).
+                // A column both links name (`blog_id`) keeps the owner's value.
                 let owner_side = hops.0.to_cols();
                 let sets = hops
                     .1
@@ -3013,7 +3013,7 @@ where
     }
 }
 
-// ---- collection reads and the loaded collection (unit C1, D115) --------------------------------
+// ---- collection reads and the loaded collection --------------------------------
 
 /// One member of a collection's target: a stored row, or a new record built with
 /// [`Collection::build`] and not saved (Rails' target holds both).
@@ -3042,7 +3042,7 @@ impl<T: Model> Entry<T> {
 pub struct Collection<R: Relation> {
     key: R::Key,
     rows: Option<Vec<R::Target>>,
-    /// Shapes built through `build` and not saved yet: Rails' new records in the target (D2007).
+    /// Shapes built through `build` and not saved yet: Rails' new records in the target.
     built: Vec<Built<R::Target>>,
 }
 
@@ -3472,7 +3472,7 @@ macro_rules! collection_reads {
             }
 
             /// The collection as a query, for an extension trait implemented on the proxy
-            /// (Rails' `has_many :x, extend: Mod`; HB, D218): `self.query().order(..).last().on(&db)`.
+            /// (Rails' `has_many :x, extend: Mod`): `self.query().order(..).last().on(&db)`.
             #[must_use]
             pub fn query(&self) -> Query<R::Target> {
                 self.related()
@@ -3519,7 +3519,7 @@ where
     R: Relation,
     R::Target: Keyed,
 {
-    /// `collection.size` (HB, D218): the owner's counter column when the relation declares
+    /// `collection.size`: the owner's counter column when the relation declares
     /// `counter_cache = col` and the column holds a number, without reading the children;
     /// otherwise a `COUNT` (any `has_many`, as Rails' `size` of a collection that is not loaded).
     pub async fn size<E: Executor>(&self, db: &E) -> Result<i64> {
@@ -3636,7 +3636,7 @@ where
 
 or_create!(ThroughManyOf { R: ThroughJoin, R::Via: ThroughSource, R::Source: Keyed + Writable, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>} NewRow);
 
-// ---- has_and_belongs_to_many (D128) -------------------------------------------------------------
+// ---- has_and_belongs_to_many -------------------------------------------------------------
 
 /// What `record.assoc(Rel)` answers for a `has_and_belongs_to_many`: a collection whose join
 /// table has no model, so its rows are written by column.
@@ -3803,7 +3803,7 @@ where
     }
 
     /// A create shape for the target (`project.developers.build`) with the collection's
-    /// `before_add` / `after_add` callbacks run on it as a new record; nothing is written (D460).
+    /// `before_add` / `after_add` callbacks run on it as a new record; nothing is written.
     pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
         let mut values = new.__partial();
         extend_missing(
@@ -4118,7 +4118,7 @@ where
 
 or_create!(HabtmOf { R: crate::load::Habtm, R::Target: Keyed + Writable, } {Executor + Suits<<R::Target as Model>::Write>} PartialRow);
 
-// ---- set_ids inside a graph's transaction (HC, D223) ----------------------------------------------
+// ---- set_ids inside a graph's transaction ----------------------------------------------
 
 /// A collection proxy that can be set from keys on the executor a graph already holds:
 /// `Graph::update(..).set_ids(Rel, ids)` (Rails `author.update(post_ids: [..])`).
@@ -4205,7 +4205,7 @@ where
     fetch_models::<R::Target, E>(ast, db).await
 }
 
-// ---- graph helpers for a `has_many … through` attachment (D209) --------------------------------
+// ---- graph helpers for a `has_many … through` attachment --------------------------------
 
 /// Whether a join row between `owner` and `target` exists (a graph save links a pair once).
 pub(super) async fn join_exists<R, E>(owner: &R::Key, target: &R::Target, db: &E) -> Result<bool>

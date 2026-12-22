@@ -1,11 +1,11 @@
-//! `Node` to SQL text (arch-sql-writer §2.3, step S2).
+//! `Node` to SQL text.
 //!
-//! Phase A: the output is byte-identical to `legacy::expr` (sea-query), quirks included.
+//! The output is byte-identical to what sea-query wrote, quirks included.
 //! In particular the parenthesisation is a port of sea-query's `binary_expr` and
-//! `common_inner_expr_well_known_greater_precedence` (Q4, Q5): [`prec`] says what
-//! `legacy::expr` would have built, [`needs_parens`] says whether sea-query wraps it.
-//! `Exists`, `Scalar` and `InQuery` (S3) write their subquery through `select::select_into`
-//! (compound, `WITH` and lock included, S4).
+//! `common_inner_expr_well_known_greater_precedence`: [`prec`] says what
+//! sea-query would have built, [`needs_parens`] says whether sea-query wraps it.
+//! `Exists`, `Scalar` and `InQuery` write their subquery through `select::select_into`
+//! (compound, `WITH` and lock included).
 
 use super::dialect::SqlDialect;
 use super::select::select_into;
@@ -22,7 +22,7 @@ use std::fmt::Write as _;
 pub type R = Result<()>;
 
 /// The operator an expression renders as, for parenthesisation. Mirrors the sea-query
-/// `BinOper` / `UnOper` values the legacy renderer builds.
+/// `BinOper` / `UnOper` values sea-query builds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
     Eq,
@@ -206,7 +206,7 @@ const fn greater_precedence(inner: Prec, outer: Op) -> bool {
     }
 }
 
-/// Port of `binary_expr`'s parenthesis decisions (and `Expr::Unary`'s, Q5).
+/// Port of `binary_expr`'s parenthesis decisions (and `Expr::Unary`'s).
 pub fn needs_parens(inner: Prec, outer: Op, side: Side) -> bool {
     if greater_precedence(inner, outer) {
         return false;
@@ -296,7 +296,7 @@ const fn raw_op(op: BinOp) -> Op {
     }
 }
 
-/// What `legacy::expr` builds for `node` on `D`, computed without rendering.
+/// What sea-query builds for `node` on `D`, computed without rendering.
 pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
     match node {
         Node::Column { .. }
@@ -421,7 +421,7 @@ fn scaled_floor<D: SqlDialect, S: Sink>(x: &Node, scale: &str, out: &mut S) -> R
     Ok(())
 }
 
-/// [`Func::RoundMode`] (D1551): rounding modes built from `ROUND` (half away from zero), `ABS`
+/// [`Func::RoundMode`]: rounding modes built from `ROUND` (half away from zero), `ABS`
 /// and `CASE`, which both dialects share, on the magnitude and with the sign put back. Exact on
 /// PostgreSQL `numeric`; on SQLite to the nine places [`scaled_abs`] keeps.
 fn render_round_mode<D: SqlDialect, S: Sink>(
@@ -487,7 +487,7 @@ const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 
-/// `"t"."c"`, or `"s"."t"."c"`: the table splits at the first dot only, as legacy's `col`.
+/// `"t"."c"`, or `"s"."t"."c"`: the table splits at the first dot only, as sea-query's `col`.
 fn col_ref<S: Sink>(out: &mut S, table: &str, column: &str) {
     table_ref(out, table);
     out.push_char('.');
@@ -623,7 +623,7 @@ fn text_bind<S: Sink>(out: &mut S, s: impl Into<String>) -> R {
 }
 
 /// Renders `node` into a throwaway buffer: errors still surface, nothing is written
-/// (legacy renders arguments it then drops).
+/// (sea-query renders arguments it then drops).
 fn check<D: SqlDialect>(node: &Node) -> R {
     expr::<D, SqlBuf<D>>(node, &mut SqlBuf::<D>::default())
 }
@@ -743,7 +743,7 @@ fn window_frame<S: Sink>(
     Ok(())
 }
 
-/// `LIKE` and its relatives (see legacy `like`).
+/// `LIKE` and its relatives (as sea-query does).
 fn like<D: SqlDialect, S: Sink>(
     inner: &Node,
     pattern: &Node,
@@ -807,7 +807,7 @@ fn length_of<D: SqlDialect, S: Sink>(out: &mut S, literal: &str) -> R {
     call(out, "length", |o| affix_bind::<D, S>(o, literal))
 }
 
-/// The affix literal: bytes on SQLite, whose `substr` / `length` of TEXT stop at a NUL (D3833).
+/// The affix literal: bytes on SQLite, whose `substr` / `length` of TEXT stop at a NUL.
 fn affix_bind<D: SqlDialect, S: Sink>(out: &mut S, literal: &str) -> R {
     let bytes = (D::DIALECT == Dialect::Sqlite).then(|| Bind::Bytes(literal.as_bytes().to_vec()));
     bind_owned_atom(out, bytes.unwrap_or_else(|| Bind::Text(literal.to_owned())))
@@ -922,7 +922,7 @@ pub fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             right,
             negated,
         } => return distinct_node::<D, S>(left, right, *negated, out),
-        // D56: these three never use LIKE, so they need no escaping and are
+        // These three never use LIKE, so they need no escaping and are
         // case-sensitive on both dialects.
         Node::Contains {
             expr: inner,
@@ -1279,7 +1279,7 @@ fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, o
         return Ok(());
     }
     // A statement past the driver's variable limit is written again with its lists as
-    // literals (D262): only integers and text, which have an exact literal form.
+    // literals: only integers and text, which have an exact literal form.
     let inline: Option<Vec<String>> = out
         .inline_lists()
         .then(|| list.iter().map(inline_literal).collect::<Option<Vec<_>>>())
@@ -1287,7 +1287,7 @@ fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, o
     if let Some(literals) = inline {
         return in_literals::<D, S>(inner, &literals, negated, out);
     }
-    // Legacy renders the list before the operand, so its error wins.
+    // sea-query renders the list before the operand, so its error wins.
     let head = binary(
         out,
         if negated { Op::NotIn } else { Op::In },
@@ -1478,7 +1478,7 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
         ));
     };
     if D::DIALECT == Dialect::Sqlite {
-        // SQLite has no EXTRACT: read the field with `strftime` (D956). The text is the integer
+        // SQLite has no EXTRACT: read the field with `strftime`. The text is the integer
         // field, so cast it; `Date` is the calendar date itself.
         if part == DatePart::Date {
             out.push("date(");
@@ -1502,7 +1502,7 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
 }
 
 /// A JSON number or string at a key path, NULL when the value there is of another type, so
-/// `"42"` is not the number 42 on either dialect (D643). SQLite reads it with `json_extract`
+/// `"42"` is not the number 42 on either dialect. SQLite reads it with `json_extract`
 /// behind a `json_type` guard; PostgreSQL with `jsonb_extract_path[_text]` behind
 /// `jsonb_typeof`, the document cast to `jsonb` so a `json` column reads the same.
 fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R {
@@ -1842,7 +1842,7 @@ fn variadic_shape<D: SqlDialect>(func: Func) -> Result<(&'static str, bool, usiz
 
 /// `NAME([DISTINCT] arg, ..)` for the functions that are a plain call.
 fn named_call<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
-    // Legacy renders every argument, then uses the first (or all, for COALESCE) and
+    // sea-query renders every argument, then uses the first (or all, for COALESCE) and
     // drops the rest: the dropped ones are checked for errors and written nowhere.
     let (name, distinct, used) = match aggregate_shape(func)
         .or_else(|| scalar_shape(func))

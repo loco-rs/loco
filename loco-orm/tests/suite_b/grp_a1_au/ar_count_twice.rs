@@ -1,4 +1,4 @@
-//! One relation counted twice in one query (D1348): `with_count(rel)` answers `<rel>_count()` and
+//! One relation counted twice in one query: `with_count(rel)` answers `<rel>_count()` and
 //! `with_count_as::<Alias, _, _>(rel.filter(..))` answers `count_as::<Alias, _, _>()`, each from its own
 //! statement, at the top level and under an include. SQLite always, Postgres when `ORM_PG_URL`
 //! is set. Guide §357.

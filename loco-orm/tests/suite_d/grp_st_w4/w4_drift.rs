@@ -1,4 +1,4 @@
-//! W4: `db.check_schema::<M>()` (SPEC §7.7) — a model against the migrated table,
+//! `db.check_schema::<M>()` (SPEC §7.7) — a model against the migrated table,
 //! on SQLite and Postgres.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

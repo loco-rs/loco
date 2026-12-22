@@ -1,4 +1,4 @@
-//! Enum type DDL (SA, D955): Rails `create_enum`, `drop_enum` (with `if_exists`), schema-qualified
+//! Enum type DDL: Rails `create_enum`, `drop_enum` (with `if_exists`), schema-qualified
 //! enum types, and reversible `create_enum` / `drop_enum` / `rename_enum_value`
 //! (`adapters/postgresql/enum_test.rb`, `invertible_migration_test.rb`). PostgreSQL runs when
 //! `ORM_PG_URL` is set; SQLite has no enum types, so the same migrations send nothing.

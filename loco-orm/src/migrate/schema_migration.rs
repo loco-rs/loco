@@ -1,4 +1,4 @@
-//! A ledger of text versions (Rails `ActiveRecord::SchemaMigration`, D1832): the Rails
+//! A ledger of text versions (Rails `ActiveRecord::SchemaMigration`): the Rails
 //! `schema_migrations` table is `version varchar NOT NULL PRIMARY KEY`, and a caller creates it
 //! and writes it on whatever executor it holds, a transaction included. Like
 //! [`InternalMetadata`](super::InternalMetadata) it is a value: every call takes the executor.

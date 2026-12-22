@@ -1,4 +1,4 @@
-//! A `#[column(decimal(p, s))]` read casts as Rails' decimal type does (unit XE, D1854; activemodel `type/decimal.rb`
+//! A `#[column(decimal(p, s))]` read casts as Rails' decimal type does (activemodel `type/decimal.rb`
 //! `cast_value`, `convert_float_to_big_decimal`, `apply_scale`): rounded to the scale, then to `p` significant digits.
 //! SQLite keeps a decimal as a float or an integer, so it can hold more than the column declares; PostgreSQL's
 //! `numeric(p, s)` cannot, and the cast changes nothing there. SQLite always, Postgres when `ORM_PG_URL` is set.

@@ -1,4 +1,4 @@
-//! Adapter error translation and statement shapes (unit AG, D1373): Rails `adapter_test`
+//! Adapter error translation and statement shapes: Rails `adapter_test`
 //! `*_violations_are_translated_to_specific_exception`, `create_record_with_pk_as_zero`,
 //! `select_methods_passing_a_relation`, `database_related_exceptions_are_translated_to_statement_invalid`
 //! — through typed models. SQLite always runs; PostgreSQL runs when `ORM_PG_URL` is set.

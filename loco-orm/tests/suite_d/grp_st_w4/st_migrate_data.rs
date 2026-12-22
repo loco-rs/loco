@@ -1,4 +1,4 @@
-//! D1407: data steps in migrations, `Schema::run` and `Schema::run_with_down`. Both dialects.
+//! Data steps in migrations, `Schema::run` and `Schema::run_with_down`. Both dialects.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 

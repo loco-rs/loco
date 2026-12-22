@@ -10,54 +10,54 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [56. Looking at the schema: `db.schema()`](#56-looking-at-the-schema-dbschema)
 - [64. Schema dump and database tasks](#64-schema-dump-and-database-tasks)
 - [67. Bulk writes on the pool, records as rows, one upsert `set`](#67-bulk-writes-on-the-pool-records-as-rows-one-upsert-set)
-- [116. Transaction options, timeouts, lazy transactions (TO, D216)](#116-transaction-options-timeouts-lazy-transactions-to-d216)
-- [118. Reflection is a value, and an extension is a trait (HB, D218)](#118-reflection-is-a-value-and-an-extension-is-a-trait-hb-d218)
-- [125. Conditional DDL, constraints, comments, bulk alters and table names in migrations (MG, D229)](#125-conditional-ddl-constraints-comments-bulk-alters-and-table-names-in-migrations-mg-d229)
-- [126. Query logs, annotate, the statement cache and index-aware uniqueness (QL, D230)](#126-query-logs-annotate-the-statement-cache-and-index-aware-uniqueness-ql-d230)
-- [130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL (M2, D239)](#130-index-and-enum-renames-timestamp-checks-extensions-virtual-tables-and-more-migration-ddl-m2-d239)
-- [131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)](#131-dirty-tracking-remainders-raw-connections-optimizer-hints-and-like-escapes-dy-d240)
-- [138. Migration files on disk: `from_dir` and `copy_migrations` (MI, D250)](#138-migration-files-on-disk-fromdir-and-copymigrations-mi-d250)
-- [153. Statement names, cache events and the SQL log (IN, D398)](#153-statement-names-cache-events-and-the-sql-log-in-d398)
-- [155. Protected environments (SR, D408)](#155-protected-environments-sr-d408)
-- [172. Refusing writes, `preventing_writes()` (ST, D1000)](#172-refusing-writes-preventingwrites-st-d1000)
-- [173. Connection URLs as values, `DatabaseUrl` (ST, D1001)](#173-connection-urls-as-values-databaseurl-st-d1001)
-- [174. Pool keys as values, `PoolSettings` (ST, D1002)](#174-pool-keys-as-values-poolsettings-st-d1002)
-- [183. Pool counters, flush, prepopulate and keepalive (BE, D1031, D1033)](#183-pool-counters-flush-prepopulate-and-keepalive-be-d1031-d1033)
-- [187. A table with an optimizer hint, `from_raw` (IN, D768)](#187-a-table-with-an-optimizer-hint-fromraw-in-d768)
-- [191. A deadlock victim retried, `TxOptions::retry` (SR, D789)](#191-a-deadlock-victim-retried-txoptionsretry-sr-d789)
-- [192. Generated columns, `#[column(generated)]` (SR, D790)](#192-generated-columns-columngenerated-sr-d790)
-- [193. Collation inside a query, `sql::collate` (SR, D791)](#193-collation-inside-a-query-sqlcollate-sr-d791)
-- [195. SQLite connection options: directories, `database_exists`, shared cache (PY, D664)](#195-sqlite-connection-options-directories-databaseexists-shared-cache-py-d664)
-- [196. Filtered binds in the SQL log (ST, D1010)](#196-filtered-binds-in-the-sql-log-st-d1010)
-- [198. `Isolation::ReadUncommitted` on SQLite (PY, D666)](#198-isolationreaduncommitted-on-sqlite-py-d666)
+- [116. Transaction options, timeouts, lazy transactions](#116-transaction-options-timeouts-lazy-transactions)
+- [118. Reflection is a value, and an extension is a trait](#118-reflection-is-a-value-and-an-extension-is-a-trait)
+- [125. Conditional DDL, constraints, comments, bulk alters and table names in migrations](#125-conditional-ddl-constraints-comments-bulk-alters-and-table-names-in-migrations)
+- [126. Query logs, annotate, the statement cache and index-aware uniqueness](#126-query-logs-annotate-the-statement-cache-and-index-aware-uniqueness)
+- [130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL](#130-index-and-enum-renames-timestamp-checks-extensions-virtual-tables-and-more-migration-ddl)
+- [131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes](#131-dirty-tracking-remainders-raw-connections-optimizer-hints-and-like-escapes)
+- [138. Migration files on disk: `from_dir` and `copy_migrations`](#138-migration-files-on-disk-fromdir-and-copymigrations)
+- [153. Statement names, cache events and the SQL log](#153-statement-names-cache-events-and-the-sql-log)
+- [155. Protected environments](#155-protected-environments)
+- [172. Refusing writes, `preventing_writes()`](#172-refusing-writes-preventingwrites)
+- [173. Connection URLs as values, `DatabaseUrl`](#173-connection-urls-as-values-databaseurl)
+- [174. Pool keys as values, `PoolSettings`](#174-pool-keys-as-values-poolsettings)
+- [183. Pool counters, flush, prepopulate and keepalive](#183-pool-counters-flush-prepopulate-and-keepalive)
+- [187. A table with an optimizer hint, `from_raw`](#187-a-table-with-an-optimizer-hint-fromraw)
+- [191. A deadlock victim retried, `TxOptions::retry`](#191-a-deadlock-victim-retried-txoptionsretry)
+- [192. Generated columns, `#[column(generated)]`](#192-generated-columns-columngenerated)
+- [193. Collation inside a query, `sql::collate`](#193-collation-inside-a-query-sqlcollate)
+- [195. SQLite connection options: directories, `database_exists`, shared cache](#195-sqlite-connection-options-directories-databaseexists-shared-cache)
+- [196. Filtered binds in the SQL log](#196-filtered-binds-in-the-sql-log)
+- [198. `Isolation::ReadUncommitted` on SQLite](#198-isolationreaduncommitted-on-sqlite)
 - [200. Connection and driver settings](#200-connection-and-driver-settings)
-- [202. Structure dump, load and purge (ST, D1003)](#202-structure-dump-load-and-purge-st-d1003)
-- [203. SQLite connection config (ST, D1004)](#203-sqlite-connection-config-st-d1004)
-- [204. Truncate a timestamp (SA, D944)](#204-truncate-a-timestamp-sa-d944)
-- [213. Database tasks, create and drop (ST, D1005)](#213-database-tasks-create-and-drop-st-d1005)
-- [214. Generated columns, stored and virtual (SA, D951)](#214-generated-columns-stored-and-virtual-sa-d951)
-- [216. `strict_strings`: SQLite without double-quoted string literals (PY, D668)](#216-strictstrings-sqlite-without-double-quoted-string-literals-py-d668)
-- [237. Portable date parts, SQLite extract (SA, D956)](#237-portable-date-parts-sqlite-extract-sa-d956)
-- [303. Data steps in migrations: `run` and `run_with_down` (ST, D1407)](#303-data-steps-in-migrations-run-and-runwithdown-st-d1407)
-- [304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge (ST, D1408)](#304-database-tasks-typed-create-database-task-messages-sqlite-root-forced-purge-st-d1408)
-- [305. Schema-qualified models with quoted parts (ST, D1410)](#305-schema-qualified-models-with-quoted-parts-st-d1410)
-- [308. Roles and shards (ST, D1413)](#308-roles-and-shards-st-d1413)
-- [309. Structure dump: schema selection and per-driver flags (ST, D1414)](#309-structure-dump-schema-selection-and-per-driver-flags-st-d1414)
-- [370. Typed `CREATE DATABASE` options (AG, D1368)](#370-typed-create-database-options-ag-d1368)
-- [439. `allow_retry` on statement events (D787)](#439-allowretry-on-statement-events-d787)
-- [451. Connection URL corners (SX, D1114)](#451-connection-url-corners-sx-d1114)
-- [452. Structure dump and load (SX, D1115)](#452-structure-dump-and-load-sx-d1115)
-- [480. Nested `while_preventing_writes(false)` (SR, D1650)](#480-nested-whilepreventingwritesfalse-sr-d1650)
-- [481. Pool preconnect and max_age jitter (SR, D1651)](#481-pool-preconnect-and-maxage-jitter-sr-d1651)
-- [482. connected_to(role) (SR, D1652)](#482-connectedtorole-sr-d1652)
-- [483. Per-role pool sizes (SR, D1653)](#483-per-role-pool-sizes-sr-d1653)
-- [490. Locale switching for validation and error messages (BE, D1039)](#490-locale-switching-for-validation-and-error-messages-be-d1039)
-- [500. Adapter odds and ends (D788)](#500-adapter-odds-and-ends-d788)
+- [202. Structure dump, load and purge](#202-structure-dump-load-and-purge)
+- [203. SQLite connection config](#203-sqlite-connection-config)
+- [204. Truncate a timestamp](#204-truncate-a-timestamp)
+- [213. Database tasks, create and drop](#213-database-tasks-create-and-drop)
+- [214. Generated columns, stored and virtual](#214-generated-columns-stored-and-virtual)
+- [216. `strict_strings`: SQLite without double-quoted string literals](#216-strictstrings-sqlite-without-double-quoted-string-literals)
+- [237. Portable date parts, SQLite extract](#237-portable-date-parts-sqlite-extract)
+- [303. Data steps in migrations: `run` and `run_with_down`](#303-data-steps-in-migrations-run-and-runwithdown)
+- [304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge](#304-database-tasks-typed-create-database-task-messages-sqlite-root-forced-purge)
+- [305. Schema-qualified models with quoted parts](#305-schema-qualified-models-with-quoted-parts)
+- [308. Roles and shards](#308-roles-and-shards)
+- [309. Structure dump: schema selection and per-driver flags](#309-structure-dump-schema-selection-and-per-driver-flags)
+- [370. Typed `CREATE DATABASE` options](#370-typed-create-database-options)
+- [439. `allow_retry` on statement events](#439-allowretry-on-statement-events)
+- [451. Connection URL corners](#451-connection-url-corners)
+- [452. Structure dump and load](#452-structure-dump-and-load)
+- [480. Nested `while_preventing_writes(false)`](#480-nested-whilepreventingwritesfalse)
+- [481. Pool preconnect and max_age jitter](#481-pool-preconnect-and-maxage-jitter)
+- [482. connected_to(role)](#482-connectedtorole)
+- [483. Per-role pool sizes](#483-per-role-pool-sizes)
+- [490. Locale switching for validation and error messages](#490-locale-switching-for-validation-and-error-messages)
+- [500. Adapter odds and ends](#500-adapter-odds-and-ends)
 - [511. Truncating tables](#511-truncating-tables)
-- [516. SQLite connection settings (RF, D970)](#516-sqlite-connection-settings-rf-d970)
-- [519. Reflection round trip (RF, D978)](#519-reflection-round-trip-rf-d978)
-- [523. A ledger of text versions (XA, D1832)](#523-a-ledger-of-text-versions-xa-d1832)
-- [526. The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)](#526-the-column-cache-columns_hash-reset_column_information-dump-xg-d1906)
+- [516. SQLite connection settings](#516-sqlite-connection-settings)
+- [519. Reflection round trip](#519-reflection-round-trip)
+- [523. A ledger of text versions](#523-a-ledger-of-text-versions)
+- [526. The column cache: `columns_hash`, `reset_column_information`, dump](#526-the-column-cache-columns_hash-reset_column_information-dump)
 
 ## 47. Stamps, quiet writes, returned keys and schema tables
 
@@ -285,7 +285,7 @@ Part::upsert(Part::new().set(Part::code, "g1").set(Part::hits, 5))
 # Ok(()) }
 ```
 
-## 116. Transaction options, timeouts, lazy transactions (TO, D216)
+## 116. Transaction options, timeouts, lazy transactions
 
 `Db::transaction_with(options, block)` and `Db::begin_with(options)` take a `TxOptions`. The
 isolation level is the closed enum `Isolation` (`ReadUncommitted`, `ReadCommitted`,
@@ -352,7 +352,7 @@ want undone separately is `tx.transaction(..)`.
 
 `tests/to_features.rs` runs this page on SQLite and PostgreSQL (`guide_options_page`).
 
-## 118. Reflection is a value, and an extension is a trait (HB, D218)
+## 118. Reflection is a value, and an extension is a trait
 
 Rails' `reflect_on_association(:posts)` returns an object. Here the same question is asked of the
 relation marker and answered with a plain value: `RelationInfo::describe(Author::posts)`.
@@ -459,7 +459,7 @@ post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's 
 
 `tests/hb_features.rs` runs this page on SQLite and Postgres (`guide_reflection_page`).
 
-## 125. Conditional DDL, constraints, comments, bulk alters and table names in migrations (MG, D229)
+## 125. Conditional DDL, constraints, comments, bulk alters and table names in migrations
 
 **`if_exists` / `if_not_exists`.** An index, a foreign key and a check already took them (§10.3). The
 rest of the migration DSL has a sibling method each, so a call that does nothing when the object is
@@ -540,7 +540,7 @@ where it lives.
 (`guide_conditional_ddl`, `guide_constraints`, `guide_comments`, `guide_validate_foreign_key`,
 `guide_bulk_change_table`, `guide_table_names_and_metadata`).
 
-## 126. Query logs, annotate, the statement cache and index-aware uniqueness (QL, D230)
+## 126. Query logs, annotate, the statement cache and index-aware uniqueness
 
 **Query logs** are Rails' `ActiveRecord::QueryLogs`: a `/*key:value,..*/` comment on every statement of
 a pool. They are configured on the `Db`, not globally, and the tags are a closed enum plus typed custom
@@ -608,7 +608,7 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
 
-## 130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL (M2, D239)
+## 130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL
 
 **Renaming an index.** `s.rename_index("posts", "old_idx", "new_idx")` (or `t.rename_index(..)` in
 `change_table`) is `ALTER INDEX` on PostgreSQL and a drop and create on SQLite, so the columns and the
@@ -679,7 +679,7 @@ run only the migrations the closure accepts.
 `guide_reference_key_type`, `guide_create_table_as`, `guide_force_cascade`, `guide_primary_key_prefix`,
 `guide_migration_filter`).
 
-## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
+## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes
 
 A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)
 or in the `Saved` a write answers. These are the remaining readers.
@@ -758,7 +758,7 @@ an ordinary link, and `foreign_key_columns(rel)` every column of a composite one
 `tests/dy_features.rs` runs this page on SQLite and Postgres (`guide_rekey`, `guide_rolled_back`,
 `guide_raw_connection`, `guide_hints_and_like`).
 
-## 138. Migration files on disk: `from_dir` and `copy_migrations` (MI, D250)
+## 138. Migration files on disk: `from_dir` and `copy_migrations`
 
 A migration is a Rust type (§10.1), so a file that Rails would `load` is known here by its name only:
 `<version>_<name>[.<scope>].rb|rs`. `Migrations::from_dir` lists a directory (subdirectories
@@ -799,7 +799,7 @@ came from another scope. Two files with one version or one name are `Error::Conf
 
 `tests/mi_features.rs` runs this page (`guide_migration_files`).
 
-## 153. Statement names, cache events and the SQL log (IN, D398)
+## 153. Statement names, cache events and the SQL log
 
 Every statement a model reports carries the name Rails puts in `payload[:name]`: `StatementEvent::name()` is
 `Book Load`, `Book Eager Load`, `Book Exists?`, `Book Count` (also a grouped `count`), `Book Pluck`, `Book Create`,
@@ -824,7 +824,7 @@ Not built (known gap): `sql_statements_are_not_squeezed` (Rails collapsing white
 loco-orm sends the text as written), the log-line colouring, and `async_query` (no `load_async`).
 
 Addendum to §153: query-cache answers reach only hooks registered with `Db::on_statement_with_cached` (and `Db::log_statements`). Plain `on_statement` hooks never see `cached()` events, so existing statement counters are unchanged (Rails' own `assert_queries_count` likewise ignores `payload[:cached]`).
-### Composite keys from strings, readonly relations, module table names (D400)
+### Composite keys from strings, readonly relations, module table names
 
 A string id is parsed at the caller boundary into the key's Rust type, then handed to the writer:
 `author.assoc(CrAuthor::books).set_ids(parsed).on(&tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
@@ -832,14 +832,14 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
 
-Addendum to §153 (D405): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
+Addendum to §153: `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
 
-## 155. Protected environments (SR, D408)
+## 155. Protected environments
 
 `DatabaseTasks::protected_environments(&["staging", "production"])` sets the environments a destructive task refuses
 (default `["production"]`); `protected_environment_names()` reads them.
 
-## 172. Refusing writes, `preventing_writes()` (ST, D1000)
+## 172. Refusing writes, `preventing_writes()`
 
 Rails' `while_preventing_writes { .. }` is a thread-local switch. Here it is a value: wrap an
 executor and a write through the wrapper is `Error::ReadOnly` before it reaches the database.
@@ -866,7 +866,7 @@ comments) is `SELECT`, `WITH`, `EXPLAIN`, `SHOW`, `PRAGMA`, a transaction word (
 `is_read_statement(sql)` is public. The guard composes with `no_touch()` and `suppress()`. It is a
 value, so a task that holds `db` still writes; hand `&ro` to code that must not.
 
-## 173. Connection URLs as values, `DatabaseUrl` (ST, D1001)
+## 173. Connection URLs as values, `DatabaseUrl`
 
 `DATABASE_URL` and `url:` keys are parsed into typed parts. The adapter is an enum, so an
 unknown scheme is an `Error::Configuration` at parse time; nothing reads the environment.
@@ -899,7 +899,7 @@ A custom scheme can be an alias of a built-in adapter: `let adapters = Adapters:
 
 An environment given as a URL (Rails `url:` sub-key) is `DatabaseConfigs::new().env_url("production", "postgres://prod/app")?`. Such an entry is already the whole answer: a `DATABASE_URL` passed to `resolve` is not laid over it, whereas over an `env(..)` entry it is. `configs.resolve_all("production", found.as_deref())?` returns every environment's settings with `DATABASE_URL` applied to the current one only, so another environment (including a `url:` one) is never trampled.
 
-## 174. Pool keys as values, `PoolSettings` (ST, D1002)
+## 174. Pool keys as values, `PoolSettings`
 
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
 `-1` keep their per-key meaning; an absent key takes its default.
@@ -924,7 +924,7 @@ a different value, or beside `min_connections`, is an `Error::Configuration`. `m
 `max_queue()` (four per thread) are derived. The driver has no timer keepalive, so a `keepalive`
 turns on `test_before_acquire`, which validates an idle connection when it is handed out.
 
-## 183. Pool counters, flush, prepopulate and keepalive (BE, D1031, D1033)
+## 183. Pool counters, flush, prepopulate and keepalive
 
 `db.pool_status()` reports `size`, `idle`, `busy()` and `waiting`: the callers blocked in
 `Db::acquire` or a transaction's `BEGIN` for a free connection (Rails `pool.stat`; an autocommit
@@ -950,7 +950,7 @@ db.flush_idle(1).await; // keep one
 # Ok(()) }
 ```
 
-## 187. A table with an optimizer hint, `from_raw` (IN, D768)
+## 187. A table with an optimizer hint, `from_raw`
 
 `from_raw(text)` writes `text` after `FROM` as it is (Rails `Model.from("edges /*! USE INDEX (..) */")`). Use it for a
 hint after the table name. The text is a literal of the program, never request data, and it must read the model's own
@@ -973,7 +973,7 @@ let n = Edge::query()
 # Ok(()) }
 ```
 
-## 191. A deadlock victim retried, `TxOptions::retry` (SR, D789)
+## 191. A deadlock victim retried, `TxOptions::retry`
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1003,7 +1003,7 @@ unchanged. The closure may run more than once; keep side effects outside it. SQL
 lock, so opposite-order writers queue and never deadlock: the SQLite run of the test is a dialect skip.
 Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 
-## 192. Generated columns, `#[column(generated)]` (SR, D790)
+## 192. Generated columns, `#[column(generated)]`
 
 <!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust
@@ -1041,7 +1041,7 @@ or the changeset (so `Line::new().set(Line::total, ..)` does not compile), leave
 so a migration that asks for it on PostgreSQL 16 fails with `Error::Unsupported` instead of storing it silently.
 Test: `tests/sr_generated.rs` (`guide_generated`).
 
-## 193. Collation inside a query, `sql::collate` (SR, D791)
+## 193. Collation inside a query, `sql::collate`
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1072,7 +1072,7 @@ quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase
 (compare `lower(col)` instead), the same answer the column form gives.
 Test: `tests/sr_generated.rs` (`guide_collate`).
 
-## 195. SQLite connection options: directories, `database_exists`, shared cache (PY, D664)
+## 195. SQLite connection options: directories, `database_exists`, shared cache
 
 A file database whose parent directories are missing is still opened: they are created first
 (`Error::Configuration` if that fails), as Rails does for `sqlite3_create_folder`.
@@ -1095,7 +1095,7 @@ Pragmas stay `.pragma("cache_size", "1000")`, `.journal_mode(..)`, `.synchronous
 from Rails 8's defaults and each option overrides one. A name or value that is not a plain word is an
 `Error::Configuration`. `shared_cache` and `database_exists` are `Error::Unsupported` on PostgreSQL.
 
-## 196. Filtered binds in the SQL log (ST, D1010)
+## 196. Filtered binds in the SQL log
 
 The SQL log line (`loco_orm::sql=debug`, `StatementEvent::log_line`) shows each bind under the column it
 feeds, `[["id", 10]]`, or under `nil` when no column owns it, `[[nil, "abcd"]]`. A bind whose column the
@@ -1115,7 +1115,7 @@ let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]
 
 Only name-based entries (`name_contains`, `name_where`) apply; a log bind knows its column, not its model.
 
-## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+## 198. `Isolation::ReadUncommitted` on SQLite
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1200,7 +1200,7 @@ db.close().await;                             // waits for borrowed connections,
 - **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
   on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
 
-## 202. Structure dump, load and purge (ST, D1003)
+## 202. Structure dump, load and purge
 
 `structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
 `structure::load(url, path)` replays it, and `structure::purge(url)` drops and recreates the database.
@@ -1218,7 +1218,7 @@ only the entry for the URL's driver is used (`StructureLoad` has the same method
 is `create_database` with typed options; a collation, ctype or locale makes the template `template0`
 unless you set one.
 
-## 203. SQLite connection config (ST, D1004)
+## 203. SQLite connection config
 
 A file database gets its missing parent directories on connect (`sqlite3_create_folder_test`).
 `ConnectOptions::journal_mode`, `synchronous` and `pragma(name, value)` override the Rails 8 defaults
@@ -1227,7 +1227,7 @@ plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens t
 create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
 `preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
 
-## 204. Truncate a timestamp (SA, D944)
+## 204. Truncate a timestamp
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1254,9 +1254,9 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
 `Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
 cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
 NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
-NULL out. (`extract` reads one part as an integer on both dialects; see "Portable date parts, SQLite extract (SA, D956)".)
+NULL out. (`extract` reads one part as an integer on both dialects; see "Portable date parts, SQLite extract".)
 
-## 213. Database tasks, create and drop (ST, D1005)
+## 213. Database tasks, create and drop
 
 `Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
 `false` when the database was already there / already gone. On Postgres `options` is the
@@ -1265,7 +1265,7 @@ NULL out. (`extract` reads one part as an integer on both dialects; see "Portabl
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
 The stored case is kept on read. PostgreSQL only.
 
-## 214. Generated columns, stored and virtual (SA, D951)
+## 214. Generated columns, stored and virtual
 
 `t.integer("total").generated("qty * price")` is a stored generated column; `t.string("lower_name").virtual_as("LOWER(name)")` is a virtual one (Rails `t.virtual .., as: .., stored: false`), computed when read. Both work in `create_table` and `change_table`. SQLite has both; PostgreSQL has stored columns, and virtual ones from PostgreSQL 18.
 
@@ -1285,7 +1285,7 @@ pub struct Person {
 }
 ```
 
-## 216. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
+## 216. `strict_strings`: SQLite without double-quoted string literals
 
 ```rust,no_run
 # // no_run: opens the SQLite file app.db
@@ -1304,7 +1304,7 @@ documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny 
 itself keeps `forbid(unsafe_code)`.
 SQLite has no row locks or serializable conflicts; a busy database is `LockTimeout`.
 
-## 237. Portable date parts, SQLite extract (SA, D956)
+## 237. Portable date parts, SQLite extract
 
 `extract(DatePart::Month, Loan::due_on)` runs on both dialects. PostgreSQL gets `EXTRACT(MONTH FROM x)`. SQLite has no
 `EXTRACT`, so it gets `CAST(strftime('%m', x) AS INTEGER)`; `Year`, `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`
@@ -1313,13 +1313,13 @@ The value stays `Option<i64>` (NULL in, NULL out). Earlier text said SQLite reje
 the cause of a failure the first workload found ("near FROM: syntax error"). `tests/cw_extract.rs` runs the same
 values on both dialects.
 
-Maturity-round notes (a library workload found it; `loco-orm-corpus/apps/clinic`, 16 steps, 0 differences on SQLite and PG, now covers it):
+Notes (`loco-orm-corpus/apps/clinic`, 16 steps, 0 differences on SQLite and PG, now covers it):
 one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` stamps `updated_at` from the database clock
 unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
 primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
 `Model::find(key).on(db)` answers `NotFound` as an error, so use `Model::filter(..).first().on(db)` when absence is expected.
 
-## 303. Data steps in migrations: `run` and `run_with_down` (ST, D1407)
+## 303. Data steps in migrations: `run` and `run_with_down`
 
 Rails does a data migration with `execute` or `reversible { |dir| dir.up { Model.update_all(..) } }`.
 `Schema::run` is the typed form: a Rust closure that gets the migration's own `Connection`, so models,
@@ -1363,10 +1363,10 @@ statement runs**, as `execute` does; wrap it in `up_only(|s| s.run(..))` for a b
 `-- run <closure type>` where a step runs. A data step is opaque to the schema catalog: do DDL with
 `execute`/the schema methods, not inside `run`.
 
-## 304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge (ST, D1408)
+## 304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge
 
 Rails' `sqlite_rake_test`, `postgresql_rake_test`, `postgresql/active_schema_test` and the two
-`database_exists?` tests have no recorded oracle trace, so they stay `deferred(database-tasks)`; their behaviour is
+`database_exists?` tests have no Rails recording, so their behaviour is
 tested in `tests/st_db_task_rows.rs` (SQLite always, PostgreSQL with `ORM_PG_URL`).
 
 - **`CreateDatabase`** is the typed form of `create_database(name, encoding:, collation:, ctype:, locale_provider:,
@@ -1395,16 +1395,16 @@ println!("{}", DatabaseTasks::create_reported(&config).await?); // Created datab
 # Ok(()) }
 ```
 
-## 305. Schema-qualified models with quoted parts (ST, D1410)
+## 305. Schema-qualified models with quoted parts
 
 `#[model(table_name = "schema.t")]` has always rendered `"schema"."t"`. A part you quote yourself now stays whole in every
 query too, as Rails' `extract_schema_qualified_name` keeps it: `table = "app.\"Ünï.table\""` is `"app"."Ünï.table"`
-(a dot or a capital inside the quotes is part of the name). The migration side (D694) already did this. Qualified
+(a dot or a capital inside the quotes is part of the name). The migration side already did this. Qualified
 `has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. The 22
-`deferred(pg-schema-qualified)` rows have no trace (D960), so they stay deferred; `tests/st_pg_schema_rows.rs` (PostgreSQL)
-covers the model side and EA's `m2_features` / D694 tests cover the migration side.
+`deferred(pg-schema-qualified)` rows have no trace, so they stay deferred; `tests/st_pg_schema_rows.rs` (PostgreSQL)
+covers the model side and the `m2_features` tests cover the migration side.
 
-## 308. Roles and shards (ST, D1413)
+## 308. Roles and shards
 
 Rails' `connects_to` + `connected_to(role:, shard:)` as values. A `Registry` maps a `Base` (the family of models
 that share a `connects_to`) and a `ShardKey` to a `Db`; the `Db` already owns the writing pool and, with
@@ -1437,7 +1437,7 @@ let audit = registry.route(SECONDARY, &scope)?;   // still writing on its defaul
 Per-model swapping is choosing which `Routed` you pass to a call. `tests/st_roles.rs` runs the
 `connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.
 
-## 309. Structure dump: schema selection and per-driver flags (ST, D1414)
+## 309. Structure dump: schema selection and per-driver flags
 
 `structure::dump` / `load_with` take typed options instead of Rails' `ENV` and hashes. Rails' `schema_search_path`
 and `dump_schemas` are `search_path` and `all_schemas`; the hash form of `structure_dump_flags` is `driver_flags`,
@@ -1464,7 +1464,7 @@ structure::dump(&url, &path, &options).await?;
 `tests/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
 PostgreSQL-only option.
 
-## 370. Typed `CREATE DATABASE` options (AG, D1368)
+## 370. Typed `CREATE DATABASE` options
 
 `Db::create_database(url, options)` takes the raw clause. `Db::create_database_with(url, &CreateDatabase)` takes
 Rails' `create_database(name, options)` keys as a builder: `owner`, `template`, `encoding` (default `utf8`),
@@ -1485,7 +1485,7 @@ let _ = LocaleProvider::Icu;
 
 ```
 
-## 439. `allow_retry` on statement events (D787)
+## 439. `allow_retry` on statement events
 
 `StatementEvent::allow_retry()` is Rails' `payload[:allow_retry]`: `true` for reads (including the
 `SCHEMA` lookups), `false` for writes and transaction control.
@@ -1497,14 +1497,14 @@ db.on_statement(|e| println!("{} retry={}", e.sql(), e.allow_retry()));
 # }
 ```
 
-## 451. Connection URL corners (SX, D1114)
+## 451. Connection URL corners
 
 `DatabaseUrl::parse` reads an IPv6 host in brackets (`postgres://[::1]:5454/foo` gives host `::1`, port
 5454), accepts a hyphenated scheme (an unknown one such as `ibm-db://` is a configuration error naming
 `ibm_db`), and `DatabaseConfigs::resolve("test", Some("foo"))` over an existing entry treats a URL with no
 scheme as the database name; with no entry it is an invalid URL.
 
-## 452. Structure dump and load (SX, D1115)
+## 452. Structure dump and load
 
 `structure::dump` and `structure::load_with` already cover the Rails structure rake rows: `StructureDump`
 takes `ignore_tables` (named or prefix), `schemas` (empty is all), `extra_flags` and `env` (`PGSSLMODE` and
@@ -1512,7 +1512,7 @@ the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A faili
 reports `failed to dump the structure` / `failed to load the structure` with the tool's stderr, and paths
 with spaces work. Connection details travel in the URL, so no `PGHOST`/`PGUSER` variables are set.
 
-## 480. Nested `while_preventing_writes(false)` (SR, D1650)
+## 480. Nested `while_preventing_writes(false)`
 
 Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
 Here the guard hands back the executor it wraps:
@@ -1545,7 +1545,7 @@ cache); Laravel's `withCount` is the model. A count over a filtered subset of th
 preload is `includes(rel.with_count(..))` (§357). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
 SQLite and Postgres.
 
-## 481. Pool preconnect and max_age jitter (SR, D1651)
+## 481. Pool preconnect and max_age jitter
 
 `preconnect` opens `min_connections` while connecting, so the first requests find ready connections
 (Rails `preconnect: true`). `max_age_jitter` shortens `max_lifetime` by a random share, so pools
@@ -1568,7 +1568,7 @@ assert!(db.pool_status().size >= 3);
 
 The jitter is drawn once per pool, not per connection. Test: `loco-orm/tests/sr_pool_preconnect.rs`.
 
-## 482. connected_to(role) (SR, D1652)
+## 482. connected_to(role)
 
 Rails `connected_to(role: :reading)` as a value: `db.connected_to(Role::Reading)` is an executor
 that reads from the replica pool (the primary when none is configured) and refuses writes.
@@ -1589,7 +1589,7 @@ let n = Post::query().count().on(&reading).await?; // answered by the replica
 
 Test: `loco-orm/tests/sr_connected_to.rs`.
 
-## 483. Per-role pool sizes (SR, D1653)
+## 483. Per-role pool sizes
 
 The replica pool can be sized separately from the primary:
 
@@ -1608,7 +1608,7 @@ let stat = db.replica_pool_status(); // Some(PoolStatus { size, idle, .. })
 
 Test: `loco-orm/tests/sr_role_pool_size.rs`.
 
-## 490. Locale switching for validation and error messages (BE, D1039)
+## 490. Locale switching for validation and error messages
 
 Rails reads the locale from `I18n.locale` and swaps it with `I18n.with_locale(:es) { .. }`. Here a
 `Locales` holds one `Messages` catalogue per tag, and the locale is either an argument (per call) or a
@@ -1650,7 +1650,7 @@ let text = with_locale("es", async { locales.translate::<Post>(&errors) }).await
 `be_locale` (`tests/be_locale.rs`) runs it against validation errors that come from a real `create` on
 SQLite and PostgreSQL.
 
-## 500. Adapter odds and ends (D788)
+## 500. Adapter odds and ends
 
 - `t.text("body").limit(n)` and `t.binary("blob").limit(n)` are accepted. PostgreSQL columns are
   limitless up to 1 GB - 1 byte; a larger limit is an error (Rails' `ArgumentError`). SQLite ignores it.
@@ -1662,7 +1662,7 @@ SQLite and PostgreSQL.
   (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are guide §412.
 
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
-stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column (D81). Everything else keeps its
+stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column. Everything else keeps its
 strictness: a `String` against an integer still does not compile.
 `tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
 
@@ -1680,14 +1680,14 @@ DatabaseTasks::truncate_tables(db, &["books", "reviews"]).await?; // several at 
 PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite deletes the rows and clears the
 `AUTOINCREMENT` counters. A table with a text primary key just empties.
 
-## 516. SQLite connection settings (RF, D970)
+## 516. SQLite connection settings
 
 `ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
 `journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
 (see "Connection and driver settings", section 200). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
 shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
 
-## 519. Reflection round trip (RF, D978)
+## 519. Reflection round trip
 
 A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
 builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
@@ -1696,11 +1696,11 @@ migration on a second database and compares the two `SchemaDump`s and their text
 dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
 committed files.
 
-## 528. Query-log tags on COMMIT and ROLLBACK (XB, D1941)
+## 528. Query-log tags on COMMIT and ROLLBACK
 
 A transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it (`COMMIT /*application:blog*/`), as Rails writes it. The driver sends `BEGIN`, `COMMIT` and `ROLLBACK` itself (no sqlx `Transaction`), and a transaction dropped before it ended rolls back on a task of its own. `loco-orm-corpus/apps/querylogs` QL16 matches ActiveRecord on SQLite and PostgreSQL.
 
-## 532. Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)
+## 532. Roles: `Routed::transaction` and `DatabaseSelector`
 
 `Registry::route(base, &scope)` answers a `Routed` executor. `routed.transaction(async |tx| { .. })` is
 Rails `connected_to(role: :reading) { Model.transaction { .. } }`: it opens the transaction on the role's pool
@@ -1714,7 +1714,7 @@ keep (Rails keeps it in a cookie): `after_write(now)` after a write request, the
 is the `Scope` to route with: a read within `delay` of the last write goes to the primary, any other read to
 the replica, a write request to the primary.
 
-## 536. `default_timezone`: local wall time (XF, D2500)
+## 536. `default_timezone`: local wall time
 
 Rails' `ActiveRecord.default_timezone = :local` stores and reads `timestamp` values as local wall time instead of UTC. Rails keeps
 the setting in a process global; here it is an option of one connection, `Utc` unless asked:
@@ -1747,7 +1747,7 @@ session zone and Loco sets the *process* zone, so a wall-time literal means the 
 `loco-orm/tests/xf_default_timezone.rs` runs each row on SQLite and PostgreSQL with `TZ=America/New_York`, summer and winter
 instants and both daylight-saving edges.
 
-## 523. A ledger of text versions (XA, D1832)
+## 523. A ledger of text versions
 
 `SchemaMigration` is Rails' `ActiveRecord::SchemaMigration`: the `schema_migrations` table as
 `version varchar NOT NULL PRIMARY KEY`. It is a value; every call takes the executor, so a caller can create the
@@ -1768,7 +1768,7 @@ assert!(!ledger.table_exists(&db).await?);
 # Ok(()) }
 ```
 
-## 526. The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)
+## 526. The column cache: `columns_hash`, `reset_column_information`, dump
 
 `db.columns_hash("items")` (Rails `schema_cache.columns_hash`) reads a table's columns once and keeps them: name, SQL type, nullability, default text, primary-key flag. `db.column_names("items")` is the names. A column added behind the cache's back (`ALTER TABLE .. ADD COLUMN` through `raw::execute`) does not show until `db.reset_column_information("items")` (Rails `Model.reset_column_information`) or `db.clear_schema_cache()`. A migration run through `Migrator::up` clears the whole cache, as `db:migrate` does.
 
@@ -1776,7 +1776,7 @@ assert!(!ledger.table_exists(&db).await?);
 
 `loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.
 
-## 582. Copying a SQLite table: `copy_table` (XB, D2138)
+## 582. Copying a SQLite table: `copy_table`
 
 `db.schema().copy_table("customers", "customers2", &CopyTable::default())` (Rails' SQLite `copy_table`, the method its table rebuild is made of) creates `customers2` with the columns, defaults, primary key, foreign keys and indexes of `customers`, then copies the rows. A generated column is copied with its expression and is left out of the `INSERT`. `CopyTable` takes `.temporary()` (a `TEMPORARY` table), `.force()` (drop the target first) and `.rename("name", "person_name")` (a column copied under another name). An index of the copy is named `<index>_<to>`. PostgreSQL answers `Unsupported`.
 
@@ -1792,15 +1792,15 @@ db.schema()
 # Ok(()) }
 ```
 
-## 589. `unprepared_statement`: one scope without prepared statements (XB, D2146)
+## 589. `unprepared_statement`: one scope without prepared statements
 
 `db.unprepared_statement(async { .. }).await` (Rails `connection.unprepared_statement { }`) sends the statements of the future unprepared: the values are written into the SQL, as with `ConnectOptions::prepared_statements(false)` for the whole pool, and `db.prepared_statements_enabled()` answers `false` inside the scope. Scopes nest; the pool setting is back outside.
 
-## 590. A held connection verifies itself before a statement it cannot retry (XB, D2151)
+## 590. A held connection verifies itself before a statement it cannot retry
 
 A `Connection` from `db.acquire()` remembers whether it was verified and when it last talked to the server. A statement on one that is neither verified nor used within two seconds (`clean()` forgets the first; Rails `clean!`) is preceded by a check, and a dead connection is replaced; a connection used a moment ago is trusted and the statement runs, and fails if the server has gone. A statement that fails with `ConnectionLost`, or whose future is dropped half way, makes the connection untrusted until it is checked. `is_verified()` and `seconds_since_last_activity()` read the state.
 
-## 593. Reference: the remaining public names (D3817)
+## 593. Reference: the remaining public names
 
 Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
 

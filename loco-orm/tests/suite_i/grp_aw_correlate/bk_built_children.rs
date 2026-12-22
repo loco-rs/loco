@@ -1,4 +1,4 @@
-//! Children built in a `before_save` / `before_create` hook (unit AG, D416): the save inserts
+//! Children built in a `before_save` / `before_create` hook: the save inserts
 //! them in its own transaction, on create and on update, and a failing child rolls the parent
 //! back too. Runs against SQLite always and Postgres when `ORM_PG_URL` is set.
 

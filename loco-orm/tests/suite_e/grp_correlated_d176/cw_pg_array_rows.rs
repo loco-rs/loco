@@ -1,6 +1,6 @@
-//! D1506: the Rails `pg/array` rows `multi_dimensional` (strings, integers, empty strings,
-//! flatten) and `contains_nils`, on the typed forms `Vec<Vec<T>>` (D781) and
-//! `Vec<Option<T>>` (D780). PostgreSQL only; SQLite has no arrays.
+//! The Rails `pg/array` rows `multi_dimensional` (strings, integers, empty strings,
+//! flatten) and `contains_nils`, on the typed forms `Vec<Vec<T>>` and
+//! `Vec<Option<T>>`. PostgreSQL only; SQLite has no arrays.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use loco_orm::prelude::*;

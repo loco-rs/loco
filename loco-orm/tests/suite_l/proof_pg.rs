@@ -1,4 +1,4 @@
-//! Proof PG (PLAN §3): diagnostic wording. SPEC §15 fixes the first line of the
+//! Diagnostic wording. SPEC §15 fixes the first line of the
 //! compile error for probes p1, p3, p4, p5, p6 and p7 (p2 is rustc's own message).
 //!
 //! No expected wording is typed here. The required lines are read from the table in
@@ -119,7 +119,7 @@ fn spec_table_lists_every_probe() {
 
 /// Rustc prints some std types with their full path and others without, and the choice has
 /// moved between versions (`String` or `std::string::String`). The spec names the short form,
-/// so the recorded line is compared with the std paths removed (D1160).
+/// so the recorded line is compared with the std paths removed.
 fn stable_paths(line: &str) -> String {
     let mut out = line.to_string();
     for prefix in [

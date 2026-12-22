@@ -1,4 +1,4 @@
-//! `where_test` and `update_all` needs of unit R4 (D175): `Query::to_sql_inline`, `update_all`
+//! `where_test` and `update_all` needs: `Query::to_sql_inline`, `update_all`
 //! over groups and over joins (`UPDATE .. FROM`), `joined`, `coalesce_of`, row values,
 //! `invert_where`. SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always
 //! and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §79 is `guide_inline_and_grouped`.

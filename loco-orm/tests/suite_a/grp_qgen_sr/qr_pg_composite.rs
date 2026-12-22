@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/composite_test.rb` (bucket pg-composite, D1057).
+//! Rails `adapters/postgresql/composite_test.rb`.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,

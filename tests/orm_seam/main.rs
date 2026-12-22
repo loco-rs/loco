@@ -1,4 +1,4 @@
-//! The loco-orm seam (D140): a minimal app with one model and one migration booted
+//! The loco-orm seam: a minimal app with one model and one migration booted
 //! through `create_app`, then driven through HTTP handlers.
 //!
 //! Runs on SQLite always and on PostgreSQL when `ORM_PG_URL` is set (a database of its
@@ -1086,7 +1086,7 @@ async fn converge_follows_the_config_switches() {
     test_db.drop_db().await;
 }
 
-// ---------------------------------------------------------------- G13
+// ---------------------------------------------------------------- serde
 
 #[model(table_name = "seam_serialized")]
 #[derive(Serialize, Deserialize)]
@@ -1097,7 +1097,7 @@ pub struct Serialized {
 
 #[test]
 fn a_model_can_derive_serialize() {
-    // G13: `#[model]` with `#[derive(Serialize)]` compiles; that is the assertion.
+    // `#[model]` with `#[derive(Serialize)]` compiles; that is the assertion.
     fn assert_serialize<T: Serialize>() {}
     assert_serialize::<Serialized>();
 }

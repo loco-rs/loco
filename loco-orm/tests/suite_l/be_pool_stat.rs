@@ -1,4 +1,4 @@
-//! Pool counters, `flush_pool` and `prepopulate_pool` (unit BE, D1031): Rails
+//! Pool counters, `flush_pool` and `prepopulate_pool`: Rails
 //! `connection_pool_test` `stat` / `flush!` / `prepopulate`, on SQLite and (with `ORM_PG_URL`) Postgres.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

@@ -1,9 +1,9 @@
-//! Regressions for the G1 review (research/orm-eval/state/review/G1-*.md). Each
-//! check names the finding it pins. The checks run on SQLite always and on Postgres
+//! Regressions for problems a code review of the crate found. Each
+//! check says which behaviour it pins. The checks run on SQLite always and on Postgres
 //! when `ORM_PG_URL` is set.
 //!
 //! Expected values are computed from the unwindowed rows the same database returned,
-//! not typed in. The compile-time halves of the findings are `tests/ui/g1_*.rs`.
+//! not typed in. The compile-time halves of these checks are `tests/ui/g1_*.rs`.
 
 // Tests fail by panicking.
 #![allow(
@@ -102,7 +102,7 @@ async fn seed(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// G1-M1, G1-M2: `last()` is the last row of what `all()` returns, whatever the NULL
+/// `last()` is the last row of what `all()` returns, whatever the NULL
 /// placement and the window; `limit(0)` matches nothing.
 async fn last_and_first_respect_order_and_window(db: &Db) -> Result<()> {
     let nulls_last = Item::query().order((Item::rank.asc().nulls_last(), Item::id));
@@ -136,7 +136,7 @@ fn length<T>(rows: &[T]) -> i64 {
     i64::try_from(rows.len()).unwrap()
 }
 
-/// G1-M3, DX-M3: `count()` is the number of rows `all()` returns, for windowed,
+/// `count()` is the number of rows `all()` returns, for windowed,
 /// distinct and grouped queries; `paginate` totals a distinct query.
 #[allow(
     clippy::cast_sign_loss,
@@ -192,7 +192,7 @@ async fn add<E: Primary>(label: &str, db: &E) -> Result<Item> {
         .await
 }
 
-/// Layering M1: a savepoint `rollback` that is dropped before it ran, or part way,
+/// A savepoint `rollback` that is dropped before it ran, or part way,
 /// still rolls the savepoint back.
 async fn savepoint_rollback_survives_cancellation(db: &Db) -> Result<()> {
     let tx = db.begin().await?;
@@ -220,7 +220,7 @@ async fn savepoint_rollback_survives_cancellation(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// Layering M2: `commit()` on a transaction marked rollback-only rolls back and says
+/// `commit()` on a transaction marked rollback-only rolls back and says
 /// so.
 async fn commit_honours_rollback_only(db: &Db) -> Result<()> {
     let tx = db.begin().await?;
@@ -239,7 +239,7 @@ async fn commit_honours_rollback_only(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// G1-M5, layering M3: callbacks registered in a savepoint run only when the
+/// Callbacks registered in a savepoint run only when the
 /// savepoint's work is committed.
 async fn after_commit_follows_the_savepoint(db: &Db) -> Result<()> {
     let rolled_back = Arc::new(AtomicUsize::new(0));
@@ -289,7 +289,7 @@ async fn after_commit_follows_the_savepoint(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// G1-M4, layering M4: nothing that changes rows goes through a replica, and the
+/// Nothing that changes rows goes through a replica, and the
 /// replica is a pool of its own.
 async fn replica_is_read_only(db: &Db) -> Result<()> {
     let replica = db.replica();
@@ -302,7 +302,7 @@ async fn replica_is_read_only(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// Layering M5, G1-N2: arithmetic is nullable when either side is. The annotation
+/// Arithmetic is nullable when either side is. The annotation
 /// is the check: with the right-hand side's nullability dropped this is `Vec<i32>`
 /// and the NULL rows fail to decode.
 async fn arithmetic_joins_nullability(db: &Db) -> Result<()> {
@@ -327,7 +327,7 @@ async fn arithmetic_joins_nullability(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// G1-N1: a bulk write with no filter is refused until `.all_rows()` says it is
+/// A bulk write with no filter is refused until `.all_rows()` says it is
 /// meant.
 async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
     let before = Part::count().on(db).await?;
@@ -378,7 +378,7 @@ async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// DX-M6: one function runs on anything that can open a transaction; on a
+/// One function runs on anything that can open a transaction; on a
 /// transaction the nested call is a savepoint, so its failure undoes only its own
 /// work.
 async fn add_in_transaction<E: Transact>(label: &str, fail: bool, db: &E) -> Result<()> {
@@ -416,7 +416,7 @@ async fn transactions_compose(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// DX-M7: the row type of an eager load has a name.
+/// The row type of an eager load has a name.
 fn part_names(item: &item::With<(item::parts,)>) -> Vec<&str> {
     item.parts().iter().map(|p| p.name.as_str()).collect()
 }
@@ -440,7 +440,7 @@ async fn loaded_rows_have_a_name(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// DX-N1: "find or 404" without building the error by hand.
+/// "find or 404" without building the error by hand.
 async fn required_names_the_model(db: &Db) -> Result<()> {
     let first = Item::query().order(Item::id).first().on(db).await?.unwrap();
     let found = Item::filter(Item::grp.ge(0))
@@ -499,7 +499,7 @@ async fn changesets_have_a_name(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// G1-coherence 6, 7, 10: one raw verb each for rows and for row counts, the model
+/// One raw verb each for rows and for row counts, the model
 /// has the query's terminals, and validation errors are keyed by column constants.
 async fn one_spelling_each(db: &Db) -> Result<()> {
     let total = Item::count().on(db).await?;
@@ -589,7 +589,7 @@ async fn postgres() -> Result<()> {
     Ok(())
 }
 
-/// Layering M4: `replica_url` gives the replica a pool of its own. Two in-memory
+/// `replica_url` gives the replica a pool of its own. Two in-memory
 /// SQLite databases share nothing, so the replica does not see the primary's table.
 #[tokio::test]
 async fn replica_url_is_a_separate_pool() -> Result<()> {

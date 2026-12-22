@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/prepared_statements_disabled_test.rb` (D917): with prepared
+//! Rails `adapters/postgresql/prepared_statements_disabled_test.rb`: with prepared
 //! statements disabled a query with binds and a query without both work. PostgreSQL only:
 //! skipped when `ORM_PG_URL` is not set.
 

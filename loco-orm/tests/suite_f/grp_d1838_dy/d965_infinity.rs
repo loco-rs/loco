@@ -1,4 +1,4 @@
-//! Infinity (D965): float infinities, `Infinitable` columns in `update_all` and `between`, and
+//! Infinity: float infinities, `Infinitable` columns in `update_all` and `between`, and
 //! dates before the common era.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

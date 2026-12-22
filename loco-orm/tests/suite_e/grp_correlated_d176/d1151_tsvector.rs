@@ -1,4 +1,4 @@
-//! `tsvector` (D1151): a full-text document column reads and updates as `'text' 'vector'`
+//! `tsvector`: a full-text document column reads and updates as `'text' 'vector'`
 //! (the Rails `full_text_test` shape), with positions and weights kept.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

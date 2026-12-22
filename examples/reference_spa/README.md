@@ -1,9 +1,9 @@
-# reference_spa — golden reference stack (Loco 1.0 flagship frontend)
+# reference_spa — reference stack (Loco 1.0 flagship frontend)
 
-This app is the **golden reference** for Loco 1.0's flagship frontend: a **React SPA typed against
-the Rust backend via `ts-rs`** (no OpenAPI). It is the exact target the rebuilt generator (workstream
-2) will reproduce. See `docs/superpowers/audits/2026-07-04-dark-areas/DARK-AREAS-AUDIT.md` and
-`docs/superpowers/specs/2026-07-04-golden-reference-stack-design.md`.
+This app is the **reference** for Loco 1.0's flagship frontend: a **React SPA typed against
+the Rust backend via `ts-rs`** (no OpenAPI). It is the shape the scaffold generator
+reproduces: typed views in Rust, TypeScript bindings generated from them, and
+Query hooks and pages that consume the bindings.
 
 ## Stack
 - **Backend:** Loco/axum JSON API under `/api`; loco-orm (`loco_rs::orm`); JWT auth.
@@ -37,7 +37,7 @@ cargo test --lib export_bindings   # rewrites frontend/src/bindings/*.ts
 Bindings are committed to VCS so the frontend typechecks without a Rust build; CI should assert
 regeneration produces no diff.
 
-## Type conventions (locked)
+## Type conventions
 | Rust | TS | how |
 |---|---|---|
 | `i64` (ids/FKs) | `number` | `#[ts(type = "number")]` |
@@ -47,7 +47,7 @@ regeneration produces no diff.
 | enum (serde snake_case) | string-literal union | derived |
 | `Page<T>` | real TS generic | derived |
 
-## What the generator emits (workstream-2 map)
+## What the generator emits
 
 **Emitted once per app (`loco new`):**
 - `frontend/` scaffold (Vite config with `/api` proxy + `dist` outDir, router, `QueryClientProvider`).
@@ -64,5 +64,5 @@ regeneration produces no diff.
 - `frontend/src/api/<name>.ts` — TanStack Query hooks (list/detail/create/update/remove + keys).
 - `frontend/src/pages/<name>/` — List/Show/New/Edit typed by the bindings.
 
-**Generator watch-outs found here:** ts-rs `export_to` is relative to the `./bindings` default base
+**Generator watch-outs:** ts-rs `export_to` is relative to the `./bindings` default base
 (pin `TS_RS_EXPORT_DIR`); `Option<T>` type overrides must include `| null` explicitly.

@@ -1,5 +1,5 @@
 //! `create_join_table` names its columns with Rails' `singularize` (`people` is `person_id`, `categories`
-//! `category_id`, `statuses` `status_id`, `children` `child_id`; D1934). SQLite.
+//! `category_id`, `statuses` `status_id`, `children` `child_id`). SQLite.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::migrate::prelude::*;

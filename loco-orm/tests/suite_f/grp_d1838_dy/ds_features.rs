@@ -1,4 +1,4 @@
-//! Unit DS (D217): scopes of seven and eight tables (SPEC §3.4), `Grouped::regroup`, an
+//! Scopes of seven and eight tables (SPEC §3.4), `Grouped::regroup`, an
 //! extension trait on `Query<M>` (Rails `extending`) and `create_with` over a default scope.
 //! SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §117 is `guide_page`.

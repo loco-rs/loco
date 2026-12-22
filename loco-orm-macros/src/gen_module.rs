@@ -173,7 +173,7 @@ impl Generator<'_> {
                     let has = format_ident!("__has_{}", ident.unraw());
                     let record = &morph.record_enum;
                     // An optional reference loads as `Option<Record>`: NULL, or a
-                    // target that is gone, is `None` (D207).
+                    // target that is gone, is `None`.
                     let value = if field.nullable {
                         quote!(::core::option::Option<#record>)
                     } else {
@@ -206,7 +206,7 @@ impl Generator<'_> {
                         &value,
                     ));
                     {
-                        // `.with(field.under::<Target, _>(..))` (D449): the same accessor over
+                        // `.with(field.under::<Target, _>(..))`: the same accessor over
                         // the loaded value that carries what was loaded below the targets.
                         items.push(quote! {
                             impl<N, T> #has<#p::Here> for (#p::MorphWith<#ident, N>, T)
@@ -236,7 +236,7 @@ impl Generator<'_> {
                         });
                     }
                     {
-                        // The inverse of an `as =` relation (D1913): the reference seeded from the owner reads
+                        // The inverse of an `as =` relation: the reference seeded from the owner reads
                         // through the same accessor as a loaded one.
                         items.push(quote! {
                             impl<__S, T> #has<#p::Here> for (#p::SeededMorph<#ident, __S>, T)
@@ -567,7 +567,7 @@ impl Generator<'_> {
         let arms = attach_arms(record_enum, &maps);
         let attach_optional = &arms.1;
 
-        // One `MorphTarget` / `MorphVariant` per target model (D449); a model listed twice
+        // One `MorphTarget` / `MorphVariant` per target model; a model listed twice
         // answers once.
         let mut under_seen: ::std::vec::Vec<String> = ::std::vec::Vec::new();
         let mut under_items: ::std::vec::Vec<Tokens> = ::std::vec::Vec::new();
@@ -671,7 +671,7 @@ impl Generator<'_> {
             quote! {
             /// The reference answered from a record in hand (Rails `inverse_of` on a polymorphic
             /// `has_many as:`): `Query::with_seeded(Comment::subject.seeded(record))` hands every
-            /// row that record as its reference, with no statement (D1838).
+            /// row that record as its reference, with no statement.
             #[derive(Clone, Debug)]
             pub struct #seeded_ident(#record_enum);
 
@@ -701,7 +701,7 @@ impl Generator<'_> {
             }
 
             /// The preload of the same reference that tolerates a target that is gone:
-            /// the accessor answers `None` for it (D170).
+            /// the accessor answers `None` for it.
             #[derive(Clone, Copy, Debug)]
             pub struct #optional_ident;
 
@@ -1123,5 +1123,5 @@ impl Generator<'_> {
         }
     }
 
-    // -- delegated types (D235) ------------------------------------------------
+    // -- delegated types ------------------------------------------------
 }

@@ -1,4 +1,4 @@
-//! PostgreSQL `bit` and `bit varying` as Rails reads them (D794): column types with a limit,
+//! PostgreSQL `bit` and `bit varying` as Rails reads them: column types with a limit,
 //! defaults, round trip, the hex form, a wrong-length value refused, the schema dump.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

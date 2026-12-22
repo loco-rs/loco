@@ -1,6 +1,6 @@
-//! KPI 12 (D1700): the validation features (custom, format, length, numericality, presence,
+//! The validation features (custom, format, length, numericality, presence,
 //! uniqueness) and the write features (increment, timestamps, touch) executed under the
-//! contexts of the maturity space on SQLite and PostgreSQL (when `ORM_PG_URL` is set).
+//! execution contexts on SQLite and PostgreSQL (when `ORM_PG_URL` is set).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

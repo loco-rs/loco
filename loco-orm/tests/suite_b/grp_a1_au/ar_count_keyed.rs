@@ -1,5 +1,5 @@
-//! `Model::count_for_keyed` and `RelationOps::count_for_keyed` (D1347): the per-parent count keyed by
-//! the parent's key (a tuple for a composite key), beside the aligned `count_for` of D1341.
+//! `Model::count_for_keyed` and `RelationOps::count_for_keyed`: the per-parent count keyed by
+//! the parent's key (a tuple for a composite key), beside the aligned `count_for`.
 //! SQLite always, Postgres when `ORM_PG_URL` is set. Guide §357.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

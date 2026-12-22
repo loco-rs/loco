@@ -1,4 +1,4 @@
-//! `bit` / `bit varying` operators and functions (D1608). PostgreSQL only; SQLite reports
+//! `bit` / `bit varying` operators and functions. PostgreSQL only; SQLite reports
 //! `Unsupported`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

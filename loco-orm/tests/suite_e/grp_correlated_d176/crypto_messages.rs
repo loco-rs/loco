@@ -1,4 +1,4 @@
-//! Message, Properties and JSON message serializer rows (D973): one test per Rails row of
+//! Message, Properties and JSON message serializer rows: one test per Rails row of
 //! `message_test`, `properties_test` and `message_serializer_test`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

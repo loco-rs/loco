@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/schema_test.rb` sequence rows (D916): `pk_and_sequence_for`,
+//! Rails `adapters/postgresql/schema_test.rb` sequence rows: `pk_and_sequence_for`,
 //! `reset_pk_sequence!` and `set_pk_sequence!` on schema-qualified tables, including a key
 //! whose default draws from a sequence the column does not own. PostgreSQL only: skipped when
 //! `ORM_PG_URL` is not set.

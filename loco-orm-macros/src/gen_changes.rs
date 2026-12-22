@@ -326,7 +326,7 @@ impl Generator<'_> {
         }
 
         accessors.push(quote! {
-            /// The count a `with_count_as::<A, _, _>(..)` loaded under the marker `A` (D1348).
+            /// The count a `with_count_as::<A, _, _>(..)` loaded under the marker `A`.
             pub fn count_as<A, I, W>(&self) -> i64
             where
                 L: #p::SameSet<#model, Me = W>,
@@ -433,25 +433,25 @@ impl Generator<'_> {
                     (self.model, self.values)
                 }
 
-                /// Whether the record is strict-loading (Rails `strict_loading?`, D1326): it
+                /// Whether the record is strict-loading (Rails `strict_loading?`): it
                 /// came from a query marked `strict_loading()` or was marked itself.
                 pub fn is_strict_loading(&self) -> bool {
                     <L as #p::LoadSet<#model>>::strict_in(&self.values)
                 }
 
-                /// This record marked `strict_loading` (Rails `strict_loading!`, D1326).
+                /// This record marked `strict_loading` (Rails `strict_loading!`).
                 #[must_use]
                 pub fn strict_loading(self) -> #loaded<(#p::StrictMark, L)> {
                     #loaded { model: self.model, values: ((), self.values) }
                 }
 
-                /// This record with strict loading switched off (Rails `strict_loading!(false)`, D2114).
+                /// This record with strict loading switched off (Rails `strict_loading!(false)`).
                 #[must_use]
                 pub fn strict_loading_off(self) -> #loaded<(#p::LooseMark, L)> {
                     #loaded { model: self.model, values: ((), self.values) }
                 }
 
-                /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907).
+                /// This record in `strict_loading!(mode: :n_plus_one_only)`.
                 #[must_use]
                 pub fn strict_loading_n_plus_one(self) -> #p::NPlusOneRecord<Self> {
                     #p::NPlusOneRecord(self)

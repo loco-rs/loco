@@ -1,4 +1,4 @@
-//! Functions and operators of the `lseg`/`path`/`polygon`/`circle`/`line` family (D1609).
+//! Functions and operators of the `lseg`/`path`/`polygon`/`circle`/`line` family.
 //! PostgreSQL only; SQLite reports `Unsupported`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

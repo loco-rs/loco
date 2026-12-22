@@ -1,4 +1,4 @@
-//! `serial` / `bigserial` / identity columns (D967): reflection tells them apart, and a
+//! `serial` / `bigserial` / identity columns: reflection tells them apart, and a
 //! non-key identity column can be declared.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

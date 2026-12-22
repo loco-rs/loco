@@ -1,4 +1,4 @@
-//! Attribute predicates (D254): Rails `attribute_present?(:title)` and `title?`.
+//! Attribute predicates: Rails `attribute_present?(:title)` and `title?`.
 //!
 //! Both are decided on the value a column holds, never on a column name: `row.present(Topic::title)`
 //! takes the typed marker, `value.predicate()` takes a value read from anywhere (a typed projection

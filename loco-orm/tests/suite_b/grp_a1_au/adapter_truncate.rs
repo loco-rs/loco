@@ -1,4 +1,4 @@
-//! `adapter_test.rb` truncate / reset-key rows (D1457), on SQLite and, when
+//! `adapter_test.rb` truncate / reset-key rows, on SQLite and, when
 //! `LOCO_ORM_PG_URL`-style `DATABASE_URL_PG` is set, PostgreSQL.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case)]

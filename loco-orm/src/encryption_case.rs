@@ -1,4 +1,4 @@
-//! `encrypts :name, deterministic: true, ignore_case: true` (D972).
+//! `encrypts :name, deterministic: true, ignore_case: true`.
 //!
 //! Rails keeps two columns: `name` holds the *downcased* value (so an equality query ignores
 //! case) and `original_name` holds the value as written, encrypted too. Reading `name` returns

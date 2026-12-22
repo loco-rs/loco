@@ -1,4 +1,4 @@
-//! `PoolSettings` (unit ST, D1002): Rails `hash_config_test` pool keys as typed values, then
+//! `PoolSettings`: Rails `hash_config_test` pool keys as typed values, then
 //! applied to a real connection on SQLite and (with `ORM_PG_URL`) Postgres.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

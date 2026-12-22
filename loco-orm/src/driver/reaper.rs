@@ -1,4 +1,4 @@
-//! Rails' `ConnectionPool::Reaper` (D2312): the background maintenance of pools. One task per
+//! Rails' `ConnectionPool::Reaper`: the background maintenance of pools. One task per
 //! frequency (and runtime) looks after every pool registered at that frequency; a pool that is
 //! gone or discarded is dropped from it, and the task ends with its last pool
 //! (`abstract/connection_pool/reaper.rb`).

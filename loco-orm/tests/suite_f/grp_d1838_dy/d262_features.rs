@@ -1,4 +1,4 @@
-//! Unit D262 (guide §144): write-SQL features. SQL snapshots per dialect (no database
+//! Guide §144: write-SQL features. SQL snapshots per dialect (no database
 //! needed) and behaviour on SQLite always and Postgres when `ORM_PG_URL` is set.
 
 #![allow(

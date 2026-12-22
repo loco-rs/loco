@@ -1,4 +1,4 @@
-//! `loco_orm::sql::extract` (unit CW, D561): `EXTRACT(part FROM col)` on PostgreSQL, `strftime`
+//! `loco_orm::sql::extract`: `EXTRACT(part FROM col)` on PostgreSQL, `strftime`
 //! on SQLite. SQLite always; Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §166
 //! is `guide_extract`.
 
@@ -84,7 +84,7 @@ async fn sqlite() -> Result<()> {
     for statement in SQLITE_DDL {
         raw::execute(statement).run().on(&db).await?;
     }
-    // SQLite has no EXTRACT: it reads each field with strftime (D956), same values as PostgreSQL.
+    // SQLite has no EXTRACT: it reads each field with strftime, same values as PostgreSQL.
     raw::execute("INSERT INTO cwx_events (at) VALUES ('2024-03-05 14:30:15.000000')")
         .run()
         .on(&db)

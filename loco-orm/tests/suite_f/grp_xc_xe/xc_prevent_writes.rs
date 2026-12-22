@@ -1,4 +1,4 @@
-//! Deferred audit XC (D1834), prevent-writes: Rails
+//! Prevent-writes: Rails
 //! `postgresql_adapter_prevent_writes_test#test_doesnt_error_when_a_read_query_with_cursors_is_called_while_preventing_writes`
 //! (DECLARE / FETCH / MOVE / CLOSE inside a transaction under the guard), plus the Rails
 //! "Write query attempted while in readonly mode" refusal for the write that follows the cursor.

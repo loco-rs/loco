@@ -1,4 +1,4 @@
-//! Rails `multiple_db_test.rb` (bucket multi-database, D1055): a model is bound to no
+//! Rails `multiple_db_test.rb`: a model is bound to no
 //! connection in loco-orm, the `Db` handle passed to each call picks the database, so two
 //! models can live in two databases and an association can cross them.
 #![allow(

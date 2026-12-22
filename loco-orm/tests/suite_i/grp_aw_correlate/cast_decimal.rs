@@ -1,4 +1,4 @@
-//! `loco_orm::sql::cast::<Decimal, _>` (D943): an integer column read as a decimal, so it
+//! `loco_orm::sql::cast::<Decimal, _>`: an integer column read as a decimal, so it
 //! compares with a decimal column. `CAST(x AS NUMERIC)` on PostgreSQL, `CAST(x AS REAL)` on
 //! SQLite (a double: about 15-17 significant digits). SQLite always; Postgres when `ORM_PG_URL`
 //! is set. `docs/guide/querying.md` "Cast to a decimal" is `guide_cast_decimal`.

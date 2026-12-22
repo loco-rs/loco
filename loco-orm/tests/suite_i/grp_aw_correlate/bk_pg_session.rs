@@ -1,4 +1,4 @@
-//! Session variables at connect and `SET CONSTRAINTS` (BK, D889).
+//! Session variables at connect and `SET CONSTRAINTS`.
 #![allow(missing_docs)]
 
 use loco_orm::constraints::{set_constraints, set_constraints_sql, ConstraintMode};

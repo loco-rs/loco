@@ -1,4 +1,4 @@
-//! Cursor reads under `preventing_writes()` (unit BE, D2067): Rails
+//! Cursor reads under `preventing_writes()`: Rails
 //! `PostgreSQLAdapterPreventWritesTest#test_doesnt_error_when_a_read_query_with_cursors_is_called_while_preventing_writes`.
 //! `DECLARE`/`FETCH`/`MOVE`/`CLOSE` are reads; a write in the same block is still refused.
 //! Postgres only (`ORM_PG_URL`); the pure predicate runs everywhere.

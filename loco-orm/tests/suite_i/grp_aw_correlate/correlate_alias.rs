@@ -1,4 +1,4 @@
-//! `correlate_alias` (D928): a subquery over the same table as the outer query, with its own
+//! `correlate_alias`: a subquery over the same table as the outer query, with its own
 //! table alias, so `UPDATE cs_posts SET replies = (SELECT COUNT(*) FROM cs_posts AS reply WHERE
 //! reply.reply_to_id = cs_posts.id)` keeps the outer column on the outer table. SQLite always;
 //! Postgres when `ORM_PG_URL` is set.

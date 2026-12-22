@@ -1,4 +1,4 @@
-//! `destroyed_by_association` (D1841): the owner's own `dependent: :destroy` and a `has_one` removal
+//! `destroyed_by_association`: the owner's own `dependent: :destroy` and a `has_one` removal
 //! set it; a `has_many` collection `destroy`, `destroy_all`, `replace` or `clear` does not (Rails
 //! `has_many_association.rb` `handle_dependency` sets it, `delete_records` does not). SQLite, then
 //! Postgres when `ORM_PG_URL` is set (one test: the hooks log into one process-wide list).

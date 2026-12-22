@@ -33,7 +33,7 @@ impl Generator<'_> {
             let mut nested = quote!();
             let mut link_items = quote!();
             let mut chain_fn = quote!();
-            // `association_primary_key` (HB, D218): the target's key unless a `belongs_to`
+            // `association_primary_key`: the target's key unless a `belongs_to`
             // names `primary_key = ..`; a `through` asks its source link.
             let mut assoc_pk = if relation.kind == RelationKind::BelongsTo
                 && relation.through.is_none()
@@ -120,7 +120,7 @@ impl Generator<'_> {
                 let last = if relation.source_type.is_some() {
                     // Rails writes the `source_type` test in the `ON` of the join to the through table
                     // (`LEFT JOIN taggings ON taggings.taggable_type = 'Video' AND taggings.tag_id = tags.id`),
-                    // so a `LEFT JOIN` / `where.missing` over it does not see the other types' rows (D1929).
+                    // so a `LEFT JOIN` / `where.missing` over it does not see the other types' rows.
                     quote! {
                         let mut __source = #last;
                         if let ::core::option::Option::Some(__prev) = __hops.last_mut() {
@@ -152,7 +152,7 @@ impl Generator<'_> {
                     RelationKind::BelongsTo | RelationKind::HasMany | RelationKind::HasOne
                 )
             {
-                // A composite link (D206): `foreign_key = (a, b)` names the foreign-key fields in
+                // A composite link: `foreign_key = (a, b)` names the foreign-key fields in
                 // the key order of the table they point at.
                 if relation.morph_as.is_some() {
                     return Err(Error::new(
@@ -446,7 +446,7 @@ impl Generator<'_> {
                     }
                     RelationKind::Habtm => {
                         // `join_table = ".."` names the table; omitted, it is the name Rails derives
-                        // from the two table names (`habtm_join_table`, HB D218), computed once.
+                        // from the two table names (`habtm_join_table`), computed once.
                         let join = relation.join_table.as_ref().map_or_else(
                             || {
                                 quote! {{
@@ -581,7 +581,7 @@ impl Generator<'_> {
                             }
                         }, |field| {
                             // `dependent = nullify` clears the reference: its field must be
-                            // an optional `#[polymorphic]` (D207).
+                            // an optional `#[polymorphic]`.
                             let nullifies = relation
                                 .dependent
                                 .as_ref()
@@ -734,7 +734,7 @@ impl Generator<'_> {
                 quote!(#p::PolymorphicInverse)
             } else if relation.morph_as.is_some() && relation.through.is_none() {
                 // An `as =` relation: Rails finds the inverse by itself (the target's polymorphic
-                // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
+                // `belongs_to`), and an `inverse_of` written on it names the same one.
                 if let (Some(target_module), Some(field)) = (module_of(target), &relation.morph_as)
                 {
                     quote!(#p::PolymorphicSeeded<#target_module::#field>)
@@ -743,7 +743,7 @@ impl Generator<'_> {
                 }
             } else if let Some(inverse) = &relation.inverse_of {
                 // `belongs_to :branch, inverse_of: :branch` on `Branch -> Branch`: the relation names itself as its inverse
-                // (Rails `InverseOfAssociationRecursiveError`, raised when it is read; here it does not compile, D2808).
+                // (Rails `InverseOfAssociationRecursiveError`, raised when it is read; here it does not compile).
                 if *inverse == relation.name
                     && quote!(#target).to_string() == quote!(#model).to_string()
                 {
@@ -773,7 +773,7 @@ impl Generator<'_> {
             };
             // `strict_loading` on the declaration refuses a lazy `related(..)` (STRICT_LAZY below); the rows
             // a preload reads are not marked (Rails: the option guards the association, not its records); the
-            // rows an `eager_load` joins are (`DeclaredStrict`, D2807).
+            // rows an `eager_load` joins are (`DeclaredStrict`).
             let inv = if relation.strict_loading {
                 quote!(#p::DeclaredStrict<#p::Declared<#inv>>)
             } else {
@@ -872,7 +872,7 @@ impl Generator<'_> {
             .into_iter()
             .flatten()
             .collect();
-            // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
+            // A `has_many`'s `counter_cache = col` names the owner's count column; only such
             // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
             let active_flag = !relation.counter_inactive;
             let counter_fn = match (
@@ -896,7 +896,7 @@ impl Generator<'_> {
                 _ => quote! {},
             };
             // A `through` read joins the middle table, so a query of the target over it may merge a
-            // query of that table (`mary.related_through(Author::comments).merge_joined(..)`, D547).
+            // query of that table (`mary.related_through(Author::comments).merge_joined(..)`).
             let through_scope = match (&relation.through, relation.disable_joins) {
                 (Some(through), false) => quote! {
                     impl #p::ThroughScope for #name {
@@ -1037,7 +1037,7 @@ impl Generator<'_> {
                 let proxy = match (&relation.through, relation.kind) {
                     (Some(through), kind) if kind != RelationKind::Habtm => {
                         // `counter_cache = col` on a `through` names the owner's count column, which
-                        // a `dependent` unlink moves (HT, D202).
+                        // a `dependent` unlink moves.
                         let counter_items = relation.counter_cache.as_ref().map_or_else(|| quote! {}, |cache_col| quote! {
                                 fn counter() -> ::core::option::Option<&'static str> {
                                     ::core::option::Option::Some(#p::counter_column::<#model, _>(<#model>::#cache_col))

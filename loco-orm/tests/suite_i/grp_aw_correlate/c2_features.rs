@@ -1,4 +1,4 @@
-//! `has_and_belongs_to_many` writers (unit C2, D128): `dev.assoc(Dev::projects).push / create /
+//! `has_and_belongs_to_many` writers: `dev.assoc(Dev::projects).push / create /
 //! delete / clear / replace / set_ids` and the collection reads. SQL snapshots for SQLite and
 //! Postgres; behaviour on SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §63 is `guide_example`.

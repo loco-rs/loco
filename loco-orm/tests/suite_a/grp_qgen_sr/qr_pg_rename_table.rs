@@ -1,4 +1,4 @@
-//! Rails `adapters/postgresql/rename_table_test.rb` (bucket pg-rename-table-objects, D1056):
+//! Rails `adapters/postgresql/rename_table_test.rb`:
 //! `rename_table` also renames the primary key sequence and the primary key index.
 #![allow(
     clippy::panic,

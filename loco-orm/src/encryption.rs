@@ -1,4 +1,4 @@
-//! Encrypted attributes (Rails `encrypts :email`, deterministic or not; D908).
+//! Encrypted attributes (Rails `encrypts :email`, deterministic or not).
 //!
 //! The column is `text` and holds a JSON message `{"p": <ciphertext>, "h": {"iv": .., "at": ..}}`
 //! (all base64), as Rails' `ActiveRecord::Encryption::Message`. The cipher is AES-256-GCM.
@@ -28,7 +28,7 @@
 //! // model field: email: Option<Encrypted<EmailScheme>>
 //! ```
 //!
-//! Keys are derived as Rails does (PBKDF2-HMAC, 2^16 iterations; SHA-256 as `load_defaults` 7.1+, SHA-1 selectable, D1838). The
+//! Keys are derived as Rails does (PBKDF2-HMAC, 2^16 iterations; SHA-256 as `load_defaults` 7.1+, SHA-1 selectable). The
 //! message serializer is JSON only. The primitives live in [`crate::crypto`].
 
 use serde::Deserialize;
@@ -166,7 +166,7 @@ impl Encryptor {
 
     /// [`Encryptor::with_compressor`] that reports the refused combination: a custom compressor with
     /// `compress` off is `Errors::Configuration` ("compressor: can't be used with compress: false",
-    /// Rails `encryption/scheme.rb`, D2132).
+    /// Rails `encryption/scheme.rb`).
     pub fn try_with_compressor<C: crate::crypto::Compressor + Send + Sync + 'static>(
         mut self,
         compress: bool,
@@ -235,7 +235,7 @@ impl Encryptor {
     }
 
     /// The compressor of this key set (Rails `encryptor.compressor`), as its type: [`crate::crypto::Zlib`]
-    /// unless [`Encryptor::with_compressor`] set another (D2129).
+    /// unless [`Encryptor::with_compressor`] set another.
     #[must_use]
     #[doc(hidden)]
     pub fn compressor_id(&self) -> std::any::TypeId {
@@ -1059,7 +1059,7 @@ where
     }
 }
 
-// ---- json columns (Rails `encrypts :metadata` on a `json` column, D2131) ------------------------
+// ---- json columns (Rails `encrypts :metadata` on a `json` column) ------------------------
 
 /// A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T`
 /// is written as JSON, the JSON text is encrypted, and the encrypted message (itself a JSON

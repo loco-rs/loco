@@ -77,7 +77,7 @@ async fn no_default_a_scope_is_the_way_in() {
     assert_eq!(t, "first");
 
     // A scoped future cancelled mid-flight drops without panicking, inside its scope, and
-    // leaves no scope behind (D3837, D3838).
+    // leaves no scope behind.
     struct Probe;
     impl Drop for Probe {
         fn drop(&mut self) {

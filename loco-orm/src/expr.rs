@@ -94,7 +94,7 @@ impl<S, T: SqlType, N: Nullability> IntoExpr for Expr<S, T, N> {
 /// A boolean condition over scope `S`.
 pub struct Cond<S> {
     node: Node,
-    /// `where.associated` / `where.missing` (D1891): what a `filter` turns into a join. `node` is always the
+    /// `where.associated` / `where.missing`: what a `filter` turns into a join. `node` is always the
     /// whole condition as `EXISTS` (what every other use reads); this says which `AND`ed part Rails joins.
     lifted: Option<Lifted>,
     _marker: PhantomData<fn() -> S>,
@@ -198,7 +198,7 @@ impl<S> Cond<S> {
     }
 
     /// Any condition of the list (`OR`); an empty list is `never()`, written `1 = 0` as Rails
-    /// writes `where(author: [])` (D249).
+    /// writes `where(author: [])`.
     #[must_use]
     pub fn any_of<L: IntoIterator<Item = Self>>(conditions: L) -> Self {
         let mut conditions = conditions.into_iter().peekable();
@@ -254,7 +254,7 @@ where
 }
 
 /// `a | b`: the two sides may read different tables; the result reads both. Two
-/// conditions over the same table stay a condition over that table (D71.1).
+/// conditions over the same table stay a condition over that table.
 impl<A, B> BitOr<Cond<B>> for Cond<A>
 where
     A: ScopeKey,
@@ -291,7 +291,7 @@ pub trait IntoCond<S, I>: Sized {
     fn plain_node(&self) -> Option<&Node> {
         None
     }
-    /// The condition with the association tests a `filter` joins split off (D1891).
+    /// The condition with the association tests a `filter` joins split off.
     #[doc(hidden)]
     fn into_cond_parts(self) -> (Node, Vec<Lift>) {
         (self.into_cond_node(), Vec::new())
@@ -370,7 +370,7 @@ pub trait Operand<X, T> {
 /// [`Operand`] accepts, and also a floating-point expression against an integer one,
 /// as in `karma > (SELECT AVG(karma) …)`. The widening is for comparisons only:
 /// `set` and `change` take [`Operand`], so a double is never assigned to an integer
-/// column (D81). `W` is an inferred witness.
+/// column. `W` is an inferred witness.
 #[diagnostic::on_unimplemented(
     message = "`{X}` cannot be compared with `{Self}`",
     label = "expected a value or expression of the same type, or a `f64` expression for an integer"
@@ -423,7 +423,7 @@ pub struct IntWidened;
 
 /// Two distinct integer widths, which SQL compares as numbers (`i16`, `i32`, `i64`). The
 /// implementations are the six ordered pairs: a type is never its own widening, so the
-/// plain [`Operand`] path and this one never both apply (D1156).
+/// plain [`Operand`] path and this one never both apply.
 #[doc(hidden)]
 pub trait WidensTo<To> {}
 macro_rules! widens {
@@ -458,7 +458,7 @@ where
 }
 
 /// Witness: a numeric expression or column of a type the database compares with the
-/// left side's (an integer with a decimal, a decimal with a `f64`; D1157).
+/// left side's (an integer with a decimal, a decimal with a `f64`).
 #[doc(hidden)]
 pub struct Numeric;
 
@@ -498,7 +498,7 @@ where
     }
 }
 
-/// A decimal or `f64` value against a column of another numeric type (D1158).
+/// A decimal or `f64` value against a column of another numeric type.
 macro_rules! numeric_values {
     ($($t:ty),+) => {$(
         impl<X> Comparand<X, Numeric> for $t
@@ -517,8 +517,8 @@ numeric_values!(Decimal, f64);
 
 /// The type of an arithmetic expression over `Self` and `U`: the type itself when both
 /// are the same, and the wider of an integer and a decimal or `f64` (a decimal and a
-/// `f64` give a `f64`), as SQL promotes them (D1157). Two integer widths give the
-/// wider one (D1158). Integer *values* still only combine with their own type, so a
+/// `f64` give a `f64`), as SQL promotes them. Two integer widths give the
+/// wider one. Integer *values* still only combine with their own type, so a
 /// literal like `x * 2` infers.
 #[doc(hidden)]
 pub trait Common<U> {
@@ -840,7 +840,7 @@ impl<X, T, U> Present<X, T> for Json<U> {}
 impl<X, T, A: crate::types::AttributeType> Present<X, T> for crate::types::Attr<A> {}
 
 /// `Self` is accepted where a `T` is expected: itself, and an integer where a decimal or a
-/// `f64` is (the database promotes it, as Rails does: `unit_cost * on_hand`, D1156). The
+/// `f64` is (the database promotes it, as Rails does: `unit_cost * on_hand`). The
 /// other direction is not promoted. Integers of different widths are compared by
 /// [`Comparand`], which is not an operand, so `set` never narrows.
 #[doc(hidden)]
@@ -880,7 +880,7 @@ where
     }
 }
 
-/// What a nullable column's setter accepts (D55): a plain value, `Some(value)` or
+/// What a nullable column's setter accepts: a plain value, `Some(value)` or
 /// `None`. `W` is an inferred witness.
 #[doc(hidden)]
 pub trait Assign<C: Column, W> {
@@ -2176,7 +2176,7 @@ where
 
 impl<X: IntoExpr> JsonDoc for X where X::Type: JsonType {}
 
-/// Typed reads into a `Json<T>` expression, on both dialects (D643).
+/// Typed reads into a `Json<T>` expression, on both dialects.
 pub trait JsonPath: IntoExpr
 where
     Self::Type: JsonType,
@@ -2189,12 +2189,12 @@ where
         Expr::from_node(json_at_node(Func::JsonNumberAt, self.into_node(), path))
     }
     /// The JSON **string** at `path` as text; NULL when missing or not a string. Unlike `->>`,
-    /// an object, array or number at `path` is NULL, not its JSON text (typed reads, D643).
+    /// an object, array or number at `path` is NULL, not its JSON text (typed reads).
     fn text_at(self, path: &[&str]) -> Expr<Self::Scope, String, Nullable> {
         Expr::from_node(json_at_node(Func::JsonTextAt, self.into_node(), path))
     }
     /// The JSON **boolean** at `path`; NULL when missing or not `true`/`false`, so the string
-    /// `"true"` is not a boolean `true` (CM, D905).
+    /// `"true"` is not a boolean `true`.
     fn bool_at(self, path: &[&str]) -> Expr<Self::Scope, bool, Nullable> {
         Expr::from_node(json_at_node(Func::JsonBoolAt, self.into_node(), path))
     }
@@ -2805,7 +2805,7 @@ where
     )
 }
 
-/// `COALESCE(expr, fallback)` over a column of a left-joined table (D942): never NULL, and read as
+/// `COALESCE(expr, fallback)` over a column of a left-joined table: never NULL, and read as
 /// the column's own type, not `Option` of it. `coalesce` keeps the left-joined scope, so a
 /// projection still wraps its result in `Option`; this one does not:
 /// `select((Variant::sku, coalesce_joined(Stock::available, 0)))` is `(String, i64)`.
@@ -2931,7 +2931,7 @@ pub fn date<X: IntoExpr>(expr: X) -> Expr<X::Scope, crate::types::Date, X::Null>
     func_expr(Func::Date, vec![expr.into_node()])
 }
 
-/// A timestamp cut down to the start of its hour, day, month or year (D944): `date_trunc` on
+/// A timestamp cut down to the start of its hour, day, month or year: `date_trunc` on
 /// PostgreSQL, `strftime` on SQLite. Group by it for per-hour buckets. NULL for a NULL argument.
 pub fn date_trunc<X: IntoExpr<Type = Timestamp>>(
     unit: TruncUnit,
@@ -2940,14 +2940,14 @@ pub fn date_trunc<X: IntoExpr<Type = Timestamp>>(
     func_expr(Func::DateTrunc(unit), vec![expr.into_node()])
 }
 
-/// A date moved by `days` whole days, negative to go back (D948): `date(x, '+1 day')` on
+/// A date moved by `days` whole days, negative to go back: `date(x, '+1 day')` on
 /// SQLite, `CAST(x + INTERVAL '1 day' AS DATE)` on PostgreSQL. NULL for a NULL argument. The
 /// step of a recursive day series (`Query::recursive_cte`).
 pub fn add_days<X: IntoExpr<Type = Date>>(expr: X, days: i32) -> Expr<X::Scope, Date, X::Null> {
     func_expr(Func::AddDays(days), vec![expr.into_node()])
 }
 
-/// Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
+/// Whole seconds from `earlier` to `later`: `CAST((julianday(later) - julianday(earlier))
 /// times 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
 /// FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
 pub fn seconds_between<A, B>(later: A, earlier: B) -> Expr<(A::Scope, B::Scope), i64, Nullable>
@@ -2961,7 +2961,7 @@ where
     )
 }
 
-/// The text of one top-level key of a JSON document (D945, D946): `JsonPath::text_at(&[key])`.
+/// The text of one top-level key of a JSON document: `JsonPath::text_at(&[key])`.
 /// The key is a literal, never a path, so a dotted key such as `a.b` names one key. NULL when
 /// the key is absent, the value is JSON null or the value is not a string; compare it with
 /// `.eq("pro")`.
@@ -2992,7 +2992,7 @@ pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
     func_expr(Func::Abs, vec![expr.into_node()])
 }
 
-/// `ROUND(expr, digits)` (D921): the value rounded half away from zero to `digits` places, as
+/// `ROUND(expr, digits)`: the value rounded half away from zero to `digits` places, as
 /// SQLite's `round` and PostgreSQL's numeric `round` do. The type and nullability are the
 /// argument's. `digits` is bound as a 32-bit integer, the width PostgreSQL's `round(numeric, int)`
 /// takes.
@@ -3003,7 +3003,7 @@ pub fn round<X: IntoExpr>(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Nu
     )
 }
 
-/// `expr` rounded to `digits` places by `mode` (D1551): the modes `round` (half away from zero)
+/// `expr` rounded to `digits` places by `mode`: the modes `round` (half away from zero)
 /// does not cover, as one expression both dialects render. The type and nullability are the
 /// argument's. Exact on PostgreSQL `numeric`; on SQLite a double, taken to nine places once scaled.
 pub fn round_mode<X: IntoExpr>(
@@ -3014,7 +3014,7 @@ pub fn round_mode<X: IntoExpr>(
     func_expr(Func::RoundMode(mode, digits), vec![expr.into_node()])
 }
 
-/// `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395). The nullability is the
+/// `CAST(expr AS T)`: the expression read as the SQL type of `T`. The nullability is the
 /// argument's.
 pub fn cast<T: SqlType, X: IntoExpr>(expr: X) -> Expr<X::Scope, T, X::Null> {
     Expr::from_node(Node::Cast(Box::new(expr.into_node()), T::LOGICAL))
@@ -3022,7 +3022,7 @@ pub fn cast<T: SqlType, X: IntoExpr>(expr: X) -> Expr<X::Scope, T, X::Null> {
 
 /// Read an expression through an attribute type, with no change to the SQL: Rails types a plucked
 /// column or a select alias by the attribute of the same name (`pluck("price * 2 AS price")` is read
-/// by `attribute :price, :cents`). `X` is what the column stores; the result is the attribute (D1909).
+/// by `attribute :price, :cents`). `X` is what the column stores; the result is the attribute.
 pub fn typed_as<A: crate::types::AttributeType, X: IntoExpr<Type = A::Db>>(
     expr: X,
 ) -> Expr<X::Scope, crate::types::Attr<A>, X::Null> {
@@ -3047,7 +3047,7 @@ pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Nul
 
 /// Arithmetic between an expression and an operand; used by the operator impls that
 /// `#[model]` generates for numeric columns. The result is nullable when either side
-/// is, and has the type [`Common`] gives the two sides (D1157).
+/// is, and has the type [`Common`] gives the two sides.
 #[doc(hidden)]
 #[allow(clippy::type_complexity)]
 pub fn arithmetic<X, V>(
@@ -3081,7 +3081,7 @@ where
 /// A comparison between an expression and a [`Comparand`]; used by every comparison method on
 /// column markers (`eq`/`ne` too, so an integer column compares with a `f64` expression). An
 /// `=`/`<>` against a text array casts the left side to `text[]`, as [`Compare::eq`] does:
-/// PostgreSQL has no `varchar[] = text[]` operator (D1829).
+/// PostgreSQL has no `varchar[] = text[]` operator.
 #[doc(hidden)]
 pub fn compare_ordered<X, V, W>(left: X, op: Cmp, right: V) -> Cond<V::Out>
 where
@@ -3134,7 +3134,7 @@ pub fn split_key(columns: &[&'static str], id: Bind) -> Vec<(&'static str, Bind)
 }
 
 /// [`split_key`] without the columns an ordinary model field already writes (`shared[at]`): a
-/// `#[polymorphic(.., id = (blog_id, parent_id))]` whose `blog_id` is a field of the model (D447).
+/// `#[polymorphic(.., id = (blog_id, parent_id))]` whose `blog_id` is a field of the model.
 #[doc(hidden)]
 #[must_use]
 pub fn split_key_owned(
@@ -3176,7 +3176,7 @@ pub fn morph_some<P: Morph>() -> Cond<P::Model> {
     Cond::from_node(Node::IsNotNull(Box::new(Node::column(table, P::ID_COLUMN))))
 }
 
-/// What the setter of an optional polymorphic reference accepts (D207): the key enum or a
+/// What the setter of an optional polymorphic reference accepts: the key enum or a
 /// model key, `Some(..)`, or `None`. `W` is an inferred witness, as for [`Assign`].
 #[doc(hidden)]
 pub trait MorphAssign<K, W> {
@@ -3220,7 +3220,7 @@ pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
     morph_any_opt::<P>(refs.into_iter().map(Some).collect())
 }
 
-/// [`morph_any`] over references that may be `nil` (an optional `#[polymorphic]`, D207): a `nil`
+/// [`morph_any`] over references that may be `nil` (an optional `#[polymorphic]`): a `nil`
 /// is `id_column IS NULL` (Rails `where(field: [nil, a])`), in the order first seen.
 #[doc(hidden)]
 #[must_use]
@@ -3256,7 +3256,7 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
         morph_kind::<P>(stored).and(ids)
     });
     let Some(first) = terms.next() else {
-        // `where(author: [])`: Rails writes `1=0`, the `IN ()` form (D249).
+        // `where(author: [])`: Rails writes `1=0`, the `IN ()` form.
         return Cond::from_node(Node::within(Node::Const(false), Vec::new(), false));
     };
     Cond::from_node(terms.fold(first, super::ast::Node::or))
@@ -3282,7 +3282,7 @@ fn morph_kind<P: Morph>(stored: &str) -> Node {
 
 /// Row values (Rails `where([:a, :b] => [[1, 2], [3, 4]])`): a tuple of two to four
 /// expressions is compared as one, `(a, b) IN ((1, 2), (3, 4))`. The columns may belong to
-/// different joined tables. One tuple is `a = ? AND b = ?` (D394).
+/// different joined tables. One tuple is `a = ? AND b = ?`.
 pub trait RowCompare: Sized {
     /// The tables the columns read.
     type Scope;
@@ -3294,7 +3294,7 @@ pub trait RowCompare: Sized {
     fn values_node(values: Self::Values) -> Node;
 
     /// `(a, b) IN ((1, 2), ..)`. An empty list matches nothing. One tuple is `a = ? AND b = ?`,
-    /// the shape Rails writes for it (D394).
+    /// the shape Rails writes for it.
     fn in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
         let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
         match one_tuple(self.row_node(), &mut list) {
@@ -3303,28 +3303,28 @@ pub trait RowCompare: Sized {
         }
     }
 
-    /// `(a, b) > (1, 2)`: the row-value comparison keyset pagination is built on (D1155).
+    /// `(a, b) > (1, 2)`: the row-value comparison keyset pagination is built on.
     fn gt(self, values: Self::Values) -> Cond<Self::Scope> {
         Cond::from_node(self.row_node().binary(BinOp::Gt, Self::values_node(values)))
     }
 
-    /// `(a, b) >= (1, 2)` (D1155).
+    /// `(a, b) >= (1, 2)`.
     fn ge(self, values: Self::Values) -> Cond<Self::Scope> {
         Cond::from_node(self.row_node().binary(BinOp::Ge, Self::values_node(values)))
     }
 
-    /// `(a, b) < (1, 2)` (D1155).
+    /// `(a, b) < (1, 2)`.
     fn lt(self, values: Self::Values) -> Cond<Self::Scope> {
         Cond::from_node(self.row_node().binary(BinOp::Lt, Self::values_node(values)))
     }
 
-    /// `(a, b) <= (1, 2)` (D1155).
+    /// `(a, b) <= (1, 2)`.
     fn le(self, values: Self::Values) -> Cond<Self::Scope> {
         Cond::from_node(self.row_node().binary(BinOp::Le, Self::values_node(values)))
     }
 
     /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row. One tuple is
-    /// `NOT (a = ? AND b = ?)`, as Rails writes it (D394).
+    /// `NOT (a = ? AND b = ?)`, as Rails writes it.
     fn not_in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
         let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
         match one_tuple(self.row_node(), &mut list) {
@@ -3398,7 +3398,7 @@ expr_arithmetic! {
 }
 
 /// A `GROUP BY` element that groups by several dimensions at once (PostgreSQL's
-/// `CUBE`, `ROLLUP` and `GROUPING SETS`; D565). Built by [`cube`], [`rollup`] and
+/// `CUBE`, `ROLLUP` and `GROUPING SETS`). Built by [`cube`], [`rollup`] and
 /// [`grouping_sets`], read by `group`. SQLite has none of them: the statement fails
 /// with `Error::Unsupported`.
 #[derive(Clone, Debug)]

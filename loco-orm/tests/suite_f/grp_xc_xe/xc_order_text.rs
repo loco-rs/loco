@@ -1,4 +1,4 @@
-//! `reverse_order` of raw order text (Rails `reverse_sql_order`, D2216).
+//! `reverse_order` of raw order text (Rails `reverse_sql_order`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;

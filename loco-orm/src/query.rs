@@ -254,7 +254,7 @@ impl<M: Model> RowStream<M> {
 #[loco_orm_macros::terminals]
 impl<M: Model> Query<M, M, ()> {
     /// The matching records one at a time, read from a database cursor as they are asked for
-    /// (Rails `find_each` without batching, D927). No `LIMIT`/key-order re-queries: one
+    /// (Rails `find_each` without batching). No `LIMIT`/key-order re-queries: one
     /// statement, in the query's own order.
     ///
     /// Over a pool (`Db`, a replica) the statement holds one connection until the stream is
@@ -295,9 +295,9 @@ async fn fetch_models_in<M: Model, E: Executor>(ast: &SelectAst, db: &E) -> Resu
 
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
 /// the query is distinct, grouped, limited or offset.
-/// Resolve a `disable_joins` chain into the filter the statement carries (D255: cache keys).
+/// Resolve a `disable_joins` chain into the filter the statement carries (cache keys).
 impl<S, T> Select<S, T> {
-    /// The select as built (D255: cache keys rewrite a copy).
+    /// The select as built (cache keys rewrite a copy).
     pub(crate) const fn ast_ref(&self) -> &SelectAst {
         &self.ast
     }
@@ -326,7 +326,7 @@ impl<M, S, L> Query<M, S, L> {
         !names.is_empty() && names.iter().all(|n| self.ast.extending.contains(n))
     }
 
-    /// The select as built (D255: cache keys rewrite a copy).
+    /// The select as built (cache keys rewrite a copy).
     pub(crate) const fn ast_ref(&self) -> &SelectAst {
         &self.ast
     }
@@ -829,7 +829,7 @@ impl<T> Page<T> {
 }
 
 /// The select an owner's relation scope builds on a blank query of the target: what a preload
-/// compares to group owners whose scope renders equal (EP, D448).
+/// compares to group owners whose scope renders equal.
 pub(crate) fn owner_scope_ast<R: Relation>(owner: &R::Source) -> (SelectAst, SelectAst) {
     (
         Query::<R::Target>::new().ast,
@@ -848,7 +848,7 @@ impl<M: Model> Query<M, M, ()> {
         }
     }
 
-    /// A query over every row of `M`, with the model's default scope (D109).
+    /// A query over every row of `M`, with the model's default scope.
     #[must_use]
     pub fn new() -> Self {
         crate::encryption::declare_encrypted_attributes::<M>();
@@ -860,11 +860,11 @@ impl<M: Model> Query<M, M, ()> {
         }
     }
 
-    /// This query with the load list `loads` (the model's `default_load`, D246).
+    /// This query with the load list `loads` (the model's `default_load`).
     #[must_use]
     pub(crate) fn with_loads<L: LoadSet<M>>(self, loads: L) -> Query<M, M, L> {
         let mut ast = self.ast;
-        // `default_eager_load` (D1340): the relation is read from this statement, so its join
+        // `default_eager_load`: the relation is read from this statement, so its join
         // goes in with the load; a preload adds none.
         loads.eager_joins(&mut ast, None);
         Query {
@@ -889,10 +889,10 @@ impl<M: Model> Query<M, M, ()> {
             create_with: Vec::new(),
             _marker: PhantomData,
         };
-        // A single-table-inheritance subtype keeps its `type` condition even unscoped (D116).
+        // A single-table-inheritance subtype keeps its `type` condition even unscoped.
         let mut query = if M::STI { M::__sti_scope(query) } else { query };
         // A soft-delete model keeps `deleted_at IS NULL` even unscoped: only `with_deleted`
-        // and `only_deleted` lift it (D215).
+        // and `only_deleted` lift it.
         if let Some(term) = soft_term::<M>() {
             query.ast.and_filter(term);
         }
@@ -900,7 +900,7 @@ impl<M: Model> Query<M, M, ()> {
     }
 }
 
-/// `deleted_at IS NULL`, the condition every query of a `#[soft_delete]` model carries (D215).
+/// `deleted_at IS NULL`, the condition every query of a `#[soft_delete]` model carries.
 pub(crate) fn soft_term<M: Model>() -> Option<Node> {
     M::SOFT_DELETE.map(|column| Node::IsNull(Box::new(Node::column(M::TABLE, column))))
 }
@@ -937,7 +937,7 @@ pub(crate) fn lift_soft_node<M: Model>(filter: Option<Node>) -> Option<Node> {
     }
 }
 
-/// Take the soft-delete term off a select (D215).
+/// Take the soft-delete term off a select.
 pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
     ast.filter = lift_soft_node::<M>(ast.filter.take());
 }
@@ -1053,7 +1053,7 @@ impl<M: Model> Query<M, M, ()> {
     /// `N` must be this model or an ancestor it declares (`sti(.., within = [Base])`), so
     /// `Hound::query().widen::<Mutt>()` does not compile. `N`'s default scope applies too.
     /// A `StiWithin` implemented by hand for a model over another table is
-    /// `Error::Configuration` when the query runs (D126).
+    /// `Error::Configuration` when the query runs.
     #[must_use]
     pub fn widen<N: Model>(self) -> Query<N, N, ()>
     where
@@ -1092,7 +1092,7 @@ impl<M: Model> Default for Query<M, M, ()> {
     }
 }
 
-/// A scope's result as a query over `M` again: a relation scope may join (K1, D121), which
+/// A scope's result as a query over `M` again: a relation scope may join, which
 /// widens its scope type; the owner-only read keeps the rows of `M`.
 #[doc(hidden)]
 #[must_use]
@@ -1107,7 +1107,7 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
 
 /// Apply a default scope `scope` (a `fn` or a closure written in `#[model(default_scope = ..)]`)
 /// to a blank query of `M`. The scope may join (`|q| q.joins(Post::comments)`): the joined table
-/// is read by the scope only, so the result is a query of `M` again (D1337).
+/// is read by the scope only, so the result is a query of `M` again.
 #[doc(hidden)]
 #[must_use]
 pub fn scoped<M: Model, S>(
@@ -1166,7 +1166,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Keep the rows whose join-model row matches a condition on a table the relation's links
-    /// already joined (Rails `company.special_developers.where.not("contracts.id": nil)`, SX D535).
+    /// already joined (Rails `company.special_developers.where.not("contracts.id": nil)`).
     /// `K` is a link model of the relation this query came from (`record.related(..)` of a
     /// `through`); the condition reads `K`'s columns, which a plain `filter` over the target cannot.
     ///
@@ -1188,7 +1188,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Remove part of the query: a whole clause (`Clause::Order`) or the conditions on one
     /// column (`Post::title`). The default scope is part of the query, so it goes too
-    /// (Rails `unscope`, D109). A tuple removes several.
+    /// (Rails `unscope`). A tuple removes several.
     pub fn unscope<U: Unscope>(mut self, what: U) -> Self {
         what.apply(&mut self.ast);
         self
@@ -1317,7 +1317,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Define a named window (Rails/Arel `window(name)`): `WINDOW "name" AS (..)`. Reference it
-    /// from a column with `Window::named(name)` (D538).
+    /// from a column with `Window::named(name)`.
     #[must_use]
     pub fn window(mut self, name: &'static str, window: crate::expr::Window<S>) -> Self {
         self.ast.windows.push((name, window.into_ast()));
@@ -1325,7 +1325,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Render the select with no projection at all (`SELECT FROM ..`), as Arel does for a
-    /// manager that never had `project` called (D538). Compile-only: databases reject it.
+    /// manager that never had `project` called. Compile-only: databases reject it.
     #[must_use]
     pub const fn bare_select(mut self) -> Self {
         self.ast.bare = true;
@@ -1354,7 +1354,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Match nothing; the query then sends no SQL.
     pub fn none(mut self) -> Self {
         // Kept as a term beside the others (Rails `where("1=0")`): `to_sql` shows the whole
-        // statement and the query still sends nothing (D246).
+        // statement and the query still sends nothing.
         self.ast.none = true;
         let filter = match self.ast.filter.take() {
             Some(existing) if existing.matches_nothing() => existing,
@@ -1366,7 +1366,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Only the rows whose `column` is one of `values`, in that order (Rails
-    /// `in_order_of(column, values)`; D196): `column IN (..)` and `ORDER BY CASE WHEN column =
+    /// `in_order_of(column, values)`): `column IN (..)` and `ORDER BY CASE WHEN column =
     /// v1 THEN 1 WHEN column = v2 THEN 2 .. END`, after any order already set. A `None` value
     /// is the NULL rows (`column IS NULL`). No values match no row.
     ///
@@ -1539,7 +1539,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `LEFT JOIN` the target of a relation without the target's default scope: the
-    /// `left_outer_joins` form of [`join_unscoped`](Self::join_unscoped) (D1338). The `ON` keeps
+    /// `left_outer_joins` form of [`join_unscoped`](Self::join_unscoped). The `ON` keeps
     /// the relation's own scope, the single-table-inheritance `type IN (..)` and the soft-delete
     /// term, not the `default_scope`; the target's columns are nullable in projections.
     pub fn left_join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L>
@@ -1569,7 +1569,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.left_joins(relation)
     }
 
-    /// `INNER JOIN (select) AS <N::TABLE> ON <condition>` (D247, Arel `join(Arel.sql(..).as(..))`):
+    /// `INNER JOIN (select) AS <N::TABLE> ON <condition>` (Arel `join(Arel.sql(..).as(..))`):
     /// join a select as a derived table named by the shape model `N`, whose fields are the
     /// select's row (types, in order, as for [`derived`](Self::derived)). The condition reads the
     /// tables in scope and the derived table's columns: per-author counts joined to the authors
@@ -1623,7 +1623,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.join_select(select.ast, N::TABLE, condition.node(), true, false)
     }
 
-    /// `INNER JOIN LATERAL (select) AS <N::TABLE> ON <condition>` (D562, Arel `Nodes::Lateral`): as
+    /// `INNER JOIN LATERAL (select) AS <N::TABLE> ON <condition>` (Arel `Nodes::Lateral`): as
     /// [`join_derived`](Self::join_derived), and the select may read the tables joined before it.
     /// Arel writes `LATERAL (..)` on every dialect; PostgreSQL runs it and SQLite rejects it when
     /// the statement runs, as in Rails.
@@ -1740,7 +1740,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// relations count what `related` would read.
     ///
     /// `with_count(Post::comments.filter(Comment::approved.eq(true)))` counts only the related rows
-    /// matching the condition (D1342).
+    /// matching the condition.
     pub fn with_count<A, I>(self, relation: A) -> Query<M, S, (crate::load::WithCount<A::Rel>, L)>
     where
         A: crate::load::CountArg<M, I>,
@@ -1753,7 +1753,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// [`with_count`](Self::with_count) under a name of its own (D1348): the same relation can be
+    /// [`with_count`](Self::with_count) under a name of its own: the same relation can be
     /// counted whole and filtered in one query, each count answered by its own accessor. `A` is a
     /// marker declared with [`count_alias!`](crate::count_alias); the count is read with
     /// `row.count_as::<A, _, _>()` and serializes as `A`'s name.
@@ -1776,11 +1776,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Mark the rows `strict_loading` (Rails `relation.strict_loading`, D1326): each row comes back
+    /// Mark the rows `strict_loading` (Rails `relation.strict_loading`): each row comes back
     /// strict, and its `related(..)` / `related_unscoped(..)` / `related_through(..)` fail with
     /// [`Error::StrictLoading`] while what the query preloaded with `includes(..)` reads as usual.
     /// The mark propagates into the includes the query holds when it is called (Rails marks the
-    /// preloaded records too, D1343), including includes added after the call (D1346). A relation loaded by
+    /// preloaded records too), including includes added after the call. A relation loaded by
     /// `with(Rel.strict_loading())` marks its rows in turn.
     pub fn strict_loading(self) -> Query<M, S, (crate::load::StrictMark, L::Out)>
     where
@@ -1795,7 +1795,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Switch strict loading off for the rows (Rails `relation.strict_loading(false)`, D2114): each
+    /// Switch strict loading off for the rows (Rails `relation.strict_loading(false)`): each
     /// row comes back not strict, even for a model that is strict by default or after
     /// `.strict_loading()`. What the query preloads keeps the marks it has.
     pub fn strict_loading_off(self) -> Query<M, S, (crate::load::LooseMark, L)> {
@@ -1820,7 +1820,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Hand the rows the record they were read through, for the `inverse_of` that names it: the
     /// `human.interests.find(id)` of Rails, whose child answers `child.human` without a statement
-    /// (`human.related(Human::interests).with_owner(Interest::human, &human)`, D1104). The relation
+    /// (`human.related(Human::interests).with_owner(Interest::human, &human)`). The relation
     /// is the inverse side, `Interest::human`, and it must reach one row.
     pub fn with_owner<I>(
         self,
@@ -1843,10 +1843,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Hand every row a polymorphic reference answered from a record in hand (D1838). Since D1913 a
+    /// Hand every row a polymorphic reference answered from a record in hand. A
     /// `related(..)` read of an `as =` relation does it by itself (Rails `inverse_of` on a polymorphic
     /// `has_many as:`), so this keeps the query as it is and `note.subject()` is the plain call after
-    /// either spelling; it stays so code written for the explicit form compiles. D2905.
+    /// either spelling; it stays so code written for the explicit form compiles.
     #[must_use]
     pub fn with_seeded<F>(self, _seeded: F) -> Self {
         self
@@ -1950,7 +1950,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
-    /// into it (Rails `select(:a, :b)`, as a type of its own, D1336):
+    /// into it (Rails `select(:a, :b)`, as a type of its own):
     /// `Book::query().select_as::<BookLine>().all().on(&db)`.
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
@@ -2087,7 +2087,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails
-    /// `limit_per_parent` of an eager load, D1022): the query's rows are numbered
+    /// `limit_per_parent` of an eager load): the query's rows are numbered
     /// `ROW_NUMBER() OVER (PARTITION BY partition ORDER BY order)` in a derived table named for
     /// the model, so the rows keep the model's own columns, and the numbers `<= n` are kept.
     /// The result is ordered by `partition`, then by `order`. Call it after the filters and
@@ -2156,7 +2156,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Read the rows of this query from another query of the same model instead of its table
-    /// (Rails `Model.from(relation, Model.quoted_table_name)`, D181): the derived table is
+    /// (Rails `Model.from(relation, Model.quoted_table_name)`): the derived table is
     /// aliased as the model's table, so the conditions, joins and projection of this query
     /// still name `table.column`.
     #[must_use]
@@ -2230,7 +2230,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Load this query's `includes(..)` relations for rows already in hand (Rails
-    /// `Preloader.new(records: rows, associations: ..).call`, D185): the query's own
+    /// `Preloader.new(records: rows, associations: ..).call`): the query's own
     /// conditions are not run, one statement per relation reads the rows' targets, and the
     /// rows come back wrapped with them, in the order given.
     pub async fn preload_onto<E: Executor>(self, rows: Vec<M>, db: &E) -> Result<Vec<L::Output>>
@@ -2661,7 +2661,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        // Rails `distinct.sum(:col)` is `SUM(DISTINCT col)` (HT, D202).
+        // Rails `distinct.sum(:col)` is `SUM(DISTINCT col)`.
         let d = std::mem::take(&mut self.ast.distinct);
         let agg = if d { sum_distinct(expr) } else { sum(expr) };
         let sum = self.aggregate(agg, db).await?;
@@ -2927,7 +2927,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         self
     }
 
-    /// Leave these rows out (Rails `excluding(*records)` / `without`; D196): `key != ?` for
+    /// Leave these rows out (Rails `excluding(*records)` / `without`): `key != ?` for
     /// one, `key NOT IN (..)` for several, `NOT (a = ? AND b = ?)` per record of a composite
     /// key. No records exclude nothing. A loaded query is its rows: pass them.
     #[must_use]
@@ -2944,7 +2944,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 
     /// Leave out the rows another query selects, in one statement: `key NOT IN (SELECT key
-    /// FROM ..)` (Rails `excluding(query)`; D196).
+    /// FROM ..)` (Rails `excluding(query)`).
     #[must_use]
     pub fn excluding_query<S2, L2>(mut self, other: Query<M, S2, L2>) -> Self {
         let mut inner = other.ast;
@@ -3008,7 +3008,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             .ok_or_else(|| crate::model::key_not_found_where::<M>(&[&key], 0, conditions))
     }
 
-    /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts once and no
+    /// The rows with these keys (Rails `find([a, b, c])`). A repeated key counts once and no
     /// keys is no rows (no statement). Without an order the rows come back in the order of `keys`,
     /// `offset` and `limit` slice the keys first; with an order the database's order wins and the
     /// window applies to the statement. A key with no row is `Error::NotFound`.
@@ -3066,7 +3066,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 
     /// Whether the row with this key is among the matching rows (Rails `include?` and
-    /// `member?`; D169). A query with a `limit` or `offset` is a page, so the keys of the
+    /// `member?`). A query with a `limit` or `offset` is a page, so the keys of the
     /// page are read and searched; any other query asks the database `exists` for that key.
     pub async fn contains<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<bool>
     where
@@ -3137,7 +3137,7 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
 }
 
 /// [`related_query`] over links built once: a default scope is a function, and a read applies it
-/// once, however many parts of the statement look at the links (D246).
+/// once, however many parts of the statement look at the links.
 fn related_query_over<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Query<R::Target> {
     if R::DISABLE_JOINS {
         return disabled_related_query::<R>(key, hops);
@@ -3164,7 +3164,7 @@ fn related_query_over<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Q
 
 /// Rails reads a relation as the target's default scope, then the owner's key, then the link's
 /// own scope (`target_scope.merge!(association_scope)`): move the default scope's terms of a
-/// one-link relation to the front of the `WHERE` (D246).
+/// one-link relation to the front of the `WHERE`.
 pub(crate) fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::Hop]) {
     let [hop] = hops else { return };
     let Some(lead) = hop.scope.lead.clone() else {
@@ -3183,7 +3183,7 @@ pub(crate) fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::
 
 /// The rows a relation reaches from an owner that is only values (a create shape, Rails'
 /// `Cpk::Book.new(id: [1, 10]).chapters`): `owner` holds the columns the first link reads, in link
-/// order. A column the draft does not set reaches nothing, as a NULL key does (D251).
+/// order. A column the draft does not set reaches nothing, as a NULL key does.
 pub(crate) fn related_query_of_values<R: Relation>(
     owner: &[(&'static str, Bind)],
 ) -> Query<R::Target> {
@@ -3263,7 +3263,7 @@ fn unowned_related_query<R: Relation>(
     .none()
 }
 
-/// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
+/// A `disable_joins` relation: the target's rows, found by the ids the links before the
 /// last produce when the query runs (`query/disabled.rs`).
 fn disabled_related_query<R: Relation>(
     key: &R::Key,
@@ -3286,7 +3286,7 @@ fn disabled_related_query<R: Relation>(
 }
 
 /// [`related_query`] for a record in hand: the owner-only parts of the relation's scopes
-/// (limit, offset, group, a scope that takes the owner) apply (K1, D121).
+/// (limit, offset, group, a scope that takes the owner) apply.
 pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
     let hops = R::hops();
     let mut query = related_query_over::<R>(key, &hops);
@@ -3303,7 +3303,7 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     R::owner_scope(R::link_scope_merge(query, owner), owner)
 }
 
-/// The rows of one owner's read of `R` for a preload of an owner-dependent scope (EP, D248): the
+/// The rows of one owner's read of `R` for a preload of an owner-dependent scope: the
 /// relation as `related` reads it, plus the include's own filter and order.
 pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
     owner: &R::Source,
@@ -3444,7 +3444,7 @@ async fn fetch_joined<E: Executor>(
     Ok(rows)
 }
 
-/// A key cell of `row` as a bind, by the column's logical type (the window's key read, EP, D248).
+/// A key cell of `row` as a bind, by the column's logical type (the window's key read).
 fn key_bind_of(
     row: &Row,
     index: usize,
@@ -3468,7 +3468,7 @@ fn key_bind_of(
     })
 }
 
-/// A struct declared with `#[projection(M)]` (D1336): the select list it stands for and the way it
+/// A struct declared with `#[projection(M)]`: the select list it stands for and the way it
 /// reads one row of it, by position. `Query::select_as::<T>()` selects it.
 #[doc(hidden)]
 pub trait ProjectionOf<M>: Sized + 'static {
@@ -3594,7 +3594,7 @@ where
     }
 }
 
-/// A `CUBE`, `ROLLUP` or `GROUPING SETS` element of a `GROUP BY` (D565). It reads no
+/// A `CUBE`, `ROLLUP` or `GROUPING SETS` element of a `GROUP BY`. It reads no
 /// column of its own, so a select decodes nothing from it.
 impl<S, I, G> Projection<S, ByGrouping<I>> for GroupingElement<G>
 where
@@ -3691,7 +3691,7 @@ pub struct Grouped<S, M = S, K = ()> {
     _marker: PhantomData<fn() -> (S, M)>,
 }
 
-/// `update_all` over groups (D175): `UPDATE t SET .. WHERE key IN (SELECT key .. GROUP BY ..
+/// `update_all` over groups: `UPDATE t SET .. WHERE key IN (SELECT key .. GROUP BY ..
 /// HAVING ..)`, as Rails rewrites a grouped relation.
 #[loco_orm_macros::terminals]
 impl<S, M: Writable, K> Grouped<S, M, K> {
@@ -3702,7 +3702,7 @@ impl<S, M: Writable, K> Grouped<S, M, K> {
     }
 
     /// Delete every row of every group that survives `HAVING`, and answer how many rows
-    /// went: `DELETE FROM t WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (D196). Group by
+    /// went: `DELETE FROM t WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)`. Group by
     /// the key (or a column the key follows): grouping by another column selects an arbitrary
     /// row of each group on SQLite and is refused by Postgres, as it is in Rails.
     pub async fn delete_all<E>(self, db: &E) -> Result<u64>
@@ -3912,7 +3912,7 @@ impl<S, M, K> Grouped<S, M, K> {
         self
     }
 
-    /// Skip the first `n` groups (Rails `group(..).offset(n)`, D2117).
+    /// Skip the first `n` groups (Rails `group(..).offset(n)`).
     #[must_use]
     pub const fn offset(mut self, n: u64) -> Self {
         self.ast.offset = Some(n);
@@ -3928,7 +3928,7 @@ impl<S, M, K> Grouped<S, M, K> {
         self
     }
 
-    /// What to return per group, read into a `#[projection(M)]` struct (D1336).
+    /// What to return per group, read into a `#[projection(M)]` struct.
     #[must_use]
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
@@ -3990,7 +3990,7 @@ impl<S, T> Select<S, T> {
 
 impl<S, T> Select<S, T> {
     /// `LEFT JOIN` the target of a relation under a projection (Rails
-    /// `Post.select("UPPER(title) AS title").eager_load(:comments)`, D458). A projection has no
+    /// `Post.select("UPPER(title) AS title").eager_load(:comments)`). A projection has no
     /// record to hold the loaded target, so the join only joins: the target's columns join the
     /// scope, nullable, for conditions and order, and the rows are the projection's.
     #[must_use]
@@ -4017,7 +4017,7 @@ impl<S, T> Select<S, T> {
     }
 
     /// Preload a relation under a projection (Rails `Post.select("UPPER(title) AS title")
-    /// .preload(:comments)`, D458). A projection row is a value, not a record, so there is nothing
+    /// .preload(:comments)`). A projection row is a value, not a record, so there is nothing
     /// to attach the loaded rows to and no statement is sent; the call keeps a query's shape
     /// when the same chain reads records elsewhere.
     #[must_use]
@@ -4212,8 +4212,8 @@ impl<S, T> Select<S, T> {
         count_rows::<E>(ast, db).await
     }
 
-    /// How many rows this select returns (Rails `select(..).size` on an unloaded relation,
-    /// D181): `COUNT(*)` over the select as it is, a distinct, window or group included.
+    /// How many rows this select returns (Rails `select(..).size` on an unloaded relation):
+    /// `COUNT(*)` over the select as it is, a distinct, window or group included.
     pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
         Ok(usize::try_from(self.__in_count(db).await?).unwrap_or(0))
     }
@@ -4378,7 +4378,7 @@ impl<M: Writable, S> Query<M, S, ()> {
     }
 
     /// Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
-    /// nested entries for the relation (D459). `create(new)` and
+    /// nested entries for the relation. `create(new)` and
     /// `find_or_create_by(cond, new)` write the row and its children in one transaction.
     pub fn create_with_nested<R, N>(
         self,
@@ -4457,7 +4457,7 @@ impl<M: Writable, S> Query<M, S, ()> {
     {
         let mut given = new.__partial();
         crate::write::apply_scope::<M>(&mut given, &self.scope_for_create().values);
-        // A subtype writes its own discriminator unless the row or the query set one (D126).
+        // A subtype writes its own discriminator unless the row or the query set one.
         crate::write::sti_default::<M>(&mut given);
         crate::write::insert_given::<M, E>(given, db).await
     }
@@ -4675,7 +4675,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         N: PartialRow<M>,
     {
         // Rails: `find_by(attributes) || create_or_find_by(attributes, &block)`: a row another
-        // transaction commits between the read and the insert is read back, not an error (D199).
+        // transaction commits between the read and the insert is read back, not an error.
         let mut found = self.clone();
         found.ast.and_filter(node.clone());
         if let Some(row) = found.__in_take(db).await? {
@@ -4728,7 +4728,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// and `take` (no implicit order); it takes no row lock, where Rails' `take!` locks the row
     /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `unique`
     /// rule included) is the insert's own error and is returned as it is: Rails' `create` hands
-    /// back the invalid record without raising, so no row is read back (D1893).
+    /// back the invalid record without raising, so no row is read back.
     pub async fn create_or_find_by<E, N, C, I>(
         self,
         condition: C,
@@ -4753,7 +4753,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         N: PartialRow<M>,
     {
         // Rails reads the row back with `rewhere(attributes)`: the condition replaces the
-        // query's own conditions on the same columns (D181), so a scope that pins `nick =
+        // query's own conditions on the same columns, so a scope that pins `nick =
         // 'alice'` does not hide the `nick = 'bob'` row the insert collided with.
         let reread = self.clone().rewhere_node(node.clone());
         let mut scope = self;
@@ -5058,7 +5058,7 @@ fn dedup_order(order: &mut Vec<crate::ast::OrderAst>) {
 }
 
 /// `AND` a condition onto the filter; a lifted association (Rails `where.associated` /
-/// `where.missing`) is joined first and its joined table tested (D1891).
+/// `where.missing`) is joined first and its joined table tested.
 fn and_cond(ast: &mut SelectAst, node: Node, lifts: Vec<crate::expr::Lift>) {
     for lift in lifts {
         let alias = (lift.push)(ast, lift.missing);

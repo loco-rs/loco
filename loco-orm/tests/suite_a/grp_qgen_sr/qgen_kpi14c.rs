@@ -1,4 +1,4 @@
-//! KPI 14, third generator (D1403): random bulk writes applied to identical SQLite and
+//! Third generator: random bulk writes applied to identical SQLite and
 //! PostgreSQL databases (the latter when `ORM_PG_URL` is set). Each op is `update_all` (value,
 //! expression, `IN` subquery and joined forms), `delete_all` (plain, subquery, joined),
 //! `insert_all` (plain and `on_conflict_ignore`), `upsert_all` (every `on_conflict` variant),

@@ -1,4 +1,4 @@
-//! The slot pool's rules, over a fake connection (D2312).
+//! The slot pool's rules, over a fake connection.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

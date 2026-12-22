@@ -1,4 +1,4 @@
-//! `quoting_test#test_quote_bit_string`, `schema_test#test_raise_wrapped_exception_on_bad_prepare` (ST, D1419).
+//! `quoting_test#test_quote_bit_string`, `schema_test#test_raise_wrapped_exception_on_bad_prepare`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::pg::BitString;

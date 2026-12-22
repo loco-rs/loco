@@ -1,5 +1,5 @@
 //! Mixed integer widths in arithmetic, and decimal / `f64` literals in comparisons, without
-//! `cast` (D1158). SQLite always; Postgres when `ORM_PG_URL` is set.
+//! `cast`. SQLite always; Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §413 is `guide_mixed`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

@@ -1,4 +1,4 @@
-//! Statement names of the bulk writes (XK, D3021): `insert` is `Book Insert`, `insert_all`
+//! Statement names of the bulk writes: `insert` is `Book Insert`, `insert_all`
 //! `Book Bulk Insert`, `upsert` `Book Upsert`, `upsert_all` `Book Bulk Upsert`, as Rails'
 //! `payload[:name]`. Runs on SQLite always and PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

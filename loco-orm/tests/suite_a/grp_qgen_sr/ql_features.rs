@@ -1,4 +1,4 @@
-//! Unit QL (D230): query logs, annotate on writes, the statement cache and index-aware
+//! Query logs, annotate on writes, the statement cache and index-aware
 //! uniqueness. Behaviour runs on SQLite always and on Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §126.
 

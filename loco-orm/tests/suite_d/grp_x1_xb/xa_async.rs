@@ -1,4 +1,4 @@
-//! Unit XA (D1886): the `*_async` family gives the same value as the sync form, reports a failure
+//! The `*_async` family gives the same value as the sync form, reports a failure
 //! when the handle is read (not when it is started), and reads once however often it is read.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

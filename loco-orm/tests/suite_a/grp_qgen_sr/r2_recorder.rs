@@ -1,4 +1,4 @@
-//! R2: operations recorded and inverted as one — join tables (`table_name`, column
+//! Operations recorded and inverted as one — join tables (`table_name`, column
 //! options, `drop_join_table`, the common-prefix name), `add_timestamps` /
 //! `remove_timestamps`, and polymorphic `add_morph` / `remove_morph`. SQL on both
 //! dialects, and up/down round trips on SQLite and (with `ORM_PG_URL`) Postgres.
@@ -191,7 +191,7 @@ fn timestamps_sql() {
     };
     assert_eq!(
         plan(add, Dialect::Postgres),
-        // One statement, as Rails' bulk `add_timestamps` (D229).
+        // One statement, as Rails' bulk `add_timestamps`.
         [
             r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6) with time zone, ADD COLUMN "updated_at" timestamp(6) with time zone"#,
         ]

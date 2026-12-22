@@ -1,4 +1,4 @@
-//! Unit XF (corpus app `lifecycle`, D1885): `update_columns` (Rails `update_column(s)`) writes the
+//! `update_columns` (Rails `update_column(s)`) writes the
 //! assigned columns and nothing else: no validation, callbacks, `updated_at` or lock bump; and an
 //! update whose `updated_at` stamp equals the stored value (a frozen clock) leaves it out of the `SET`
 //! (Rails sees no change). SQLite always, PostgreSQL when `ORM_PG_URL` is set.
@@ -207,7 +207,7 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
 }
 
 /// Rails restores `id`, `new_record?` and `destroyed?` of a record created or destroyed in a rolled-back
-/// transaction. Loco's answer is the types (D1885): the value cannot leave the closure unless it is returned
+/// transaction. Loco's answer is the types: the value cannot leave the closure unless it is returned
 /// or captured, and when it does it is only a value: the row is gone. Returning an `Item` from a closure that
 /// then errors loses it with the `Err`; one captured by the caller names no row after the rollback.
 #[allow(

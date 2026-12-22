@@ -1,5 +1,5 @@
-//! `rename_table` on PostgreSQL also renames the primary key's sequence and index (unit PY,
-//! D671): Rails `adapters/postgresql/rename_table_test.rb`.
+//! `rename_table` on PostgreSQL also renames the primary key's sequence and index:
+//! Rails `adapters/postgresql/rename_table_test.rb`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use super::common;

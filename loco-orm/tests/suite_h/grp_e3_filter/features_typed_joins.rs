@@ -1,4 +1,4 @@
-//! Feature `typed_joins` (KPI 7): a join selects columns of both tables and the row type
+//! Feature `typed_joins`: a join selects columns of both tables and the row type
 //! follows from them, as a tuple; a left join makes the other side's columns optional.
 //! Guide: `querying.md` §13. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 

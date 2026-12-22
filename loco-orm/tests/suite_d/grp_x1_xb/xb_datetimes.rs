@@ -1,4 +1,4 @@
-//! What Rails writes into a SQLite database that loco-orm then reads (unit XB, D1910): a Date given
+//! What Rails writes into a SQLite database that loco-orm then reads: a Date given
 //! to a datetime column is the bare date text, and a time column is `2000-01-01 HH:MM:SS[.ffffff]`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

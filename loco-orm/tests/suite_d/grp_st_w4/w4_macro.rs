@@ -1,4 +1,4 @@
-//! W4: `migrations!` (SPEC §10.1) — one module per file, `all()` sorted by version.
+//! `migrations!` (SPEC §10.1) — one module per file, `all()` sorted by version.
 //! The duplicate-version rejection lives in `tests/ui/w4_duplicate_version.rs`.
 
 #![allow(clippy::unwrap_used)]

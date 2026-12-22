@@ -1,4 +1,4 @@
-//! D1838: raw conditions take named and list binds and `sanitized` is Rails' `sanitize_sql_array`
+//! Raw conditions take named and list binds and `sanitized` is Rails' `sanitize_sql_array`
 //! (values from `ActiveRecord::Base.sanitize_sql_array` in Rails 8.1.4.1; the corpus app `sanitize`
 //! compares the rest on both dialects).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

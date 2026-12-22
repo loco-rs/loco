@@ -1,6 +1,6 @@
 //! Rails `encryption/` rows for the record-level API: `encrypt` / `decrypt` / `ciphertext_for`,
 //! `MessagePack` binary columns, fixtures, `support_unencrypted_data` and uniqueness validation.
-//! Each test is named by its manifest id; a database row runs on SQLite, then on Postgres when
+//! Each test is named after its Rails test; a database row runs on SQLite, then on Postgres when
 //! `ORM_PG_URL` is set. Ruby string encodings have no Rust counterpart (see the `.impossible.txt`).
 #![allow(
     non_snake_case,

@@ -1,4 +1,4 @@
-//! Relation state (Rails `Relation#loaded?`, `size`, `empty?`, `many?`, `none?`, `one?`, D171).
+//! Relation state (Rails `Relation#loaded?`, `size`, `empty?`, `many?`, `none?`, `one?`).
 //!
 //! A [`Query`] is a description: it holds no rows, so the question "is it loaded" has one answer
 //! and the predicates are always one statement. [`Query::load`] is the other state: the rows, in
@@ -191,7 +191,7 @@ impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
     }
 }
 
-/// Reads of a loaded relation by column (D247, Rails `loaded.pluck(:name)` / `pick`): the rows are
+/// Reads of a loaded relation by column (Rails `loaded.pluck(:name)` / `pick`): the rows are
 /// in hand, so no statement is sent. An aliased attribute is a second const of the column.
 impl<M: Model> Loaded<M> {
     /// The value of `column` in every loaded row, in row order (Rails `pluck` on a loaded

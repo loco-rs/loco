@@ -1,4 +1,4 @@
-// EP (D248): a nested `eager_load` puts exactly the tables of its tree in the query's scope, so a
+// A nested `eager_load` puts exactly the tables of its tree in the query's scope, so a
 // condition on a table the tree does not read (here `comments`) does not compile.
 
 use loco_orm::prelude::*;

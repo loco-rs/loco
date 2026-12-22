@@ -1,4 +1,4 @@
-//! `money` arithmetic and predicates (D1607): `+`, `-`, `*`, `/`, ratio, `cash_words`, comparison
+//! `money` arithmetic and predicates: `+`, `-`, `*`, `/`, ratio, `cash_words`, comparison
 //! and ordering, migration DDL. PostgreSQL only; SQLite reports `Unsupported`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

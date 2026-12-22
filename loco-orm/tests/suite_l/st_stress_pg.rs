@@ -1,4 +1,4 @@
-//! Real-app stress on PostgreSQL (ST, D1412): statement counts (N+1), `EXPLAIN` of the hot
+//! Real-app stress on PostgreSQL: statement counts (N+1), `EXPLAIN` of the hot
 //! lookups, and transfers/counters under concurrent tasks on the pool. The workers are
 //! `JoinSet` tasks in the test only; the library calls are the pool APIs.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

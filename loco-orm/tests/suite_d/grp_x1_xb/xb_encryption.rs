@@ -1,4 +1,4 @@
-//! Rails `forced_encoding_for_deterministic_encryption` (unit XB, D1833), the part that has a
+//! Rails `forced_encoding_for_deterministic_encryption`, the part that has a
 //! Rust form. Ruby strings carry an encoding tag; Rust strings are always UTF-8, so "keeps
 //! US-ASCII" and "forces the configured encoding" have nothing to show. What is left is the
 //! forced UTF-8 conversion of bytes that are not UTF-8: `encryptable_record_test#test_forced_

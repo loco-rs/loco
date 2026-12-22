@@ -1,4 +1,4 @@
-//! Through collections of unit T4 (D179): a join row stores the column the source `belongs_to`
+//! Through collections: a join row stores the column the source `belongs_to`
 //! references (`primary_key = name`), and a relation's scope replaces the target's default-scope
 //! condition on the same column (Rails `scope.merge!`). SQL snapshots for SQLite and Postgres; the
 //! behaviour runs against SQLite always and Postgres when `ORM_PG_URL` is set.

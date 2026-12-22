@@ -1,4 +1,4 @@
-//! `ignore_case` encrypted attributes (D972): a folded queryable column plus an `original_*`
+//! `ignore_case` encrypted attributes: a folded queryable column plus an `original_*`
 //! column that keeps the case.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -139,7 +139,7 @@ async fn update_rewrites_both_columns() {
 async fn row_without_original_returns_the_stored_value() {
     let db = setup().await;
     // The folded column holds downcased text, and Rails' clean-text candidate downcases too
-    // (D985), so unencrypted legacy data is found only in its folded form.
+    // so unencrypted legacy data is found only in its folded form.
     raw::execute("INSERT INTO d972_people (id, name) VALUES (1, 'plain value')")
         .run()
         .on(&db)

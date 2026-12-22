@@ -1,4 +1,4 @@
-//! Rails `PostgresqlDataTypeTest#test_text_columns_are_limitless_the_upper_limit_is_one_GB` (D1986):
+//! Rails `PostgresqlDataTypeTest#test_text_columns_are_limitless_the_upper_limit_is_one_GB`:
 //! a `text` column renders plain `text` whatever limit is asked, and never `text(n)`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

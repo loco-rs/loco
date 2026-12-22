@@ -1,6 +1,6 @@
 //! The encryption primitives (Rails `ActiveRecord::Encryption::{Cipher, Key, KeyGenerator,
 //! Message, Properties, MessageSerializer, Encryptor, NullEncryptor, EncryptingOnlyEncryptor,
-//! ReadOnlyNullEncryptor}`; D910). [`crate::encryption`] builds the column type on top.
+//! ReadOnlyNullEncryptor}`). [`crate::encryption`] builds the column type on top.
 //!
 //! Everything here works on bytes and keys passed in; the key *source* (key providers) is a
 //! separate seam.
@@ -26,7 +26,7 @@ pub enum ErrorKind {
     /// `Errors::EncryptedContentIntegrity`: a header overridden or a bad header type.
     EncryptedContentIntegrity,
     /// `Errors::Encoding`: text that is not valid JSON or base64 where a message is parsed
-    /// (`MessageSerializer#load`); the encryptor turns it into `Decryption` (D2119).
+    /// (`MessageSerializer#load`); the encryptor turns it into `Decryption`.
     Encoding,
 }
 
@@ -129,7 +129,7 @@ const BINARY_HEADERS: [&str; 2] = [IV, AUTH_TAG];
 
 /// A hash of headers that cannot be overridden once set (Rails `Properties`). Headers keep the
 /// order they were added in, as a Ruby hash does, so the JSON text equals Rails' byte for byte
-/// (`iv` before `at`; deterministic queries compare that text, D1838).
+/// (`iv` before `at`; deterministic queries compare that text).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Properties(Vec<(String, Header)>);
 
@@ -353,7 +353,7 @@ pub struct Key {
 
 impl Key {
     /// [`Key::derive_from`] with the configured digest (Rails `Key.derive_from` goes through
-    /// `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class`, D2119).
+    /// `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class`).
     #[must_use]
     pub fn derive_from_with(password: &str, salt: &str, digest: Digest) -> Self {
         Self::new(KeyGenerator::new(salt, digest).derive_key_from(password, Cipher::KEY_LEN))
@@ -658,7 +658,7 @@ pub trait ContentCodec {
     fn decrypt_message(&self, message: &Message, keys: &[Key]) -> Res<Vec<u8>>;
     /// Whether `text` is an encrypted message.
     fn is_message(&self, text: &str) -> bool;
-    /// The compressor in use (Rails `encryptor.compressor`), as its type (D2129).
+    /// The compressor in use (Rails `encryptor.compressor`), as its type.
     fn compressor_id(&self) -> std::any::TypeId;
     /// Whether payloads over the threshold are compressed (Rails `encryptor.compress?`).
     fn compress(&self) -> bool;

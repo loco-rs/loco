@@ -1,5 +1,5 @@
-//! D960: PG value types as migration columns, plus the three schema features the type bucket
-//! names: serial/identity keys, collations and generated columns. SQLite always, Postgres when
+//! PG value types as migration columns, plus the three schema features these types
+//! come with: serial/identity keys, collations and generated columns. SQLite always, Postgres when
 //! `ORM_PG_URL` is set.
 
 #![allow(

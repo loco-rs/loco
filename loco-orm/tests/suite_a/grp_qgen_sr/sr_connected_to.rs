@@ -1,4 +1,4 @@
-//! `connected_to(role:)` (unit SR, D1652): Rails `connection_swapping_nested_test` reading and
+//! `connected_to(role:)`: Rails `connection_swapping_nested_test` reading and
 //! writing roles. The reading role goes to the replica pool; neither role is `Primary`, so a
 //! typed write through a `RoleDb` does not compile. SQLite (the routing is dialect-independent).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
