@@ -18,6 +18,8 @@
 
 Español · [English](./README.md) · [中文](./README-zh_CN.md) · [Français](./README.fr.md) · [Português (Brasil)](./README-pt_BR.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Русский](./README.ru.md) · [Vietnamese](./README.vi.md) · [العربية](./README.ar.md) · [Bahasa Indonesia](./README.id.md)
 
+> **⚠️ Esta traducción puede estar desactualizada. La versión actual es el [README en inglés](./README.md).**
+
 ## ¿Qué es Loco?
 
 `Loco` está fuertemente inspirado en Rails. Si conoces Rails y Rust, te sentirás como en casa. Si solo conoces Rails y eres nuevo en Rust, encontrarás Loco refrescante. No asumimos que conozcas Rails.
@@ -46,7 +48,7 @@ Para una explicación más profunda de cómo funciona Loco, incluyendo guías de
 
 * `Caché:` Loco proporciona una capa de caché para mejorar el rendimiento de la aplicación almacenando datos de acceso frecuente.
 
-Para ver más características de Loco, consulta nuestro [sitio de documentación](https://loco.rs/docs/getting-started/tour/).
+Para ver más características de Loco, consulta nuestro [sitio de documentación](https://loco.rs/docs/tutorials/the-tour/).
 
 ## Primeros pasos
 <!-- <snip id="quick-installation-command" inject_from="yaml" template="sh"> -->

@@ -16,6 +16,8 @@
 
 [English](./README.md) · [中文](./README-zh_CN.md) · [Français](./README.fr.md) · [Portuguese (Brazil)](./README-pt_BR.md) ・ [日本語](./README.ja.md) · 한국어 · [Русский](./README.ru.md) · [Español](./README.es.md) · [Vietnamese](./README.vi.md) · [العربية](./README.ar.md) · [Bahasa Indonesia](./README.id.md)
 
+> **⚠️ 이 번역은 최신 내용이 아닐 수 있습니다. 최신 내용은 [영어 README](./README.md)를 참고하세요.**
+
 
 ## Loco란?
 `Loco`는 Rails에서 강한 영감을 받았습니다. Rails와 Rust를 모두 알고 계신다면 친숙하게 느껴지실 것이며, Rails만 알고 Rust를 처음 접하시는 분들에게도 Loco는 새롭게 다가올 것입니다. 참고로, Rails에 대한 사전 지식은 필수가 아닙니다.
@@ -44,7 +46,7 @@ Loco의 작동 방식에 대해 더 자세히 알아보려면 가이드, 예제,
 
 * `캐시`: Loco는 자주 접근하는 데이터를 저장하여 애플리케이션 성능을 향상시키는 캐시 레이어를 제공합니다.
 
-더 많은 Loco 기능을 보려면 [문서 웹사이트](https://loco.rs/docs/getting-started/tour/)를 확인하세요.
+더 많은 Loco 기능을 보려면 [문서 웹사이트](https://loco.rs/docs/tutorials/the-tour/)를 확인하세요.
 
 
 ## 시작하기

@@ -42,10 +42,10 @@ queue:
   num_workers: 2 # concurrent job handlers
 ```
 
-Requires the `worker_redis` Cargo feature. Unlike Postgres/SQLite, this one is **not** in the default feature set — enable it explicitly (`worker_redis` implies `worker`, so you don't need to list both):
+Requires the `redis` Cargo feature, which is **not** in the default feature set:
 
 ```toml
-loco-rs = { version = "...", features = ["worker_redis"] }
+loco-rs = { version = "...", features = ["redis"] }
 ```
 
 `setup()` is a no-op for Redis — there's no schema to create.
@@ -84,7 +84,7 @@ Running one server on SQLite? See [Run SQLite in production](/docs/how-to/run-sq
 
 Requires the `worker` Cargo feature (on by default) — the same flag that gates the Postgres backend above; both share the `sqlx`-based provider and are picked between at runtime by `queue.kind`. Uses `sqlt_loco_queue` (+ a lock table, since SQLite has no `SELECT ... FOR UPDATE SKIP LOCKED`).
 
-The upshot: `worker` covers Postgres and SQLite queues (already in the default feature set), while `worker_redis` adds the Redis queue on top. Which backend actually runs is a runtime choice — `queue.kind: Postgres | Sqlite | Redis` — not a per-database feature flag. For the exhaustive key list (defaults included), see [Configuration reference → queue](/docs/reference/configuration#queue). For flag names and how to trim the default feature set, see [Feature flags reference](/docs/reference/feature-flags).
+The upshot: the `postgres`, `sqlite` and `redis` features each build in their queue. Which of them runs is a runtime choice: `queue.kind: Postgres | Sqlite | Redis`. For the exhaustive key list (defaults included), see [Configuration reference → queue](/docs/reference/configuration#queue). For flag names and how to trim the default feature set, see [Feature flags reference](/docs/reference/feature-flags).
 
 ## 3. Run the worker process
 
@@ -109,7 +109,7 @@ Redis additionally supports **named** queues via `queue.queues` — `Job::queue(
 
 ## Managing jobs from the CLI
 
-Once `worker` (Postgres/SQLite) or `worker_redis` (Redis) is enabled, `cargo loco jobs` is available for all three backends — including Redis, which now fully supports admin operations (cancel, clear, requeue, dump/import are no longer Postgres/SQLite-only):
+With a database feature on, `cargo loco jobs` is available for all three backends — including Redis, which now fully supports admin operations (cancel, clear, requeue, dump/import are no longer Postgres/SQLite-only):
 
 ```sh
 cargo loco jobs cancel --name <NAME>

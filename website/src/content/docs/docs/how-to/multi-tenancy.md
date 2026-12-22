@@ -36,13 +36,13 @@ impl TenantModel for Document {
 
 `TenantId` must match the type of the tenant field on the struct, such as `Id<Tenant>`, `i64`, `Uuid`, or `String`. Only implement the trait on tenant-owned models. A `TENANT_COLUMN` that names no column of the model makes every scoped query match nothing (and logs an error), so a typo fails closed. Use migrations to add indexes and composite unique constraints for tenant-specific values, such as `(tenant_id, title)` when document titles must be unique within a tenant.
 
-## 3. Resolve a trusted tenant
+## 2. Resolve a trusted tenant
 
 Resolve the tenant from authenticated data, then verify membership before running a scoped query. Do not trust a tenant ID from a path, header, or request body on its own.
 
 Tenant resolution and permissions remain application policy. A resolver might use a URL slug, subdomain, JWT claim, or API-key relationship, but must authorize the caller for that tenant. In the examples below, `tenant_id` is the result of this check. Workers can carry the tenant ID in their serializable arguments and validate access when the job runs.
 
-## 4. Scope reads
+## 3. Scope reads
 
 `in_tenant` is a query builder method, so it composes with ordinary filters, ordering, and terminals:
 
@@ -60,7 +60,7 @@ let document = Document::query()
 
 The generated SQL includes `documents.tenant_id = ?`; a valid ID from another tenant therefore behaves like a missing row (`NotFound`, which a handler turns into 404).
 
-## 5. Assign the tenant on creation
+## 4. Assign the tenant on creation
 
 Create through a scoped query, the way Rails' `where(..).create` works. The query's equality conditions fill in the tenant column:
 
@@ -73,7 +73,7 @@ let document = Document::query()
 
 A value you set explicitly on the new row wins over the scope, so never copy a tenant ID from request data into the builder; let the scope supply it.
 
-## 6. Scope updates and deletes
+## 5. Scope updates and deletes
 
 Use scoped bulk writes when changing or deleting an existing tenant-owned row. Loading a row and calling `.change()...update()` or `.destroy()` on it scopes only by its primary key, which is safe only if the row was loaded through `in_tenant`.
 

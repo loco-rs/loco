@@ -11,7 +11,7 @@ Everything here, the tenant helpers included, needs a database feature: `sqlite`
 
 ## Tenant scoping
 
-With `multi-tenancy` enabled, two traits are re-exported from `loco_rs::model` and the prelude (`src/model/tenant.rs`):
+Two traits are re-exported from `loco_rs::model` and the prelude (`src/model/tenant.rs`):
 
 | Trait | Implemented by | Purpose |
 |---|---|---|

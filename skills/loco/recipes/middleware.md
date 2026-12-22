@@ -100,7 +100,7 @@ forgery_protection:
 
 - `header` mode checks `Sec-Fetch-Site`, then `Origin` against `Host`. Forms
   need no changes. A request with neither header (curl, server-to-server) passes.
-- `token` mode is Rails' authenticity token. It needs the `auth_session` feature.
+- `token` mode is Rails' authenticity token. It needs the `auth` feature.
   Templates call `{{ csrf_field() }}` inside each `<form>`, or put
   `{{ csrf_meta_tags() }}` in the layout and send `X-CSRF-Token` from JS.
   `{{ csrf_token() }}` is the bare value. Handlers take the `CsrfToken`

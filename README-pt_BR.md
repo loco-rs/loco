@@ -18,6 +18,8 @@
 
 [English](./README.md) · [中文](./README-zh_CN.md) · [Français](./README.fr.md) · Portuguese (Brazil) ・ [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Русский](./README.ru.md) · [Español](./README.es.md) · [Vietnamese](./README.vi.md) · [العربية](./README.ar.md) · [Bahasa Indonesia](./README.id.md)
 
+> **⚠️ Esta tradução pode estar desatualizada. A versão atual é o [README em inglês](./README.md).**
+
 
 ## O que é o Loco?
 `Loco` é fortemente inspirado no Rails. Se você conhece Rails e Rust, se sentirá em casa. Se você só conhece Rails e é novo em Rust, achará o Loco refrescante. Não presumimos que você conheça o Rails.
@@ -47,7 +49,7 @@ Para uma imersão mais profunda em como o Loco funciona, incluindo guias detalha
 
 * `Cache:` O Loco fornece uma camada de cache para melhorar o desempenho da aplicação armazenando dados acessados frequentemente.
 
-Para ver mais recursos do Loco, confira nosso [site de documentação](https://loco.rs/docs/getting-started/tour/).
+Para ver mais recursos do Loco, confira nosso [site de documentação](https://loco.rs/docs/tutorials/the-tour/).
 
 
 

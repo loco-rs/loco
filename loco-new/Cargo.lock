@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "loco"
-version = "1.4.0"
+version = "2.0.0"
 dependencies = [
  "clap",
  "colored",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "loco-gen"
-version = "1.4.0"
+version = "2.0.0"
 dependencies = [
  "chrono",
  "clap",
@@ -740,13 +740,17 @@ dependencies = [
  "heck",
  "include_dir",
  "loco-inflector",
+ "rand 0.9.3",
  "regex",
  "serde",
  "serde_json",
  "serde_yaml_ng",
+ "tera 1.20.1",
  "tera 2.4.0",
  "thiserror 2.0.18",
+ "toml",
  "tracing",
+ "tree-fs",
 ]
 
 [[package]]

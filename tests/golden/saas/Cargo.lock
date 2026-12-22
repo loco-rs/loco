@@ -2071,7 +2071,7 @@ dependencies = [
 
 [[package]]
 name = "loco"
-version = "1.4.0"
+version = "2.0.0"
 dependencies = [
  "clap",
  "colored 3.1.1",
@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "loco-gen"
-version = "1.4.0"
+version = "2.0.0"
 dependencies = [
  "chrono",
  "clap",
@@ -2129,7 +2129,7 @@ dependencies = [
 
 [[package]]
 name = "loco-macros"
-version = "1.4.0"
+version = "2.0.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2188,7 +2188,7 @@ dependencies = [
 
 [[package]]
 name = "loco-rs"
-version = "1.4.0"
+version = "2.0.0"
 dependencies = [
  "aes-gcm",
  "argon2",

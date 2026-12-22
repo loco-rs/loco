@@ -156,7 +156,7 @@ Vite puts a content hash in the name of every file it builds into `assets/`, so 
 `must_exist: true` means the app **refuses to start until `frontend/dist/index.html` exists**. On a freshly generated clientside app, `cargo loco start` fails before your code runs — that is not a broken app, it is the missing frontend build. Run `pnpm build` once first. The same applies in CI and in your Dockerfile: build the frontend before starting the binary, or set `must_exist: false` and accept 404s until you do.
 :::
 
-`spa` reads `frontend/dist` from disk at runtime, also with the [`embedded_assets`](/docs/how-to/serve-assets#6-embed-assets-into-the-binary-with-embedded_assets) feature, so ship the folder next to the binary; the generated Dockerfile (`cargo loco generate deployment`) copies it.
+`spa` reads `frontend/dist` from disk at runtime, also with the [`embedded-assets`](/docs/how-to/serve-assets#6-embed-assets-into-the-binary-with-embedded-assets) feature, so ship the folder next to the binary; the generated Dockerfile (`cargo loco generate deployment`) copies it.
 
 ## 6. Authentication
 

@@ -18,6 +18,8 @@
 
 [English](./README.md) · [中文](./README-zh_CN.md) · [Français](./README.fr.md) · [Portuguese (Brazil)](./README-pt_BR.md) ・ [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Русский](./README.ru.md) · [Español](./README.es.md) · [Vietnamese](./README.vi.md) · العربية · [Bahasa Indonesia](./README.id.md)
 
+> **⚠️ قد تكون هذه الترجمة قديمة. النسخة الحالية هي [README بالإنجليزية](./README.md).**
+
 ---
 
 ## ما هو Loco؟
@@ -39,7 +41,7 @@
 * &#x200F;`Storage`: في `Loco Storage`، نُسهّل التعامل مع الملفات بطرق متعددة: `in-memory`، على القرص، أو من خلال خدمات سحابية مثل `AWS S3` و `GCP` و `Azure`.
 * &#x200F;`Cache`: توفر `Loco` طبقة `cache` لتحسين أداء التطبيق عن طريق تخزين البيانات كثيرة الاستخدام.
 
-لمزيد من الميزات، طالع [موقعنا التوثيقي](https://loco.rs/docs/getting-started/tour/).
+لمزيد من الميزات، طالع [موقعنا التوثيقي](https://loco.rs/docs/tutorials/the-tour/).
 
 ## البدء
 

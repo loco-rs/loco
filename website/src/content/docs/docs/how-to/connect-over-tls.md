@@ -52,18 +52,16 @@ If you use the Postgres **queue** backend pointed at a TLS-only managed Postgres
 
 ## Redis over TLS
 
-Redis TLS is opt-in behind a Cargo feature, because the base Redis client does not compile a TLS stack by default.
+The `redis` feature includes TLS; there is no second feature to enable.
 
-1. Enable the `redis_tls` feature alongside your Redis feature:
+1. Enable the `redis` feature:
 
 ```toml
 # Cargo.toml
-loco-rs = { version = "*", features = ["worker_redis", "redis_tls"] }
-# or, for the Redis cache backend:
-# loco-rs = { version = "*", features = ["cache_redis", "redis_tls"] }
+loco-rs = { version = "*", features = ["redis"] }
 ```
 
-`redis_tls` arms **both** the worker queue and the cache Redis paths at once (they share the same underlying client), using webpki-bundled roots so it works in slim/distroless container images with no system certificate store.
+It covers the queue, cache and session paths, using webpki-bundled roots so it works in slim/distroless container images with no system certificate store.
 
 2. Use the `rediss://` scheme (note the double `s`) in your config — that is the only change on the config side:
 

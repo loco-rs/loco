@@ -176,7 +176,7 @@ Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
 | `precompressed` | `bool` | `false` (serves `.gz` variants when `true`) |
 | `cache_control` | `Option<String>` | `None` (e.g. `"max-age=31536000"`) |
 
-> Under the `embedded_assets` feature, this swaps at compile time for `static_assets_embedded::StaticAssets` (`mod.rs:21-27`) — same config key (`"static"`) and knob surface, assets baked into the binary instead of read from disk.
+> Under the `embedded-assets` feature, this swaps at compile time for `static_assets_embedded::StaticAssets` (`mod.rs:21-27`) — same config key (`"static"`) and knob surface, assets baked into the binary instead of read from disk.
 
 ### 9. `spa`
 
@@ -198,7 +198,7 @@ Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
 | `cache_control.html` | `Option<String>` | `"no-cache"` (`~` sends none) |
 | `cache_control.other` | `Option<String>` | `"no-cache"` (`~` sends none) |
 
-> `spa` always reads from disk, also under the `embedded_assets` feature.
+> `spa` always reads from disk, also under the `embedded-assets` feature.
 
 ### 10. `secure_headers`
 
@@ -220,7 +220,7 @@ Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
 - **Purpose:** refuses cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Rails' `protect_from_forgery`. `GET`, `HEAD`, `OPTIONS` and `TRACE` are never checked.
 - **Modes:**
   - `header` (default): a request is cross-site when `Sec-Fetch-Site` is anything but `same-origin` or `none`; without that header, when `Origin` does not match `Host` (host case and default ports ignored; a proxy must pass `Host` through). A request with neither header (curl, a script, a server) passes. Error body: `cross_site_request`.
-  - `token`: runs the `header` check, then every unsafe request must send the authenticity token in the `X-CSRF-Token` header or the `authenticity_token` form field (urlencoded or multipart). The raw token lives in a signed cookie keyed off the session secret, named `__Host-loco_csrf` when cookies are `Secure`; each render of it is masked, so it differs on every page. The form field is read from a body up to the app-wide `limit_payload` (over it: `413`); larger uploads send the header or are exempt. Error body: `invalid_authenticity_token`. Needs the `auth_session` feature.
+  - `token`: runs the `header` check, then every unsafe request must send the authenticity token in the `X-CSRF-Token` header or the `authenticity_token` form field (urlencoded or multipart). The raw token lives in a signed cookie keyed off the session secret, named `__Host-loco_csrf` when cookies are `Secure`; each render of it is masked, so it differs on every page. The form field is read from a body up to the app-wide `limit_payload` (over it: `413`); larger uploads send the header or are exempt. Error body: `invalid_authenticity_token`. Needs the `auth` feature.
 - **Knobs:**
 
 | Name | Type | Default |

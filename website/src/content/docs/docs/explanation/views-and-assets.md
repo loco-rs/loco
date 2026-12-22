@@ -31,17 +31,17 @@ The default shape: `TeraView` reads templates from `assets/views/**/*.html` on d
 
 Here Loco's job shrinks to two things: serve a JSON API, and serve the SPA's *built* static assets (the `dist/`-style output of a separate frontend build) through the same `static` middleware, usually with a fallback to `index.html` for client-side routing. There's no `TeraView` in the picture for the API surface at all — the split between "backend serves data" and "frontend owns rendering" is total, and Loco's role is just: API controllers, plus a static file server pointed at wherever the frontend build lands.
 
-### `embedded_assets`: one flag, two subsystems swapped together
+### `embedded-assets`: one flag, two subsystems swapped together
 
-`embedded_assets` is a build-time Cargo feature that changes *where the bytes come from* without changing a single controller or view call:
+`embedded-assets` is a build-time Cargo feature that changes *where the bytes come from* without changing a single controller or view call:
 
 ```toml
-loco-rs = { version = "...", features = ["embedded_assets"] }
+loco-rs = { version = "...", features = ["embedded-assets"] }
 ```
 
 With it enabled, the entire `assets/` directory — templates *and* static files — is scanned at compile time and embedded directly into the binary. What makes this worth calling out as a distinct architectural idea, rather than just "a smaller deployment," is that it isn't one subsystem being swapped: **both** the Tera view engine and the static-assets middleware are simultaneously replaced with embedded-reading variants (`views::engine_embedded` in place of `views::engine`, `static_assets_embedded` in place of `static_assets`) behind the same `#[cfg(embedded_assets)]` gate. One flag flips two independently-registered subsystems in lockstep, so a template lookup and a static-file request both resolve against the same in-binary asset table rather than one reading disk and the other reading memory. From application code, nothing changes — the `ViewEngine`/`ViewRenderer` and static-middleware config keys are identical either way.
 
-The trade-off is the mirror image of SSR's live-editing convenience: a single-binary deploy with atomic code/asset updates and no filesystem asset directory to manage in production, at the cost of a full recompile for any asset change and a larger binary. Projects often use plain filesystem assets in development (fast iteration) and flip `embedded_assets` on for release builds (simpler deployment) — the same controller and view code runs unmodified in both.
+The trade-off is the mirror image of SSR's live-editing convenience: a single-binary deploy with atomic code/asset updates and no filesystem asset directory to manage in production, at the cost of a full recompile for any asset change and a larger binary. Projects often use plain filesystem assets in development (fast iteration) and flip `embedded-assets` on for release builds (simpler deployment) — the same controller and view code runs unmodified in both.
 
 ## Why this is one flag and not per-subsystem toggles
 

@@ -243,4 +243,4 @@ async fn can_get_or_insert() {
 ## Reference
 
 - Every `cache:` YAML key (`kind`, `max_capacity`, `uri`, `max_size`, `sweep_every`, `sweep_batch`): [Configuration reference § cache](/docs/reference/configuration#cache)
-- `cache_inmem` / `cache_redis` feature flags: [Feature flags reference](/docs/reference/feature-flags)
+- the `redis` feature flag: [Feature flags reference](/docs/reference/feature-flags)

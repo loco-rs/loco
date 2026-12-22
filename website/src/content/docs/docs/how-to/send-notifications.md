@@ -221,7 +221,7 @@ notifications:
 
 A host name in `allow` matches the URL's host exactly and is allowed whatever it resolves to; an IP or a CIDR range allows those addresses for any host. `allow_private: true` allows everything.
 
-The guard is a reusable building block for any outbound request to a user-supplied URL, in `loco_rs::net` (with the `notifications` or `auth_oauth` feature, which bring the HTTP client):
+The guard is a reusable building block for any outbound request to a user-supplied URL, in `loco_rs::net` (with the `notifications` or `oauth` feature, which bring the HTTP client):
 
 ```rust
 use loco_rs::net::OutboundGuard;

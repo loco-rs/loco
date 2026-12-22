@@ -35,7 +35,7 @@ Source: `loco-new/src/bin/main.rs:30-62`.
 | `--db <DB>` | `wizard::DBOption` | none — prompts | DB provider: `sqlite` \| `postgres` \| `none` (`main.rs:42-44`) |
 | `--bg <BG>` | `wizard::BackgroundOption` | none — prompts | Background-worker mode: `async` \| `queue-redis` \| `queue-postgres` \| `queue-sqlite` \| `blocking` (`main.rs:46-48`) |
 | `--assets <ASSETS>` | `wizard::AssetsOption` | none — prompts | Asset serving: `serverside` \| `clientside` \| `inertia` \| `none` (`main.rs:50-52`) |
-| `--embedded-assets` | `bool` | `false` — prompts (interactive, serverside only) | Embed static assets into the binary (`embedded_assets` feature). Serverside only: with any other `--assets` value the flag is **silently ignored**, because `select_embedded_assets` returns `false` for any non-serverside choice before the guard that would reject the combination is ever reached (`wizard.rs:401-403`, `main.rs:121`, `settings.rs:118-123`). Supplying it (or running fully flag-driven) skips the interactive prompt |
+| `--embedded-assets` | `bool` | `false` — prompts (interactive, serverside only) | Embed static assets into the binary (`embedded-assets` feature). Serverside only: with any other `--assets` value the flag is **silently ignored**, because `select_embedded_assets` returns `false` for any non-serverside choice before the guard that would reject the combination is ever reached (`wizard.rs:401-403`, `main.rs:121`, `settings.rs:118-123`). Supplying it (or running fully flag-driven) skips the interactive prompt |
 | `-a, --allow-in-git-repo` | `bool` | `false` | Skip the "you're inside a git repo, continue?" abort prompt (`main.rs:54-56`) |
 | `--os <OS>` | `wizard::OS` | `linux` on Unix, `windows` otherwise | Generate a Unix- or Windows-optimized starter: `windows` \| `linux` \| `macos` (`main.rs:58-60`, `DEFAULT_OS` `main.rs:64-67`) |
 
@@ -78,7 +78,7 @@ Source: `wizard.rs:12-27`, branch logic `wizard.rs:304-333`.
 | Value | Menu label | Notes |
 |---|---|---|
 | `async` | "Async (in-process tokio async tasks)" | default |
-| `queue-redis` | "Queue: Redis (standalone workers)" | warns the selected queue backend must be reachable; generates with the `worker_redis` feature |
+| `queue-redis` | "Queue: Redis (standalone workers)" | warns the selected queue backend must be reachable; generates with the `redis` feature |
 | `queue-postgres` | "Queue: Postgres (standalone workers)" | warns the selected queue backend must be reachable; generates with the `worker` feature |
 | `queue-sqlite` | "Queue: SQLite (standalone workers)" | warns the selected queue backend must be reachable; generates with the `worker` feature |
 | `blocking` | "Blocking (run tasks in foreground)" | warns it **blocks requests** until the task completes |
@@ -97,12 +97,13 @@ Source: `wizard.rs:12-27`, branch logic `wizard.rs:304-333`.
 
 Source: `loco-new/src/settings.rs:58-89`.
 
-- DB enabled → `default-features = false` with loco-rs's default features spelled out, minus the driver the app does not use: a SQLite app leaves out `db-postgres`. A Postgres app currently keeps `db-sqlite` too, because loco-orm does not yet build Postgres-only (`POSTGRES_NEEDS_SQLITE_DRIVER`, `loco-new/src/settings.rs:265`). The generated `Cargo.toml` has no ORM dependency of its own: loco-orm comes through `loco-rs`.
-- DB **disabled** (Lightweight template, or `--db none`) → `default-features = false`, feature names = `["cli", "generators", "compression"]`; if background is `queue-redis`, `"worker_redis"` is appended; if background is `queue-postgres`, `"worker"` and `"db-postgres"` are appended; if background is `queue-sqlite`, `"worker"` and `"db-sqlite"` are appended.
+- DB enabled → `default-features = false` with the features spelled out: `["sqlite", "auth", "mailer", "cli"]` for SQLite, `["auth", "mailer", "cli", "postgres"]` for Postgres. The generated `Cargo.toml` has no ORM dependency of its own: loco-orm comes through `loco-rs`.
+- DB **disabled** (Lightweight template, or `--db none`) → `default-features = false`, features = `["cli"]`.
+- A standalone queue adds the feature of its backend when it is not there yet: `redis`, `postgres` or `sqlite`.
 - `auth` and `mailer` scaffolding are enabled iff DB is enabled.
 - The DB choice is **expensive to reverse**: `--db none` removes `src/migrations/`, the `models` module, `AppContext::db`, and the database-only `Hooks` methods (`migrations`, `truncate`, `seed`, `dump`), and no generator puts them back. Adding a database later is a manual procedure — see [Add a database to an existing app](/docs/how-to/add-a-database).
 - Serverside assets → generated `Initializers { view_engine: true }`.
-- `loco_version_text`: normally `version = "<LOCO_VERSION>"` (`loco-new/src/lib.rs:27`, currently `1.1`); when env var `LOCO_DEV_MODE_PATH` is set, becomes `version = "*", path = "<that path>"` — this is how the local framework checkout is dogfooded.
+- `loco_version_text`: normally `version = "<LOCO_VERSION>"` (`loco-new/src/lib.rs:27`, currently `2.0`); when env var `LOCO_DEV_MODE_PATH` is set, becomes `version = "*", path = "<that path>"` — this is how the local framework checkout is dogfooded.
 - Generated app's own edition is pinned in `loco-new/base_template/Cargo.toml.t` independent of the `loco-rs` framework edition.
 
 ---
@@ -122,7 +123,7 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 | `task` | `t` | — | `[name]`, `key:val...` params | Run a custom task by name, with `key:value` params (`cli.rs:107-114`) |
 | `jobs` | — | `#[cfg(feature = "worker")]` | see §2.3 | Manage the background jobs queue (`cli.rs:115-120`) |
 | `scheduler` | — | — | `-n/--name <NAME>`, `-t/--tag <TAG>`, `-c/--config <PATH>`, `-l/--list` | Run or inspect the scheduler (`cli.rs:121-137`) |
-| `generate` | `g` | `#[cfg(all(debug_assertions, feature = "generators"))]` | see §2.4 | Code generation (`cli.rs:138-146`) |
+| `generate` | `g` | `#[cfg(debug_assertions)]` | see §2.4 | Code generation (`cli.rs:138-146`) |
 | `doctor` | — | — | `-c/--config`, `-p/--production` | Validate/diagnose the app; `--config` instead dumps the resolved config + environment and skips checks. `--production` is **deprecated** and is not a check filter — it switches the resolved *environment* to `production` (printing a warning pointing at `--environment production`), so the checks run against the production config. Which checks apply then follows from the environment (`cli.rs:152-157,756-767,874`) |
 | `app update` | — | debug build | `--all`, `--fix`, `--pretend` | Compare the app's files with what `loco new` of this version writes, and apply what you accept |
 | `logs` | — | — | `--since <AGE>`, `--level <LEVEL>` | Show the development log |
@@ -164,7 +165,7 @@ In production, a command that writes needs `--write`.
 
 ### 2.3 `jobs` subcommands
 
-`enum JobsCommands`, `src/cli.rs:598-647` — only present when the `worker` feature is enabled (`worker_redis` implies `worker`).
+`enum JobsCommands`, `src/cli.rs:598-647` — only present with a database feature (`sqlite` or `postgres`).
 
 | Command | Flags | Purpose |
 |---|---|---|

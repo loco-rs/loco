@@ -5,7 +5,14 @@ edition = "2024"
 rust-version = "1.95"
 description = "Loco's ORM: typed models, queries and relations over SQLite and PostgreSQL"
 license = "Apache-2.0"
-publish = false
+homepage = "https://loco.rs/"
+documentation = "https://docs.rs/loco-orm"
+repository = "https://github.com/loco-rs/loco"
+readme = "README.md"
+keywords = ["orm", "sqlite", "postgres", "activerecord", "loco"]
+categories = ["database", "web-programming"]
+# Tests, benches, tools, the guide and the spec stay in the repository.
+include = ["/src/**", "!/src/render/testdata/**", "!/src/render/snap.rs", "!/src/**/tests.rs", "!/src/render/mut_tests.rs", "/build.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [features]
 default = ["sqlite", "postgres", "yaml", "msgpack", "encryption", "fixtures"]
@@ -70,7 +77,7 @@ flate2 = "1.1.11"
 # `compact_str` keeps `smartstring` out of the build: its `impl Add<SmartString> for String` breaks
 # `string + &other_string` in every crate of the app.
 rhai = { version = "1.27", features = ["serde", "decimal", "compact_str"], optional = true }
-loco-inflector = { path = "../loco-inflector" }
+loco-inflector = { path = "../loco-inflector", version = "0.1.0" }
 
 [dev-dependencies]
 futures = "0.3"

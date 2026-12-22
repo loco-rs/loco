@@ -1,6 +1,6 @@
 ---
 title: Sign In with GitHub, Google or OAuth2
-description: Add OAuth2 sign-in with the auth_oauth feature, keep users signed in with a signed cookie session, and read them back with CurrentUser.
+description: Add OAuth2 sign-in with the oauth feature, keep users signed in with a signed cookie session, and read them back with CurrentUser.
 sidebar:
   order: 44
 ---
@@ -11,11 +11,11 @@ Three pieces ship together, in layers:
 
 | Piece | Feature | Rails equivalent |
 |---|---|---|
-| `SignedCookies` (and `EncryptedCookies`) | `auth_session` (`auth_session_encrypted`) | `cookies.signed` / `cookies.encrypted` |
-| `Session`, `CurrentUser<U>`, `MaybeCurrentUser<U>` | `auth_session` | `session`, Devise's `current_user` |
-| `/auth/{provider}` routes, `OAuthHandler`, `Identity` | `auth_oauth` | OmniAuth |
+| `SignedCookies` (and `EncryptedCookies`) | `auth` | `cookies.signed` / `cookies.encrypted` |
+| `Session`, `CurrentUser<U>`, `MaybeCurrentUser<U>` | `auth` | `session`, Devise's `current_user` |
+| `/auth/{provider}` routes, `OAuthHandler`, `Identity` | `oauth` | OmniAuth |
 
-`auth_oauth` turns on `auth_session`, which turns on `auth`. None of them is a default feature.
+`oauth` turns on `auth`. `auth` is a default feature, `oauth` is not.
 
 ## The quick way: the generator
 
@@ -42,10 +42,10 @@ Visit `/auth/github`. The rest of this page is what the generator set up, and ho
 ## 1. Enable the feature
 
 ```toml
-loco-rs = { version = "...", features = ["auth_oauth"] }
+loco-rs = { version = "...", features = ["oauth"] }
 ```
 
-`auth_oauth` adds `reqwest` (rustls, ring) for the server-to-server token and profile calls. `auth_session` adds nothing new to the build: signing uses the HMAC-SHA256 that `auth` already compiles. `auth_session_encrypted` adds `aes-gcm`.
+`oauth` adds `reqwest` (rustls, ring) for the server-to-server token and profile calls.
 
 ## 2. Configure the session and providers
 
@@ -373,7 +373,7 @@ Remember me needs a server-side store. `.remember()` on the `cookie` store retur
 
 Server-side stores rely on the `auth_session` middleware to write the session before the response goes out. It is in the default stack; an app that builds its own `Hooks::middlewares` must keep it. If the store write fails, the client gets a `500` and no session cookie.
 
-For single cookies use `SignedCookies` (tamper-evident) or `EncryptedCookies` (also unreadable; feature `auth_session_encrypted`). Both are keyed off the same `auth.session.secret`:
+For single cookies use `SignedCookies` (tamper-evident) or `EncryptedCookies` (also unreadable). Both are keyed off the same `auth.session.secret`:
 
 ```rust
 use loco_rs::prelude::*;

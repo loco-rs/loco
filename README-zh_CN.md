@@ -18,6 +18,8 @@
 
 [English](./README.md) · 中文 · [Français](./README.fr.md) · [Portuguese (Brazil)](./README-pt_BR.md) ・ [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Русский](./README.ru.md) · [Español](./README.es.md) · [Vietnamese](./README.vi.md) · [العربية](./README.ar.md) · [Bahasa Indonesia](./README.id.md)
 
+> **⚠️ 本译文可能已过时，请以[英文版 README](./README.md) 为准。**
+
 ## 什么是 Loco？
 
 `Loco` 深受 Rails 启发。如果你熟悉 Rails 和 Rust，使用 Loco 会得心应手。如果你熟悉 Rails 但刚接触 Rust，Loco 也会让你耳目一新。使用 Loco 并不要求你预先了解 Rails。
@@ -46,7 +48,7 @@
 
 * `缓存（Cache）：` Loco 提供缓存层，通过存储频繁访问的数据来提升应用性能。
 
-了解 Loco 的更多特性，请访问我们的[文档网站](https://loco.rs/docs/getting-started/tour/)。
+了解 Loco 的更多特性，请访问我们的[文档网站](https://loco.rs/docs/tutorials/the-tour/)。
 
 ## 快速开始
 <!-- <snip id="quick-installation-command" inject_from="yaml" template="sh"> -->

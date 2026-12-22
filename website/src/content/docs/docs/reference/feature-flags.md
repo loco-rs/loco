@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-`loco-rs` gates its optional functionality behind thirteen Cargo features, declared in root `Cargo.toml:40-175`. This page is the exhaustive matrix — every flag, its default state, what it turns on, and how flags interact with each other and with `cargo loco`.
+`loco-rs` gates its optional functionality behind the Cargo features below, declared in root `Cargo.toml:40-175`. This page is the exhaustive matrix — every flag, its default state, what it turns on, and how flags interact with each other and with `cargo loco`.
 
 ## Defaults
 
@@ -34,6 +34,7 @@ Some things need no feature at all: the in-memory cache, background workers (the
 | `notifications` | off | `dep:reqwest` (rustls), `dep:hmac`, `dep:sha2` | The `Notifier` trait (in the prelude), Slack, signed-webhook and email channels, the `notifications` queue worker, and `cargo loco generate notifier <name>`. The email channel also needs `mailer`. See [Send notifications](/docs/how-to/send-notifications). |
 | `embedded-assets` | off | (empty — build-time flag) | Embeds the app's `assets/` directory into the compiled binary and swaps the view engine's asset loading accordingly, instead of reading assets from disk at runtime. |
 | `compression-full` | off | `tower-http/compression-full` | brotli, deflate and zstd for the `compression` middleware, on top of the always-built gzip. zstd is a C build of libzstd. |
+| `console` | off | `cli`, `loco-orm/console`, `dep:rustyline` | `cargo loco console`, `eval` and `runner`. Apps from `loco new` with a database turn it on through their own `console` feature. |
 
 Two more flags are for a `[dev-dependencies]` entry, not for the app itself:
 
@@ -46,7 +47,7 @@ Source: root `Cargo.toml:40-175`.
 
 ## Former names
 
-The flags below are the names used before the collapse to thirteen. They are kept for one release so existing manifests keep building, and will then be removed. Rename them when you next touch your `Cargo.toml`.
+The flags below are the names used in 1.x. They are kept for one release so existing manifests keep building, and will then be removed. Rename them when you next touch your `Cargo.toml`.
 
 | Former name | Now |
 |---|---|

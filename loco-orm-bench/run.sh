@@ -15,7 +15,7 @@ if [ -z "${ORM_PG_URL:-}" ] && pg_isready -q 2>/dev/null; then
 fi
 cd "$L"
 CARGO="$L/scripts/orm/cargo.sh"
-"$CARGO" build --release -p loco-orm-bench
+"$CARGO" build --release --manifest-path loco-orm-bench/Cargo.toml -p loco-orm-bench
 BIN=$(git rev-parse --show-toplevel)/target/release/loco-orm-bench
 "$BIN" --out "$OUT/bench-raw.json"
 # Concurrency (8/32/128 tasks on one pool, b1-b4) and a 1,000-row bulk insert: loco-orm vs raw sqlx.

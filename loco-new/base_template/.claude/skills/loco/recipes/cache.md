@@ -35,7 +35,7 @@ driver errors on writes, so keep a real cache in `test.yaml`.)
 `InMem` is always compiled in and needs no change to `Cargo.toml`. Redis does:
 
 ```toml
-loco-rs = { version = "1.1", features = ["redis"] }
+loco-rs = { version = "2.0", features = ["redis"] }
 ```
 
 ```yaml

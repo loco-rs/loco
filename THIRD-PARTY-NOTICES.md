@@ -1,0 +1,99 @@
+# Third-party notices
+
+Loco is licensed under Apache-2.0 (see `LICENSE`). The material below comes from
+other projects and keeps its own copyright notice. The published crates that
+contain such material carry the same notices in their packages.
+
+## Ruby on Rails
+
+These paths contain code, tests, fixtures, schemas, recorded results or test
+tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
+
+| Path | What | Published |
+|---|---|---|
+| `loco-orm-conformance/` | Active Record and Arel tests ported to Rust, their schemas, fixtures and manifest, and the results recorded from Rails (`oracle/`) | no |
+| `loco-orm/tests/` | tests ported from Active Record | no |
+| `loco-orm-corpus/` | applications whose recorded results come from Rails | no |
+| `loco-inflector/src/inflector_cases.rs` | Active Support's inflector test table | no |
+| `scripts/orm/`, `research/orm-eval/` | lists and excerpts of Active Record tests and API | no |
+| `loco-inflector/src/lib.rs` | Active Support's inflection rules | `loco-inflector` |
+| `loco-orm/src/`, `loco-orm-macros/src/` | parts ported from Active Record, Arel and Active Support | `loco-orm`, `loco-orm-macros` |
+| `src/controller/views/helpers.rs` | wording and boundaries of Action View's date and number helpers | `loco-rs` |
+| `src/controller/views/helpers/tests.rs` | test cases of those helpers | no |
+
+Rails is under the MIT licence:
+
+```text
+Copyright (c) David Heinemeier Hansson
+
+Arel originally copyright (c) 2007-2016 Nick Kallen, Bryan Helmkamp, Emilio Tagua, Aaron Patterson
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## SeaQuery
+
+The parenthesisation rules in `loco-orm/src/render` are ported from SeaQuery
+(<https://github.com/SeaQL/sea-query>), available under MIT or Apache-2.0 and
+used here under the MIT licence:
+
+```text
+Copyright (c) 2020 Tsang Hao Fung
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+## secure_headers
+
+The presets in `src/controller/middleware/secure_headers.json` are derived from
+the secure_headers Ruby library (<https://github.com/github/secure_headers>),
+under the MIT licence:
+
+```text
+Copyright 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020 Twitter, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

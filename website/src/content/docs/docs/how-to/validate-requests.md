@@ -121,7 +121,7 @@ with status `422`. An app upgraded from 1.x that wants the old answer sets `vali
 
 ### HTML forms
 
-Take the extractor as a `Result` and flash the rejection instead of answering JSON (needs the `auth_session` feature):
+Take the extractor as a `Result` and flash the rejection instead of answering JSON (needs the `auth` feature):
 
 ```rust
 async fn create(

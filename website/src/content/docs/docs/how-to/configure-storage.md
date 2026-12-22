@@ -14,7 +14,7 @@ Every driver implements the same `StoreDriver` trait, so your controller code do
 Local, in-memory, and null storage work with no extra Cargo features. Cloud drivers need one of:
 
 ```toml
-loco-rs = { version = "...", features = ["storage_aws_s3"] } # or storage_azure, storage_gcp, all_storage
+loco-rs = { version = "...", features = ["storage-s3"] } # or storage-azure, storage-gcs
 ```
 
 See the [feature flags reference](/docs/reference/feature-flags) for the full matrix.
@@ -70,9 +70,9 @@ Every driver is built by a plain constructor function under `loco_rs::storage::d
 | Local filesystem | none | `drivers::local::new()` — rooted at the current working directory<br>`drivers::local::new_with_prefix(prefix) -> StorageResult<Box<dyn StoreDriver>>` | `new_with_prefix` errors if the prefix path doesn't exist |
 | In-memory | none | `drivers::mem::new()` | Good for tests; data doesn't survive process exit |
 | Null | none | `drivers::null::new()` | The framework default; every op errors |
-| AWS S3 | `storage_aws_s3` | `drivers::aws::new(bucket, region) -> StorageResult<...>`<br>`drivers::aws::with_credentials(bucket, region, cred) -> StorageResult<...>`<br>`drivers::aws::with_credentials_and_endpoint(bucket, region, endpoint, cred) -> StorageResult<...>` | `Credential { key_id, secret_key, token: Option<String> }` |
-| Azure Blob | `storage_azure` | `drivers::azure::new(container, account_name, access_key, endpoint) -> StorageResult<...>` | |
-| Google Cloud Storage | `storage_gcp` | `drivers::gcp::new(bucket, credential_path) -> StorageResult<...>` | `credential_path` points to a service-account JSON key file |
+| AWS S3 | `storage-s3` | `drivers::aws::new(bucket, region) -> StorageResult<...>`<br>`drivers::aws::with_credentials(bucket, region, cred) -> StorageResult<...>`<br>`drivers::aws::with_credentials_and_endpoint(bucket, region, endpoint, cred) -> StorageResult<...>` | `Credential { key_id, secret_key, token: Option<String> }` |
+| Azure Blob | `storage-azure` | `drivers::azure::new(container, account_name, access_key, endpoint) -> StorageResult<...>` | |
+| Google Cloud Storage | `storage-gcs` | `drivers::gcp::new(bucket, credential_path) -> StorageResult<...>` | `credential_path` points to a service-account JSON key file |
 
 All the cloud constructors return `StorageResult<Box<dyn StoreDriver>>` (they can fail to build the underlying OpenDAL operator), so propagate the error with `?`:
 
@@ -303,7 +303,7 @@ LOCO_TEST_S3_ENDPOINT=http://127.0.0.1:9000 \
 LOCO_TEST_S3_BUCKET=loco-presign-test \
 LOCO_TEST_S3_ACCESS_KEY_ID=minio \
 LOCO_TEST_S3_SECRET_ACCESS_KEY=minio123 \
-cargo test -p loco-rs presign_s3_roundtrip --features storage_aws_s3 -- --ignored
+cargo test -p loco-rs presign_s3_roundtrip --features storage-s3 -- --ignored
 ```
 
 ## 9. Verify
@@ -333,6 +333,6 @@ async fn can_upload_and_download() -> Result<()> {
 
 ## Reference
 
-- `storage_aws_s3` / `storage_azure` / `storage_gcp` / `all_storage` feature flags: [Feature flags reference](/docs/reference/feature-flags)
+- `storage-s3` / `storage-azure` / `storage-gcs` feature flags: [Feature flags reference](/docs/reference/feature-flags)
 - The `storage:` key (single default store, driver-tagged like `cache:`): [Configuration reference](/docs/reference/configuration#storage)
 - Multiple named stores with a strategy have no dedicated YAML key — configure them in code as shown in [§4](#4-use-multiple-drivers-with-a-strategy-optional)

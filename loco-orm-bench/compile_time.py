@@ -23,12 +23,13 @@ import time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CARGO = os.path.join(ROOT, "scripts", "orm", "cargo.sh")
 PKG = "loco-orm-bench-models"
+MANIFEST = os.path.join(ROOT, "loco-orm-bench", "Cargo.toml")
 
 
 def cargo(*args):
     # A compile cache would serve the "clean" build from cache (0.09 s): switch it off.
     env = {**os.environ, "RUSTC_WRAPPER": "", "SCCACHE_DISABLE": "1", "ORM_NO_SCCACHE": "1"}
-    r = subprocess.run([CARGO, *args], cwd=ROOT, capture_output=True, text=True, env=env)
+    r = subprocess.run([CARGO, args[0], "--manifest-path", MANIFEST, *args[1:]], cwd=ROOT, capture_output=True, text=True, env=env)
     if r.returncode:
         sys.exit(f"cargo {' '.join(args)} failed:\n{r.stderr[-3000:]}")
     return r

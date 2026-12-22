@@ -20,7 +20,7 @@ A `--db none` app pins `loco-rs` with default features off:
 ```toml
 # Cargo.toml — before
 [workspace.dependencies]
-loco-rs = { version = "2", default-features = false }
+loco-rs = { version = "2.0", default-features = false }
 
 [dependencies]
 loco-rs = { workspace = true, features = ["cli"] }

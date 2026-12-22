@@ -20,7 +20,8 @@ pub struct AppContext {
     pub db: loco_rs::orm::Db,
     pub queue_provider: Option<Arc<bgworker::Queue>>,
     pub config: Config,
-    pub mailer: Option<EmailSender>,
+    #[cfg(feature = "mailer")]
+    pub mailer: EmailSender,
     pub storage: Arc<Storage>,
     pub cache: Arc<cache::Cache>,
     pub shared_store: Arc<SharedStore>,
@@ -41,14 +42,14 @@ pub struct AppContext {
 | `db` | `loco_rs::orm::Db` (loco-orm) | `sqlite` or `postgres` | The cloneable, pooled loco-orm database handle that queries run on (`Post::find(id).await` in a handler picks it up from the request; see [how a query finds its database](/docs/explanation/finding-the-database)) and used by `db::converge` to run migrations. A handler can take it alone as `State(db): State<Db>`. Absent entirely from the struct when neither feature is on. |
 | `queue_provider` | `Option<Arc<bgworker::Queue>>` | none | The background-job queue (Redis / Postgres / SQLite / in-process), if the app was booted with one wired up. `None` for queue-less apps. |
 | `config` | `Config` | none | The fully loaded, deserialized `config/<environment>.yaml` (+ `.local.yaml` overlay). |
-| `mailer` | `Option<EmailSender>` | none | The configured email-sending backend (SMTP or stub), if the app enabled one. |
+| `mailer` | `EmailSender` | `#[cfg(feature = "mailer")]` | The email-sending backend (SMTP or stub). |
 | `storage` | `Arc<Storage>` | none | The file/object storage abstraction (local disk or a cloud backend selected by the `storage_*` feature flags). |
 | `cache` | `Arc<cache::Cache>` | none | The cache handle (in-memory, Redis, or null backend per `cache_*` flags / `CacheConfig`). |
 | `shared_store` | `Arc<SharedStore>` | none | A `TypeId`-keyed, concurrent DI container (backed by `DashMap`) for stashing arbitrary app-defined services — see below. |
 | `clock` | `Clock` | none | The app's source of the current time (`ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach). The system clock in production; tests move it with `freeze` / `travel` / `travel_to` / `travel_back` (`testing-core` feature). Clones share one state, and every request runs inside it, so JWT, session, sealed-cookie and cache expiry all follow it. |
 | `routes` | `RouteTable` | none | Every route of the app and the handler that answers it, filled at boot. Build URLs from it with `ctx.path(posts::show, id)` / `ctx.url_for(..)`; `ctx.routes.entries()` lists every route. |
 
-`db` is the only field that is compiled out (not just `None`-able) when no database feature (`sqlite` or `postgres`) is on — every other field is unconditionally present, with `Option`/empty-default standing in for "not configured."
+`db` (without a database feature, `sqlite` or `postgres`) and `mailer` (without the `mailer` feature) are the only fields that are compiled out — every other field is unconditionally present, with `Option`/empty-default standing in for "not configured."
 
 ### Constructing one: `builder` / `into_builder`
 

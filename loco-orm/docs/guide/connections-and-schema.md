@@ -1165,8 +1165,7 @@ db.close().await;                             // waits for borrowed connections,
 ```
 
 - **`test_before_acquire` (default `false`).** sqlx pings a pooled connection before every
-  acquire, one extra round trip per query on a pool (a find by key is about 30% faster
-  without it on PostgreSQL and SQLite). loco-orm instead pings only a connection that sat
+  acquire, one extra round trip per query on a pool. loco-orm instead pings only a connection that sat
   idle for more than a second (Rails' `verify!`), so a busy pool pays nothing and a
   connection that died while the app was quiet is replaced before use. What remains: a
   connection that dies within that second of idleness, or mid-use, fails its statement with
@@ -1181,8 +1180,7 @@ db.close().await;                             // waits for borrowed connections,
   keep SQLite's own defaults. **WAL is unsafe on a network filesystem** (it needs shared
   memory between processes on one host); and the `-wal` and `-shm` files are part of the
   database: copy or move them with the `.sqlite3` file, or run `PRAGMA wal_checkpoint(TRUNCATE)`
-  first. Single-row writes are about 3 to 5 times faster than with
-  `synchronous = FULL`.
+  first.
 - **`statement_cache_capacity` (default 100)** is per connection. Every statement is prepared
   once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
   shape, so raise it if the app has more distinct statements than that.
@@ -1190,8 +1188,8 @@ db.close().await;                             // waits for borrowed connections,
   run ahead of the caller. A larger buffer measured no faster, so there is little reason to
   change it.
 - **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_all(..).run().on(tx)` of that many
-  rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
-  1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
+  rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`, with
+  the same stored rows, row count and constraint errors. `COPY` is refused
   by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
   It is used only when every value's type matches its column's (an `f64` into a `numeric` or
   `integer` column, a `json` value, anything the server would cast, falls back to `INSERT`),

@@ -118,7 +118,7 @@ The complete `#[non_exhaustive] enum Error` (`src/errors.rs:32-151`), with featu
 | `InvalidHeaderName(#[from] InvalidHeaderName)` | — |
 | `InvalidMethod(#[from] InvalidMethod)` | — |
 | `Model(#[from] crate::model::ModelError)` | `sqlite` or `postgres` |
-| `Redis(#[from] redis::RedisError)` | `worker_redis` |
+| `Redis(#[from] redis::RedisError)` | `redis` |
 | `Sqlx(#[from] sqlx::Error)` | `worker` |
 | `Storage(#[from] crate::storage::StorageError)` | — |
 | `Cache(#[from] crate::cache::CacheError)` | — |

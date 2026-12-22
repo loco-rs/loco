@@ -2,7 +2,7 @@
 
 [package]
 name = "loco"
-version = "1.4.0"
+version = "2.0.0"
 edition = "2024"
 # Its own workspace, so it cannot inherit the root's `rust-version`. Kept in
 # step with it by hand — the `msrv` CI job checks both against the root value.
@@ -31,7 +31,7 @@ required-features = []
 
 
 [dependencies]
-loco-gen = { path = "../loco-gen", version = "1.4.0", features = ["with-db"] }
+loco-gen = { path = "../loco-gen", version = "2.0.0", features = ["with-db"] }
 thiserror = { version = "2.0" }
 clap = { version = "4.4.7", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
@@ -52,6 +52,7 @@ rand = { version = "0.9" }
 tree-fs = { version = "0.3" }
 
 [dev-dependencies]
+loco-gen = { path = "../loco-gen", version = "2.0.0", features = ["app-update"] }
 uuid = { version = "1.11.0", features = ["v4", "fast-rng"] }
 semver = { version = "1" }
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
