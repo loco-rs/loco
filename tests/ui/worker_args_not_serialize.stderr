@@ -30,10 +30,10 @@ note: required by a bound in `BackgroundWorker`
   = help: the following types implement the trait:
             loco_rs::bgworker::JobStatus
             loco_rs::bgworker::Job
-            loco_rs::prelude::query::SortDirection
-            loco_rs::prelude::query::PaginationQuery
-            loco_rs::prelude::query::PageResponse<T>
             loco_rs::auth::jwt::JWTAlgorithm
             loco_rs::auth::jwt::Header
             loco_rs::auth::jwt::UserClaims
+            loco_rs::auth::cookies::Sealed<T>
+            loco_rs::auth::session::FlashData
+            loco_rs::auth::session_store::Record
           and $N others

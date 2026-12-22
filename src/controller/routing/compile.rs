@@ -149,7 +149,7 @@ fn clash(a: &Route, b: &Route) -> bool {
 /// Runs every check over `routes` and returns all that failed together.
 #[must_use]
 #[allow(clippy::too_many_lines)]
-pub(crate) fn check(routes: &[Route]) -> RouteCheck {
+pub fn check(routes: &[Route]) -> RouteCheck {
     let mut report = RouteCheck::default();
 
     for route in routes {
@@ -329,12 +329,11 @@ fn group(routes: &[Route]) -> Vec<(&str, Vec<&Route>)> {
             groups.push((path, vec![route]));
             continue;
         }
-        match index.get(path) {
-            Some(&i) => groups[i].1.push(route),
-            None => {
-                index.insert(path, groups.len());
-                groups.push((path, vec![route]));
-            }
+        if let Some(&i) = index.get(path) {
+            groups[i].1.push(route);
+        } else {
+            index.insert(path, groups.len());
+            groups.push((path, vec![route]));
         }
     }
     groups
@@ -346,7 +345,7 @@ fn group(routes: &[Route]) -> Vec<(&str, Vec<&Route>)> {
 /// # Errors
 ///
 /// When any check fails; the error lists every failure.
-pub(crate) fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>> {
+pub fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>> {
     let warnings = check(routes).into_result()?;
     if !warnings.is_empty() {
         tracing::warn!("{}", block("route warnings", &warnings));
@@ -357,14 +356,14 @@ pub(crate) fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppCo
         if let [route] = members.as_slice()
             && let Endpoint::Mount(mount) = route.endpoint()
         {
-            let mut router = mount.router().clone();
+            let mut mounted = mount.router().clone();
             for layer in route.layers().iter().rev() {
-                router = layer.wrap_router(router);
+                mounted = layer.wrap_router(mounted);
             }
             app = if path == "/" {
-                app.fallback_service(router)
+                app.fallback_service(mounted)
             } else {
-                app.nest_service(path, router)
+                app.nest_service(path, mounted)
             };
             continue;
         }
@@ -424,10 +423,13 @@ fn redirect_router(to: Pattern, status: u16, verbs: Verbs) -> MethodRouter<AppCo
                     .find(|(key, _)| *key == name)
                     .map(|(_, value)| value.to_string())
             });
-            match filled.ok().and_then(|url| HeaderValue::from_str(&url).ok()) {
-                Some(location) => (status, [(header::LOCATION, location)]).into_response(),
-                None => StatusCode::NOT_FOUND.into_response(),
-            }
+            filled
+                .ok()
+                .and_then(|url| HeaderValue::from_str(&url).ok())
+                .map_or_else(
+                    || StatusCode::NOT_FOUND.into_response(),
+                    |location| (status, [(header::LOCATION, location)]).into_response(),
+                )
         }
     };
     match verbs.filter() {

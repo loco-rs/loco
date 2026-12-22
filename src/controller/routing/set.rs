@@ -237,35 +237,42 @@ impl RouteSet {
     /// Draws `draw` under `/name`, with route names prefixed `name_`: Rails'
     /// `namespace :api`. The handlers' own module path (`api::posts`)
     /// already gives the controller (`api/posts`).
+    ///
+    /// ```rust
+    /// # use loco_rs::prelude::*;
+    /// # mod posts { pub async fn index() -> &'static str { "" } }
+    /// let mut routes = RouteSet::new();
+    /// routes.namespace("api", |api| api.resources(resources!(posts, only: [index])));
+    /// assert_eq!(routes.find("api_posts").unwrap().path().as_str(), "/api/posts");
+    /// ```
     #[track_caller]
-    pub fn namespace<F, R>(&mut self, name: &str, draw: F) -> &mut Self
+    pub fn namespace<F>(&mut self, name: &str, draw: F)
     where
-        F: FnOnce(&mut Self) -> R,
+        F: FnOnce(&mut Self),
     {
         let name = name.trim_matches('/');
         let prefix = name.replace('/', "_");
-        self.open(name, Some(Cow::Owned(prefix)), draw)
+        self.open(name, Some(Cow::Owned(prefix)), draw);
     }
 
     /// Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`.
     #[track_caller]
-    pub fn scope<F, R>(&mut self, path: &str, draw: F) -> &mut Self
+    pub fn scope<F>(&mut self, path: &str, draw: F)
     where
-        F: FnOnce(&mut Self) -> R,
+        F: FnOnce(&mut Self),
     {
-        self.open(path, None, draw)
+        self.open(path, None, draw);
     }
 
-    fn open<F, R>(&mut self, path: &str, name: Option<Cow<'static, str>>, draw: F) -> &mut Self
+    fn open<F>(&mut self, path: &str, name: Option<Cow<'static, str>>, draw: F)
     where
-        F: FnOnce(&mut Self) -> R,
+        F: FnOnce(&mut Self),
     {
         let path = Pattern::parse(path).under(&self.current().path);
         let start = self.routes.len();
         self.scope.push(Scope::new(path, name, start));
         draw(self);
         self.close();
-        self
     }
 
     fn close(&mut self) {
@@ -502,15 +509,14 @@ impl RouteSet {
     /// assert_eq!(routes.find("post").unwrap().path().as_str(), "/posts/{id}");
     /// ```
     #[track_caller]
-    pub fn resources(&mut self, resources: impl IntoResources) -> &mut Self {
+    pub fn resources(&mut self, resources: impl IntoResources) {
         super::resources::draw(self, resources.into_resources());
-        self
     }
 
     /// Draws a singular resource (see [`resource!`](crate::resource)).
     #[track_caller]
-    pub fn resource(&mut self, resource: impl IntoResources) -> &mut Self {
-        self.resources(resource)
+    pub fn resource(&mut self, resource: impl IntoResources) {
+        self.resources(resource);
     }
 
     /// The path of the scope being drawn: `/api`.
