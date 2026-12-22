@@ -58,7 +58,7 @@ After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco
 
 `cargo loco generate authentication` needs a database, and stops without writing anything when `src/models/user.rs`, `users.rs` or `session.rs` exists. A new app with a database already has its output.
 
-The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. Without it, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]`.
+The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. In an [Inertia app](/docs/how-to/build-an-inertia-app) it writes the same as React pages in `frontend/src/pages/`. Otherwise, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]`.
 
 It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`init_user_login`, `auth_header`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
 
@@ -66,7 +66,7 @@ Once an app has `src/models/user.rs` and `session.rs`, `scaffold` and `controlle
 
 ### Scaffold / controller kind
 
-**There is no kind flag.** The 1.0 generators are adaptive: `controller` always generates a JSON API controller, and `scaffold` generates the JSON API plus — when the app has a `frontend/` (a clientside React SPA) — typed React Query hooks and pages for the resource. Headless apps get the backend only. Scaffold detects this from `frontend/src/routes.tsx` (`src/cli.rs`, `Component::Scaffold { frontend }`). For what the frontend half generates and how the TypeScript types stay in sync with your Rust views, see [Build a typed React SPA](/docs/how-to/build-a-spa).
+**There is no kind flag.** The 1.0 generators are adaptive: `controller` always generates a JSON API controller, and `scaffold` generates the JSON API plus — when the app has a `frontend/` (a clientside React SPA) — typed React Query hooks and pages for the resource. In an [Inertia app](/docs/how-to/build-an-inertia-app) it generates a controller that renders Inertia pages, and those pages, instead of the JSON API. Headless apps get the backend only. Scaffold detects this from `frontend/src/routes.tsx` (`src/cli.rs`, `Component::Scaffold { frontend }`). For what the frontend half generates and how the TypeScript types stay in sync with your Rust views, see [Build a typed React SPA](/docs/how-to/build-a-spa).
 
 ### Authentication on generated routes
 

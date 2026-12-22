@@ -65,6 +65,9 @@ app.request.get("/dashboard").await.assert_status_ok();
 app.request.clear_cookies(); // signed out
 ```
 
+In an Inertia app, `inertia_page(&res)` is the page a response carries, HTML or
+JSON: `inertia_page(&res)["props"]["errors"]`. No frontend build is needed.
+
 With `strategies: [jwt]`, send the token of `POST /api/session` with
 `.authorization_bearer(&token)`.
 

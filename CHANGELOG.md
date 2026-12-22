@@ -4,6 +4,8 @@
 
 ### Added
 
+- Inertia, as a starter: `loco new --assets inertia` (or "Saas App with Inertia" in the wizard) writes an app whose controllers render React pages, with a worked page, form and request tests. In such an app `generate scaffold` and `generate authentication` write Inertia pages. The guide is [Build an Inertia app](https://loco.rs/docs/how-to/build-an-inertia-app).
+- Inertia responses follow the protocol of the version 3 client: the page data is in `<script data-page="app">`, `errors` is always a prop and holds what `Invalid::flash_errors` or `Session::flash_errors` flashed, flash messages are the page's `flash`, and error bags, nested partial props and redirects to a `#fragment` work. `InertiaConfig::from_file` takes the shell and the asset version from the frontend build, `InertiaConfig::share` and `Inertia::share` add shared props, and `forgery_protection` in `token` mode accepts the client's `X-XSRF-TOKEN` header. `inertia_page(&res)` reads the page in a request test.
 - A Rails-style log: `logger.format: rails` prints one block per request (route, filtered params, each statement with the line that ran it, jobs enqueued, timings); `format: json` writes the same as one object per line. `database.query_log_tags` comments statements with their controller and action. Events are tracing spans (`process_action.controller`, `sql.orm`, `perform.job`, `deliver.mailer`); `Hooks::log_layers` adds an exporter and `logger.spans` turns the spans on. In development a server error answers with the source line, the SQL and the request. `ctx.errors.report(&err, context!(..))` sends to the sinks in `errors.sinks`. `database.strict_loading_by_default` makes a lazy association read an error. The development server writes `log/development.jsonl`, read with `cargo loco logs --since 5m --level error --json`.
 - **Upgrading:** in production, `cargo loco db` write commands, `jobs` write commands and `task <name>` need `--write`, and leave an audit line naming `LOCO_ACTOR`. `loco new` writes `format: rails` in development.
 - Attachments, like Rails' Active Storage: `#[has_one_attached(avatar)]` and `#[has_many_attached(photos)]` on a `#[model(crate = loco_rs::orm)]` model, `user.avatar().attach(upload).await?` and `user.avatar().url(&ctx)?`. Files go to `ctx.storage`, metadata to `loco_blobs` and `loco_attachments` (`cargo loco generate attachments` writes the migration). `destroy` purges a record's attachments. `loco_rs::attachments::routes(routes)` draws the routes that serve files and `direct_upload_routes(routes)` the ones that take browser uploads in the shape `activestorage.js` speaks. `md-5` and `mime_guess` become direct dependencies of the database features.
@@ -36,6 +38,7 @@
 
 ### Changed
 
+- The `static` middleware no longer sends `cache_control` with a `404` or another error response, so a missing file is not cached.
 - **Breaking:** `Routes`, `AppRoutes`, `ListRoutes` and the `routes()` function of each controller are gone. To upgrade, add `src/routes.rs` with `pub fn draw(routes: &mut RouteSet)` (the generators write into it), declare it in `lib.rs`, make the handlers `pub`, and change `Hooks::routes`:
 
   | Before | After |
