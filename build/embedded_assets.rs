@@ -19,7 +19,6 @@ pub fn build_static_assets(out_dir: &Path) {
     println!("cargo:warning=Application directory: {app_dir_str}");
     println!("cargo:warning=Assets will only be loaded from the application directory");
     println!("cargo:rerun-if-changed={app_dir_str}/assets/");
-    println!("cargo:rerun-if-changed={app_dir_str}/src/assets/");
     // Also run build script again if the build files change
     println!("cargo:rerun-if-changed=build/embedded_assets.rs");
 

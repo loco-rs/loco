@@ -136,6 +136,7 @@
 
 ### Fixed
 
+- Apps with `embedded-assets` no longer recompile `loco-rs` on every build.
 - **SQLite apps could fail to boot with `PoolTimedOut`.** 1.3.0 runs the
   PRAGMAs on every new connection, and some of them read the database file,
   so opening a connection waits on any other connection's lock for up to
