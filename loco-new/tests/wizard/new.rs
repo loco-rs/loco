@@ -146,6 +146,8 @@ fn test_combination(
 
     let mut env_map: HashMap<_, _> = std::env::vars().collect();
     env_map.insert("RUSTFLAGS".into(), "-D warnings".into());
+    // This repository raises it for its own tests; an app has the default.
+    env_map.remove("RUST_MIN_STACK");
     env_map.insert("DB_CONNECT_TIMEOUT".into(), "2000".into());
     env_map.insert("DB_IDLE_TIMEOUT".into(), "2000".into());
     // Build every generated app into ONE shared, persistent target dir instead
