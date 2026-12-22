@@ -2,7 +2,7 @@
 name = "loco-orm-bench"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 description = "Performance benchmark of loco-orm against raw sqlx, Sea-ORM and Diesel (D136)"
 license = "Apache-2.0"
 publish = false

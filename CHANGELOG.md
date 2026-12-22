@@ -39,6 +39,7 @@
 
 ### Changed
 
+- **Breaking:** the minimum Rust version is 1.95.
 - **Breaking:** `BackgroundWorker`, `Hooks::connect_workers` and `cargo loco generate worker` are gone. `Job`, registered in `Hooks::jobs` and written by `cargo loco generate job`, is the one way to run background work, and takes over what only the old trait had:
 
   | Before | After |

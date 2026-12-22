@@ -2,7 +2,7 @@
 name = "loco-orm"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 description = "Loco's ORM: typed models, queries and relations over SQLite and PostgreSQL"
 license = "Apache-2.0"
 publish = false

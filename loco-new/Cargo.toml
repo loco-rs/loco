@@ -6,7 +6,7 @@ version = "1.4.0"
 edition = "2024"
 # Its own workspace, so it cannot inherit the root's `rust-version`. Kept in
 # step with it by hand — the `msrv` CI job checks both against the root value.
-rust-version = "1.94"
+rust-version = "1.95"
 description = "Loco new app generator"
 license = "Apache-2.0"
 homepage = "https://loco.rs/"

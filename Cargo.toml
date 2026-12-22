@@ -5,9 +5,9 @@ exclude = ["starters", "examples", "tests/golden", "loco-new"]
 
 [workspace.package]
 edition = "2024"
-# MSRV floor: rustc 1.94 (sqlx 0.9 and loco-orm).
-# Edition 2024 needs rustc >= 1.85, satisfied by the 1.94 floor above.
-rust-version = "1.94"
+# MSRV floor: rustc 1.95 (tokio 1.55 with `parking_lot`, rustyline 19).
+# Edition 2024 needs rustc >= 1.85, satisfied by the 1.95 floor above.
+rust-version = "1.95"
 license = "Apache-2.0"
 
 [package]
@@ -201,13 +201,9 @@ backtrace_printer = { version = "1.3.0" }
 clap = { version = "4.4.7", features = ["derive"], optional = true }
 colored = { workspace = true }
 # `console` only: line editing and the history file of the prompt.
-# 19 uses `cfg_select!` (Rust 1.95, above ours) and declares no
-# `rust-version`, so the resolver cannot avoid it for us.
-rustyline = { version = "18", default-features = false, features = ["with-file-history"], optional = true }
+rustyline = { version = "19", default-features = false, features = ["with-file-history"], optional = true }
 
-# Below 1.55: it needs parking_lot 0.13 (Rust 1.95, above ours) when
-# `parking_lot` is on, which `bb8-redis` turns on through `bb8`.
-tokio = { version = ">=1.45, <1.55", default-features = false, features = ["fs", "signal", "sync", "time"] }
+tokio = { version = "1.45", default-features = false, features = ["fs", "signal", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
 # the rest
 
@@ -379,7 +375,7 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 loco-rs = { path = ".", default-features = false, features = ["testing", "testing-html"] }
-tokio = { version = ">=1.45, <1.55", default-features = false, features = ["test-util"] }
+tokio = { version = "1.45", default-features = false, features = ["test-util"] }
 rstest = "0.26.1"
 trybuild = "1"
 insta = { version = "1.34.0", features = ["filters"] }
