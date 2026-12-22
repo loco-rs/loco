@@ -6,6 +6,12 @@ injections:
   append: true
   skip_if: "pub mod session;"
   content: "pub mod session;"
+{% if lists_models -%}
+- into: "src/app.rs"
+  before: "// models-inject"
+  skip_if: "models::session::Session>"
+  content: "        models.register::<crate::models::session::Session>();"
+{% endif -%}
 ---
 use loco_rs::prelude::*;
 

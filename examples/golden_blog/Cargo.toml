@@ -11,6 +11,10 @@ default-run = "blog-cli"
 name = "blog"
 path = "src/lib.rs"
 
+[features]
+default = ["console"]
+console = ["loco-rs/console"]
+
 [dependencies]
 loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "mailer", "db-sqlite", "cache_inmem"] }
 serde = { version = "1", features = ["derive"] }

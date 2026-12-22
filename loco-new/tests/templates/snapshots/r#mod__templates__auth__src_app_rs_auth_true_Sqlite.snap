@@ -11,6 +11,7 @@ use loco_rs::{
     config::Config,
     controller::RouteSet,
     db,
+    describe::Models,
     environment::Environment,
     task::Tasks,
     Result,
@@ -56,6 +57,13 @@ impl Hooks for App {
 
     fn routes(routes: &mut RouteSet) {
         routes::draw(routes);
+    }
+
+    #[allow(unused_variables)]
+    fn models(models: &mut Models) {
+        models.register::<crate::models::session::Session>();
+        // models-inject (do not remove)
+        models.register::<User>();
     }
 
     #[allow(unused_variables)]

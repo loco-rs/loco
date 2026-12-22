@@ -9,6 +9,7 @@ use loco_rs::{
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
+    describe::Models,
     environment::Environment,
     task::Tasks,
     Result,
@@ -49,6 +50,11 @@ impl Hooks for App {
 
     fn routes(routes: &mut RouteSet) {
         routes::draw(routes);
+    }
+
+    #[allow(unused_variables)]
+    fn models(models: &mut Models) {
+        // models-inject (do not remove)
     }
 
     #[allow(unused_variables)]

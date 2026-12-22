@@ -6,6 +6,12 @@ injections:
   append: true
   skip_if: "pub mod user;"
   content: "pub mod user;"
+{% if lists_models -%}
+- into: "src/app.rs"
+  before: "// models-inject"
+  skip_if: "register::<(crate::models::user::)?User>"
+  content: "        models.register::<crate::models::user::User>();"
+{% endif -%}
 - into: "src/app.rs"
   after: "impl .*Hooks for "
   skip_if: "fn authentication\\("

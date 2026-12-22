@@ -25,3 +25,6 @@ target/
 
 *.sqlite
 *.sqlite-*
+
+# `cargo loco console` history
+tmp/

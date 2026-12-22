@@ -17,7 +17,7 @@ pub struct Spec {
     /// (`generate *`) for a family of commands that print the same shape.
     pub path: &'static str,
     /// The fields of the success object besides `ok`, as `(name, type)`
-    /// with a JSON-schema type (`string`, `boolean`, `array`, `object`).
+    /// with a JSON-schema type (`string`, `boolean`, `array`, `object`, `number`), or `any`.
     pub fields: &'static [(&'static str, &'static str)],
     /// The command runs until it is stopped (a server, a watcher). `--json`
     /// then only shapes its failure, and nothing is printed on success.
@@ -84,6 +84,27 @@ pub const SPECS: &[Spec] = &[
         ],
     ),
     spec("version", &[("version", "string")]),
+    spec(
+        "describe",
+        &[
+            ("app", "string"),
+            ("models", "array"),
+            ("routes", "array"),
+            ("jobs", "array"),
+            ("tasks", "array"),
+        ],
+    ),
+    mutating("skills", &[("written", "array")]),
+    #[cfg(all(feature = "console", loco_db))]
+    streaming("console"),
+    #[cfg(all(feature = "console", loco_db))]
+    spec(
+        "eval",
+        &[("value", "any"), ("sql", "array"), ("ms", "number")],
+    ),
+    // The script's output is its own.
+    #[cfg(all(feature = "console", loco_db))]
+    streaming("runner"),
     Spec {
         interactive: true,
         non_interactive: Some("--from-file"),
@@ -164,7 +185,13 @@ fn schema_of(spec: &Spec) -> Value {
     let mut props = serde_json::Map::new();
     props.insert("ok".into(), json!({ "const": true }));
     for (name, ty) in spec.fields {
-        props.insert((*name).into(), json!({ "type": ty }));
+        // `any` has no JSON-schema type: the empty schema takes every value.
+        let schema = if *ty == "any" {
+            json!({})
+        } else {
+            json!({ "type": ty })
+        };
+        props.insert((*name).into(), schema);
     }
     json!({ "type": "object", "required": ["ok"], "properties": props })
 }

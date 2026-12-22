@@ -120,3 +120,20 @@ async fn scopes_chain_from_the_model_and_from_a_query() {
     assert_eq!(Post::published().count().on(&db).await.unwrap(), 3);
     assert_eq!(posts[0].headline(), "C");
 }
+
+#[model(table_name = "w2s_plain")]
+pub struct Unscoped {
+    pub id: Id<Unscoped>,
+}
+
+/// What tools read from a model without naming its type: its scopes and relations.
+#[test]
+fn a_model_names_its_scopes_and_relations() {
+    use loco_orm::Model;
+    assert_eq!(
+        <Post as Model>::__scope_names(),
+        ["published", "recent", "min_votes"]
+    );
+    assert!(<Unscoped as Model>::__scope_names().is_empty());
+    assert!(<Unscoped as Model>::__relation_infos().is_empty());
+}

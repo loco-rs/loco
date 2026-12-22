@@ -72,6 +72,7 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
         "pkg_name": appinfo.app_name,
         "ts": crate::migration::next_timestamp(root),
         "html": html,
+        "lists_models": crate::model::lists_models(root),
         "support": support,
         "request": if support { "request" } else { "request::<App, _, _>" },
     });

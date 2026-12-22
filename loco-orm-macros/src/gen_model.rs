@@ -1296,6 +1296,15 @@ impl Generator<'_> {
                 #filters
                 #inspect_hooks
 
+                fn __relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
+                    #model::relation_infos()
+                }
+                fn __scope_names() -> &'static [&'static str] {
+                    #[allow(unused_imports)]
+                    use #p::ScopeNames as _;
+                    #model::__SCOPES
+                }
+
                 type Write = #write_kind;
                 #scoped
                 #sti_items

@@ -198,3 +198,28 @@ fn other_generators_follow_the_app_sign_in() {
     let _guard = settings.bind_to_scope();
     assert_snapshot!("inject[scaffolds_routes_rs]", read(&tree, "src/routes.rs"));
 }
+
+#[test]
+fn lists_the_models_in_an_app_with_the_hook() {
+    let hook = |listed: &str| {
+        format!(
+            "pub struct App;\nimpl Hooks for App {{\n    fn models(models: &mut Models) {{\n        \
+             // models-inject (do not remove)\n{listed}    }}\n}}\n"
+        )
+    };
+    for (listed, user) in [
+        ("", "register::<crate::models::user::User>"),
+        ("        models.register::<User>();\n", "register::<User>"),
+    ] {
+        let tree = app(false);
+        fs::write(tree.root.join("src/app.rs"), hook(listed)).unwrap();
+        run(&tree).unwrap();
+        let app = read(&tree, "src/app.rs");
+        assert!(app.contains(user), "{app}");
+        assert_eq!(app.matches("User>();").count(), 1, "{app}");
+        assert!(
+            app.contains("register::<crate::models::session::Session>"),
+            "{app}"
+        );
+    }
+}

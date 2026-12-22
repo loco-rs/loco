@@ -695,3 +695,57 @@ fn polymorphic_references_generate_morph_columns() {
     .to_string();
     assert!(err.contains("no model `src/models/nothings.rs`"), "{err}");
 }
+
+const APP_MODELS: &str = r"impl Hooks for App {
+    fn models(models: &mut Models) {
+        // models-inject (do not remove)
+        models.register::<User>();
+    }
+}
+";
+
+/// Generates `movies` twice into an app whose `src/app.rs` is `app`, and
+/// returns that file afterwards.
+fn app_after_generating(app: &str) -> String {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/app.rs", app)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
+        .create()
+        .unwrap();
+    for _ in 0..2 {
+        generate(
+            &RRgen::with_working_dir(&tree_fs.root),
+            Component::Model {
+                name: "movies".to_string(),
+                with_tz: true,
+                fields: vec![("title".to_string(), "string".to_string())],
+            },
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree_fs.root.clone(),
+            },
+        )
+        .expect("Generation failed");
+    }
+    fs::read_to_string(tree_fs.root.join("src/app.rs")).expect("app.rs")
+}
+
+#[test]
+fn lists_the_model_in_the_app_once() {
+    let app = app_after_generating(APP_MODELS);
+    let line =
+        "        models.register::<crate::models::movies::Movie>();\n        // models-inject";
+    assert_eq!(app.matches("models::movies::Movie").count(), 1, "{app}");
+    assert!(app.contains(line), "{app}");
+}
+
+#[test]
+fn an_app_without_the_models_hook_is_left_alone() {
+    let app = "impl Hooks for App {}\n";
+    assert_eq!(app_after_generating(app), app);
+}

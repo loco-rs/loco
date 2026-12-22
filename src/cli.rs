@@ -19,8 +19,11 @@ use {crate::boot::run_db, crate::db};
 mod credentials;
 pub mod output;
 pub mod schema;
+mod skills;
 mod tree;
 
+#[cfg(all(feature = "console", loco_db))]
+pub use crate::console::run_script;
 pub use tree::format_templates_as_tree;
 use tree::show_list_endpoints;
 pub use tree::RoutesFormat;
@@ -214,6 +217,59 @@ enum Commands {
     Config {
         #[command(subcommand)]
         command: ConfigCommands,
+    },
+
+    /// Describe the app: models, columns, associations, scopes, routes, jobs
+    /// and tasks
+    Describe {},
+
+    /// Write the generated files of the `loco` agent skill: `cli.md` from this
+    /// command line, `app.md` from what `describe` prints
+    Skills {
+        /// Write nothing; fail when a file is missing or out of date
+        #[arg(long)]
+        check: bool,
+    },
+
+    /// Open a prompt over the app's models (Rhai: Rust-like, no compile step)
+    #[cfg(all(feature = "console", loco_db))]
+    #[clap(alias("c"))]
+    Console {
+        /// Run in one transaction and roll it back on exit
+        #[arg(short, long, conflicts_with_all = &["read_only", "write"])]
+        sandbox: bool,
+        /// Run in one read-only transaction. The default in production
+        #[arg(long, conflicts_with = "write")]
+        read_only: bool,
+        /// Allow writes in production
+        #[arg(long)]
+        write: bool,
+    },
+    /// Evaluate one console expression and print its value
+    #[cfg(all(feature = "console", loco_db))]
+    #[command(after_help = format!("{}
+  $ cargo loco eval 'Post::published().count()' --json
+  {{\"ok\":true,\"value\":3,\"sql\":[\"SELECT COUNT(*) ...\"],\"ms\":1.2}}", "Examples:".bold().underline()))]
+    Eval {
+        /// The expression
+        expression: String,
+        /// Allow writes. Without it the database refuses them
+        #[arg(long)]
+        write: bool,
+    },
+    /// Compile a Rust file against the app and run it, with `ctx` and `db` in
+    /// scope
+    #[cfg(all(feature = "console", loco_db))]
+    #[command(after_help = format!("{}
+  $ cargo loco runner scripts/backfill.rs --since 2024-01-01
+  $ cargo loco runner 'println!(\"{{}}\", ctx.environment)'
+  $ cargo loco runner - < scripts/backfill.rs", "Examples:".bold().underline()))]
+    Runner {
+        /// A Rust file, `-` for standard input, or the code itself
+        source: String,
+        /// Passed to the script as `args`
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
     },
 
     /// Watch and restart the app
@@ -1141,11 +1197,40 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
         }
     }
 
-    let app_context = create_context::<H>(&environment, config).await?;
+    // `runner` compiles a program that boots the app itself.
+    #[cfg(feature = "console")]
+    if let Commands::Runner { source, args } = &cli.command {
+        exit(crate::console::runner::<H>(&environment, source, args)?);
+    }
 
+    // A sandboxed or read-only console is one transaction from the start, so
+    // what the app builds at boot is inside it too.
+    #[cfg(feature = "console")]
+    let console_mode = match &cli.command {
+        Commands::Console {
+            sandbox,
+            read_only,
+            write,
+        } => crate::console::console_mode(&environment, *sandbox, *read_only, *write),
+        Commands::Eval { write, .. } => {
+            crate::console::console_mode(&environment, false, !write, *write)
+        }
+        _ => crate::console::Mode::ReadWrite,
+    };
+    #[cfg(feature = "console")]
+    let pinned = console_mode != crate::console::Mode::ReadWrite;
+    #[cfg(not(feature = "console"))]
+    let pinned = false;
+    let app_context = Box::pin(boot::create_context_on::<H>(&environment, config, pinned)).await?;
+
+    #[cfg(feature = "console")]
+    let format = cli.output.format();
     // `--json` prints one object on stdout and nothing else.
-    if !cli.output.json && !H::init_logger(&app_context)? {
+    let quiet = cli.output.json || prints_only_its_result(&cli.command);
+    if !quiet && !H::init_logger(&app_context)? {
         match &cli.command {
+            #[cfg(feature = "console")]
+            Commands::Console { .. } => logger::init_for_console::<H>(&app_context.config.logger)?,
             // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
             Commands::Db { verbose, .. } => {
                 logger::init_for_db_command::<H>(&app_context.config.logger, *verbose)?;
@@ -1186,6 +1271,15 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
         Commands::Db { command, .. } => {
             run_db::<H>(&app_context, command.into()).await?;
             Ok(Reply::said())
+        }
+        #[cfg(feature = "console")]
+        Commands::Console { .. } => {
+            crate::console::console::<H>(app_context, console_mode).await?;
+            Ok(Reply::silent())
+        }
+        #[cfg(feature = "console")]
+        Commands::Eval { expression, .. } => {
+            crate::console::eval::<H>(app_context, expression, console_mode, format).await
         }
         command => dispatch_common::<H>(command, &environment, app_context).await,
     }
@@ -1310,6 +1404,18 @@ async fn dispatch_common<H: Hooks>(
         Commands::Version {} => {
             return Ok(version_reply(&H::app_version()));
         }
+        Commands::Describe {} => {
+            let app = crate::describe::describe::<H>();
+            return Ok(Reply {
+                json: serde_json::to_value(&app).map_err(Error::from)?,
+                text: app.to_text(),
+            });
+        }
+        Commands::Skills { check } => {
+            let app = crate::describe::describe::<H>();
+            let root = std::env::current_dir().map_err(Error::from)?;
+            return skills::run(&root, Cli::command(), &app, check);
+        }
         Commands::Watch {
             worker,
             server_and_worker,
@@ -1346,6 +1452,14 @@ async fn dispatch_common<H: Hooks>(
         Commands::Start { .. } => {
             return Err(Error::string(
                 "internal error: `Start` command must be handled by the caller, not \
+                 `dispatch_common`",
+            )
+            .into());
+        }
+        #[cfg(all(feature = "console", loco_db))]
+        Commands::Console { .. } | Commands::Eval { .. } | Commands::Runner { .. } => {
+            return Err(Error::string(
+                "internal error: the console commands must be handled by the caller, not \
                  `dispatch_common`",
             )
             .into());
@@ -1440,7 +1554,8 @@ async fn main_with<H: Hooks>(cli: Cli) -> Result<Reply, CliError> {
     let app_context = create_context::<H>(&environment, config).await?;
 
     // `--json` prints one object on stdout and nothing else.
-    if !cli.output.json && !H::init_logger(&app_context)? {
+    let quiet = cli.output.json || prints_only_its_result(&cli.command);
+    if !quiet && !H::init_logger(&app_context)? {
         logger::init::<H>(&app_context.config.logger)?;
     }
 
@@ -1500,6 +1615,17 @@ impl From<Error> for CliError {
             other => Self::new("error", other.to_string()),
         }
     }
+}
+
+/// Whether the command's text output is one value for a program to read, so
+/// log lines on standard output would corrupt it.
+const fn prints_only_its_result(command: &Commands) -> bool {
+    #[cfg(all(feature = "console", loco_db))]
+    if matches!(command, Commands::Eval { .. }) {
+        return true;
+    }
+    let _ = command;
+    false
 }
 
 fn create_root_span(environment: &Environment) -> tracing::Span {
@@ -1773,8 +1899,25 @@ fn format_generated_code() {
 #[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
-    use clap::{CommandFactory, Parser};
+    use clap::Parser;
     use rstest::rstest;
+
+    /// The command reference in the agent skill is this parser's. Set
+    /// `LOCO_UPDATE_SKILLS=1` (as `cargo xtask agent-skill` does) to rewrite it.
+    #[cfg(all(feature = "console", loco_db))]
+    #[test]
+    fn the_skill_describes_this_command_line() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("skills/loco/cli.md");
+        let now = skills::cli_reference(Cli::command());
+        if std::env::var_os("LOCO_UPDATE_SKILLS").is_some() {
+            std::fs::write(&path, &now).expect("writes the reference");
+        }
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap_or_default(),
+            now,
+            "skills/loco/cli.md is stale: run `cargo xtask agent-skill`"
+        );
+    }
 
     /// Clap only validates the command tree when it is built, and nothing else
     /// in the suite builds the whole thing. Without this, a duplicated long
@@ -2063,7 +2206,7 @@ mod tests {
             for (name, ty) in spec.fields {
                 assert!(*name != "ok", "{}: `ok` is implied", spec.path);
                 assert!(
-                    ["string", "boolean", "array", "object", "number"].contains(ty),
+                    ["string", "boolean", "array", "object", "number", "any"].contains(ty),
                     "{}.{name}: {ty}",
                     spec.path
                 );

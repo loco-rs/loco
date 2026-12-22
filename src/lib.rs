@@ -46,8 +46,11 @@ pub mod cache;
 pub mod cli;
 pub mod clock;
 pub mod config;
+#[cfg(all(feature = "console", loco_db))]
+mod console;
 pub mod controller;
 pub mod credentials;
+pub mod describe;
 mod env_vars;
 pub mod environment;
 pub mod errors;
