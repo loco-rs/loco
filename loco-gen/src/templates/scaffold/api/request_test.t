@@ -7,7 +7,8 @@ injections:
   content: "mod {{ snake_plural }};"
 ---
 {% if auth %}use super::prepare_data;
-{% endif %}use serial_test::serial;
+{% endif %}use {{ pkg_name }}::app::App;
+use loco_rs::testing::prelude::*;
 {% if crud_test %}
 fn payload() -> serde_json::Value {
     serde_json::json!({
@@ -18,103 +19,61 @@ fn payload() -> serde_json::Value {
 }
 {% endif %}
 #[tokio::test]
-#[serial]
-async fn list_responds_ok() {
-    crate::support::request(|request, ctx| async move {
+async fn list_responds_ok() -> Result<()> {
+    let {% if auth %}mut {% endif %}app = boot_test::<App>().await?;
 {%- if auth %}
-        let user = prepare_data::init_user_login(&request, &ctx).await;
-        let (key, value) = prepare_data::auth_header(&user.token);
-        let path = "/api/{{ snake_plural }}";
-        let response = request.get(path).add_header(key, value).await;
-{%- else %}
-        let _ = &ctx;
-        let path = "/api/{{ snake_plural }}";
-        let response = request.get(path).await;
+    prepare_data::sign_in_ann(&mut app).await?;
 {%- endif %}
-        assert_eq!(response.status_code(), 200);
-    })
-    .await;
+
+    let res = app.request.get("/api/{{ snake_plural }}").await;
+
+    res.assert_status_ok();
+    Ok(())
 }
 {% if auth %}
 #[tokio::test]
-#[serial]
-async fn requires_a_token() {
-    crate::support::request(|request, _ctx| async move {
-        let response = request.get("/api/{{ snake_plural }}").await;
-        assert_eq!(response.status_code(), 401);
-    })
-    .await;
+async fn requires_a_token() -> Result<()> {
+    let app = boot_test::<App>().await?;
+
+    let res = app.request.get("/api/{{ snake_plural }}").await;
+
+    res.assert_status_unauthorized();
+    Ok(())
 }
 {% endif %}
 #[tokio::test]
-#[serial]
-async fn missing_row_is_not_found() {
-    crate::support::request(|request, ctx| async move {
+async fn missing_row_is_not_found() -> Result<()> {
+    let {% if auth %}mut {% endif %}app = boot_test::<App>().await?;
 {%- if auth %}
-        let user = prepare_data::init_user_login(&request, &ctx).await;
-        let (key, value) = prepare_data::auth_header(&user.token);
-        let path = "/api/{{ snake_plural }}/999999";
-        let response = request.get(path).add_header(key, value).await;
-{%- else %}
-        let _ = &ctx;
-        let path = "/api/{{ snake_plural }}/999999";
-        let response = request.get(path).await;
+    prepare_data::sign_in_ann(&mut app).await?;
 {%- endif %}
-        assert_eq!(response.status_code(), 404);
-    })
-    .await;
+
+    let res = app.request.get("/api/{{ snake_plural }}/999999").await;
+
+    res.assert_status_not_found();
+    Ok(())
 }
 {% if crud_test %}
 #[tokio::test]
-#[serial]
-async fn create_show_update_and_remove() {
-    crate::support::request(|request, ctx| async move {
+async fn create_show_update_and_remove() -> Result<()> {
+    let {% if auth %}mut {% endif %}app = boot_test::<App>().await?;
 {%- if auth %}
-        let user = prepare_data::init_user_login(&request, &ctx).await;
-        let (key, value) = prepare_data::auth_header(&user.token);
-{%- else %}
-        let _ = &ctx;
+    prepare_data::sign_in_ann(&mut app).await?;
 {%- endif %}
 
-        let created = request
-            .post("/api/{{ snake_plural }}")
-{%- if auth %}
-            .add_header(key.clone(), value.clone())
-{%- endif %}
-            .json(&payload())
-            .await;
-        assert_eq!(created.status_code(), 201);
-        let id = created.json::<serde_json::Value>()["id"].clone();
-        let path = format!("/api/{{ snake_plural }}/{id}");
+    let created = app.request.post("/api/{{ snake_plural }}").json(&payload()).await;
+    created.assert_status(axum::http::StatusCode::CREATED);
+    let id = created.json::<serde_json::Value>()["id"].clone();
+    let path = format!("/api/{{ snake_plural }}/{id}");
 
-        let shown = request
-            .get(&path)
-{%- if auth %}
-            .add_header(key.clone(), value.clone())
-{%- endif %}
-            .await;
-        assert_eq!(shown.status_code(), 200);
-
-        let updated = request
-            .put(&path)
-{%- if auth %}
-            .add_header(key.clone(), value.clone())
-{%- endif %}
-            .json(&payload())
-            .await;
-        assert_eq!(updated.status_code(), 200);
-
-        let removed = request
-            .delete(&path)
-{%- if auth %}
-            .add_header(key.clone(), value.clone())
-{%- endif %}
-            .await;
-        assert_eq!(removed.status_code(), 204);
-
-        let gone = request.get(&path){% if auth %}.add_header(key, value){% endif %}.await;
-        assert_eq!(gone.status_code(), 404);
-    })
-    .await;
+    let shown = app.request.get(&path).await;
+    shown.assert_status_ok();
+    let updated = app.request.put(&path).json(&payload()).await;
+    updated.assert_status_ok();
+    let removed = app.request.delete(&path).await;
+    removed.assert_status(axum::http::StatusCode::NO_CONTENT);
+    let gone = app.request.get(&path).await;
+    gone.assert_status_not_found();
+    Ok(())
 }
 {% endif %}

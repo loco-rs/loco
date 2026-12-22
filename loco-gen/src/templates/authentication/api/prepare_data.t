@@ -6,35 +6,20 @@ injections:
   skip_if: "mod prepare_data;"
   content: "#[allow(dead_code)]\nmod prepare_data;"
 ---
-use loco_rs::{prelude::*, TestServer};
 use {{ pkg_name }}::models::{session::Session, user::User};
-use axum::http::{header, HeaderName, HeaderValue};
+
+use axum::http::header;
 use loco_rs::auth::jwt::JWT;
+use loco_rs::testing::prelude::*;
 
-/// A signed-in user, for request tests.
-pub struct LoggedInUser {
-    pub user: User,
-    pub token: String,
-}
-
-/// Creates a user and signs them in.
-pub async fn init_user_login(_request: &TestServer, ctx: &AppContext) -> LoggedInUser {
-    let user = User::register("test@loco.com", "securepassword")
-        .await
-        .expect("a user");
-    let session = Session::start(&user, RemoteIP::None, None)
-        .await
-        .expect("a session");
-    let jwt = ctx.config.get_jwt_config().expect("auth.jwt");
+/// Signs the `ann` fixture in: every later request of `app` carries a token.
+pub async fn sign_in_ann(app: &mut TestApp) -> Result<User> {
+    let user = app.fixture::<User>("ann").await?;
+    let session = app.scope(Session::start(&user, RemoteIP::None, None)).await?;
+    let jwt = app.ctx.config.get_jwt_config()?;
     let token = JWT::new(&jwt.secret)
         .generate_token(jwt.expiration, session.token, serde_json::Map::new())
-        .expect("a token");
-    LoggedInUser { user, token }
-}
-
-/// The header that sends `token`.
-#[must_use]
-pub fn auth_header(token: &str) -> (HeaderName, HeaderValue) {
-    let value = HeaderValue::from_str(&format!("Bearer {token}")).expect("a header value");
-    (header::AUTHORIZATION, value)
+        .map_err(loco_rs::Error::msg)?;
+    app.request.add_header(header::AUTHORIZATION, format!("Bearer {token}"));
+    Ok(user)
 }

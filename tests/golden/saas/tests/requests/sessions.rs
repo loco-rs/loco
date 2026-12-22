@@ -1,0 +1,80 @@
+use saas::{
+    app::App,
+    models::{session::Session, user::User},
+};
+
+use axum::http::StatusCode;
+use loco_rs::testing::prelude::*;
+
+#[tokio::test]
+async fn the_right_password_signs_in() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
+    let ann = app.fixture::<User>("ann").await?;
+    let form = [
+        ("email", " Ann@example.com"),
+        ("password", "password"),
+        ("return_to", "/mine"),
+    ];
+    let res = app.request.post("/session").form(&form).await;
+    res.assert_status(StatusCode::SEE_OTHER);
+    assert_eq!(res.header("location"), "/mine");
+
+    // The browser holds a session it can end.
+    let sessions = Session::filter(Session::user_id.eq(ann.id))
+        .all()
+        .on(&app.ctx.db)
+        .await?;
+    assert_eq!(sessions.len(), 1);
+    app.request.add_cookies(res.cookies());
+    let res = app
+        .request
+        .post("/session")
+        .form(&[("_method", "delete")])
+        .await;
+    assert_eq!(res.header("location"), "/session/new");
+    assert_eq!(Session::query().count().on(&app.ctx.db).await?, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_wrong_password_does_not() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    for (email, password) in [
+        ("ann@example.com", "wrong"),
+        ("bob@example.com", "password"),
+        ("ann@example.com", ""),
+    ] {
+        let form = [("email", email), ("password", password)];
+        let res = app.request.post("/session").form(&form).await;
+        assert_eq!(res.header("location"), "/session/new");
+    }
+    assert_eq!(Session::query().count().on(&app.ctx.db).await?, 0);
+    assert!(app
+        .request
+        .get("/session/new")
+        .await
+        .text()
+        .contains("Sign in"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn ending_a_session_signs_its_browser_out() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
+    let ann = app.fixture::<User>("ann").await?;
+    let session = app
+        .scope(Session::start(&ann, RemoteIP::None, None))
+        .await?;
+    sign_in(&mut app.request, &app.ctx, session.token.clone()).await?;
+    let user = app
+        .scope(User::find_by_session_id(&app.ctx, &session.token))
+        .await?;
+    assert_eq!(user.map(|u| u.id), Some(ann.id));
+
+    app.scope(ann.sign_out_everywhere()).await?;
+    let user = app
+        .scope(User::find_by_session_id(&app.ctx, &session.token))
+        .await?;
+    assert!(user.is_none());
+    Ok(())
+}

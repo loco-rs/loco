@@ -264,8 +264,11 @@ async fn check(dialect: Dialect) {
         .await
         .expect_err("after_context made its table in the default database");
 
-    // `testing::db::seed`, then `cargo loco db seed` (run_db).
-    testing::db::seed::<ScopeApp>(&ctx).await.unwrap();
+    // `Hooks::seed` in the app's scope, then `cargo loco db seed` (run_db).
+    ctx.db
+        .scope(ScopeApp::seed(&ctx, std::path::Path::new("src/fixtures")))
+        .await
+        .unwrap();
     run_db::<ScopeApp>(
         &ctx,
         RunDbCommand::Seed {

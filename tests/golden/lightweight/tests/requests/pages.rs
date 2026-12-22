@@ -1,36 +1,30 @@
 use lightweight::app::App;
+
 use loco_rs::testing::prelude::*;
-use serial_test::serial;
 
 #[tokio::test]
-#[serial]
-async fn can_get_pages() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api/pages").await;
-        assert_eq!(res.status_code(), 200);
+async fn can_get_pages() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let res = app.request.get("/api/pages").await;
+    res.assert_status_ok();
 
-        // you can assert content like this:
-        // assert_eq!(res.text(), "content");
-    })
-    .await;
+    // you can assert content like this:
+    // assert_eq!(res.text(), "content");
+    Ok(())
 }
 
 #[tokio::test]
-#[serial]
-async fn can_call_home() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api/pages/home").await;
-        assert_eq!(res.status_code(), 200);
-    })
-    .await;
+async fn can_call_home() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let res = app.request.get("/api/pages/home").await;
+    res.assert_status_ok();
+    Ok(())
 }
 
 #[tokio::test]
-#[serial]
-async fn can_call_about() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api/pages/about").await;
-        assert_eq!(res.status_code(), 200);
-    })
-    .await;
+async fn can_call_about() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let res = app.request.get("/api/pages/about").await;
+    res.assert_status_ok();
+    Ok(())
 }

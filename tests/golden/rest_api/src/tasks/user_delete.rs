@@ -1,76 +1,43 @@
-use crate::models::users::User;
 use loco_rs::prelude::*;
 
+use crate::models::user::User;
+
 pub struct UserDelete;
+
 impl Task for UserDelete {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:delete".to_string(),
-            detail: "Delete a user by pid. Prompts for confirmation unless force:true is given.\nUsage:\ncargo run task user:delete pid:01H0... force:true".to_string(),
+            detail: "Delete a user and end their sessions. Asks first unless force:true is given.\nUsage:\ncargo loco task user:delete email:user@example.com force:true".to_string(),
         }
     }
-    async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
-        let Ok(input) = vars.cli_arg("pid") else {
-            return Err(Error::string("pid is mandatory"));
-        };
-        let force_flag = vars
-            .cli_arg("force")
-            .is_ok_and(|v| v.trim().to_lowercase() == "true");
 
-        let user_to_delete = User::find_by_pid(input, &app_context.db).await?;
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
+        let email = vars
+            .cli_arg("email")
+            .map_err(|_| Error::string("email is mandatory"))?;
+        let force = vars.cli_arg("force").is_ok_and(|v| v.trim() == "true");
+        let user = User::find_by_email(email).await?.or_404()?;
 
-        println!(
-            "User to delete:\nUsername: {}\nEmail: {}\nPID: {}",
-            user_to_delete.name, user_to_delete.email, user_to_delete.pid
-        );
-
-        if !force_flag {
+        if !force {
             println!(
-                "Are you sure you want to delete the user {}\n({})\nwith pid '{}'?\nType 'yes' and hit enter to confirm",
-                user_to_delete.name, user_to_delete.email, user_to_delete.pid
+                "Delete {} (id {})? Type 'yes' to confirm",
+                user.email, user.id
             );
-            // Read on a blocking thread: this is an async context, and stdin
-            // blocks until the user types. Doing it inline stalls the runtime.
-            let confirm = tokio::task::spawn_blocking(|| {
+            // Read on a blocking thread: stdin blocks until the user types.
+            let answer = tokio::task::spawn_blocking(|| {
                 let mut line = String::new();
                 std::io::stdin().read_line(&mut line).map(|_| line)
             })
             .await
-            .map_err(|err| Error::string(&format!("Failed to read confirmation. err: {err}")))?
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    "could not read confirmation input"
-                );
-                Error::string(&format!("Failed to read confirmation input. err: {err}"))
-            })?;
-
-            if confirm.trim().to_lowercase() != "yes" {
-                println!("User deletion cancelled - nothing has been deleted!");
+            .map_err(|err| Error::string(&err.to_string()))??;
+            if answer.trim() != "yes" {
+                println!("Nothing was deleted");
                 return Ok(());
             }
         }
-
-        let user_name = user_to_delete.name.clone();
-        let user_email = user_to_delete.email.clone();
-        let user_pid = user_to_delete.pid;
-
-        user_to_delete
-            .destroy()
-            .on(&app_context.db)
-            .await
-            .map_err(|err| {
-                tracing::error!(message = err.to_string(), "could not delete user");
-                Error::string(&format!("Failed to delete user. err: {err}"))
-            })?;
-        println!("User deleted successfully!");
-        tracing::info!(
-            pid = user_pid.to_string(),
-            username = user_name,
-            email = user_email,
-            "User deleted"
-        );
-
+        user.destroy().await?;
+        println!("User deleted");
         Ok(())
     }
 }

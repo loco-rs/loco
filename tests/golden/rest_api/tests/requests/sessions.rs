@@ -1,0 +1,53 @@
+use rest_api::{app::App, models::session::Session};
+
+use loco_rs::testing::prelude::*;
+use serde_json::{json, Value};
+
+#[tokio::test]
+async fn the_right_password_answers_a_token_that_can_be_revoked() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let body = json!({ "email": " Ann@example.com", "password": "password" });
+    let res = app.request.post("/api/session").json(&body).await;
+    res.assert_status_ok();
+    let token = res.json::<Value>()["token"]
+        .as_str()
+        .expect("a token")
+        .to_string();
+
+    let who = app
+        .request
+        .get("/api/session")
+        .authorization_bearer(&token)
+        .await;
+    assert_eq!(who.json::<Value>()["email"], "ann@example.com");
+
+    let res = app
+        .request
+        .delete("/api/session")
+        .authorization_bearer(&token)
+        .await;
+    res.assert_status_ok();
+    let who = app
+        .request
+        .get("/api/session")
+        .authorization_bearer(&token)
+        .await;
+    who.assert_status_unauthorized();
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_wrong_password_does_not() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    for (email, password) in [
+        ("ann@example.com", "wrong"),
+        ("bob@example.com", "password"),
+        ("ann@example.com", ""),
+    ] {
+        let body = json!({ "email": email, "password": password });
+        let res = app.request.post("/api/session").json(&body).await;
+        res.assert_status_unauthorized();
+    }
+    assert_eq!(Session::query().count().on(&app.ctx.db).await?, 0);
+    Ok(())
+}

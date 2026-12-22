@@ -3,38 +3,32 @@ source: loco-gen/tests/templates/controller.rs
 expression: "fs::read_to_string(test_controllers_path.join(\"movie.rs\")).expect(\"test file missing\")"
 ---
 use tester::app::App;
+
 use loco_rs::testing::prelude::*;
-use serial_test::serial;
 
 #[tokio::test]
-#[serial]
-async fn can_get_movies() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api/movies").await;
-        assert_eq!(res.status_code(), 200);
+async fn can_get_movies() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let res = app.request.get("/api/movies").await;
+    res.assert_status_ok();
 
-        // you can assert content like this:
-        // assert_eq!(res.text(), "content");
-    })
-    .await;
+    // you can assert content like this:
+    // assert_eq!(res.text(), "content");
+    Ok(())
 }
 
 #[tokio::test]
-#[serial]
-async fn can_call_GET() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api/movies/GET").await;
-        assert_eq!(res.status_code(), 200);
-    })
-    .await;
+async fn can_call_GET() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let res = app.request.get("/api/movies/GET").await;
+    res.assert_status_ok();
+    Ok(())
 }
 
 #[tokio::test]
-#[serial]
-async fn can_call_POST() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api/movies/POST").await;
-        assert_eq!(res.status_code(), 200);
-    })
-    .await;
+async fn can_call_POST() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let res = app.request.get("/api/movies/POST").await;
+    res.assert_status_ok();
+    Ok(())
 }

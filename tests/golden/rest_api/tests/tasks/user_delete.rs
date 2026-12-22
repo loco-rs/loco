@@ -1,39 +1,23 @@
-use loco_rs::task;
-use rest_api::{
-    app::App,
-    models::users::{RegisterParams, User},
-};
+use rest_api::{app::App, models::user::User};
 
-use loco_rs::boot::run_task;
-use serial_test::serial;
+use loco_rs::testing::prelude::*;
 
+/// Destroys a user of its own, not a fixture: every test signs in the same
+/// fixtures, and on PostgreSQL deleting one would wait for all of them.
 #[tokio::test]
-#[serial]
-async fn can_run_user_delete_by_pid() {
-    let boot = crate::support::boot_test().await.unwrap();
-
-    let user = User::create_with_password(
-        &RegisterParams {
-            email: "test@example.com".to_string(),
-            password: "securepassword".to_string(),
-            name: "Test User".to_string(),
-        },
-        &boot.app_context.db,
+async fn deletes_the_user_with_an_email() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let email = "gone@example.com";
+    app.run_task(
+        "user:create",
+        &[("email", email), ("password", "securepassword")],
     )
-    .await
-    .unwrap();
+    .await?;
 
-    let pid = user.pid;
+    app.run_task("user:delete", &[("email", email), ("force", "true")])
+        .await?;
 
-    let vars = task::Vars::from_cli_args(vec![
-        ("pid".to_string(), pid.to_string()),
-        ("force".to_string(), "true".to_string()),
-    ]);
-
-    run_task::<App>(&boot.app_context, Some(&"user:delete".to_string()), &vars)
-        .await
-        .unwrap();
-
-    let user = User::find_by_pid(&pid.to_string(), &boot.app_context.db).await;
-    assert!(user.is_err());
+    let user = app.scope(User::find_by_email(email)).await?;
+    assert!(user.is_none());
+    Ok(())
 }

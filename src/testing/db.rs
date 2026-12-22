@@ -1,9 +1,6 @@
 #[cfg(feature = "postgres")]
 use crate::hash;
-use crate::{
-    app::{AppContext, Hooks},
-    db, Error, Result,
-};
+use crate::{db, Error, Result};
 #[cfg(feature = "postgres")]
 use sqlx::{AssertSqlSafe, Pool, Postgres};
 use std::future::Future;
@@ -12,45 +9,6 @@ use std::pin::Pin;
 use tree_fs::TreeBuilder;
 #[cfg(feature = "postgres")]
 use url::Url;
-
-/// Seeds data into the database.
-///
-///
-/// # Errors
-/// When seed fails
-///
-/// # Example
-///
-/// The provided example demonstrates how to boot the test case and run seed
-/// data.
-///
-/// ```rust,ignore
-/// use myapp::app::App;
-/// use loco_rs::testing::prelude::*;
-///
-/// #[tokio::test]
-/// async fn test_create_user() {
-///     let boot = boot_test::<App>().await;
-///     seed::<App>(&boot.app_context).await.unwrap();
-///
-///     /// .....
-///     assert!(false)
-/// }
-/// ```
-pub async fn seed<H: Hooks>(ctx: &AppContext) -> Result<()> {
-    let path = std::path::Path::new("src/fixtures");
-    ctx.db_scope(|| H::seed(ctx, path)).await
-}
-
-/// Applies the app's migrations to the context's database, for tests that boot with
-/// `auto_migrate: false`.
-///
-/// # Errors
-/// When a migration fails.
-#[cfg(loco_db)]
-pub async fn migrate<H: Hooks>(ctx: &AppContext) -> Result<()> {
-    db::migrate::<H>(&ctx.db).await
-}
 
 /// Initializes a test database connection.
 ///

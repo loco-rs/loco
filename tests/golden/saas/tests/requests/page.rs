@@ -1,4 +1,6 @@
-use serial_test::serial;
+use saas::app::App;
+
+use loco_rs::testing::prelude::*;
 
 /// The server-side rendered root page.
 ///
@@ -8,19 +10,18 @@ use serial_test::serial;
 /// exactly how the starter came to ship a template that no request could
 /// reach.
 #[tokio::test]
-#[serial]
-async fn can_get_home_page() {
-    crate::support::request(|request, _ctx| async move {
-        let res = request.get("/").await;
+async fn can_get_home_page() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-        assert_eq!(res.status_code(), 200);
-        assert!(
-            res.text().contains("Hello World"),
-            "expected the rendered view, got: {}",
-            res.text()
-        );
-    })
-    .await;
+    let res = app.request.get("/").await;
+
+    res.assert_status_ok();
+    assert!(
+        res.text().contains("Hello World"),
+        "expected the rendered view, got: {}",
+        res.text()
+    );
+    Ok(())
 }
 
 /// A browser asking for a page that does not exist gets
@@ -28,20 +29,20 @@ async fn can_get_home_page() {
 /// middleware renders it; `config/test.yaml` turns the `fallback` middleware
 /// off (as production does) so the unmatched route reaches it.
 #[tokio::test]
-#[serial]
-async fn unknown_page_renders_the_html_404() {
-    crate::support::request(|request, _ctx| async move {
-        let res = request
-            .get("/no/such/page")
-            .add_header(axum::http::header::ACCEPT, "text/html")
-            .await;
+async fn unknown_page_renders_the_html_404() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-        assert_eq!(res.status_code(), 404);
-        assert!(
-            res.text().contains("404 not_found"),
-            "expected the errors/404.html page, got: {}",
-            res.text()
-        );
-    })
-    .await;
+    let res = app
+        .request
+        .get("/no/such/page")
+        .add_header(axum::http::header::ACCEPT, "text/html")
+        .await;
+
+    res.assert_status_not_found();
+    assert!(
+        res.text().contains("404 not_found"),
+        "expected the errors/404.html page, got: {}",
+        res.text()
+    );
+    Ok(())
 }

@@ -108,12 +108,12 @@ fn the_auth_flag_protects_every_generated_handler_and_its_test() {
     let test = fs::read_to_string(tree_fs.root.join("tests/requests/movie.rs"))
         .expect("test file missing");
     assert!(
-        !test.contains("200"),
+        !test.contains("assert_status_ok"),
         "the generated test must not assert 200 against a route that now requires a \
          JWT:\n{test}"
     );
     assert_eq!(
-        test.matches("401").count(),
+        test.matches("assert_status_unauthorized").count(),
         2,
         "both generated tests should assert the route is protected:\n{test}"
     );

@@ -1,0 +1,91 @@
+use loco_rs::prelude::*;
+
+use super::session::Session;
+
+/// Someone who can sign in. `#[has_secure_password]` adds the `password_digest`
+/// column and the `password` that is set but never stored; `authenticate`
+/// checks one against the digest.
+#[model(crate = loco_rs::orm, timestamps)]
+#[derive(serde::Deserialize)]
+#[has_secure_password]
+#[has_many(sessions: Session, dependent = delete)]
+pub struct User {
+    pub id: Id<User>,
+    #[column(normalize = normalize_email)]
+    #[validate(email, uniqueness)]
+    pub email: String,
+}
+
+// `normalize` hands over the value being set.
+#[allow(clippy::needless_pass_by_value)]
+fn normalize_email(email: String) -> String {
+    email.trim().to_lowercase()
+}
+
+impl User {
+    /// Creates a user who can sign in with `password`.
+    ///
+    /// # Errors
+    ///
+    /// When the email or the password is not valid, or the email is taken.
+    pub async fn register(email: &str, password: &str) -> orm::Result<Self> {
+        Self::new()
+            .set(Self::email, email)
+            .set(Self::password, password)
+            .create()
+            .await
+    }
+
+    /// The user with this email address.
+    ///
+    /// # Errors
+    ///
+    /// When the query fails.
+    pub async fn find_by_email(email: &str) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::email.eq(email)).await
+    }
+
+    /// Sets a new password and signs the user out everywhere.
+    ///
+    /// # Errors
+    ///
+    /// When the password is not valid or the confirmation differs from it.
+    pub async fn reset_password(self, password: &str, confirmation: &str) -> orm::Result<Self> {
+        // An empty string would leave the password as it is; none is an error.
+        let password = Some(password.to_owned()).filter(|p| !p.is_empty());
+        orm::transaction(async |_| {
+            let user = self
+                .change()
+                .set(Self::password, password)
+                .set(Self::password_confirmation, confirmation)
+                .update()
+                .await?;
+            user.sign_out_everywhere().await?;
+            Ok(user)
+        })
+        .await
+    }
+
+    /// Ends every session of this user.
+    ///
+    /// # Errors
+    ///
+    /// When the delete fails.
+    pub async fn sign_out_everywhere(&self) -> orm::Result<u64> {
+        Session::filter(Session::user_id.eq(self.id))
+            .delete_all()
+            .await
+    }
+}
+
+/// What `CurrentUser<User>` loads: the user of the session whose token the
+/// request holds. Deleting the session signs that browser out.
+#[async_trait]
+impl SessionUser for User {
+    async fn find_by_session_id(_ctx: &AppContext, token: &str) -> Result<Option<Self>> {
+        let owner = Self::query()
+            .joins(Self::sessions)
+            .filter(Session::token.eq(token));
+        Ok(owner.first().await?)
+    }
+}

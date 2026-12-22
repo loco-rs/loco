@@ -67,13 +67,10 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     }
     ensure_requests_module(rrgen, appinfo)?;
 
-    let support = rrgen.exists("tests/support/mod.rs");
     let vars = json!({
         "pkg_name": appinfo.app_name,
         "ts": crate::migration::next_timestamp(root),
         "html": html,
-        "support": support,
-        "request": if support { "request" } else { "request::<App, _, _>" },
     });
     let mut results = crate::render_template(rrgen, Path::new("authentication/common"), &vars)?;
     let kind = if html { "html" } else { "api" };

@@ -472,62 +472,6 @@ async fn status_of(err: impl Into<loco_rs::Error>) -> (StatusCode, serde_json::V
     (status, serde_json::from_slice(&body).unwrap_or_default())
 }
 
-/// `loco_rs::testing::boot_test_with_create_db_from`: a database of its own per boot,
-/// migrated by the boot, served by the router, and gone once the value is dropped.
-#[tokio::test]
-async fn shared_test_boot_makes_and_drops_a_database_of_its_own() {
-    use loco_rs::testing::prelude::boot_test_with_create_db_from;
-
-    on_each_dialect(|test_db| async move {
-        let config = test_db.config();
-        let boot = boot_test_with_create_db_from::<SeamApp>(config)
-            .await
-            .expect("boot");
-        let uri = boot.app_context.config.database.uri.clone();
-        assert_ne!(uri, test_db.uri, "the boot made a database of its own");
-
-        let rows = db::status::<SeamApp>(&boot.app_context.db).await.unwrap();
-        assert!(rows.iter().all(|r| r.state == MigrationState::Applied));
-
-        let server = TestServer::new(boot.router.clone().expect("a router")).expect("server");
-        let created = server
-            .post("/notes")
-            .json(&serde_json::json!({"slug": "own", "title": "Own"}))
-            .await;
-        assert_eq!(created.status_code(), StatusCode::CREATED);
-        assert_eq!(
-            Note::query()
-                .count()
-                .on(&boot.app_context.db)
-                .await
-                .unwrap(),
-            1
-        );
-
-        // The original database was never touched.
-        let original = Db::connect(&test_db.uri).await.expect("connect");
-        assert!(db::status::<SeamApp>(&original)
-            .await
-            .unwrap()
-            .iter()
-            .all(|r| r.state != MigrationState::Applied));
-        original.close().await;
-
-        // Dropped with connections still open in the pool.
-        drop(server);
-        drop(boot);
-        if uri.starts_with("postgres") {
-            assert!(
-                Db::connect(&uri).await.is_err(),
-                "the test database is gone"
-            );
-        }
-
-        test_db.drop_db().await;
-    })
-    .await;
-}
-
 #[tokio::test]
 async fn every_orm_error_maps_to_a_status() {
     use loco_orm::Error as E;
@@ -986,9 +930,7 @@ async fn converge_follows_the_config_switches() {
     let ctx = boot.app_context;
     let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
     assert_eq!(rows[0].state, MigrationState::Pending);
-    loco_rs::testing::db::migrate::<SeamApp>(&ctx)
-        .await
-        .unwrap();
+    db::migrate::<SeamApp>(&ctx.db).await.unwrap();
     let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
     assert_eq!(rows[0].state, MigrationState::Applied);
 
@@ -1226,6 +1168,12 @@ async fn boot_test_runs_each_test_in_a_transaction_rolled_back_at_the_end() {
         assert_eq!(Note::query().count().on(&other).await.unwrap(), 1);
         other.close().await;
         drop(isolated);
+        if uri.starts_with("postgres") {
+            assert!(
+                Db::connect(&uri).await.is_err(),
+                "the test database is gone"
+            );
+        }
 
         test_db.drop_db().await;
     })

@@ -97,6 +97,8 @@ fn writes_the_files_and_wires_them() {
             "src/controllers/passwords.rs",
             "tests/requests/sessions.rs",
             "tests/requests/passwords.rs",
+            "tests/requests/prepare_data.rs",
+            "tests/fixtures/users.yml",
         ] {
             assert_snapshot!(
                 format!("generate[{kind}_{}]", file.replace(['/', '.'], "_")),

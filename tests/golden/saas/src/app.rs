@@ -1,6 +1,6 @@
 use crate::settings::AppSettings;
 #[allow(unused_imports)]
-use crate::{initializers, jobs::download_job::DownloadJob, models::users::User, routes, tasks};
+use crate::{initializers, jobs::download_job::DownloadJob, models::user::User, routes, tasks};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     boot::{create_app, BootResult, StartMode},
@@ -16,6 +16,10 @@ use std::path::Path;
 
 pub struct App;
 impl Hooks for App {
+    fn authentication() -> loco_rs::auth::Authentication {
+        loco_rs::auth::Authentication::by::<crate::models::user::User>()
+    }
+
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
     }

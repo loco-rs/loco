@@ -1,7 +1,7 @@
-use loco_rs::prelude::*;
-use serial_test::serial;
-
+use saas::app::App;
 use saas::models::posts::Post;
+
+use loco_rs::testing::prelude::*;
 
 /// The `Post` model matches the table its migration created.
 ///
@@ -9,14 +9,9 @@ use saas::models::posts::Post;
 /// never ran or the model and the schema disagree: a renamed column, a type
 /// that does not round-trip. Extend it as the model grows.
 #[tokio::test]
-#[serial]
-async fn can_query_posts() {
-    let boot = crate::support::boot_test()
-        .await
-        .expect("Failed to boot test application");
+async fn can_query_posts() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-    Post::count()
-        .on(&boot.app_context.db)
-        .await
-        .expect("`posts` should be queryable: the model and its migration must agree");
+    Post::count().on(&app.ctx.db).await?;
+    Ok(())
 }

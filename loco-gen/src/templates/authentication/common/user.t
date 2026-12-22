@@ -33,6 +33,8 @@ pub struct User {
     pub email: String,
 }
 
+// `normalize` hands over the value being set.
+#[allow(clippy::needless_pass_by_value)]
 fn normalize_email(email: String) -> String {
     email.trim().to_lowercase()
 }

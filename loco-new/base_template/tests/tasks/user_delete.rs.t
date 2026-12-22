@@ -1,23 +1,23 @@
-use loco_rs::{boot::run_task, task};
 use {{settings.module_name}}::{app::App, models::user::User};
-use serial_test::serial;
 
+use loco_rs::testing::prelude::*;
+
+/// Destroys a user of its own, not a fixture: every test signs in the same
+/// fixtures, and on PostgreSQL deleting one would wait for all of them.
 #[tokio::test]
-#[serial]
-async fn deletes_the_user_with_an_email() {
-    let boot = crate::support::boot_test().await.unwrap();
-    User::register("test@example.com", "securepassword")
-        .await
-        .unwrap();
+async fn deletes_the_user_with_an_email() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let email = "gone@example.com";
+    app.run_task(
+        "user:create",
+        &[("email", email), ("password", "securepassword")],
+    )
+    .await?;
 
-    let vars = task::Vars::from_cli_args(vec![
-        ("email".to_string(), "test@example.com".to_string()),
-        ("force".to_string(), "true".to_string()),
-    ]);
-    run_task::<App>(&boot.app_context, Some(&"user:delete".to_string()), &vars)
-        .await
-        .unwrap();
+    app.run_task("user:delete", &[("email", email), ("force", "true")])
+        .await?;
 
-    let user = User::find_by_email("test@example.com").await.unwrap();
+    let user = app.scope(User::find_by_email(email)).await?;
     assert!(user.is_none());
+    Ok(())
 }

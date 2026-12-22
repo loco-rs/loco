@@ -77,6 +77,13 @@ impl TestApp {
         self.ctx.db.scope(fut).await
     }
 
+    /// Without a database there is nothing to scope: `fut` runs as it is, so
+    /// one test reads the same in every app.
+    #[cfg(not(loco_db))]
+    pub async fn scope<F: Future>(&self, fut: F) -> F::Output {
+        fut.await
+    }
+
     /// The `M` fixture labelled `label`, as this test sees it (Rails'
     /// `users(:ann)`): `app.fixture::<User>("ann").await?`.
     ///

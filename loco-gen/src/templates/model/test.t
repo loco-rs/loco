@@ -9,10 +9,10 @@ injections:
   skip_if: "mod {{plural_snake}};"
   content: "mod {{plural_snake}};"
 ---
-use loco_rs::prelude::*;
-use serial_test::serial;
-
+use {{pkg_name}}::app::App;
 use {{pkg_name}}::models::{{plural_snake}}::{{model}};
+
+use loco_rs::testing::prelude::*;
 
 /// The `{{model}}` model matches the table its migration created.
 ///
@@ -20,14 +20,9 @@ use {{pkg_name}}::models::{{plural_snake}}::{{model}};
 /// never ran or the model and the schema disagree: a renamed column, a type
 /// that does not round-trip. Extend it as the model grows.
 #[tokio::test]
-#[serial]
-async fn can_query_{{plural_snake}}() {
-    let boot = crate::support::boot_test()
-        .await
-        .expect("Failed to boot test application");
+async fn can_query_{{plural_snake}}() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-    {{model}}::count()
-        .on(&boot.app_context.db)
-        .await
-        .expect("`{{plural_snake}}` should be queryable: the model and its migration must agree");
+    {{model}}::count().on(&app.ctx.db).await?;
+    Ok(())
 }

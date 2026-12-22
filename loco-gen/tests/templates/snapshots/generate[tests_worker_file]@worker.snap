@@ -2,15 +2,14 @@
 source: loco-gen/tests/templates/worker.rs
 expression: "fs::read_to_string(tests_worker_path.join(\"register_email.rs\")).expect(\"Failed to read generated tests worker file: register_email.rs\")"
 ---
-use loco_rs::{bgworker::BackgroundWorker, testing::prelude::*};
 use tester::{
     app::App,
     workers::register_email::{Worker, WorkerArgs},
 };
-use serial_test::serial;
+
+use loco_rs::{bgworker::BackgroundWorker, testing::prelude::*};
 
 #[tokio::test]
-#[serial]
 async fn test_run_register_email_worker() {
     let boot = boot_test::<App>().await.unwrap();
 
