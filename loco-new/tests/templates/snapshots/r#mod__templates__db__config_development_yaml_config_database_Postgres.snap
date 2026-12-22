@@ -9,6 +9,8 @@ Mapping {
     "idle_timeout": String("<%= get_env(name=\"DB_IDLE_TIMEOUT\", default=\"500\") %>"),
     "min_connections": String("<%= get_env(name=\"DB_MIN_CONNECTIONS\", default=\"1\") %>"),
     "max_connections": String("<%= get_env(name=\"DB_MAX_CONNECTIONS\", default=\"5\") %>"),
+    "strict_loading_by_default": Bool(true),
+    "query_log_tags": Bool(true),
     "auto_migrate": Bool(true),
     "dangerously_truncate": Bool(false),
     "dangerously_recreate": Bool(false),

@@ -23,7 +23,9 @@ costs:
 
  */
 impl From<serde_json::Error> for Error {
+    #[track_caller]
     fn from(val: serde_json::Error) -> Self {
+        crate::instrumentation::error_raised(std::panic::Location::caller());
         Self::JSON(val).bt()
     }
 }
@@ -207,7 +209,9 @@ pub enum Error {
 
 #[cfg(loco_db)]
 impl From<loco_orm::Error> for Error {
+    #[track_caller]
     fn from(err: loco_orm::Error) -> Self {
+        crate::instrumentation::error_raised(std::panic::Location::caller());
         Self::Orm(Box::new(err))
     }
 }
@@ -226,15 +230,21 @@ impl loco_orm::AsDbError for Error {
 }
 
 impl Error {
+    #[track_caller]
     pub fn wrap(err: impl std::error::Error + Send + Sync + 'static) -> Self {
+        crate::instrumentation::error_raised(std::panic::Location::caller());
         Self::Any(Box::new(err)) //.bt()
     }
 
+    #[track_caller]
     pub fn msg(err: impl std::error::Error + Send + Sync + 'static) -> Self {
+        crate::instrumentation::error_raised(std::panic::Location::caller());
         Self::Message(err.to_string()) //.bt()
     }
     #[must_use]
+    #[track_caller]
     pub fn string(s: &str) -> Self {
+        crate::instrumentation::error_raised(std::panic::Location::caller());
         Self::Message(s.to_string())
     }
     #[must_use]

@@ -7,10 +7,14 @@
 //! compiled once per model, whatever it runs on. The price is a boxed future per statement
 //! and an indirect call per question asked of the executor.
 
+use std::cell::Cell;
 use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
+use std::panic::Location;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
 use tokio::task::futures::TaskLocalFuture;
 
@@ -178,6 +182,99 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __as_db dyn_as_db() -> Option<&Db>;
     sync __bulk_pool dyn_bulk_pool() -> Option<&Db>;
 });
+
+thread_local! {
+    /// Where in the program the terminal now being polled was called (the `↳` line of the SQL
+    /// log).
+    static SOURCE: Cell<Option<&'static Location<'static>>> = const { Cell::new(None) };
+}
+
+/// Set once a statement hook is registered anywhere: until then no terminal tracks its call
+/// site, which keeps the cost of this to one load and one branch.
+static LISTENING: AtomicBool = AtomicBool::new(false);
+
+/// Whether any statement hook was ever registered.
+#[doc(hidden)]
+#[inline]
+pub fn __listening() -> bool {
+    LISTENING.load(Ordering::Relaxed)
+}
+
+/// A statement hook was registered.
+pub(super) fn track_sources() {
+    LISTENING.store(true, Ordering::Relaxed);
+}
+
+pin_project_lite::pin_project! {
+    /// A terminal's future, with its call site in scope while it is polled.
+    #[doc(hidden)]
+    pub struct Sourced<F> {
+        #[pin]
+        fut: F,
+        at: Option<&'static Location<'static>>,
+    }
+}
+
+/// Puts the previous call site back, also when the poll panics.
+struct Restore(Option<&'static Location<'static>>);
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        SOURCE.set(self.0);
+    }
+}
+
+impl<F: Future> Future for Sourced<F> {
+    type Output = F::Output;
+
+    #[inline]
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<F::Output> {
+        let this = self.project();
+        let _restore = this.at.map(|at| Restore(SOURCE.replace(Some(at))));
+        this.fut.poll(cx)
+    }
+}
+
+/// `fut` with `at` as the call site its statements report, once anything listens. No
+/// allocation: a thread-local swap around each poll.
+#[doc(hidden)]
+#[allow(
+    clippy::inline_always,
+    reason = "a call here copies the whole future twice more"
+)]
+#[inline(always)]
+pub fn __source<F: Future>(at: &'static Location<'static>, fut: F) -> Sourced<F> {
+    let at = if LISTENING.load(Ordering::Relaxed) {
+        Some(reported_source(at))
+    } else {
+        None
+    };
+    Sourced { fut, at }
+}
+
+/// A terminal the ORM calls on the program's behalf (`find_or_create_by` reading first) reports
+/// the program's call, not its own.
+#[cold]
+fn reported_source(at: &'static Location<'static>) -> &'static Location<'static> {
+    if at.file().starts_with(orm_source_dir()) {
+        current_source().unwrap_or(at)
+    } else {
+        at
+    }
+}
+
+/// This crate's `src/` as [`Location::file`] spells it.
+fn orm_source_dir() -> &'static str {
+    let here = Location::caller().file();
+    here.strip_suffix("exec/erased.rs")
+        .or_else(|| here.strip_suffix("exec\\erased.rs"))
+        .unwrap_or(here)
+}
+
+/// The call site of the terminal now running, if any.
+pub(super) fn current_source() -> Option<&'static Location<'static>> {
+    SOURCE.get()
+}
 
 /// A statement waiting to run: `.await` runs it on the executor in scope ([`Current`]: the
 /// enclosing transaction or [`Db::scope`]); `.on(&e)` runs it on `e`

@@ -88,7 +88,8 @@ impl MiddlewareLayer for Middleware {
                     tracing::error_span!(
                         "http-request",
                         "http.method" = tracing::field::display(request.method()),
-                        "http.uri" = tracing::field::display(request.uri()),
+                        "http.uri" =
+                            tracing::field::display(crate::instrumentation::masked_uri(request)),
                         "http.version" = tracing::field::debug(request.version()),
                         "http.user_agent" = tracing::field::display(user_agent),
                         "environment" = tracing::field::display(env),

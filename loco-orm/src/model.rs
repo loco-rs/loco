@@ -3046,7 +3046,11 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_of(self, relation, Self::STRICT_BY_DEFAULT)
+        related_of(
+            self,
+            relation,
+            Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default(),
+        )
     }
 
     /// [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
@@ -3068,7 +3072,11 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_unscoped_of(self, relation, Self::STRICT_BY_DEFAULT)
+        related_unscoped_of(
+            self,
+            relation,
+            Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default(),
+        )
     }
 
     /// This record marked `strict_loading` (Rails `strict_loading!`, D1326): it comes back as the
@@ -3094,7 +3102,7 @@ pub trait Record: Keyed {
     /// Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
     /// the loaded form answers for the mark it carries.
     fn is_strict_loading(&self) -> bool {
-        Self::STRICT_BY_DEFAULT
+        Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default()
     }
 
     /// Rails `strict_loading_all?`: the mode of the record is `:all`, the default, whether or not the record

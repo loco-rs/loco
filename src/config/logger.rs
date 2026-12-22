@@ -37,7 +37,10 @@ pub struct Logger {
 
     /// Set the logger format.
     ///
-    /// * options: `compact` | `pretty` | `json`
+    /// * options: `compact` | `pretty` | `json` | `rails`
+    ///
+    /// `rails` prints one block per request (`Started .. Completed ..`) with
+    /// its SQL; `json` writes the same as one object per line.
     /// * default: `compact`
     #[serde(default)]
     pub format: logger::Format,
@@ -48,6 +51,13 @@ pub struct Logger {
     /// libraries. See more [here](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives)
     #[serde(default)]
     pub override_filter: Option<String>,
+
+    /// Enable the `process_action.controller`, `sql.orm`, `perform.job` and
+    /// `deliver.mailer` spans, for an exporter such as OpenTelemetry added with
+    /// `Hooks::log_layers`. Off, they cost nothing and `compact` lines carry
+    /// no span fields; `format: rails` always has them on.
+    #[serde(default)]
+    pub spans: bool,
 
     /// The parts of a name that keep its value out of the log, Rails'
     /// `config.filter_parameters`: `passw` filters `password=..` in a URL, a

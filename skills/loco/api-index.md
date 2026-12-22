@@ -24,6 +24,7 @@ since they restate the trait's own API.
 
 - `type` **Result** — Application results options list
 - `enum` **VersionCheckError**
+- `macro` **context** — The context of an error report: `context!(post_id = post.id, plan = "pro")`
 - `macro` **resource** — The singular resource of a controller module: Rails' `resource :profile`
 - `macro` **resources** — The resources of a controller module: Rails' `resources :posts`
 - `fn` **run_script**`(script: impl Trait) -> Result<()>` — Runs `script` with the app's context, its database in scope and the
@@ -35,7 +36,7 @@ since they restate the trait's own API.
 - `variant` **LockfileError**
 ## `app`
 
-- `struct` **AppContext**` { environment: Environment, db: Db, queue_provider: Option<Arc<Queue>>, config: Config, mailer: EmailSender, storage: Arc<Storage>, cache: Arc<Cache>, shared_store: Arc<SharedStore>, clock: Clock, routes: RouteTable }` — Represents the application context for a web server
+- `struct` **AppContext**` { environment: Environment, db: Db, queue_provider: Option<Arc<Queue>>, config: Config, mailer: EmailSender, storage: Arc<Storage>, cache: Arc<Cache>, shared_store: Arc<SharedStore>, clock: Clock, routes: RouteTable, errors: ErrorReporter }` — Represents the application context for a web server
 - `struct` **AppContextBuilder** — Builder for [`AppContext`]
 - `trait` **Hooks** — A trait that defines hooks for customizing and extending the behavior of a
 - `trait` **Initializer** — An initializer
@@ -57,6 +58,7 @@ since they restate the trait's own API.
 - `fn` **build**`(self: Self) -> AppContext` — Finalize the [`AppContext`], filling any unset optional component with a
 - `fn` **cache**`(self: Self, cache: Arc<Cache>) -> Self` — Set the cache (default: null cache)
 - `fn` **clock**`(self: Self, clock: Clock) -> Self` — Set the clock (default: the system clock)
+- `fn` **errors**`(self: Self, errors: ErrorReporter) -> Self` — Set the error reporter (default: the `log` sink alone)
 - `fn` **mailer**`(self: Self, mailer: EmailSender) -> Self` — Set the email sender (default: none)
 - `fn` **queue_provider**`(self: Self, queue_provider: Arc<Queue>) -> Self` — Set the background-queue provider (default: none)
 - `fn` **routes**`(self: Self, routes: RouteTable) -> Self` — Set the route table (default: an empty one, which the boot replaces
@@ -79,6 +81,7 @@ since they restate the trait's own API.
 - `fn` **initializers**`(_ctx: &AppContext) -> impl Trait` — Provide a list of initializers
 - `fn` **jobs**`(_jobs: &mut Jobs)` — Lists the app's [`Job`](crate::jobs::Job) types (`jobs.register::<NotifyCommentersJob>()`),
 - `fn` **load_config**`(env: &Environment) -> impl Trait` — Loads the configuration settings for the application based on the given environment
+- `fn` **log_layers**`(_ctx: &AppContext) -> Result<Vec<BoxedLayer>>` — More tracing layers next to Loco's own, such as an OpenTelemetry
 - `fn` **middleware**`(_stack: &mut MiddlewareStack)` — Changes the order of the middleware and adds the app's own layers, by
 - `fn` **middlewares**`(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` — Provide a list of middlewares
 - `fn` **migrations**`() -> Migrations` — The app's migrations, in order: `crate::migrations::all()` (built with
@@ -792,12 +795,18 @@ since they restate the trait's own API.
 - `fn` **from**`(pool: Pool<RedisConnectionManager>) -> Box<dyn CacheDriver>` — Constructs a new [`Redis`] instance from a given connection pool
 ## `cli`
 
+- `struct` **Audit** — A production write that was allowed; [`Audit::record`] writes its line to
 - `enum` **DeploymentKind**
 - `struct` **Reply**` { json: Value, text: String }` — What a command reports on success: the JSON fields printed under
 - `enum` **RoutesFormat** — How `cargo loco routes` prints
 - `fn` **format_templates_as_tree**`(paths: Vec<PathBuf>) -> String`
 - `fn` **main**`() -> Result<()>` — # Main CLI Function
 - `fn` **playground**`() -> Result<AppContext>` — run playgroup code
+- `fn` **require_write**`(command: &str, write: bool, environment: &Environment) -> Result<Option<Audit>, CliError>` — Allow `command`, which writes: outside production always, in production only
+
+### `Audit`
+
+- `fn` **record**`(self: &Self)` — Write the audit line through the logger
 
 ### `DeploymentKind`
 
@@ -890,10 +899,10 @@ since they restate the trait's own API.
 - `enum` **CacheConfig** — Cache configurations for the application
 - `struct` **Config**` { logger: Logger, server: Server, database: Database, cache: CacheConfig, storage: StorageConfig, queue: Option<QueueConfig>, auth: Option<Auth>, workers: Workers, mailer: Option<Mailer>, notifications: Option<Notifications>, webhooks: BTreeMap<String, Webhook>, initializers: Option<Initializers>, settings: Option<Value>, scheduler: Option<Config>, errors: Errors }` — Main application configuration structure
 - `const` **DEV_SESSION_SECRET** — The secret every signed cookie is keyed off when `auth.session.secret` is
-- `struct` **Database**` { uri: String, replica_uri: Option<String>, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig }` — Database configuration
+- `struct` **Database**` { uri: String, replica_uri: Option<String>, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig, strict_loading_by_default: bool, query_log_tags: bool }` — Database configuration
 - `struct` **DatabaseCacheConfig**` { sweep_every: u64, sweep_batch: u64 }` — Settings of the database cache (`cache.kind: Database`). Both fields have
 - `struct` **EmailNotifications**` { to: Vec<String>, from: Option<String> }` — Default email destination
-- `struct` **Errors**` { validation_response: ValidationResponse, pages: bool }` — How errors are turned into responses
+- `struct` **Errors**` { validation_response: ValidationResponse, pages: bool, debug_page: Option<bool>, sinks: Vec<String> }` — How errors are turned into responses
 - `struct` **GcpStorageConfig**` { bucket: String, credential_path: String }`
 - `struct` **InMemCacheConfig**` { max_capacity: u64 }`
 - `type` **Initializers** — Initializers configuration
@@ -901,7 +910,7 @@ since they restate the trait's own API.
 - `enum` **JWTLocation** — Defines the authentication mechanism for middleware
 - `enum` **JWTLocationConfig** — Configuration for JWT location(s) - supports both single location and multiple locations
 - `struct` **LocalStorageConfig**` { path: Option<String> }`
-- `struct` **Logger**` { enable: bool, pretty_backtrace: bool, level: LogLevel, format: Format, override_filter: Option<String>, filter_parameters: Option<Vec<String>>, file_appender: Option<LoggerFileAppender> }` — Logger configuration
+- `struct` **Logger**` { enable: bool, pretty_backtrace: bool, level: LogLevel, format: Format, override_filter: Option<String>, spans: bool, filter_parameters: Option<Vec<String>>, file_appender: Option<LoggerFileAppender> }` — Logger configuration
 - `struct` **LoggerFileAppender**` { enable: bool, non_blocking: bool, level: LogLevel, format: Format, rotation: Rotation, dir: Option<String>, filename_prefix: Option<String>, filename_suffix: Option<String>, max_log_files: usize }`
 - `struct` **Mailer**` { smtp: Option<SmtpMailer>, stub: bool, defaults: MailerDefaults }` — Mailer configuration
 - `struct` **MailerAuth**` { user: String, password: String }` — Authentication details for the mailer
@@ -2022,6 +2031,23 @@ since they restate the trait's own API.
 - `variant` **Test**
 - `fn` **load**`(self: &Self) -> Result<Config>` — Load environment variables from local configuration
 - `fn` **load_from_folder**`(self: &Self, path: &Path) -> Result<Config>` — Load environment variables from the given config path
+## `error_reporter`
+
+- `type` **Context** — The extra facts of one report; build it with [`context!`](crate::context)
+- `struct` **ErrorReport**` { message: String, details: String, context: Context, handled: bool }` — One reported error
+- `struct` **ErrorReporter** — `ctx.errors`: clones share their sinks
+- `trait` **ErrorSink** — A destination for error reports
+
+### `ErrorReporter`
+
+- `fn` **new**`(enabled: Vec<String>) -> Self` — A reporter sending to the sinks named in `enabled`; `log` is built in
+- `fn` **register**`(self: &Self, sink: impl Trait)` — Add a sink. It receives reports when `errors.sinks` names it
+- `fn` **report**`(self: &Self, error: &E, context: Context)` — Report an error the app rescued
+
+### `ErrorSink`
+
+- `fn` **name**`(self: &Self) -> &str` — The name `errors.sinks` switches this sink on by
+- `fn` **report**`(self: &Self, report: &ErrorReport)` — Take one report. It runs on the caller's task, so a sink that sends it
 ## `errors`
 
 - `enum` **Error** — Application-wide error type
@@ -2125,6 +2151,7 @@ since they restate the trait's own API.
 - `fn` **register**`(self: &mut Self) -> &mut Self` — Adds the job `J`. Registering the same job twice is a no-op
 ## `logger`
 
+- `type` **BoxedLayer** — A tracing layer [`Hooks::log_layers`] adds next to Loco's
 - `enum` **Format**
 - `enum` **LogLevel**
 - `enum` **Rotation**
@@ -2137,6 +2164,7 @@ since they restate the trait's own API.
 - `variant` **Compact**
 - `variant` **Json**
 - `variant` **Pretty**
+- `variant` **Rails** — Rails' development log: one block per request with its SQL, other
 
 ### `LogLevel`
 

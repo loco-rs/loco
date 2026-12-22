@@ -2745,6 +2745,21 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
     }
 }
 
+static STRICT_BY_DEFAULT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `ActiveRecord::Base.strict_loading_by_default = value`, for every model in the process: a lazy
+/// `related(..)` on a record is `Error::StrictLoading` unless the record says
+/// `strict_loading_off()` or the relation is declared `strict_loading = false`. Off by default.
+pub fn set_strict_loading_by_default(value: bool) {
+    STRICT_BY_DEFAULT.store(value, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The process-wide default [`set_strict_loading_by_default`] set.
+#[must_use]
+pub fn strict_loading_by_default() -> bool {
+    STRICT_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The mark `strict_loading` puts in a load list (Rails `strict_loading!`, D1326): it loads nothing,
 /// and a row whose set holds it refuses `related(..)` with [`Error::StrictLoading`].
 #[doc(hidden)]
@@ -3572,7 +3587,7 @@ impl<M: Model> LoadSet<M> for () {
     type Output = M;
     const STRICT: bool = false;
     fn strict_in(_values: &()) -> bool {
-        false
+        strict_loading_by_default()
     }
     fn wrap(model: M, _values: ()) -> M {
         model

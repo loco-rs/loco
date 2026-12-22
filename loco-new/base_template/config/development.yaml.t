@@ -8,8 +8,9 @@ logger:
   pretty_backtrace: true
   # Log level, options: trace, debug, info, warn or error.
   level: <%= get_env(name="LOG_LEVEL", default="debug") %>
-  # Define the logging format. options: compact, pretty or json
-  format: compact
+  # Define the logging format. options: rails, compact, pretty or json
+  # `rails` prints one block per request with its SQL.
+  format: rails
   # By default the logger has filtering only logs that came from your code or logs that came from `loco` framework. to see all third party libraries
   # Uncomment the line below to override to see all third party libraries you can enable this config and override the logger filters.
   # override_filter: trace
@@ -162,6 +163,10 @@ database:
   # writer, and a second pooled connection only waits on `busy_timeout`.
   max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>
 {%- endif %}
+  # A lazy association read is an error, so an N+1 shows up here.
+  strict_loading_by_default: true
+  # End each statement with a comment naming the controller and action.
+  query_log_tags: true
   # Run migration up when application loaded
   auto_migrate: true
   # Truncate database when application loaded. This is a dangerous operation, make sure that you using this flag only on dev environments or test mode

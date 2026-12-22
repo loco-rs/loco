@@ -9,6 +9,16 @@ Every command also takes:
 - `--json`: Print one JSON object on stdout instead of text
 - `-y, --yes`: Answer yes to every confirmation instead of prompting
 - `-e, --environment <ENVIRONMENT>`: Specify the environment [default: development]
+- `--write`: Allow a command that writes to run in production
+
+## `cargo loco logs`
+
+Show the development log
+
+- `--since <SINCE>`: Only entries from the last 90s, 5m, 2h or 1d
+- `--level <LEVEL>`: Only entries at least this severe (one of `trace`, `debug`, `info`, `warn`, `error`)
+
+With `--json`: `logs` (array)
 
 ## `cargo loco start`
 
@@ -474,14 +484,12 @@ Alias: `c`
 
 - `-s, --sandbox`: Run in one transaction and roll it back on exit
 - `--read-only`: Run in one read-only transaction. The default in production
-- `--write`: Allow writes in production
 
 ## `cargo loco eval <EXPRESSION>`
 
 Evaluate one console expression and print its value
 
 - `<EXPRESSION>`: The expression
-- `--write`: Allow writes. Without it the database refuses them
 
 With `--json`: `value` (any), `sql` (array), `ms` (number)
 
