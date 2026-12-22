@@ -1,10 +1,26 @@
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{models::users, views::user_search::UserSummary};
+use crate::{models::user::User, views::user_search::UserSummary};
 
-/// Page size when `settings.user_search.page_size` is absent from config.
-const DEFAULT_PAGE_SIZE: u64 = 25;
+/// What this endpoint reads from the `settings:` block.
+#[derive(Debug, Default, Deserialize)]
+pub struct SearchSettings {
+    #[serde(default)]
+    pub user_search: UserSearch,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UserSearch {
+    pub page_size: u64,
+}
+
+/// Page size when `settings.user_search` is absent from config.
+impl Default for UserSearch {
+    fn default() -> Self {
+        Self { page_size: 25 }
+    }
+}
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct SearchParams {
@@ -20,31 +36,23 @@ const fn default_page() -> u64 {
 
 /// Search users by name or email.
 ///
-/// Taking `auth::JWT` is what makes this endpoint authenticated: the extractor
-/// rejects an unauthenticated request with 401 before this body runs, so there
-/// is no "if not logged in" branch to forget.
+/// `CurrentUser<User>` is what makes this endpoint authenticated: a signed-out
+/// request is rejected with 401 before this body runs, so there is no "if not
+/// logged in" branch to forget.
 #[debug_handler]
 pub async fn search(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
+    State(_ctx): State<AppContext>,
+    CurrentUser(_user): CurrentUser<User>,
+    Settings(settings): Settings<SearchSettings>,
     Query(params): Query<SearchParams>,
 ) -> Result<Response> {
     // Page size is configuration, not a literal in the handler.
-    let page_size = ctx
-        .config
-        .settings
-        .as_ref()
-        .and_then(|s| s.get("user_search"))
-        .and_then(|s| s.get("page_size"))
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(DEFAULT_PAGE_SIZE);
-
     let pagination = PaginationQuery {
         page: params.page,
-        page_size,
+        page_size: settings.user_search.page_size,
     };
 
-    let results = users::User::search(&ctx.db, &params.q, &pagination).await?;
+    let results = User::search(&params.q, &pagination).await?;
 
     format::json(UserSummary::page(results))
 }

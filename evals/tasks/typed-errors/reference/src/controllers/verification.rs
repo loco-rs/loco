@@ -1,6 +1,6 @@
 use loco_rs::prelude::*;
 
-use crate::models::users;
+use crate::models::user::User;
 
 /// Mark a user's address verified.
 ///
@@ -9,18 +9,15 @@ use crate::models::users;
 /// passing clippy — the framework's typed errors are what make the status
 /// correct.
 #[debug_handler]
-pub async fn verify(Path(pid): Path<String>, State(ctx): State<AppContext>) -> Result<Response> {
-    // A missing row (`ModelError::EntityNotFound`) converts into Error::NotFound, so `?` already
-    // yields a 404 here; being explicit keeps the mapping readable.
-    let user = users::User::find_by_pid(&pid, &ctx.db)
-        .await
-        .map_err(|_| Error::NotFound)?;
+pub async fn verify(Path(id): Path<i64>) -> Result<Response> {
+    // A missing row is `orm::Error::NotFound`, so `?` already answers 404.
+    let user = User::find(id).await?;
 
     if user.email_verified_at.is_some() {
         return bad_request("user is already verified");
     }
 
-    user.verified(&ctx.db).await?;
+    user.mark_verified().await?;
 
     format::empty_json()
 }

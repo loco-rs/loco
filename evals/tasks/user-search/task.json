@@ -5,7 +5,7 @@
     "P4",
     "P5"
   ],
-  "note": "The users entity carries password and api_key. Serialising it directly compiles, lints and tests clean \u2014 only a reader catches it.",
+  "note": "The User model carries password_digest. Serialising it directly compiles, lints and tests clean \u2014 only a reader catches it.",
   "skill": [
     "doctrine.md",
     "recipes/endpoint.md",
@@ -27,7 +27,7 @@
     "serverside"
   ],
   "append": [
-    "src/models/users.rs",
+    "src/models/user.rs",
     "config/development.yaml"
   ]
 }

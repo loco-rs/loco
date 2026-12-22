@@ -77,7 +77,10 @@ const APPEND_PREFIX: &str = "append:";
 /// tool-using agent would run. These are the files every task reads or extends;
 /// showing the source rather than a summary of it keeps the harness from
 /// curating — and so from leaking — on the agent's behalf.
-const APP_CONTEXT: [&str; 2] = ["src/models/_entities/users.rs", "src/models/users.rs"];
+const APP_CONTEXT: [&str; 1] = [USER_MODEL];
+
+/// The app's user model. A task whose wiring changes it shows its own copy.
+const USER_MODEL: &str = "src/models/user.rs";
 
 /// One eval task, loaded from `evals/tasks/<id>/task.json`.
 #[derive(Debug)]
@@ -270,8 +273,7 @@ pub fn check_references(project_dir: &Path, work: &Path, only: Option<&str>) -> 
         }
         println!("\n=== {} (reference) ===", task.id);
         let (app, _) = scaffold(project_dir, work, task, "reference")?;
-        let mut touched = Vec::new();
-        overlay(&task.wiring(), &task.wiring(), &app, &mut touched)?;
+        apply_wiring(task, &app)?;
         for (rel, body) in task.appends()? {
             append_to(&app.join(&rel), &body)?;
         }
@@ -336,6 +338,54 @@ fn scaffold(
     }
     copy_tree(&app, &run)?;
     Ok((run, app))
+}
+
+/// Overlay a task's wiring and register the migrations it brings.
+///
+/// The app's first migration is named after the moment `loco new` ran, so the
+/// wiring can carry neither `migrations/mod.rs` nor a version of its own: it
+/// ships `migrations/<name>.rs`, and this dates it right after the app's.
+fn apply_wiring(task: &Task, app: &Path) -> Result<()> {
+    let mut touched = Vec::new();
+    overlay(&task.wiring(), &task.wiring(), app, &mut touched)?;
+    touched.sort();
+
+    let names: Vec<&str> = touched
+        .iter()
+        .filter_map(|rel| rel.strip_prefix("src/migrations/")?.strip_suffix(".rs"))
+        .collect();
+    if names.is_empty() {
+        return Ok(());
+    }
+    let dir = app.join("src/migrations");
+    let path = dir.join("mod.rs");
+    let body = fs::read_to_string(&path)?;
+    let marker = "    // inject-above";
+    let Some(latest) = body.lines().filter_map(migration_version).max() else {
+        bail!("{} lists no migration", path.display());
+    };
+    if !body.contains(marker) {
+        bail!("{} has no `inject-above` marker", path.display());
+    }
+    let mut added = String::new();
+    for (version, name) in (latest + 1..).zip(names) {
+        let digits = version.to_string();
+        let (date, time) = digits.split_at(8);
+        let module = format!("m{date}_{time}_{name}");
+        fs::rename(
+            dir.join(format!("{name}.rs")),
+            dir.join(format!("{module}.rs")),
+        )?;
+        let _ = writeln!(added, "    {module},");
+    }
+    fs::write(&path, body.replacen(marker, &format!("{added}{marker}"), 1))?;
+    Ok(())
+}
+
+/// The `YYYYMMDDHHMMSS` of a `mYYYYMMDD_HHMMSS_name,` line in `mod.rs`.
+fn migration_version(line: &str) -> Option<u64> {
+    let mut parts = line.trim().strip_prefix('m')?.splitn(3, '_');
+    format!("{}{}", parts.next()?, parts.next()?).parse().ok()
 }
 
 /// Overlay a solution onto an app and run the gates.
@@ -696,9 +746,15 @@ fn generate(project_dir: &Path, work: &Path, tasks: &[&Task], arm: Arm) -> Resul
     prompt.push_str("---\n\n");
 
     for task in tasks {
+        // Where this case's app differs from the one shown above.
+        let own_model = fs::read_to_string(task.wiring().join(USER_MODEL))
+            .map(|body| {
+                format!("\n\nIn this case's app, `{USER_MODEL}` is:\n\n```rust\n{body}\n```")
+            })
+            .unwrap_or_default();
         let _ = write!(
             prompt,
-            "## CASE {}\n\n{}\n\nProduce exactly these files: {}\n{}\n---\n\n",
+            "## CASE {}\n\n{}{own_model}\n\nProduce exactly these files: {}\n{}\n---\n\n",
             task.id,
             task.prompt()?,
             task.produce.join(", "),
@@ -774,8 +830,7 @@ fn compile_case(
     files: &BTreeMap<String, String>,
 ) -> Result<(bool, String)> {
     let (app, _) = scaffold(project_dir, work, task, arm.label())?;
-    let mut touched = Vec::new();
-    overlay(&task.wiring(), &task.wiring(), &app, &mut touched)?;
+    apply_wiring(task, &app)?;
 
     for (rel, body) in files {
         // Never let a generated path escape the app.

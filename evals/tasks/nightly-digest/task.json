@@ -25,7 +25,7 @@
     "serverside"
   ],
   "append": [
-    "src/models/users.rs",
+    "src/models/user.rs",
     "config/development.yaml"
   ]
 }

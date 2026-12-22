@@ -16,7 +16,7 @@
     "src/controllers/stats.rs"
   ],
   "append": [
-    "src/models/users.rs"
+    "src/models/user.rs"
   ],
   "app_flags": [
     "--db",
