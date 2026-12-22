@@ -2179,6 +2179,7 @@ since they restate the trait's own API.
 ### `StatementEvent`
 
 - **binds**`(self: &Self) -> &[Value]`
+- **loggable_binds**`(self: &Self) -> String`
 - **name**`(self: &Self) -> Option<String>`
 
 #### `impl`
@@ -2195,10 +2196,11 @@ since they restate the trait's own API.
 - **kind**`(self: &Self) -> Option<StatementKind>`
 - **lock_wait**`(self: &Self) -> Option<Duration>`
 - **log_line**`(self: &Self) -> Option<String>`
-- **loggable_binds**`(self: &Self) -> String`
+- **loggable_binds_hiding**`(self: &Self, hide: impl Trait) -> String`
 - **operation**`(self: &Self) -> Operation`
 - **rows_affected**`(self: &Self) -> Option<u64>`
 - **rows_returned**`(self: &Self) -> Option<u64>`
+- **source**`(self: &Self) -> Option<&Location>`
 - **sql**`(self: &Self) -> &str`
 - **transaction**`(self: &Self) -> Option<u64>`
 - **type_casted_binds**`(self: &Self) -> Vec<Value>`
@@ -2799,6 +2801,8 @@ since they restate the trait's own API.
 - `fn` **has_inverse**`(relation: R) -> bool` — Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`)
 - `fn` **inverse_of**`(relation: R) -> Option<RelationInfo>` — The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`
 - `fn` **klass_of**`(relation: R) -> Result<&str>` — The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`…
+- `fn` **set_strict_loading_by_default**`(value: bool)` — `ActiveRecord::Base.strict_loading_by_default = value`, for every model in the process: a lazy…
+- `fn` **strict_loading_by_default**`() -> bool` — The process-wide default [`set_strict_loading_by_default`] set
 
 ### `Group<A, B>`
 
