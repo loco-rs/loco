@@ -73,7 +73,7 @@ Stop the server with `Ctrl+C` before continuing — you'll restart it after gene
 
 ## 4. Generate a CRUD resource
 
-This is where Loco earns its keep. A **scaffold** generates a database migration, a model, typed request/response DTOs, and a full CRUD controller — in one command:
+This is where Loco earns its keep. A **scaffold** generates a database migration, a model, a typed view, and a full CRUD controller — in one command:
 
 ```sh
 cargo loco generate scaffold posts title:string content:text --no-auth
@@ -86,7 +86,7 @@ The scaffold is **adaptive** — no kind flag to pick. In a headless app (like t
 * Model `Post` added in `src/models/posts.rs`.
 * A test for model `Post` was added. Run with `cargo test`.
 * Controller `Post` was added successfully.
-* DTO `PostDto` was added successfully.
+* View `PostView` was added successfully.
 ```
 
 <div class="infobox">
@@ -113,7 +113,7 @@ You should now have:
 ```
 src/
   controllers/posts.rs                 <- CRUD handlers
-  dtos/posts.rs                        <- request/response types
+  views/posts.rs                       <- what goes on the wire
   models/posts.rs                      <- the `Post` model: its fields, and your logic
   migrations/mYYYYMMDD_HHMMSS_posts.rs <- creates the `posts` table
 ```

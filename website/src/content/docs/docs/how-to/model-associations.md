@@ -175,7 +175,7 @@ pub struct Attachment {
 ```
 
 <div class="infobox">
-The <code>Attachable</code> enum that <code>#[polymorphic]</code> generates does not implement <code>Deserialize</code>, so a model with a polymorphic column cannot keep the <code>#[derive(serde::Deserialize)]</code> the generator writes. Remove that derive from the model; map it to a DTO as usual before sending it over the wire.
+The <code>Attachable</code> enum that <code>#[polymorphic]</code> generates does not implement <code>Deserialize</code>, so a model with a polymorphic column cannot keep the <code>#[derive(serde::Deserialize)]</code> the generator writes. Remove that derive from the model; map it to a view as usual before sending it over the wire.
 </div>
 
 Create with an id (when the type is unambiguous) or the enum, and read in both directions:

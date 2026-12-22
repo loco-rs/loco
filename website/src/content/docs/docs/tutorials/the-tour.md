@@ -20,7 +20,7 @@ Picking a database (<code>--db sqlite</code>) also gives this app sign-in by ema
 
 ## Models and controllers: a scaffold, and a plain model with a relation
 
-Generate a `posts` scaffold — model, migration, DTOs, CRUD controller, and tests in one step (without authentication):
+Generate a `posts` scaffold — model, migration, views, CRUD controller, and tests in one step (without authentication):
 
 ```sh
 $ cargo loco generate scaffold posts title:string! content:text --no-auth
@@ -173,64 +173,54 @@ $ curl localhost:5150/api/posts/1/comments
 [{"id":1,"post_id":1,"content":"nice post"}]
 ```
 
-## Workers: do something in the background
+## Jobs: do something in the background
 
-Generate a worker and see it register itself in `src/app.rs`:
+Generate a job; it registers itself in `Hooks::jobs`:
 
 ```sh
-$ cargo loco generate worker notifier
+$ cargo loco generate job announce_post
 ```
 
-```
-added: "src/workers/notifier.rs"
-injected: "src/workers/mod.rs"
-injected: "src/app.rs"
-```
-
-The generated struct is always plainly named `Worker`, namespaced by its own module (`workers::notifier::Worker`) — that's how you'll refer to it. Edit `src/workers/notifier.rs`'s `WorkerArgs` and `perform`:
+A model can be the job's argument. Edit `src/jobs/announce_post_job.rs`:
 
 ```rust
-#[derive(Deserialize, Debug, Serialize)]
-pub struct WorkerArgs {
-    pub post_id: i64,
-}
+use loco_rs::prelude::*;
 
-#[async_trait]
-impl BackgroundWorker<WorkerArgs> for Worker {
-    fn build(ctx: &AppContext) -> Self {
-        Self { ctx: ctx.clone() }
-    }
-    async fn perform(&self, args: WorkerArgs) -> Result<()> {
-        println!("new comment/notification for post {}", args.post_id);
+use crate::models::posts::Post;
+
+pub struct AnnouncePostJob;
+
+impl Job for AnnouncePostJob {
+    type Args = Post;
+
+    async fn perform(_ctx: &AppContext, post: Post) -> Result<()> {
+        println!("new post {}", post.id.into_inner());
         Ok(())
     }
 }
 ```
 
-Now enqueue it from `create` in `src/controllers/posts.rs`, right after the post is inserted:
+Now queue it from `create` in `src/controllers/posts.rs`, right after the post is inserted:
 
 ```rust
 #[debug_handler]
-async fn create(State(ctx): State<AppContext>, Json(params): Json<CreatePost>) -> Result<Response> {
-    let item = Post::new()
-        .set(Post::title, params.title)
-        .set(Post::content, params.content)
-        .create()
-        .await?;
-
-    crate::workers::notifier::Worker::perform_later(
-        &ctx,
-        crate::workers::notifier::WorkerArgs { post_id: item.id.into_inner() },
+pub async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+    let item = Post::create(
+        Post::new()
+            .set(Post::title, params.title)
+            .set(Post::content, params.content),
     )
     .await?;
 
-    Ok((StatusCode::CREATED, Json(PostDto::from(item))).into_response())
+    crate::jobs::announce_post_job::AnnouncePostJob::perform_later(&ctx, &item).await?;
+
+    Ok((StatusCode::CREATED, Json(PostView::new(&item))).into_response())
 }
 ```
 
-Because you generated this app with `--bg async`, `workers.mode` in `config/development.yaml` is `BackgroundAsync` — the job runs in-process, no extra `--worker` process needed. Restart with `cargo loco start`, `POST` a new post, and watch the worker's `println!` appear in the same terminal.
+Because you generated this app with `--bg async`, `workers.mode` in `config/development.yaml` is `BackgroundAsync`: the job runs in-process, with no worker to start. Restart with `cargo loco start`, `POST` a new post, and watch the `println!` appear.
 
-Async-in-process is a development convenience. For a real deployment you'd typically move to a Redis-, Postgres-, or SQLite-backed queue and run workers as their own process(es) with `cargo loco start --worker`; see [Add a background worker](/docs/how-to/add-worker) for the async-vs-queue tradeoff.
+For a real deployment you'd move to a Redis-, Postgres- or SQLite-backed queue and run `cargo loco start --worker`; see [Add a background job](/docs/how-to/add-worker).
 
 ## Tasks: a one-off, run from the CLI
 
@@ -248,7 +238,6 @@ use loco_rs::prelude::*;
 use crate::models::posts::Post;
 
 pub struct PostsReport;
-#[async_trait]
 impl Task for PostsReport {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -293,4 +282,4 @@ lists every route across every controller — the scaffolded `posts` CRUD, the h
 - [Build a small authenticated app](/docs/tutorials/saas-with-auth) — use that sign-in for real: create a user, sign in, and protect a resource.
 - [Add a model](/docs/how-to/add-model) and [Generators & field types](/docs/reference/generators) — the full field-type mini-language you saw a slice of here.
 - [Schema & ColType DSL](/docs/reference/schema-dsl) — every column type the migration DSL supports.
-- [Add a background worker](/docs/how-to/add-worker), [Write a one-off task](/docs/how-to/write-task), [Schedule recurring jobs](/docs/how-to/schedule-jobs) — the full picture behind this tour's background-job and task sections.
+- [Add a background job](/docs/how-to/add-worker), [Write a one-off task](/docs/how-to/write-task), [Schedule recurring jobs](/docs/how-to/schedule-jobs) — the full picture behind this tour's job and task sections.

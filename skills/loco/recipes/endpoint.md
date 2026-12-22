@@ -114,8 +114,8 @@ use loco_rs::prelude::*;
 use crate::{models::posts::{CreateParams, Post}, views::post::PostResponse};
 
 #[debug_handler]
-pub async fn index(State(ctx): State<AppContext>) -> Result<Response> {
-    let posts = Post::published(&ctx.db).await?;
+pub async fn index() -> Result<Response> {
+    let posts = Post::published().await?;
     format::json(posts.iter().map(PostResponse::from).collect::<Vec<_>>())
 }
 
@@ -126,11 +126,8 @@ pub async fn show(Path(id): Path<i64>) -> Result<Response> {
 }
 
 #[debug_handler]
-pub async fn create(
-    State(ctx): State<AppContext>,
-    Json(params): Json<CreateParams>,
-) -> Result<Response> {
-    let post = Post::create_from(&params, &ctx.db).await?;
+pub async fn create(Json(params): Json<CreateParams>) -> Result<Response> {
+    let post = Post::create_from(&params).await?;
     format::json(PostResponse::from(&post))
 }
 ```

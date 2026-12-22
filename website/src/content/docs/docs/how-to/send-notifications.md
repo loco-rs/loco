@@ -347,8 +347,8 @@ use loco_rs::notifications::testing;
 
 #[tokio::test]
 async fn pausing_notifies_slack() {
-    let boot = boot_test::<App>().await.unwrap();
-    let ctx = &boot.app_context;
+    let app = boot_test::<App>().await.unwrap();
+    let ctx = &app.ctx;
 
     DeployPaused {
         project: "web".into(),

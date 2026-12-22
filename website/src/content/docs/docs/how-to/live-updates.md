@@ -37,8 +37,8 @@ async fn create(
     turbo: TurboStreamRequest,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    // `create_from` is your own method on `impl Post`; render through the DTO, not the model.
-    let post = PostDto::from(Post::create_from(&params, &ctx.db).await?);
+    // `create_from` is your own method on `impl Post`; render through the view, not the model.
+    let post = PostView::from(Post::create_from(&params).await?);
 
     if turbo.0 {
         let stream = TurboStream::prepend("posts", "")

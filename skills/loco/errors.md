@@ -133,15 +133,15 @@ let hash = hash::hash_password(&params.api_secret).map_err(|e| ModelError::Any(e
 ```
 
 **Do not over-apply that.** A method that only calls the ORM — `find`,
-`filter(..).count`, `create` — keeps `ModelResult` or `orm::Result`; nothing
-forced your hand. And a model method takes **`&Db`, never `&AppContext`**.
-Every finder in the starter app does. Reaching for `&ctx` to dodge a signature
-problem drags the queue, mailer, storage, and cache into the model layer to
-run one query.
+`filter(..).count`, `create` — keeps `ModelResult` or `orm::Result`;
+nothing forced your hand. And a model method takes **no database argument, and
+never `&AppContext`**: its queries run on the database in scope. Reaching for
+`&ctx` to dodge a signature problem drags the queue, mailer, storage, and cache
+into the model layer to run one query.
 
-A model method that takes `db: &Db` and runs its statements with `.on(db)` is
-safe to call from inside `db.transaction(async |tx| ..)`: `.on(..)` on the same
-database joins the transaction instead of opening a second connection. See
+A caller that needs another database names it on the query with `.on(&db)`.
+Inside `db.transaction(async |tx| ..)` the model method's queries join the
+transaction. See
 [how a query finds its database](/docs/explanation/finding-the-database).
 
 The same `?` family, at runtime rather than compile time:

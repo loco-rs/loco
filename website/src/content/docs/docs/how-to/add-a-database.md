@@ -35,7 +35,7 @@ loco-rs = { workspace = true, features = ["cli", "generators", "compression", "c
 chrono = { version = "0.4", features = ["serde"] }
 ```
 
-There is no separate ORM crate to add: loco-orm comes with `with-db` and is reached as `loco_rs::orm` (models use `#[model(crate = loco_rs::orm)]`). Add `ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }` as well if you want the typed DTO bindings — see [Build a typed React SPA](/docs/how-to/build-a-spa).
+There is no separate ORM crate to add: loco-orm comes with `with-db` and is reached as `loco_rs::orm` (models use `#[model(crate = loco_rs::orm)]`). Add `ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }` as well if you want the typed view bindings — see [Build a typed React SPA](/docs/how-to/build-a-spa).
 
 ## 2. Add the `migrations` module
 

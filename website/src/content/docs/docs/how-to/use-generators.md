@@ -20,7 +20,7 @@ cargo loco generate model posts
 # a model with typed fields
 cargo loco generate model posts title:string! content:text
 
-# a full CRUD resource: model + migration + DTOs + controller + routes + tests
+# a full CRUD resource: model + migration + views + controller + routes + tests
 cargo loco generate scaffold posts title:string! user:references
 
 # controller only, no model/migration (an `index` action is always generated,
@@ -29,7 +29,7 @@ cargo loco generate controller posts show publish
 
 # non-DB generators
 cargo loco generate task cleanup_old_sessions
-cargo loco generate worker send_digest
+cargo loco generate job send_digest
 cargo loco generate mailer welcome
 cargo loco generate scheduler
 cargo loco generate data countries
@@ -44,10 +44,11 @@ Every generator writes files relative to your project root and prints what it cr
 |---|---|---|
 | `model` | yes | `#[model]` struct in `src/models/` + migration in `src/migrations/` + a starter test in `tests/models/` |
 | `migration` | yes | Standalone migration file in `src/migrations/` (add/remove columns, join tables, or an empty stub — inferred from the name) |
-| `scaffold` | yes | Full CRUD: model, migration, DTOs, controller, routes, a model test — plus typed React hooks/pages when the app has a `frontend/` |
+| `scaffold` | yes | Full CRUD: model, migration, views, controller, routes, a model test — plus typed React hooks/pages when the app has a `frontend/` |
 | `controller` | no | Controller + routes + tests, no model |
 | `task` | no | One-off/CLI task stub, registered automatically |
 | `scheduler` | no | `config/scheduler.yaml` starter |
+| `job` | no | A `Job` and its test, registered in `Hooks::jobs` |
 | `worker` | no | Background worker stub, registered automatically |
 | `mailer` | no | Mailer struct + embedded `subject`/`html`/`text` templates |
 | `data` | no | Data-loader struct + a static `data/<name>/data.json` |

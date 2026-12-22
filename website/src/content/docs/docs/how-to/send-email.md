@@ -7,7 +7,7 @@ sidebar:
 
 Goal: send a transactional email (welcome message, password reset, notification) from a controller or task, without blocking the request while SMTP does its thing.
 
-A mailer delivers over SMTP in the background, using the same [background worker](/docs/how-to/add-worker) infrastructure — calling a mailer enqueues a `MailerWorker` job (on the `"mailer"` queue) and returns immediately.
+A mailer delivers over SMTP in the background, using the same [background job](/docs/how-to/add-worker) infrastructure — calling a mailer enqueues a `MailerWorker` job (on the `"mailer"` queue) and returns immediately.
 
 ## 1. Generate a mailer
 
@@ -193,24 +193,19 @@ If mail is dispatched through a worker, set `workers.mode: ForegroundBlocking` i
 use loco_rs::testing::prelude::*;
 
 #[tokio::test]
-#[serial]
-async fn can_register() {
-    configure_insta!();
+async fn registering_sends_a_welcome() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-    request::<App, _, _>(|request, ctx| async move {
-        // .. call the endpoint that sends an email ..
+    // .. call the endpoint that sends an email ..
 
-        with_settings!({ filters => cleanup_email() }, {
-            assert_debug_snapshot!(ctx.mailer.unwrap().deliveries());
-        });
-    })
-    .await;
+    app.assert_emails(1);
+    Ok(())
 }
 ```
 
-`deliveries()` (available under the `testing` feature) reports how many emails were "sent" and their content, so you can assert on both.
+`app.deliveries()` holds the messages, to assert on their content.
 
 ## Reference
 
 - All `mailer:` YAML keys: [Configuration reference](/docs/reference/configuration#mailer)
-- Worker modes and running a worker process: [Add a background worker](/docs/how-to/add-worker)
+- Worker modes and running a worker process: [Add a background job](/docs/how-to/add-worker)

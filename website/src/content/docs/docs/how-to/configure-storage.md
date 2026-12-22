@@ -313,23 +313,21 @@ use axum_test::multipart::{MultipartForm, Part}; // not re-exported by the testi
 use loco_rs::testing::prelude::*;
 
 #[tokio::test]
-#[serial]
-async fn can_upload_and_download() {
-    request::<App, _, _>(|request, ctx| async move {
-        let file_content = "loco file upload";
-        let file_part = Part::bytes(file_content.as_bytes()).file_name("loco.txt");
-        let multipart_form = MultipartForm::new().add_part("file", file_part);
+async fn can_upload_and_download() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let file_content = "loco file upload";
+    let file_part = Part::bytes(file_content.as_bytes()).file_name("loco.txt");
+    let multipart_form = MultipartForm::new().add_part("file", file_part);
 
-        let response = request.post("/upload/file").multipart(multipart_form).await;
-        response.assert_status_ok();
+    let response = app.request.post("/upload/file").multipart(multipart_form).await;
+    response.assert_status_ok();
 
-        let res: serde_json::Value = serde_json::from_str(&response.text()).unwrap();
-        let path = res["path"].as_str().unwrap();
+    let res: serde_json::Value = response.json();
+    let path = res["path"].as_str().unwrap();
 
-        let stored: String = ctx.storage.as_ref().download(&std::path::Path::new(path)).await.unwrap();
-        assert_eq!(stored, file_content);
-    })
-    .await;
+    let stored: String = app.ctx.storage.as_ref().download(std::path::Path::new(path)).await?;
+    assert_eq!(stored, file_content);
+    Ok(())
 }
 ```
 

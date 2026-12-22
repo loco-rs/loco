@@ -113,7 +113,7 @@ use loco_rs::prelude::*;
 pub async fn list(ip: RemoteIP) -> Result<Response> {
     tracing::info!(%ip, "handling request");
     let posts = Post::query().all().await?;
-    format::json(posts.into_iter().map(PostDto::from).collect::<Vec<_>>())
+    format::json(posts.into_iter().map(PostView::from).collect::<Vec<_>>())
 }
 ```
 

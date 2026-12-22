@@ -49,8 +49,8 @@ manual.
 impl User {
     /// # Errors
     /// On a database error. A missing user is `Ok(None)`.
-    pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::email.eq(email)).on(db).await
+    pub async fn find_by_email(email: &str) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::email.eq(email)).await
     }
 }
 ```
@@ -67,13 +67,13 @@ that says what changes and returns the updated record:
 
 ```rust
 impl User {
-    pub async fn verified(self, db: &Db) -> orm::Result<Self> {
-        self.change().set(User::email_verified_at, Some(db.now())).update().on(db).await
+    pub async fn verified(self) -> orm::Result<Self> {
+        self.change().set(User::email_verified_at, Some(orm::now()?)).update().await
     }
 }
 ```
 
-Called as `user.verified(&ctx.db).await?`. Same doctrine as Rails — a named
+Called as `user.verified().await?`. Same doctrine as Rails — a named
 domain operation on the model, not a field poke in a controller. Ownership just
 made it a consuming method instead of a mutating one.
 
@@ -235,8 +235,8 @@ async fn register(
 ) -> Result<Response> {
     let user = User::register(&params.email, &params.password).await?;
     AccountMailer::send_welcome(&ctx, &user).await?;
-    OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id.into_inner() }).await?;
-    let user = user.set_onboarding_started(&ctx.db).await?;
+    OnboardingJob::perform_later(&ctx, &user).await?;
+    let user = user.set_onboarding_started().await?;
     format::json(UserResponse::from(&user))
 }
 ```

@@ -419,15 +419,15 @@ Most tests only need someone signed in, not the sign-in itself. `sign_in` from `
 use loco_rs::testing::prelude::*;
 
 #[tokio::test]
-async fn shows_the_dashboard() {
-    request::<App, _, _>(|mut request, ctx| async move {
-        sign_in(&mut request, &ctx, "user-pid").await.unwrap();
-        request.get("/dashboard").await.assert_status_ok();
+async fn shows_the_dashboard() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
 
-        request.clear_cookies(); // signed out again
-        request.get("/dashboard").await.assert_status_unauthorized();
-    })
-    .await;
+    sign_in(&mut app.request, &app.ctx, "user-pid").await?;
+    app.request.get("/dashboard").await.assert_status_ok();
+
+    app.request.clear_cookies(); // signed out again
+    app.request.get("/dashboard").await.assert_status_unauthorized();
+    Ok(())
 }
 ```
 

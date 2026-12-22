@@ -36,7 +36,7 @@ start::<App>(boot, server_config)  → binds the socket, spawns the scheduler if
                                       calls Hooks::serve(...), prints the banner
 ```
 
-Each `Hooks` method in that chain has a sensible default (see the reference for the exact signatures and defaults) — a minimal `App` only needs to implement `app_name`, `boot`, `routes`, `connect_workers`, `register_tasks`, and (with a database) `truncate`/`seed`. Everything else — logging setup, config loading, the middleware stack, initializer wiring — is a provided method you override only when you need to change it.
+Each `Hooks` method in that chain has a sensible default (see the reference for the exact signatures and defaults) — a minimal `App` only needs to implement `app_name`, `boot`, `routes`, and (with a database) `migrations`. Everything else — logging setup, config loading, the middleware stack, initializer wiring — is a provided method you override only when you need to change it.
 
 ### `StartMode`: what actually runs in this process
 

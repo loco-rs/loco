@@ -10,7 +10,7 @@ A query or a write in a Loco app names no database. A handler reads a post like 
 ```rust
 async fn show(Path(id): Path<Id<Post>>) -> Result<Response> {
     let post = Post::find(id).await?;
-    format::json(PostDto::from(post))
+    format::json(PostView::from(post))
 }
 ```
 
@@ -109,35 +109,35 @@ loco_rs::spawn(async move {
 
 `loco_rs::spawn` returns tokio's `JoinHandle`, so you can also await the task's result.
 
-Inside a transaction it carries the pool, not the transaction: the spawned task may outlive the transaction. `cargo loco doctor` flags a bare `tokio::spawn` whose future reaches the ORM; see [Run doctor](/docs/how-to/run-doctor). For jobs that should survive a restart, use a [background worker](/docs/how-to/add-worker) instead.
+Inside a transaction it carries the pool, not the transaction: the spawned task may outlive the transaction. `cargo loco doctor` flags a bare `tokio::spawn` whose future reaches the ORM; see [Run doctor](/docs/how-to/run-doctor). For jobs that should survive a restart, use a [background job](/docs/how-to/add-worker) instead.
 
 ## 5. Tests
 
-A request a test sends runs in the request scope as usual, and `request(..)` runs the whole test body in the app's scope. A test that calls model code directly after `boot_test` names the database: wrap the body in a scope (the starter's `crate::support::scoped` does that), or use `.on(&ctx.db)`:
+A request a test sends runs in the request scope as usual, and so does a job or task the test runs. A test that calls model code directly names the database: wrap the call in `app.scope(..)`, or use `.on(&app.ctx.db)`:
 
 ```rust
 #[tokio::test]
-#[serial]
-async fn counts_posts() {
-    let boot = crate::support::boot_test().await.unwrap();
-    crate::support::scoped(&boot, async {
+async fn counts_posts() -> Result<()> {
+    let app = boot_test::<App>().await?;
+
+    app.scope(async {
         Post::new()
             .set(Post::title, "Hello")
             .set(Post::views, 0)
             .create()
-            .await
-            .unwrap();
-        assert_eq!(Post::count().await.unwrap(), 1);
+            .await?;
+        assert_eq!(Post::count().await?, 1);
+        Ok(())
     })
-    .await;
+    .await
 }
 ```
 
 A test that boots two apps, or opens a second database next to the app's, says which database each statement uses the same way:
 
 ```rust
-let a = boot_a.app_context.db.clone();
-let b = boot_b.app_context.db.clone();
+let a = first.ctx.db.clone();
+let b = second.ctx.db.clone();
 assert_eq!(Post::count().on(&a).await?, 1);
 b.scope(async {
     assert_eq!(Post::count().await?, 0);    // in `b`
@@ -159,7 +159,7 @@ no database in scope: run this inside db.scope(..) or name the database with .on
 In a request that becomes a `500`. The usual causes:
 
 - a `tokio::spawn`ed task: use `loco_rs::spawn` ([§4](#4-tasks-you-spawn-yourself));
-- a test body that calls model code after `boot_test()`: wrap it in `ctx.db.scope(async { .. })` (the starter's `support::scoped`), or use `request(..)`;
+- a test body that calls model code after `boot_test()`: wrap it in `app.scope(async { .. })`;
 - a standalone binary or example that connects with `Db::connect`: run its work inside `db.scope(..)`, or name the database with `.on(&db)`;
 - a library function that runs before the app has booted: take a `&Db` and use `.on(db)`.
 

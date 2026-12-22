@@ -5,12 +5,11 @@
 //!
 //! #[tokio::test]
 //! async fn shows_the_dashboard() {
-//!     request::<App, _, _>(|mut request, ctx| async move {
-//!         let user = users::Model::find_by_email(&ctx.db, "user1@example.com").await.unwrap();
-//!         sign_in(&mut request, &ctx, user.pid.to_string()).await.unwrap();
-//!         request.get("/dashboard").await.assert_status_ok();
-//!     })
-//!     .await;
+//!     let mut app = boot_test::<App>().await.unwrap();
+//!     let ann = app.fixture::<User>("ann").await.unwrap();
+//!     let session = app.scope(Session::start(&ann, RemoteIP::None, None)).await.unwrap();
+//!     sign_in(&mut app.request, &app.ctx, session.token.clone()).await.unwrap();
+//!     app.request.get("/dashboard").await.assert_status_ok();
 //! }
 //! ```
 

@@ -1,143 +1,73 @@
 ---
 title: Write DB model tests
-description: Boot a database-backed test app with boot_test, seed fixtures, and get automatic per-test DB cleanup via BootResultWrapper's Drop.
+description: Boot the app with boot_test, read fixtures by label, and let each test's transaction roll back.
 sidebar:
   order: 51
 ---
 
-Goal: exercise your loco-orm models against a real database in a test, with fixture data loaded and the database cleaned up afterwards — with no manual teardown code.
+Goal: exercise your models against a real database, with fixtures loaded and nothing left behind.
 
-This page covers the `with-db` half of the `testing` feature (`db.rs`): `boot_test`, `seed`, and the two DB-lifecycle strategies Loco supports. For HTTP-level tests, see [request tests](/docs/how-to/request-tests); for insta snapshots/redactions, see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots).
+As in Rails, `boot_test::<App>()` runs each test inside a transaction that is rolled back when the test ends. Tests run in parallel and need no cleanup. For HTTP tests see [request tests](/docs/how-to/request-tests).
 
-## 1. Enable the features
+## 1. Enable the feature
+
+Apps made by `loco new` already have it:
 
 ```toml
 [dev-dependencies]
 loco-rs = { version = "*", features = ["testing"] }
-serial_test = "*"
 ```
 
-`with-db` (on by default) must also be enabled on your `loco-rs` dependency for `db.rs`'s helpers (`seed`, `boot_test_with_create_db`, `TestSupport`, ...) to be compiled in.
+## 2. Write fixtures
 
-## 2. Pick a DB-lifecycle strategy
-
-Loco supports two ways to run DB tests, and both are legitimate — pick based on whether your test suite shares one test database or spins up a throwaway one per test.
-
-### A. Shared test DB + truncate-before-boot (what `loco new` generates)
-
-Point `config/test.yaml`'s `database.uri` at one test database (SQLite file or Postgres DB) and set `dangerously_truncate: true`. Every `boot_test::<App>()` call then truncates the configured tables before the test body runs, so each test starts from a clean slate — as long as tests run one at a time:
+One YAML file per table under `tests/fixtures`, each row under a label:
 
 ```yaml
-# config/test.yaml
-database:
-  uri: "sqlite://demo_test.sqlite?mode=rwc"
-  dangerously_truncate: true
+# tests/fixtures/users.yml
+ann:
+  email: ann@example.com
+  password_digest: "$2b$04$IfYdFfWEb65Hy0j8V22lUO.rNPxoDWwbQvXCE1Lz7Ordib97iKxAC" # "password"
 ```
+
+A row's id comes from its label, so another file refers to it by name (`user: ann`). They are loaded once per test binary. `src/fixtures` is something else: the development data behind [`cargo loco db seed`](/docs/how-to/seed-data).
+
+## 3. Write the test
 
 ```rust
 use demo::{app::App, models::user::User};
 use loco_rs::testing::prelude::*;
-use serial_test::serial;
 
 #[tokio::test]
-#[serial] // required: tests share one DB, so they must not interleave
-async fn can_find_by_email() {
-    let boot = boot_test::<App>().await.expect("failed to boot test app");
-    seed::<App>(&boot.app_context).await.expect("failed to seed");
+async fn finds_a_user_by_email() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let ann = app.fixture::<User>("ann").await?; // Rails' users(:ann)
 
-    let existing = User::find_by_email("user1@example.com").on(&boot.app_context.db).await;
-    assert!(existing.expect("query failed").is_some());
+    let found = app.scope(User::find_by_email(&ann.email)).await?;
+
+    assert_eq!(found.map(|user| user.id), Some(ann.id));
+    Ok(())
 }
 ```
 
-> ⚠️ `dangerously_truncate` clears data on every `boot_test` call — never point it at a database you care about (never production). Control exactly which tables get truncated via the `truncate` hook on your `Hooks` impl (`async fn truncate(ctx: &AppContext) -> Result<()> { db::truncate::<User>(&ctx.db).await?; Ok(()) }` — `db::truncate` returns the number of rows deleted, so it needs the `?` and the trailing `Ok(())`).
+A request, job or task finds its database by itself. A test calling model code does not, so wrap the call in `app.scope(..)`, or name the database on a query: `User::find(id).on(&app.ctx.db)`. `scope` takes a future; wrap several statements in `app.scope(async { .. })`.
 
-### B. Fresh, unique database per test (no `#[serial]` needed for DB isolation)
-
-`boot_test_with_create_db::<App>()` creates a brand-new, uniquely-named database before booting, and returns a `BootResultWrapper` instead of a plain `BootResult`:
+## 4. Options
 
 ```rust
-use demo::app::App;
-use loco_rs::testing::prelude::*;
-
-#[tokio::test]
-async fn can_register_in_isolated_db() {
-    let boot = boot_test_with_create_db::<App>()
-        .await
-        .expect("failed to boot test app with a fresh db");
-
-    // BootResultWrapper derefs to BootResult, so `boot.app_context` works as usual
-    seed::<App>(&boot.app_context).await.expect("failed to seed");
-    // ... exercise boot.app_context.db ...
-
-} // <- `boot` drops here: the throwaway database is cleaned up automatically
+let app = boot_test::<App>()
+    .fixture_path("tests/fixtures/billing") // Rails' fixture_paths
+    .isolated()                             // real commits, a database of its own
+    .await?;
 ```
 
-How the unique DB is provisioned depends on the scheme of `config.database.uri` (dispatched in `init_test_db_creation`):
+- `isolated()` is Rails' `use_transactional_tests = false`: for `after_commit` work, or a test that reads from a second connection.
+- `config(config)` boots with a configuration you built instead of `config/test.yaml`.
+- On PostgreSQL all tests share the configured database, and each holds its row locks until it ends. A test that destroys a row should create its own rather than destroy a fixture every other test reads.
 
-| URI scheme | Backing strategy |
-|---|---|
-| `postgres://` | Creates a new database named `_loco_test_{10-char-random}_{unix-timestamp}` on the same Postgres server. |
-| `sqlite://` | Backs the DB with a `tree-fs` temporary file (`test.sqlite` in a fresh temp dir). |
-| anything else | No-op passthrough (`Any`) — used as-is, no isolation. |
-
-### `BootResultWrapper` auto-cleans on `Drop`
-
-`BootResultWrapper` (only present with `with-db`) wraps a `BootResult` plus the `Box<dyn TestSupport>` that created the throwaway DB:
-
-- It `Deref`s to `BootResult`, so `boot.app_context`, `boot.router`, etc. all work exactly like the plain `boot_test` return value.
-- Its `Drop` implementation calls `test_db.cleanup_db()` — for Postgres this `DROP DATABASE`s the throwaway DB on a spawned blocking task; for SQLite it removes the temp directory. This runs automatically at the end of the test function's scope, with no explicit teardown call needed.
-
-> **Caveat:** if the test process is killed mid-run (e.g. `Ctrl+C`), `Drop` never fires and the throwaway database/schema is left behind — you'll need to remove it manually (`DROP DATABASE _loco_test_...` for Postgres, or delete the leftover temp dir for SQLite).
-
-## 3. Seed fixture data
-
-`seed::<App>(&ctx)` loads fixtures from the hardcoded `src/fixtures` folder by delegating to your `Hooks::seed` implementation:
-
-```rust
-seed::<App>(&boot.app_context).await.expect("failed to seed");
-```
-
-This is the same fixture format used by `cargo loco db seed` — see the [`db seed` CLI reference](/docs/reference/cli#2-2-db-subcommands) for the on-disk layout and the `--from <DIR>` flag if you keep fixtures elsewhere.
-
-## 4. Label fixtures for one test (loco-orm)
-
-`seed` loads Loco's `src/fixtures` folder. For rows a single test needs, loco-orm has its own YAML fixtures keyed by *label*: a row's id comes from its label, so files refer to each other by name instead of by number. Build a set from YAML strings (or `include_str!` of a file), load it inside a transaction, and drop the transaction to roll everything back:
-
-```rust
-use loco_rs::orm::fixtures::Fixtures;
-
-let fixtures = Fixtures::new()
-    .table::<Tag>("rust:\n  name: rust\nweb:\n  name: web\n")?
-    .table::<Post>("welcome:\n  title: Welcome\n  user_id: 1\n  tags: [rust, web]\n")?
-    .habtm(Post::tags); // `tags: [..]` lists labels, one join row each
-
-let tx = db.begin().await?;
-fixtures.load().on(&tx).await?;
-let welcome: Post = fixtures.get("welcome").on(&tx).await?;
-assert_eq!(welcome.related(Post::tags).count().on(&tx).await?, 2);
-drop(tx); // never committed: the rows are gone
-```
-
-`user_id: 1` stands for a `users` row the test created first. To avoid numbers, load a users fixture in the same set and mark the key with `refer`: `user: ann` then becomes the id of the `ann` row.
-
-```rust
-let fixtures = Fixtures::new()
-    .table::<User>("ann:\n  email: ann@example.com\n  password_digest: x\n")?
-    .table::<Post>("welcome:\n  title: Welcome\n  user: ann\n")?
-    .refer(Post::user);
-```
-
-Defaults, `$LABEL`, polymorphic references, join-table files, loading from a directory and one-transaction loads are in `loco-orm/docs/guide/fixtures.md`.
-
-## 5. Generated model tests already do this for you
-
-`cargo loco generate model <name> ...` (and `scaffold`) scaffold a starter test in `tests/models/<name>.rs`, marked `#[serial]`, that boots the app and runs `<Model>::count().on(&boot.app_context.db)` — a query over the table that fails if the migration never ran or the model and the schema disagree. Extend it with `seed::<App>()` and your own assertions as the model grows. See [Using generators](/docs/how-to/use-generators).
+Outside `boot_test`, loco-orm's [fixtures](https://github.com/loco-rs/loco/blob/master/loco-orm/docs/guide/fixtures.md) can be built from strings and loaded into any transaction.
 
 ## Verify it
 
 ```sh
 cargo test
 ```
-
-For pattern A, run the whole suite (or at least the model tests) together so `#[serial]` can do its job — running a single test in isolation (`cargo test can_find_by_email`) also works, but mixing serial and non-serial DB tests in the same binary without `#[serial]` on all of them will produce flaky failures from concurrent truncation.

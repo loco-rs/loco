@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-**Goal:** populate a freshly-migrated database with known rows from YAML fixture files — for local development, tests, and reproducing an environment's data elsewhere.
+**Goal:** populate a freshly-migrated database with known rows from YAML fixture files — for local development and reproducing an environment's data elsewhere.
 
 This assumes a working model (see [Add a model](/docs/how-to/add-model)).
 
@@ -85,25 +85,9 @@ $ cargo loco db seed --dump-tables users,posts
 
 `--dump`/`--dump-tables` and seeding are mutually exclusive for a single invocation — passing either one dumps instead of seeding.
 
-## 5. Use seeding in tests
+## 5. Tests use their own fixtures
 
-With the `testing` feature enabled, `boot_test` + `seed::<App>` gives each test a freshly-seeded database:
-
-```rust
-use loco_rs::testing::prelude::*;
-
-#[tokio::test]
-#[serial]
-async fn can_find_seeded_user() {
-    let boot = boot_test::<App>().await.unwrap();
-    seed::<App>(&boot.app_context).await.unwrap();
-
-    let user = User::find_by_email("user1@example.com", &boot.app_context.db)
-        .await
-        .unwrap();
-    assert!(user.is_some());
-}
-```
+Tests don't read `src/fixtures`. `boot_test` loads `tests/fixtures/*.yml`, keyed by label: see [DB model tests](/docs/how-to/model-tests).
 
 ## Result
 

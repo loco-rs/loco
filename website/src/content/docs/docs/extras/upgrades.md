@@ -151,8 +151,8 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    `schema_migrations` (or start from one baseline migration of the current
    schema) instead of re-running them.
 
-`Hooks::truncate`, `Hooks::seed`, `connect_workers` and `register_tasks` now
-have defaults, so delete bodies that did nothing. `db seed --dump-tables` is
+`Hooks::truncate`, `Hooks::seed`, `connect_workers` and `tasks` (was
+`register_tasks`) now have defaults, so delete bodies that did nothing. `db seed --dump-tables` is
 gone: `db seed --dump` calls `Hooks::dump`, which you override.
 
 ### Query API mapping
@@ -191,8 +191,8 @@ Other API changes that come with it:
   404, `UniqueViolation` / `Stale` 409, the rest 500. `ModelError` converts
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
   and validation errors → `Validation`.
-- **Tests**: use `boot_test_with_create_db::<App>()` instead of hand-written
-  truncate/seed, and `Post::query().count().await?` instead of SeaORM assertions.
+- **Tests**: use `boot_test::<App>()` instead of hand-written truncate/seed, and
+  `app.scope(Post::count())` instead of SeaORM assertions.
 
 ### `sea-orm-cli` is no longer needed
 

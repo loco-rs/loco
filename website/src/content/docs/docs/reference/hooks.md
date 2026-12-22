@@ -35,7 +35,8 @@ Have a default implementation; override to change behavior.
 | `before_run` | `async fn before_run(_app_context: &AppContext) -> Result<()>` (`:695`) | Returns `Ok(())` — no-op. |
 | `after_context` | `async fn after_context(ctx: AppContext) -> Result<AppContext>` (`:703`) | Returns `Ok(ctx)` unchanged. |
 | `connect_workers` | `async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()>` (`:709`) | Registers no workers. Override to register background-job workers against the provided `Queue`. |
-| `register_tasks` | `fn register_tasks(_tasks: &mut Tasks)` (`:715`) | Registers no tasks. Override to add `cargo loco task` entries to the `Tasks` registry. |
+| `tasks` | `fn tasks(_tasks: &mut Tasks)` | Registers no tasks. Override to add `cargo loco task` entries. |
+| `jobs` | `fn jobs(_jobs: &mut Jobs)` | Registers no jobs. List every `Job` type here so a worker can run what `perform_later` queued. |
 | `truncate` | `#[cfg(feature = "with-db")] async fn truncate(ctx: &AppContext) -> Result<()>` (`:730`) | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Invoked when `config.database.dangerously_truncate` is `true` and by the test helpers. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
 | `seed` | `#[cfg(feature = "with-db")] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` (`:748`) | Seeds nothing (logs that it is not overridden). Override to load fixtures model by model: `db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?`. Backs `cargo loco db seed` and `database.seed` at boot. |
 | `dump` | `#[cfg(feature = "with-db")] async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()>` (`:761`) | Returns an error: there is no default dump. The counterpart to `seed`, backing `cargo loco db seed --dump`; override it to write the models you want dumped to YAML fixtures under `base`. |

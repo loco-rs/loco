@@ -19,7 +19,6 @@ This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tas
 use loco_rs::prelude::*;
 
 pub struct UserReport;
-#[async_trait]
 impl Task for UserReport {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -44,7 +43,6 @@ use loco_rs::prelude::*;
 use crate::models::user::User;
 
 pub struct UserCreate;
-#[async_trait]
 impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -77,13 +75,13 @@ Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b
 
 ## 3. Confirm registration
 
-The generator injects this automatically — but if you write a task by hand, register it yourself in `register_tasks`:
+The generator injects this automatically — but if you write a task by hand, register it yourself in `Hooks::tasks`:
 
 ```rust
 // src/app.rs
 impl Hooks for App {
     // ..
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         tasks.register(tasks::user_create::UserCreate);
     }
     // ..
@@ -110,7 +108,7 @@ cargo loco task <TASK_NAME> [KEY:VALUE ...]
 cargo loco task
 ```
 
-Running `task` with no name lists every task currently registered via `register_tasks` (not a history of past runs) — each with its `name` and `detail`.
+Running `task` with no name lists every task registered in `Hooks::tasks` (not a history of past runs) — each with its `name` and `detail`.
 
 ## Reference
 

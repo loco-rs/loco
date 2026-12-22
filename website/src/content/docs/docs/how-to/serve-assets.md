@@ -116,7 +116,7 @@ export default defineConfig({
 
 Your client-side router needs the same base (React Router's `basename: "/app"`).
 
-If the SPA is Loco's own clientside mode — a Vite/React frontend in `frontend/`, with TypeScript types generated from your Rust DTOs — this config is already generated for you (mounted at `/`, pointing at `frontend/dist`). See [Build a typed React SPA](/docs/how-to/build-a-spa).
+If the SPA is Loco's own clientside mode — a Vite/React frontend in `frontend/`, with TypeScript types generated from your Rust views — this config is already generated for you (mounted at `/`, pointing at `frontend/dist`). See [Build a typed React SPA](/docs/how-to/build-a-spa).
 
 Older apps serve the SPA with `static` and `fallback: "…/index.html"`. That still works, but it sends one `cache_control` for every response, serves `index.html` for a missing `.js` file, and takes the only `static` slot.
 

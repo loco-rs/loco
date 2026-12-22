@@ -1,6 +1,6 @@
 ---
 title: Build a typed React SPA
-description: "Use Loco's clientside mode: a Vite + React + TanStack Query frontend whose TypeScript types are generated from your Rust DTOs by ts-rs, so a schema change breaks the frontend build instead of production."
+description: "Use Loco's clientside mode: a Vite + React + TanStack Query frontend whose TypeScript types are generated from your Rust views by ts-rs, so a schema change breaks the frontend build instead of production."
 sidebar:
   order: 18
 ---
@@ -31,18 +31,18 @@ myapp/
 └── config/
 ```
 
-Two directories carry the whole idea: **`src/dtos/`** holds Rust types, and **`frontend/src/bindings/`** holds their TypeScript equivalents, generated.
+Two directories carry the whole idea: **`src/views/`** holds Rust types, and **`frontend/src/bindings/`** holds their TypeScript equivalents, generated.
 
 ## 2. The type pipeline
 
-A DTO is a plain Rust struct that derives [`ts_rs::TS`](https://docs.rs/ts-rs):
+A view is a plain Rust struct that derives [`ts_rs::TS`](https://docs.rs/ts-rs):
 
 ```rust
 use ts_rs::TS;
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct PostDto {
+pub struct PostView {
     #[ts(type = "number")]
     pub id: i64,
     pub title: String,
@@ -56,10 +56,10 @@ pub struct PostDto {
 
 `#[ts(type = "...")]` is how you pin the wire shape of a type `ts-rs` can't infer on its own — `i64` is a JavaScript `number`, and a `Decimal` crosses the wire as a `string` so it doesn't lose precision.
 
-Keep DTOs separate from your models and convert at the edge:
+Keep views separate from your models and convert at the edge:
 
 ```rust
-impl From<crate::models::posts::Post> for PostDto {
+impl From<crate::models::posts::Post> for PostView {
     fn from(m: crate::models::posts::Post) -> Self {
         Self { id: m.id.into_inner(), title: m.title, status: PostStatus::from(m.status), .. }
     }
@@ -78,7 +78,7 @@ cargo test
 
 That is the whole command — there is no separate export step and no build script. Bindings are refreshed as a side effect of the test suite, which means CI regenerates them on every run and a stale binding shows up as a diff.
 
-After changing a DTO, run `cargo test`, then rebuild the frontend. A field you removed in Rust is now a TypeScript compile error in every page that read it.
+After changing a view, run `cargo test`, then rebuild the frontend. A field you removed in Rust is now a TypeScript compile error in every page that read it.
 
 ## 3. Scaffold a resource
 
@@ -92,7 +92,7 @@ You get the usual model, migration, and controller, plus:
 
 | File | What it is |
 | --- | --- |
-| `src/dtos/posts.rs` | `PostDto`, `CreatePost`, `UpdatePost`, enums — all `#[ts(export)]` |
+| `src/views/posts.rs` | `PostView` and its enums, all `#[ts(export)]` |
 | `frontend/src/api/posts.ts` | typed TanStack Query hooks: `useListPosts`, `usePost`, `useCreatePost`, `useUpdatePost`, `useRemovePost` |
 | `frontend/src/pages/posts/` | `List`, `Show`, `New`, `Edit` |
 | `frontend/src/routes.tsx` | imports and routes, injected at the `// scaffold:imports` and `// scaffold:routes` anchors |
@@ -191,7 +191,7 @@ The generated token store uses `localStorage`. That is the simplest thing that w
 
 ## 7. A complete example
 
-[`examples/reference_spa`](https://github.com/loco-rs/loco/tree/master/examples/reference_spa) in the Loco repository is a full working app built exactly this way — DTOs with enums and decimals, generated bindings, typed hooks, and the four scaffolded pages. It is the app `loco new` + `generate scaffold` reproduces, and it is exercised by the test suite, so it stays honest.
+[`examples/reference_spa`](https://github.com/loco-rs/loco/tree/master/examples/reference_spa) in the Loco repository is a full working app built exactly this way — views with enums and decimals, generated bindings, typed hooks, and the four scaffolded pages. It is the app `loco new` + `generate scaffold` reproduces, and it is exercised by the test suite, so it stays honest.
 
 ## Related
 

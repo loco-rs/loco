@@ -230,11 +230,11 @@ use loco_rs::testing::prelude::*;
 use myapp::app::App;
 use myapp::models::posts::Post;
 
-let boot = boot_test::<App>().await?;
+let app = boot_test::<App>().await?;
 let post = Post::new()
     .set(Post::user_id, Id::new(1))
     .set(Post::title, "hello")
-    .create().on(&boot.app_context.db)
+    .create().on(&app.ctx.db)
     .await?;
 
 assert_eq!(post.title, "hello");

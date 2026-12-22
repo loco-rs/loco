@@ -77,12 +77,12 @@ async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
 use axum::Extension;
 use loco_rs::{db::MultiDb, prelude::*};
 
-use crate::{dtos::reports::ReportDto, models::reports::Report};
+use crate::{views::reports::ReportView, models::reports::Report};
 
 pub async fn list(Extension(multi_db): Extension<MultiDb>) -> Result<Response> {
     let third_db = multi_db.get("third_db")?;
     let reports = Report::query().all().on(third_db).await?;
-    format::json(reports.into_iter().map(ReportDto::from).collect::<Vec<_>>())
+    format::json(reports.into_iter().map(ReportView::from).collect::<Vec<_>>())
 }
 ```
 

@@ -4,103 +4,88 @@ Loco ships the harness. `use loco_rs::testing::prelude::*;` gives you app boot,
 a database, and an HTTP client — do not stand up a server or a connection
 yourself.
 
-## Request tests
+## `boot_test`
 
-`myapp` below is a placeholder for **your crate's name** — the `name` under
-`[package]` in `Cargo.toml`. Getting this wrong produces
-`cannot find module or crate`.
+`boot_test::<App>()` boots the app in the `test` environment and returns a
+`TestApp`: `app.request` (the HTTP client) and `app.ctx`. Each test runs in its
+own transaction that is rolled back when the test ends, so tests run in parallel
+and need no `#[serial]`, truncation or cleanup.
+
+`myapp` below is a placeholder for **your crate's name**, the `name` under
+`[package]` in `Cargo.toml`.
 
 ```rust
 use loco_rs::testing::prelude::*;
 use myapp::app::App;
 use myapp::models::user::User;
-use serial_test::serial;
 
 #[tokio::test]
-#[serial]
 async fn can_sign_in() {
-    request::<App, _, _>(|request, _ctx| async move {
-        User::register("test@loco.com", "12341234").await.unwrap();
+    let app = boot_test::<App>().await.unwrap();
+    app.scope(User::register("test@loco.com", "12341234"))
+        .await
+        .unwrap();
 
-        let response = request
-            .post("/api/session")
-            .json(&serde_json::json!({
-                "email": "test@loco.com",
-                "password": "12341234"
-            }))
-            .await;
+    let response = app
+        .request
+        .post("/api/session")
+        .json(&serde_json::json!({
+            "email": "test@loco.com",
+            "password": "12341234"
+        }))
+        .await;
 
-        assert_eq!(response.status_code(), 200);
-    })
-    .await;
+    assert_eq!(response.status_code(), 200);
 }
 ```
+
+A request finds the test database by itself. A test that calls model code
+directly wraps the call in `app.scope(..)` (or names it: `.on(&app.ctx.db)`).
+
+Options go before the `.await`: `.fixture_path("tests/fixtures")`,
+`.isolated()` (a database of its own, for tests that need a real commit),
+`.config(|c| ..)` and `.request_config(..)`.
+
+On Postgres two tests that change the same shared row wait on each other and
+fail after the lock timeout, so a test that updates or destroys a row creates
+its own.
 
 (An app with server-rendered pages signs in with a form at `/session`; its
 `tests/requests/sessions.rs` shows that.)
 
-`request::<App, _, _>(...)` boots the app, hands you an HTTP client and the
-`AppContext`, and tears down afterwards.
-
-**`#[serial]` is not optional** for tests that touch the database. Without it,
-concurrent tests share one database and interfere — a class of flake that looks
-like a real bug.
-
 Behind session auth (`auth.strategies` has `session`), sign in with `sign_in`
 from the prelude (Devise's `sign_in user`) instead of posting a form:
 
-```rust no-syntax-check="closure body fragment"
-request::<App, _, _>(|mut request, ctx| async move {
-    let session = Session::start(&user, RemoteIP::None, None).await.unwrap();
-    sign_in(&mut request, &ctx, session.token.clone()).await.unwrap();
-    request.get("/dashboard").await.assert_status_ok();
-    request.clear_cookies(); // signed out
-})
+```rust no-syntax-check="test body fragment"
+let mut app = boot_test::<App>().await?;
+let session = app.scope(Session::start(&user, RemoteIP::None, None)).await?;
+sign_in(&mut app.request, &app.ctx, session.token.clone()).await?;
+app.request.get("/dashboard").await.assert_status_ok();
+app.request.clear_cookies(); // signed out
 ```
 
 With `strategies: [jwt]`, send the token of `POST /api/session` with
 `.authorization_bearer(&token)`.
 
-## Asserting that mail was sent
+## Fixtures
 
-With `mailer: { stub: true }` in `config/test.yaml`, nothing leaves the process
-and every message is recorded. Read them off the context — there is no mock to
-install and no SMTP server to stand up:
+One YAML file per table under `tests/fixtures/` (`users.yml`), rows keyed by
+name. `boot_test` loads them and a test asks for a row by that name:
 
-```rust
-#[tokio::test]
-#[serial]
-async fn deactivating_emails_the_user() {
-    request::<App, _, _>(|request, ctx| async move {
-        // ... do the thing that should send mail ...
-
-        let deliveries = ctx.mailer.deliveries();
-        assert_eq!(deliveries.count, 1);
-        assert!(deliveries.messages[0].contains("your account is closed"));
-    })
-    .await;
-}
+```rust no-syntax-check="test body fragment"
+let ann = app.fixture::<User>("ann").await?;
 ```
 
-`deliveries()` returns `Deliveries { count: usize, messages: Vec<String> }`,
-where each message is the full rendered mail including headers. It is available
-under the `testing` feature, which the generated app already enables for tests.
-
-`ctx.mailer` is always present. Without a `mailer:` block it has no transport:
-sending fails and `deliveries()` is empty, so a zero count here can mean the
-block is missing from `config/test.yaml`, not that mail was not sent.
-
-## Jobs, mail and tasks in a `boot_test` app
+## Jobs, mail and tasks
 
 `boot_test` swaps the configured queue for an in-memory one and stubs the
 mailer, so these work without Redis, Postgres queues or `mailer:` config:
 
-```rust
+```rust no-syntax-check="test body fragment"
 let app = boot_test::<App>().await?;
 app.request.post("/api/posts").json(&params).await.assert_status_ok();
 
 app.assert_enqueued_jobs(1);
-app.assert_enqueued_with::<IndexPost>(&IndexPostArgs { id: 1 });
 app.perform_enqueued_jobs().await?;  // runs them, and any they enqueue
 
 app.assert_emails(1);                // mail actually delivered
@@ -114,19 +99,23 @@ recorded *and* run as soon as they are enqueued. With `BackgroundQueue` they
 are only recorded until `perform_enqueued_jobs()`, which is how to test
 "enqueued but not yet sent": `assert_enqueued_emails(1)` then
 `assert_no_emails()`. Counts are since boot or the last
-`clear_enqueued_jobs()`; `enqueued_jobs_of::<J>()` and `performed_jobs()`
-give the records themselves.
+`clear_enqueued_jobs()`.
 
 ## Model tests
 
 ```rust
-#[tokio::test]
-#[serial]
-async fn can_create_user() {
-    let boot = boot_test::<App>().await.unwrap();
-    seed::<App>(&boot.app_context).await.unwrap();
+use loco_rs::testing::prelude::*;
+use myapp::app::App;
+use myapp::models::user::User;
 
-    let user = User::register("new@example.com", "12341234").await;
+#[tokio::test]
+async fn can_create_user() {
+    let app = boot_test::<App>().await.unwrap();
+
+    let user = app
+        .scope(User::register("new@example.com", "12341234"))
+        .await;
+
     assert!(user.is_ok());
 }
 ```
@@ -140,16 +129,13 @@ model method that has no ctx) and the test controls it:
 
 ```rust
 #[tokio::test]
-#[serial]
 async fn reset_tokens_expire() {
-    request::<App, _, _>(|request, ctx| async move {
-        // ... request a reset token ...
+    let app = boot_test::<App>().await.unwrap();
+    // ... request a reset token ...
 
-        ctx.clock.travel(chrono::Duration::minutes(16));
+    app.ctx.clock.travel(chrono::Duration::minutes(16));
 
-        // ... the reset now fails ...
-    })
-    .await;
+    // ... the reset now fails ...
 }
 ```
 
@@ -192,20 +178,10 @@ workers:
   mode: ForegroundBlocking     # jobs run inline — no race with assertions
 mailer:
   stub: true                   # capture mail instead of sending it
-database:
-  dangerously_truncate: true   # clean slate per run
 ```
 
 `ForegroundBlocking` is the important one. With a real queue, `perform_later`
 returns before the job runs and your assertion races it.
-
-## Fixtures and seeds
-
-Put YAML fixtures under `src/fixtures/` and load them:
-
-```rust
-seed::<App>(&boot.app_context).await.unwrap();
-```
 
 ## Snapshots
 

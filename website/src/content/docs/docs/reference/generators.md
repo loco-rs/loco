@@ -17,12 +17,13 @@ This page is the exhaustive dictionary of generator kinds and the field-type min
 |---|---|---|---|
 | **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `with-db` | Creates a `#[model]` struct in `src/models/<plural>.rs`, a migration in `src/migrations/` (registered in `src/migrations/mod.rs`), and a model test. `lib.rs:239`, `cli.rs:197` |
 | **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `with-db` | Standalone migration file in `src/migrations/`, registered in `src/migrations/mod.rs`; no model. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference). `lib.rs:250`, `cli.rs:250` |
-| **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `with-db` | Full CRUD: model, migration, DTOs, controller, routes, and a model test — plus typed React hooks/pages when the app has a `frontend/`. Adaptive, no kind flag. `lib.rs:102`, `cli.rs:268` |
+| **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `with-db` | Full CRUD: model, migration, views, controller, routes, and a model test — plus typed React hooks/pages when the app has a `frontend/`. Adaptive, no kind flag. `lib.rs:102`, `cli.rs:268` |
 | **authentication** | `cargo loco generate authentication` | `with-db` | Sign-in with email and password, as Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer`, request tests, and the wiring in `app.rs` and `config/`. See [Authentication](#authentication) |
 | **oauth** | `cargo loco generate oauth <provider>` | none | See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in) |
 | **controller** | `cargo loco generate controller <name> [action ...] [--auth]` | none | Controller (JSON API) + routes + a request test only — no model/migration. `lib.rs:117`, `cli.rs:299` |
-| **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub, registered in `src/tasks/mod.rs`. `lib.rs:284` |
+| **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub with a test, registered in `Hooks::tasks`. |
 | **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. `lib.rs:288` |
+| **job** | `cargo loco generate job <name>` | none | `Job` in `src/jobs/` with a test, registered in `Hooks::jobs`. |
 | **worker** | `cargo loco generate worker <name>` | none | Background worker stub in `src/workers/`, registered in `src/workers/mod.rs`. `lib.rs:289` |
 | **mailer** | `cargo loco generate mailer <name>` | none | Mailer struct in `src/mailers/<name>.rs` + embedded `welcome/{subject,html,text}.t` templates. `lib.rs:293` |
 | **notifier** | `cargo loco generate notifier <name>` | none (the app needs the `notifications` feature, which it enables in `Cargo.toml`) | Notifier struct in `src/notifiers/<name>.rs`, registered in `src/notifiers/mod.rs`, plus a `notifications:` block in `config/*.yaml`. See [Send notifications](/docs/how-to/send-notifications). |
@@ -47,7 +48,7 @@ cargo loco generate model movies long_title:string director:references award:ref
 # migration adding columns to an existing table
 cargo loco generate migration AddNameAndAgeToUsers name:string age:int
 
-# scaffold (model + DTOs + controller; adds React hooks/pages if the app has a frontend/)
+# scaffold (model + views + controller; adds React hooks/pages if the app has a frontend/)
 cargo loco generate scaffold posts title:string! user:references
 ```
 
@@ -65,7 +66,7 @@ Once an app has `src/models/user.rs` and `session.rs`, `scaffold` and `controlle
 
 ### Scaffold / controller kind
 
-**There is no kind flag.** The 1.0 generators are adaptive: `controller` always generates a JSON API controller, and `scaffold` generates the JSON API plus — when the app has a `frontend/` (a clientside React SPA) — typed React Query hooks and pages for the resource. Headless apps get the backend only. Scaffold detects this from `frontend/src/routes.tsx` (`src/cli.rs`, `Component::Scaffold { frontend }`). For what the frontend half generates and how the TypeScript types stay in sync with your Rust DTOs, see [Build a typed React SPA](/docs/how-to/build-a-spa).
+**There is no kind flag.** The 1.0 generators are adaptive: `controller` always generates a JSON API controller, and `scaffold` generates the JSON API plus — when the app has a `frontend/` (a clientside React SPA) — typed React Query hooks and pages for the resource. Headless apps get the backend only. Scaffold detects this from `frontend/src/routes.tsx` (`src/cli.rs`, `Component::Scaffold { frontend }`). For what the frontend half generates and how the TypeScript types stay in sync with your Rust views, see [Build a typed React SPA](/docs/how-to/build-a-spa).
 
 ### Authentication on generated routes
 
@@ -177,11 +178,11 @@ The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.
 
 `decimal`, `money`, and `decimal_len` all resolve to the same Rust type (`rust_decimal::Decimal`); the column call distinguishes the SQL representation.
 
-`small_unsigned` deliberately emits a **signed** `small_integer` column (`loco-gen/src/column.rs`). Neither SQLite nor Postgres has native unsigned integers, so the model and DTO field is `i16` on both backends.
+`small_unsigned` deliberately emits a **signed** `small_integer` column (`loco-gen/src/column.rs`). Neither SQLite nor Postgres has native unsigned integers, so the model and view field is `i16` on both backends.
 
 ### Enums
 
-`enum` takes its values as a single comma-separated parameter: `status:enum:draft,published,archived`. The column is a text column with a CHECK over those values (`t.enum_text(..)`). The model file gets a `#[db_enum(text, crate = loco_rs::orm)]` Rust enum named after the model and column (`status` on `posts` → `PostStatus`), one variant per value, and the field is typed with it. The scaffold also generates a matching enum of the same name next to the DTO — `#[serde(rename_all = "snake_case")]`, `From` impls to and from the model enum, and a ts-rs export for the frontend — and the scaffolded form renders the field as a `<select>` over those values.
+`enum` takes its values as a single comma-separated parameter: `status:enum:draft,published,archived`. The column is a text column with a CHECK over those values (`t.enum_text(..)`). The model file gets a `#[db_enum(text, crate = loco_rs::orm)]` Rust enum named after the model and column (`status` on `posts` → `PostStatus`), one variant per value, and the field is typed with it. The scaffold also generates a matching enum of the same name next to the view — `#[serde(rename_all = "snake_case")]`, `From` impls to and from the model enum, and a ts-rs export for the frontend — and the scaffolded form renders the field as a `<select>` over those values.
 
 ### Arrays
 

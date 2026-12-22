@@ -102,8 +102,8 @@ named finder on the model, not a raw query in a controller.
 
 ```rust
 impl Post {
-    pub async fn find_by_slug(slug: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::slug.eq(slug)).on(db).await
+    pub async fn find_by_slug(slug: &str) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::slug.eq(slug)).await
     }
 }
 ```
@@ -139,18 +139,17 @@ is a value: `change()` says what changes, `update` writes it.
 
 ```rust
 impl Post {
-    pub async fn publish(self, db: &Db) -> orm::Result<Self> {
+    pub async fn publish(self) -> orm::Result<Self> {
         self.change()
             .set(Post::published, Some(true))
-            .set(Post::published_at, Some(db.now()))
+            .set(Post::published_at, Some(orm::now()?))
             .update()
-            .on(db)
             .await
     }
 }
 ```
 
-Call it as `post.publish(&ctx.db).await?`. Creation is
+Call it as `post.publish().await?`. Creation is
 `Post::new().set(Post::title, ..).set(Post::slug, ..).set(Post::user_id, user.id).create().await?`.
 Set every required column: one left out fails `create`, by its `presence`
 validation or the database's `NOT NULL`. `created_at` and

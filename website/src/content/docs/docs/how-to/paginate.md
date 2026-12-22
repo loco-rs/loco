@@ -37,7 +37,7 @@ pub async fn list(Query(params): Query<ListQueryParams>) -> Result<Response> {
         .paginate(params.pagination.page, params.pagination.page_size)
         .await?;
 
-    format::json(Pager::from(page.map(PostDto::from)))
+    format::json(Pager::from(page.map(PostView::from)))
 }
 ```
 
@@ -77,11 +77,11 @@ pub struct Page<T> {
 }
 ```
 
-Map the items onto a DTO before you serialize — `page.map(PostDto::from)` — rather than putting the model itself on the wire.
+Map the items onto a view before you serialize — `page.map(PostView::from)` — rather than putting the model itself on the wire.
 
 ## 5. The scaffold's typed envelope
 
-A generated `list` handler answers with `Page<T>` (`src/dtos/common.rs`), not `Pager` directly, because the typed React frontend needs a `ts-rs`-exported type and a flat body is easier to consume:
+A generated `list` handler answers with `Page<T>` (`src/views/common.rs`), not `Pager` directly, because the typed React frontend needs a `ts-rs`-exported type and a flat body is easier to consume:
 
 ```json
 {
@@ -104,7 +104,7 @@ let page = Post::query()
 Ok(Json(Page::from_orm(page)))
 ```
 
-`Page::from_orm` maps each model through `T: From<M>` — the `impl From<Post> for PostDto` the scaffold already generates.
+`Page::from_orm` maps each model through `T: From<M>` — the `impl From<Post> for PostView` the scaffold already generates.
 
 ## Result
 

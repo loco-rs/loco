@@ -23,8 +23,8 @@ Loco does **not** re-export `insta` — it's a regular dev-dependency of your ap
 use insta::assert_debug_snapshot;
 use loco_rs::testing::prelude::*;
 
-let boot = boot_test::<App>().await.unwrap();
-let user = User::find_by_email("user1@example.com").on(&boot.app_context.db).await;
+let app = boot_test::<App>().await?;
+let user = app.fixture::<User>("ann").await?;
 
 assert_debug_snapshot!(user);
 ```
@@ -80,7 +80,6 @@ macro_rules! configure_insta {
 }
 
 #[tokio::test]
-#[serial]
 async fn can_find_by_email() {
     configure_insta!();
     // ...

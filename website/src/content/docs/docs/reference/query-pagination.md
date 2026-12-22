@@ -5,7 +5,7 @@ sidebar:
   order: 10
 ---
 
-Loco's ORM is loco-orm, re-exported as `loco_rs::orm` and brought into scope by `use loco_rs::prelude::*;`. A query is a value of type `Query<M>` (exported in the prelude a second time as `ModelQuery<M>`, so it does not clash with axum's `Query` extractor), built by chaining methods off a `#[model]` struct and run by awaiting a terminal (`all`, `first`, `find_by`, `count`, `paginate`, ...) with the database handle `&ctx.db`. Conditions are typed values, `Cond<M>`, produced by calling a comparison on a column constant (`Post::title.eq("Hello")`). This page documents the condition operators, ordering, tenant scoping, the pagination types, and the model-layer `ModelError`/`ModelResult`/`Authenticable` types model code returns. loco-orm's own guide (`loco-orm/docs/guide/querying.md`) is the exhaustive reference for joins, grouping, subqueries and the rest.
+Loco's ORM is loco-orm, re-exported as `loco_rs::orm` and brought into scope by `use loco_rs::prelude::*;`. A query is a value of type `Query<M>` (exported in the prelude a second time as `ModelQuery<M>`, so it does not clash with axum's `Query` extractor), built by chaining methods off a `#[model]` struct and run by awaiting a terminal (`all`, `first`, `find_by`, `count`, `paginate`, ...) on the database in scope (or one you name with `.on(&db)`). Conditions are typed values, `Cond<M>`, produced by calling a comparison on a column constant (`Post::title.eq("Hello")`). This page documents the condition operators, ordering, tenant scoping, the pagination types, and the model-layer `ModelError`/`ModelResult`/`Authenticable` types model code returns. loco-orm's own guide (`loco-orm/docs/guide/querying.md`) is the exhaustive reference for joins, grouping, subqueries and the rest.
 
 Everything here requires the `with-db` feature (on by default), which enables `loco-orm` and `sqlx`. The tenant helpers additionally require the opt-in `multi-tenancy` feature, which enables `with-db` automatically.
 
@@ -118,7 +118,7 @@ pub struct Page<T> {
 ```
 (`loco-orm/src/query.rs`)
 
-Pages are **1-based**. Page 0 is treated as page 1 and a page size of 0 as 1, so a bad query string never becomes an error. `Page::map(f)` converts every item (model → DTO) and keeps the counts. If the query has no `order`, a primary-key order is added so pages are stable.
+Pages are **1-based**. Page 0 is treated as page 1 and a page size of 0 as 1, so a bad query string never becomes an error. `Page::map(f)` converts every item (model → view) and keeps the counts. If the query has no `order`, a primary-key order is added so pages are stable.
 
 ### `PaginationQuery`
 
@@ -174,7 +174,7 @@ async fn list(Query(p): Query<PaginationQuery>) -> Result<Response> {
         .order(Post::id)
         .paginate(p.page, p.page_size)
         .await?
-        .map(PostDto::from);
+        .map(PostView::from);
     format::json(Pager::from(page))
 }
 ```
