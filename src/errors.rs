@@ -500,11 +500,11 @@ impl<E: HttpError> From<E> for Error {
 /// assert!(matches!(pick(&[], 0), Err(Error::NotFound)));
 /// ```
 ///
-/// On a database lookup it takes the whole `Result<Option<_>, DbErr>`, so
+/// On a database lookup it takes the whole `orm::Result<Option<_>>`, so
 /// there is one `?`:
 ///
 /// ```rust,ignore
-/// let post = posts::Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
+/// let post = Post::find_by(Post::id.eq(id)).await.or_404()?;
 /// ```
 ///
 /// An `Err` passes through unchanged (a database error is still a `500`).

@@ -203,5 +203,5 @@ unawaited future, an ignored `Result`).
 
 Then check your own output against the ranked smell list at the end of
 `doctrine.md`. The top three account for most of what goes wrong: a model
-serialized straight to a response, `tokio::spawn` instead of a worker, and a new
+serialized straight to a response, `tokio::spawn` instead of a job, and a new
 dependency for something in the P1 table.
