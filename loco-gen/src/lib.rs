@@ -15,6 +15,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(feature = "app-update")]
+pub mod app_update;
+#[cfg(feature = "with-db")]
+mod attachments;
 pub mod column;
 #[cfg(feature = "with-db")]
 mod infer;
@@ -144,6 +148,9 @@ pub enum Component {
         name: String,
     },
     Scheduler {},
+    /// The tables and route of file attachments.
+    #[cfg(feature = "with-db")]
+    Attachments {},
     Worker {
         /// Name of the thing to generate
         name: String,
@@ -255,6 +262,8 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             let vars = json!({"name": name, "pkg_name": appinfo.app_name});
             render_template(rrgen, Path::new("task"), &vars)?
         }
+        #[cfg(feature = "with-db")]
+        Component::Attachments {} => attachments::generate(rrgen, appinfo)?,
         Component::Scheduler {} => {
             let vars = json!({"pkg_name": appinfo.app_name});
             render_template(rrgen, Path::new("scheduler"), &vars)?

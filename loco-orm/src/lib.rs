@@ -384,8 +384,8 @@ pub mod __private {
     };
     pub use crate::model::{
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow,
-        Instantiable, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete,
-        Writable,
+        Instantiable, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, ScopeNames,
+        SoftDelete, Writable,
     };
     pub use crate::password::{
         assign_password, check_password, password, AssignedValues, ResetsPassword, SecurePassword,

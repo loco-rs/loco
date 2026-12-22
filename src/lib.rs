@@ -39,6 +39,8 @@ pub(crate) mod sqlite_pragmas;
 mod tera;
 
 pub mod app;
+#[cfg(loco_db)]
+pub mod attachments;
 pub mod auth;
 pub mod boot;
 pub mod cache;
@@ -46,8 +48,11 @@ pub mod cache;
 pub mod cli;
 pub mod clock;
 pub mod config;
+#[cfg(all(feature = "console", loco_db))]
+mod console;
 pub mod controller;
 pub mod credentials;
+pub mod describe;
 mod env_vars;
 pub mod environment;
 pub mod error_reporter;
@@ -61,6 +66,7 @@ pub mod mailer;
 pub mod net;
 #[cfg(feature = "notifications")]
 pub mod notifications;
+mod say;
 pub mod scheduler;
 mod spawn;
 pub use spawn::spawn;

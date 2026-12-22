@@ -73,6 +73,8 @@ Then, by subject:
 | File | When |
 |---|---|
 | **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the seven Rust-forced divergences from Rails, the task/job/scheduler decision table, and the ranked smell list. |
+| `cli.md` | Every `cargo loco` command and flag. Generated from the command line parser. |
+| `app.md` | This app's models, routes, jobs and tasks. Written by `cargo loco skills`, so it exists once that has run; `cargo loco skills --check` fails when it is stale. |
 | `api-index.md` | You need to know whether a `loco_rs` symbol exists or what it is called. Generated from rustdoc — it cannot drift. Check here *before* guessing an API name. |
 | `orm-index.md` | **Anything touching the database.** The complete public surface of loco-orm (`loco_rs::orm`), generated from rustdoc JSON. The ORM is API you write directly, not a detail the framework hides: columns are associated constants (`Post::title`), and their operators (`eq`, `ge`, `ilike`, `in_list`) live on traits the prelude imports for you. |
 | `recipes/model-and-migration.md` | Adding or changing a model, columns, relations, migrations |
@@ -128,10 +130,22 @@ cargo loco db migrate|down|reset|status|seed
 cargo loco task <name>                    # run a task
 cargo loco scheduler --list               # inspect scheduled jobs
 cargo loco routes                         # every registered route
+cargo loco describe --json                # models, columns, associations, scopes, routes, jobs, tasks
+cargo loco eval 'Post::count()' --json    # one expression; the database refuses writes unless --write
+cargo loco console --sandbox              # a prompt over the models; rolled back on exit
+cargo loco runner script.rs               # full Rust with `ctx` and `db` in scope
+cargo loco skills                         # rewrite cli.md and app.md from the compiled app
 cargo loco doctor                         # diagnose environment/config
 cargo loco doctor --wiring                # find jobs/tasks/controllers never registered
 cargo loco version
 ```
+
+**Ask the app before reading its source.** `describe` and `eval` run the
+compiled app, so they cannot be out of date; a grep can. `console`, `eval` and
+`runner` need the `console` cargo feature, and see the models listed in
+`Hooks::models`. Console syntax is Rhai, close to Rust: `Post::find(1).title`,
+`app.get("/api/posts/7").status`, `sql("SELECT 1")`. `#[scope]` functions are
+callable as they are; mark other methods `#[console]`.
 
 ## Before you call it done
 

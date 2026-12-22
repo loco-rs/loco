@@ -77,6 +77,40 @@ impl MultiDb {
     }
 }
 
+/// Rails' `secret_key_base`: `auth.session.secret`, the development default
+/// outside production when it is unset, and nothing in production.
+pub(crate) fn signing_secret<'a>(
+    config: &'a config::Config,
+    environment: &crate::environment::Environment,
+) -> Option<&'a str> {
+    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if config::uses_default_session_secret(config) {
+        if *environment == crate::environment::Environment::Production {
+            WARNED.get_or_init(|| {
+                tracing::warn!(
+                    "auth.session.secret is not set; signed ids, generated tokens and \
+                     attachment URLs are off"
+                );
+            });
+            return None;
+        }
+        WARNED.get_or_init(|| {
+            tracing::warn!(
+                "auth.session.secret is not set; signing ids and tokens with the development \
+                 default"
+            );
+        });
+        Some(config::DEV_SESSION_SECRET)
+    } else {
+        config
+            .auth
+            .as_ref()
+            .and_then(|auth| auth.session.as_ref())
+            .and_then(|session| session.secret.as_deref())
+            .or(Some(config::DEV_SESSION_SECRET))
+    }
+}
+
 /// Rails' `ActiveRecord.message_verifiers`, derived from `secret_key_base` at boot: install the
 /// process-wide verifiers that signed ids and `generate_token_for` sign with, keyed off
 /// `auth.session.secret`, so token code needs no database in scope. Returns whether it did.
@@ -94,28 +128,8 @@ pub(crate) fn install_message_verifiers(
     config: &config::Config,
     environment: &crate::environment::Environment,
 ) -> Result<bool> {
-    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    let secret = if config::uses_default_session_secret(config) {
-        if *environment == crate::environment::Environment::Production {
-            tracing::warn!(
-                "auth.session.secret is not set; signed ids and generated tokens are off"
-            );
-            return Ok(false);
-        }
-        WARNED.get_or_init(|| {
-            tracing::warn!(
-                "auth.session.secret is not set; signing ids and tokens with the development \
-                 default"
-            );
-        });
-        config::DEV_SESSION_SECRET
-    } else {
-        config
-            .auth
-            .as_ref()
-            .and_then(|auth| auth.session.as_ref())
-            .and_then(|session| session.secret.as_deref())
-            .unwrap_or(config::DEV_SESSION_SECRET)
+    let Some(secret) = signing_secret(config, environment) else {
+        return Ok(false);
     };
     loco_orm::MessageVerifiers::new(secret)?.install();
     Ok(true)
@@ -330,7 +344,7 @@ where
 pub(crate) fn cli_migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
     with_progress(Migrator::new(db, H::migrations()), |line| {
         // One line on stdout (stderr under `--json`).
-        crate::cli::output::say_args(format_args!("{line}"));
+        crate::say::say_args(format_args!("{line}"));
     })
 }
 

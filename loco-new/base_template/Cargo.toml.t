@@ -15,6 +15,15 @@ default-run = "{{settings.module_name}}-cli"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+{%- if settings.db %}
+
+[features]
+default = ["console"]
+# `cargo loco console`, `eval` and `runner`. To leave them out of a release:
+# `cargo build --release --no-default-features`.
+console = ["loco-rs/console"]
+{%- endif %}
+
 [workspace.dependencies]
 loco-rs = { {{settings.loco_version_text}} {%- if not settings.features.default_features  %}, default-features = false {%- endif %} }
 

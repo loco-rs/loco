@@ -424,7 +424,9 @@ impl AppContext {
         make: impl FnOnce() -> F,
     ) -> F::Output {
         #[cfg(loco_db)]
-        let run = self.db.scope_with(make);
+        let run = crate::attachments::Service::of(self)
+            .into_arc()
+            .scope(self.db.scope_with(make));
         #[cfg(not(loco_db))]
         let run = make();
         self.clock
@@ -834,6 +836,11 @@ pub trait Hooks: Send + 'static {
     /// Boot registers each on the queue after `connect_workers`, which still
     /// registers the `BackgroundWorker` types.
     fn jobs(_jobs: &mut crate::jobs::Jobs) {}
+
+    /// Lists the app's models (`models.register::<Post>()`): what `cargo loco
+    /// console` and `cargo loco eval` can name, and what `cargo loco describe`
+    /// prints. Defaults to none.
+    fn models(_models: &mut crate::describe::Models) {}
 
     /// Changes the order of the middleware and adds the app's own layers, by
     /// type, as Rails' `config.middleware.insert_after` / `delete`. The stack

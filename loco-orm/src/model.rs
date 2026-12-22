@@ -66,6 +66,15 @@ pub(crate) fn column_info(
     columns.iter().find(|c| c.name == name)
 }
 
+/// What `Model::__scope_names` reads: `#[scopes]` writes an inherent `__SCOPES` that shadows this
+/// empty one, so a model without a `#[scopes]` block has none.
+#[doc(hidden)]
+pub trait ScopeNames {
+    const __SCOPES: &'static [&'static str] = &[];
+}
+
+impl<M: Model> ScopeNames for M {}
+
 /// A struct that maps to one table.
 #[loco_orm_macros::terminals]
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
@@ -114,6 +123,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
     /// `#[model(implicit_order_column = [..])]` (D162): the columns `first`, `last`, `nth` and
     /// `paginate` order by when the query has no order, before the key's columns.
+    /// Every relation declared on this model (`Post::relation_infos()`), for code generic over the model.
+    #[doc(hidden)]
+    #[must_use]
+    fn __relation_infos() -> Vec<crate::load::RelationInfo> {
+        Vec::new()
+    }
+    /// The names of the model's `#[scope]` functions, in declaration order.
+    #[doc(hidden)]
+    #[must_use]
+    fn __scope_names() -> &'static [&'static str] {
+        &[]
+    }
     #[doc(hidden)]
     const IMPLICIT_ORDER: &'static [&'static str] = &[];
     /// The list ended in `none`: the key's columns are not appended.

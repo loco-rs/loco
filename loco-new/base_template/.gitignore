@@ -28,3 +28,6 @@ target/
 
 # The development log `cargo loco logs` reads.
 /log/
+
+# `cargo loco console` history
+tmp/

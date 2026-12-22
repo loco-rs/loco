@@ -13,11 +13,15 @@ pub struct Post {
     pub published_at: Option<Timestamp>,
 }
 
+#[scopes(crate = loco_rs::orm)]
 impl Post {
-    pub fn published() -> ModelQuery<Post> {
-        Post::filter(Post::published_at.is_not_null()).order(Post::published_at.desc())
+    #[scope]
+    pub fn published(posts: ModelQuery<Self>) -> ModelQuery<Self> {
+        posts.filter(Post::published_at.is_not_null()).order(Post::published_at.desc())
     }
+}
 
+impl Post {
     pub async fn draft(author: &User, title: &str, body: &str) -> orm::Result<Self> {
         let post = Post::new().set(Post::user_id, author.id).set(Post::title, title).set(Post::body, body);
         post.create().await

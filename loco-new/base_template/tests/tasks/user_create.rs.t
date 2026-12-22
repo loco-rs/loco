@@ -19,7 +19,7 @@ async fn creates_a_user_who_can_sign_in() {
         .await
         .unwrap();
 
-    let user = User::find_by_email("test@example.com")
+    let user = crate::support::scoped(&boot, User::find_by_email("test@example.com"))
         .await
         .unwrap()
         .unwrap();

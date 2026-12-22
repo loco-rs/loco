@@ -11,9 +11,9 @@ use axum::Router;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
-use crate::cli::output::say;
 #[cfg(loco_db)]
 use crate::db;
+use crate::say::say;
 use crate::{
     app::{AppContext, Hooks, Initializer},
     banner::print_banner,
@@ -215,9 +215,13 @@ pub async fn run_task<H: Hooks>(
     if let Some(task) = task {
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
         let _guard = task_span.enter();
-        app_context
+        let ran = app_context
             .db_scope(|| tasks.run(app_context, task, vars))
-            .await?;
+            .await;
+        // The process exits next: let queued attachment deletes finish.
+        #[cfg(loco_db)]
+        crate::attachments::finish_deletes().await;
+        ran?;
     } else {
         let list = tasks.list();
         for item in &list {
@@ -402,6 +406,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
                     db::cli_migrator::<H>(&app_context.db).reset().await?;
                 }
                 H::seed(app_context, &from).await?;
+                crate::attachments::finish_deletes().await;
             }
         }
         RunDbCommand::Schema => {
@@ -554,9 +559,18 @@ pub(crate) async fn create_context_on<H: Hooks>(
 
     // Scoped to this app's database: there is no process default.
     #[cfg(loco_db)]
-    let scope_db = ctx.db.clone();
-    #[cfg(loco_db)]
-    let ctx = scope_db.scope_with(|| H::after_context(ctx)).await?;
+    let ctx = {
+        // Attachment methods take no `ctx`: they find the storage as the ORM
+        // finds the database.
+        let service = Arc::new(crate::attachments::Service::of(&ctx));
+        let scope_db = ctx.db.clone();
+        let ctx = service
+            .scope(scope_db.scope_with(|| H::after_context(ctx)))
+            .await?;
+        // `after_context` may have replaced the storage.
+        crate::attachments::register(&ctx.db, Arc::new(crate::attachments::Service::of(&ctx)));
+        ctx
+    };
     #[cfg(not(loco_db))]
     let ctx = H::after_context(ctx).await?;
     Ok(ctx)

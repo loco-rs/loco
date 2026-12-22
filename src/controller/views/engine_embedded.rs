@@ -12,11 +12,13 @@ include!(concat!(
 
 /// An embedded view template by its path under `assets/views`
 /// (`"post_mailer/updated.html.tera"`), when the build embedded it.
+#[cfg(feature = "mailer")]
 pub(crate) fn embedded_template(key: &str) -> Option<&'static str> {
     get_embedded_templates().get(key).copied()
 }
 
 /// The embedded templates whose path starts with `prefix`.
+#[cfg(feature = "mailer")]
 pub(crate) fn embedded_templates_under(prefix: &str) -> Vec<(String, &'static str)> {
     get_embedded_templates()
         .into_iter()

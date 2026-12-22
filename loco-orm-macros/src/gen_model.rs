@@ -527,6 +527,14 @@ impl Generator<'_> {
                     },
                 })
             })
+            .chain(self.framework.as_ref().map(|root| {
+                // Rails `dependent: :purge_later`: a soft delete keeps the files.
+                quote! {
+                    if __force || <Self as #p::Model>::SOFT_DELETE.is_none() {
+                        #root::attachments::__purge_record::<Self, E>(self, db).await?;
+                    }
+                }
+            }))
             .collect::<Vec<_>>();
         let dependents_after = self
             .relations
@@ -1295,6 +1303,15 @@ impl Generator<'_> {
 
                 #filters
                 #inspect_hooks
+
+                fn __relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
+                    #model::relation_infos()
+                }
+                fn __scope_names() -> &'static [&'static str] {
+                    #[allow(unused_imports)]
+                    use #p::ScopeNames as _;
+                    #model::__SCOPES
+                }
 
                 type Write = #write_kind;
                 #scoped

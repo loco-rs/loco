@@ -58,6 +58,16 @@ fn every_migrator_keeps_the_anchor_migrations_are_registered_at() {
 }
 
 #[test]
+fn new_apps_keep_the_anchor_models_are_listed_at() {
+    let app = "loco-new/base_template/src/app.rs.t";
+    assert!(
+        read(app).contains("// models-inject"),
+        "{app} has no `// models-inject` comment, so `loco g model` cannot list a model in \
+         `Hooks::models`"
+    );
+}
+
+#[test]
 fn every_route_table_keeps_the_anchors_the_scaffold_injects_at() {
     for route_table in ROUTE_TABLES {
         let content = read(route_table);

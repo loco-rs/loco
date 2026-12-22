@@ -6,6 +6,12 @@ injections:
   append: true
   skip_if: "pub mod user;"
   content: "pub mod user;"
+{% if lists_models -%}
+- into: "src/app.rs"
+  before: "// models-inject"
+  skip_if: "register::<(crate::models::user::)?User>"
+  content: "        models.register::<crate::models::user::User>();"
+{% endif -%}
 - into: "src/app.rs"
   after: "impl .*Hooks for "
   skip_if: "fn authentication\\("
@@ -33,6 +39,10 @@ pub struct User {
     pub email: String,
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "`normalize` takes `fn(String) -> String`"
+)]
 fn normalize_email(email: String) -> String {
     email.trim().to_lowercase()
 }

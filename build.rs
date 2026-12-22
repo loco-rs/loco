@@ -22,6 +22,41 @@ fn main() {
 
     #[cfg(feature = "embedded-assets")]
     embedded_assets_main();
+    #[cfg(feature = "cli")]
+    app_update_templates();
+}
+
+/// For `cargo loco app update`: `loco new`'s templates, and what its script
+/// copies for every choice. Both come from the `loco` crate, a build dependency
+/// so that the script engine is never part of an application.
+#[cfg(feature = "cli")]
+fn app_update_templates() {
+    use std::{fs, path::Path, path::PathBuf};
+
+    fn copy(from: &Path, to: &Path) {
+        fs::create_dir_all(to).expect("create the template directory");
+        for entry in fs::read_dir(from).expect("read the templates") {
+            let entry = entry.expect("a template");
+            let target = to.join(entry.file_name());
+            if entry.path().is_dir() {
+                copy(&entry.path(), &target);
+            } else {
+                fs::copy(entry.path(), target).expect("copy a template");
+            }
+        }
+    }
+
+    println!("cargo::rerun-if-changed=build.rs");
+    let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
+    let templates = loco_new::generator::extract_default_template().expect("extract the templates");
+    let target = out.join("base_template");
+    fs::remove_dir_all(&target).ok();
+    copy(&templates.root, &target);
+    fs::remove_dir_all(&templates.root).ok();
+
+    let operations = loco_new::generator::operations::record().expect("run the template script");
+    let json = serde_json::json!({ "lists": operations.lists, "keys": operations.keys });
+    fs::write(out.join("app_update_ops.json"), json.to_string()).expect("write the operations");
 }
 
 fn feature(name: &str) -> bool {
