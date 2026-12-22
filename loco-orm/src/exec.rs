@@ -46,7 +46,7 @@ pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
 pub(crate) use erased::Erased;
-pub use erased::{__source, AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
+pub use erased::{__listening, __source, AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
 use erased::{DynExec, Slot};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};

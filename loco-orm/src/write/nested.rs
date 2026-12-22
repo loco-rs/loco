@@ -1231,12 +1231,22 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     {
         let scoped = self.filter(condition);
         let at = std::panic::Location::caller();
-        crate::exec::Run::__new(crate::exec::__source(at, async move {
-            if let Some(found) = scoped.query.clone().first().await? {
-                return Ok((found, false));
+        crate::exec::Run::__new(async move {
+            if crate::exec::__listening() {
+                Box::pin(crate::exec::__source(at, async move {
+                    if let Some(found) = scoped.query.clone().first().await? {
+                        return Ok((found, false));
+                    }
+                    scoped.create(new).await.map(|made| (made, true))
+                }))
+                .await
+            } else {
+                if let Some(found) = scoped.query.clone().first().await? {
+                    return Ok((found, false));
+                }
+                scoped.create(new).await.map(|made| (made, true))
             }
-            scoped.create(new).await.map(|made| (made, true))
-        }))
+        })
     }
 }
 

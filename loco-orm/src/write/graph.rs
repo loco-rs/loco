@@ -1329,11 +1329,15 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         PrimaryOnly<MultiStatement>,
     > {
         let at = std::panic::Location::caller();
-        Run::__lazy(move || {
-            crate::exec::__source(
-                at,
-                async move { self.in_scope().await.map(Saved::into_record) },
-            )
+        Run::__lazy(move || async move {
+            if crate::exec::__listening() {
+                Box::pin(crate::exec::__source(at, async move {
+                    self.in_scope().await.map(Saved::into_record)
+                }))
+                .await
+            } else {
+                self.in_scope().await.map(Saved::into_record)
+            }
         })
     }
 
@@ -1410,7 +1414,17 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         PrimaryOnly<MultiStatement>,
     > {
         let at = std::panic::Location::caller();
-        Run::__lazy(move || crate::exec::__source(at, self.in_scope()))
+        Run::__lazy(move || async move {
+            if crate::exec::__listening() {
+                Box::pin(crate::exec::__source(
+                    at,
+                    async move { self.in_scope().await },
+                ))
+                .await
+            } else {
+                self.in_scope().await
+            }
+        })
     }
 
     #[doc(hidden)]

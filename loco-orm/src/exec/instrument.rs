@@ -743,6 +743,7 @@ impl Hooks {
     }
 
     pub fn add(&self, hook: Hook) {
+        super::erased::track_sources();
         match self.list.write() {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
@@ -754,6 +755,7 @@ impl Hooks {
     /// Register a subscriber whose `Err` is returned by the statement it saw (Rails does not
     /// translate an exception a `sql.active_record` subscriber raises).
     pub fn add_fallible(&self, hook: FallibleHook) {
+        super::erased::track_sources();
         match self.fallible.write() {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
@@ -950,14 +952,16 @@ impl Hooks {
             lock_wait: None,
             label: statement.label,
             transaction: None,
-            source: super::erased::current_source(),
-            span: tracing::info_span!(
-                target: "loco_orm::span",
-                "sql.orm",
-                otel.kind = "client",
-                db.system = dialect_name(dialect),
-                db.statement = statement.sql.as_str(),
-            ),
+            trace: Some(Box::new(Trace {
+                source: super::erased::current_source(),
+                span: tracing::info_span!(
+                    target: "loco_orm::span",
+                    "sql.orm",
+                    otel.kind = "client",
+                    db.system = dialect_name(dialect),
+                    db.statement = statement.sql.as_str(),
+                ),
+            })),
         })
     }
 
@@ -1014,8 +1018,12 @@ impl Hooks {
             lock_wait: None,
             label: None,
             transaction: None,
-            source: super::erased::current_source(),
-            span: tracing::Span::none(),
+            trace: super::erased::current_source().map(|at| {
+                Box::new(Trace {
+                    source: Some(at),
+                    span: tracing::Span::none(),
+                })
+            }),
         })
     }
 }
@@ -1031,6 +1039,11 @@ pub struct Pending {
     lock_wait: Option<Duration>,
     label: Option<&'static crate::ast::Label>,
     transaction: Option<u64>,
+    /// Boxed, so a statement's future grows by one pointer whether or not anything listens.
+    trace: Option<Box<Trace>>,
+}
+
+struct Trace {
     source: Option<&'static Location<'static>>,
     /// Open from the send to the last row, so an exporter sees the statement's duration.
     span: tracing::Span,
@@ -1064,9 +1077,13 @@ impl Pending {
             label: self.label,
             cached: false,
             pool: self.hooks.pool(),
-            source: self.source,
+            source: self.trace.as_ref().and_then(|trace| trace.source),
         };
-        self.span.in_scope(|| {
+        let span = self
+            .trace
+            .as_ref()
+            .map_or_else(tracing::Span::none, |trace| trace.span.clone());
+        span.in_scope(|| {
             for hook in self.hooks.snapshot() {
                 hook(&event);
             }
