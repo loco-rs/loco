@@ -100,7 +100,7 @@ A provider named `github` or `google` uses that preset. Any other name needs `st
 | `pkce` | `true` (S256). Providers without PKCE support ignore it. |
 | `token_auth` | `post` (credentials in the form); `basic` for HTTP Basic |
 
-Without `auth.oauth.base_url`, callback URLs are built from `server.host` (and `server.port`, unless the host is `https://`). Set `base_url` in production so the callback matches what you registered.
+Without `auth.oauth.base_url`, callback URLs are built from `server.host` as written (a plain-HTTP loopback host with no port, such as `http://localhost`, gets `server.port` added). Set `base_url` in production so the callback matches what you registered.
 
 ## 3. Handle the sign-in
 

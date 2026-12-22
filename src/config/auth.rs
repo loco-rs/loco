@@ -188,8 +188,7 @@ impl SessionStoreKind {
 /// auth:
 ///   oauth:
 ///     # Public URL of the app, used to build each provider's callback URL
-///     # (`{base_url}/auth/{provider}/callback`). Default: `server.host`
-///     # plus `server.port`.
+///     # (`{base_url}/auth/{provider}/callback`). Default: `server.host`.
 ///     base_url: https://myapp.example.com
 ///     after_sign_in_path: /          # used when the link carried no return_to
 ///     after_sign_out_path: /
