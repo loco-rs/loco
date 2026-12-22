@@ -1,0 +1,27 @@
+error[E0277]: `Args` cannot be a job's argument
+  --> tests/ui/job_args_not_wrapped.rs:11:17
+   |
+11 |     type Args = Args;
+   |                 ^^^^ this type does not implement `JobArgs`
+   |
+help: the trait `Keyed` is not implemented for `Args`
+  --> tests/ui/job_args_not_wrapped.rs:5:1
+   |
+ 5 | struct Args;
+   | ^^^^^^^^^^^
+   = note: a plain value goes in `Json`: `type Args = Json<Args>`, where the value is `Serialize + DeserializeOwned + Send + Sync + 'static`
+help: the following other types implement trait `Keyed`
+  --> src/attachments/mod.rs
+   |
+   | #[model(crate = crate::orm, table_name = "loco_blobs")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_rs::attachments::Blob`
+...
+   | #[model(crate = crate::orm, table_name = "loco_attachments")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Attachment`
+   = note: required for `Args` to implement `JobArgs`
+note: required by a bound in `loco_rs::prelude::Job::Args`
+  --> src/jobs.rs
+   |
+   |     type Args: JobArgs;
+   |                ^^^^^^^ required by this bound in `Job::Args`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
