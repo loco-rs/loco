@@ -16,6 +16,8 @@
 #[cfg(loco_db)]
 use {crate::boot::run_db, crate::db};
 
+#[cfg(debug_assertions)]
+mod app_update;
 mod credentials;
 pub mod output;
 pub mod schema;
@@ -113,6 +115,12 @@ enum Commands {
         verbose: bool,
         #[command(subcommand)]
         command: DbCommands,
+    },
+    /// Manage the app's own files
+    #[cfg(debug_assertions)]
+    App {
+        #[command(subcommand)]
+        command: app_update::AppCommands,
     },
     /// Describe all application endpoints
     Routes {
@@ -475,6 +483,10 @@ After running the migration, follow these steps to complete the process:
     },
     /// Generate a scheduler jobs configuration template
     Scheduler {},
+    #[cfg(loco_db)]
+    /// Set up file attachments: the migration for their two tables and the
+    /// route that serves them
+    Attachments {},
     /// Generate a `BackgroundWorker` (new code: `generate job`)
     Worker {
         /// Name of the thing to generate
@@ -637,6 +649,8 @@ impl ComponentArg {
             }
             Self::Task { name } => Ok(loco_gen::Component::Task { name }),
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
+            #[cfg(loco_db)]
+            Self::Attachments {} => Ok(loco_gen::Component::Attachments {}),
             Self::Worker { name } => Ok(loco_gen::Component::Worker { name }),
             Self::Job { name } => Ok(loco_gen::Component::Job { name }),
             Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
@@ -1097,6 +1111,8 @@ async fn before_boot<H: Hooks>(
     output: &OutputArgs,
 ) -> Result<Option<Reply>, CliError> {
     match command {
+        #[cfg(debug_assertions)]
+        Commands::App { command } => Ok(Some(app_update::run(command, *output)?)),
         Commands::Credentials { command } => Ok(Some(match command {
             CredentialsCommands::Edit { from_file } => {
                 credentials::edit(environment, from_file.as_deref(), output.yes)?
@@ -1469,6 +1485,13 @@ async fn dispatch_common<H: Hooks>(
             return Err(Error::string(
                 "internal error: `Db` command must be handled by the caller, not \
                  `dispatch_common`",
+            )
+            .into());
+        }
+        #[cfg(debug_assertions)]
+        Commands::App { .. } => {
+            return Err(Error::string(
+                "internal error: this command runs before boot, not in `dispatch_common`",
             )
             .into());
         }

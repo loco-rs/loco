@@ -1,6 +1,7 @@
 [workspace]
 members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-inflector", "loco-orm-sqlite-ffi", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-bench", "loco-orm-bench/models", "loco-orm-corpus", "loco-orm-corpus/maturity/fault"]
-exclude = ["starters", "examples", "tests/golden"]
+# `loco-new` is its own workspace; the build script reads its templates.
+exclude = ["starters", "examples", "tests/golden", "loco-new"]
 
 [workspace.package]
 edition = "2024"
@@ -62,6 +63,9 @@ sqlite = [
     "loco-orm/sqlite",
     "sqlx/sqlite",
     "loco-gen?/with-db",
+    "dep:base64",
+    "dep:md-5",
+    "dep:mime_guess",
 ]
 # Postgres.
 postgres = [
@@ -75,6 +79,9 @@ postgres = [
     "loco-orm/postgres",
     "sqlx/postgres",
     "loco-gen?/with-db",
+    "dep:base64",
+    "dep:md-5",
+    "dep:mime_guess",
 ]
 # Logins: HS256/384/512 JWTs on RustCrypto HMAC, argon2 password hashing, API
 # keys, and signed and encrypted (AES-256-GCM) cookies with a cookie-backed
@@ -138,7 +145,13 @@ embedded-assets = []
 compression-full = ["tower-http/compression-full"]
 # The `cargo loco` command line, including `cargo loco generate` (debug builds
 # only) from `loco-gen`. Off only for embedding Loco as a library.
-cli = ["dep:clap", "dep:loco-gen"]
+cli = [
+    "dep:clap",
+    "dep:loco-gen",
+    "loco-gen/app-update",
+    "dep:loco-new",
+    "dep:include_dir",
+]
 # `cargo loco console`, `eval` and `runner`: a Rhai prompt over the app's
 # models. Needs a database driver. For development: leave it out of a release
 # build (`--no-default-features` in a generated app).
@@ -303,6 +316,10 @@ sqlx = { version = "0.9", default-features = false, features = [
     "tls-rustls-ring-webpki",
 ], optional = true }
 ulid = { version = "1", optional = true }
+# Attachments: blob checksums, and content types from file names. Both are
+# already in the tree (loco-orm and tower-http).
+md-5 = { version = "0.11", optional = true }
+mime_guess = { version = "2", optional = true }
 
 # `redis`: redis backed queue workers, cache and session store
 redis = { version = "1", features = ["aio", "tokio-comp", "script"], optional = true }
@@ -349,6 +366,12 @@ duct = { version = "1.0.0" }
 
 [package.metadata.docs.rs]
 features = ["testing", "testing-html", "postgres", "oauth"]
+
+[build-dependencies]
+# The `loco` CLI's library, for the templates `app update` compares with. Exactly
+# this release: they are what `loco new` of this version writes.
+loco-new = { package = "loco", path = "./loco-new", version = "=1.4.0", optional = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 loco-rs = { path = ".", default-features = false, features = ["testing", "testing-html"] }

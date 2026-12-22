@@ -1,5 +1,6 @@
 //! `#[model]`: the entry (`model_impl`), the `Debug` impl and the `Generator` that writes the items.
 
+use crate::attached::{accessors, framework_path, parse_attached, AttachedDecl};
 use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password, SecureDecl};
 use crate::{
     crate_tokens, format_ident, inject_implied_fields, inline_fns, parse_delegated, parse_field,
@@ -20,11 +21,16 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
     let mut relations = Vec::new();
     let mut delegated = Vec::new();
+    let mut attached = Vec::new();
     let mut kept = Vec::new();
     let mut secure = Vec::new();
     for attr in std::mem::take(&mut item.attrs) {
         if attr.path().is_ident("delegated_type") {
             delegated.push(parse_delegated(&attr)?);
+        } else if attr.path().is_ident("has_one_attached") {
+            attached.extend(parse_attached(&attr, false)?);
+        } else if attr.path().is_ident("has_many_attached") {
+            attached.extend(parse_attached(&attr, true)?);
         } else if attr.path().is_ident("belongs_to") {
             relations.push(parse_relation(&attr, RelationKind::BelongsTo)?);
         } else if attr.path().is_ident("has_many") {
@@ -298,6 +304,39 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
 
+    let framework = match attached.first() {
+        Some(first) => {
+            if args.database.is_some() {
+                return Err(Error::new(
+                    first.name.span(),
+                    "attachments live in the default database: drop `database = ..` or the \
+                     attachment",
+                ));
+            }
+            if key.is_none() || args.view {
+                return Err(Error::new(
+                    first.name.span(),
+                    "attachments need a model with a single-column key",
+                ));
+            }
+            Some(framework_path(args.krate.as_ref(), first)?)
+        }
+        None => None,
+    };
+    for (at, decl) in attached.iter().enumerate() {
+        let name = decl.name.to_string();
+        if RESERVED.contains(&name.as_str())
+            || fields.iter().any(|f| f.ident == decl.name)
+            || relations.iter().any(|r| r.name == decl.name)
+            || attached[..at].iter().any(|other| other.name == decl.name)
+        {
+            return Err(Error::new(
+                decl.name.span(),
+                format!("attachment `{name}` collides with a field, relation or model verb"),
+            ));
+        }
+    }
+
     let debug = if args.filter_debug {
         debug_impl(&item, &fields, args.krate.as_ref())
     } else {
@@ -316,6 +355,8 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             transients: &transients,
             relations: &relations,
             delegated: &delegated,
+            attached: &attached,
+            framework,
             secure: &secure,
             key,
             composite,
@@ -441,6 +482,10 @@ pub struct Generator<'a> {
     pub(crate) transients: &'a [FieldInfo],
     pub(crate) relations: &'a [RelationDecl],
     pub(crate) delegated: &'a [DelegatedDecl],
+    /// `has_one_attached` / `has_many_attached`.
+    pub(crate) attached: &'a [AttachedDecl],
+    /// The framework's root path, when the model has attachments.
+    pub(crate) framework: Option<Tokens>,
     /// `#[has_secure_password]` attributes.
     pub(crate) secure: &'a [SecureDecl],
     pub(crate) key: Option<&'a FieldInfo>,
@@ -490,6 +535,8 @@ pub struct Parts<'a> {
     pub(crate) transients: &'a [FieldInfo],
     pub(crate) relations: &'a [RelationDecl],
     pub(crate) delegated: &'a [DelegatedDecl],
+    pub(crate) attached: &'a [AttachedDecl],
+    pub(crate) framework: Option<Tokens>,
     /// `#[has_secure_password]` attributes.
     pub(crate) secure: &'a [SecureDecl],
     pub(crate) key: Option<&'a FieldInfo>,
@@ -504,6 +551,8 @@ impl<'a> Generator<'a> {
             transients,
             relations,
             delegated,
+            attached,
+            framework,
             secure,
             key,
             composite,
@@ -536,6 +585,8 @@ impl<'a> Generator<'a> {
             transients,
             relations,
             delegated,
+            attached,
+            framework,
             secure,
             key,
             composite,
@@ -707,6 +758,10 @@ impl<'a> Generator<'a> {
         let context_enum = self.context_enum();
         let params = (self.params && self.writable && self.has_key()).then(|| self.params_struct());
         let scope_key = self.scope_key();
+        let attached = self
+            .framework
+            .as_ref()
+            .map(|root| accessors(self.model, root, self.attached));
         let console = self.console();
         Ok(quote! {
             #model_impl
@@ -721,6 +776,7 @@ impl<'a> Generator<'a> {
             #delegates
             #context_enum
             #params
+            #attached
             #console
         })
     }
