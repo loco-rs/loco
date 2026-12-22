@@ -47,6 +47,7 @@
   `cargo loco doctor --wiring` no longer looks for a controller's `routes()`.
 - **`loco new` apps sign in with `generate authentication`.** The `/api/auth/*` starter is gone: no registration, email verification, magic links, `api_key` or `pid` columns, and `users.rs` is now `user.rs`. Existing apps keep their own code.
 - **Upgrading:** in production an app answers only for the host in `server.host` unless `server.hosts` says otherwise; other hosts get `403`.
+- **Upgrading:** `url_for`, mail links and OAuth callbacks use `server.host` as written, and add `server.port` only to a plain-http loopback host such as `http://localhost`. An app reached directly at another host, such as `http://10.0.0.5:5150`, must put the port in `server.host`.
 - **Upgrading:** every log line is filtered, by default with Rails' list (`passw`, `email`, `secret`, `token`, `_key`, ...). Set `logger.filter_parameters` to change it.
 - `loco new` generates the downloader worker, `src/workers/` and `tests/workers` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
 - loco-orm writes SQLite datetimes in Rails' form: `YYYY-MM-DD HH:MM:SS`, with a `.ffffff` fraction only when there is one. Rows written before with a `.000000` fraction hold the same instant but no longer compare equal as text, so text comparisons and range queries against them can miss.

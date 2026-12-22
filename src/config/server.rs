@@ -34,7 +34,9 @@ pub struct Server {
     pub binding: String,
     /// The port on which the server should listen for incoming connections.
     pub port: i32,
-    /// The webserver host
+    /// The public URL of the app, as Rails' `default_url_options`:
+    /// `https://example.com`. Mail links and `url_for` start with it; see
+    /// [`full_url`](Self::full_url).
     pub host: String,
     /// Identify via the `Server` header
     pub ident: Option<String>,
@@ -58,11 +60,41 @@ fn default_binding() -> String {
 }
 
 impl Server {
+    /// The URL links to the app start with: [`host`](Self::host) as
+    /// configured, so an app behind a proxy links to the proxy, not to the
+    /// port it listens on.
+    ///
+    /// The one addition: a plain-HTTP loopback host that names no port
+    /// (`http://localhost`, the development default) gets
+    /// [`port`](Self::port), which is where such an app is reached.
     #[must_use]
     pub fn full_url(&self) -> String {
-        format!("{}:{}", self.host, self.port)
+        let host = self.host.trim_end_matches('/');
+        let (scheme, rest) = host
+            .split_once("://")
+            .map_or((None, host), |(scheme, rest)| (Some(scheme), rest));
+        let authority = rest.split('/').next().unwrap_or_default();
+        // An IPv6 address is bracketed; its colons are not a port.
+        let (name, has_port) = authority.split_once(']').map_or_else(
+            || {
+                authority
+                    .split_once(':')
+                    .map_or((authority, false), |(name, _)| (name, true))
+            },
+            |(address, after)| (address.trim_start_matches('['), after.starts_with(':')),
+        );
+        let loopback = name.eq_ignore_ascii_case("localhost")
+            || name
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified());
+        if has_port || !loopback || scheme.is_some_and(|s| s.eq_ignore_ascii_case("https")) {
+            return host.to_string();
+        }
+        let end = host.len() - rest.len() + authority.len();
+        format!("{}:{}{}", &host[..end], self.port, &host[end..])
     }
 }
+
 /// Background worker configuration
 /// Example (development):
 /// ```yaml
@@ -89,4 +121,50 @@ pub enum WorkerMode {
     /// Workers operate asynchronously in the background, processing tasks with
     /// async capabilities in the same process.
     BackgroundAsync,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn url(host: &str) -> String {
+        Server {
+            binding: default_binding(),
+            port: 5150,
+            host: host.to_string(),
+            ident: None,
+            hosts: None,
+            csp: None,
+            middlewares: middleware::Config::default(),
+        }
+        .full_url()
+    }
+
+    #[test]
+    fn a_configured_host_is_the_public_url() {
+        for host in [
+            "https://example.com",
+            "http://example.com",
+            "https://example.com:8443",
+            "https://example.com/app",
+            "example.com",
+            "http://10.0.0.5",
+            "https://localhost",
+        ] {
+            assert_eq!(url(host), host);
+        }
+        assert_eq!(url("https://example.com/"), "https://example.com");
+    }
+
+    #[test]
+    fn a_local_host_without_a_port_gets_the_listening_one() {
+        assert_eq!(url("http://localhost"), "http://localhost:5150");
+        assert_eq!(url("http://localhost/"), "http://localhost:5150");
+        assert_eq!(url("localhost"), "localhost:5150");
+        assert_eq!(url("http://127.0.0.1"), "http://127.0.0.1:5150");
+        assert_eq!(url("http://[::1]"), "http://[::1]:5150");
+        assert_eq!(url("http://localhost/app"), "http://localhost:5150/app");
+        assert_eq!(url("http://localhost:3000"), "http://localhost:3000");
+        assert_eq!(url("http://[::1]:3000"), "http://[::1]:3000");
+    }
 }
