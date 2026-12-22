@@ -6,8 +6,8 @@ error[E0277]: column `loco_orm::col::Col<Company, __names::type_, 0, 1>` is `Whi
    |                            |
    |                            required by a bound introduced by this call
    |
-help: the trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichCompany>` is not implemented for `&str`
-      but trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, std::string::String>` is implemented for it
+   = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichCompany>` is not implemented for `&str`
+help: the trait `loco_orm::expr::Value<X, std::string::String>` is implemented for `&str`
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
    |               impl<X> Value<X, $t> for $v {
@@ -21,7 +21,6 @@ help: the trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichC
    | |     serde_json::Value => [serde_json::Value];
    | | }
    | |_- in this macro invocation
-   = help: for that trait implementation, expected `std::string::String`, found `WhichCompany`
    = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Company, __names::type_, 0, 1>, loco_orm::expr::Plain>`
    = note: required for `&str` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Company, __names::type_, 0, 1>, Nullable, loco_orm::expr::Plain>`
    = note: required for `loco_orm::col::Col<Company, __names::type_, 0, 1>` to implement `loco_orm::write::SetKey<Company, &str, (loco_orm::expr::Plain,)>`

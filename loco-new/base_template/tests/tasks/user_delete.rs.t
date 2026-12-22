@@ -6,7 +6,7 @@ use serial_test::serial;
 #[serial]
 async fn deletes_the_user_with_an_email() {
     let boot = crate::support::boot_test().await.unwrap();
-    User::register("test@example.com", "securepassword")
+    crate::support::scoped(&boot, User::register("test@example.com", "securepassword"))
         .await
         .unwrap();
 
@@ -18,6 +18,8 @@ async fn deletes_the_user_with_an_email() {
         .await
         .unwrap();
 
-    let user = User::find_by_email("test@example.com").await.unwrap();
+    let user = crate::support::scoped(&boot, User::find_by_email("test@example.com"))
+        .await
+        .unwrap();
     assert!(user.is_none());
 }
