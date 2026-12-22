@@ -1824,7 +1824,7 @@ since they restate the trait's own API.
 - `fn` **check_queue**`(config: &Config) -> Check` — Checks the Redis connection
 - `fn` **check_routes**`() -> Check` — The boot-time route check, without booting: every conflict the router
 - `fn` **check_spawn**`(root: &Path) -> Check` — Finds each bare `tokio::spawn` whose future reaches the ORM
-- `fn` **check_unscoped**`(root: &Path) -> Check` — Finds ORM statements on a path with no database scope: a
+- `fn` **check_unscoped**`(root: &Path) -> Check` — Finds ORM statements on a path with no database scope
 - `fn` **check_wiring**`(ctx: &AppContext, root: &Path) -> Result<Vec<Check>>` — Finds code that exists but is never reached
 - `fn` **run_all**`(app_context: &AppContext, production: bool) -> Result<BTreeMap<Resource, Check>>` — Runs checks for all configured resources
 
