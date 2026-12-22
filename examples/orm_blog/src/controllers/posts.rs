@@ -5,11 +5,11 @@ use crate::{
         common::Page,
         posts::{PostDetailDto, PostDto},
     },
+    jobs::reading_time_job::ReadingTimeJob,
     models::{
         posts::{CreateParams, Listing, Post, UpdateParams},
         users::User,
     },
-    workers::reading_time::{PostArgs, ReadingTimeWorker},
 };
 
 #[debug_handler]
@@ -69,13 +69,7 @@ pub async fn publish(
 ) -> Result<Response> {
     let post = Post::find_owned(id, &auth.user, &ctx.db).await?;
     let post = post.publish(&ctx.db).await?;
-    ReadingTimeWorker::perform_later(
-        &ctx,
-        PostArgs {
-            id: post.id.into_inner(),
-        },
-    )
-    .await?;
+    ReadingTimeJob::perform_later(&ctx, &post).await?;
     format::json(PostDto::from(Post::find_listed(post.id, &ctx.db).await?))
 }
 

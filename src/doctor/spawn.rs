@@ -400,7 +400,7 @@ mod tests {
                 "async fn a() {\n    tokio::spawn(async { Post::count().await });\n}\n",
             )
             .add(
-                "src/workers/report.rs",
+                "src/jobs/report.rs",
                 "async fn b() {\n    tokio::spawn(async { mail().await });\n}\n",
             )
             .create()

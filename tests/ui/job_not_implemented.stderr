@@ -1,0 +1,30 @@
+error[E0277]: `NotAJob` is not a `Job`
+ --> tests/ui/job_not_implemented.rs:7:21
+  |
+7 |     jobs.register::<NotAJob>();
+  |          --------   ^^^^^^^ this type must implement `Job`
+  |          |
+  |          required by a bound introduced by this call
+  |
+help: the trait `loco_rs::prelude::Job` is not implemented for `NotAJob`
+ --> tests/ui/job_not_implemented.rs:4:1
+  |
+4 | struct NotAJob;
+  | ^^^^^^^^^^^^^^
+  = note: generate one with `cargo loco generate job <name>`
+help: the following other types implement trait `loco_rs::prelude::Job`
+ --> src/mailer/mod.rs
+  |
+  | impl Job for MailerWorker {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ `MailerWorker`
+...
+  | impl Job for DeliverMailJob {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `DeliverMailJob`
+...
+  | impl Job for MultiMailerWorker {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `MultiMailerWorker`
+note: required by a bound in `Jobs::register`
+ --> src/jobs.rs
+  |
+  |     pub fn register<J: Job>(&mut self) -> &mut Self {
+  |                        ^^^ required by this bound in `Jobs::register`

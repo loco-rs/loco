@@ -22,7 +22,7 @@
 //!
 //! Both extractors fail with `500` in production when `auth.session.secret`
 //! is unset (the development default would let anyone forge cookies), and
-//! `cargo loco doctor --production` reports it.
+//! `cargo loco doctor -e production` reports it.
 //!
 //! [`seal`]/[`unseal`] put an expiry *inside* the signed value, so a cookie
 //! stops being accepted at a server-chosen time no matter what the browser

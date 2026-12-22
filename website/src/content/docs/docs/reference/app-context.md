@@ -16,7 +16,7 @@ Defined at `src/app.rs:257-291`:
 #[non_exhaustive]
 pub struct AppContext {
     pub environment: Environment,
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)] // a database feature is on: `sqlite` or `postgres`
     pub db: loco_rs::orm::Db,
     pub queue_provider: Option<Arc<bgworker::Queue>>,
     pub config: Config,
@@ -38,7 +38,7 @@ pub struct AppContext {
 | Field | Type | Feature gate | Purpose |
 |---|---|---|---|
 | `environment` | `Environment` | none | Which profile the app booted under (`Production` / `Development` / `Test` / `Any(String)`); drives config-file selection. |
-| `db` | `loco_rs::orm::Db` (loco-orm) | `#[cfg(feature = "with-db")]` | The cloneable, pooled loco-orm database handle that queries run on (`Post::find(id).await` in a handler picks it up from the request; see [how a query finds its database](/docs/explanation/finding-the-database)) and used by `db::converge` to run migrations. A handler can take it alone as `State(db): State<Db>`. Absent entirely from the struct when `with-db` is off. |
+| `db` | `loco_rs::orm::Db` (loco-orm) | `sqlite` or `postgres` | The cloneable, pooled loco-orm database handle that queries run on (`Post::find(id).await` in a handler picks it up from the request; see [how a query finds its database](/docs/explanation/finding-the-database)) and used by `db::converge` to run migrations. A handler can take it alone as `State(db): State<Db>`. Absent entirely from the struct when neither feature is on. |
 | `queue_provider` | `Option<Arc<bgworker::Queue>>` | none | The background-job queue (Redis / Postgres / SQLite / in-process), if the app was booted with one wired up. `None` for queue-less apps. |
 | `config` | `Config` | none | The fully loaded, deserialized `config/<environment>.yaml` (+ `.local.yaml` overlay). |
 | `mailer` | `Option<EmailSender>` | none | The configured email-sending backend (SMTP or stub), if the app enabled one. |
@@ -48,13 +48,13 @@ pub struct AppContext {
 | `clock` | `Clock` | none | The app's source of the current time (`ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach). The system clock in production; tests move it with `freeze` / `travel` / `travel_to` / `travel_back` (`testing-core` feature). Clones share one state, and every request runs inside it, so JWT, session, sealed-cookie and cache expiry all follow it. |
 | `routes` | `RouteTable` | none | Every route of the app and the handler that answers it, filled at boot. Build URLs from it with `ctx.path(posts::show, id)` / `ctx.url_for(..)`; `ctx.routes.entries()` lists every route. |
 
-`db` is the only field that is compiled out (not just `None`-able) when its feature (`with-db`) is disabled — every other field is unconditionally present, with `Option`/empty-default standing in for "not configured."
+`db` is the only field that is compiled out (not just `None`-able) when no database feature (`sqlite` or `postgres`) is on — every other field is unconditionally present, with `Option`/empty-default standing in for "not configured."
 
 ### Constructing one: `builder` / `into_builder`
 
 `AppContext` is `#[non_exhaustive]` (`src/app.rs:259`), so app code cannot write a struct literal for it and cannot use functional-update syntax (`AppContext { storage, ..ctx }`). Adding a field in a later release is therefore not a breaking change. Two constructors take its place (`src/app.rs:301-570`):
 
-- `AppContext::builder(environment, db, config)` — or `builder(environment, config)` without `with-db` — returns an `AppContextBuilder`. The required components are arguments; `queue_provider`, `mailer`, `storage`, `cache`, `shared_store` and `clock` are setter methods, and `build()` fills any of them left unset with a no-op default (null storage driver, null cache, empty shared store, system clock).
+- `AppContext::builder(environment, db, config)` — or `builder(environment, config)` without a database feature — returns an `AppContextBuilder`. The required components are arguments; `queue_provider`, `mailer`, `storage`, `cache`, `shared_store` and `clock` are setter methods, and `build()` fills any of them left unset with a no-op default (null storage driver, null cache, empty shared store, system clock).
 - `ctx.into_builder()` turns an existing context back into a builder carrying **every** component over. This is what [`Hooks::after_context`](/docs/reference/hooks) should use: starting fresh from `AppContext::builder` compiles, but silently drops whatever boot already put on the context (the mailer, the queue provider, the cache, the shared store), whereas round-tripping replaces one component and keeps the rest.
 
 ```rust
@@ -76,9 +76,7 @@ async fn after_context(ctx: AppContext) -> Result<AppContext> {
 - `get<T: Clone + 'static + Send + Sync>(&self) -> Option<T>` (`:195`) — cloning access
 - `contains<T>(&self) -> bool` (`:221`)
 
-To read a stashed value from inside a handler, use the extractor of the same name: `controller::extractor::shared_store::SharedStore<T>(pub T)`, which implements `FromRequestParts<AppContext>` and returns `Error::InternalServerError` if `T` was never inserted (`src/controller/extractor/shared_store.rs:6-29`).
-
-**Naming note:** `app::SharedStore` (the container held on `AppContext`) and the extractor `controller::extractor::shared_store::SharedStore<T>` (the axum extractor) are two distinct types that share a name. Both are reachable through the prelude — see below — so disambiguate by context: the field type is the store, the tuple-struct-with-generic is the extractor.
+To read a stashed value in a handler, use the `Service<T>` extractor (`controller::extractor::app::Service`, in the prelude). It clones the value, and answers `500` naming the type if `T` was never inserted.
 
 ## `loco_rs::prelude`
 
@@ -100,7 +98,7 @@ To read a stashed value from inside a handler, use the extractor of the same nam
 
 **Core Loco types**
 - `app::{AppContext, Initializer}`
-- `bgworker::{BackgroundWorker, Queue}`
+- `bgworker::Queue` and `jobs::{Job, JobArgs, Jobs}`
 - `errors::Error` and `Result` (the crate's `Result<T, Error>` alias)
 - `mailer` (the module itself) and `mailer::Mailer`
 - `task::{self, Task, TaskInfo}`
@@ -112,23 +110,22 @@ To read a stashed value from inside a handler, use the extractor of the same nam
 - `controller::middleware::format::{Format, RespondTo}` — content-negotiation extractor/enum
 - `controller::middleware::remote_ip::RemoteIP` — computed-client-IP extractor
 - `controller::middleware::MiddlewareStackExt` — the `insert_before` / `insert_after` / `replace` / `delete` helpers for editing the default middleware stack inside `Hooks::middlewares` (see the [middleware catalog](/docs/reference/middleware))
-- `controller::extractor::shared_store::SharedStore` — the DI extractor (see above)
+- `controller::extractor::app::{Service, Settings}` — the DI and settings extractors (see above)
 - `controller::extractor::valid::{Valid, Invalid}` and, with a database, `{ValidWith, ValidateWith, Rules}` — validating extractors
-- `controller::extractor::validate::{JsonValidate, JsonValidateWithMessage}` — the deprecated 1.x validating extractors
 - `controller::views::{engines::TeraView, ViewEngine, ViewRenderer}`
 - `controller::{Json, Resources, RouteInfo, RouteSet, RouteTable}` and `controller::rate_limit::RateLimit`
 
 **Feature-gated**
 - `#[cfg(feature = "auth")] auth::{Authentication, RequireAuthentication}`, `auth::session::{Session, CurrentUser, MaybeCurrentUser, SessionUser, Flash}`, `auth::cookies::{SignedCookies, EncryptedCookies}`
 - `#[cfg(feature = "auth")] controller::extractor::auth` (the whole `auth` extractor module: `JWT`, `JWTWithUser`, `ApiToken`, `UserClaims`, token-extraction helpers)
-- `#[cfg(feature = "with-db")]`:
+- With a database feature, `sqlite` or `postgres` (`#[cfg(loco_db)]`):
   - `orm` — the ORM crate itself (`loco_rs::orm`, i.e. loco-orm), for names the prelude does not carry: `orm::Page`, `orm::LikePattern`, `orm::sanitize_like`, `orm::migrate`, and the ORM's own `orm::Error` / `orm::Result` / `orm::Json` / `orm::Query`
   - `loco_orm::prelude::*` — the `#[model]` attribute, `Db`, `Id`, `Timestamp`, `Date`, `Time`, `NaiveDateTime`, `Uuid`, `Decimal`, `Cond`, `Expr`, `Page`, `Draft`, `Transaction`, `db_enum!`, and the method-carrier traits (imported unnamed) that put `.eq/.gt/.like/...`, `.save`, `.paginate` and the rest on models, columns and queries. The prelude's own `Error`, `Result`, `Json` and `Query` (axum's extractor) shadow the ORM names of the same spelling
   - `ModelQuery` — `loco_orm::Query` under a name that does not clash with axum's `Query`, for model methods that return a query: `fn published() -> ModelQuery<Post>`
   - `select` (the query builder's, `loco_orm::sql::select`) and the `sql` module of SQL functions (`sql::count()`, `sql::sum(..)`, ...)
   - `model::{Authenticable, ModelError, ModelResult}`
   - `controller::views::pagination::{Pager, PagerMeta, PaginationQuery}` — `Query(p): Query<PaginationQuery>` in, `Pager::from(page)` out
-- `#[cfg(feature = "multi-tenancy")] model::{TenantModel, TenantQueryExt}` — opt-in tenant scoping helpers; this feature also enables `with-db`
+  - `model::{TenantModel, TenantQueryExt}` — tenant scoping helpers
 - `#[cfg(feature = "testing")] crate::testing::prelude::*` — pulled in only for apps/tests built with the `testing` feature
 
 Source: `src/prelude.rs` (verified against `HEAD` at authoring time).

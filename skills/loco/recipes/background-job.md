@@ -111,73 +111,70 @@ fn queue() -> Option<&'static str> { Some("critical") } // default: "default"
 fn max_retries() -> u32 { 5 }                         // see Retries below
 ```
 
-## `BackgroundWorker`: unique, delayed and bulk enqueues
+Declare tags to choose which worker processes run a job:
+`fn tags() -> &'static [&'static str] { &["images"] }` and
+`cargo loco start --worker images`.
 
-`BackgroundWorker`, the older trait under `src/workers/` (`cargo loco generate
-worker`), still works and is registered in `Hooks::connect_workers`. Its args
-are a serde struct, so pass ids and re-load. Reach for it only when you need
-what `Job` does not offer yet: unique keys, delays, priorities, and enqueueing
-many jobs at once:
+## Options for one enqueue: `set()`
+
+Active Job's `set(wait:, queue:, priority:)`, chained before `perform_later`:
 
 ```rust no-syntax-check="call statements, not items"
-OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id }).await?;
+ReminderJob::set().wait(Duration::from_secs(600)).perform_later(&ctx, &user).await?;
+ReminderJob::set().wait_until(invoice.due_at).perform_later(&ctx, &user).await?;
+ResizeJob::set().queue("low").priority(100).perform_later(&ctx, &args).await?;
+```
 
+A higher `priority` runs first; the default is 0. `perform_later` returns the
+job's id.
+
+## Many jobs at once
+
+```rust no-syntax-check="call statements, not items"
 // one round trip, one transaction, atomic on every backend; returns one id
 // per job, in input order
-let job_ids = OnboardingWorker::perform_all_later(&ctx, args_list).await?;
+let job_ids = ResizeJob::perform_all_later(&ctx, &args_list).await?;
 
-// same, with a priority per job (None = default)
-OnboardingWorker::perform_all_later_with_priority(
-    &ctx,
-    vec![(a, Some(100)), (b, None)],
-)
-.await?;
+// same, with a priority per job
+ResizeJob::set()
+    .priority_by(|Json(args)| if args.width < 200 { 100 } else { 0 })
+    .perform_all_later(&ctx, &args_list)
+    .await?;
 ```
 
 Calling `perform_later` in a loop to enqueue N jobs costs N round trips and
-leaves the queue half-populated if one of them fails.
+leaves the queue half-populated if one of them fails. With `wait` or
+`wait_until` the jobs are queued one by one.
 
-## Unique jobs (`BackgroundWorker`)
+## Unique jobs
 
 To collapse repeat enqueues of the same work (a webhook storm, a "recompute X"
 trigger), enqueue with a key:
 
 ```rust no-syntax-check="a call statement, not an item"
-// perform_later_unique(ctx: &AppContext, args: A, key: String) -> Result<String>
-OnboardingWorker::perform_later_unique(
-    &ctx,
-    OnboardingWorkerArgs { user_id: user.id.into_inner() },
-    format!("onboarding:{}", user.id),
-)
-.await?;
+OnboardingJob::set()
+    .unique(format!("onboarding:{}", user.id))
+    .perform_later(&ctx, &user)
+    .await?;
 ```
 
-While a job of the same worker with the same key is still **queued**, a repeat
+While the same job with the same key is still **queued**, a repeat
 call adds nothing and returns that job's id. Once it starts running, a new one
 can queue, so work that arrives mid-run is not lost. A unique index enforces
 this, so concurrent callers share one job. Postgres and SQLite queues only:
-Redis returns an error. In `ForegroundBlocking` / `BackgroundAsync` modes it
-runs like `perform_later`. The lower-level form is
-`queue.enqueue_unique(class, queue, args, tags, priority, key)`.
+Redis returns an error. In `ForegroundBlocking` / `BackgroundAsync` modes the
+job always runs. `unique` with a delay or with `perform_all_later` is an error.
 
 Retries keep the rule. When a unique job fails, or the reaper picks it up,
 while a twin with the same key is already queued, it is cancelled rather than
 requeued, because the twin does the same work. `retry_failed` leaves such a job
 `failed`.
 
-## Delayed jobs (`BackgroundWorker`)
+## Delayed jobs
 
-To run a job later, not as soon as a worker is free:
-
-```rust no-syntax-check="call statements, not items"
-// perform_in(ctx: &AppContext, args: A, delay: std::time::Duration) -> Result<String>
-ReminderWorker::perform_in(&ctx, ReminderArgs { user_id }, Duration::from_secs(600)).await?;
-// perform_at(ctx: &AppContext, args: A, run_at: DateTime<Utc>) -> Result<String>
-ReminderWorker::perform_at(&ctx, ReminderArgs { user_id }, invoice.due_at).await?;
-```
-
-A `run_at` in the past means "now". Do not model this with a scheduler entry
-plus a "due" column.
+`wait` and `wait_until` run a job later, not as soon as a worker is free. A
+time in the past means "now". Do not model this with a scheduler entry plus a
+"due" column.
 
 | Mode | Behaviour |
 |---|---|
@@ -189,10 +186,8 @@ On SQLite `run_at` is stored to the whole second (rounded down), so a sub-second
 runs as soon as a worker polls.
 
 `run_at` comes from the wall clock, not `ctx.clock`: the DB or a separate worker
-process decides when it is due. The lower-level form is
-`queue.enqueue_at(class, queue, args, tags, priority, run_at)`. A custom
-`QueueProvider` that does not override `enqueue_at` rejects future jobs rather
-than running them early.
+process decides when it is due. A custom `QueueProvider` that does not override
+`enqueue_at` rejects future jobs rather than running them early.
 
 Redis limit: workers scan at most 1000 entries per queue by priority, so more
 than 1000 not-yet-due jobs at or above a due job's priority delay that job
@@ -204,7 +199,7 @@ ahead.
 A loop with `tokio::time::sleep` and an attempt counter adds no dependency and
 is still wrong — it blocks a worker slot, loses state on restart, and silently
 swallows the failure when the counter runs out. **Return `Err` and let the queue
-retry.** The retry policy is two optional trait methods on the job (or worker):
+retry.** The retry policy is two optional trait methods on the job:
 
 ```rust no-syntax-check="trait methods shown outside their impl block"
 fn max_retries() -> u32 { 5 }              // default 0: the first failure is final
@@ -214,7 +209,7 @@ fn retry_backoff() -> std::time::Duration { // default 5s; doubles per retry, ca
 ```
 
 Postgres and SQLite queues only, in `BackgroundQueue` mode. Registering a job
-or worker with `max_retries() > 0` on Redis is an error. Each failure is counted
+with `max_retries() > 0` on Redis is an error. Each failure is counted
 in the job's `attempts`, next to its `last_error`.
 
 ## Finished jobs pile up

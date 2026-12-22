@@ -43,7 +43,7 @@ cache:
   kind: Null
 ```
 
-`InMem` needs the `cache_inmem` feature (on by default); `Database` needs `with-db` (on by default); `Redis` needs `cache_redis` (off by default — add it to your `Cargo.toml`). See the [feature flags reference](/docs/reference/feature-flags).
+`InMem` needs no feature; `Database` needs a database feature, `sqlite` (on by default) or `postgres`; `Redis` needs `redis` (off by default — add it to your `Cargo.toml`). See the [feature flags reference](/docs/reference/feature-flags).
 
 ### The database cache
 

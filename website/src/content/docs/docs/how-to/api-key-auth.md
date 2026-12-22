@@ -62,7 +62,7 @@ An unknown key is `401`.
 
 ## The `ApiToken<T>` extractor
 
-`auth::ApiToken<T>` takes only an API key, whatever `auth.strategies` says, for a route that must not accept a session or a JWT. It needs the `with-db` feature and `T: Authenticable`, in particular `find_by_api_key` (see [the `Authenticable` contract](/docs/how-to/jwt-auth#the-authenticable-contract)), and no `auth.jwt` configuration.
+`auth::ApiToken<T>` takes only an API key, whatever `auth.strategies` says, for a route that must not accept a session or a JWT. It needs a database feature (`sqlite` or `postgres`) and `T: Authenticable`, in particular `find_by_api_key` (see [the `Authenticable` contract](/docs/how-to/jwt-auth#the-authenticable-contract)), and no `auth.jwt` configuration.
 
 ```rust
 use loco_rs::prelude::*;
@@ -92,4 +92,4 @@ pub fn draw(routes: &mut RouteSet) {
 
 - [Protect a route](/docs/how-to/jwt-auth) — sign-in, strategies and the `Authenticable` contract.
 - [Hash and verify passwords](/docs/how-to/hash-passwords) — generate random key values.
-- [Feature flags reference](/docs/reference/feature-flags) — `with-db` default and what it gates.
+- [Feature flags reference](/docs/reference/feature-flags) — the `auth` and database features and what they gate.

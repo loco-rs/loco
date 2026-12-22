@@ -69,22 +69,19 @@ export const CODE: Record<string, CodeEntry> = {
             .map_err(Into::into)
     }
 }`},
-  worker:{file:'src/workers/digest.rs', html:`<span class="c">// src/workers/digest.rs</span>
+  worker:{file:'src/jobs/digest_job.rs', html:`<span class="c">// src/jobs/digest_job.rs</span>
 <span class="k">use</span> loco_rs::prelude::*;
-<span class="k">use</span> serde::{Deserialize, Serialize};
 
-<span class="k">pub struct</span> <span class="t">DigestWorker</span> { <span class="k">pub</span> ctx: AppContext }
+<span class="k">use</span> crate::{mailers::digest::DigestMailer, models::users::User};
 
-<span class="c">#[derive(Debug, Serialize, Deserialize)]</span>
-<span class="k">pub struct</span> <span class="t">DigestArgs</span> { <span class="k">pub</span> user_id: <span class="t">i64</span> }
+<span class="k">pub struct</span> <span class="t">DigestJob</span>;
 
-<span class="c">#[async_trait]</span>
-<span class="k">impl</span> <span class="t">BackgroundWorker</span>&lt;DigestArgs&gt; <span class="k">for</span> <span class="t">DigestWorker</span> {
-    <span class="k">fn</span> <span class="fn">build</span>(ctx: &amp;AppContext) -&gt; <span class="t">Self</span> { <span class="t">Self</span> { ctx: ctx.clone() } }
+<span class="k">impl</span> <span class="t">Job</span> <span class="k">for</span> <span class="t">DigestJob</span> {
+    <span class="k">type</span> <span class="t">Args</span> = <span class="t">User</span>;
 
-    <span class="k">async fn</span> <span class="fn">perform</span>(&amp;<span class="k">self</span>, args: DigestArgs) -&gt; <span class="t">Result</span>&lt;()&gt; {
+    <span class="k">async fn</span> <span class="fn">perform</span>(ctx: &amp;<span class="t">AppContext</span>, user: <span class="t">User</span>) -&gt; <span class="t">Result</span>&lt;()&gt; {
         <span class="c">// runs off the request path</span>
-        <span class="t">Mailer</span>::daily_digest(&amp;<span class="k">self</span>.ctx, args.user_id).<span class="k">await</span>?;
+        <span class="t">DigestMailer</span>::daily(&amp;user).<span class="fn">deliver_later</span>(ctx).<span class="k">await</span>?;
         <span class="t">Ok</span>(())
     }
 }`},

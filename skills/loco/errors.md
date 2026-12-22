@@ -101,10 +101,9 @@ problem. Without it you are guessing. The usual underlying causes:
 
 ## 4. "the router state is not inferred" / state type mismatch
 
-Every handler in a `Routes` must take `State(ctx): State<AppContext>` — even
-handlers that do not use `ctx`. Axum infers the router's state type from the
-handlers; one handler without it and the whole router fails to type-check, with
-an error that points at the router rather than the handler.
+A `#[debug_handler]` on a handler that does not take `State(ctx): State<AppContext>`
+cannot tell which state the app has, for example when an `auth::JWT` or
+`Inertia` extractor needs it. Name it: `#[debug_handler(state = AppContext)]`.
 
 ## 5. "only traits defined in the current crate can be implemented for types defined outside of the crate" (E0117)
 
@@ -196,8 +195,8 @@ The same failure shape applies to jobs (never registered in `Hooks::jobs`,
 so `perform_later` goes nowhere) and tasks (absent from `cargo loco task --list`).
 
 `cargo loco doctor --wiring` finds all of these at once: a file under
-`src/controllers`, `src/jobs`, `src/workers` or `src/tasks` that is not declared in its
-`mod.rs`, or a job, worker, task or controller that is declared but never registered
+`src/controllers`, `src/jobs` or `src/tasks` that is not declared in its
+`mod.rs`, or a job, task or controller that is declared but never registered
 in `src/app.rs`. Each finding prints the line to add. Run it from the project
 root.
 
@@ -240,15 +239,14 @@ this table:
 | `X` does not implement `Initializer` | implement it, return it from `Hooks::initializers` |
 | the trait bound `X: JobArgs` is not satisfied | job args are a model or `Json<T>`; wrap a plain value: `type Args = Json<MyArgs>`, `perform_later(&ctx, &Json(args))` |
 | `X: Job` is not satisfied | `cargo loco generate job <name>`; `type Args` is a model or `Json<T>` |
-| `X` is not a `BackgroundWorker<Args>` | `cargo loco generate worker <name>`; args are `Serialize + DeserializeOwned + Send + Sync + 'static` |
-| the trait bound `Args: Serialize` is not satisfied (on a `BackgroundWorker<Args>` impl) | `#[derive(Serialize, Deserialize)]` on the args type |
+| cannot find `BackgroundWorker`, or `connect_workers` is not a member of trait `Hooks` | 1.x names: `impl Job for X`, registered in `Hooks::jobs` (`recipes/background-job.md`) |
 | `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::tasks` |
 | `X` does not implement `Authenticable` | implement `find_by_api_key` / `find_by_claims_key` on the user model |
 | `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
 | the trait bound `X: Validate` is not satisfied (inside `Valid<..>`) | `#[derive(Validate)]` on the type inside `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
 | `X` has no database-backed rules: it does not implement `ValidateWith` | no database rules: use `Valid<..>` instead of `ValidWith<..>`. Otherwise `impl ValidateWith for X` (`recipes/endpoint.md`, "Rules that need the database") |
 | `X` cannot be wrapped in `Valid` / `ValidWith` (`ValidPayload`) | `Valid` wraps `Json<T>`, `Form<T>` or `Query<T>`, not the bare type |
-| use of deprecated `JsonValidate` / `FormValidate` / `QueryValidate` (a warning) | `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
+| cannot find `JsonValidate` / `FormValidate` / `QueryValidate` | 1.x names: `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
 | `X` does not implement `Validatable` | on a model, put `#[validate(..)]` on the fields instead; otherwise implement `validator()` returning a boxed `Validate` value |
 | `X` does not implement `Mailer` / `Notifier` / `ViewRenderer` / `TenantModel` / `WebhookSource` / `OAuthHandler` | implement the trait; the `note:` line says where it plugs in |
 
@@ -290,6 +288,40 @@ A *compile* error at a `path(posts::show, ..)` call is the feature working:
 the handler was renamed, removed, or is private to its module (make it
 `pub`). "the trait `PathParams` is not implemented" means the params value is
 not one of the accepted shapes (see `recipes/endpoint.md`, "Building URLs").
+
+## 15. An app upgraded from Loco 1.x
+
+Work through [the upgrade guide](/docs/extras/upgrades#upgrade-from-1x-to-20) in
+order; most of these disappear a step at a time.
+
+| Error | Fix |
+|---|---|
+| `unresolved import migration` / `loco_rs::schema` (E0432) | The `migration` crate is gone. Port each file to `src/migrations/` with the same name, as `impl Change for Migration`. |
+| `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior` / `ConnectionTrait`; `cannot find type DbErr` / `DatabaseConnection`; `undeclared type ActiveValue` / `Condition` | SeaORM is gone. One `#[model]` struct per table, no `db` argument on finders: `User::find_by(User::email.eq(email)).await.required()?`. |
+| ``unknown `#[validate]` rule`` with a `message` | The message goes inside the rule: `email(message = "..")`, `length(minimum = 2, message = "..")`. An E0599 on `!` beside it goes with it. |
+| `method find_by_api_key has an incompatible type for trait` (E0053) | `Authenticable` takes the database last: `find_by_api_key(api_key: &str, db: &Db)`, with the body `db.scope(Self::find_by_api_key(api_key)).await`. |
+| `Run<..> is not a future` at `app.scope(..)` (E0277) | Await inside it: `app.scope(async { Post::count().await }).await`. |
+| `cannot find Model in users` (E0433), `users::ActiveModel`, `users::Entity` | They are all `User`. |
+| `unresolved import loco_rs::model::query`; `cannot find module or crate query` | `Post::query()`, with `PaginationQuery` from the prelude and `.paginate(page, page_size)`. |
+| `cannot find function Set` (E0425) | `Post::new().set(Post::title, title)` or `post.change().set(..).update()`. |
+| `cannot find type Routes` / `unresolved import loco_rs::controller::AppRoutes` | Draw the route in `src/routes.rs`; remove `routes()` from the controller and make its handlers `pub`. |
+| `lifetime parameters or bounds on associated function boot do not match the trait declaration` (E0195) | A leftover `#[async_trait]`. Remove it from `impl Hooks`, `impl Task` and `impl Job`. |
+| `not all trait items implemented, missing: migrations` (E0046) | `fn migrations() -> loco_rs::orm::migrate::Migrations { crate::migrations::all() }`. |
+| `method register_tasks is not a member of trait Hooks` (E0407) | It is `fn tasks(tasks: &mut Tasks)`. |
+| `struct takes 0 generic arguments` / `function takes 1 generic argument but 2 were supplied` on `create_app` or `cli::main` | Drop `Migrator`: `create_app::<Self>`, `cli::main::<App>()`. |
+| `column .. is Id<..> and NOT NULL; it cannot take i64` (E0277) | `Id::new(params.user_id)`, or take `Id<User>` in the params. |
+| `expected &Json<ReportArgs>` at `perform_later` (E0308) | It takes a reference: `Report::perform_later(&ctx, &Json(args))`. |
+| `Result is ambiguous` (E0659) | `use loco_rs::orm::*` beside the prelude. Import only the names you need. |
+| `cannot find function seed`; `unresolved import serial_test` in tests | Remove both: `boot_test` isolates each test and loads `tests/fixtures/*.yml`. |
+
+At run time:
+
+| Message | Fix |
+|---|---|
+| `this database was migrated by Loco 1.x .. Nothing was changed` / `UnimportedMigrations` | The database was migrated by 1.x. Run `cargo loco db migrations import --dry-run`, then without `--dry-run`. For a test database, delete it instead. |
+| `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
+| `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
+| `No handler registered for job` / `no handler found for job` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
 
 ## Failures that are not your code
 

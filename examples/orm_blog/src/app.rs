@@ -2,22 +2,22 @@ use std::path::Path;
 
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
     db,
     describe::Models,
     environment::Environment,
+    jobs::Jobs,
     task::Tasks,
     Result,
 };
 
 use crate::{
+    jobs::reading_time_job::ReadingTimeJob,
     migrations,
     models::{comments::Comment, posts::Post, tags::Tag, users::User},
     routes, tasks,
-    workers::reading_time::ReadingTimeWorker,
 };
 
 pub struct App;
@@ -43,9 +43,8 @@ impl Hooks for App {
         routes::draw(routes);
     }
 
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(ReadingTimeWorker::build(ctx)).await?;
-        Ok(())
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<ReadingTimeJob>();
     }
 
     fn tasks(tasks: &mut Tasks) {

@@ -6,3 +6,4 @@ use crate::common;
 
 mod d971_pg_kinds;
 mod m_migrate;
+mod seaorm_import;

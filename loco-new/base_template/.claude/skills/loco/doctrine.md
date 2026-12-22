@@ -159,7 +159,7 @@ ad-hoc env reads scattered through handlers.
 
 ---
 
-## Task vs. Worker vs. Scheduler
+## Task vs. Job vs. Scheduler
 
 Rails answers this cleanly and Loco copies the answer exactly. Getting this
 wrong is the most common structural mistake in generated Loco code.
@@ -179,7 +179,7 @@ on a cron expression. Exactly like `whenever` generating a crontab that calls
 
 Decision procedure:
 
-- Does a user's HTTP request need to return before this finishes? → **Worker**.
+- Does a user's HTTP request need to return before this finishes? → **Job**.
 - Does it need to happen every night at 3am? → **Task**, plus a **scheduler**
   entry pointing at it.
 - Will a human run it by hand, once or occasionally? → **Task**.
@@ -272,7 +272,7 @@ rules that need the database (`recipes/endpoint.md`, "Validating input").
 
 ### P6 — Generate, then edit
 
-`cargo loco generate model|scaffold|controller|worker|mailer|task|migration`.
+`cargo loco generate model|scaffold|controller|job|mailer|task|migration`.
 The generator writes the file *and* the wiring. Hand-written wiring is where
 "the code exists but is never reached" bugs come from.
 

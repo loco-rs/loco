@@ -98,3 +98,24 @@ fn adds_hooks_jobs_to_an_app_without_it() {
     let lib = fs::read_to_string(tree_fs.root.join("src/lib.rs")).unwrap();
     assert_eq!(lib.matches("pub mod jobs;").count(), 1, "{lib}");
 }
+
+#[test]
+fn worker_process_hint_follows_the_queue_mode() {
+    let message = |yaml: &str| {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("src/lib.rs", "pub mod app;\n")
+            .add("src/app.rs", APP)
+            .add("config/development.yaml", yaml);
+        run(tree, "register_email").1
+    };
+    let queue = message("workers:\n  mode: BackgroundQueue\n");
+    assert!(queue.contains("cargo loco start --worker"), "{queue}");
+
+    let async_mode = message("workers:\n  mode: BackgroundAsync\n");
+    assert!(!async_mode.contains("--worker"), "{async_mode}");
+    assert!(
+        async_mode.contains("was added successfully."),
+        "{async_mode}"
+    );
+}

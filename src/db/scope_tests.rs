@@ -7,7 +7,6 @@
 
 use std::path::Path;
 
-use async_trait::async_trait;
 use axum::{
     body::{Body, HttpBody},
     http::Request,
@@ -20,12 +19,13 @@ use tower::ServiceExt;
 
 use crate::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::{erase_worker, BackgroundWorker, Queue},
+    bgworker::{erase_job, Queue},
     boot::{create_app, run_task, BootResult, StartMode},
     clock,
     config::{Config, WorkerMode},
     controller::{format, RouteSet},
     environment::Environment,
+    jobs::{Job, Json},
     prelude::Response,
     task::{self, Task, TaskInfo, Tasks},
     tests_cfg, Error, Result,
@@ -369,20 +369,15 @@ async fn panicking_body_leaves_no_scope_postgres() {
 }
 
 /// Sends whether its job ran on the app's database, and what the clock read.
-struct ProbeWorker(mpsc::UnboundedSender<(bool, DateTime<Utc>)>);
+struct ProbeJob;
 
-#[async_trait]
-impl BackgroundWorker<()> for ProbeWorker {
-    fn build(ctx: &AppContext) -> Self {
-        Self(
-            ctx.shared_store
-                .get::<mpsc::UnboundedSender<(bool, DateTime<Utc>)>>()
-                .expect("the test's channel"),
-        )
-    }
+impl Job for ProbeJob {
+    type Args = Json<()>;
 
-    async fn perform(&self, (): ()) -> Result<()> {
-        self.0
+    async fn perform(ctx: &AppContext, Json(()): Json<()>) -> Result<()> {
+        ctx.shared_store
+            .get::<mpsc::UnboundedSender<(bool, DateTime<Utc>)>>()
+            .expect("the test's channel")
             .send((on_app_db().await, clock::now()))
             .map_err(Error::wrap)
     }
@@ -395,7 +390,9 @@ async fn spawned_job_runs_on_the_app_database(backend: Backend) {
     f.ctx.shared_store.insert(tx);
     f.ctx.clock.travel_to(at());
 
-    ProbeWorker::perform_later(&f.ctx, ()).await.expect("spawn");
+    ProbeJob::perform_later(&f.ctx, &Json(()))
+        .await
+        .expect("spawn");
     assert_eq!(rx.recv().await, Some((true, at())));
 }
 
@@ -416,11 +413,12 @@ async fn queued_job_runs_on_the_app_database(backend: Backend) {
     queue.scope_jobs_to(&f.ctx);
     f.ctx.clock.travel_to(at());
     let (tx, mut rx) = mpsc::unbounded_channel();
-    // What `Queue::register` hands the queue backend, run as a worker
+    f.ctx.shared_store.insert(tx);
+    // What `Queue::register_job` hands the queue backend, run as a worker
     // process runs it: on a task of its own, outside any scope. The job is
     // never enqueued inside a clock scope: only the travelled `ctx.clock`
     // (via `scope_jobs_to`) gives it `at`.
-    let handler = erase_worker(ProbeWorker(tx), queue.job_scope());
+    let handler = erase_job::<ProbeJob>(f.ctx.clone(), queue.job_scope());
     tokio::spawn(handler("job".to_string(), serde_json::Value::Null))
         .await
         .expect("join")
@@ -440,16 +438,17 @@ async fn queued_job_runs_on_the_app_database_postgres() {
 }
 
 /// Sends whether its job ran on the app's database, then panics.
-struct PanickingWorker(mpsc::UnboundedSender<bool>);
+struct PanickingJob;
 
-#[async_trait]
-impl BackgroundWorker<()> for PanickingWorker {
-    fn build(_ctx: &AppContext) -> Self {
-        unreachable!("the test builds it")
-    }
+impl Job for PanickingJob {
+    type Args = Json<()>;
 
-    async fn perform(&self, (): ()) -> Result<()> {
-        self.0.send(on_app_db().await).map_err(Error::wrap)?;
+    async fn perform(ctx: &AppContext, Json(()): Json<()>) -> Result<()> {
+        ctx.shared_store
+            .get::<mpsc::UnboundedSender<bool>>()
+            .expect("the test's channel")
+            .send(on_app_db().await)
+            .map_err(Error::wrap)?;
         panic!("job panics on purpose");
     }
 }
@@ -466,7 +465,8 @@ async fn panicking_job_leaves_no_scope(backend: Backend) {
     let queue = Queue::empty();
     queue.scope_jobs_to(&f.ctx);
     let (tx, mut rx) = mpsc::unbounded_channel();
-    let handler = erase_worker(PanickingWorker(tx), queue.job_scope());
+    f.ctx.shared_store.insert(tx);
+    let handler = erase_job::<PanickingJob>(f.ctx.clone(), queue.job_scope());
     // Run on this task, so a scope the panic left open would be seen below.
     let result = handler("job".to_string(), serde_json::Value::Null).await;
     assert!(result.is_err(), "the panic is reported as the job's error");
@@ -529,10 +529,6 @@ impl Hooks for ProbeApp {
         config: Config,
     ) -> Result<BootResult> {
         Box::pin(create_app::<Self>(mode, environment, config)).await
-    }
-
-    async fn connect_workers(_ctx: &AppContext, _q: &Queue) -> Result<()> {
-        Ok(())
     }
 
     fn tasks(tasks: &mut Tasks) {

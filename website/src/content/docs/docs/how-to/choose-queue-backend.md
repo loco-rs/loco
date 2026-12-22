@@ -93,19 +93,19 @@ cargo loco start --worker           # dedicated worker process
 cargo loco start --server-and-worker # server + worker, one process
 ```
 
-See [Add a background job](/docs/how-to/add-worker#workers-tags-priorities-bulk) for tag filtering.
+See [Add a background job](/docs/how-to/add-worker#tags) for tag filtering.
 
 ## Priority queues
 
-All three backends support per-job priority: higher `priority` (a full `i32`) is dequeued first; ties break by earlier `run_at`, then by job id. Set it with `perform_later_with_priority` instead of `perform_later`:
+All three backends support per-job priority: higher `priority` (a full `i32`) is dequeued first; ties break by earlier `run_at`, then by job id. Set it when enqueueing:
 
 ```rust
-DownloadWorker::perform_later_with_priority(&ctx, args, Some(100)).await?;
+DownloadJob::set().priority(100).perform_later(&ctx, &args).await?;
 ```
 
-To enqueue many jobs in one round trip, use `perform_all_later` (all at the default priority) or `perform_all_later_with_priority` (each job paired with its own `Option<i32>`). All three backends enqueue the batch atomically — one transaction on Postgres/SQLite, one `MULTI`/`EXEC` block on Redis — so either every job is enqueued or none are. See [Add a background job](/docs/how-to/add-worker#workers-tags-priorities-bulk).
+To enqueue many jobs in one round trip, use `perform_all_later`; `set().priority_by(|args| ..)` gives each job its own priority. All three backends enqueue the batch atomically — one transaction on Postgres/SQLite, one `MULTI`/`EXEC` block on Redis — so either every job is enqueued or none are. See [Add a background job](/docs/how-to/add-worker#delays-priorities-unique-jobs-bulk).
 
-Redis additionally supports **named** queues via `queue.queues` — `Worker::queue()` picks which named queue a job lands in, and the config list order sets each queue's priority (first = most important). The default named queues are `["default", "mailer"]`.
+Redis additionally supports **named** queues via `queue.queues` — `Job::queue()` picks which named queue a job lands in, and the config list order sets each queue's priority (first = most important). The default named queues are `["default", "mailer"]`.
 
 ## Managing jobs from the CLI
 
