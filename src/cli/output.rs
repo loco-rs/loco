@@ -228,54 +228,31 @@ pub fn emit_error(format: OutputFormat, err: &CliError) -> ExitCode {
     err.exit
 }
 
-/// Every line [`say!`] printed, for the `output` field of a `--json` reply.
-static SAID: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-
-/// The lines [`say!`] has printed so far.
+/// The lines `say!` has printed so far.
 #[must_use]
 pub fn said() -> Vec<String> {
-    SAID.lock().map(|s| s.clone()).unwrap_or_default()
-}
-
-static JSON_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Called once by the CLI entry point: under `--json`, [`say!`] writes to
-/// stderr so stdout holds the one JSON object and nothing else.
-pub fn set_json_mode(json: bool) {
-    JSON_MODE.store(json, std::sync::atomic::Ordering::Relaxed);
-    loco_gen::set_stdout_to_stderr(json);
+    crate::say::said()
 }
 
 /// Whether the command runs under `--json`.
 #[must_use]
 pub fn json_mode() -> bool {
-    JSON_MODE.load(std::sync::atomic::Ordering::Relaxed)
+    crate::say::json_mode()
 }
 
 /// Human-readable progress or tables a command prints while it works:
 /// stdout normally, stderr under `--json`. Use it instead of `println!` in
 /// anything a CLI command calls.
 pub fn say_args(args: fmt::Arguments<'_>) {
-    use std::io::Write as _;
-    if let Ok(mut said) = SAID.lock()
-        && said.len() < 10_000
-    {
-        said.push(args.to_string());
-    }
-    // A closed pipe (`| head`) is not a reason to fail, or to panic.
-    if json_mode() {
-        let _ = writeln!(std::io::stderr().lock(), "{args}");
-    } else {
-        let _ = writeln!(std::io::stdout().lock(), "{args}");
-    }
+    crate::say::say_args(args);
 }
 
-/// `println!` for CLI output that must not reach stdout under `--json`.
-macro_rules! say {
-    () => { $crate::cli::output::say_args(format_args!("")) };
-    ($($arg:tt)*) => { $crate::cli::output::say_args(format_args!($($arg)*)) };
+/// Called once by the CLI entry point: under `--json`, `say!` writes to
+/// stderr so stdout holds the one JSON object and nothing else.
+pub fn set_json_mode(json: bool) {
+    crate::say::set_json_mode(json);
+    loco_gen::set_stdout_to_stderr(json);
 }
-pub(crate) use say;
 
 /// Whether a command may prompt: only when `--yes` was not given and both
 /// stdin and stdout are terminals.

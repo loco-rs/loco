@@ -11,9 +11,9 @@ use axum::Router;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
-use crate::cli::output::say;
 #[cfg(loco_db)]
 use crate::db;
+use crate::say::say;
 use crate::{
     app::{AppContext, Hooks, Initializer},
     banner::print_banner,

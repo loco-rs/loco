@@ -28,12 +28,13 @@ pub use tree::RoutesFormat;
 use clap::{ArgAction, ArgGroup, CommandFactory, Parser, Subcommand, ValueHint};
 use colored::Colorize;
 use duct::cmd;
-use output::{emit_error, say, CliError, OutputArgs, OutputFormat};
+use output::{emit_error, CliError, OutputArgs, OutputFormat};
 use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
 
 use crate::bgworker::{inspect::JobView, JobFilter, JobStatus, Queue};
+use crate::say::say;
 use crate::{
     app::{AppContext, Hooks},
     boot::{

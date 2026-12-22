@@ -330,7 +330,7 @@ where
 pub(crate) fn cli_migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
     with_progress(Migrator::new(db, H::migrations()), |line| {
         // One line on stdout (stderr under `--json`).
-        crate::cli::output::say_args(format_args!("{line}"));
+        crate::say::say_args(format_args!("{line}"));
     })
 }
 
