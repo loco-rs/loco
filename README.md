@@ -50,7 +50,7 @@ To see more Loco features, check out our [documentation website](https://loco.rs
 
 ## Requirements
 
-* Rust 1.94 or newer.
+* Rust 1.95 or newer.
 * SQLite or PostgreSQL. An app can also run without a database.
 
 CI tests the framework on Linux, against SQLite and PostgreSQL 16. The tests of the `loco` installer also run on Windows. macOS is not tested in CI.
