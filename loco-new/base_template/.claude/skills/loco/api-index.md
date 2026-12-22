@@ -26,6 +26,7 @@ since they restate the trait's own API.
 - `enum` **VersionCheckError**
 - `macro` **resource** — The singular resource of a controller module: Rails' `resource :profile`
 - `macro` **resources** — The resources of a controller module: Rails' `resources :posts`
+- `fn` **run_script**`(script: impl Trait) -> Result<()>` — Runs `script` with the app's context, its database in scope and the
 - `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database and clock
 
 ### `VersionCheckError`
@@ -81,6 +82,7 @@ since they restate the trait's own API.
 - `fn` **middleware**`(_stack: &mut MiddlewareStack)` — Changes the order of the middleware and adds the app's own layers, by
 - `fn` **middlewares**`(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` — Provide a list of middlewares
 - `fn` **migrations**`() -> Migrations` — The app's migrations, in order: `crate::migrations::all()` (built with
+- `fn` **models**`(_models: &mut Models)` — Lists the app's models (`models.register::<Post>()`): what `cargo loco
 - `fn` **on_shutdown**`(_ctx: &AppContext) -> impl Trait` — Called when the application is shutting down
 - `fn` **routes**`(routes: &mut RouteSet)` — Draws the app's routes
 - `fn` **schema**`() -> Option<_>` — The schema `cargo loco db schema load` builds the database from (Rails'
@@ -1809,6 +1811,27 @@ since they restate the trait's own API.
 ### `KeySource`
 
 - `fn` **keys**`(self: &Self) -> Result<Option<EncryptionConfig>>` — The keys; `None` when this source has none
+## `describe`
+
+- `struct` **AppDescription**` { app: &str, models: Vec<ModelInfo>, routes: Vec<RouteDescription>, jobs: Vec<&str>, tasks: Vec<TaskDescription> }` — The whole app, as `cargo loco describe --json` prints it
+- `struct` **AssociationInfo**` { name: &str, kind: &str, model: &str, foreign_key: Option<&str>, through: bool }` — One association of a model
+- `struct` **ColumnInfo**` { name: &str, ty: String, nullable: bool, default: bool, primary_key: bool, encrypted: bool }` — One column of a model
+- `struct` **ModelInfo**` { name: &str, table: &str, columns: Vec<ColumnInfo>, associations: Vec<AssociationInfo>, scopes: Vec<&str> }` — One model: its table, columns, associations and scopes
+- `struct` **Models** — The app's models, as `Hooks::models` lists them
+- `struct` **RouteDescription**` { method: String, path: String, name: Option<String>, to: Option<String>, handler: Option<&str> }` — One route
+- `struct` **TaskDescription**` { name: String, detail: String }` — One task of `cargo loco task`
+- `fn` **describe**`() -> AppDescription` — Describes the app `H`
+- `fn` **models**`() -> Models` — The models of `H`
+
+### `AppDescription`
+
+- `fn` **to_text**`(self: &Self) -> String` — The description as text for a person
+
+### `Models`
+
+- `fn` **list**`(self: &Self) -> &[ModelInfo]` — The registered models, in registration order
+- `fn` **new**`() -> Self` — An empty list
+- `fn` **register**`(self: &mut Self) -> &mut Self where M: Model + ConsoleRegister` — Adds the model `M`. Registering the same model twice is a no-op
 ## `doctor`
 
 - `struct` **Check**` { status: CheckStatus, message: String, description: Option<String> }` — Represents the result of a resource check
