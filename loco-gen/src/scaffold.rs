@@ -249,7 +249,7 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
 /// the view/controller/frontend templates), plus the enum definition it
 /// carries when it's an enum column.
 ///
-/// See the module-level docs on the generator rebuild plan for the exact
+/// The exact
 /// derivation rules: field naming, resource-prefixed enum types
 /// (`{PascalSingular}{UpperCamel(column)}`, e.g. `PostStatus`), and the
 /// `From<Model>`/`Set(...)` expressions per column shape. The `label`/

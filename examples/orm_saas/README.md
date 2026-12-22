@@ -1,8 +1,8 @@
 # orm_saas
 
 The Loco SaaS starter (`loco new`: users, JWT auth, mailer, background job, tasks) on
-**loco-orm**, through loco-rs's `orm` feature. It exists to find API
-friction: see `research/orm-eval/coord/w6-friction.md` (rows `B*`).
+**loco-orm**, through loco-rs's `orm` feature. It exists to exercise the
+API in a realistic app and find where it is awkward.
 
 ```sh
 cargo test

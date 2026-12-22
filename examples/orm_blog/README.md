@@ -1,6 +1,6 @@
 # orm_blog
 
-A medium blog on `loco-orm` (W6-C, `research/orm-eval/coord/w6-plan.md` §3.2): users, posts,
+A medium blog on `loco-orm`: users, posts,
 comments, tags (a join table `posts_tags` with no model), pagination, transactions, a worker
 (`ReadingTimeWorker`) and a task (`prune_drafts`).
 
@@ -20,5 +20,3 @@ cargo run -- task seed_blog && cargo run -- start
 | `GET /api/tags`, `GET /api/tags/{slug}/posts` | |
 | `GET /api/authors/{id}/stats` | `group_by` + `sum` |
 | `POST /api/auth/register`, `/login`, `GET /api/auth/current` | JWT |
-
-The friction this app found is `research/orm-eval/coord/w6-friction.md`, rows `C*`.

@@ -174,7 +174,7 @@ mod tests {
     }
 }
 
-/// Guard for audit F5 (E0659): one file imports the whole prelude and uses a loco-orm
+/// Guard against E0659 (ambiguous name): one file imports the whole prelude and uses a loco-orm
 /// model next to axum's `Query`, loco's `Json` and `Result`. If an ORM name ever stops
 /// being shadowed by the prelude's own explicit import, this stops compiling.
 ///
