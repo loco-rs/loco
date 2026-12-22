@@ -1268,13 +1268,29 @@ async fn boot_test_runs_each_test_in_a_transaction_rolled_back_at_the_end() {
         assert_eq!(Note::query().count().on(&other).await.unwrap(), 0);
         other.close().await;
 
-        // The next test starts from the same empty tables.
+        // The next test starts from the same empty tables. The context goes
+        // with the app, so its transaction holds no lock the next one waits for.
+        let queue = std::sync::Arc::downgrade(app.ctx.queue_provider.as_ref().unwrap());
         drop(app);
+        // The test server's own task lets go of its share a moment later.
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while queue.strong_count() > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the context outlived its test");
         let next = boot_test::<SeamApp>()
             .config(config.clone())
             .await
             .expect("boot");
         assert_eq!(Note::query().count().on(&next.ctx.db).await.unwrap(), 0);
+        let same = next
+            .request
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "pinned", "title": "Pinned"}))
+            .await;
+        assert_eq!(same.status_code(), StatusCode::CREATED);
         drop(next);
 
         // An isolated test commits, to a database of its own.
