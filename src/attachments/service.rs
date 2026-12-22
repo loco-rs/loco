@@ -32,7 +32,7 @@ static PENDING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
 
 /// Waits for the file deletes a commit queued, so a process about to exit (a
 /// task, a seed, a test) does not drop them.
-pub(crate) async fn finish_deletes() {
+pub async fn finish_deletes() {
     let pending = std::mem::take(&mut *PENDING.lock().unwrap_or_else(PoisonError::into_inner));
     for handle in pending {
         // A handle of a runtime that is gone errors; nothing to wait for.
@@ -45,7 +45,7 @@ const SERVE: &str = "attachments/serve";
 const SLOT: &str = "attachments/record";
 const UPLOAD: &str = "attachments/upload";
 
-pub(crate) struct Service {
+pub struct Service {
     pub(crate) storage: Arc<Storage>,
     /// The app runs inside a test's transaction, which is never committed
     /// and runs no commit callbacks.
@@ -200,13 +200,13 @@ impl Service {
 }
 
 /// Checksum of an uploaded body against the blob that was declared.
-pub(crate) fn matches_declared(blob: &Blob, data: &[u8]) -> bool {
+pub fn matches_declared(blob: &Blob, data: &[u8]) -> bool {
     u64::try_from(blob.byte_size) == Ok(data.len() as u64)
         && blob.checksum.as_deref().is_none_or(|c| c == checksum(data))
 }
 
 /// Records the app whose database is `db`.
-pub(crate) fn register(db: &Db, service: Arc<Service>) {
+pub fn register(db: &Db, service: Arc<Service>) {
     APPS.write()
         .unwrap_or_else(PoisonError::into_inner)
         .insert(db.pool_id(Role::Writing), service);
@@ -214,11 +214,11 @@ pub(crate) fn register(db: &Db, service: Arc<Service>) {
 
 /// The service in scope only, without the process default: what a spawned task
 /// inherits.
-pub(crate) fn scoped() -> Option<Arc<Service>> {
+pub fn scoped() -> Option<Arc<Service>> {
     SCOPED.try_with(Clone::clone).ok()
 }
 
-pub(crate) fn current() -> Result<Arc<Service>> {
+pub fn current() -> Result<Arc<Service>> {
     if let Ok(service) = SCOPED.try_with(Clone::clone) {
         return Ok(service);
     }

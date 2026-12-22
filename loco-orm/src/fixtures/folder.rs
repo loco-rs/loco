@@ -274,7 +274,7 @@ fn insert(
 }
 
 /// A key Rails fills from the label: an integer or a uuid.
-fn is_generated_key(column: &DbColumn) -> bool {
+const fn is_generated_key(column: &DbColumn) -> bool {
     matches!(
         column.ty,
         DbColumnType::SmallInt | DbColumnType::Integer | DbColumnType::BigInt | DbColumnType::Guid
@@ -290,7 +290,7 @@ fn key_bind(column: &DbColumn, label: &str) -> Bind {
 }
 
 /// A live column as the typed binder sees one.
-fn info(column: &DbColumn) -> ColumnInfo {
+const fn info(column: &DbColumn) -> ColumnInfo {
     let logical = match column.ty {
         DbColumnType::Boolean => LogicalType::Bool,
         DbColumnType::SmallInt => LogicalType::SmallInt,

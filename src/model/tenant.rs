@@ -85,13 +85,13 @@ pub trait TenantQueryExt: Sized {
     fn in_tenant(self, tenant_id: <Self::Model as TenantModel>::TenantId) -> Self;
 }
 
-impl<M, L> TenantQueryExt for Query<M, M, L>
+impl<T, L> TenantQueryExt for Query<T, T, L>
 where
-    M: TenantModel,
+    T: TenantModel,
 {
-    type Model = M;
+    type Model = T;
 
-    fn in_tenant(self, tenant_id: M::TenantId) -> Self {
-        self.filter(M::tenant_condition(tenant_id))
+    fn in_tenant(self, tenant_id: T::TenantId) -> Self {
+        self.filter(T::tenant_condition(tenant_id))
     }
 }

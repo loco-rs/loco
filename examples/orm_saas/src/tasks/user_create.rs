@@ -31,7 +31,7 @@ impl Task for UserCreate {
         };
 
         // Create user with password using the same logic as register controller
-        let res = User::create_with_password(&register_params, &app_context.db).await;
+        let res = User::create_with_password(&register_params).await;
 
         let user = match res {
             Ok(user) => {
@@ -54,17 +54,14 @@ impl Task for UserCreate {
         };
 
         // Set email verification sent (same as register controller)
-        let user = user
-            .set_email_verification_sent(&app_context.db)
-            .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not set email verification"
-                );
-                Error::string("Failed to set email verification")
-            })?;
+        let user = user.set_email_verification_sent().await.map_err(|err| {
+            tracing::error!(
+                message = err.to_string(),
+                user_email = &register_params.email,
+                "could not set email verification"
+            );
+            Error::string("Failed to set email verification")
+        })?;
 
         // Send welcome email (same as register controller)
         AuthMailer::send_welcome(app_context, &user)

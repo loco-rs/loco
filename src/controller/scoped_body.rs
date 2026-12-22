@@ -27,11 +27,11 @@ struct Scoped;
 
 /// What a streaming body runs inside of: the request's scope.
 #[derive(Clone)]
-pub(crate) struct BodyScope {
-    pub(crate) clock: Clock,
-    pub(crate) routes: RouteTable,
+pub struct BodyScope {
+    pub clock: Clock,
+    pub routes: RouteTable,
     #[cfg(loco_db)]
-    pub(crate) db: loco_orm::Db,
+    pub db: loco_orm::Db,
     #[cfg(loco_db)]
     pub(crate) attachments: std::sync::Arc<crate::attachments::Service>,
 }
@@ -43,7 +43,7 @@ pub(crate) struct BodyScope {
 /// redirects are). Polling those runs no app code. `Body::from_stream` and
 /// SSE bodies do not know their length and are wrapped. A hand-written lazy
 /// body that reports an exact length is not wrapped either.
-pub(crate) fn scope_body(response: Response, scope: BodyScope) -> Response {
+pub fn scope_body(response: Response, scope: BodyScope) -> Response {
     let body = response.body();
     if body.is_end_stream()
         || body.size_hint().exact().is_some()

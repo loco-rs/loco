@@ -5,6 +5,10 @@
 // to without churn. Suppressed on Linux CI but not on macOS, so it also made
 // the lint gate platform-dependent.
 #![allow(clippy::must_use_candidate)]
+// Extractors, tasks and hooks implement `async fn` trait methods whose shape is
+// axum's or the app's; many read a header or a map and never await. Spelling
+// the returned future by hand would be noisier and no faster.
+#![allow(clippy::unused_async_trait_impl)]
 #![doc = include_str!("../README.md")]
 
 pub use self::errors::Error;

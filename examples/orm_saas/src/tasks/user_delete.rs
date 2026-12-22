@@ -9,7 +9,7 @@ impl Task for UserDelete {
             detail: "Delete a user by pid. Prompts for confirmation unless force:true is given.\nUsage:\ncargo run task user:delete pid:01H0... force:true".to_string(),
         }
     }
-    async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _app_context: &AppContext, vars: &task::Vars) -> Result<()> {
         let Ok(input) = vars.cli_arg("pid") else {
             return Err(Error::string("pid is mandatory"));
         };
@@ -17,7 +17,7 @@ impl Task for UserDelete {
             .cli_arg("force")
             .is_ok_and(|v| v.trim().to_lowercase() == "true");
 
-        let user_to_delete = User::find_by_pid(input, &app_context.db).await?;
+        let user_to_delete = User::find_by_pid(input).await?;
 
         println!(
             "User to delete:\nUsername: {}\nEmail: {}\nPID: {}",
@@ -55,13 +55,10 @@ impl Task for UserDelete {
         let user_email = user_to_delete.email.clone();
         let user_pid = user_to_delete.pid;
 
-        user_to_delete
-            .destroy(&app_context.db)
-            .await
-            .map_err(|err| {
-                tracing::error!(message = err.to_string(), "could not delete user");
-                Error::string(&format!("Failed to delete user. err: {err}"))
-            })?;
+        user_to_delete.destroy().await.map_err(|err| {
+            tracing::error!(message = err.to_string(), "could not delete user");
+            Error::string(&format!("Failed to delete user. err: {err}"))
+        })?;
         println!("User deleted successfully!");
         tracing::info!(
             pid = user_pid.to_string(),

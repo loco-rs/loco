@@ -543,9 +543,10 @@ impl fmt::Debug for Route {
             .field("param", &self.param)
             .field("constraints", &self.constraints)
             .field("defaults", &self.defaults)
-            .field("layers", &self.layers)
-            .field("source", &format_args!("{}", self.source))
-            .finish()
+            .field("layers", &self.layers);
+        #[cfg(feature = "auth")]
+        d.field("open", &self.open);
+        d.field("source", &format_args!("{}", self.source)).finish()
     }
 }
 

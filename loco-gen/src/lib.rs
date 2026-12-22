@@ -199,6 +199,21 @@ pub struct AppInfo {
     pub working_dir: PathBuf,
 }
 
+/// The host name of `server.host`, the app's public URL: no scheme, port or
+/// path. An IPv6 address keeps its brackets, as nginx writes it.
+fn host_name(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    if host.starts_with('[') {
+        host.find(']').map_or(host, |end| &host[..=end])
+    } else {
+        host.split_once(':').map_or(host, |(name, _)| name)
+    }
+}
+
 #[must_use]
 pub fn new_generator() -> RRgen {
     RRgen::default()
@@ -276,10 +291,9 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
                 render_template(rrgen, Path::new("deployment/docker"), &vars)?
             }
             DeploymentKind::Nginx { host, port } => {
-                let host = host.replace("http://", "").replace("https://", "");
                 let vars = json!({
                     "pkg_name": appinfo.app_name,
-                    "domain": host,
+                    "domain": host_name(&host),
                     "port": port
                 });
                 render_template(rrgen, Path::new("deployment/nginx"), &vars)?

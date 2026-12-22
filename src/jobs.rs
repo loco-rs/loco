@@ -218,7 +218,9 @@ pub trait Job: Sized + Send + Sync + 'static {
         ctx: &AppContext,
         args: &Self::Args,
     ) -> impl Future<Output = Result<()>> + Send {
-        let queued = args.serialize_args().map(envelope::<Self>);
+        let queued = args
+            .serialize_args()
+            .map(|arguments| envelope::<Self>(&arguments));
         async move {
             let data = queued?;
             match &ctx.config.workers.mode {
@@ -273,7 +275,7 @@ fn queue_of<J: Job>() -> &'static str {
 
 /// What the queue stores for a job: its class, queue and serialized
 /// arguments (Rails' job data).
-fn envelope<J: Job>(arguments: Value) -> Value {
+fn envelope<J: Job>(arguments: &Value) -> Value {
     serde_json::json!({
         JOB_CLASS: J::job_name(),
         QUEUE_NAME: queue_of::<J>(),
@@ -299,10 +301,7 @@ pub(crate) fn envelope_queue(data: &Value) -> Option<&str> {
 
 /// Runs `J` on queued `data`: finds its arguments again, then performs.
 pub(crate) async fn run_queued<J: Job>(ctx: &AppContext, data: Value) -> Result<()> {
-    let arguments = match envelope_arguments(&data) {
-        Some(arguments) => arguments.clone(),
-        None => data,
-    };
+    let arguments = envelope_arguments(&data).cloned().unwrap_or(data);
     let args = J::Args::deserialize_args(arguments).await?;
     J::perform(ctx, args).await
 }
@@ -405,7 +404,7 @@ mod tests {
 
     #[test]
     fn the_envelope_names_class_queue_and_arguments() {
-        let data = envelope::<TallyJob>(serde_json::json!(3));
+        let data = envelope::<TallyJob>(&serde_json::json!(3));
         assert_eq!(
             data,
             serde_json::json!({"job_class": "TallyJob", "queue_name": "default", "arguments": 3})
@@ -420,7 +419,7 @@ mod tests {
 
     #[test]
     fn a_queued_job_shows_its_arguments_queue_and_last_error() {
-        let mut data = envelope::<TallyJob>(serde_json::json!(3));
+        let mut data = envelope::<TallyJob>(&serde_json::json!(3));
         data["error"] = serde_json::json!("boom");
         let job = crate::bgworker::Job {
             id: "1".into(),

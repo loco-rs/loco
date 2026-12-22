@@ -1,5 +1,6 @@
 //! `cargo loco app update`, Rails' `app:update`: see [`loco_gen::app_update`].
 
+use std::fmt::Write as _;
 use std::{
     io::{BufRead, Write},
     path::Path,
@@ -61,7 +62,7 @@ fn templates() -> Result<Templates, CliError> {
 }
 
 /// Runs the command; the caller prints the outcome.
-pub(super) fn run(command: &AppCommands, flags: &OutputArgs) -> Result<Reply, CliError> {
+pub(super) fn run(command: &AppCommands, flags: OutputArgs) -> Result<Reply, CliError> {
     let AppCommands::Update { all, fix, pretend } = command;
     // With `--all` the plan holds the app's own code: taking it unasked would
     // overwrite the routes, the migration list and the rest.
@@ -296,7 +297,7 @@ fn fix_diff(fix: &Fix) -> String {
     for edit in &fix.edits {
         let path = edit.path.display().to_string();
         if let Some(to) = &edit.to {
-            out.push_str(&format!("rename {path} -> {}\n", to.display()));
+            let _ = writeln!(out, "rename {path} -> {}", to.display());
         }
         out.push_str(&diff::unified(&edit.before, &edit.after, &path));
     }

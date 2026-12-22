@@ -27,7 +27,7 @@ use crate::{
 
 const PREFIX: &str = "/loco/storage";
 /// How long a URL of the storage service, or of a direct upload, works.
-const SERVICE_URL_TTL: Duration = Duration::from_secs(5 * 60);
+const SERVICE_URL_TTL: Duration = Duration::from_mins(5);
 /// The largest direct upload accepted by the app's own `PUT` route, which holds
 /// the file in memory.
 const MAX_DIRECT_UPLOAD: i64 = 100 * 1024 * 1024;
@@ -105,23 +105,23 @@ pub fn direct_upload_routes(routes: &mut RouteSet) {
     });
 }
 
-fn not_mounted(error: Error) -> Error {
+fn not_mounted(error: &Error) -> Error {
     Error::string(&format!(
         "{error}; draw them with `loco_rs::attachments::routes(routes)` in `src/routes.rs`"
     ))
 }
 
-pub(crate) fn blob_path(ctx: &AppContext, signed_id: &str, filename: &str) -> Result<String> {
+pub fn blob_path(ctx: &AppContext, signed_id: &str, filename: &str) -> Result<String> {
     ctx.path(
         show_blob,
         [("signed_id", signed_id), ("filename", filename)],
     )
-    .map_err(not_mounted)
+    .map_err(|e| not_mounted(&e))
 }
 
-pub(crate) fn attachment_path(ctx: &AppContext, token: &str) -> Result<String> {
+pub fn attachment_path(ctx: &AppContext, token: &str) -> Result<String> {
     ctx.path(show_attachment, [("token", token)])
-        .map_err(not_mounted)
+        .map_err(|e| not_mounted(&e))
 }
 
 async fn show_blob(
@@ -344,8 +344,8 @@ async fn create_direct_upload(
         .create()
         .await?;
 
-    let target = match presigned {
-        Some(request) => Target {
+    let target = if let Some(request) = presigned {
+        Target {
             url: request.url(),
             headers: request
                 .headers
@@ -354,15 +354,14 @@ async fn create_direct_upload(
                     Some((name.to_string(), value.to_str().ok()?.to_string()))
                 })
                 .collect(),
-        },
-        None => {
-            let token = service.sign_upload(*blob.id.get(), SERVICE_URL_TTL)?;
-            Target {
-                url: ctx
-                    .path(disk_upload, [("token", token.as_str())])
-                    .map_err(not_mounted)?,
-                headers: HashMap::from([("content-type".to_string(), content_type)]),
-            }
+        }
+    } else {
+        let token = service.sign_upload(*blob.id.get(), SERVICE_URL_TTL)?;
+        Target {
+            url: ctx
+                .path(disk_upload, [("token", token.as_str())])
+                .map_err(|e| not_mounted(&e))?,
+            headers: HashMap::from([("content-type".to_string(), content_type)]),
         }
     };
 
@@ -391,13 +390,13 @@ async fn disk_upload(
         .first()
         .await?
         .ok_or(Error::NotFound)?;
-    let taken = || Error::BadRequest("this upload was already used".to_string());
+    let already_used = || Error::BadRequest("this upload was already used".to_string());
     if Attachment::filter(Attachment::blob_id.eq(blob.id))
         .exists()
         .await?
         || ctx.storage.exists(&path_of(&blob.storage_key)).await?
     {
-        return Err(taken());
+        return Err(already_used());
     }
     let mismatch = || Error::BadRequest("the file does not match what was declared".to_string());
     // Read as the raw body, so the declared size is the limit, not the app's

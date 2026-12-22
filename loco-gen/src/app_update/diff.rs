@@ -134,17 +134,16 @@ pub fn conflict_markers(old: &str, new: &str) -> String {
             .iter()
             .take_while(|(op, _)| *op != Op::Same)
             .count();
-        let side = |want: Op| {
-            ops[i..end]
-                .iter()
-                .filter(move |(op, _)| *op == want)
-                .map(|(_, line)| format!("{line}\n"))
-                .collect::<String>()
+        let side = |out: &mut String, want: Op| {
+            for (_, line) in ops[i..end].iter().filter(|(op, _)| *op == want) {
+                out.push_str(line);
+                out.push('\n');
+            }
         };
         out.push_str("<<<<<<< yours\n");
-        out.push_str(&side(Op::Old));
+        side(&mut out, Op::Old);
         out.push_str("=======\n");
-        out.push_str(&side(Op::New));
+        side(&mut out, Op::New);
         out.push_str(">>>>>>> loco\n");
         i = end;
     }

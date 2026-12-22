@@ -1055,7 +1055,7 @@ async fn before_boot<H: Hooks>(
 ) -> Result<Option<Reply>, CliError> {
     match command {
         #[cfg(debug_assertions)]
-        Commands::App { command } => Ok(Some(app_update::run(command, output)?)),
+        Commands::App { command } => Ok(Some(app_update::run(command, *output)?)),
         Commands::Credentials { command } => Ok(Some(match command {
             CredentialsCommands::Edit { from_file } => {
                 credentials::edit(environment, from_file.as_deref(), output.yes)?
