@@ -1,0 +1,587 @@
+//! Keeps secrets out of the log: Rails' `config.filter_parameters`, applied
+//! to every log line.
+//!
+//! A value is replaced with `[FILTERED]` when its name contains one of the
+//! filter's parts, ignoring case: `password=..` and `?token=..` in a message
+//! or a URL, a `tracing` field named `api_key`, `"secret": ".."` in a JSON
+//! body and `password: ".."` in a `Debug` dump. The parts are
+//! `logger.filter_parameters` in the config, [`DEFAULT_PARAMETERS`] when it
+//! is not set, plus the name of every `#[encrypts]` column.
+//!
+//! [`init_layer`](super::init_layer) builds filtering layers, so a layer an
+//! app adds in [`Hooks::init_logger`](crate::app::Hooks::init_logger) is
+//! filtered too when it is built with it, or writes through [`Filtered`].
+
+use std::{
+    borrow::Cow,
+    fmt,
+    io::{self, Write},
+    sync::{Arc, OnceLock, RwLock},
+};
+
+use tracing::field::{Field, Visit};
+use tracing_subscriber::{
+    field::{RecordFields, VisitOutput},
+    fmt::{
+        format::{DefaultVisitor, Writer},
+        FormatFields, MakeWriter,
+    },
+};
+
+/// What a filtered value shows as.
+pub const FILTERED: &str = "[FILTERED]";
+
+/// The parts of a name that filter its value when `logger.filter_parameters`
+/// is not set: the list a new Rails app has.
+pub const DEFAULT_PARAMETERS: [&str; 12] = [
+    "passw",
+    "email",
+    "secret",
+    "token",
+    "_key",
+    "crypt",
+    "salt",
+    "certificate",
+    "otp",
+    "ssn",
+    "cvv",
+    "cvc",
+];
+
+/// Which names have their values filtered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParameterFilter {
+    parts: Vec<String>,
+}
+
+impl Default for ParameterFilter {
+    fn default() -> Self {
+        Self::new(DEFAULT_PARAMETERS)
+    }
+}
+
+impl ParameterFilter {
+    /// Filters every name that contains one of `parts`, ignoring case.
+    pub fn new<S: AsRef<str>>(parts: impl IntoIterator<Item = S>) -> Self {
+        Self {
+            parts: parts
+                .into_iter()
+                .map(|part| part.as_ref().trim().to_ascii_lowercase())
+                .filter(|part| !part.is_empty())
+                .collect(),
+        }
+    }
+
+    /// This filter without `part`.
+    #[must_use]
+    pub fn without(&self, part: &str) -> Self {
+        Self {
+            parts: self.parts.iter().filter(|p| *p != part).cloned().collect(),
+        }
+    }
+
+    /// Whether the value of `name` is filtered.
+    #[must_use]
+    pub fn matches(&self, name: &str) -> bool {
+        let name = name.to_ascii_lowercase();
+        self.parts.iter().any(|part| name.contains(part.as_str()))
+    }
+
+    /// `line` with the value of every filtered name in it replaced.
+    #[must_use]
+    pub fn line<'a>(&self, line: &'a str) -> Cow<'a, str> {
+        self.scan(line, false)
+    }
+
+    /// [`line`](Self::line); with `listed`, a bare `name: some words` is a
+    /// field too, up to the next one, as the `pretty` format writes them.
+    fn scan<'a>(&self, line: &'a str, listed: bool) -> Cow<'a, str> {
+        let bytes = line.as_bytes();
+        let mut out = String::new();
+        let mut copied = 0;
+        let mut at = 0;
+        while at < bytes.len() {
+            if !is_name(bytes[at]) {
+                at += 1;
+                continue;
+            }
+            let start = at;
+            while at < bytes.len() && is_name(bytes[at]) {
+                at += 1;
+            }
+            // `loco_rs::auth::token_store: ..` is a path, not a name.
+            let path = start >= 2 && &bytes[start - 2..start] == b"::";
+            let Some(value) = (!path)
+                .then(|| value_after(bytes, start, at, listed))
+                .flatten()
+            else {
+                continue;
+            };
+            if !self.matches(&line[start..at]) {
+                continue;
+            }
+            out.push_str(&line[copied..value.start]);
+            out.push_str(&value.replacement);
+            copied = value.end;
+            at = value.end;
+        }
+        if copied == 0 {
+            return Cow::Borrowed(line);
+        }
+        out.push_str(&line[copied..]);
+        Cow::Owned(out)
+    }
+}
+
+/// A byte of a parameter's name. `%` keeps an encoded `user%5Bpassword%5D`
+/// one name.
+const fn is_name(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b'%')
+}
+
+/// Where the value of a name is, and what stands in for it.
+struct Found {
+    start: usize,
+    end: usize,
+    replacement: String,
+}
+
+/// The value written after the name at `start..end`, if one is.
+fn value_after(line: &[u8], start: usize, end: usize, listed: bool) -> Option<Found> {
+    // `"name"`, or `\"name\"` inside a string that holds JSON.
+    let opening = &line[..start];
+    let quote = opening.ends_with(b"\"").then(|| {
+        1 + opening[..start - 1]
+            .iter()
+            .rev()
+            .take_while(|b| **b == b'\\')
+            .count()
+    });
+    let mut at = end;
+    if let Some(len) = quote {
+        if line.get(at..at + len) != Some(&line[start - len..start]) {
+            return None;
+        }
+        at += len;
+    } else {
+        // `user[password]=..`
+        while line.get(at) == Some(&b']') {
+            at += 1;
+        }
+    }
+    at = skip_ansi(line, at);
+    let equals = match line.get(at)? {
+        b'=' => {
+            at += 1;
+            // `=>` of a Rust map, and `==` of an expression.
+            if matches!(line.get(at), Some(b'>' | b'=')) {
+                return None;
+            }
+            true
+        }
+        b':' => {
+            at += 1;
+            false
+        }
+        _ => return None,
+    };
+    at = skip_ansi(line, at);
+    if !equals {
+        let spaced = at;
+        while line.get(at) == Some(&b' ') {
+            at += 1;
+        }
+        // `https://..`, `12:30`: a colon separates a bare name only with a space.
+        if quote.is_none() && at == spaced {
+            return None;
+        }
+    }
+    let next = *line.get(at)?;
+    let value_end = if next == b'"' || next == b'\\' {
+        string_end(line, at)?
+    } else if matches!(next, b'[' | b'{' | b'(') {
+        balanced_end(line, at)
+    } else {
+        let word = line[at..]
+            .iter()
+            .position(|b| !(b.is_ascii_alphanumeric() || *b == b'_'))
+            .map_or(line.len(), |n| at + n);
+        if word > at && line.get(word) == Some(&b'(') {
+            // `Some("..")`
+            balanced_end(line, word)
+        } else if equals || quote.is_some() {
+            bare_end(line, at)
+        } else if listed {
+            listed_end(line, at)
+        } else {
+            // Prose: `encryption: enabled`.
+            return None;
+        }
+    };
+    if value_end == at {
+        return None;
+    }
+    // What stands in keeps the text well formed: a JSON key gets a string.
+    let marks = quote
+        .map(|len| &line[start - len..start])
+        .or_else(|| (next == b'"').then_some(&b"\""[..]))
+        .unwrap_or_default();
+    let marks = String::from_utf8_lossy(marks);
+    Some(Found {
+        start: at,
+        end: value_end,
+        replacement: format!("{marks}{FILTERED}{marks}"),
+    })
+}
+
+/// Past the color codes at `at`.
+fn skip_ansi(line: &[u8], mut at: usize) -> usize {
+    while line.get(at..at + 2) == Some(b"\x1b[") {
+        at += 2;
+        while line.get(at).is_some_and(|b| *b != b'm') {
+            at += 1;
+        }
+        at = (at + 1).min(line.len());
+    }
+    at
+}
+
+/// The end of the string whose opening quote, plain or escaped, is at `at`.
+fn string_end(line: &[u8], at: usize) -> Option<usize> {
+    let depth = line[at..].iter().take_while(|b| **b == b'\\').count();
+    let mut i = at + depth;
+    if line.get(i) != Some(&b'"') {
+        return Some(bare_end(line, at));
+    }
+    i += 1;
+    let mut slashes = 0;
+    while i < line.len() {
+        match line[i] {
+            b'\\' => slashes += 1,
+            // An escaped quote inside the string has more backslashes before
+            // it than the ones that open and close it.
+            b'"' if (depth == 0 && slashes % 2 == 0) || (depth > 0 && slashes <= depth) => {
+                return Some(i + 1);
+            }
+            _ => slashes = 0,
+        }
+        if line[i] == b'"' {
+            slashes = 0;
+        }
+        i += 1;
+    }
+    // Cut short: everything left is the value.
+    Some(line.len())
+}
+
+/// The end of the bracketed value that opens at `at`.
+fn balanced_end(line: &[u8], at: usize) -> usize {
+    let mut depth = 0_usize;
+    let mut i = at;
+    while i < line.len() {
+        match line[i] {
+            b'"' => {
+                i = string_end(line, i).unwrap_or(line.len());
+                continue;
+            }
+            b'[' | b'{' | b'(' => depth += 1,
+            b']' | b'}' | b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return i + 1;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    line.len()
+}
+
+/// The end of an unquoted value: a query parameter's, a number's, a word's.
+fn bare_end(line: &[u8], at: usize) -> usize {
+    line[at..]
+        .iter()
+        .position(|b| {
+            b.is_ascii_whitespace()
+                || matches!(
+                    b,
+                    b'&' | b',' | b';' | b'}' | b']' | b')' | b'"' | b'\'' | b'<' | b'>' | b'\x1b'
+                )
+        })
+        .map_or(line.len(), |n| at + n)
+}
+
+/// The end of a bare value in `a: some words, b: 1`: before the next
+/// `, name:`, or the end of the line.
+fn listed_end(line: &[u8], at: usize) -> usize {
+    let mut i = at;
+    while i < line.len() && line[i] != b'\n' {
+        if line[i..].starts_with(b", ") {
+            let name = skip_ansi(line, i + 2);
+            let end = line[name..]
+                .iter()
+                .position(|b| !is_name(*b))
+                .map_or(line.len(), |n| name + n);
+            if end > name && line.get(skip_ansi(line, end)) == Some(&b':') {
+                return i;
+            }
+        }
+        i += 1;
+    }
+    i
+}
+
+static CURRENT: OnceLock<RwLock<Arc<ParameterFilter>>> = OnceLock::new();
+
+fn slot() -> &'static RwLock<Arc<ParameterFilter>> {
+    CURRENT.get_or_init(RwLock::default)
+}
+
+/// The filter log lines go through now.
+#[must_use]
+pub fn current() -> Arc<ParameterFilter> {
+    slot()
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
+/// Makes `parameters` (`logger.filter_parameters`), or the defaults, the
+/// filter of this process. The SQL log shows the same columns' values as
+/// `[FILTERED]`.
+pub fn install(parameters: Option<&[String]>) {
+    let filter = parameters.map_or_else(ParameterFilter::default, ParameterFilter::new);
+    #[cfg(loco_db)]
+    {
+        static LISTENING: std::sync::Once = std::sync::Once::new();
+        LISTENING.call_once(|| {
+            loco_orm::exec::set_bind_mask(Some(Arc::new(|name| current().matches(name))));
+            loco_orm::encryption::on_encrypted_attribute_declared(|_, column| add(column));
+        });
+    }
+    set(filter);
+}
+
+fn set(filter: ParameterFilter) {
+    *slot()
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(filter);
+}
+
+/// Adds `name` to the filter, as Rails does for an `encrypts` column.
+pub fn add(name: &str) {
+    let mut filter = (*current()).clone();
+    if !filter.matches(name) {
+        filter.parts.push(name.to_ascii_lowercase());
+        set(filter);
+    }
+}
+
+/// A [`MakeWriter`] whose lines go through the filter before `W` gets them.
+#[derive(Debug, Clone, Default)]
+pub struct Filtered<W> {
+    writer: W,
+    listed: bool,
+}
+
+impl<W> Filtered<W> {
+    /// Filters what goes to `writer`, in the `compact` or `json` format.
+    pub const fn new(writer: W) -> Self {
+        Self {
+            writer,
+            listed: false,
+        }
+    }
+
+    /// Filters the `pretty` format, which lists fields as `name: value`.
+    pub const fn pretty(writer: W) -> Self {
+        Self {
+            writer,
+            listed: true,
+        }
+    }
+}
+
+impl<'a, W: MakeWriter<'a>> MakeWriter<'a> for Filtered<W> {
+    type Writer = FilteredWriter<W::Writer>;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        FilteredWriter {
+            writer: self.writer.make_writer(),
+            listed: self.listed,
+        }
+    }
+
+    fn make_writer_for(&'a self, meta: &tracing::Metadata<'_>) -> Self::Writer {
+        FilteredWriter {
+            writer: self.writer.make_writer_for(meta),
+            listed: self.listed,
+        }
+    }
+}
+
+/// The writer of [`Filtered`]. An event is written in one call, so a value is
+/// never split between two.
+#[derive(Debug)]
+pub struct FilteredWriter<W> {
+    writer: W,
+    listed: bool,
+}
+
+impl<W: Write> Write for FilteredWriter<W> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        self.write_all(data)?;
+        Ok(data.len())
+    }
+
+    fn write_all(&mut self, data: &[u8]) -> io::Result<()> {
+        let line = String::from_utf8_lossy(data);
+        self.writer
+            .write_all(current().scan(&line, self.listed).as_bytes())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.writer.flush()
+    }
+}
+
+/// Formats `tracing` fields as the default does, with a filtered field's whole
+/// value replaced: in text, only here is it known where an unquoted value ends.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FilteredFields;
+
+impl<'writer> FormatFields<'writer> for FilteredFields {
+    fn format_fields<R: RecordFields>(&self, writer: Writer<'writer>, fields: R) -> fmt::Result {
+        let mut visitor = FilteredVisitor {
+            inner: DefaultVisitor::new(writer, true),
+            filter: current(),
+        };
+        fields.record(&mut visitor);
+        visitor.inner.finish()
+    }
+}
+
+struct FilteredVisitor<V> {
+    inner: V,
+    filter: Arc<ParameterFilter>,
+}
+
+impl<V: Visit> Visit for FilteredVisitor<V> {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        if self.filter.matches(field.name()) {
+            self.record_debug(field, &value);
+        } else {
+            self.inner.record_str(field, value);
+        }
+    }
+
+    fn record_error(&mut self, field: &Field, value: &(dyn std::error::Error + 'static)) {
+        if self.filter.matches(field.name()) {
+            self.record_debug(field, &value);
+        } else {
+            self.inner.record_error(field, value);
+        }
+    }
+
+    fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
+        if self.filter.matches(field.name()) {
+            self.inner.record_debug(field, &format_args!("{FILTERED}"));
+        } else {
+            self.inner.record_debug(field, value);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn filtered(line: &str) -> String {
+        ParameterFilter::default().line(line).into_owned()
+    }
+
+    #[test]
+    fn a_value_is_filtered_wherever_its_name_is_written() {
+        for (line, want) in [
+            (
+                "GET /reset?token=abc%20d&page=2 HTTP/1.1",
+                "GET /reset?token=[FILTERED]&page=2 HTTP/1.1",
+            ),
+            ("password=hunter2 ok=1", "password=[FILTERED] ok=1"),
+            ("user[password]=a&x=1", "user[password]=[FILTERED]&x=1"),
+            (
+                "user%5Bpassword%5D=a&x=1",
+                "user%5Bpassword%5D=[FILTERED]&x=1",
+            ),
+            (
+                r#"{"apiSecret":"a\"b","n":1}"#,
+                r#"{"apiSecret":"[FILTERED]","n":1}"#,
+            ),
+            (
+                r#"{"token":null,"otp":1234}"#,
+                r#"{"token":"[FILTERED]","otp":"[FILTERED]"}"#,
+            ),
+            (
+                r#"{"passwords":["a]","b"],"n":{}}"#,
+                r#"{"passwords":"[FILTERED]","n":{}}"#,
+            ),
+            (
+                r#"{"body":"{\"password\":\"x y\",\"n\":1}"}"#,
+                r#"{"body":"{\"password\":\"[FILTERED]\",\"n\":1}"}"#,
+            ),
+            (
+                r#"Login { password: "a b", n: 1 }"#,
+                r#"Login { password: "[FILTERED]", n: 1 }"#,
+            ),
+            (
+                r#"Login { token: Some("a)b"), n: 1 }"#,
+                r"Login { token: [FILTERED], n: 1 }",
+            ),
+            (
+                "\u{1b}[3mpassword\u{1b}[0m\u{1b}[2m=\u{1b}[0m\"x\" n=1",
+                "\u{1b}[3mpassword\u{1b}[0m\u{1b}[2m=\u{1b}[0m\"[FILTERED]\" n=1",
+            ),
+        ] {
+            assert_eq!(filtered(line), want);
+        }
+    }
+
+    #[test]
+    fn a_cut_off_string_is_filtered_to_the_end() {
+        assert_eq!(
+            filtered(r#"{"password":"hunter2 and mo"#),
+            r#"{"password":"[FILTERED]""#
+        );
+    }
+
+    #[test]
+    fn other_text_is_left_alone() {
+        for line in [
+            "loco_rs::auth::token_store: ready",
+            "encryption: enabled",
+            "the token was refused",
+            "GET /posts?page=2",
+            r#"{"title":"password reset"}"#,
+            "é=1 ünï: x",
+            "",
+        ] {
+            assert!(matches!(
+                ParameterFilter::default().line(line),
+                Cow::Borrowed(same) if same == line
+            ));
+        }
+    }
+
+    #[test]
+    fn the_configured_parts_replace_the_defaults() {
+        let filter = ParameterFilter::new(["Pin", " "]);
+        assert_eq!(filter.line("pin=1 token=2"), "pin=[FILTERED] token=2");
+    }
+
+    #[test]
+    fn text_after_a_multibyte_value_survives() {
+        assert_eq!(filtered("password=é✓ ok"), "password=[FILTERED] ok");
+        assert_eq!(filtered("password=\"é✓\" ok"), "password=\"[FILTERED]\" ok");
+    }
+}

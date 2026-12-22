@@ -434,6 +434,8 @@ mod tests {
             tags: None,
             priority: 0,
             attempts: 2,
+            error_message: None,
+            backtrace: None,
         };
         assert_eq!(job.args(), serde_json::json!(3));
         assert_eq!(job.queue_name(), "default");

@@ -167,6 +167,11 @@ pub enum ErrorKind {
     Exclusion,
     /// `format` or `custom` said no.
     Invalid,
+    /// `#[has_secure_password]`: a confirmation that differs from the attribute it confirms.
+    Confirmation {
+        /// The name of the attribute, as the message shows it (`Password`).
+        attribute: String,
+    },
     /// `uniqueness`: another row has the value.
     Taken,
     /// A required `belongs_to` whose parent is missing or unset (Rails `:required`).
@@ -233,6 +238,7 @@ impl ErrorKind {
             Self::Inclusion => "inclusion",
             Self::Exclusion => "exclusion",
             Self::Invalid => "invalid",
+            Self::Confirmation { .. } => "confirmation",
             Self::Taken => "taken",
             // Rails files a required belongs_to as `errors.add(name, :blank, message: :required)`
             // (associations/builder/belongs_to.rb): the type is `blank`, only the text is "must exist".
@@ -269,6 +275,7 @@ impl ErrorKind {
             Self::Inclusion => "is not included in the list".into(),
             Self::Exclusion => "is reserved".into(),
             Self::Invalid => "is invalid".into(),
+            Self::Confirmation { attribute } => format!("doesn't match {attribute}"),
             Self::Taken => "has already been taken".into(),
             Self::Required => "must exist".into(),
             Self::NotANumber { .. } => "is not a number".into(),

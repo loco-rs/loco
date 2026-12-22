@@ -12,7 +12,7 @@ This file tells you what good Loco code looks like. Read it before writing any.
 ## What Loco inherits from Rails, unchanged
 
 **Convention over configuration.** File layout, naming, and wiring are fixed.
-`src/models/users.rs`, `src/controllers/auth.rs`, `src/mailers/auth.rs`,
+`src/models/user.rs`, `src/controllers/sessions.rs`, `src/mailers/passwords_mailer.rs`,
 `src/migrations/mYYYYMMDD_HHMMSS_name.rs`. Do not invent a layout. Do not add a
 `services/` or `repositories/` or `utils/` directory — Rails does not have them
 and neither does Loco. If you feel the need for one, the code belongs on a model.
@@ -96,9 +96,10 @@ Rust has no class inheritance, so Loco splits that into two mechanisms:
 
 - **Cross-cutting, per-request infrastructure** (CORS, compression, timeout,
   logging, limits) is **middleware**, configured in `config/*.yaml`.
-- **Per-handler requirements** (is this user logged in?) are **extractors** in
-  the handler signature: `auth: auth::JWT`. The type system enforces it — a
-  handler that takes `auth::JWT` cannot run unauthenticated.
+- **Who may call it** is `routes.layer(RequireAuthentication)` for whole groups
+  of routes, and an **extractor** in the handler signature:
+  `CurrentUser(user): CurrentUser<User>`. A handler that takes it cannot run
+  signed out.
 
 Middleware order is **LIFO**: the last middleware added is the first to meet the
 outside world. This is the opposite of the naive reading and it is the single
@@ -143,7 +144,8 @@ Rails uses `include Concern`. Loco uses traits, and the important ones are:
 |---|---|---|
 | `#[validate(..)]` on a field | `validates :email, ...` | declarative validation, run by every `create`/`update` |
 | `Callbacks` (opt in with `#[model(callbacks)]`) | `before_save` callbacks | lifecycle hooks: fill derived fields, halt a write |
-| `Authenticable` | Devise's user contract | lets the auth middleware find your user |
+| `SessionUser` | Devise's user contract | lets `CurrentUser` find your user |
+| `Authenticable` | Devise's user contract | the same, for the `auth::JWTWithUser` / `ApiToken` extractors |
 | `Hooks` | `config/application.rb` | app-level wiring: routes, jobs, tasks, seeds |
 
 ### 7. Ruby's runtime config → typed, declarative YAML
@@ -202,13 +204,15 @@ mode in agent-written Loco code.
 
 | You need | Use | Not |
 |---|---|---|
-| send email | a mailer in `src/mailers/`, `AuthMailer::send_welcome(&ctx, &user)` | `lettre`, a hand-built SMTP client |
-| hash a password | `loco_rs::hash::hash_password` / `verify_password` | `argon2`, `bcrypt`, `rand` directly |
+| send email | a mailer in `src/mailers/`, `PasswordsMailer::reset(&ctx, &user)?.deliver_later(&ctx)` | `lettre`, a hand-built SMTP client |
+| sign users in | `cargo loco generate authentication` | hand-written sign-in |
+| store a password | `#[has_secure_password]` on the model | `argon2`, `bcrypt`, `rand` directly |
+| hash another secret | `loco_rs::hash::hash_password` / `verify_password` | the same |
 | run work out-of-band | `Job` + `perform_later` | `tokio::spawn` |
 | retry a failing job | the queue's retry configuration | a hand-rolled loop with `tokio::time::sleep` |
 | store a file | `ctx.storage` | `std::fs`, an S3 SDK |
 | cache a value | `ctx.cache` | a `HashMap` in a `OnceLock` |
-| a unique public id | the generated `pid` (`Uuid`) | your own id scheme |
+| a unique public id | a `Uuid` column filled by `#[column(generate = ..)]` | your own id scheme |
 | paginate | `Query<PaginationQuery>` in, `.paginate(page, page_size)` | manual `LIMIT`/`OFFSET` arithmetic |
 | validate | `#[validate(..)]` on the model | `if` checks in a handler |
 | read a setting | one `AppSettings` struct: `Settings<T>` in a handler, `ctx.settings::<T>()` elsewhere; `.env` for local values | `std::env::var`, `dotenvy` |
@@ -229,8 +233,8 @@ async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
-    let user = User::create_with_password(&params, &ctx.db).await?;
-    AuthMailer::send_welcome(&ctx, &user).await?;
+    let user = User::register(&params.email, &params.password).await?;
+    AccountMailer::send_welcome(&ctx, &user).await?;
     OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id.into_inner() }).await?;
     let user = user.set_onboarding_started(&ctx.db).await?;
     format::json(UserResponse::from(&user))
@@ -244,7 +248,7 @@ controller is 80 lines, the design is inverted.
 
 `#[validate(..)]` on the field for rules (`email`, `length(minimum = 2)`,
 `uniqueness`); every `create` and `update` runs them. `#[column(generate = ..)]` for
-derived fields (`pid`, `api_key`), and `Callbacks` for anything that needs code.
+derived fields (a public id, a slug), and `Callbacks` for anything that needs code.
 Do not duplicate a rule inline in a handler that the model already enforces.
 
 The shape of a request is checked at the edge instead: `Valid<Json<T>>` runs the

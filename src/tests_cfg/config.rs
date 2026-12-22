@@ -17,6 +17,7 @@ pub fn test_config() -> Config {
             level: logger::LogLevel::Off,
             format: logger::Format::Json,
             override_filter: None,
+            filter_parameters: None,
             file_appender: None,
         },
         server: config::Server {
@@ -24,6 +25,8 @@ pub fn test_config() -> Config {
             port: 5555,
             host: "localhost".to_string(),
             ident: None,
+            hosts: None,
+            csp: None,
             middlewares: middleware::Config::default(),
         },
         #[cfg(loco_db)]

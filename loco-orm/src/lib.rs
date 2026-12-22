@@ -30,6 +30,25 @@ mod driver;
 mod render;
 
 pub mod coded;
+/// Absent from trybuild's probe builds, as the guide below: with Rhai loaded rustc writes
+/// `std::iter::Iterator` where the recorded `.stderr` files have `Iterator`.
+#[cfg(all(feature = "console", not(trybuild)))]
+pub mod console;
+/// What the macros generate for the console goes through this, so that it is there exactly when
+/// [`console`] is.
+#[cfg(all(feature = "console", not(trybuild)))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __console_items {
+    ($($item:tt)*) => { $($item)* };
+}
+/// See the other arm.
+#[cfg(not(all(feature = "console", not(trybuild))))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __console_items {
+    ($($item:tt)*) => {};
+}
 pub mod constraints;
 #[cfg(feature = "encryption")]
 pub mod crypto;
@@ -150,7 +169,7 @@ pub mod warnings {
 pub mod write;
 
 pub use loco_orm_macros::{
-    cte, db_enum, migrations, model, projection, scope, scopes, sti_enum, terminals, Row,
+    console, cte, db_enum, migrations, model, projection, scope, scopes, sti_enum, terminals, Row,
 };
 
 pub use ast::ddl::{CreateDatabase, LocaleProvider};
@@ -264,6 +283,9 @@ pub mod prelude {
     pub use crate::write::Dependent;
     pub use crate::write::{Graph, NestedMany};
     pub use crate::{alias, cte, db_enum, model, projection, scope, scopes, sti_enum, Row};
+    // The attribute only: `crate::console` would bring the module along, hiding a crate of that
+    // name.
+    pub use loco_orm_macros::console;
 
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;
@@ -365,7 +387,9 @@ pub mod __private {
         Instantiable, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete,
         Writable,
     };
-    pub use crate::password::{ResetsPassword, SecurePassword};
+    pub use crate::password::{
+        assign_password, check_password, password, AssignedValues, ResetsPassword, SecurePassword,
+    };
     pub use crate::query::LazyReads;
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
