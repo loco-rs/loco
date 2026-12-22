@@ -296,15 +296,29 @@ impl Invalid {
     /// it into the `500` it is.
     #[cfg(feature = "auth")]
     pub fn flash(self, session: Session) -> crate::Result<Session> {
+        let input = match &self {
+            Self::Fields { input, .. } if input.is_object() => Some(input.clone()),
+            _ => None,
+        };
+        let session = self.flash_errors(session)?;
+        match input {
+            Some(input) => session.flash_input(&input),
+            None => Ok(session),
+        }
+    }
+
+    /// [`Invalid::flash`] without the submitted input, for a client that
+    /// still has the form on the page, such as
+    /// [Inertia](crate::controller::inertia). A long text then does not have
+    /// to fit in the flash cookie.
+    ///
+    /// # Errors
+    ///
+    /// As [`Invalid::flash`].
+    #[cfg(feature = "auth")]
+    pub fn flash_errors(self, session: Session) -> crate::Result<Session> {
         match self {
-            Self::Fields { errors, input } => {
-                let session = session.flash_errors(&errors)?;
-                if input.is_object() {
-                    session.flash_input(&input)
-                } else {
-                    Ok(session)
-                }
-            }
+            Self::Fields { errors, .. } => session.flash_errors(&errors),
             Self::Body(err) => {
                 let description = match err {
                     Error::BadRequest(msg) if !msg.is_empty() => msg,
