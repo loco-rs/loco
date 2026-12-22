@@ -49,7 +49,7 @@ since they restate the trait's own API.
 - `fn` **into_builder**`(self: Self) -> AppContextBuilder` — Turn an existing context back into a builder, carrying **every**
 - `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, Self>` — The path of the route `handler` answers, with its `{params}` filled:
 - `fn` **settings**`(self: &Self) -> Result<Arc<T>> where T: DeserializeOwned + Send + Sync` — The config's `settings:` block as `T`, parsed once per process and
-- `fn` **url_for**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, Self>` — The absolute URL of the route `handler` answers: `server.host`, `:`,
+- `fn` **url_for**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, Self>` — The absolute URL of the route `handler` answers: the app's public URL
 
 ### `AppContextBuilder`
 
@@ -874,8 +874,9 @@ since they restate the trait's own API.
 
 ### `Server`
 
-- `fn` **full_url**`(self: &Self) -> String`
-- `field` **host** — The webserver host
+- `fn` **full_url**`(self: &Self) -> String` — The URL links to the app start with: [`host`](Self::host) as
+- `field` **host** — The public URL of the app, as Rails' `default_url_options`:
+- `field` **port** — The port on which the server should listen for incoming connections
 
 ### `SessionConfig`
 
