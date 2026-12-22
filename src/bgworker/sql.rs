@@ -313,7 +313,7 @@ impl JobRegistry {
     }
 
     /// Inserts a pre-erased job handler under `name` (see
-    /// [`super::erase_worker`]).
+    /// [`super::erase_job`]).
     ///
     /// # Errors
     /// Fails if cannot register worker
@@ -417,7 +417,19 @@ impl JobRegistry {
                                 },
                             }
                         } else {
-                            error!(job_name = %job.name, "No handler registered for job");
+                            let err = super::unregistered(&job.name);
+                            error!(job_id = %job.id, job_name = %job.name, error = %err, "Job failed");
+                            // Retrying cannot help, so the first failure is final.
+                            if let Err(fail_err) =
+                                handle_failure::<D>(&pool, &job, None, &err).await
+                            {
+                                error!(
+                                    error = %fail_err,
+                                    job_id = %job.id,
+                                    job_name = %job.name,
+                                    "Failed to mark job as failed"
+                                );
+                            }
                         }
                     } else {
                         // Use tokio::select! to wait for interval or cancellation

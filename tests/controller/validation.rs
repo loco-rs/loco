@@ -92,13 +92,6 @@ async fn signup(Valid(Json(_params)): Valid<Json<Signup>>) -> Result<Response> {
     format::json(json!({ "ok": true }))
 }
 
-#[allow(deprecated)]
-async fn signup_deprecated(
-    JsonValidateWithMessage(_params): JsonValidateWithMessage<Signup>,
-) -> Result<Response> {
-    format::json(json!({ "ok": true }))
-}
-
 async fn create_post(
     State(_ctx): State<AppContext>,
     ValidWith(Json(_params)): ValidWith<Json<CreatePost>>,
@@ -150,7 +143,6 @@ async fn context(mode: ValidationResponse) -> AppContext {
 fn serve(ctx: AppContext) -> TestServer {
     let mut routes = RouteSet::new();
     routes.post("/signup", signup);
-    routes.post("/signup_deprecated", signup_deprecated);
     routes.post("/posts", create_post);
     routes.post("/counted", counted);
     routes.get("/top_level_error", top_level_error);
@@ -163,18 +155,15 @@ fn serve(ctx: AppContext) -> TestServer {
 async fn legacy_mode_keeps_400_body_byte_identical() {
     let server = serve(context(ValidationResponse::Legacy).await);
 
-    for path in ["/signup", "/signup_deprecated"] {
-        let res = server
-            .post(path)
-            .json(&json!({ "title": "Hello", "email": "nope" }))
-            .await;
-        assert_eq!(res.status_code(), StatusCode::BAD_REQUEST, "{path}");
-        assert_eq!(
-            res.text(),
-            r#"{"errors":{"email":[{"code":"email","message":"is not an email","params":{"value":"nope"}}]}}"#,
-            "{path}"
-        );
-    }
+    let res = server
+        .post("/signup")
+        .json(&json!({ "title": "Hello", "email": "nope" }))
+        .await;
+    assert_eq!(res.status_code(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        res.text(),
+        r#"{"errors":{"email":[{"code":"email","message":"is not an email","params":{"value":"nope"}}]}}"#
+    );
 
     let res = server
         .post("/signup")

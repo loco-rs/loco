@@ -4,9 +4,13 @@ use crate::models::post::Post;
 
 pub struct PublishPost;
 
-impl Task for PublishPost { // new
+impl Task for PublishPost {
+    // new
     fn task(&self) -> TaskInfo {
-        TaskInfo { name: "posts:publish".into(), detail: "cargo loco task posts:publish id:7".into() }
+        TaskInfo {
+            name: "posts:publish".into(),
+            detail: "cargo loco task posts:publish id:7".into(),
+        }
     }
 
     async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {

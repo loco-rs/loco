@@ -27,13 +27,6 @@ impl Hooks for App {
     }
 ";
 
-pub const APP_WORKER: &str = r"
-async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-    queue.register(DownloadWorker::build(ctx)).await?;
-        Ok(())
-    }
-";
-
 /// A minimal `frontend/src/routes.tsx` fixture mirroring the shape of
 /// `examples/reference_spa/frontend/src/routes.tsx`, but carrying the
 /// `// scaffold:imports` / `// scaffold:routes` anchor comments the Api

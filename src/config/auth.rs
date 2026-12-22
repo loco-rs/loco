@@ -57,7 +57,7 @@ pub enum AuthStrategy {
 /// The secret every signed cookie is keyed off when `auth.session.secret` is
 /// not set.
 ///
-/// Fine on a laptop; `cargo loco doctor --production` reports it, and
+/// Fine on a laptop; `cargo loco doctor -e production` reports it, and
 /// a production app refuses to sign or read cookies with it.
 pub const DEV_SESSION_SECRET: &str =
     "loco-development-session-secret-do-not-use-in-production-0123456789";

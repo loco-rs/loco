@@ -76,9 +76,7 @@ async fn after_context(ctx: AppContext) -> Result<AppContext> {
 - `get<T: Clone + 'static + Send + Sync>(&self) -> Option<T>` (`:195`) — cloning access
 - `contains<T>(&self) -> bool` (`:221`)
 
-To read a stashed value from inside a handler, use the extractor of the same name: `controller::extractor::shared_store::SharedStore<T>(pub T)`, which implements `FromRequestParts<AppContext>` and returns `Error::InternalServerError` if `T` was never inserted (`src/controller/extractor/shared_store.rs:6-29`).
-
-**Naming note:** `app::SharedStore` (the container held on `AppContext`) and the extractor `controller::extractor::shared_store::SharedStore<T>` (the axum extractor) are two distinct types that share a name. Both are reachable through the prelude — see below — so disambiguate by context: the field type is the store, the tuple-struct-with-generic is the extractor.
+To read a stashed value in a handler, use the `Service<T>` extractor (`controller::extractor::app::Service`, in the prelude). It clones the value, and answers `500` naming the type if `T` was never inserted.
 
 ## `loco_rs::prelude`
 
@@ -100,7 +98,7 @@ To read a stashed value from inside a handler, use the extractor of the same nam
 
 **Core Loco types**
 - `app::{AppContext, Initializer}`
-- `bgworker::{BackgroundWorker, Queue}`
+- `bgworker::Queue` and `jobs::{Job, JobArgs, Jobs}`
 - `errors::Error` and `Result` (the crate's `Result<T, Error>` alias)
 - `mailer` (the module itself) and `mailer::Mailer`
 - `task::{self, Task, TaskInfo}`
@@ -112,9 +110,8 @@ To read a stashed value from inside a handler, use the extractor of the same nam
 - `controller::middleware::format::{Format, RespondTo}` — content-negotiation extractor/enum
 - `controller::middleware::remote_ip::RemoteIP` — computed-client-IP extractor
 - `controller::middleware::MiddlewareStackExt` — the `insert_before` / `insert_after` / `replace` / `delete` helpers for editing the default middleware stack inside `Hooks::middlewares` (see the [middleware catalog](/docs/reference/middleware))
-- `controller::extractor::shared_store::SharedStore` — the DI extractor (see above)
+- `controller::extractor::app::{Service, Settings}` — the DI and settings extractors (see above)
 - `controller::extractor::valid::{Valid, Invalid}` and, with a database, `{ValidWith, ValidateWith, Rules}` — validating extractors
-- `controller::extractor::validate::{JsonValidate, JsonValidateWithMessage}` — the deprecated 1.x validating extractors
 - `controller::views::{engines::TeraView, ViewEngine, ViewRenderer}`
 - `controller::{Json, Resources, RouteInfo, RouteSet, RouteTable}` and `controller::rate_limit::RateLimit`
 

@@ -29,10 +29,9 @@ use tracing::Instrument as _;
 use crate::config::PostgresQueueConfig;
 #[cfg(feature = "sqlite")]
 use crate::config::SqliteQueueConfig;
-use crate::instrumentation;
 use crate::{
     app::AppContext,
-    config::{self, Config, QueueConfig, RedisQueueConfig, WorkerMode},
+    config::{self, Config, QueueConfig, RedisQueueConfig},
     Error, Result,
 };
 
@@ -143,7 +142,7 @@ fn keep_panic_backtraces() {
 impl Job {
     /// The arguments the job was queued with. For a [`crate::jobs::Job`]
     /// that is what [`crate::jobs::JobArgs::serialize_args`] wrote (a record
-    /// as its global id); for a `BackgroundWorker` job, its serialized args.
+    /// as its global id); for a job queued by Loco 1.x, its serialized args.
     /// The error a failed run stored next to them is left out.
     #[must_use]
     pub fn args(&self) -> JsonValue {
@@ -211,8 +210,8 @@ pub type JobHandler = Box<
         + Sync,
 >;
 
-/// How a queue provider retries a worker's failed jobs. Built from
-/// [`BackgroundWorker::max_retries`] and [`BackgroundWorker::retry_backoff`].
+/// How a queue provider retries a job's failed runs. Built from
+/// [`crate::jobs::Job::max_retries`] and [`crate::jobs::Job::retry_backoff`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RetryPolicy {
     /// Retries after the first failure; `0` makes the first failure final.
@@ -233,29 +232,13 @@ impl RetryPolicy {
     }
 }
 
-/// Erases a [`BackgroundWorker`]'s argument type into a [`JobHandler`] that
-/// can be stored in a backend's job registry alongside handlers for other,
-/// differently-typed workers.
-///
-/// This closure body used to be duplicated byte-for-byte between the
-/// Postgres/`SQLite` registry (`sql.rs`) and the Redis registry (`redis.rs`);
-/// it now lives here once.
-pub(crate) fn erase_worker<Args, W>(worker: W, scope: JobScope) -> JobHandler
-where
-    Args: Send + Serialize + Sync + 'static + for<'de> Deserialize<'de>,
-    W: BackgroundWorker<Args> + 'static,
-{
-    let worker = Arc::new(worker);
-    let name = job_name::<W>();
-    Box::new(move |job_id: JobId, job_data: JobData| {
-        let w = worker.clone();
-        let scope = scope.clone();
-        Box::pin(async move {
-            let args = serde_json::from_value::<Args>(job_data)?;
-            run_guarded(&scope, || performing(name, &job_id, w.perform(args))).await
-        })
-            as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
-    })
+/// Why a queued job whose class no registered job has fails. A job queued by
+/// an earlier version of the app ends here once its type is gone.
+pub(crate) fn unregistered(name: &str) -> Error {
+    Error::Message(format!(
+        "no job named `{name}` is registered: list it in `Hooks::jobs`, or give the job that \
+         replaced it this `job_name`"
+    ))
 }
 
 /// Erases a [`crate::jobs::Job`] into a [`JobHandler`]: the handler finds
@@ -310,12 +293,6 @@ where
             })
         }
     }
-}
-
-/// The worker's type name, without its module.
-fn job_name<W: ?Sized>() -> &'static str {
-    let name = std::any::type_name::<W>();
-    name.rsplit("::").next().unwrap_or(name)
 }
 
 /// Run a job inside its `perform.job` span, with its statements tagged.
@@ -483,9 +460,9 @@ pub trait QueueProvider: Send + Sync {
     /// This function will return an error if it fails to register.
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()>;
 
-    /// Sets how failed jobs of worker `name` are retried. Called by
-    /// [`Queue::register`] only for workers with
-    /// [`BackgroundWorker::max_retries`] above zero.
+    /// Sets how failed jobs named `name` are retried. Called by
+    /// [`Queue::register_job`] only for jobs with
+    /// [`crate::jobs::Job::max_retries`] above zero.
     ///
     /// # Errors
     /// The default implementation always errors, so a worker that asks for
@@ -876,70 +853,6 @@ impl Queue {
         self.0.enqueue_batch(class, queue, jobs, tags).await
     }
 
-    /// Register a worker
-    ///
-    /// # Errors
-    ///
-    /// This function will return an error if fails
-    pub async fn register<
-        A: Serialize + Send + Sync + 'static + for<'de> serde::Deserialize<'de>,
-        W: BackgroundWorker<A> + 'static,
-    >(
-        &self,
-        worker: W,
-    ) -> Result<()> {
-        tracing::info!(worker = W::class_name(), "Registering background worker");
-        crate::doctor::record_worker(std::any::type_name::<W>());
-        let name = W::class_name();
-        let handler = erase_worker(worker, self.job_scope());
-        self.0.register_handler(name.clone(), handler).await?;
-        if W::max_retries() > 0 {
-            let policy = RetryPolicy {
-                max_retries: W::max_retries(),
-                backoff: W::retry_backoff(),
-            };
-            self.0.set_retry_policy(name, policy).await?;
-        }
-        Ok(())
-    }
-
-    /// Register a worker with a retry policy decided at runtime (for example
-    /// read from config) instead of by [`BackgroundWorker::max_retries`].
-    ///
-    /// Best effort: on a provider without automatic retries this logs a
-    /// warning and the worker's jobs run once, rather than failing boot the
-    /// way [`Queue::register`] does for a worker whose `max_retries` is set.
-    /// Meant for framework-provided workers that every app registers.
-    ///
-    /// # Errors
-    ///
-    /// This function will return an error if registering the handler fails.
-    pub async fn register_with_retry_policy<
-        A: Serialize + Send + Sync + 'static + for<'de> serde::Deserialize<'de>,
-        W: BackgroundWorker<A> + 'static,
-    >(
-        &self,
-        worker: W,
-        policy: RetryPolicy,
-    ) -> Result<()> {
-        tracing::info!(worker = W::class_name(), "Registering background worker");
-        crate::doctor::record_worker(std::any::type_name::<W>());
-        let name = W::class_name();
-        self.0
-            .register_handler(name.clone(), erase_worker(worker, self.job_scope()))
-            .await?;
-        if policy.max_retries > 0
-            && let Err(err) = self.0.set_retry_policy(name.clone(), policy).await
-        {
-            tracing::warn!(
-                worker = name,
-                err = err.to_string(),
-                "queue provider does not retry; jobs run once"
-            );
-        }
-        Ok(())
-    }
-
     /// Add a job that becomes eligible to run at `run_at`.
     ///
     /// Same contract as [`Queue::enqueue`], except the job is invisible to
@@ -1126,11 +1039,7 @@ impl Queue {
     /// When the provider refuses the handler, or `J` asks for retries the
     /// provider cannot do.
     pub async fn register_job<J: crate::jobs::Job>(&self, ctx: &AppContext) -> Result<()> {
-        let name = J::job_name().to_string();
-        tracing::info!(job = name, "Registering job");
-        crate::doctor::record_worker(std::any::type_name::<J>());
-        let handler = erase_job::<J>(ctx.clone(), self.job_scope());
-        self.0.register_handler(name.clone(), handler).await?;
+        let name = self.register_job_handler::<J>(ctx).await?;
         if J::max_retries() > 0 {
             let policy = RetryPolicy {
                 max_retries: J::max_retries(),
@@ -1139,6 +1048,41 @@ impl Queue {
             self.0.set_retry_policy(name, policy).await?;
         }
         Ok(())
+    }
+
+    /// Registers `J` with a retry policy read at boot (from config, say)
+    /// instead of [`crate::jobs::Job::max_retries`].
+    ///
+    /// Best effort: on a provider without retries this logs a warning and
+    /// the jobs run once, where [`Queue::register_job`] fails boot.
+    ///
+    /// # Errors
+    ///
+    /// When the provider refuses the handler.
+    pub async fn register_job_with_retry_policy<J: crate::jobs::Job>(
+        &self,
+        ctx: &AppContext,
+        policy: RetryPolicy,
+    ) -> Result<()> {
+        let name = self.register_job_handler::<J>(ctx).await?;
+        if policy.max_retries > 0
+            && let Err(err) = self.0.set_retry_policy(name.clone(), policy).await
+        {
+            tracing::warn!(
+                job = name,
+                err = err.to_string(),
+                "queue provider does not retry; jobs run once"
+            );
+        }
+        Ok(())
+    }
+
+    async fn register_job_handler<J: crate::jobs::Job>(&self, ctx: &AppContext) -> Result<String> {
+        let name = J::job_name().to_string();
+        tracing::info!(job = name, "Registering job");
+        let handler = erase_job::<J>(ctx.clone(), self.job_scope());
+        self.0.register_handler(name.clone(), handler).await?;
+        Ok(name)
     }
 
     /// Cancels jobs based on the given job name for the configured queue provider.
@@ -1274,379 +1218,6 @@ impl Queue {
     }
 }
 
-#[async_trait]
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` is not a `BackgroundWorker<{A}>`",
-    label = "this type must implement `BackgroundWorker` for this args type",
-    note = "generate one with `cargo loco generate worker <name>`; the args type must be `Serialize + DeserializeOwned + Send + Sync + 'static`"
-)]
-pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + Sync {
-    /// If you have a specific queue
-    /// in mind and the provider supports custom / priority queues, make your
-    /// worker return it. Otherwise, return `None`.
-    #[must_use]
-    fn queue() -> Option<String> {
-        None
-    }
-
-    /// Specifies tags associated with this worker. Workers might only process jobs
-    /// matching specific tags during startup.
-    #[must_use]
-    fn tags() -> Vec<String> {
-        Vec::new()
-    }
-
-    /// How many times a queue provider re-runs a failed job before marking it
-    /// failed. `0` (the default) makes the first failure final. Only the
-    /// Postgres and `SQLite` providers retry; registering a worker with
-    /// retries on another provider is an error. Retries apply in
-    /// `BackgroundQueue` mode only.
-    #[must_use]
-    fn max_retries() -> u32 {
-        0
-    }
-
-    /// Delay before the first retry; each later retry waits twice as long,
-    /// up to an hour. See [`BackgroundWorker::max_retries`].
-    #[must_use]
-    fn retry_backoff() -> std::time::Duration {
-        std::time::Duration::from_secs(5)
-    }
-
-    fn build(ctx: &AppContext) -> Self;
-    #[must_use]
-    fn class_name() -> String
-    where
-        Self: Sized,
-    {
-        use heck::ToUpperCamelCase;
-        let type_name = std::any::type_name::<Self>();
-        let name = type_name.split("::").last().unwrap_or(type_name);
-        name.to_upper_camel_case()
-    }
-    /// Enqueue (or run) the job at the default priority and return its ID.
-    ///
-    /// Convenience wrapper over [`BackgroundWorker::perform_later_with_priority`]
-    /// with no explicit priority.
-    async fn perform_later(ctx: &AppContext, args: A) -> crate::Result<String>
-    where
-        Self: Sized,
-    {
-        Self::perform_later_with_priority(ctx, args, None).await
-    }
-
-    /// Enqueue the job unless one with the same `key` is already waiting, and
-    /// return the ID of whichever job is queued. See [`Queue::enqueue_unique`]
-    /// for which jobs count as duplicates.
-    ///
-    /// In `ForegroundBlocking` and `BackgroundAsync` modes nothing is queued,
-    /// so the job runs as with [`BackgroundWorker::perform_later`].
-    ///
-    /// # Errors
-    ///
-    /// Same as [`BackgroundWorker::perform_later_with_priority`], plus an
-    /// error when the queue provider does not support unique jobs.
-    async fn perform_later_unique(ctx: &AppContext, args: A, key: String) -> crate::Result<String>
-    where
-        Self: Sized,
-    {
-        if !matches!(ctx.config.workers.mode, WorkerMode::BackgroundQueue) {
-            return Self::perform_later(ctx, args).await;
-        }
-        let described = instrumentation::describe_job(&Self::class_name(), &args);
-        let Some(p) = &ctx.queue_provider else {
-            return Err(Error::QueueProviderMissing);
-        };
-        let tags = Self::tags();
-        let tags_option = if tags.is_empty() { None } else { Some(tags) };
-        let id = p
-            .enqueue_unique(
-                Self::class_name(),
-                Self::queue(),
-                args,
-                tags_option,
-                None,
-                key,
-            )
-            .await?;
-        instrumentation::job_enqueued(described);
-        Ok(id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
-    }
-
-    /// Enqueue the job to run after `delay` and return its ID.
-    ///
-    /// See [`BackgroundWorker::perform_at`] for how each worker mode behaves.
-    ///
-    /// # Errors
-    ///
-    /// Same as [`BackgroundWorker::perform_at`], plus an error when
-    /// `now + delay` overflows the representable time range.
-    async fn perform_in(
-        ctx: &AppContext,
-        args: A,
-        delay: std::time::Duration,
-    ) -> crate::Result<String>
-    where
-        Self: Sized,
-    {
-        let run_at = chrono::Duration::from_std(delay)
-            .ok()
-            .and_then(|d| Utc::now().checked_add_signed(d))
-            .ok_or_else(|| Error::string("perform_in: delay is out of range"))?;
-        Self::perform_at(ctx, args, run_at).await
-    }
-
-    /// Enqueue the job to run at `run_at` and return its ID. A `run_at` in
-    /// the past means "now".
-    ///
-    /// - `BackgroundQueue`: the job is stored with `run_at` and picked up by
-    ///   a worker once due (durable).
-    /// - `ForegroundBlocking`: the job runs immediately and the delay is
-    ///   ignored, so tests observe the side effect synchronously.
-    /// - `BackgroundAsync`: the job runs in-process after sleeping until
-    ///   `run_at`. Like `perform_later` in this mode it is not durable and is
-    ///   lost on restart.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::QueueProviderMissing`] when `BackgroundQueue` mode is
-    /// selected but no queue provider is populated, the provider's enqueue
-    /// error (including "does not support delayed jobs"), or, in
-    /// `ForegroundBlocking` mode, the job's own error.
-    async fn perform_at(ctx: &AppContext, args: A, run_at: DateTime<Utc>) -> crate::Result<String>
-    where
-        Self: Sized,
-    {
-        let described = instrumentation::describe_job(&Self::class_name(), &args);
-        let job_id = match &ctx.config.workers.mode {
-            WorkerMode::BackgroundQueue => {
-                let Some(p) = &ctx.queue_provider else {
-                    return Err(Error::QueueProviderMissing);
-                };
-                let tags = Self::tags();
-                let tags_option = if tags.is_empty() { None } else { Some(tags) };
-                p.enqueue_at(
-                    Self::class_name(),
-                    Self::queue(),
-                    args,
-                    tags_option,
-                    None,
-                    run_at,
-                )
-                .await?
-                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string())
-            }
-            WorkerMode::ForegroundBlocking => {
-                tracing::debug!(
-                    worker = Self::class_name(),
-                    %run_at,
-                    "delay_ignored: running delayed job immediately in foreground mode"
-                );
-                let run = || async move {
-                    performing(job_name::<Self>(), "inline", Self::build(ctx).perform(args)).await
-                };
-                ctx.db_scope_if_unscoped(run).await?;
-                uuid::Uuid::new_v4().to_string()
-            }
-            WorkerMode::BackgroundAsync => {
-                let dx = ctx.clone();
-                tokio::spawn(async move {
-                    if let Ok(wait) = (run_at - Utc::now()).to_std() {
-                        tokio::time::sleep(wait).await;
-                    }
-                    let run = || async {
-                        performing(job_name::<Self>(), "async", Self::build(&dx).perform(args))
-                            .await
-                    };
-                    if let Err(err) = dx.db_scope(run).await {
-                        tracing::error!(err = err.to_string(), "worker failed to perform job");
-                    }
-                });
-                uuid::Uuid::new_v4().to_string()
-            }
-        };
-        instrumentation::job_enqueued(described);
-        Ok(job_id)
-    }
-
-    /// Enqueue (or run) the job with an explicit priority and return its ID.
-    ///
-    /// In `BackgroundQueue` mode the ID is the one assigned by the queue
-    /// provider. In foreground/async modes a fresh ID is generated so callers
-    /// always get a stable handle back. Higher `priority` values are dequeued
-    /// first (see [`Queue::enqueue`]).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::QueueProviderMissing`] when `BackgroundQueue` mode is
-    /// selected but no queue provider is populated in the context — the job
-    /// is not run and no ID is fabricated for it. Otherwise returns the
-    /// provider's enqueue error, or (in `ForegroundBlocking` mode) the
-    /// job's own error.
-    async fn perform_later_with_priority(
-        ctx: &AppContext,
-        args: A,
-        priority: Option<i32>,
-    ) -> crate::Result<String>
-    where
-        Self: Sized,
-    {
-        let described = instrumentation::describe_job(&Self::class_name(), &args);
-        let job_id = match &ctx.config.workers.mode {
-            WorkerMode::BackgroundQueue => {
-                if let Some(p) = &ctx.queue_provider {
-                    let tags = Self::tags();
-                    let tags_option = if tags.is_empty() { None } else { Some(tags) };
-                    p.enqueue(
-                        Self::class_name(),
-                        Self::queue(),
-                        args,
-                        tags_option,
-                        priority,
-                    )
-                    .await?
-                    .unwrap_or_else(|| uuid::Uuid::new_v4().to_string())
-                } else {
-                    return Err(Error::QueueProviderMissing);
-                }
-            }
-            WorkerMode::ForegroundBlocking => {
-                let run = || async move {
-                    performing(job_name::<Self>(), "inline", Self::build(ctx).perform(args)).await
-                };
-                ctx.db_scope_if_unscoped(run).await?;
-                uuid::Uuid::new_v4().to_string()
-            }
-            WorkerMode::BackgroundAsync => {
-                let dx = ctx.clone();
-                tokio::spawn(async move {
-                    let run = || async {
-                        performing(job_name::<Self>(), "async", Self::build(&dx).perform(args))
-                            .await
-                    };
-                    if let Err(err) = dx.db_scope(run).await {
-                        tracing::error!(err = err.to_string(), "worker failed to perform job");
-                    }
-                });
-                uuid::Uuid::new_v4().to_string()
-            }
-        };
-        instrumentation::job_enqueued(described);
-        Ok(job_id)
-    }
-
-    /// Enqueue (or run) multiple jobs at once at the default priority and
-    /// return their IDs, in the same order as `args_list`.
-    ///
-    /// Convenience wrapper over
-    /// [`BackgroundWorker::perform_all_later_with_priority`] with no explicit
-    /// priority for any job.
-    async fn perform_all_later(ctx: &AppContext, args_list: Vec<A>) -> crate::Result<Vec<String>>
-    where
-        Self: Sized,
-    {
-        let jobs = args_list.into_iter().map(|args| (args, None)).collect();
-        Self::perform_all_later_with_priority(ctx, jobs).await
-    }
-
-    /// Enqueue (or run) multiple jobs at once, each with its own priority,
-    /// and return their IDs. This is the batch counterpart of
-    /// [`BackgroundWorker::perform_later_with_priority`]: it replaces a loop
-    /// of `perform_later` calls with one round trip to the queue.
-    ///
-    /// Each entry of `jobs` is one job's arguments paired with its priority
-    /// (`None` for the default). Higher values are dequeued first (see
-    /// [`Queue::enqueue`]). The returned IDs are in the same order as `jobs`.
-    ///
-    /// In `BackgroundQueue` mode the whole batch is enqueued atomically by the
-    /// built-in providers — either every job is enqueued or none are — and
-    /// the IDs are the ones assigned by the queue provider. In
-    /// `ForegroundBlocking` mode the jobs run sequentially, in order, and the
-    /// first failure returns early without running the rest. In
-    /// `BackgroundAsync` mode a task is spawned per job. Priority has no
-    /// effect in the two non-queue modes; in both of them fresh IDs are
-    /// generated so callers always get stable handles back, matching
-    /// `perform_later_with_priority`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::QueueProviderMissing`] when `BackgroundQueue` mode is
-    /// selected but no queue provider is populated in the context — no job is
-    /// run and no IDs are fabricated. Otherwise returns the provider's batch
-    /// enqueue error, or (in `ForegroundBlocking` mode) the first job error.
-    async fn perform_all_later_with_priority(
-        ctx: &AppContext,
-        jobs: Vec<(A, Option<i32>)>,
-    ) -> crate::Result<Vec<String>>
-    where
-        Self: Sized,
-    {
-        if jobs.is_empty() {
-            return Ok(Vec::new());
-        }
-        let described: Vec<_> = jobs
-            .iter()
-            .map(|(args, _)| instrumentation::describe_job(&Self::class_name(), args))
-            .collect();
-        let job_ids = match &ctx.config.workers.mode {
-            WorkerMode::BackgroundQueue => {
-                if let Some(p) = &ctx.queue_provider {
-                    let tags = Self::tags();
-                    let tags_option = if tags.is_empty() { None } else { Some(tags) };
-                    p.enqueue_batch(Self::class_name(), Self::queue(), jobs, tags_option)
-                        .await?
-                } else {
-                    return Err(Error::QueueProviderMissing);
-                }
-            }
-            WorkerMode::ForegroundBlocking => {
-                let worker = Self::build(ctx);
-                let run = || async {
-                    let mut ids = Vec::with_capacity(jobs.len());
-                    for (args, _priority) in jobs {
-                        performing(job_name::<Self>(), "inline", worker.perform(args)).await?;
-                        ids.push(uuid::Uuid::new_v4().to_string());
-                    }
-                    Ok::<_, Error>(ids)
-                };
-                ctx.db_scope_if_unscoped(run).await?
-            }
-            WorkerMode::BackgroundAsync => {
-                // One task per job, matching perform_later's fire-and-forget
-                // semantics — handles are dropped, not awaited.
-                jobs.into_iter()
-                    .map(|(args, _priority)| {
-                        let dx = ctx.clone();
-                        tokio::spawn(async move {
-                            let run = || async {
-                                performing(
-                                    job_name::<Self>(),
-                                    "async",
-                                    Self::build(&dx).perform(args),
-                                )
-                                .await
-                            };
-                            if let Err(err) = dx.db_scope(run).await {
-                                tracing::error!(
-                                    err = err.to_string(),
-                                    "worker failed to perform job"
-                                );
-                            }
-                        });
-                        uuid::Uuid::new_v4().to_string()
-                    })
-                    .collect()
-            }
-        };
-        described
-            .into_iter()
-            .for_each(instrumentation::job_enqueued);
-        Ok(job_ids)
-    }
-
-    async fn perform(&self, args: A) -> crate::Result<()>;
-}
-
 /// Initialize the system according to configuration
 ///
 /// # Errors
@@ -1770,6 +1341,8 @@ mod tests {
     use insta::assert_debug_snapshot;
 
     use super::*;
+    use crate::config::WorkerMode;
+    use crate::jobs::{Job as _, Json};
     use crate::tests_cfg;
 
     fn sqlite_config(db_path: &Path) -> SqliteQueueConfig {
@@ -1982,13 +1555,10 @@ mod tests {
     async fn perform_all_later_runs_jobs_in_order_in_foreground_blocking_mode() {
         static PERFORMED: std::sync::Mutex<Vec<i32>> = std::sync::Mutex::new(Vec::new());
 
-        struct RecordingWorker;
-        #[async_trait]
-        impl BackgroundWorker<i32> for RecordingWorker {
-            fn build(_ctx: &AppContext) -> Self {
-                Self
-            }
-            async fn perform(&self, args: i32) -> Result<()> {
+        struct RecordingJob;
+        impl crate::jobs::Job for RecordingJob {
+            type Args = Json<i32>;
+            async fn perform(_ctx: &crate::app::AppContext, Json(args): Json<i32>) -> Result<()> {
                 PERFORMED.lock().expect("lock").push(args);
                 Ok(())
             }
@@ -1997,12 +1567,11 @@ mod tests {
         let mut ctx = tests_cfg::app::get_app_context().await;
         ctx.config.workers.mode = WorkerMode::ForegroundBlocking;
 
-        let ids = RecordingWorker::perform_all_later_with_priority(
-            &ctx,
-            vec![(1, None), (2, Some(10)), (3, None)],
-        )
-        .await
-        .expect("perform all later");
+        let ids = RecordingJob::set()
+            .priority_by(|Json(n)| if *n == 2 { 10 } else { 0 })
+            .perform_all_later(&ctx, &[Json(1), Json(2), Json(3)])
+            .await
+            .expect("perform all later");
         assert_eq!(ids.len(), 3, "one generated id per job");
         assert_eq!(
             *PERFORMED.lock().expect("lock"),
@@ -2010,7 +1579,7 @@ mod tests {
             "foreground mode runs the jobs in input order"
         );
 
-        let ids = RecordingWorker::perform_all_later(&ctx, Vec::new())
+        let ids = RecordingJob::perform_all_later(&ctx, &[])
             .await
             .expect("empty perform all later");
         assert!(ids.is_empty());
@@ -2018,16 +1587,16 @@ mod tests {
 
     #[tokio::test]
     async fn perform_all_later_enqueues_one_batch_in_background_queue_mode() {
-        struct TaggedWorker;
-        #[async_trait]
-        impl BackgroundWorker<serde_json::Value> for TaggedWorker {
-            fn tags() -> Vec<String> {
-                vec!["batch".to_string()]
+        struct TaggedJob;
+        impl crate::jobs::Job for TaggedJob {
+            type Args = Json<serde_json::Value>;
+            fn tags() -> &'static [&'static str] {
+                &["batch"]
             }
-            fn build(_ctx: &AppContext) -> Self {
-                Self
-            }
-            async fn perform(&self, _args: serde_json::Value) -> Result<()> {
+            async fn perform(
+                _ctx: &crate::app::AppContext,
+                Json(_args): Json<serde_json::Value>,
+            ) -> Result<()> {
                 Ok(())
             }
         }
@@ -2042,18 +1611,20 @@ mod tests {
         ctx.config.workers.mode = WorkerMode::BackgroundQueue;
         ctx.queue_provider = Some(queue.clone());
 
-        let ids = TaggedWorker::perform_all_later_with_priority(
-            &ctx,
-            vec![
-                (serde_json::json!({"user_id": 1}), None),
-                (serde_json::json!({"user_id": 2}), Some(7)),
-            ],
-        )
-        .await
-        .expect("perform all later");
+        let ids = TaggedJob::set()
+            .priority_by(|Json(args)| if args["user_id"] == 2 { 7 } else { 0 })
+            .perform_all_later(
+                &ctx,
+                &[
+                    Json(serde_json::json!({"user_id": 1})),
+                    Json(serde_json::json!({"user_id": 2})),
+                ],
+            )
+            .await
+            .expect("perform all later");
         assert_eq!(ids.len(), 2);
 
-        // The batch lands under the worker's class name and tags, and the ids
+        // The batch lands under the job's name and tags, and the ids
         // are the ones the provider assigned, in input order.
         let jobs = queue.get_jobs(None, None).await.expect("get jobs");
         assert_eq!(jobs.len(), 2);
@@ -2062,7 +1633,7 @@ mod tests {
                 .iter()
                 .find(|job| &job.id == id)
                 .expect("batched job must be stored under the returned id");
-            assert_eq!(job.name, "TaggedWorker");
+            assert_eq!(job.name, "TaggedJob");
             assert_eq!(job.status, JobStatus::Queued);
             assert_eq!(job.priority, expected_priority);
             assert_eq!(job.tags, Some(vec!["batch".to_string()]));
@@ -2074,13 +1645,10 @@ mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static PERFORMED: AtomicUsize = AtomicUsize::new(0);
 
-        struct CountingWorker;
-        #[async_trait]
-        impl BackgroundWorker<()> for CountingWorker {
-            fn build(_ctx: &AppContext) -> Self {
-                Self
-            }
-            async fn perform(&self, (): ()) -> Result<()> {
+        struct CountingJob;
+        impl crate::jobs::Job for CountingJob {
+            type Args = Json<()>;
+            async fn perform(_ctx: &crate::app::AppContext, Json(()): Json<()>) -> Result<()> {
                 PERFORMED.fetch_add(1, Ordering::SeqCst);
                 Ok(())
             }
@@ -2092,12 +1660,12 @@ mod tests {
         ctx.config.workers.mode = WorkerMode::BackgroundQueue;
         ctx.queue_provider = None;
 
-        let err = CountingWorker::perform_later(&ctx, ())
+        let err = CountingJob::perform_later(&ctx, &Json(()))
             .await
             .expect_err("perform_later without a provider must fail");
         assert!(matches!(err, Error::QueueProviderMissing), "{err:?}");
 
-        let err = CountingWorker::perform_all_later(&ctx, vec![(), ()])
+        let err = CountingJob::perform_all_later(&ctx, &[Json(()), Json(())])
             .await
             .expect_err("perform_all_later without a provider must fail");
         assert!(matches!(err, Error::QueueProviderMissing), "{err:?}");
@@ -2136,13 +1704,10 @@ mod tests {
     static FOREGROUND_PERFORMED: std::sync::atomic::AtomicUsize =
         std::sync::atomic::AtomicUsize::new(0);
 
-    struct ForegroundDelayedWorker;
-    #[async_trait]
-    impl BackgroundWorker<()> for ForegroundDelayedWorker {
-        fn build(_ctx: &AppContext) -> Self {
-            Self
-        }
-        async fn perform(&self, (): ()) -> Result<()> {
+    struct ForegroundDelayedJob;
+    impl crate::jobs::Job for ForegroundDelayedJob {
+        type Args = Json<()>;
+        async fn perform(_ctx: &crate::app::AppContext, Json(()): Json<()>) -> Result<()> {
             FOREGROUND_PERFORMED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(())
         }
@@ -2150,37 +1715,33 @@ mod tests {
 
     static ASYNC_PERFORMED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-    struct AsyncDelayedWorker;
-    #[async_trait]
-    impl BackgroundWorker<()> for AsyncDelayedWorker {
-        fn build(_ctx: &AppContext) -> Self {
-            Self
-        }
-        async fn perform(&self, (): ()) -> Result<()> {
+    struct AsyncDelayedJob;
+    impl crate::jobs::Job for AsyncDelayedJob {
+        type Args = Json<()>;
+        async fn perform(_ctx: &crate::app::AppContext, Json(()): Json<()>) -> Result<()> {
             ASYNC_PERFORMED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(())
         }
     }
 
-    struct DelayedWorker;
-    #[async_trait]
-    impl BackgroundWorker<()> for DelayedWorker {
-        fn build(_ctx: &AppContext) -> Self {
-            Self
-        }
-        async fn perform(&self, (): ()) -> Result<()> {
+    struct DelayedJob;
+    impl crate::jobs::Job for DelayedJob {
+        type Args = Json<()>;
+        async fn perform(_ctx: &crate::app::AppContext, Json(()): Json<()>) -> Result<()> {
             Ok(())
         }
     }
 
     #[tokio::test]
-    async fn perform_in_runs_immediately_in_foreground_blocking_mode() {
+    async fn a_delayed_job_runs_immediately_in_foreground_blocking_mode() {
         let mut ctx = tests_cfg::app::get_app_context().await;
         ctx.config.workers.mode = WorkerMode::ForegroundBlocking;
 
-        ForegroundDelayedWorker::perform_in(&ctx, (), std::time::Duration::from_secs(600))
+        ForegroundDelayedJob::set()
+            .wait(std::time::Duration::from_secs(600))
+            .perform_later(&ctx, &Json(()))
             .await
-            .expect("perform_in");
+            .expect("a delayed job");
         assert_eq!(
             FOREGROUND_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
             1,
@@ -2189,7 +1750,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn perform_in_waits_in_background_async_mode() {
+    async fn a_delayed_job_waits_in_background_async_mode() {
         let mut ctx = tests_cfg::app::get_app_context().await;
         ctx.config.workers.mode = WorkerMode::BackgroundAsync;
         // Paused only now: with the clock paused from the start, tokio
@@ -2197,9 +1758,11 @@ mod tests {
         // context connects (`PoolTimedOut`).
         tokio::time::pause();
 
-        AsyncDelayedWorker::perform_in(&ctx, (), std::time::Duration::from_millis(300))
+        AsyncDelayedJob::set()
+            .wait(std::time::Duration::from_millis(300))
+            .perform_later(&ctx, &Json(()))
             .await
-            .expect("perform_in");
+            .expect("a delayed job");
         // Let the spawned task reach its sleep.
         for _ in 0..10 {
             tokio::task::yield_now().await;
@@ -2225,14 +1788,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn perform_at_without_provider_in_background_queue_mode_is_an_error() {
+    async fn a_delayed_job_without_provider_in_background_queue_mode_is_an_error() {
         let mut ctx = tests_cfg::app::get_app_context().await;
         ctx.config.workers.mode = WorkerMode::BackgroundQueue;
         ctx.queue_provider = None;
 
-        let err = DelayedWorker::perform_at(&ctx, (), Utc::now())
+        let err = DelayedJob::set()
+            .wait_until(Utc::now())
+            .perform_later(&ctx, &Json(()))
             .await
-            .expect_err("perform_at without a provider must fail");
+            .expect_err("a delayed job without a provider must fail");
         assert!(matches!(err, Error::QueueProviderMissing), "{err:?}");
     }
 

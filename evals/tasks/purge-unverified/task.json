@@ -12,7 +12,7 @@
     "orm-index.md"
   ],
   "produce": [
-    "src/workers/purge_unverified.rs"
+    "src/jobs/purge_unverified_job.rs"
   ],
   "append": [
     "src/models/users.rs"

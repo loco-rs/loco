@@ -15,7 +15,6 @@ use axum::Router as AxumRouter;
 use loco_orm::migrate::{Change, Migrations, Schema};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::Queue,
     boot::{create_app, run_db, BootResult, RunDbCommand, StartMode},
     config::Config,
     controller::RouteSet,
@@ -116,10 +115,6 @@ impl Hooks for ScopeApp {
     }
 
     fn routes(_routes: &mut RouteSet) {}
-
-    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-        Ok(())
-    }
 
     fn tasks(_tasks: &mut Tasks) {}
 
@@ -266,14 +261,14 @@ async fn check(dialect: Dialect) {
 
     // `Hooks::seed` in the app's scope, then `cargo loco db seed` (run_db).
     ctx.db
-        .scope(ScopeApp::seed(&ctx, std::path::Path::new("src/fixtures")))
+        .scope(ScopeApp::seed(&ctx, std::path::Path::new("db/seeds")))
         .await
         .unwrap();
     run_db::<ScopeApp>(
         &ctx,
         RunDbCommand::Seed {
             reset: false,
-            from: "src/fixtures".into(),
+            from: "db/seeds".into(),
             dump: false,
         },
     )

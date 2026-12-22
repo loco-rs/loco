@@ -54,8 +54,9 @@ use serde_json::{json, Value};
 
 use crate::{
     app::AppContext,
-    bgworker::{BackgroundWorker, Queue, RetryPolicy},
+    bgworker::{Queue, RetryPolicy},
     config::{Notifications, WorkerMode},
+    jobs::{Job, Json},
     Error, Result,
 };
 
@@ -293,9 +294,11 @@ pub trait Notifier: Serialize + Send + Sync + Sized {
         }
         for delivery in deliveries {
             let channel = delivery.target.name();
-            match NotificationWorker::perform_later_with_priority(ctx, delivery, Self::priority())
-                .await
-            {
+            let mut job = NotificationWorker::set();
+            if let Some(priority) = Self::priority() {
+                job = job.priority(priority);
+            }
+            match job.perform_later(ctx, &Json(delivery)).await {
                 Ok(_) => report.accepted += 1,
                 Err(err) => {
                     tracing::error!(
@@ -374,22 +377,19 @@ pub(crate) enum Outcome {
 /// Delivers in this task instead of through the queue.
 enum Inline {
     Record(testing::Recorder),
-    Send(Box<NotificationWorker>),
+    Send,
 }
 
 impl Inline {
     /// Records when recording is on, else sends.
     fn new(ctx: &AppContext) -> Self {
-        testing::recorder(ctx).map_or_else(
-            || Self::Send(Box::new(NotificationWorker::build(ctx))),
-            Self::Record,
-        )
+        testing::recorder(ctx).map_or(Self::Send, Self::Record)
     }
 
     async fn deliver(&self, ctx: &AppContext, delivery: Delivery) -> Result<Outcome> {
         match self {
             Self::Record(recorder) => recorder.record(ctx, delivery).await,
-            Self::Send(worker) => worker.send(delivery).await,
+            Self::Send => NotificationWorker::send(ctx, delivery).await,
         }
     }
 }
@@ -531,43 +531,35 @@ impl Target {
 /// Registered automatically at boot when the `notifications` feature is on;
 /// a failed send returns an error so the queue retries it
 /// (`notifications.max_retries`, Postgres and `SQLite`). Permanent rejections (4xx other than 408 and 429) and destinations refused by `notifications.outbound` are logged at warn and dropped, not retried.
-pub struct NotificationWorker {
-    ctx: AppContext,
-    http: reqwest::Client,
-}
+pub struct NotificationWorker;
 
-#[async_trait]
-impl BackgroundWorker<Delivery> for NotificationWorker {
-    fn queue() -> Option<String> {
-        Some(QUEUE.to_string())
+impl Job for NotificationWorker {
+    type Args = Json<Delivery>;
+
+    fn queue() -> Option<&'static str> {
+        Some(QUEUE)
     }
 
-    fn build(ctx: &AppContext) -> Self {
-        Self {
-            ctx: ctx.clone(),
-            http: http_client(ctx),
-        }
-    }
-
-    async fn perform(&self, delivery: Delivery) -> Result<()> {
+    async fn perform(ctx: &AppContext, Json(delivery): Self::Args) -> Result<()> {
         // A destination that is gone completes the job: retrying cannot help.
-        self.send(delivery).await.map(|_| ())
+        Self::send(ctx, delivery).await.map(|_| ())
     }
 }
 
 impl NotificationWorker {
     /// Resolves and sends one delivery, saying whether it went anywhere.
-    async fn send(&self, delivery: Delivery) -> Result<Outcome> {
+    async fn send(ctx: &AppContext, delivery: Delivery) -> Result<Outcome> {
+        let http = http_client(ctx);
         let channel = delivery.target.name();
-        let config = self.ctx.config.notifications.as_ref();
-        match resolve(&self.ctx, delivery.target).await? {
+        let config = ctx.config.notifications.as_ref();
+        match resolve(ctx, delivery.target).await? {
             // A refused address is checked on the resolved URL, so keyed
             // (`_for`) destinations read at run time are guarded too.
             Resolved::Slack { url, payload } => {
                 if refused("slack", config, &url) {
                     return Ok(Outcome::Refused);
                 }
-                slack::send(&self.http, &url, &payload).await
+                slack::send(&http, &url, &payload).await
             }
             Resolved::Webhook {
                 url,
@@ -579,7 +571,7 @@ impl NotificationWorker {
                     return Ok(Outcome::Refused);
                 }
                 webhook::send(
-                    &self.http,
+                    &http,
                     webhook::Request {
                         url: &url,
                         secret: secret.as_deref(),
@@ -593,7 +585,7 @@ impl NotificationWorker {
             }
             #[cfg(feature = "mailer")]
             Resolved::Email { to, from, content } => {
-                email::send(&self.ctx, to, from, content).await?;
+                email::send(ctx, to, from, content).await?;
                 Ok(Outcome::Delivered)
             }
             Resolved::Gone { key } => {
@@ -824,8 +816,8 @@ fn webhook_destination(
 pub(crate) async fn register_worker(ctx: &AppContext, queue: &Queue) -> Result<()> {
     let config = ctx.config.notifications.clone().unwrap_or_default();
     queue
-        .register_with_retry_policy(
-            NotificationWorker::build(ctx),
+        .register_job_with_retry_policy::<NotificationWorker>(
+            ctx,
             RetryPolicy {
                 max_retries: config.max_retries,
                 backoff: Duration::from_secs(config.retry_backoff_secs),

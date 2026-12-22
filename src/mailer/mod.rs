@@ -20,7 +20,7 @@ use tracing::error;
 
 use self::template::Template;
 use super::{app::AppContext, Result};
-use crate::prelude::BackgroundWorker;
+use crate::jobs::{Job, Json};
 
 pub const DEFAULT_FROM_SENDER: &str = "System <system@example.com>";
 
@@ -180,7 +180,10 @@ pub trait Mailer {
         email.from = Some(email.from.unwrap_or_else(|| opts.from.clone()));
         email.reply_to = email.reply_to.or_else(|| opts.reply_to.clone());
 
-        MailerWorker::perform_later_with_priority(ctx, email.clone(), Some(opts.priority)).await?;
+        MailerWorker::set()
+            .priority(opts.priority)
+            .perform_later(ctx, &Json(email))
+            .await?;
         Ok(())
     }
 
@@ -196,7 +199,7 @@ pub trait Mailer {
         email.from = Some(email.from.unwrap_or_else(|| opts.from.clone()));
         email.reply_to = email.reply_to.or_else(|| opts.reply_to.clone());
 
-        MultiMailerWorker::perform_later(ctx, email.clone()).await?;
+        MultiMailerWorker::perform_later(ctx, &Json(email)).await?;
         Ok(())
     }
 
@@ -314,28 +317,20 @@ async fn send_now(ctx: &AppContext, email: &Email) -> Result<()> {
     })
 }
 
-/// The [`MailerWorker`] struct represents a worker responsible for asynchronous
-/// email processing.
+/// The job behind [`Mailer::deliver_email`] and [`Mailer::mail_template`]:
+/// sends one email. The framework registers it at boot.
 #[allow(clippy::module_name_repetitions)]
-pub struct MailerWorker {
-    pub ctx: AppContext,
-}
+pub struct MailerWorker;
 
-/// Implementation of the [`BackgroundWorker`] trait for the [`MailerWorker`].
-#[async_trait]
-impl BackgroundWorker<Email> for MailerWorker {
-    fn queue() -> Option<String> {
-        Some("mailer".to_string())
+impl Job for MailerWorker {
+    type Args = Json<Email>;
+
+    fn queue() -> Option<&'static str> {
+        Some("mailer")
     }
 
-    fn build(ctx: &AppContext) -> Self {
-        Self { ctx: ctx.clone() }
-    }
-
-    /// Performs the email sending operation using the provided [`AppContext`]
-    /// and email details.
-    async fn perform(&self, email: Email) -> crate::Result<()> {
-        send_now(&self.ctx, &email).await
+    async fn perform(ctx: &AppContext, Json(email): Self::Args) -> Result<()> {
+        send_now(ctx, &email).await
     }
 }
 
@@ -350,47 +345,40 @@ async fn send_multi_now(ctx: &AppContext, email: &MultiEmail) -> Result<()> {
 
 /// Queues a prepared multi-recipient email as a [`DeliverMailJob`].
 pub(crate) async fn enqueue_multi(ctx: &AppContext, email: MultiEmail) -> Result<()> {
-    <DeliverMailJob as crate::jobs::Job>::perform_later(ctx, &crate::jobs::Json(email)).await
+    DeliverMailJob::perform_later(ctx, &Json(email)).await?;
+    Ok(())
 }
 
 /// The job behind `deliver_later`: sends one rendered mail. The framework
 /// registers it at boot; an app does not list it in `Hooks::jobs`.
 pub struct DeliverMailJob;
 
-impl crate::jobs::Job for DeliverMailJob {
-    type Args = crate::jobs::Json<MultiEmail>;
+impl Job for DeliverMailJob {
+    type Args = Json<MultiEmail>;
 
     fn queue() -> Option<&'static str> {
         Some("mailer")
     }
 
-    async fn perform(ctx: &AppContext, crate::jobs::Json(email): Self::Args) -> Result<()> {
+    async fn perform(ctx: &AppContext, Json(email): Self::Args) -> Result<()> {
         send_multi_now(ctx, &email).await
     }
 }
 
-/// The [`MultiMailerWorker`] struct represents a worker responsible for
-/// asynchronous multi-recipient email processing.
+/// The job behind [`Mailer::mail_multi`]: sends one email to several
+/// recipients. The framework registers it at boot.
 #[allow(clippy::module_name_repetitions)]
-pub struct MultiMailerWorker {
-    pub ctx: AppContext,
-}
+pub struct MultiMailerWorker;
 
-/// Implementation of the [`BackgroundWorker`] trait for the [`MultiMailerWorker`].
-#[async_trait]
-impl BackgroundWorker<MultiEmail> for MultiMailerWorker {
-    fn queue() -> Option<String> {
-        Some("mailer".to_string())
+impl Job for MultiMailerWorker {
+    type Args = Json<MultiEmail>;
+
+    fn queue() -> Option<&'static str> {
+        Some("mailer")
     }
 
-    fn build(ctx: &AppContext) -> Self {
-        Self { ctx: ctx.clone() }
-    }
-
-    /// Performs the multi-recipient email sending operation using the provided
-    /// [`AppContext`] and email details.
-    async fn perform(&self, email: MultiEmail) -> crate::Result<()> {
-        send_multi_now(&self.ctx, &email).await
+    async fn perform(ctx: &AppContext, Json(email): Self::Args) -> Result<()> {
+        send_multi_now(ctx, &email).await
     }
 }
 

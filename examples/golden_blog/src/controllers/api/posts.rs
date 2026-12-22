@@ -23,10 +23,16 @@ pub async fn show(Path(id): Path<i64>) -> Result<Response> {
     format::json(PostView::new(&post))
 }
 
-pub async fn create(CurrentUser(user): CurrentUser<User>, Json(params): Json<PostParams>) -> Result<Response> {
+pub async fn create(
+    CurrentUser(user): CurrentUser<User>,
+    Json(params): Json<PostParams>,
+) -> Result<Response> {
     let post = Post::draft(&user, &params.title, &params.body).await?;
     let location = path(show, &post)?; // new: takes the record, as Rails' `location: @post`
-    format::render().status(StatusCode::CREATED).header(header::LOCATION, location).json(PostView::new(&post))
+    format::render()
+        .status(StatusCode::CREATED)
+        .header(header::LOCATION, location)
+        .json(PostView::new(&post))
 }
 
 pub async fn update(
@@ -35,12 +41,19 @@ pub async fn update(
     Record(post): Record<Post>, // new
     Json(params): Json<PostParams>,
 ) -> Result<Response> {
-    let post = post.owned_by(&user)?.revise(&params.title, &params.body).await?;
+    let post = post
+        .owned_by(&user)?
+        .revise(&params.title, &params.body)
+        .await?;
     NotifyCommentersJob::perform_later(&ctx, &post).await?; // new
     format::json(PostView::new(&post))
 }
 
-pub async fn destroy(CurrentUser(user): CurrentUser<User>, Record(post): Record<Post>) -> Result<Response> { // new
+pub async fn destroy(
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
+) -> Result<Response> {
+    // new
     post.owned_by(&user)?.destroy().await?;
     format::render().status(StatusCode::NO_CONTENT).empty()
 }

@@ -29,7 +29,7 @@ ann:
   password_digest: "$2b$04$IfYdFfWEb65Hy0j8V22lUO.rNPxoDWwbQvXCE1Lz7Ordib97iKxAC" # "password"
 ```
 
-A row's id comes from its label, so another file refers to it by name (`user: ann`). They are loaded once per test binary. `src/fixtures` is something else: the development data behind [`cargo loco db seed`](/docs/how-to/seed-data).
+A row's id comes from its label, so another file refers to it by name (`user: ann`). They are loaded once per test binary. `db/seeds` is something else: the development data behind [`cargo loco db seed`](/docs/how-to/seed-data).
 
 ## 3. Write the test
 

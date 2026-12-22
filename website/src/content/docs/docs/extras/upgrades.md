@@ -10,7 +10,7 @@ sidebar:
 - Create a clean branch in your code repo.
 - Update the Loco version in your main `Cargo.toml`
 - Consult with the [CHANGELOG](https://github.com/loco-rs/loco/blob/master/CHANGELOG.md) to find breaking changes and refactorings you should do (if any).
-- Run `cargo loco app update` to bring the files Loco wrote for you up to date, as Rails' `app:update`. It asks `(y)es (n)o (d)iff (m)erge` for each file that differs; `--pretend` only reports, `--yes` takes every change, `--all` covers every file of the template, and `--fix` applies code changes (the `src/workers/` to `src/jobs/` rename).
+- Run `cargo loco app update` to bring the files Loco wrote for you up to date, as Rails' `app:update`. It asks `(y)es (n)o (d)iff (m)erge` for each file that differs; `--pretend` only reports, `--yes` takes every change, `--all` covers every file of the template, and `--fix` applies code changes (the `src/workers/` to `src/jobs/` rename; the code in it you [turn into jobs](#background-work-is-a-job)).
 - Run `cargo loco doctor` inside your project to verify that your app and environment is compatible with the new version
 
 As always, if anything turns wrong, [open an issue](https://github.com/loco-rs/loco/issues) and ask for help.
@@ -74,6 +74,78 @@ let reports = Report::query().all().on(third_db).await?;
 ```
 
 Your own model methods that take `db: &Db` keep their signature, and so do their callers. Inside them, change the loco-orm calls to `.on(db)`. See [How a query finds its database](/docs/explanation/finding-the-database) for where the database comes from, transactions, spawned tasks and the error you get when there is none.
+
+## Background work is a `Job`
+
+`BackgroundWorker`, `Hooks::connect_workers` and `cargo loco generate worker` are gone. Before:
+
+```rust no-syntax-check="1.x code"
+pub struct DownloadWorker { pub ctx: AppContext }
+
+#[async_trait]
+impl BackgroundWorker<DownloadArgs> for DownloadWorker {
+    fn build(ctx: &AppContext) -> Self { Self { ctx: ctx.clone() } }
+    async fn perform(&self, args: DownloadArgs) -> Result<()> { /* .. */ }
+}
+
+// src/app.rs
+async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
+    queue.register(DownloadWorker::build(ctx)).await?;
+    Ok(())
+}
+
+DownloadWorker::perform_later(&ctx, args).await?;
+```
+
+After (`cargo loco generate job download` writes and registers it):
+
+```rust no-syntax-check="methods shown outside their impl block"
+pub struct DownloadJob;
+
+impl Job for DownloadJob {
+    type Args = Json<DownloadArgs>; // or a model, queued as its id
+
+    fn job_name() -> &'static str { "DownloadWorker" } // see below
+
+    async fn perform(ctx: &AppContext, Json(args): Json<DownloadArgs>) -> Result<()> { /* .. */ }
+}
+
+// src/app.rs
+fn jobs(jobs: &mut Jobs) {
+    jobs.register::<DownloadJob>();
+}
+
+DownloadJob::perform_later(&ctx, &Json(args)).await?;
+```
+
+| Before | After |
+|---|---|
+| `perform_later_with_priority(&ctx, args, Some(50))` | `set().priority(50).perform_later(&ctx, &args)` |
+| `perform_in(&ctx, args, delay)`, `perform_at(&ctx, args, time)` | `set().wait(delay)`, `set().wait_until(time)` |
+| `perform_later_unique(&ctx, args, key)` | `set().unique(key)` |
+| `perform_all_later_with_priority(&ctx, jobs)` | `set().priority_by(..).perform_all_later(&ctx, &args)` |
+| `queue() -> Option<String>`, `tags() -> Vec<String>` | `queue() -> Option<&'static str>`, `tags() -> &'static [&'static str]` |
+
+**Jobs already in the queue** carry the name of the worker that queued them. They still run if a registered job has that name, so return the old one from `job_name()` until the queue is empty, and keep the argument fields. A job whose name nobody registered, or whose arguments no longer decode, is marked failed with the reason in its last error; fix the job and run `cargo loco jobs retry`.
+
+## Seed files moved to `db/seeds`
+
+| Before | After |
+|---|---|
+| `src/fixtures/users.yaml` | `db/seeds/users.yaml` |
+
+Run `git mv src/fixtures db/seeds`. While YAML files are left in `src/fixtures`, `cargo loco db seed` fails and names the new folder. Test fixtures stay in `tests/fixtures/`.
+
+## Removed extractors
+
+| Before | After |
+|---|---|
+| `JsonValidate<T>`, `JsonValidateWithMessage<T>` | `Valid<Json<T>>` |
+| `FormValidate<T>`, `FormValidateWithMessage<T>` | `Valid<Form<T>>` |
+| `QueryValidate<T>`, `QueryValidateWithMessage<T>` | `Valid<Query<T>>` |
+| `SharedStore(svc): SharedStore<T>` in a handler | `Service(svc): Service<T>` |
+
+`Valid` always names the failing fields; the variants without `WithMessage` answered a bare `400`. `ctx.shared_store` is unchanged.
 
 ## Migrating from SeaORM to loco-orm
 
@@ -158,7 +230,7 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    `schema_migrations` (or start from one baseline migration of the current
    schema) instead of re-running them.
 
-`Hooks::truncate`, `Hooks::seed`, `connect_workers` and `tasks` (was
+`Hooks::truncate`, `Hooks::seed` and `tasks` (was
 `register_tasks`) now have defaults, so delete bodies that did nothing. `db seed --dump-tables` is
 gone: `db seed --dump` calls `Hooks::dump`, which you override.
 

@@ -234,7 +234,7 @@ impl Post {
         matches!(self.status, PostStatus::Published)
     }
 
-    /// Words of the body at 200 words a minute, at least one minute (the worker's job).
+    /// Words of the body at 200 words a minute, at least one minute (what `ReadingTimeJob` stores).
     pub async fn set_reading_time(self, db: &Db) -> orm::Result<Post> {
         let words = self.body.split_whitespace().count();
         let minutes = i32::try_from(words.div_ceil(200).max(1)).unwrap_or(i32::MAX);

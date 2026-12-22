@@ -142,7 +142,7 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 | `reset` | — | Drop all tables, then reapply every migration |
 | `status` | — | Show migration status |
 | `truncate` | — | Truncate table data without dropping tables |
-| `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `src/fixtures`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` (`cli.rs:550-562`) |
+| `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `db/seeds`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` (`cli.rs:550-562`) |
 | `schema` | — | Dump the database schema |
 
 ### 2.3 `jobs` subcommands
