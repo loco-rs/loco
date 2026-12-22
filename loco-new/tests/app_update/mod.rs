@@ -114,7 +114,8 @@ fn a_new_app_is_up_to_date() {
         }
         // As Git for Windows checks a file out.
         let ignore = app.root.join(".gitignore");
-        let crlf = fs::read_to_string(&ignore).unwrap().replace('\n', "\r\n");
+        let lf = fs::read_to_string(&ignore).unwrap().replace("\r\n", "\n");
+        let crlf = lf.replace('\n', "\r\n");
         fs::write(&ignore, crlf).unwrap();
         let plan = plan(&app.root, true, &templates).unwrap();
         assert!(plan.len() > 10);

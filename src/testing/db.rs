@@ -194,7 +194,17 @@ impl TestSupport for SqliteTest {
     }
 
     fn cleanup_db(&self) {
-        std::fs::remove_dir_all(&self.db_folder).expect("Could not delete sqlite test db");
+        // Windows refuses to delete a file that is open, and `SQLite` closes
+        // its own on another thread shortly after the app is dropped. What is
+        // still open by the end stays in the temp folder: a test must not fail
+        // over it.
+        for _ in 0..10 {
+            if std::fs::remove_dir_all(&self.db_folder).is_ok() || !self.db_folder.exists() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        tracing::debug!(folder = %self.db_folder.display(), "test database not deleted");
     }
 }
 
