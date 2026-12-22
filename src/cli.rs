@@ -35,6 +35,7 @@ use tree::show_list_endpoints;
 pub use tree::RoutesFormat;
 
 use clap::{ArgAction, ArgGroup, CommandFactory, Parser, Subcommand, ValueHint};
+#[cfg(any(debug_assertions, feature = "console"))]
 use colored::Colorize;
 use duct::cmd;
 use output::{emit_error, CliError, OutputArgs, OutputFormat};
@@ -43,6 +44,10 @@ use std::path::PathBuf;
 use std::process::exit;
 
 use crate::bgworker::{inspect::JobView, JobFilter, JobStatus, Queue};
+#[cfg(any(debug_assertions, loco_db))]
+use crate::config::Config;
+#[cfg(debug_assertions)]
+use crate::controller;
 use crate::say::say;
 use crate::{
     app::{AppContext, Hooks},
@@ -54,8 +59,6 @@ use crate::{
     environment::{resolve_from_env, Environment, DEFAULT_ENVIRONMENT},
     logger, task, Error,
 };
-#[cfg(debug_assertions)]
-use crate::{config::Config, controller};
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]

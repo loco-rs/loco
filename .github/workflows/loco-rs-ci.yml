@@ -177,6 +177,9 @@ jobs:
 
       - name: Run cargo build
         run: cargo build --release
+      # Some code and imports exist only with debug assertions on.
+      - name: Check every feature in release mode
+        run: cargo check --release --all-features
   test:
     needs: [check]
     runs-on: ubuntu-latest
