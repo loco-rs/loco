@@ -92,7 +92,13 @@ impl Fields {
                 if !self.rest.is_empty() {
                     self.rest.push(' ');
                 }
-                let _ = write!(self.rest, "{name}={value}");
+                // These fields skip the layer's formatter, so are filtered here:
+                // the line scan alone ends a value at its first space.
+                let _ = if crate::logger::filter::current().matches(name) {
+                    write!(self.rest, "{name}={}", crate::logger::filter::FILTERED)
+                } else {
+                    write!(self.rest, "{name}={value}")
+                };
             }
         }
     }

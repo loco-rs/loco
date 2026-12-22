@@ -397,7 +397,6 @@ where
             .with_writer(filter::Filtered::new(make_writer))
             .fmt_fields(filter::FilteredFields)
             .compact()
-            .compact()
             .map_event_format(|inner| LocoFormat {
                 inner,
                 style: Style::Plain,
@@ -407,7 +406,6 @@ where
             .with_ansi(ansi)
             .with_writer(filter::Filtered::pretty(make_writer))
             .pretty()
-            .pretty()
             .map_event_format(|inner| LocoFormat {
                 inner,
                 style: Style::Plain,
@@ -416,7 +414,6 @@ where
         Format::Json => fmt::Layer::default()
             .with_ansi(ansi)
             .with_writer(filter::Filtered::new(make_writer))
-            .json()
             .json()
             .map_event_format(|inner| LocoFormat {
                 inner,
@@ -570,8 +567,21 @@ mod tests {
     }
 
     #[test]
+    fn an_opening_quote_or_escape_does_not_hide_a_secret() {
+        let filter = filter::ParameterFilter::default();
+        assert_eq!(
+            filter.line(r#"query=Some("token=abc&page=2")"#),
+            r#"query=Some("token=[FILTERED]&page=2")"#
+        );
+        assert_eq!(
+            filter.line(r#"{"err":"Message(\"invalid token=abc\")"}"#),
+            r#"{"err":"Message(\"invalid token=[FILTERED]\")"}"#
+        );
+    }
+
+    #[test]
     fn every_format_filters_secrets() {
-        for format in [Format::Compact, Format::Pretty, Format::Json] {
+        for format in [Format::Compact, Format::Pretty, Format::Json, Format::Rails] {
             for ansi in [false, true] {
                 let writer = BufferWriter::default();
                 let layer = init_layer(writer.clone(), &format, ansi);

@@ -516,6 +516,9 @@ pub(crate) async fn create_context_on<H: Hooks>(
     #[cfg(not(loco_db))]
     let cache = cache::create_cache_provider_with_clock(&config, &clock).await?;
     let storage = storage::create_storage_provider(&config)?;
+    // Also for an app that sets up its own logger: request records, SQL binds
+    // and error reports are filtered with the same list.
+    crate::logger::filter::install(config.logger.filter_parameters.as_deref());
     let errors = crate::error_reporter::ErrorReporter::new(config.errors.sinks.clone());
     #[cfg(loco_db)]
     crate::instrumentation::sql::install(&db, &config, environment);

@@ -1244,8 +1244,9 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
 
     let app_context = create_context::<H>(&environment, config).await?;
 
-    // `--json` prints one object on stdout and nothing else.
-    if !cli.output.json && !H::init_logger(&app_context)? {
+    // Under `--json` the app's own logger is skipped, and ours writes its
+    // console lines to stderr: stdout holds the one object.
+    if cli.output.json || !H::init_logger(&app_context)? {
         match &cli.command {
             // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
             Commands::Db { verbose, .. } => {
@@ -1551,8 +1552,9 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     let audit = gate(&mut cli, &environment)?;
     let app_context = create_context::<H>(&environment, config).await?;
 
-    // `--json` prints one object on stdout and nothing else.
-    if !cli.output.json && !H::init_logger(&app_context)? {
+    // Under `--json` the app's own logger is skipped, and ours writes its
+    // console lines to stderr: stdout holds the one object.
+    if cli.output.json || !H::init_logger(&app_context)? {
         logger::init_for_command::<H>(&app_context, matches!(cli.command, Commands::Start { .. }))?;
     }
     audit.iter().for_each(Audit::record);
