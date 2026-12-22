@@ -200,10 +200,7 @@ where
 ///
 /// With `None` (a redirect, which runs no action) the handler is returned
 /// unchanged.
-pub(crate) fn with_route_info<S>(
-    method: MethodRouter<S>,
-    info: Option<RouteInfo>,
-) -> MethodRouter<S>
+pub fn with_route_info<S>(method: MethodRouter<S>, info: Option<RouteInfo>) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {
