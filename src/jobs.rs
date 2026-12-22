@@ -582,10 +582,18 @@ pub(crate) fn envelope_queue(data: &Value) -> Option<&str> {
 
 /// Runs `J` on queued `data`: finds its arguments again, then performs. Bare
 /// arguments, as Loco 1.x queued them, are taken as they are.
-pub(crate) async fn run_queued<J: Job>(ctx: &AppContext, data: Value) -> Result<()> {
-    let arguments = envelope_arguments(&data).cloned().unwrap_or(data);
-    let args = J::Args::deserialize_args(arguments).await?;
-    J::perform(ctx, args).await
+///
+/// Boxed here, inside every wrapper: a job's future can be over 100 KB in a
+/// debug build, and each layer around it would copy it on a 2 MB stack.
+pub(crate) fn run_queued<J: Job>(
+    ctx: &AppContext,
+    data: Value,
+) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>> {
+    Box::pin(async move {
+        let arguments = envelope_arguments(&data).cloned().unwrap_or(data);
+        let args = J::Args::deserialize_args(arguments).await?;
+        J::perform(ctx, args).await
+    })
 }
 
 type Connect =
@@ -830,6 +838,32 @@ pub(crate) mod record_tests {
         })
         .await;
         assert_eq!(*INLINE_SEEN.lock().unwrap(), ["saved"]);
+    }
+
+    struct LargeJob;
+
+    impl Job for LargeJob {
+        type Args = Post;
+
+        async fn perform(_ctx: &AppContext, _post: Post) -> Result<()> {
+            let held = [0_u8; 64 * 1024];
+            tokio::task::yield_now().await;
+            std::hint::black_box(&held);
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_large_job_is_not_copied_by_its_wrappers() {
+        let ctx = tests_cfg::app::get_app_context().await;
+        posts(&ctx.db).await;
+        let data = ctx
+            .db_scope(|| async { Post::find(1).await.unwrap().serialize_args() })
+            .await
+            .unwrap();
+        let job = performing("large", "1", run_queued::<LargeJob>(&ctx, data));
+        assert!(size_of_val(&job) < 4096, "{} bytes", size_of_val(&job));
+        ctx.db_scope(|| job).await.unwrap();
     }
 
     #[tokio::test]
