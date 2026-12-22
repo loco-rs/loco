@@ -141,6 +141,50 @@ fn can_generate_nginx() {
     );
 }
 
+/// `server.host` is the app's public URL: nginx takes its host name alone, and
+/// proxies to the app on this machine.
+#[rstest::rstest]
+#[case("https://example.com:8443", "example.com")]
+#[case("http://example.com:3000/app/", "example.com")]
+#[case("example.com", "example.com")]
+#[case("http://[::1]:5150", "[::1]")]
+fn nginx_takes_the_host_name_of_server_host(#[case] host: &str, #[case] name: &str) {
+    let tree_fs = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let rrgen = RRgen::with_working_dir(&tree_fs.root);
+    generate(
+        &rrgen,
+        Component::Deployment {
+            kind: DeploymentKind::Nginx {
+                host: host.to_string(),
+                port: 5150,
+            },
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+
+    let config = fs::read_to_string(tree_fs.root.join("nginx").join("default.conf"))
+        .expect("nginx config missing");
+    assert!(config.contains(&format!("server_name {name};")), "{config}");
+    assert_eq!(
+        config.matches("proxy_pass http://127.0.0.1:5150/;").count(),
+        2,
+        "{config}"
+    );
+    assert!(
+        config.contains("proxy_set_header Host $http_host;"),
+        "{config}"
+    );
+    assert!(
+        config.contains(&format!("proxy_set_header Host {name};")),
+        "{config}"
+    );
+    assert!(config.contains("listen 80 default_server;"), "{config}");
+}
+
 #[rstest::rstest]
 fn can_generate_lambda(#[values(true, false)] db: bool) {
     let mut settings = insta::Settings::clone_current();
