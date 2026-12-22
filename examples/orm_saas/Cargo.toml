@@ -8,10 +8,10 @@ publish = false
 default-run = "orm_saas-cli"
 
 # The SaaS starter (`loco new`: users, JWT auth, mailer, worker, tasks) on loco-orm
-# through loco-rs's `orm` feature.
+# through loco-rs's `sqlite` and `postgres` features.
 
 [dependencies]
-loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "mailer", "db-sqlite", "db-postgres", "cache_inmem", "generators"] }
+loco-rs = { path = "../..", default-features = false, features = ["auth", "cli", "mailer", "sqlite", "postgres"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }
@@ -30,7 +30,7 @@ path = "src/bin/main.rs"
 required-features = []
 
 [dev-dependencies]
-loco-rs = { path = "../..", default-features = false, features = ["orm", "testing-core", "db-sqlite", "db-postgres"] }
+loco-rs = { path = "../..", default-features = false, features = ["testing", "sqlite", "postgres"] }
 insta = { version = "1.34", features = ["filters"] }
 
 [profile.dev.package."*"]

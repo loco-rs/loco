@@ -308,7 +308,7 @@ If you produce any of these, the code is not idiomatic Loco:
     `.await.or_404()?` (`OrNotFound`, in the prelude).
 17. A hand-written `impl From<MyError> for loco_rs::Error` (usually via
     `CustomError`) → `impl HttpError for MyError`, or
-    `#[derive(HttpError)]` with the `macros` feature.
+    `#[derive(HttpError)]`.
 18. `format!("/posts/{}", id)` (or a URL typed into a template) for one of
     your own routes → `path(posts::show, id)` in a handler,
     `ctx.url_for(posts::show, id)` in a mailer or worker,
