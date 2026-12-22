@@ -336,6 +336,19 @@ pub enum RunDbCommand {
 #[cfg(loco_db)]
 pub const SCHEMA_DUMP_FILE: &str = "db/schema.rs";
 
+/// A deployed app has no seed directory (`src/fixtures` holds development
+/// data): a seed that only missed its files had nothing to load.
+#[cfg(loco_db)]
+fn unless_no_seeds(seeded: Result<()>, seeds: &Path) -> Result<()> {
+    match seeded {
+        Err(Error::IO(err)) if err.kind() == std::io::ErrorKind::NotFound && !seeds.is_dir() => {
+            info!(dir = %seeds.display(), "no seed directory: nothing to seed");
+            Ok(())
+        }
+        other => other,
+    }
+}
+
 /// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
 #[cfg(loco_db)]
 const SEED_DIR: &str = "src/fixtures";
@@ -409,9 +422,9 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
                     migrator.load_schema(schema).await?;
                 }
                 migrator.up().await?;
-                app_context
-                    .db_scope(|| H::seed(app_context, Path::new(SEED_DIR)))
-                    .await?;
+                let seeds = Path::new(SEED_DIR);
+                let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
+                unless_no_seeds(seeded, seeds)?;
             } else {
                 migrator.up().await?;
             }
@@ -864,6 +877,20 @@ fn create_mailer(config: &config::Mailer) -> Result<Option<EmailSender>> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(loco_db)]
+    #[test]
+    fn a_missing_seed_directory_is_nothing_to_seed() {
+        let missing = || {
+            Err(crate::Error::IO(std::io::Error::from(
+                std::io::ErrorKind::NotFound,
+            )))
+        };
+        let here = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        assert!(super::unless_no_seeds(missing(), &here.root.join("fixtures")).is_ok());
+        // With the directory there, a missing file is a mistake.
+        assert!(super::unless_no_seeds(missing(), &here.root).is_err());
+    }
+
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
