@@ -55,7 +55,7 @@ To see more Loco features, check out our [documentation website](https://loco.rs
 
 CI tests the framework on Linux, against SQLite and PostgreSQL 16. The tests of the `loco` installer also run on Windows. macOS is not tested in CI.
 
-Coming from Loco 1.x? 2.0 replaces SeaORM with loco-orm and has other breaking changes: see the [changelog](https://github.com/loco-rs/loco/blob/master/CHANGELOG.md).
+Coming from Loco 1.x? 2.0 replaces `SeaORM` with loco-orm and has other breaking changes: see the [changelog](https://github.com/loco-rs/loco/blob/master/CHANGELOG.md).
 
 ## Getting Started
 <!-- <snip id="quick-installation-command" inject_from="yaml" template="sh"> -->
@@ -64,7 +64,7 @@ cargo install loco
 ```
 <!-- </snip> -->
 
-Now you can create your new app (this one is a SaaS app with a client-side frontend).
+Now you can create your new app (this one is a `SaaS` app with a client-side frontend).
 
 <!-- <snip id="loco-cli-new-from-template" inject_from="yaml" template="sh"> -->
 ```sh
