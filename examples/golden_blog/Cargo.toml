@@ -13,7 +13,6 @@ path = "src/lib.rs"
 
 [dependencies]
 loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "mailer", "db-sqlite", "cache_inmem"] }
-axum = { version = "0.8" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }

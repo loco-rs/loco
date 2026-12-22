@@ -6,6 +6,10 @@ use crate::{
     tests_cfg::config::test_config,
 };
 
+/// An `AppContext` for tests: in-memory SQLite, cache and storage, no queue.
+///
+/// # Panics
+/// When the in-memory database cannot be opened.
 pub async fn get_app_context() -> AppContext {
     let clock = crate::clock::Clock::system();
     // In-memory cache for tests.

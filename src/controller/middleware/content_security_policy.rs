@@ -123,7 +123,7 @@ directives! {
     img_src => "img-src",
     /// Where fonts load from.
     font_src => "font-src",
-    /// What scripts may connect to (`fetch`, WebSockets).
+    /// What scripts may connect to (`fetch`, `WebSocket`).
     connect_src => "connect-src",
     /// Where audio and video load from.
     media_src => "media-src",

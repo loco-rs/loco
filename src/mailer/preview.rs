@@ -13,7 +13,7 @@
 //!
 //! They are served at `/_loco/mailers`, and only outside production.
 
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{fmt::Write as _, future::Future, pin::Pin, sync::Arc};
 
 use axum::{
     extract::{Path, Query, State},
@@ -114,9 +114,10 @@ async fn index(State(ctx): State<AppContext>) -> Response {
     let mut body = String::from("<h1>Mailer previews</h1><ul>");
     for name in previews.names() {
         let name = escape(name);
-        body.push_str(&format!(
+        let _ = write!(
+            body,
             "<li><a href=\"/_loco/mailers/{name}\">{name}</a></li>"
-        ));
+        );
     }
     body.push_str("</ul>");
     Html(body).into_response()
@@ -159,13 +160,14 @@ async fn show(
                 escape(&mail.subject),
             );
             if mail.html.is_some() {
-                page.push_str(&format!(
+                let _ = write!(
+                    page,
                     "<p><a href=\"{0}\">html</a></p><iframe src=\"{0}\" width=\"100%\" height=\"600\"></iframe>",
                     link("html")
-                ));
+                );
             }
             if mail.text.is_some() {
-                page.push_str(&format!("<p><a href=\"{}\">text</a></p>", link("text")));
+                let _ = write!(page, "<p><a href=\"{}\">text</a></p>", link("text"));
             }
             Html(page).into_response()
         }

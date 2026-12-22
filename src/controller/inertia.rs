@@ -109,7 +109,7 @@ pub struct Inertia {
     config: Arc<InertiaConfig>,
     method: Method,
     url: String,
-    inertia: bool,
+    is_visit: bool,
     partial_component: Option<String>,
     only: Vec<String>,
     except: Vec<String>,
@@ -130,7 +130,7 @@ impl Inertia {
     /// browser visit.
     #[must_use]
     pub const fn is_inertia(&self) -> bool {
-        self.inertia
+        self.is_visit
     }
 
     /// The page `component` with `props`, which must serialize to a JSON
@@ -142,7 +142,7 @@ impl Inertia {
     /// an object.
     pub fn render(&self, component: &str, props: impl Serialize) -> Result<Response> {
         let page = self.page(component, props)?;
-        if self.inertia {
+        if self.is_visit {
             let mut res = (StatusCode::OK, axum::Json(page)).into_response();
             let headers = res.headers_mut();
             headers.insert(X_INERTIA, HeaderValue::from_static("true"));
@@ -210,7 +210,7 @@ impl Inertia {
     ///
     /// When `to` is not a valid header value.
     pub fn location(&self, to: &str) -> Result<Response> {
-        if !self.inertia {
+        if !self.is_visit {
             return self.redirect(to);
         }
         let location = HeaderValue::try_from(to).map_err(|err| Error::Message(err.to_string()))?;
@@ -300,7 +300,7 @@ where
             config,
             method: parts.method.clone(),
             url,
-            inertia,
+            is_visit: inertia,
             partial_component: header_str(headers, X_INERTIA_PARTIAL_COMPONENT).map(str::to_string),
             only: list(headers, X_INERTIA_PARTIAL_DATA),
             except: list(headers, X_INERTIA_PARTIAL_EXCEPT),
@@ -500,7 +500,7 @@ mod tests {
             config: Arc::new(InertiaConfig::default()),
             method: Method::GET,
             url: "/".into(),
-            inertia: true,
+            is_visit: true,
             partial_component: None,
             only: vec![],
             except: vec![],

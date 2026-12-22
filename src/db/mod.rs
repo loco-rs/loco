@@ -315,7 +315,7 @@ pub(crate) fn progress_line(applied: &loco_orm::migrate::Applied) -> String {
 
 /// `migrator` hands [`progress_line`] of each finished migration to `report`, and nothing
 /// else: the CLI's migrator, which prints the lines instead of logging them.
-pub(crate) fn with_progress<'a, F>(migrator: Migrator<'a>, report: F) -> Migrator<'a>
+pub(crate) fn with_progress<F>(migrator: Migrator<'_>, report: F) -> Migrator<'_>
 where
     F: Fn(&str) + Send + Sync + 'static,
 {
@@ -418,8 +418,9 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
     Ok(())
 }
 
-/// The live schema as loco-orm migration source (Rails' `schema.rb`): one
-/// `pub fn schema(s: &mut Schema)` that, run on an empty database, builds the same
+/// The live schema as loco-orm migration source (Rails' `schema.rb`).
+///
+/// One `pub fn schema(s: &mut Schema)` that, run on an empty database, builds the same
 /// tables. Loco's own tables ([`IGNORED_TABLES`]) are left out.
 ///
 /// # Errors
@@ -446,7 +447,9 @@ where
     Ok(M::query().all_rows().delete_all().on(db).await?)
 }
 
-/// Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
+/// Load a YAML fixture (a list of rows) into `M`.
+///
+/// The rows are read through `M`'s own
 /// `Deserialize`, inserted whole (keys and timestamps as written) with one
 /// `M::insert_all(rows).run().on(db)`, then the key sequence moves past the largest key on
 /// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.

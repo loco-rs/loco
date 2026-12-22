@@ -136,6 +136,9 @@ impl TestApp {
     }
 
     /// Fails the test unless exactly `count` jobs were queued.
+    ///
+    /// # Panics
+    /// When the number differs.
     #[track_caller]
     pub fn assert_enqueued_jobs(&self, count: usize) {
         let jobs = self.enqueued_jobs();
@@ -154,6 +157,9 @@ impl TestApp {
     }
 
     /// Fails the test unless exactly `count` jobs ran.
+    ///
+    /// # Panics
+    /// When the number differs.
     #[track_caller]
     pub fn assert_performed_jobs(&self, count: usize) {
         let jobs = self.performed_jobs();
@@ -167,6 +173,9 @@ impl TestApp {
 
     /// Fails the test unless a `J` was queued with `args` (Rails'
     /// `assert_enqueued_with(job:, args:)`); a record matches by its id.
+    ///
+    /// # Panics
+    /// When no such job was queued, or `args` cannot be serialized.
     #[track_caller]
     pub fn assert_enqueued_with<J: Job>(&self, args: &J::Args) {
         let want = match args.serialize_args() {
@@ -194,6 +203,9 @@ impl TestApp {
     }
 
     /// Fails the test unless exactly `count` mails were sent.
+    ///
+    /// # Panics
+    /// When the number differs.
     #[track_caller]
     pub fn assert_emails(&self, count: usize) {
         let sent = self.deliveries().count;
@@ -208,6 +220,9 @@ impl TestApp {
 
     /// Fails the test unless exactly `count` mails were queued with
     /// `deliver_later`.
+    ///
+    /// # Panics
+    /// When the number differs.
     #[track_caller]
     pub fn assert_enqueued_emails(&self, count: usize) {
         let queued = self
