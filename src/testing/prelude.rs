@@ -11,6 +11,8 @@ pub use crate::testing::session::sign_in;
 pub use axum::http::Method;
 
 pub use crate::controller::routing::RouteTable;
-pub use crate::testing::{app::*, jobs::EnqueuedJob, redaction::*, request::*, routing::*};
+pub use crate::testing::{
+    app::*, inertia::*, jobs::EnqueuedJob, redaction::*, request::*, routing::*,
+};
 // A test file needs the app prelude too (`Result`, `Json`, `Job`, ...).
 pub use crate::prelude::*;
