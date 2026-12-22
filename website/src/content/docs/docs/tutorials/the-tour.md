@@ -63,10 +63,9 @@ impl Change for Migration {
 ```rust
 #[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
-#[belongs_to(post: Post)]
+#[belongs_to(post: Post)] // adds `pub post_id: Id<Post>`
 pub struct Comment {
     pub id: Id<Comment>,
-    pub post_id: Id<Post>,
     pub content: Option<String>,
 }
 ```

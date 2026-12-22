@@ -17,6 +17,16 @@ pub struct Chapter {
     pub name: String,
 }
 
+/// `foreign_key = ..` names the implied field; a field written by hand is kept as written.
+#[model]
+#[belongs_to(story: Novel, foreign_key = novel_ref)]
+#[belongs_to(reviewer: Editor, foreign_key = reviewer_ref, optional)]
+#[belongs_to(owner: Editor)]
+pub struct Draft {
+    pub id: Id<Self>,
+    pub owner_id: Id<Editor>,
+}
+
 #[model]
 pub struct Editor {
     pub id: Id<Self>,
@@ -37,4 +47,10 @@ fn implied_fields_exist() {
         takes_ts(n.updated_at);
     };
     let _ = c;
+    let d = |d: &Draft| {
+        takes_id(d.novel_ref);
+        takes_opt(d.reviewer_ref);
+        let _: Id<Editor> = d.owner_id;
+    };
+    let _ = d;
 }

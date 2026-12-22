@@ -7,7 +7,7 @@ use std::future::Future;
 /// Use it in app code in place of [`tokio::spawn`]. A tokio task does not
 /// inherit the caller's task-local state, so a future spawned with
 /// `tokio::spawn` from a request, job or task loses the app's database scope
-/// (its ORM calls fall back to the process default) and the request's clock
+/// (its ORM calls fail with "no database in scope") and the request's clock
 /// (a test's `travel_to` does not reach it). `spawn` takes the database the
 /// caller's ORM calls run on ([`loco_orm::Current::db`]) and the clock
 /// [`crate::clock::now`] reads, and runs the future inside both.
@@ -15,11 +15,11 @@ use std::future::Future;
 /// Inside a `transaction(..)` block the task gets the pool behind the
 /// transaction, not the transaction itself: it runs on its own connection and
 /// does not see the block's uncommitted writes. Outside any scope, it is plain
-/// `tokio::spawn`.
+/// `tokio::spawn`, and the task's statements need `.on(&db)`.
 ///
 /// ```rust,ignore
 /// loco_rs::spawn(async move {
-///     // runs on the spawning handler's database, not the default
+///     // runs on the spawning handler's database
 ///     let post = Post::find(id).await?;
 ///     notify(&post).await
 /// });

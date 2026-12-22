@@ -427,6 +427,20 @@ impl AppContext {
             .await
     }
 
+    /// [`Self::db_scope`] unless a database is already in scope, in which case
+    /// `make`'s future runs in that one: a foreground job run from a request
+    /// (or a test transaction) stays in the caller's database.
+    pub(crate) async fn db_scope_if_unscoped<F: std::future::Future>(
+        &self,
+        make: impl FnOnce() -> F,
+    ) -> F::Output {
+        #[cfg(loco_db)]
+        if crate::orm::Current::get().is_ok() {
+            return make().await;
+        }
+        self.db_scope(make).await
+    }
+
     /// A credential by dotted name (`ctx.credential("smtp.password")`) from
     /// the environment's encrypted credentials, or `None`. See
     /// [`crate::credentials`].
@@ -669,7 +683,7 @@ pub trait Hooks: Send + 'static {
                 app,
                 serve_params,
                 Box::pin(async move {
-                    Self::on_shutdown(&ctx).await;
+                    ctx.db_scope(|| Self::on_shutdown(&ctx)).await;
                     crate::controller::turbo::Broadcaster::shutdown_in(&ctx.shared_store);
                 }),
             )

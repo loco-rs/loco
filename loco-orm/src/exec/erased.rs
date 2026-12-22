@@ -50,33 +50,27 @@ impl<'a> Erased<'a> {
 impl sealed::Sealed for Erased<'_> {}
 
 /// The executor statements run on when none is named: the transaction or database of the
-/// enclosing [`Db::scope`], else the default database ([`Db::set_default`], or the first one
-/// [`Db::connect`] opened). Resolved once, by [`Current::get`]; answers every call as that
+/// enclosing [`Db::scope`]; there is no process-wide default. Resolved once, by [`Current::get`]; answers every call as that
 /// executor does.
 #[derive(Clone)]
 pub struct Current(pub(crate) Slot);
 
-/// The default database is held as itself: resolving it allocates nothing.
+/// The executor a scope holds.
 #[derive(Clone)]
 pub enum Slot {
-    Db(Db),
     Shared(Arc<dyn DynExec>),
 }
 
 impl Current {
     /// A bare database (not a wrapper around one) answers the async calls unboxed.
     fn direct(&self) -> Option<&Db> {
-        match &self.0 {
-            Slot::Db(db) => Some(db),
-            Slot::Shared(inner) => inner.dyn_as_db(),
-        }
+        let Slot::Shared(inner) = &self.0;
+        inner.dyn_as_db()
     }
 
     fn exec(&self) -> &dyn DynExec {
-        match &self.0 {
-            Slot::Db(db) => db,
-            Slot::Shared(inner) => &**inner,
-        }
+        let Slot::Shared(inner) = &self.0;
+        &**inner
     }
 }
 
@@ -186,7 +180,7 @@ dyn_exec!(for [Erased<'_>, Current]; {
 });
 
 /// A statement waiting to run: `.await` runs it on the executor in scope ([`Current`]: the
-/// enclosing transaction or [`Db::scope`], else the default database); `.on(&e)` runs it on `e`
+/// enclosing transaction or [`Db::scope`]); `.on(&e)` runs it on `e`
 /// (Rails `Post.connected_to(..)`). `K` is [`AnyExec`] for a read, [`PrimaryOnly`] for a write.
 #[must_use = "a statement does nothing until it is awaited"]
 pub struct Run<F, K = AnyExec>(F, PhantomData<K>);
@@ -287,10 +281,8 @@ impl Slotted {
 
 impl Current {
     fn slotted(&self) -> Slotted {
-        match &self.0 {
-            Slot::Db(db) => db.__share(),
-            Slot::Shared(inner) => Slotted(Arc::clone(inner)),
-        }
+        let Slot::Shared(inner) = &self.0;
+        Slotted(Arc::clone(inner))
     }
 }
 

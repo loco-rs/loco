@@ -12,6 +12,7 @@
 //! will have their health checks executed and displayed in the output.
 
 mod spawn;
+mod unscoped;
 mod wiring;
 
 use colored::Colorize;
@@ -117,6 +118,9 @@ pub enum Resource {
     ///
     /// The spawned task loses the database scope it was spawned from.
     Spawn,
+    /// ORM statements on a path with no database scope: a thread, a
+    /// `#[tokio::main]` or a `#[tokio::test]` that runs them bare.
+    Unscoped,
 }
 
 /// The boot-time route check, without booting: every conflict the router
@@ -247,6 +251,8 @@ pub async fn run_all<H: crate::app::Hooks>(
         checks.insert(Resource::Deps, check_deps()?);
         #[cfg(loco_db)]
         checks.insert(Resource::Spawn, check_spawn(&dir));
+        #[cfg(loco_db)]
+        checks.insert(Resource::Unscoped, check_unscoped(&dir));
         if let Some(check) = check_linker() {
             checks.insert(Resource::Linker, check);
         }
@@ -314,6 +320,17 @@ pub(crate) fn record_task(type_name: &str) {
 #[must_use]
 pub fn check_spawn(root: &std::path::Path) -> Check {
     spawn::check(root)
+}
+
+/// Finds ORM statements on a path with no database scope: a
+/// `std::thread::spawn` closure that reaches the ORM, or a `#[tokio::main]` /
+/// `#[tokio::test]` function that runs a model statement with no scope around
+/// it and no `.on(..)` on it.
+///
+/// A source scan of `root/src`, `root/tests` and `root/examples`.
+#[must_use]
+pub fn check_unscoped(root: &std::path::Path) -> Check {
+    unscoped::check(root)
 }
 
 /// Flags configuration that is fine in development and harmful in production.
