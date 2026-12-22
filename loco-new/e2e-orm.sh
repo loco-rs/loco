@@ -64,6 +64,8 @@ for starter in $STARTERS; do
       "${GEN[@]}" model tags name:string^ uses_count:int --app-name "$name" >/dev/null &&
       "${GEN[@]}" migration CreateJoinTablePostsAndTags --app-name "$name" >/dev/null &&
       "${GEN[@]}" controller reports index show create update delete publish --app-name "$name" >/dev/null &&
+      "${GEN[@]}" job send_digest --app-name "$name" >/dev/null &&
+      "${GEN[@]}" task prune_drafts --app-name "$name" >/dev/null &&
       step=migrate && cargo run -q -- db migrate >/dev/null &&
       step=fmt && cargo fmt --all --check &&
       step=clippy && cargo clippy -q --all-targets -- -D warnings 2>&1 | { ! grep -E "^error"; } &&

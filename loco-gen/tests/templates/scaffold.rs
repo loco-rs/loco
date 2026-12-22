@@ -413,12 +413,10 @@ fn no_auth_generates_public_handlers() {
         5,
         "`--no-auth` should drop the extractor, not any handler:\n{public}"
     );
-    // Dropping an argument must not corrupt the argument list of the handlers
-    // that keep taking state.
-    assert_eq!(
-        public.matches("    State(ctx): State<AppContext>,").count(),
-        5,
-        "handler signatures should stay well-formed without the extractor:\n{public}"
+    // Handlers query the request's own database, so none of them takes state.
+    assert!(
+        !public.contains("State("),
+        "handlers should not ask for the context:\n{public}"
     );
 }
 

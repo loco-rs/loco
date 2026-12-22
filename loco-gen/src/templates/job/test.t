@@ -12,21 +12,22 @@ injections:
   skip_if: "mod jobs;"
   content: "mod jobs;"
 ---
-use loco_rs::testing::prelude::*;
-use loco_rs::prelude::{Job, Json};
 use {{pkg_name}}::app::App;
 use {{pkg_name}}::jobs::{{module_name}}::{{struct_name}};
 use {{pkg_name}}::jobs::{{module_name}}::{{struct_name}}Args;
-use serial_test::serial;
+
+use loco_rs::testing::prelude::*;
 
 #[tokio::test]
-#[serial]
-async fn test_{{module_name}}() {
-    let boot = boot_test::<App>().await.unwrap();
+async fn test_{{module_name}}() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-    // The test config runs jobs inline (`ForegroundBlocking`), so this
-    // returns once the job has run.
-    {{struct_name}}::perform_later(&boot.app_context, &Json({{struct_name}}Args {}))
-        .await
-        .unwrap();
+    let args = Json({{struct_name}}Args {});
+    let queued = {{struct_name}}::perform_later(&app.ctx, &args);
+    app.scope(queued).await?;
+    // Nothing is left to run when the test config runs jobs inline.
+    app.perform_enqueued_jobs().await?;
+
+    app.assert_performed_jobs(1);
+    Ok(())
 }

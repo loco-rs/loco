@@ -1,0 +1,6 @@
+<p>
+  You can reset your password on
+  <a href="{{ reset_url }}">this password reset page</a>.
+</p>
+<p>This link will expire in 15 minutes.</p>
+

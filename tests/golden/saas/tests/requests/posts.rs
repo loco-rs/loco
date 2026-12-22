@@ -1,5 +1,6 @@
 use super::prepare_data;
-use serial_test::serial;
+use saas::app::App;
+use loco_rs::testing::prelude::*;
 
 fn payload() -> serde_json::Value {
     serde_json::json!({
@@ -9,78 +10,54 @@ fn payload() -> serde_json::Value {
 }
 
 #[tokio::test]
-#[serial]
-async fn list_responds_ok() {
-    crate::support::request(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
-        let (key, value) = prepare_data::auth_header(&user.token);
-        let path = "/api/posts";
-        let response = request.get(path).add_header(key, value).await;
-        assert_eq!(response.status_code(), 200);
-    })
-    .await;
+async fn list_responds_ok() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
+    prepare_data::sign_in_ann(&mut app).await?;
+
+    let res = app.request.get("/api/posts").await;
+
+    res.assert_status_ok();
+    Ok(())
 }
 
 #[tokio::test]
-#[serial]
-async fn requires_a_token() {
-    crate::support::request(|request, _ctx| async move {
-        let response = request.get("/api/posts").await;
-        assert_eq!(response.status_code(), 401);
-    })
-    .await;
+async fn requires_a_token() -> Result<()> {
+    let app = boot_test::<App>().await?;
+
+    let res = app.request.get("/api/posts").await;
+
+    res.assert_status_unauthorized();
+    Ok(())
 }
 
 #[tokio::test]
-#[serial]
-async fn missing_row_is_not_found() {
-    crate::support::request(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
-        let (key, value) = prepare_data::auth_header(&user.token);
-        let path = "/api/posts/999999";
-        let response = request.get(path).add_header(key, value).await;
-        assert_eq!(response.status_code(), 404);
-    })
-    .await;
+async fn missing_row_is_not_found() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
+    prepare_data::sign_in_ann(&mut app).await?;
+
+    let res = app.request.get("/api/posts/999999").await;
+
+    res.assert_status_not_found();
+    Ok(())
 }
 
 #[tokio::test]
-#[serial]
-async fn create_show_update_and_remove() {
-    crate::support::request(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
-        let (key, value) = prepare_data::auth_header(&user.token);
+async fn create_show_update_and_remove() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
+    prepare_data::sign_in_ann(&mut app).await?;
 
-        let created = request
-            .post("/api/posts")
-            .add_header(key.clone(), value.clone())
-            .json(&payload())
-            .await;
-        assert_eq!(created.status_code(), 201);
-        let id = created.json::<serde_json::Value>()["id"].clone();
-        let path = format!("/api/posts/{id}");
+    let created = app.request.post("/api/posts").json(&payload()).await;
+    created.assert_status(axum::http::StatusCode::CREATED);
+    let id = created.json::<serde_json::Value>()["id"].clone();
+    let path = format!("/api/posts/{id}");
 
-        let shown = request
-            .get(&path)
-            .add_header(key.clone(), value.clone())
-            .await;
-        assert_eq!(shown.status_code(), 200);
-
-        let updated = request
-            .put(&path)
-            .add_header(key.clone(), value.clone())
-            .json(&payload())
-            .await;
-        assert_eq!(updated.status_code(), 200);
-
-        let removed = request
-            .delete(&path)
-            .add_header(key.clone(), value.clone())
-            .await;
-        assert_eq!(removed.status_code(), 204);
-
-        let gone = request.get(&path).add_header(key, value).await;
-        assert_eq!(gone.status_code(), 404);
-    })
-    .await;
+    let shown = app.request.get(&path).await;
+    shown.assert_status_ok();
+    let updated = app.request.put(&path).json(&payload()).await;
+    updated.assert_status_ok();
+    let removed = app.request.delete(&path).await;
+    removed.assert_status(axum::http::StatusCode::NO_CONTENT);
+    let gone = app.request.get(&path).await;
+    gone.assert_status_not_found();
+    Ok(())
 }

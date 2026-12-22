@@ -55,12 +55,11 @@ pub struct Params {
 {% for f in fields %}{% if not f.owner %}    {{ f.field_name }}: {{ f.rust_type }},
 {% endif %}{% endfor %}}
 
-#[debug_handler]
+#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn index(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Query(pagination): Query<PaginationQuery>,
+{% endif %}    Query(pagination): Query<PaginationQuery>,
 ) -> Result<Json<Page<{{ pascal_singular }}View>>> {
     let page = {{ pascal_singular }}::query()
 {%- for f in fields %}{% if f.owner %}
@@ -68,20 +67,18 @@ pub async fn index(
 {%- endif %}{% endfor %}
         .order({{ pascal_singular }}::id)
         .paginate(pagination.page, pagination.page_size)
-        .on(&ctx.db)
         .await?;
 
     Ok(Json(Page::from_orm(page)))
 }
 
-#[debug_handler]
+#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn show(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<Id<{{ pascal_singular }}>>,
+{% endif %}    Path(id): Path<Id<{{ pascal_singular }}>>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::find(id).on(&ctx.db).await?;
+    let item = {{ pascal_singular }}::find(id).await?;
 {% for f in fields %}{% if f.owner %}    // Someone else's row looks the same as a missing one.
     if item.{{ f.field_name }} != {{ owner_id }} {
         return not_found();
@@ -89,12 +86,11 @@ pub async fn show(
 {% endif %}{% endfor %}    Ok(Json({{ pascal_singular }}View::new(&item)).into_response())
 }
 
-#[debug_handler]
+#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn create(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Json(params): Json<Params>,
+{% endif %}    Json(params): Json<Params>,
 ) -> Result<Response> {
     let item = {{ pascal_singular }}::create(
         {{ pascal_singular }}::new()
@@ -106,21 +102,19 @@ pub async fn create(
         {%- endif %}
         {%- endfor %},
     )
-    .on(&ctx.db)
     .await?;
 
     Ok((StatusCode::CREATED, Json({{ pascal_singular }}View::new(&item))).into_response())
 }
 
-#[debug_handler]
+#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn update(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<Id<{{ pascal_singular }}>>,
+{% endif %}    Path(id): Path<Id<{{ pascal_singular }}>>,
     Json(params): Json<Params>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::find(id).on(&ctx.db).await?;
+    let item = {{ pascal_singular }}::find(id).await?;
 {% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != {{ owner_id }} {
         return Err(Error::CustomError(
             StatusCode::FORBIDDEN,
@@ -135,27 +129,25 @@ pub async fn update(
         {%- endif %}
         {%- endfor %}
         .update()
-        .on(&ctx.db)
         .await?;
 
     Ok(Json({{ pascal_singular }}View::new(&item)).into_response())
 }
 
-#[debug_handler]
+#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn destroy(
 {% if has_owner %}    {{ owner_param }},
 {% elif extractor %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<Id<{{ pascal_singular }}>>,
+{% endif %}    Path(id): Path<Id<{{ pascal_singular }}>>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::find(id).on(&ctx.db).await?;
+    let item = {{ pascal_singular }}::find(id).await?;
 {% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != {{ owner_id }} {
         return Err(Error::CustomError(
             StatusCode::FORBIDDEN,
             loco_rs::controller::ErrorDetail::with_reason("forbidden"),
         ));
     }
-{% endif %}{% endfor %}    item.destroy().on(&ctx.db).await?;
+{% endif %}{% endfor %}    item.destroy().await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
 }

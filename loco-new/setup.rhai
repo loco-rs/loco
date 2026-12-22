@@ -76,7 +76,6 @@ gen.copy_template("config/production.yaml.t");      // Production config templat
 if db {
     // loco-orm migrations live in the app crate: `src/migrations/mod.rs` lists them in order.
     gen.copy_template("src/migrations/mod.rs.t");                 // Migration list (`generate migration` appends here)
-    gen.copy_template("tests/support/mod.rs.t");                      // Test boot with a database of its own
 
     // Shared JSON API shapes (Page<T>, ApiError), next to the per-model views. Present for every db app —
     // the scaffolded API controller imports `Page` and `ApiError` whatever the

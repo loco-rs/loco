@@ -7,18 +7,22 @@ pub fn draw(routes: &mut RouteSet) {
     routes.namespace("api", |api| {
         api.resources(resources!(controllers::posts, except: [new, edit]));
     });
-    routes.scope("/api/auth", |auth| {
-        auth.post("/register", controllers::auth::register);
-        auth.get("/verify/{token}", controllers::auth::verify);
-        auth.post("/login", controllers::auth::login);
-        auth.post("/forgot", controllers::auth::forgot);
-        auth.post("/reset", controllers::auth::reset);
-        auth.get("/current", controllers::auth::current);
-        auth.post("/magic-link", controllers::auth::magic_link);
-        auth.get("/magic-link/{token}", controllers::auth::magic_link_verify);
-        auth.post(
-            "/resend-verification-mail",
-            controllers::auth::resend_verification_email,
-        );
+    routes.layer(RequireAuthentication);
+    routes.allow_unauthenticated(|routes| {
+        routes.scope("/api", |routes| {
+            let period = std::time::Duration::from_secs(180);
+            routes
+                .post("/session", controllers::sessions::create)
+                .rate_limit(10, period);
+            routes.resource(
+                resource!(controllers::sessions, only: [show, destroy])
+                    .name("session")
+                    .path("session"),
+            );
+            routes
+                .post("/passwords", controllers::passwords::create)
+                .rate_limit(10, period);
+            routes.resources(resources!(controllers::passwords, only: [update]).param("token"));
+        });
     });
 }

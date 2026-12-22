@@ -1,0 +1,10 @@
+#!/bin/sh
+# Without arguments: prepare the database and run the whole app. With
+# arguments, run that command of the app instead, e.g. `db status`.
+set -e
+cd "$(dirname "$0")/.."
+
+if [ "$#" -gt 0 ]; then
+  exec ./bin/lightweight-cli "$@"
+fi
+exec ./bin/lightweight-cli start --all

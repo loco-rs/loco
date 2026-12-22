@@ -2744,8 +2744,6 @@ since they restate the trait's own API.
 - `struct` **SqliteTest**
 - `trait` **TestSupport**
 - `fn` **init_test_db_creation**`(conn_str: &str) -> Result<Box<dyn TestSupport>>` — Initializes a test database connection
-- `fn` **migrate**`(ctx: &AppContext) -> Result<()>` — Applies the app's migrations to the context's database, for tests that boot with
-- `fn` **seed**`(ctx: &AppContext) -> Result<()>` — Seeds data into the database
 
 ### `Any`
 
@@ -2777,24 +2775,14 @@ since they restate the trait's own API.
 - `fn` **get_cleanup_user_model**`() -> &Vec<(&str, &str)>`
 ## `testing::request`
 
-- `struct` **BootResultWrapper**
 - `struct` **RequestConfig**` { save_cookies: bool, default_content_type: Option<String>, default_scheme: String }` — Configuration for making requests in the test server
 - `struct` **RequestConfigBuilder** — Builder pattern for constructing [`RequestConfig`] instances
 - `const` **TEST_BINDING_SERVER** — The hostname to which the test server binds
 - `const` **TEST_PORT_SERVER** — The port on which the test server will run
-- `fn` **boot_test_unique_port**`(port: Option<i32>) -> Result<BootResult>` — Bootstraps test application with test environment hard coded,
-- `fn` **boot_test_with_create_db**`() -> Result<BootResultWrapper>` — Bootstraps the test application with a test environment and creates a new database
-- `fn` **boot_test_with_create_db_from**`(config: Config) -> Result<BootResultWrapper>` — [`boot_test_with_create_db`] with a config the test built itself
 - `fn` **get_available_port**`() -> i32` — Returns a unique port number. Usually increments by 1 starting from 59126
 - `fn` **get_base_url_port**`(port: i32) -> String` — Constructs and returns the base URL used for the test server
-- `fn` **request**`(callback: F) where F: FnOnce, Fut: Future<Output = ()>` — Executes a test server request using the provided callback and the default boot process
-- `fn` **request_config_with_create_db**`(config: RequestConfig, callback: F) where F: FnOnce, Fut: Future<Output = ()>` — Executes a test server request with a created database using a custom [`RequestConfig`]
-- `fn` **request_with_config**`(config: RequestConfig, callback: F) where F: FnOnce, Fut: Future<Output = ()>` — Executes a test server request using a custom [`RequestConfig`]
-- `fn` **request_with_create_db**`(callback: F) where F: FnOnce, Fut: Future<Output = ()>` — Executes a test server request with a created database using the provided callback
-
-### `BootResultWrapper`
-
-- `fn` **new**`(boot: BootResult, test_db: Box<dyn TestSupport>) -> Self`
+- `fn` **request**`(callback: F) where F: FnOnce, Fut: Future<Output = ()>` — Boots the app with [`boot_test`](super::app::boot_test) and calls `callback`
+- `fn` **request_with_config**`(config: RequestConfig, callback: F) where F: FnOnce, Fut: Future<Output = ()>` — [`request`] with a custom [`RequestConfig`]
 
 ### `RequestConfigBuilder`
 

@@ -7,7 +7,8 @@
 //!
 //! `loco-new/e2e-orm.sh` uses it, so the generators are exercised against real
 //! generated apps whatever the app's own `cargo loco generate` wiring is.
-//! Grammar: `<model|migration|scaffold|controller> <name> [--without-tz] [--no-auth]
+//! Grammar: `<model|migration|scaffold|controller|job|task|authentication>
+//! <name> [--without-tz] [--no-auth]
 //! [--app-name <name>] [field:type ...]` (`controller` takes action names instead of fields).
 
 use loco_gen::{AppInfo, Component};
@@ -42,6 +43,8 @@ fn main() {
             fields: fields(),
         },
         "authentication" => Component::Authentication {},
+        "job" => Component::Job { name },
+        "task" => Component::Task { name },
         "migration" => Component::Migration {
             name,
             with_tz,

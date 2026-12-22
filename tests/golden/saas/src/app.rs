@@ -1,12 +1,13 @@
 use crate::settings::AppSettings;
 #[allow(unused_imports)]
-use crate::{initializers, jobs::download_job::DownloadJob, models::users::User, routes, tasks};
+use crate::{initializers, jobs::download_job::DownloadJob, models::user::User, routes, tasks};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
     db,
+    describe::Models,
     environment::Environment,
     jobs::Jobs,
     task::Tasks,
@@ -16,6 +17,10 @@ use std::path::Path;
 
 pub struct App;
 impl Hooks for App {
+    fn authentication() -> loco_rs::auth::Authentication {
+        loco_rs::auth::Authentication::by::<crate::models::user::User>()
+    }
+
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
     }
@@ -60,6 +65,14 @@ impl Hooks for App {
 
     fn jobs(jobs: &mut Jobs) {
         jobs.register::<DownloadJob>();
+    }
+
+    #[allow(unused_variables)]
+    fn models(models: &mut Models) {
+        models.register::<crate::models::session::Session>();
+        models.register::<crate::models::posts::Post>();
+        // models-inject (do not remove)
+        models.register::<User>();
     }
 
     #[allow(unused_variables)]

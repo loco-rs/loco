@@ -12,15 +12,14 @@ injections:
   skip_if: "mod workers;"
   content: "mod workers;"
 ---
-use loco_rs::{bgworker::BackgroundWorker, testing::prelude::*};
 use {{pkg_name}}::{
     app::App,
     workers::{{module_name}}::{Worker, WorkerArgs},
 };
-use serial_test::serial;
+
+use loco_rs::{bgworker::BackgroundWorker, testing::prelude::*};
 
 #[tokio::test]
-#[serial]
 async fn test_run_{{module_name}}_worker() {
     let boot = boot_test::<App>().await.unwrap();
 

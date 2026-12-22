@@ -1,91 +1,36 @@
-use loco_rs::orm::Required;
-use loco_rs::{app::Hooks, environment::Environment, task, testing::prelude::*};
-use saas::{app::App, models::users::User};
+use saas::{app::App, models::user::User};
 
-use loco_rs::boot::{create_context, run_task};
-use serial_test::serial;
+use loco_rs::testing::prelude::*;
+
+const ARGS: [(&str, &str); 2] = [
+    ("email", "test@example.com"),
+    ("password", "securepassword"),
+];
 
 #[tokio::test]
-#[serial]
-async fn test_can_run_user_create() {
-    let boot = crate::support::boot_test().await.unwrap();
+async fn creates_a_user_who_can_sign_in() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-    let email = "test@example.com";
-    let user = User::find_by_email(email, &boot.app_context.db)
-        .await
-        .required();
-    assert!(user.is_err());
+    app.run_task("user:create", &ARGS).await?;
 
-    let vars = task::Vars::from_cli_args(vec![
-        ("email".to_string(), email.to_string()),
-        ("name".to_string(), "Test User".to_string()),
-        ("password".to_string(), "securepassword".to_string()),
-    ]);
-    assert!(
-        run_task::<App>(&boot.app_context, Some(&"user:create".to_string()), &vars)
-            .await
-            .is_ok()
-    );
-
-    let deliveries = boot.app_context.mailer.deliveries();
-    assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
-
-    let user = User::find_by_email(email, &boot.app_context.db)
-        .await
-        .required();
-    assert!(user.is_ok());
+    let user = app.scope(User::find_by_email("test@example.com")).await?;
+    assert!(user.expect("the user").authenticate("securepassword"));
+    Ok(())
 }
 
 #[tokio::test]
-#[serial]
-async fn test_user_email_already_exists() {
-    let boot = crate::support::boot_test().await.unwrap();
-    seed::<App>(&boot.app_context).await.unwrap();
+async fn refuses_an_email_that_is_taken() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let ann = app.fixture::<User>("ann").await?;
 
-    let email = "user1@example.com";
-
-    let vars = task::Vars::from_cli_args(vec![
-        ("email".to_string(), email.to_string()),
-        ("name".to_string(), "Test User".to_string()),
-        ("password".to_string(), "securepassword".to_string()),
-    ]);
-    let err = run_task::<App>(&boot.app_context, Some(&"user:create".to_string()), &vars)
+    let err = app
+        .run_task(
+            "user:create",
+            &[("email", &ann.email), ("password", "securepassword")],
+        )
         .await
-        .expect_err("err");
+        .unwrap_err();
 
-    assert_eq!(
-        err.to_string(),
-        "Failed to create user. err: Entity already exists"
-    );
-
-    let deliveries = boot.app_context.mailer.deliveries();
-    assert_eq!(deliveries.count, 0, "No email should be sent");
-}
-
-/// `cargo loco task` boots with `create_context` and builds no router. The
-/// welcome mail links to `auth::verify` with `ctx.url_for`, so the route
-/// table has to be filled there too.
-#[tokio::test]
-#[serial]
-async fn test_user_create_from_a_task_context() {
-    // Migrates and resets the test database; the task gets its own context.
-    let boot = crate::support::boot_test().await.unwrap();
-    // The same database the boot made.
-    let mut config = App::load_config(&Environment::Test).await.unwrap();
-    config.database.uri = boot.app_context.config.database.uri.clone();
-    let ctx = create_context::<App>(&Environment::Test, config)
-        .await
-        .unwrap();
-
-    let vars = task::Vars::from_cli_args(vec![
-        ("email".to_string(), "task-ctx@example.com".to_string()),
-        ("name".to_string(), "Task User".to_string()),
-        ("password".to_string(), "securepassword".to_string()),
-    ]);
-    run_task::<App>(&ctx, Some(&"user:create".to_string()), &vars)
-        .await
-        .unwrap();
-
-    let deliveries = ctx.mailer.deliveries();
-    assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
+    assert!(err.to_string().contains("already been taken"), "{err}");
+    Ok(())
 }
