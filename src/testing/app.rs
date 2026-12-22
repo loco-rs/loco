@@ -63,10 +63,22 @@ pub struct TestApp {
     pub router: Option<Router>,
     queue: std::sync::Arc<TestQueue>,
     tasks: std::sync::Arc<Tasks>,
+    _handlers: ReleaseHandlers,
     #[cfg(loco_db)]
     fixtures: Arc<FixtureFolder>,
     #[cfg(loco_db)]
     _db: Option<TestDb>,
+}
+
+/// Drops the queue's job handlers with the app. Each handler holds the app's
+/// context and the context holds the queue, so without this the context, and
+/// with it the test's open transaction, would outlive the test.
+struct ReleaseHandlers(std::sync::Arc<TestQueue>);
+
+impl Drop for ReleaseHandlers {
+    fn drop(&mut self) {
+        self.0.release_handlers();
+    }
 }
 
 impl TestApp {
@@ -400,6 +412,7 @@ impl<H: Hooks> BootTest<H> {
         {
             ctx.mailer = crate::mailer::EmailSender::stub();
         }
+        let handlers = ReleaseHandlers(queue.clone());
         Box::pin(boot::register_workers::<H>(&ctx)).await?;
         let mut tasks = Tasks::default();
         H::tasks(&mut tasks);
@@ -417,6 +430,7 @@ impl<H: Hooks> BootTest<H> {
             router: booted.router,
             queue,
             tasks: std::sync::Arc::new(tasks),
+            _handlers: handlers,
             #[cfg(loco_db)]
             fixtures: Arc::new(FixtureFolder::read(&self.fixtures)?),
             #[cfg(loco_db)]

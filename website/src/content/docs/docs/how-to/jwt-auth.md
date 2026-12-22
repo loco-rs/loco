@@ -233,4 +233,4 @@ A missing, malformed, or expired token returns `401 Unauthorized`. A valid token
 - [Hash and verify passwords](/docs/how-to/hash-passwords) — `#[has_secure_password]`.
 - [Rate limit a route](/docs/how-to/add-controller#8-rate-limit-a-route)
 - [Configuration reference](/docs/reference/configuration#auth) — every `auth` key.
-- [Feature flags reference](/docs/reference/feature-flags) — `auth` and database defaults and interactions.
+- [Feature flags reference](/docs/reference/feature-flags) — `auth` and database feature defaults and interactions.

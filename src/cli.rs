@@ -213,9 +213,9 @@ enum Commands {
         /// sense on a development machine.
         #[arg(short, long, action)]
         production: bool,
-        /// Check that every file under `src/{controllers,workers,tasks,mailers,
-        /// initializers}` is declared with `mod`, and that every worker, task
-        /// and controller is registered in `src/app.rs`.
+        /// Check that every file under `src/{controllers,jobs,tasks,mailers,
+        /// initializers}` is declared with `mod`, and that every job and task is
+        /// registered in `src/app.rs`.
         ///
         /// Run from the project root.
         #[arg(long, action, conflicts_with = "config")]
@@ -504,11 +504,6 @@ After running the migration, follow these steps to complete the process:
     /// Set up file attachments: the migration for their two tables and the
     /// route that serves them
     Attachments {},
-    /// Generate a `BackgroundWorker` (new code: `generate job`)
-    Worker {
-        /// Name of the thing to generate
-        name: String,
-    },
     /// Generate a background job, queued with `perform_later`
     Job {
         /// Name of the thing to generate
@@ -668,7 +663,6 @@ impl ComponentArg {
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
             #[cfg(loco_db)]
             Self::Attachments {} => Ok(loco_gen::Component::Attachments {}),
-            Self::Worker { name } => Ok(loco_gen::Component::Worker { name }),
             Self::Job { name } => Ok(loco_gen::Component::Job { name }),
             Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),
@@ -729,9 +723,8 @@ enum DbCommands {
         /// Dumps the database through `Hooks::dump`.
         #[arg(short, long)]
         dump: bool,
-        /// Specifies the folder containing seed files (defaults to
-        /// 'src/fixtures').
-        #[arg(long, default_value = "src/fixtures")]
+        /// The folder of seed files
+        #[arg(long, default_value = "db/seeds")]
         from: PathBuf,
     },
     /// Dump the database schema to `db/schema.rs` (the default), or load it
@@ -745,6 +738,12 @@ enum DbCommands {
     Fixtures {
         #[command(subcommand)]
         command: FixturesCommands,
+    },
+    /// Carry over the migration records of a database Loco 1.x migrated
+    #[cfg(loco_db)]
+    Migrations {
+        #[command(subcommand)]
+        command: MigrationsCommands,
     },
 }
 
@@ -766,6 +765,18 @@ enum FixturesCommands {
         /// The fixture folder
         #[arg(long, default_value = "tests/fixtures")]
         from: PathBuf,
+    },
+}
+
+#[cfg(loco_db)]
+#[derive(Subcommand, Debug, Clone)]
+enum MigrationsCommands {
+    /// Record in `schema_migrations` the migrations `seaql_migrations` lists as
+    /// applied, once every one of them is in the app
+    Import {
+        /// Print what would be recorded and change nothing
+        #[arg(long)]
+        dry_run: bool,
     },
 }
 
@@ -796,6 +807,10 @@ impl From<DbCommands> for RunDbCommand {
             DbCommands::Fixtures {
                 command: FixturesCommands::Load { from },
             } => Self::FixturesLoad(from),
+            #[cfg(loco_db)]
+            DbCommands::Migrations {
+                command: MigrationsCommands::Import { dry_run },
+            } => Self::MigrationsImport { dry_run },
         }
     }
 }
@@ -831,10 +846,14 @@ impl Commands {
                     command: Some(SchemaCommands::Load),
                 } => "db schema load",
                 DbCommands::Fixtures { .. } => "db fixtures load",
+                DbCommands::Migrations {
+                    command: MigrationsCommands::Import { dry_run: false },
+                } => "db migrations import",
                 // A schema dump writes a file too.
-                DbCommands::Seed { .. } | DbCommands::Status | DbCommands::Schema { .. } => {
-                    return None
-                }
+                DbCommands::Seed { .. }
+                | DbCommands::Status
+                | DbCommands::Schema { .. }
+                | DbCommands::Migrations { .. } => return None,
             },
             Self::Jobs { command } => match command {
                 JobsCommands::Cancel { .. } => "jobs cancel",
@@ -2130,6 +2149,10 @@ mod tests {
             RunDbCommand::FixturesLoad(from) => assert_eq!(from, PathBuf::from("tests/fixtures")),
             other => panic!("{other:?}"),
         }
+        assert!(matches!(
+            db_command(&["loco", "db", "migrations", "import"]),
+            RunDbCommand::MigrationsImport { dry_run: false }
+        ));
         let drop = Cli::try_parse_from(["loco", "db", "drop"]).expect("parses");
         assert!(matches!(
             drop.command,
@@ -2162,6 +2185,8 @@ mod tests {
     #[case::fixtures("fixtures load", true)]
     #[case::schema_dump("schema dump", false)]
     #[case::status("status", false)]
+    #[case::migrations_import("migrations import", true)]
+    #[case::migrations_import_dry_run("migrations import --dry-run", false)]
     fn database_writes_need_the_flag(#[case] command: &str, #[case] writes: bool) {
         let args = ["loco", "db"].into_iter().chain(command.split(' '));
         let cli = Cli::try_parse_from(args).expect("parses");

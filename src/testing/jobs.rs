@@ -17,7 +17,7 @@ use serde_json::Value;
 
 use crate::{
     bgworker::{Job, JobHandler, JobStatus, QueueProvider},
-    Error, Result,
+    Result,
 };
 
 /// A job a test queued.
@@ -25,8 +25,7 @@ use crate::{
 pub struct EnqueuedJob {
     /// Its id on the test queue.
     pub id: String,
-    /// The job's name: a [`Job`](crate::jobs::Job)'s
-    /// [`job_name`](crate::jobs::Job::job_name), or a worker's class name.
+    /// The [`job_name`](crate::jobs::Job::job_name) of its type.
     pub name: String,
     /// The queue it went to (`default` when it named none).
     pub queue: String,
@@ -86,6 +85,13 @@ impl TestQueue {
         state.pending.clear();
     }
 
+    /// Forgets the registered handlers, and with them the context they hold.
+    pub(crate) fn release_handlers(&self) {
+        let handlers =
+            std::mem::take(&mut *self.handlers.lock().unwrap_or_else(PoisonError::into_inner));
+        drop(handlers);
+    }
+
     /// Runs the jobs waiting to run, and those they queue in turn, until none
     /// is left; how many ran.
     pub(crate) async fn perform_enqueued(&self) -> Result<usize> {
@@ -111,13 +117,7 @@ impl TestQueue {
             .unwrap_or_else(PoisonError::into_inner)
             .get(&job.name)
             .cloned()
-            .ok_or_else(|| {
-                Error::string(&format!(
-                    "no job named `{}` is registered: list it in `Hooks::jobs` \
-                     (or register its worker in `Hooks::connect_workers`)",
-                    job.name
-                ))
-            })?;
+            .ok_or_else(|| crate::bgworker::unregistered(&job.name))?;
         let run = handler(job.id.clone(), job.data.clone());
         self.state().performed.push(job);
         run.await

@@ -140,10 +140,6 @@ async fn create(
 
 The next page reads the messages with `field_errors(name="title")` and the submitted values with `old(name="title")`.
 
-## The 1.x extractors
-
-`JsonValidate`, `FormValidate`, `QueryValidate` and their `*WithMessage` variants (`loco_rs::controller::extractor::validate`) are deprecated and stay until 2.0. `JsonValidateWithMessage<T>` becomes `Valid<Json<T>>`. The plain variants answered a bare `400 {"error":"Bad Request"}` with no field detail; `Valid` always reports the fields.
-
 ## Validate without the `validator` crate
 
 Implement `ValidatorTrait` directly for full control — useful if a rule doesn't fit `validator`'s derive macros:

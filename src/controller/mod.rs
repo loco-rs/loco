@@ -7,10 +7,9 @@
 //!
 //! ```rust
 //! use loco_rs::{
-//!    app::{AppContext, Hooks},
+//!    app::Hooks,
 //!    prelude::*,
 //!    task::Tasks,
-//!    Result,
 //! };
 //!
 //! async fn health() -> Result<Response> {
@@ -26,10 +25,6 @@
 //!
 //!     fn routes(routes: &mut RouteSet) {
 //!         routes.get("/up", health);
-//!     }
-//!
-//!     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-//!         Ok(())
 //!     }
 //!
 //!     fn tasks(tasks: &mut Tasks) {}

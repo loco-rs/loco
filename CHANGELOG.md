@@ -15,7 +15,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
   | `loco_rs::schema::*` helpers | the schema DSL, `loco_rs::orm::migrate::prelude::*` |
   | `create_app::<Self, Migrator>(..)`, `cli::main::<App, Migrator>()` | `create_app::<Self>(..)`, `cli::main::<App>()` |
   | `ctx.db: DatabaseConnection`, passed to every query | `ctx.db: loco_rs::orm::Db`; a query runs on the database in scope, or on the one given with `.on(&db)` |
-  | applied versions in `seaql_migrations` | `schema_migrations`; insert the versions already applied before the first `db migrate` |
+  | applied versions in `seaql_migrations` | `schema_migrations`; run `cargo loco db migrations import` once before the first `db migrate` |
   | `Error::DB(DbErr)`, `ModelError::DbErr(..)`, `ModelError::TenantMismatch` | `Error::Orm(..)`, `ModelError::Orm(..)`; the last has no replacement |
   | `loco_rs::model::query::*` (`condition`, `paginate`, `PageResponse`, ..) | query methods on the model |
   | `TenantEntity`, `TenantActiveModelExt` | `TenantModel`, `TenantQueryExt` |
@@ -37,9 +37,37 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
   | `AppRoutes::to_router(ctx, router)` in tests | `boot::build_router::<App>(routes, ctx, Router::new())` |
 
   `cargo loco doctor --wiring` no longer looks for a controller's `routes()`.
+- `BackgroundWorker`, `Hooks::connect_workers` and `cargo loco generate worker` are gone. `Job`, registered in `Hooks::jobs` and written by `cargo loco generate job`, is the one way to run background work, and takes over what only the old trait had:
+
+  | Before | After |
+  |---|---|
+  | `impl BackgroundWorker<Args> for DownloadWorker` with `build(ctx)` | `impl Job for DownloadJob` with `type Args = Json<Args>` (or a model); `perform` receives `ctx` |
+  | `queue.register(DownloadWorker::build(ctx)).await?` in `connect_workers` | `jobs.register::<DownloadJob>()` in `Hooks::jobs` |
+  | `DownloadWorker::perform_later(&ctx, args)` | `DownloadJob::perform_later(&ctx, &Json(args))` |
+  | `perform_later_with_priority(&ctx, args, Some(50))` | `DownloadJob::set().priority(50).perform_later(&ctx, &args)` |
+  | `perform_in(&ctx, args, delay)`, `perform_at(&ctx, args, time)` | `set().wait(delay)`, `set().wait_until(time)` |
+  | `perform_later_unique(&ctx, args, key)` | `set().unique(key)` |
+  | `perform_all_later(&ctx, vec)` | `DownloadJob::perform_all_later(&ctx, &args)` |
+  | `perform_all_later_with_priority(&ctx, vec)` | `set().priority_by(\|args\| ..).perform_all_later(&ctx, &args)` |
+  | `fn queue() -> Option<String>`, `fn tags() -> Vec<String>` | `fn queue() -> Option<&'static str>`, `fn tags() -> &'static [&'static str]`; `set().queue(name)` for a name known at run time |
+  | `fn class_name() -> String` | `fn job_name() -> &'static str` |
+  | `cargo loco generate worker download` | `cargo loco generate job download` |
+
+  Jobs queued by a 1.x app still run when a registered `Job` has their name (return the old one from `job_name()`) and its arguments decode. Any other fails with the reason in its last error, and `cargo loco jobs retry` runs it again.
+- The seed files of `cargo loco db seed` live in `db/seeds/`, as in Rails, not `src/fixtures/`. YAML files left in the old folder make `db seed` fail and name the new one. To upgrade, `git mv src/fixtures db/seeds`. Test fixtures stay in `tests/fixtures/`.
+- The deprecated extractors are gone:
+
+  | Before | After |
+  |---|---|
+  | `JsonValidate<T>`, `JsonValidateWithMessage<T>` | `Valid<Json<T>>` |
+  | `FormValidate<T>`, `FormValidateWithMessage<T>` | `Valid<Form<T>>` |
+  | `QueryValidate<T>`, `QueryValidateWithMessage<T>` | `Valid<Query<T>>` |
+  | `SharedStore<T>` as a handler argument | `Service<T>` |
+
+  A failed validation always names the fields; the variants without `WithMessage` answered a bare `400`.
 - `Mailer::mail(ctx, &email)` is now `Mailer::deliver_email(ctx, &email)`; `mail(action, locals)` starts a message from a template. `AppContext::mailer` is an `EmailSender`, no longer an `Option`.
 - Cargo features: the default set is `sqlite`, `auth`, `mailer`, `cli`, so an app on PostgreSQL that relied on the defaults must add `postgres`. `testing` no longer includes the `assert_css_*` helpers; add `testing-html`. The other former names (`with-db`, `db-sqlite`, `worker_redis`, `auth_session`, ..) still build in this release and will then be removed; the [feature flags page](https://loco.rs/docs/reference/feature-flags) maps each to its new name.
-- Test helpers: `boot_test::<App>().await?` returns a `TestApp`, not a `BootResult`, and runs the test in a transaction that is rolled back. `boot_test_with_create_db`, `boot_test_unique_port`, `request_with_create_db`, `request_config_with_create_db` and `BootResultWrapper` are gone; `boot_test::<App>().isolated().await?` gives a test its own database.
+- Test helpers: `boot_test::<App>().await?` returns a `TestApp`, not a `BootResult`, and runs the test in a transaction that is rolled back when the test ends. `boot_test_with_create_db`, `boot_test_unique_port`, `request_with_create_db`, `request_config_with_create_db` and `BootResultWrapper` are gone; `boot_test::<App>().isolated().await?` gives a test its own database.
 - `cli::main` reports a failure itself and exits the process with its status, so code after `cli::main(..).await` does not run on error. `boot::list_middlewares` returns a `Result`.
 - `cargo loco routes` prints Rails' table and `cargo loco middleware` lists the layers outermost first, so scripts that read either need changing.
 - The `method_override` middleware is on by default: a form `POST` with a `_method` field is routed as that verb.
@@ -55,9 +83,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Added
 
+- `cargo loco db migrations import [--dry-run]` carries the migration records of a Loco 1.x database over from SeaORM's `seaql_migrations` to `schema_migrations`, in one transaction and without touching any other table. A record that matches no migration of the app stops it. Until it has run, `db migrate`, `prepare`, `reset`, `truncate` and the other schema commands, and `auto_migrate` at boot, refuse such a database before changing anything and name the command. The upgrade guide has a new [Upgrade from 1.x to 2.0](https://loco.rs/docs/extras/upgrades#upgrade-from-1x-to-20) section with every step, before and after, a migration for the dates and UUIDs 1.x wrote to SQLite, and the published extensions that do not work with 2.0.
 - A Rails-style log: `logger.format: rails` (what `loco new` writes for development) prints one block per request (route, filtered params, each statement with the line that ran it, jobs enqueued, timings); `format: json` writes the same as one object per line. `database.query_log_tags` comments statements with their controller and action. Events are tracing spans (`process_action.controller`, `sql.orm`, `perform.job`, `deliver.mailer`); `Hooks::log_layers` adds an exporter and `logger.spans` turns the spans on. In development a server error answers with the source line, the SQL and the request. `ctx.errors.report(&err, context!(..))` sends to the sinks in `errors.sinks`. `database.strict_loading_by_default` makes a lazy association read an error. The development server writes `log/development.jsonl`, read with `cargo loco logs --since 5m --level error --json`.
 - Attachments, like Rails' Active Storage: `#[has_one_attached(avatar)]` and `#[has_many_attached(photos)]` on a `#[model(crate = loco_rs::orm)]` model, `user.avatar().attach(upload).await?` and `user.avatar().url(&ctx)?`. Files go to `ctx.storage`, metadata to `loco_blobs` and `loco_attachments` (`cargo loco generate attachments` writes the migration). `destroy` purges a record's attachments. `loco_rs::attachments::routes(routes)` draws the routes that serve files and `direct_upload_routes(routes)` the ones that take browser uploads in the shape `activestorage.js` speaks. `md-5` and `mime_guess` become direct dependencies of the database features.
-- `cargo loco app update`, Rails' `app:update`: compares the app's framework-owned files (config, bin, CI, tooling; `--all` for every file) with what `loco new` of this version writes for the same choices, and asks `(y)es (n)o (d)iff (m)erge` for each. `--pretend` only reports, `--yes` takes every change, `--json` prints one object. `--fix` applies code changes, so far the `src/workers/` to `src/jobs/` directory rename (the worker types are unchanged). `--all` asks about every file and does not take `--yes`. `loco-rs` embeds `loco new`'s templates through its build script.
+- `cargo loco app update`, Rails' `app:update`: compares the app's framework-owned files (config, bin, CI, tooling; `--all` for every file) with what `loco new` of this version writes for the same choices, and asks `(y)es (n)o (d)iff (m)erge` for each. `--pretend` only reports, `--yes` takes every change, `--json` prints one object. `--fix` applies code changes, so far the `src/workers/` to `src/jobs/` directory rename (turning each worker into a `Job` is yours). `--all` asks about every file and does not take `--yes`. `loco-rs` embeds `loco new`'s templates through its build script.
 - `cargo loco generate authentication`, Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer`, request tests, and the wiring in `app.rs` and `config/`. An app with a view engine gets HTML forms and a cookie; any other a JSON API whose JWT names a row in `sessions`, so tokens can be revoked.
 - `#[has_secure_password]` on a `#[model]` (bcrypt digest, virtual `password`, `authenticate`, `authenticate_by`, reset tokens) and `#[encrypts]` / `#[encrypts(deterministic, downcase)]` on a `String` or `Option<String>` field, keyed from the `active_record_encryption` credentials or `LOCO_MASTER_KEY`.
 - `routes.layer(RequireAuthentication)`, `routes.allow_unauthenticated(..)`, `Hooks::authentication()` and `auth.strategies: [session, jwt, api_key]`: `CurrentUser<User>` works with every strategy (`SessionUser::find_by_claims`, `find_by_api_key`). In an app with `generate authentication`, the scaffold, controller and oauth generators write routes for it (no `auth::JWT` argument; `--no-auth` and OAuth routes go in `allow_unauthenticated`).
@@ -69,9 +98,9 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `cli::main` now reports a failure itself (message on stderr, or JSON under `--json`) and exits the process with the failure's status, so code after `cli::main(..).await` does not run on error. `boot::list_middlewares` returns a `Result`; `create_app` checks the middleware stack once before the database is converged, so a `Hooks::middlewares` override runs once more at boot.
 - `cargo loco console`, like Rails' console: a [Rhai](https://rhai.rs) prompt over the models listed in the new `Hooks::models`. `--sandbox` rolls everything back on exit; `--read-only`, the default in production, makes the database refuse writes. `app.get("/posts/1").status` sends a request in-process, `reload()` rebuilds the app, and history is kept in `tmp/console_history`. `cargo loco eval '<expression>' --json` evaluates once (read-only unless `--write`), and `cargo loco runner file.rs` compiles and runs a Rust file with `ctx` and `db` in scope. All three are behind the new `console` feature.
 - `cargo loco describe [--json]` prints the app's models (columns, associations, scopes), routes, jobs and tasks. `cargo loco skills [--check]` writes the agent skill files `cli.md` and `app.md` from the command line parser and that description.
-- Compiler diagnostics for the traits an app implements (`Hooks`, `Initializer`, `BackgroundWorker`, `Task`, `Authenticable`, `SessionUser`, `Validatable`, `Mailer`, `Notifier`, `ViewRenderer`, `TenantModel`, `WebhookSource`, `OAuthHandler`): a missing impl now says what to write, via `#[diagnostic::on_unimplemented]`.
-- Delayed jobs, like Active Job's `set(wait:)`: `BackgroundWorker::perform_in` and `perform_at`, backed by `Queue::enqueue_at` and `QueueProvider::enqueue_at` (Postgres, SQLite and Redis implement it; other providers get a provided default).
-- `cargo loco doctor --wiring` reports workers, tasks and controller files that exist but are not declared in `mod.rs` or registered in `src/app.rs`. Outside `BackgroundQueue` mode an unregistered worker is only a warning.
+- Compiler diagnostics for the traits an app implements (`Hooks`, `Initializer`, `Job`, `Task`, `Authenticable`, `SessionUser`, `Validatable`, `Mailer`, `Notifier`, `ViewRenderer`, `TenantModel`, `WebhookSource`, `OAuthHandler`): a missing impl now says what to write, via `#[diagnostic::on_unimplemented]`.
+- Delayed jobs, like Active Job's `set(wait:)`: `Job::set()` with `wait` and `wait_until`, backed by `Queue::enqueue_at` and `QueueProvider::enqueue_at` (Postgres, SQLite and Redis implement it; other providers get a provided default).
+- `cargo loco doctor --wiring` reports jobs, tasks and controller files that exist but are not declared in `mod.rs` or registered in `src/app.rs`. Outside `BackgroundQueue` mode an unregistered job is only a warning.
 - `ctx.clock` (`loco_rs::clock::Clock`), Rails' `travel_to` for Loco: the app's source of the current time. Tests move it with `freeze`, `travel`, `travel_to` and `travel_back` (feature `testing`), and every request runs inside it, including routes an initializer adds in `after_routes`. JWT, sessions, sealed cookies, webhook and notification timestamps, and the InMem and Database caches follow it. `loco_rs::clock::now()` reads it where no ctx is in reach. Redis TTLs, background jobs (including `BackgroundAsync` and `tokio::spawn`), the scheduler and streamed SSE/Turbo bodies stay on wall time.
 - Flash messages for HTML apps, like Rails' `flash`: `Session::flash`, `flash_errors` and `flash_input` carry a notice, field errors and the submitted form across one redirect in a separate signed cookie (encrypted when the session is). Read them with the `Flash` extractor or the `flash()`, `old()` and `field_errors()` Tera functions, which are registered on the view engines only, not in mailer templates. `flash_input` leaves out secrets, recursively and by case-insensitive name part (`passw`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`), as Rails' filter parameters do. A new `flash` middleware (default stack, active when `auth.session` is configured) removes the cookie after the first non-redirect HTML page. HEAD and prefetch requests do not use up the flash, `Session::clear()` and renew drop an unshown one, and the cookie is limited to about 2 KB.
 - Typed services and settings: the `Service<T>` extractor reads a value from `ctx.shared_store` (a `500` naming the type when it is unregistered), `Db` is the loco-orm database handle, and `Settings<T>` is your `settings:` block as `Arc<T>`. `AppContext::settings::<T>()` parses the block once and caches it, so `after_context` can validate it at boot. Starters ship `src/settings.rs` (`AppSettings { support_email }`), validate it at boot and read it in the home controller.
@@ -87,12 +116,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 ### Changed
 
 - **`loco new` apps sign in with `generate authentication`.** The `/api/auth/*` starter is gone: no registration, email verification, magic links, `api_key` or `pid` columns, and `users.rs` is now `user.rs`. Existing apps keep their own code.
-- `loco new` generates the downloader worker, `src/workers/` and `tests/workers` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
-
-### Deprecated
-
-- `JsonValidate`, `FormValidate`, `QueryValidate` and their `*WithMessage` variants, in favour of `Valid<...>` (removal in 2.0).
-- The `SharedStore<T>` extractor, in favour of `Service<T>`.
+- `loco new` generates the download job, `src/jobs/` and `tests/jobs` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
 
 ## 1.4.0 - 2026-11-30
 

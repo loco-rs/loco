@@ -92,4 +92,4 @@ pub fn draw(routes: &mut RouteSet) {
 
 - [Protect a route](/docs/how-to/jwt-auth) — sign-in, strategies and the `Authenticable` contract.
 - [Hash and verify passwords](/docs/how-to/hash-passwords) — generate random key values.
-- [Feature flags reference](/docs/reference/feature-flags) — the database features and what they gate.
+- [Feature flags reference](/docs/reference/feature-flags) — the `auth` and database features and what they gate.

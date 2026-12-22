@@ -11,7 +11,7 @@ Loco uses [rustls](https://github.com/rustls/rustls) with the pure-Rust `ring` p
 
 ## Postgres over TLS
 
-Postgres TLS works out of the box whenever the `postgres` feature is on — there is **no Cargo feature to enable and no code to write**. You turn it on entirely through the connection URL in `config/*.yaml`, using the same `sslmode` / `sslrootcert` parameters `libpq` and every Postgres client understand.
+Postgres TLS works out of the box with the `postgres` feature, which a Postgres app already has — there is **no other Cargo feature to enable and no code to write**. You turn it on entirely through the connection URL in `config/*.yaml`, using the same `sslmode` / `sslrootcert` parameters `libpq` and every Postgres client understand.
 
 ```yaml
 # config/production.yaml
@@ -48,7 +48,7 @@ Provider quick reference (all support `sslmode=require`; use `verify-full` + the
 
 ### Postgres queue over TLS
 
-If you use the Postgres **queue** backend pointed at a TLS-only managed Postgres, the worker pool carries its own rustls TLS backend, so the same `sslmode=...` URL in `queue.uri` works there too.
+If you use the Postgres **queue** backend pointed at a TLS-only managed Postgres, the same `sslmode=...` URL works in `queue.uri` too.
 
 ## Redis over TLS
 

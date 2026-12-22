@@ -1,6 +1,3 @@
-// These cover the deprecated 1.x extractors, which stay until 2.0.
-#![allow(deprecated)]
-
 use loco_rs::{prelude::*, tests_cfg};
 use serde::{Deserialize, Serialize};
 use validator::Validate;
@@ -15,14 +12,16 @@ pub struct Data {
     pub email: String,
 }
 
-async fn validation_with_response(
-    JsonValidateWithMessage(_params): JsonValidateWithMessage<Data>,
-) -> Result<Response> {
+async fn validation_with_response(Valid(Json(_params)): Valid<Json<Data>>) -> Result<Response> {
     format::json(())
 }
 
-async fn simple_validation(JsonValidate(_params): JsonValidate<Data>) -> Result<Response> {
-    format::json(())
+/// Answers a failed validation with the status alone.
+async fn simple_validation(params: Result<Valid<Json<Data>>, Invalid>) -> Result<Response> {
+    match params {
+        Ok(_) => format::json(()),
+        Err(_) => Err(Error::BadRequest(String::new())),
+    }
 }
 
 #[tokio::test]

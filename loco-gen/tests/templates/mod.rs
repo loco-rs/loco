@@ -22,4 +22,3 @@ mod scaffold;
 mod scheduler;
 mod task;
 mod utils;
-mod worker;

@@ -592,7 +592,7 @@ fn top_level_items(
 
 /// Trait methods. A trait rendered as a bare name teaches nothing: eval runs
 /// invented query builders with the real trait method sitting undocumented
-/// one line away, and `BackgroundWorker` listed no `perform_later`.
+/// one line away, and `Job` listed no `perform_later`.
 fn trait_methods(
     paths: &serde_json::Map<String, Value>,
     index: &serde_json::Map<String, Value>,

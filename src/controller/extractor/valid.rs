@@ -806,6 +806,57 @@ mod tests {
         );
     }
 
+    /// Implements the trait by hand, without the `validator` crate.
+    #[derive(Debug, Deserialize)]
+    struct HandWritten {
+        username: String,
+    }
+
+    impl ValidatorTrait for HandWritten {
+        fn validate(&self) -> Result<(), ModelValidationErrors> {
+            if self.username.len() >= 3 {
+                return Ok(());
+            }
+            Err(ModelValidationErrors {
+                errors: std::collections::BTreeMap::from([(
+                    "username".to_string(),
+                    vec![crate::validation::ValidationError {
+                        code: "length".to_string(),
+                        message: Some("username must be at least 3 characters".to_string()),
+                        params: std::collections::HashMap::new(),
+                    }],
+                )]),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_hand_written_validator_is_used() {
+        let ok = json_request(r#"{"username": "valid_user"}"#);
+        assert!(Valid::<axum::Json<HandWritten>>::from_request(ok, &())
+            .await
+            .is_ok());
+
+        let bad = json_request(r#"{"username": "ab"}"#);
+        let invalid = Valid::<axum::Json<HandWritten>>::from_request(bad, &())
+            .await
+            .unwrap_err();
+        let (errors, _) = fields(invalid);
+        assert_eq!(
+            errors.errors["username"][0].message.as_deref(),
+            Some("username must be at least 3 characters")
+        );
+    }
+
+    #[tokio::test]
+    async fn form_malformed_body_is_a_body_rejection() {
+        let bad = form_request("username=valid_user&email%invalid_format");
+        assert!(matches!(
+            Valid::<axum::Form<Signup>>::from_request(bad, &()).await,
+            Err(Invalid::Body(Error::AxumFormRejection(_)))
+        ));
+    }
+
     #[tokio::test]
     async fn query_passes() {
         let req = query_request("username=alice&email=alice%40example.com");

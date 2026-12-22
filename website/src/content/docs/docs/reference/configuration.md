@@ -204,7 +204,7 @@ workers:
 
 ## `database`
 
-`struct Database` — `src/config/database.rs:22-84`. Only present/required with a database feature (`sqlite` or `postgres`).
+`struct Database` — `src/config/database.rs:22-84`. Only present and required with a database feature (`sqlite` or `postgres`).
 
 ```yaml
 database:
@@ -434,7 +434,7 @@ cache:
 | **Redis** (`RedisCacheConfig`, `cache.rs:28-33`) — feature-gated on `redis` | | | |
 | `cache.uri` | `String` | required | `cache.rs:30` |
 | `cache.max_size` | `u32` | required — max pool connections | `cache.rs:32` |
-| **Database** (`DatabaseCacheConfig`, `cache.rs`) — feature-gated on `sqlite` or `postgres` | | | Entries live in the `loco_cache` table of the app database (Postgres or SQLite), created on first use |
+| **Database** (`DatabaseCacheConfig`, `cache.rs`) — needs `sqlite` or `postgres` | | | Entries live in the `loco_cache` table of the app database (Postgres or SQLite), created on first use |
 | `cache.sweep_every` | `u64` | optional, default `100` | Delete expired rows after this many writes. `0` turns the sweep off |
 | `cache.sweep_batch` | `u64` | optional, default `1000` | The most expired rows one sweep deletes |
 | **Null** | (no fields) | — | default no-op cache |
@@ -545,7 +545,7 @@ webhooks:
 | `NODE_ENV` | Falls back to this if both above are unset | `src/environment.rs:24,36` |
 | `LOCO_CONFIG_FOLDER` | Overrides the `config/` folder Loco loads from | `src/env_vars.rs:16`, read in `Environment::load` (`src/environment.rs:59-64`) |
 | `LOCO_DATA` | Data folder path | `src/env_vars.rs:20` |
-| `LOCO_POSTGRES_DB_OPTIONS` | Extra Postgres connection options (only meaningful with `postgres`) | `src/env_vars.rs:8` |
+| `LOCO_POSTGRES_DB_OPTIONS` | Extra Postgres connection options (only used with the `postgres` feature) | `src/env_vars.rs:8` |
 | `SCHEDULER_CONFIG` | Path to the scheduler config file | `src/env_vars.rs:18` |
 | `RUST_BACKTRACE` | Effectively forced to `1` when `logger.pretty_backtrace: true` | logger init |
 | any name passed to `get_env(name=.., default=..)` in a config YAML file | Injected into the rendered YAML at load time by Loco's own `get_env` Tera function | `src/tera.rs:16-32` |

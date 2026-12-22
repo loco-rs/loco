@@ -233,9 +233,8 @@ fn test_combination(
         // Generate Scheduler
         tester.run_generate(&vec!["scheduler"]);
 
-        // Generate a job and a legacy worker (background jobs are always enabled)
+        // Generate a job (background jobs are always enabled)
         tester.run_generate(&vec!["job", "cleanup"]);
-        tester.run_generate(&vec!["worker", "archive"]);
 
         if settings.mailer {
             // Generate Mailer

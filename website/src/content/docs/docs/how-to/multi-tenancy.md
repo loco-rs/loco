@@ -9,9 +9,11 @@ sidebar:
 
 Loco provides two traits: `TenantModel` names a model's tenant column, and `TenantQueryExt::in_tenant` confines a query to one tenant. Writes made through a scoped query inherit the scope, so the same call also assigns the tenant on creation. The tenant ID is passed explicitly, so these helpers do not depend on request-global or thread-local state.
 
-Both come with any database app, from `loco_rs::model` and `loco_rs::prelude`; there is no feature to enable.
+## 1. Check the requirements
 
-## 1. Mark tenant-owned models
+The traits come with a database feature (`sqlite` or `postgres`), so a database app has them already, from both `loco_rs::model` and `loco_rs::prelude`. There is no separate feature to enable.
+
+## 2. Mark tenant-owned models
 
 Generate a tenant table and a resource with a tenant foreign key, then apply the migrations:
 

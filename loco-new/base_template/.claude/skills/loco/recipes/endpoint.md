@@ -718,13 +718,6 @@ refills `old(name="title")`. A form that could not be parsed flashes one
 `base` error. A database rule that could not be checked is returned as the
 error it is (`500`), not flashed.
 
-### The 1.x extractors
-
-`JsonValidate`, `FormValidate`, `QueryValidate` and their `*WithMessage`
-variants are deprecated: `JsonValidateWithMessage<T>` is `Valid<Json<T>>`. The
-plain ones answered a bare `400` with no field detail; `Valid` always reports
-the fields.
-
 ## Check your work
 
 ```sh

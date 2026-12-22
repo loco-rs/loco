@@ -3,7 +3,7 @@
 //! [`ModelValidationErrors`] is what a failed validation looks like in a `422`
 //! response: a map of field name to the rules that failed. It is built from a
 //! [`validator::ValidationErrors`] (request parameters validated with
-//! `#[derive(Validate)]`, see the `JsonValidate` extractors) and, with the
+//! `#[derive(Validate)]`, see the [`Valid`](crate::controller::extractor::valid::Valid) extractor) and, with the
 //! database driver feature, from a loco-orm model's own validation errors, so
 //! `model.save(&db).await?` in a handler answers `422` with the same body.
 

@@ -1,14 +1,14 @@
 //! `cargo loco doctor --wiring`: code that exists but is never reached.
 //!
-//! Rust has no autoloading, so a worker file nobody declared with `mod`, or
-//! declared but never passed to `queue.register`, compiles and does nothing.
+//! Rust has no autoloading, so a job file nobody declared with `mod`, or
+//! declared but never listed in `Hooks::jobs`, compiles and does nothing.
 //! Two passes find that:
 //!
-//! 1. **Static**: every `*.rs` under `src/{controllers,jobs,workers,tasks,
-//!    mailers,initializers}` must be declared in its directory's `mod.rs`, and the
+//! 1. **Static**: every `*.rs` under `src/{controllers,jobs,tasks,mailers,
+//!    initializers}` must be declared in its directory's `mod.rs`, and the
 //!    directory in `src/lib.rs`.
 //! 2. **Runtime**: the app's own hooks are called once with a recorder
-//!    installed (see [`record`]), and each job, worker and task file is
+//!    installed (see [`record`]), and each job and task file is
 //!    matched against what they registered.
 
 use std::{
@@ -22,26 +22,20 @@ use regex::Regex;
 use super::{Check, CheckStatus};
 use crate::{
     app::{AppContext, Hooks},
-    bgworker::Queue,
     jobs::Jobs,
     task::Tasks,
-    Result,
 };
 
 /// What the hooks registered while the recorder was installed.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Recorded {
-    /// `type_name` of each worker passed to `Queue::register*`.
-    pub workers: Vec<String>,
     /// `type_name` of each job passed to `Jobs::register` in `Hooks::jobs`.
     pub jobs: Vec<String>,
     /// `type_name` of each task passed to `Tasks::register`.
     pub tasks: Vec<String>,
-    /// `connect_workers` failed, so the worker list is incomplete.
-    pub workers_unknown: bool,
-    /// `workers.mode` is not `BackgroundQueue`, so an unregistered worker still
+    /// `workers.mode` is not `BackgroundQueue`, so an unregistered job still
     /// runs and is only reported as a warning.
-    pub workers_optional: bool,
+    pub jobs_optional: bool,
 }
 
 tokio::task_local! {
@@ -58,17 +52,15 @@ pub fn record(f: impl FnOnce(&mut Recorded)) {
 enum Kind {
     Controllers,
     Jobs,
-    Workers,
     Tasks,
     Mailers,
     Initializers,
 }
 
 impl Kind {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 5] = [
         Self::Controllers,
         Self::Jobs,
-        Self::Workers,
         Self::Tasks,
         Self::Mailers,
         Self::Initializers,
@@ -78,7 +70,6 @@ impl Kind {
         match self {
             Self::Controllers => "controllers",
             Self::Jobs => "jobs",
-            Self::Workers => "workers",
             Self::Tasks => "tasks",
             Self::Mailers => "mailers",
             Self::Initializers => "initializers",
@@ -88,17 +79,16 @@ impl Kind {
     /// What "all good" means for this kind, for the summary line.
     const fn done(self) -> &'static str {
         match self {
-            Self::Jobs | Self::Workers | Self::Tasks => "registered",
+            Self::Jobs | Self::Tasks => "registered",
             Self::Controllers | Self::Mailers | Self::Initializers => "declared",
         }
     }
 
     /// What a file must contain to be something the runtime pass expects to
-    /// find registered (a helper module in `workers/` is not a worker).
+    /// find registered (a helper module in `jobs/` is not a job).
     const fn marker(self) -> Option<&'static str> {
         match self {
             Self::Jobs => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bJob\s+for\b"),
-            Self::Workers => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bBackgroundWorker\s*<[^{;]*\bfor\b"),
             Self::Tasks => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bTask\s+for\b"),
             Self::Controllers | Self::Mailers | Self::Initializers => None,
         }
@@ -202,36 +192,9 @@ fn runtime_problem(kind: Kind, stem: &str, text: &str, recorded: &Recorded) -> O
             let message =
                 format!("Wiring: job `jobs::{stem}::{ty}` is not registered in Hooks::jobs");
             let fix = format!("add: jobs.register::<crate::jobs::{stem}::{ty}>();");
-            if recorded.workers_optional {
+            if recorded.jobs_optional {
                 // Outside `BackgroundQueue` `perform_later` runs the job in
                 // place; it breaks only once the mode is switched.
-                return Some(make_check(
-                    CheckStatus::NotConfigure,
-                    format!("{message} (workers.mode is not BackgroundQueue)"),
-                    Some(format!(
-                        "{fix} It is needed once you switch to BackgroundQueue."
-                    )),
-                ));
-            }
-            Some(not_ok(message, fix))
-        }
-        Kind::Workers if !recorded.workers_unknown => {
-            if defined_in(&recorded.workers, "workers") {
-                return None;
-            }
-            let ty = type_in(
-                text,
-                r"impl(?:<[^>]*>)?\s+BackgroundWorker<[^>]*>\s+for\s+(\w+)",
-            )
-            .unwrap_or_else(|| "Worker".to_string());
-            let message = format!(
-                "Wiring: worker `workers::{stem}::{ty}` is not registered in Hooks::connect_workers"
-            );
-            let fix =
-                format!("add: queue.register(crate::workers::{stem}::{ty}::build(ctx)).await?;");
-            if recorded.workers_optional {
-                // Outside `BackgroundQueue` the job still runs without
-                // registration; it breaks only once the mode is switched.
                 return Some(make_check(
                     CheckStatus::NotConfigure,
                     format!("{message} (workers.mode is not BackgroundQueue)"),
@@ -359,46 +322,31 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
 }
 
 /// Calls the app's hooks with the recorder installed.
-async fn record_hooks<H: Hooks>(ctx: &AppContext) -> (Recorded, Vec<Check>) {
-    RECORDER
-        .scope(RefCell::new(Recorded::default()), async {
-            let mut notes = Vec::new();
-            // `Queue::empty()` has no provider: registering is a no-op, so no
-            // Redis or database connection is opened.
-            if let Err(err) = H::connect_workers(ctx, &Queue::empty()).await {
-                record(|recorded| recorded.workers_unknown = true);
-                notes.push(make_check(
-                    CheckStatus::NotConfigure,
-                    "Wiring: could not run Hooks::connect_workers".to_string(),
-                    Some(format!("worker registration is not verified: {err}")),
-                ));
-            }
-            H::jobs(&mut Jobs::new());
-            H::tasks(&mut Tasks::default());
-            (RECORDER.with(RefCell::take), notes)
-        })
-        .await
+fn record_hooks<H: Hooks>() -> Recorded {
+    RECORDER.sync_scope(RefCell::new(Recorded::default()), || {
+        H::jobs(&mut Jobs::new());
+        H::tasks(&mut Tasks::default());
+        RECORDER.with(RefCell::take)
+    })
 }
 
-pub async fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Result<Vec<Check>> {
+pub fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Vec<Check> {
     if !root.join("src").is_dir() {
-        return Ok(vec![make_check(
+        return vec![make_check(
             CheckStatus::NotConfigure,
             "Wiring: no src/ directory here".to_string(),
             Some("run `cargo loco doctor --wiring` from the app root".to_string()),
-        )]);
+        )];
     }
-    let (mut recorded, notes) = record_hooks::<H>(ctx).await;
-    recorded.workers_optional = !matches!(
+    let mut recorded = record_hooks::<H>();
+    recorded.jobs_optional = !matches!(
         ctx.config.workers.mode,
         crate::config::WorkerMode::BackgroundQueue
     );
-    let mut checks: Vec<Check> = Kind::ALL
+    Kind::ALL
         .iter()
         .flat_map(|kind| check_kind(*kind, root, Some(&recorded)))
-        .collect();
-    checks.extend(notes);
-    Ok(checks)
+        .collect()
 }
 
 #[cfg(test)]
@@ -419,21 +367,21 @@ mod tests {
         checks.iter().map(|c| &c.status).collect()
     }
 
-    const WORKER: &str = "impl BackgroundWorker<Args> for DigestWorker {}";
+    const JOB: &str = "impl Job for DigestJob {}";
 
     #[test]
     fn an_undeclared_file_is_not_ok_and_names_the_line_to_add() {
         let tree = app(&[
-            ("src/lib.rs", "pub mod workers;\n"),
-            ("src/workers/mod.rs", "pub mod digest;\n"),
-            ("src/workers/digest.rs", WORKER),
-            ("src/workers/report.rs", WORKER),
+            ("src/lib.rs", "pub mod jobs;\n"),
+            ("src/jobs/mod.rs", "pub mod digest;\n"),
+            ("src/jobs/digest.rs", JOB),
+            ("src/jobs/report.rs", JOB),
         ]);
-        let checks = check_kind(Kind::Workers, &tree.root, None);
+        let checks = check_kind(Kind::Jobs, &tree.root, None);
         assert_eq!(statuses(&checks), [&CheckStatus::NotOk]);
         assert!(checks[0]
             .message
-            .contains("src/workers/report.rs is not declared in src/workers/mod.rs"));
+            .contains("src/jobs/report.rs is not declared in src/jobs/mod.rs"));
         assert_eq!(
             checks[0].description.as_deref(),
             Some("add: pub mod report;")
@@ -443,21 +391,18 @@ mod tests {
     #[test]
     fn declared_files_are_ok() {
         let tree = app(&[
-            ("src/lib.rs", "pub mod workers;\n"),
+            ("src/lib.rs", "pub mod jobs;\n"),
             (
-                "src/workers/mod.rs",
+                "src/jobs/mod.rs",
                 "pub mod digest;\nmod report;\npub(crate) mod z;\n",
             ),
-            ("src/workers/digest.rs", ""),
-            ("src/workers/report.rs", ""),
-            ("src/workers/z.rs", ""),
+            ("src/jobs/digest.rs", ""),
+            ("src/jobs/report.rs", ""),
+            ("src/jobs/z.rs", ""),
         ]);
-        let checks = check_kind(Kind::Workers, &tree.root, None);
+        let checks = check_kind(Kind::Jobs, &tree.root, None);
         assert_eq!(statuses(&checks), [&CheckStatus::Ok]);
-        assert_eq!(
-            checks[0].message,
-            "Wiring: workers: 3 files, all registered"
-        );
+        assert_eq!(checks[0].message, "Wiring: jobs: 3 files, all registered");
     }
 
     #[test]
@@ -488,8 +433,8 @@ mod tests {
 
     #[test]
     fn a_single_file_module_is_reported_not_failed() {
-        let tree = app(&[("src/lib.rs", "pub mod workers;\n"), ("src/workers.rs", "")]);
-        let checks = check_kind(Kind::Workers, &tree.root, None);
+        let tree = app(&[("src/lib.rs", "pub mod jobs;\n"), ("src/jobs.rs", "")]);
+        let checks = check_kind(Kind::Jobs, &tree.root, None);
         assert_eq!(statuses(&checks), [&CheckStatus::NotConfigure]);
     }
 
@@ -519,35 +464,29 @@ mod tests {
     #[test]
     fn runtime_matching_uses_the_module_path() {
         let recorded = Recorded {
-            workers: vec!["myapp::workers::digest::Worker".to_string()],
-            jobs: vec![],
+            jobs: vec!["myapp::jobs::digest::DigestJob".to_string()],
             tasks: vec!["myapp::tasks::cleanup::Cleanup".to_string()],
-            workers_unknown: false,
-            workers_optional: false,
+            jobs_optional: false,
         };
         let miss = |kind, stem, text: &str| runtime_problem(kind, stem, text, &recorded);
-        assert!(miss(Kind::Workers, "digest", WORKER).is_none());
+        assert!(miss(Kind::Jobs, "digest", JOB).is_none());
         assert!(miss(Kind::Tasks, "cleanup", "impl Task for Cleanup {}").is_none());
         assert!(miss(Kind::Controllers, "posts", "pub fn routes() {}").is_none());
 
         // `digest_v2` is a different module from `digest`.
-        let v2 = miss(Kind::Workers, "digest_v2", WORKER).expect("not registered");
-        assert!(v2
-            .message
-            .contains("is not registered in Hooks::connect_workers"));
+        let v2 = miss(Kind::Jobs, "digest_v2", JOB).expect("not registered");
+        assert!(v2.message.contains("is not registered in Hooks::jobs"));
         assert_eq!(
             v2.description.as_deref(),
-            Some(
-                "add: queue.register(crate::workers::digest_v2::DigestWorker::build(ctx)).await?;"
-            )
+            Some("add: jobs.register::<crate::jobs::digest_v2::DigestJob>();")
         );
         let task = miss(Kind::Tasks, "report", "impl Task for Report {}").expect("not registered");
         assert_eq!(
             task.description.as_deref(),
             Some("add: tasks.register(tasks::report::Report);")
         );
-        // A helper module that is no worker/task/controller is left alone.
-        assert!(miss(Kind::Workers, "helpers", "pub fn retry() {}").is_none());
+        // A helper module that is no job/task/controller is left alone.
+        assert!(miss(Kind::Jobs, "helpers", "pub fn retry() {}").is_none());
         assert!(miss(Kind::Controllers, "shared", "pub fn render() {}").is_none());
     }
 
@@ -556,12 +495,12 @@ mod tests {
         let recorded = Recorded::default();
         let miss = |kind, text: &str| runtime_problem(kind, "x", text, &recorded);
         // Mentioned in a comment or a use, not implemented.
-        assert!(miss(Kind::Workers, "// BackgroundWorker<Args> for X").is_none());
-        assert!(miss(Kind::Workers, "use loco_rs::bgworker::BackgroundWorker;").is_none());
+        assert!(miss(Kind::Jobs, "// impl Job for X").is_none());
+        assert!(miss(Kind::Jobs, "use loco_rs::jobs::Job;").is_none());
         assert!(miss(Kind::Tasks, "// impl Task for X").is_none());
         assert!(miss(Kind::Controllers, "pub fn routes_for_tests() {}").is_none());
         // Generic impl blocks still count.
-        assert!(miss(Kind::Workers, "impl<T> BackgroundWorker<T> for W<T> {}").is_some());
+        assert!(miss(Kind::Jobs, "impl<T> Job for W<T> {}").is_some());
     }
 
     #[test]
@@ -575,13 +514,12 @@ mod tests {
     }
 
     #[test]
-    fn an_unregistered_worker_is_a_warning_outside_background_queue_mode() {
+    fn an_unregistered_job_is_a_warning_outside_background_queue_mode() {
         let recorded = Recorded {
-            workers_optional: true,
+            jobs_optional: true,
             ..Recorded::default()
         };
-        let check =
-            runtime_problem(Kind::Workers, "digest", WORKER, &recorded).expect("not registered");
+        let check = runtime_problem(Kind::Jobs, "digest", JOB, &recorded).expect("not registered");
         assert_eq!(check.status, CheckStatus::NotConfigure);
         assert!(check.valid());
     }
@@ -617,68 +555,50 @@ mod tests {
     }
 
     #[test]
-    fn unknown_workers_are_not_reported_as_unregistered() {
-        let recorded = Recorded {
-            workers_unknown: true,
-            ..Recorded::default()
-        };
-        assert!(runtime_problem(Kind::Workers, "digest", WORKER, &recorded).is_none());
-    }
-
-    #[test]
     fn a_full_pass_reports_the_failures_and_a_green_line_for_the_rest() {
         let tree = app(&[
-            ("src/lib.rs", "pub mod controllers;\npub mod workers;\n"),
+            ("src/lib.rs", "pub mod controllers;\npub mod jobs;\n"),
             ("src/controllers/mod.rs", "pub mod posts;\n"),
             ("src/controllers/posts.rs", "pub fn routes() {}"),
-            ("src/workers/mod.rs", "pub mod digest;\npub mod mail;\n"),
-            ("src/workers/digest.rs", WORKER),
-            (
-                "src/workers/mail.rs",
-                "impl BackgroundWorker<Args> for MailWorker {}",
-            ),
+            ("src/jobs/mod.rs", "pub mod digest;\npub mod mail;\n"),
+            ("src/jobs/digest.rs", JOB),
+            ("src/jobs/mail.rs", "impl Job for MailJob {}"),
         ]);
         let recorded = Recorded {
-            workers: vec!["myapp::workers::mail::MailWorker".to_string()],
+            jobs: vec!["myapp::jobs::mail::MailJob".to_string()],
             ..Recorded::default()
         };
         let ctl = check_kind(Kind::Controllers, &tree.root, Some(&recorded));
         assert_eq!(ctl[0].message, "Wiring: controllers: 1 file, all declared");
-        let workers = check_kind(Kind::Workers, &tree.root, Some(&recorded));
-        assert_eq!(workers.len(), 1);
-        assert!(workers[0].message.contains("workers::digest::DigestWorker"));
-        assert!(!workers[0].valid());
+        let jobs = check_kind(Kind::Jobs, &tree.root, Some(&recorded));
+        assert_eq!(jobs.len(), 1);
+        assert!(jobs[0].message.contains("jobs::digest::DigestJob"));
+        assert!(!jobs[0].valid());
     }
 
     #[test]
     fn the_recorder_records_inside_its_scope_only() {
         // Outside any scope: nothing to observe, and it must not panic.
-        crate::doctor::record_worker("app::workers::w::W");
+        crate::doctor::record_job("app::jobs::j::J");
         assert!(RECORDER.try_with(|_| ()).is_err());
 
         let recorded = RECORDER.sync_scope(RefCell::new(Recorded::default()), || {
-            crate::doctor::record_worker("app::workers::w::W");
+            crate::doctor::record_job("app::jobs::j::J");
             crate::doctor::record_task("app::tasks::t::T");
             RECORDER.with(RefCell::take)
         });
-        assert_eq!(recorded.workers, ["app::workers::w::W"]);
+        assert_eq!(recorded.jobs, ["app::jobs::j::J"]);
         assert_eq!(recorded.tasks, ["app::tasks::t::T"]);
     }
 
     #[tokio::test]
-    async fn queue_and_tasks_register_record_what_they_are_given() {
-        use crate::{
-            task::{Task, TaskInfo, Vars},
-            tests_cfg,
-        };
+    async fn jobs_and_tasks_register_record_what_they_are_given() {
+        use crate::task::{Task, TaskInfo, Vars};
 
-        struct ProbeWorker;
-        #[async_trait::async_trait]
-        impl crate::bgworker::BackgroundWorker<i32> for ProbeWorker {
-            fn build(_ctx: &AppContext) -> Self {
-                Self
-            }
-            async fn perform(&self, _args: i32) -> Result<()> {
+        struct ProbeJob;
+        impl crate::jobs::Job for ProbeJob {
+            type Args = crate::jobs::Json<i32>;
+            async fn perform(_ctx: &AppContext, _args: Self::Args) -> crate::Result<()> {
                 Ok(())
             }
         }
@@ -691,26 +611,22 @@ mod tests {
                     detail: String::new(),
                 }
             }
-            async fn run(&self, _ctx: &AppContext, _vars: &Vars) -> Result<()> {
+            async fn run(&self, _ctx: &AppContext, _vars: &Vars) -> crate::Result<()> {
                 Ok(())
             }
         }
 
-        let ctx = tests_cfg::app::get_app_context().await;
         let recorded = RECORDER
             .scope(RefCell::new(Recorded::default()), async {
-                Queue::empty()
-                    .register(<ProbeWorker as crate::bgworker::BackgroundWorker<i32>>::build(&ctx))
-                    .await
-                    .unwrap();
+                Jobs::new().register::<ProbeJob>();
                 Tasks::default().register(ProbeTask);
                 RECORDER.with(RefCell::take)
             })
             .await;
         assert!(
-            recorded.workers[0].ends_with("ProbeWorker"),
+            recorded.jobs[0].ends_with("ProbeJob"),
             "{:?}",
-            recorded.workers
+            recorded.jobs
         );
         assert!(
             recorded.tasks[0].ends_with("ProbeTask"),
@@ -719,20 +635,15 @@ mod tests {
         );
 
         // Outside the scope the same calls leave nothing behind.
-        Queue::empty()
-            .register(<ProbeWorker as crate::bgworker::BackgroundWorker<i32>>::build(&ctx))
-            .await
-            .unwrap();
+        Jobs::new().register::<ProbeJob>();
         Tasks::default().register(ProbeTask);
         assert!(RECORDER.try_with(|_| ()).is_err());
     }
 
     #[cfg(loco_db)]
-    #[tokio::test]
-    async fn the_hooks_are_called_to_see_what_they_register() {
-        let ctx = crate::tests_cfg::app::get_app_context().await;
-        let (recorded, notes) = record_hooks::<crate::tests_cfg::db::AppHook>(&ctx).await;
-        assert!(notes.is_empty());
+    #[test]
+    fn the_hooks_are_called_to_see_what_they_register() {
+        let recorded = record_hooks::<crate::tests_cfg::db::AppHook>();
         assert!(
             recorded.tasks.iter().any(|t| t.ends_with("::Foo")),
             "{recorded:?}"
@@ -748,9 +659,7 @@ mod tests {
     async fn without_a_src_directory_it_asks_for_the_app_root() {
         let ctx = crate::tests_cfg::app::get_app_context().await;
         let tree = app(&[("README.md", "")]);
-        let checks = check::<crate::tests_cfg::db::AppHook>(&ctx, &tree.root)
-            .await
-            .unwrap();
+        let checks = check::<crate::tests_cfg::db::AppHook>(&ctx, &tree.root);
         assert_eq!(statuses(&checks), [&CheckStatus::NotConfigure]);
         assert!(checks[0].valid());
     }

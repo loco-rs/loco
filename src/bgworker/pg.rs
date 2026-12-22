@@ -1032,7 +1032,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        bgworker::BackgroundWorker,
+        jobs::Json,
         tests_cfg::{self, postgres::setup_postgres_database},
     };
 
@@ -1113,6 +1113,33 @@ mod tests {
         let queue = create_provider(&qcfg).await.unwrap();
         crate::jobs::record_tests::runs_jobs_on(std::sync::Arc::new(queue), "on postgres", true)
             .await;
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_job_without_a_handler_fails_on_postgres() {
+        let (pg_url, _container) = setup_postgres_database().await;
+        let qcfg = PostgresQueueConfig {
+            uri: pg_url,
+            dangerously_flush: false,
+            enable_logging: false,
+            max_connections: 2,
+            min_connections: 1,
+            connect_timeout: 500,
+            idle_timeout: 500,
+            poll_interval_sec: 1,
+            num_workers: 1,
+            reaper: None,
+            retention: None,
+        };
+        let before = create_provider(&qcfg).await.unwrap();
+        let after = create_provider(&qcfg).await.unwrap();
+        crate::jobs::record_tests::fails_until_registered(
+            std::sync::Arc::new(before),
+            std::sync::Arc::new(after),
+            "on postgres",
+        )
+        .await;
     }
 
     #[tokio::test]
@@ -1857,20 +1884,22 @@ mod tests {
             .await
             .expect("Failed to enqueue job");
 
-        struct PanicWorker;
-        #[async_trait::async_trait]
-        impl BackgroundWorker<()> for PanicWorker {
-            fn build(_ctx: &crate::app::AppContext) -> Self {
-                Self
-            }
-            async fn perform(&self, _args: ()) -> crate::Result<()> {
+        struct PanicJob;
+        impl crate::jobs::Job for PanicJob {
+            type Args = Json<()>;
+            async fn perform(
+                _ctx: &crate::app::AppContext,
+                Json(_args): Json<()>,
+            ) -> crate::Result<()> {
                 panic!("intentional panic for testing");
             }
         }
 
         let mut registry = JobRegistry::new();
-        let handler =
-            crate::bgworker::erase_worker(PanicWorker, crate::bgworker::JobScope::default());
+        let handler = crate::bgworker::erase_job::<PanicJob>(
+            tests_cfg::app::get_app_context().await,
+            crate::bgworker::JobScope::default(),
+        );
         assert!(registry
             .insert_handler("PanicJob".to_string(), handler)
             .is_ok());
@@ -2235,14 +2264,12 @@ mod tests {
         )
     }
 
-    #[async_trait::async_trait]
-    impl BackgroundWorker<()> for Flaky {
-        fn build(_ctx: &crate::app::AppContext) -> Self {
-            unreachable!()
-        }
-        async fn perform(&self, (): ()) -> crate::Result<()> {
-            let run = self.runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if run < self.fail_first {
+    impl crate::jobs::Job for Flaky {
+        type Args = Json<()>;
+        async fn perform(ctx: &crate::app::AppContext, Json(()): Json<()>) -> crate::Result<()> {
+            let flaky = ctx.shared_store.get_ref::<Self>().unwrap();
+            let run = flaky.runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if run < flaky.fail_first {
                 Err(crate::Error::string("flaky failure"))
             } else {
                 Ok(())
@@ -2250,12 +2277,14 @@ mod tests {
         }
     }
 
-    fn registry_with(worker: Flaky, policy: Option<RetryPolicy>) -> JobRegistry {
+    async fn registry_with(flaky: Flaky, policy: Option<RetryPolicy>) -> JobRegistry {
+        let ctx = tests_cfg::app::get_app_context().await;
+        ctx.shared_store.insert(flaky);
         let mut registry = JobRegistry::new();
         registry
             .insert_handler(
                 "Flaky".to_string(),
-                crate::bgworker::erase_worker(worker, crate::bgworker::JobScope::default()),
+                crate::bgworker::erase_job::<Flaky>(ctx, crate::bgworker::JobScope::default()),
             )
             .unwrap();
         if let Some(policy) = policy {
@@ -2286,7 +2315,7 @@ mod tests {
         let (pool, _container) = setup_pg_test().await;
         let id = enqueue_now(&pool, "Flaky").await;
         let (worker, runs) = flaky(usize::MAX);
-        let registry = registry_with(worker, Some(retrying(2, Duration::ZERO)));
+        let registry = registry_with(worker, Some(retrying(2, Duration::ZERO))).await;
 
         run_for(&registry, &pool, Duration::from_millis(1500)).await;
 
@@ -2300,7 +2329,7 @@ mod tests {
         let (pool, _container) = setup_pg_test().await;
         let id = enqueue_now(&pool, "Flaky").await;
         let (worker, runs) = flaky(1);
-        let registry = registry_with(worker, Some(retrying(3, Duration::ZERO)));
+        let registry = registry_with(worker, Some(retrying(3, Duration::ZERO))).await;
 
         run_for(&registry, &pool, Duration::from_millis(1500)).await;
 
@@ -2313,7 +2342,7 @@ mod tests {
         let (pool, _container) = setup_pg_test().await;
         let id = enqueue_now(&pool, "Flaky").await;
         let (worker, runs) = flaky(usize::MAX);
-        let registry = registry_with(worker, Some(retrying(5, Duration::from_secs(3600))));
+        let registry = registry_with(worker, Some(retrying(5, Duration::from_secs(3600)))).await;
 
         run_for(&registry, &pool, Duration::from_millis(1500)).await;
 
@@ -2332,7 +2361,7 @@ mod tests {
         let (pool, _container) = setup_pg_test().await;
         let id = enqueue_now(&pool, "Flaky").await;
         let (worker, runs) = flaky(usize::MAX);
-        let registry = registry_with(worker, None);
+        let registry = registry_with(worker, None).await;
 
         run_for(&registry, &pool, Duration::from_millis(1500)).await;
 

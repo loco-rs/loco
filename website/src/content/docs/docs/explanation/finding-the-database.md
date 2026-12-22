@@ -26,7 +26,7 @@ When a statement is awaited, loco-orm takes the first of these that applies:
    - every background job, in every worker mode (`BackgroundAsync`, `BackgroundQueue`, `ForegroundBlocking`);
    - every `cargo loco task` run (the scheduler runs tasks this way too);
    - every `cargo loco db` command: migrations, seeds, truncate and dump;
-   - the boot hooks: `after_context`, initializers, `connect_workers`, `on_shutdown`;
+   - the boot hooks: `after_context`, initializers, `on_shutdown`;
    - a request test run through `request(..)`;
    - a task started with [`loco_rs::spawn`](#4-tasks-you-spawn-yourself);
    - a transaction block (see [§3](#3-transactions));

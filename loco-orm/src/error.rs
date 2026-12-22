@@ -864,6 +864,19 @@ pub enum Error {
         /// The versions that are not applied, in the order they would run.
         versions: Vec<i64>,
     },
+    /// SeaORM migrated this database (Loco 1.x) and `schema_migrations` records none of the
+    /// migrations it applied, so they would run again. Nothing was changed;
+    /// [`Migrator::import`](crate::migrate::Migrator::import) records them.
+    UnimportedMigrations {
+        /// How many migrations `seaql_migrations` lists.
+        count: usize,
+    },
+    /// `seaql_migrations` names migrations that are not in the code, so
+    /// [`Migrator::import`](crate::migrate::Migrator::import) changed nothing.
+    UnmatchedMigrations {
+        /// The names, as `seaql_migrations` has them.
+        names: Vec<String>,
+    },
     /// Any other database error.
     Database(DatabaseError),
 }
@@ -1074,6 +1087,8 @@ impl Error {
             Self::UnknownMigrationVersion { .. } => "unknown_migration_version",
             Self::InvalidMigrationTimestamp { .. } => "invalid_migration_timestamp",
             Self::PendingMigrations { .. } => "pending_migrations",
+            Self::UnimportedMigrations { .. } => "unimported_migrations",
+            Self::UnmatchedMigrations { .. } => "unmatched_migrations",
             Self::Database(_) => "database",
         }
     }
@@ -1312,6 +1327,19 @@ impl fmt::Display for Error {
                 }
                 Ok(())
             }
+            Self::UnimportedMigrations { count } => write!(
+                f,
+                "this database was migrated by Loco 1.x: `seaql_migrations` lists {count} applied \
+                 migration{} and `schema_migrations` records none of them. Nothing was changed. \
+                 Run `cargo loco db migrations import` to carry the records over",
+                if *count == 1 { "" } else { "s" }
+            ),
+            Self::UnmatchedMigrations { names } => write!(
+                f,
+                "`seaql_migrations` lists migrations that are not in the app: {}. Nothing was \
+                 changed. Give each one a module of the same name in `src/migrations/`",
+                names.join(", ")
+            ),
             Self::Database(e) => write!(f, "database error: {}", e.message),
         }
     }

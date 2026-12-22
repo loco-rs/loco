@@ -109,17 +109,35 @@ app.assert_performed_jobs(1);
 
 See [request tests](/docs/how-to/request-tests#4-jobs-mails-and-tasks).
 
-## Workers: tags, priorities, bulk
+## Delays, priorities, unique jobs, bulk
 
-The lower-level `BackgroundWorker` trait, registered in `Hooks::connect_workers`, has what `Job` does not: tags, a priority per enqueue, and `perform_all_later`. `cargo loco generate worker report_worker` writes one under `src/workers/`.
+Options for one enqueue go in `set()`, as Active Job's `set(wait: ..)`:
 
 ```rust
-DownloadWorker::perform_later_with_priority(&ctx, args, Some(50)).await?;
-let job_ids = DownloadWorker::perform_all_later(&ctx, args_list).await?;
+DownloadJob::set().wait(Duration::from_secs(600)).perform_later(&ctx, &args).await?;
+DownloadJob::set().queue("low").priority(50).perform_later(&ctx, &args).await?;
+
+// adds nothing while a job with this key is still queued
+DownloadJob::set().unique(format!("download:{id}")).perform_later(&ctx, &args).await?;
+
+// one round trip, all or nothing; returns the job ids in order
+let job_ids = DownloadJob::perform_all_later(&ctx, &args_list).await?;
+```
+
+`wait_until` takes a time, and a higher `priority` runs first. `unique` needs the Postgres or SQLite queue and does not combine with a delay.
+
+## Tags
+
+Tags choose which worker process runs a job. Declare them on the job:
+
+```rust
+fn tags() -> &'static [&'static str] {
+    &["download"]
+}
 ```
 
 ```sh
-cargo loco start --worker download,network   # only jobs with these tags
+cargo loco start --worker download,network   # only jobs with one of these tags
 ```
 
 ## Reference

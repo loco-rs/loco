@@ -22,12 +22,23 @@
 //! NotifyCommentersJob::perform_later(&ctx, &post).await?;
 //! ```
 //!
+//! [`Job::set`] changes one enqueue: when it runs, on which queue, how
+//! urgently, or at most once per key (Rails' `set`):
+//!
+//! ```rust,ignore
+//! NotifyCommentersJob::set()
+//!     .wait(Duration::from_secs(600))
+//!     .perform_later(&ctx, &post)
+//!     .await?;
+//! ```
+//!
 //! `perform_later` hands the job to `ctx.queue_provider`; a test
 //! environment runs it inline or keeps it in an in-memory queue for
 //! assertions. `perform` runs with the app's database in scope.
 
-use std::{any::type_name, future::Future, pin::Pin};
+use std::{any::type_name, future::Future, pin::Pin, time::Duration};
 
+use chrono::{DateTime, Utc};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
 
@@ -56,6 +67,11 @@ const GLOBAL_ID: &str = "_aj_globalid";
 ///
 /// Every model implements it. A plain value goes in [`Json`]; any other
 /// argument type implements it by hand.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be a job's argument",
+    label = "this type does not implement `JobArgs`",
+    note = "a plain value goes in `Json`: `type Args = Json<{Self}>`, where the value is `Serialize + DeserializeOwned + Send + Sync + 'static`"
+)]
 pub trait JobArgs: Sized + Send + Sync + 'static {
     /// The queued form of the argument.
     ///
@@ -162,6 +178,11 @@ where
 /// Implement [`Job::perform`]; call [`Job::perform_later`] to queue it or
 /// [`Job::perform_now`] to run it in place. Register the type in
 /// `Hooks::jobs` so a worker process can run it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a `Job`",
+    label = "this type must implement `Job`",
+    note = "generate one with `cargo loco generate job <name>`"
+)]
 pub trait Job: Sized + Send + Sync + 'static {
     /// What the job receives. A model record is queued as its id.
     type Args: JobArgs;
@@ -173,9 +194,17 @@ pub trait Job: Sized + Send + Sync + 'static {
         None
     }
 
+    /// The tags the job is queued with. A worker process started with
+    /// `--worker=<tags>` runs only the jobs that carry one of them.
+    #[must_use]
+    fn tags() -> &'static [&'static str] {
+        &[]
+    }
+
     /// How many times a failed run is retried before the job is marked
     /// failed (Rails' `retry_on attempts:`). `0` makes the first failure
-    /// final.
+    /// final. Only the Postgres and `SQLite` queues retry; registering a job
+    /// with retries on another one is an error.
     #[must_use]
     fn max_retries() -> u32 {
         0
@@ -184,12 +213,13 @@ pub trait Job: Sized + Send + Sync + 'static {
     /// Delay before the first retry; each later retry waits twice as long,
     /// up to an hour (Rails' `retry_on wait:`).
     #[must_use]
-    fn retry_backoff() -> std::time::Duration {
-        std::time::Duration::from_secs(5)
+    fn retry_backoff() -> Duration {
+        Duration::from_secs(5)
     }
 
     /// The name the job is queued under: the type's name without its module
-    /// path (`NotifyCommentersJob`).
+    /// path (`NotifyCommentersJob`). Return the old name here after renaming
+    /// a job, so those already queued still run.
     #[must_use]
     fn job_name() -> &'static str {
         let full = type_name::<Self>();
@@ -205,8 +235,14 @@ pub trait Job: Sized + Send + Sync + 'static {
     /// [`Job::max_retries`] times.
     fn perform(ctx: &AppContext, args: Self::Args) -> impl Future<Output = Result<()>> + Send;
 
-    /// Queues the job with `args` and returns once it is enqueued (Rails'
-    /// `perform_later`). A record is queued as its id.
+    /// Options for the next `perform_later` or `perform_all_later` (Rails'
+    /// `set`): `DigestJob::set().queue("low").priority(5)`.
+    fn set() -> ConfiguredJob<Self> {
+        ConfiguredJob::default()
+    }
+
+    /// Queues the job with `args` and returns its id once it is enqueued
+    /// (Rails' `perform_later`). A record is queued as its id.
     ///
     /// What happens follows `workers.mode`: `BackgroundQueue` stores the job
     /// on `ctx.queue_provider` for a worker; `ForegroundBlocking` runs it
@@ -222,54 +258,24 @@ pub trait Job: Sized + Send + Sync + 'static {
     fn perform_later(
         ctx: &AppContext,
         args: &Self::Args,
-    ) -> impl Future<Output = Result<()>> + Send {
-        let queued = args
-            .serialize_args()
-            .map(|arguments| envelope::<Self>(&arguments));
-        async move {
-            let data = queued?;
-            let described = envelope_arguments(&data)
-                .and_then(|args| instrumentation::describe_job(Self::job_name(), args));
-            match &ctx.config.workers.mode {
-                WorkerMode::BackgroundQueue => {
-                    let queue = ctx
-                        .queue_provider
-                        .as_ref()
-                        .ok_or(Error::QueueProviderMissing)?;
-                    queue
-                        .enqueue(
-                            Self::job_name().to_string(),
-                            Some(queue_of::<Self>().to_string()),
-                            data,
-                            None,
-                            None,
-                        )
-                        .await?;
-                    instrumentation::job_enqueued(described);
-                    Ok(())
-                }
-                WorkerMode::ForegroundBlocking => {
-                    instrumentation::job_enqueued(described);
-                    let run = run_queued::<Self>(ctx, data);
-                    performing(Self::job_name(), "inline", run).await
-                }
-                WorkerMode::BackgroundAsync => {
-                    instrumentation::job_enqueued(described);
-                    let ctx = ctx.clone();
-                    crate::spawn(async move {
-                        let run = run_queued::<Self>(&ctx, data);
-                        if let Err(err) = performing(Self::job_name(), "async", run).await {
-                            tracing::error!(
-                                job = Self::job_name(),
-                                error = %err,
-                                "job failed"
-                            );
-                        }
-                    });
-                    Ok(())
-                }
-            }
-        }
+    ) -> impl Future<Output = Result<String>> + Send {
+        Self::set().perform_later(ctx, args)
+    }
+
+    /// Queues one job per entry of `args` in one round trip to the queue and
+    /// returns their ids in the same order (Rails' `perform_all_later`).
+    ///
+    /// The built-in queues store all of them or none. Run inline, the jobs
+    /// run in order and the first failure stops the rest.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Job::perform_later`].
+    fn perform_all_later(
+        ctx: &AppContext,
+        args: &[Self::Args],
+    ) -> impl Future<Output = Result<Vec<String>>> + Send {
+        Self::set().perform_all_later(ctx, args)
     }
 
     /// Runs the job in place, without the queue (Rails' `perform_now`).
@@ -282,23 +288,284 @@ pub trait Job: Sized + Send + Sync + 'static {
     }
 }
 
-/// The queue `J` goes to.
-fn queue_of<J: Job>() -> &'static str {
-    J::queue().unwrap_or(DEFAULT_QUEUE)
+#[derive(Clone, Copy, Default)]
+enum When {
+    #[default]
+    Now,
+    In(Duration),
+    At(DateTime<Utc>),
+}
+
+type PriorityOf<A> = Box<dyn Fn(&A) -> i32 + Send + Sync>;
+
+/// A job with options for one enqueue, from [`Job::set`] (Rails'
+/// `ActiveJob::ConfiguredJob`).
+#[must_use = "options do nothing until `perform_later` or `perform_all_later` is called"]
+pub struct ConfiguredJob<J: Job> {
+    when: When,
+    queue: Option<String>,
+    priority: Option<PriorityOf<J::Args>>,
+    unique: Option<String>,
+}
+
+impl<J: Job> Default for ConfiguredJob<J> {
+    fn default() -> Self {
+        Self {
+            when: When::Now,
+            queue: None,
+            priority: None,
+            unique: None,
+        }
+    }
+}
+
+impl<J: Job> std::fmt::Debug for ConfiguredJob<J> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConfiguredJob")
+            .field("job", &J::job_name())
+            .field("queue", &self.queue_name())
+            .field("unique", &self.unique)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<J: Job> ConfiguredJob<J> {
+    /// Runs the job once `delay` has passed (Rails' `wait:`).
+    ///
+    /// The Postgres and `SQLite` queues store the delay. `BackgroundAsync`
+    /// sleeps in this process and loses the job on restart;
+    /// `ForegroundBlocking` runs it at once, so a test sees its effect.
+    pub const fn wait(mut self, delay: Duration) -> Self {
+        self.when = When::In(delay);
+        self
+    }
+
+    /// Runs the job at `time`; a time in the past means now (Rails'
+    /// `wait_until:`). See [`ConfiguredJob::wait`].
+    pub const fn wait_until(mut self, time: DateTime<Utc>) -> Self {
+        self.when = When::At(time);
+        self
+    }
+
+    /// Sends the job to `queue` instead of [`Job::queue`] (Rails' `queue:`).
+    pub fn queue(mut self, queue: impl Into<String>) -> Self {
+        self.queue = Some(queue.into());
+        self
+    }
+
+    /// Runs the job before those with a lower priority (Rails' `priority:`,
+    /// though there a lower number goes first). The default is 0.
+    pub fn priority(self, priority: i32) -> Self {
+        self.priority_by(move |_| priority)
+    }
+
+    /// The priority as a function of the arguments, so each job of a
+    /// `perform_all_later` can have its own.
+    pub fn priority_by(
+        mut self,
+        priority: impl Fn(&J::Args) -> i32 + Send + Sync + 'static,
+    ) -> Self {
+        self.priority = Some(Box::new(priority));
+        self
+    }
+
+    /// Queues the job unless one with the same `key` is still waiting; then
+    /// `perform_later` returns that job's id. A job a worker has picked up no
+    /// longer counts, so an event that arrives while it runs gets a run after
+    /// it.
+    ///
+    /// Needs the Postgres or `SQLite` queue. The other worker modes queue
+    /// nothing, so there the job always runs.
+    pub fn unique(mut self, key: impl Into<String>) -> Self {
+        self.unique = Some(key.into());
+        self
+    }
+
+    /// Queues the job with these options. See [`Job::perform_later`].
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Job::perform_later`], and when the queue does not support an
+    /// option or `unique` is combined with a delay.
+    pub fn perform_later(
+        self,
+        ctx: &AppContext,
+        args: &J::Args,
+    ) -> impl Future<Output = Result<String>> + Send {
+        let job = self.serialize(args);
+        async move {
+            let (data, priority) = job?;
+            let run_at = self.run_at(ctx)?;
+            if self.unique.is_some() && run_at.is_some() {
+                return Err(Error::string(
+                    "a unique job cannot be delayed: use `unique` without `wait` or `wait_until`",
+                ));
+            }
+            self.dispatch(ctx, data, priority, run_at).await
+        }
+    }
+
+    /// Queues one job per entry of `args` with these options. See
+    /// [`Job::perform_all_later`].
+    ///
+    /// Delayed jobs are queued one by one, so an error can leave the first
+    /// ones queued.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Job::perform_later`], and when `unique` is set: one key
+    /// cannot name several jobs.
+    pub fn perform_all_later(
+        self,
+        ctx: &AppContext,
+        args: &[J::Args],
+    ) -> impl Future<Output = Result<Vec<String>>> + Send {
+        let jobs = args
+            .iter()
+            .map(|args| self.serialize(args))
+            .collect::<Result<Vec<_>>>();
+        async move {
+            let jobs = jobs?;
+            if self.unique.is_some() {
+                return Err(Error::string(
+                    "`unique` names one job: call `perform_later` for each instead of `perform_all_later`",
+                ));
+            }
+            if jobs.is_empty() {
+                return Ok(Vec::new());
+            }
+            let run_at = self.run_at(ctx)?;
+            if run_at.is_none() && ctx.config.workers.mode == WorkerMode::BackgroundQueue {
+                #[allow(clippy::needless_collect)] // `jobs` moves into the batch
+                let described: Vec<_> = jobs.iter().map(|(data, _)| describe::<J>(data)).collect();
+                let ids = provider(ctx)?
+                    .enqueue_batch(
+                        J::job_name().to_string(),
+                        Some(self.queue_name().to_string()),
+                        jobs,
+                        tags_of::<J>(),
+                    )
+                    .await?;
+                described
+                    .into_iter()
+                    .for_each(instrumentation::job_enqueued);
+                return Ok(ids);
+            }
+            let mut ids = Vec::with_capacity(jobs.len());
+            for (data, priority) in jobs {
+                ids.push(self.dispatch(ctx, data, priority, run_at).await?);
+            }
+            Ok(ids)
+        }
+    }
+
+    fn queue_name(&self) -> &str {
+        self.queue
+            .as_deref()
+            .or_else(|| J::queue())
+            .unwrap_or(DEFAULT_QUEUE)
+    }
+
+    fn run_at(&self, ctx: &AppContext) -> Result<Option<DateTime<Utc>>> {
+        match self.when {
+            When::Now => Ok(None),
+            When::At(time) => Ok(Some(time)),
+            When::In(delay) => chrono::Duration::from_std(delay)
+                .ok()
+                .and_then(|delay| ctx.clock.now().checked_add_signed(delay))
+                .map(Some)
+                .ok_or_else(|| Error::string("`wait`: the delay is out of range")),
+        }
+    }
+
+    /// What the queue stores for a job, and its priority.
+    fn serialize(&self, args: &J::Args) -> Result<(Value, Option<i32>)> {
+        let data = envelope::<J>(self.queue_name(), &args.serialize_args()?);
+        Ok((data, self.priority.as_ref().map(|of| of(args))))
+    }
+
+    /// Queues or runs one job, as `workers.mode` says.
+    async fn dispatch(
+        &self,
+        ctx: &AppContext,
+        data: Value,
+        priority: Option<i32>,
+        run_at: Option<DateTime<Utc>>,
+    ) -> Result<String> {
+        let described = describe::<J>(&data);
+        let mut id = None;
+        match &ctx.config.workers.mode {
+            WorkerMode::BackgroundQueue => {
+                let provider = provider(ctx)?;
+                let name = J::job_name().to_string();
+                let queue = Some(self.queue_name().to_string());
+                let tags = tags_of::<J>();
+                id = if let Some(key) = &self.unique {
+                    provider
+                        .enqueue_unique(name, queue, data, tags, priority, key.clone())
+                        .await?
+                } else if let Some(run_at) = run_at {
+                    provider
+                        .enqueue_at(name, queue, data, tags, priority, run_at)
+                        .await?
+                } else {
+                    provider.enqueue(name, queue, data, tags, priority).await?
+                };
+                instrumentation::job_enqueued(described);
+            }
+            WorkerMode::ForegroundBlocking => {
+                instrumentation::job_enqueued(described);
+                let run = || performing(J::job_name(), "inline", run_queued::<J>(ctx, data));
+                ctx.db_scope_if_unscoped(run).await?;
+            }
+            WorkerMode::BackgroundAsync => {
+                instrumentation::job_enqueued(described);
+                let ctx = ctx.clone();
+                crate::spawn(async move {
+                    if let Some(run_at) = run_at
+                        && let Ok(wait) = (run_at - ctx.clock.now()).to_std()
+                    {
+                        tokio::time::sleep(wait).await;
+                    }
+                    let run = || performing(J::job_name(), "async", run_queued::<J>(&ctx, data));
+                    if let Err(err) = ctx.db_scope_if_unscoped(run).await {
+                        tracing::error!(job = J::job_name(), error = %err, "job failed");
+                    }
+                });
+            }
+        }
+        Ok(id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
+    }
+}
+
+fn provider(ctx: &AppContext) -> Result<&Queue> {
+    ctx.queue_provider
+        .as_deref()
+        .ok_or(Error::QueueProviderMissing)
+}
+
+fn tags_of<J: Job>() -> Option<Vec<String>> {
+    let tags = J::tags();
+    (!tags.is_empty()).then(|| tags.iter().map(ToString::to_string).collect())
+}
+
+fn describe<J: Job>(data: &Value) -> Option<String> {
+    envelope_arguments(data).and_then(|args| instrumentation::describe_job(J::job_name(), args))
 }
 
 /// What the queue stores for a job: its class, queue and serialized
 /// arguments (Rails' job data).
-fn envelope<J: Job>(arguments: &Value) -> Value {
+fn envelope<J: Job>(queue: &str, arguments: &Value) -> Value {
     serde_json::json!({
         JOB_CLASS: J::job_name(),
-        QUEUE_NAME: queue_of::<J>(),
+        QUEUE_NAME: queue,
         ARGUMENTS: arguments,
     })
 }
 
 /// The serialized arguments of a job [`Job::perform_later`] queued, or
-/// `None` for other queued data (a `BackgroundWorker`'s).
+/// `None` for other queued data (a job queued by Loco 1.x is its bare
+/// arguments).
 pub(crate) fn envelope_arguments(data: &Value) -> Option<&Value> {
     let map = data.as_object()?;
     if !map.get(JOB_CLASS).is_some_and(Value::is_string) {
@@ -313,7 +580,8 @@ pub(crate) fn envelope_queue(data: &Value) -> Option<&str> {
     data.get(QUEUE_NAME).and_then(Value::as_str)
 }
 
-/// Runs `J` on queued `data`: finds its arguments again, then performs.
+/// Runs `J` on queued `data`: finds its arguments again, then performs. Bare
+/// arguments, as Loco 1.x queued them, are taken as they are.
 pub(crate) async fn run_queued<J: Job>(ctx: &AppContext, data: Value) -> Result<()> {
     let arguments = envelope_arguments(&data).cloned().unwrap_or(data);
     let args = J::Args::deserialize_args(arguments).await?;
@@ -331,7 +599,8 @@ fn connect<'a, J: Job>(
 }
 
 /// The app's jobs, as `Hooks::jobs` lists them. A job that is not listed
-/// cannot be run by a worker.
+/// cannot be run by a worker: once queued, it fails there with an error that
+/// names it.
 #[derive(Default)]
 pub struct Jobs {
     names: Vec<&'static str>,
@@ -418,14 +687,14 @@ mod tests {
 
     #[test]
     fn the_envelope_names_class_queue_and_arguments() {
-        let data = envelope::<TallyJob>(&serde_json::json!(3));
+        let data = envelope::<TallyJob>(DEFAULT_QUEUE, &serde_json::json!(3));
         assert_eq!(
             data,
             serde_json::json!({"job_class": "TallyJob", "queue_name": "default", "arguments": 3})
         );
         assert_eq!(envelope_arguments(&data), Some(&serde_json::json!(3)));
         assert_eq!(envelope_queue(&data), Some("default"));
-        // A `BackgroundWorker`'s args are not an envelope.
+        // Arguments queued by Loco 1.x are not an envelope.
         let plain = serde_json::json!({"arguments": 1});
         assert_eq!(envelope_arguments(&plain), None);
         assert_eq!(envelope_queue(&plain), None);
@@ -433,7 +702,7 @@ mod tests {
 
     #[test]
     fn a_queued_job_shows_its_arguments_queue_and_last_error() {
-        let mut data = envelope::<TallyJob>(&serde_json::json!(3));
+        let mut data = envelope::<TallyJob>(DEFAULT_QUEUE, &serde_json::json!(3));
         data["error"] = serde_json::json!("boom");
         let job = crate::bgworker::Job {
             id: "1".into(),
@@ -707,5 +976,204 @@ pub(crate) mod record_tests {
 
         queue.shutdown().unwrap();
         let _ = worker.await;
+    }
+
+    static LATE_SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    struct LateJob;
+
+    impl Job for LateJob {
+        type Args = Json<String>;
+
+        async fn perform(_ctx: &AppContext, Json(marker): Json<String>) -> Result<()> {
+            LATE_SEEN.lock().unwrap().push(marker);
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_job_without_a_handler_fails_and_can_be_retried_once_it_has_one() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let cfg = queue_config(&tree.root);
+        let before = crate::bgworker::sqlt::create_provider(&cfg).await.unwrap();
+        let after = crate::bgworker::sqlt::create_provider(&cfg).await.unwrap();
+        fails_until_registered(Arc::new(before), Arc::new(after), "on sqlite").await;
+    }
+
+    /// Runs a worker on `before`, which does not know `LateJob`, then retries
+    /// the failed job and runs a worker on `after`, which does. Both are
+    /// connected to the same backend.
+    pub(crate) async fn fails_until_registered(
+        before: Arc<Queue>,
+        after: Arc<Queue>,
+        marker: &str,
+    ) {
+        before.setup().await.unwrap();
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        ctx.queue_provider = Some(before.clone());
+        let id = LateJob::perform_later(&ctx, &Json(marker.to_string()))
+            .await
+            .unwrap();
+
+        let worker = {
+            let queue = before.clone();
+            tokio::spawn(async move { queue.run(vec![]).await })
+        };
+        wait_for(&before, &id, &JobStatus::Failed).await;
+        before.shutdown().unwrap();
+        let _ = worker.await;
+
+        let failed = before
+            .list_jobs(&JobFilter {
+                status: Some(vec![JobStatus::Failed]),
+                ..JobFilter::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].id, id);
+        let reason = failed[0].last_error().unwrap_or_default().to_string();
+        assert!(
+            reason.contains("no job named `LateJob` is registered"),
+            "{reason}"
+        );
+
+        let mut jobs = Jobs::new();
+        jobs.register::<LateJob>();
+        ctx.queue_provider = Some(after.clone());
+        jobs.connect(&after, &ctx).await.unwrap();
+        assert_eq!(after.retry_failed(Some(&id)).await.unwrap(), 1);
+        let worker = {
+            let queue = after.clone();
+            tokio::spawn(async move { queue.run(vec![]).await })
+        };
+        wait_for(&after, &id, &JobStatus::Completed).await;
+        assert!(LATE_SEEN.lock().unwrap().iter().any(|seen| seen == marker));
+        after.shutdown().unwrap();
+        let _ = worker.await;
+    }
+
+    static MOVED_SEEN: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+    #[derive(Debug, Serialize, serde::Deserialize)]
+    struct DownloadArgs {
+        user: u64,
+    }
+
+    /// The `Job` a 1.x `DownloadWorker` became.
+    struct DownloadJob;
+
+    impl Job for DownloadJob {
+        type Args = Json<DownloadArgs>;
+
+        fn job_name() -> &'static str {
+            "DownloadWorker"
+        }
+
+        async fn perform(_ctx: &AppContext, Json(args): Json<DownloadArgs>) -> Result<()> {
+            MOVED_SEEN.lock().unwrap().push(args.user);
+            Ok(())
+        }
+    }
+
+    /// Jobs a 1.x app left in the queue: the bare arguments under the worker's
+    /// name. One runs, one no longer decodes and one has no job of its name.
+    #[tokio::test]
+    async fn jobs_queued_by_1x_run_or_fail_with_the_reason() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let queue = Arc::new(
+            crate::bgworker::sqlt::create_provider(&queue_config(&tree.root))
+                .await
+                .unwrap(),
+        );
+        queue.setup().await.unwrap();
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        ctx.queue_provider = Some(queue.clone());
+        let mut jobs = Jobs::new();
+        jobs.register::<DownloadJob>();
+        jobs.connect(&queue, &ctx).await.unwrap();
+
+        let mut ids = Vec::new();
+        for (name, args) in [
+            ("DownloadWorker", serde_json::json!({"user": 7})),
+            ("DownloadWorker", serde_json::json!({"user": "seven"})),
+            ("ReportWorker", serde_json::json!({"user": 7})),
+        ] {
+            let id = queue
+                .enqueue(name.to_string(), None, args, None, None)
+                .await
+                .unwrap();
+            ids.push(id.expect("the provider returns the job's id"));
+        }
+
+        let worker = {
+            let queue = queue.clone();
+            tokio::spawn(async move { queue.run(vec![]).await })
+        };
+        wait_for(&queue, &ids[0], &JobStatus::Completed).await;
+        assert_eq!(*MOVED_SEEN.lock().unwrap(), [7]);
+
+        let undecodable = wait_for(&queue, &ids[1], &JobStatus::Failed).await;
+        let reason = undecodable.last_error().unwrap_or_default().to_string();
+        assert!(reason.contains("invalid type"), "{reason}");
+
+        let unknown = wait_for(&queue, &ids[2], &JobStatus::Failed).await;
+        let reason = unknown.last_error().unwrap_or_default().to_string();
+        assert!(reason.contains("ReportWorker"), "{reason}");
+        assert!(reason.contains("Hooks::jobs"), "{reason}");
+
+        queue.shutdown().unwrap();
+        let _ = worker.await;
+    }
+
+    #[tokio::test]
+    async fn set_chooses_the_delay_queue_priority_and_uniqueness_of_one_call() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let queue = Arc::new(
+            crate::bgworker::sqlt::create_provider(&queue_config(&tree.root))
+                .await
+                .unwrap(),
+        );
+        queue.setup().await.unwrap();
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        ctx.queue_provider = Some(queue.clone());
+
+        let args = Json(DownloadArgs { user: 1 });
+        let id = DownloadJob::set()
+            .queue("bulk")
+            .priority(7)
+            .wait(std::time::Duration::from_secs(3600))
+            .perform_later(&ctx, &args)
+            .await
+            .unwrap();
+        let job = queue.get_job(&id).await.unwrap().expect("the queued job");
+        assert_eq!(job.queue_name(), "bulk");
+        assert_eq!(job.priority, 7);
+        assert!(
+            job.run_at > crate::clock::now() + std::time::Duration::from_secs(3000),
+            "{job:?}"
+        );
+
+        let first = DownloadJob::set()
+            .unique("download-1")
+            .perform_later(&ctx, &args)
+            .await
+            .unwrap();
+        let second = DownloadJob::set()
+            .unique("download-1")
+            .perform_later(&ctx, &args)
+            .await
+            .unwrap();
+        assert_eq!(first, second);
+
+        let batch = [
+            Json(DownloadArgs { user: 1 }),
+            Json(DownloadArgs { user: 2 }),
+        ];
+        let ids = DownloadJob::perform_all_later(&ctx, &batch).await.unwrap();
+        assert_eq!(ids.len(), 2);
     }
 }

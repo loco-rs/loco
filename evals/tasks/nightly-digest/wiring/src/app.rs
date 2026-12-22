@@ -1,17 +1,17 @@
 use crate::settings::AppSettings;
 #[allow(unused_imports)]
 use crate::{routes, 
-    initializers, models::users::User, tasks, workers::downloader::DownloadWorker,
+    initializers, jobs::download_job::DownloadJob, models::users::User, tasks,
 };
 use async_trait::async_trait;
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
     db,
     environment::Environment,
+    jobs::Jobs,
     task::Tasks,
     Result,
 };
@@ -57,9 +57,8 @@ impl Hooks for App {
     fn routes(routes: &mut RouteSet) {
         routes::draw(routes);
     }
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(DownloadWorker::build(ctx)).await?;
-        Ok(())
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
     }
 
     #[allow(unused_variables)]

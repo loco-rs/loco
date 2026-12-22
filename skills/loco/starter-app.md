@@ -1,7 +1,7 @@
 # The app you are standing in
 
 `loco new` does not produce an empty project. It produces a working app with
-authentication, a user model, mailers, example tasks, an example worker, and a
+authentication, a user model, mailers, example tasks, an example job, and a
 passing test suite. **Most of what you are about to be asked to build already
 has a working example in the tree.**
 
@@ -64,7 +64,7 @@ With a database (`--db sqlite|postgres`), which is the common case:
 
 ```
 src/
-  app.rs                    Hooks impl — workers, tasks, initializers are registered HERE
+  app.rs                    Hooks impl — jobs, tasks, initializers are registered HERE
   routes.rs                 every route is drawn HERE
   controllers/sessions.rs   sign in and out
   controllers/passwords.rs  reset a password by mail
@@ -76,9 +76,9 @@ src/
   tasks/user_delete.rs      a second working Task
   jobs/download_job.rs      a working Job
   views/common.rs           Page<T> and ApiError; `scaffold` adds views/<plural>.rs (a ts-rs `<Model>View`) beside it
-  fixtures/users.yaml       seed data
   migrations/mod.rs         `orm::migrations!` — the list of migrations, in order
   migrations/m..._create_users_and_sessions.rs  the users and sessions tables
+db/seeds/users.yaml         seed data for `cargo loco db seed`
 tests/
   requests/sessions.rs      request tests for signing in
   requests/prepare_data.rs  init_user_login and auth_header

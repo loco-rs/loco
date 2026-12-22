@@ -79,10 +79,6 @@ impl Hooks for App {
         direct_upload_routes(set);
     }
 
-    async fn connect_workers(_ctx: &AppContext, _q: &crate::bgworker::Queue) -> Result<()> {
-        Ok(())
-    }
-
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
         Ok(ctx
             .into_builder()

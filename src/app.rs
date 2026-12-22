@@ -21,7 +21,7 @@ use crate::error_reporter::ErrorReporter;
 use crate::mailer::EmailSender;
 
 use crate::{
-    bgworker::{self, Queue},
+    bgworker,
     boot::{shutdown_signal, BootResult, ServeParams, StartMode},
     cache::{self},
     clock::Clock,
@@ -820,15 +820,6 @@ pub trait Hooks: Send + 'static {
         async move { Ok(ctx) }
     }
 
-    /// Connects custom workers to the application using the provided
-    /// [`Queue`] and [`AppContext`]. Defaults to registering no workers.
-    fn connect_workers(
-        _ctx: &AppContext,
-        _queue: &Queue,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
-
     /// Lists the app's [`Task`](crate::task::Task)s (`tasks.register(PublishPost)`),
     /// so `cargo loco task <name>` can run them. Defaults to none.
     fn tasks(_tasks: &mut Tasks) {}
@@ -836,8 +827,8 @@ pub trait Hooks: Send + 'static {
     /// Lists the app's [`Job`](crate::jobs::Job) types (`jobs.register::<NotifyCommentersJob>()`),
     /// so a worker can run what `perform_later` queued. Defaults to none.
     ///
-    /// Boot registers each on the queue after `connect_workers`, which still
-    /// registers the `BackgroundWorker` types.
+    /// A job that is not listed fails when a worker picks it up, with an
+    /// error that names it.
     fn jobs(_jobs: &mut crate::jobs::Jobs) {}
 
     /// Lists the app's models (`models.register::<Post>()`): what `cargo loco

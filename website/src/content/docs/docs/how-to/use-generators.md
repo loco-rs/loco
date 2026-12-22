@@ -9,7 +9,7 @@ Goal: scaffold application code (models, migrations, controllers, workers, maile
 
 ## 1. Know the constraint: debug builds only
 
-`cargo loco generate` (alias `g`) is compiled only in debug builds — `#[cfg(debug_assertions)]` gates the whole subcommand (`src/cli.rs`). It's available whenever you run your app the normal dev way (`cargo run`, `cargo loco start`, `cargo test`), but it is **not present in a `--release` binary**. `model`/`migration`/`scaffold` are additionally gated on a database feature (`sqlite` or `postgres`).
+`cargo loco generate` (alias `g`) is compiled only in debug builds — `#[cfg(debug_assertions)]` gates the whole subcommand (`src/cli.rs`). It's available whenever you run your app the normal dev way (`cargo run`, `cargo loco start`, `cargo test`), but it is **not present in a `--release` binary**. `model`/`migration`/`scaffold` also need a database feature: `sqlite` (on by default) or `postgres`.
 
 ## 2. Run a generator
 

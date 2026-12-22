@@ -1338,10 +1338,12 @@ since they restate the trait's own API.
 - `variant` **TransactionAborted** — The PostgreSQL transaction is aborted; only rollback is accepted
 - `variant` **TransactionIsolation** — A transaction isolation level cannot be applied: a block already inside a transaction asked for…
 - `variant` **UnfilteredWrite** — `delete_all` or `update_all` on a query with no filter, without `.all_rows()`
+- `variant` **UnimportedMigrations** — SeaORM migrated this database (Loco 1.x) and `schema_migrations` records none of the migrations it…
 - `variant` **UniqueViolation** — Unique or primary-key violation
 - `variant` **UnknownAttribute** — A string attribute name no column, alias or attribute of the model answers to (Rails…
 - `variant` **UnknownMigrationVersion** — `up_to`, `down_to` or `Migrator::run` named a version that is not in the code (Rails…
 - `variant` **UnknownPrimaryKey** — A reflection asked for the primary key of a model that has none (Rails…
+- `variant` **UnmatchedMigrations** — `seaql_migrations` names migrations that are not in the code, so…
 - `variant` **Unsupported** — The dialect cannot do this
 - `variant` **Validation** — Validation failed before any statement was sent
 - `variant` **ValueOutOfRange** — A numeric or date value is outside the column's range
@@ -3016,6 +3018,7 @@ since they restate the trait's own API.
 - `struct` **ExclusionSpec**` { table: String, name: String, name_given: bool, expression: String, using: Option<String>, where_: Option<String>, deferrable: Option<Deferral> }` — An exclusion constraint (PostgreSQL)
 - `struct` **ForeignKeyBuilder** — A foreign key: `on_delete`, `on_update`, `deferrable`, `deferrable_immediate`, `validate`…
 - `struct` **ForeignKeySpec**` { table: String, name: String, columns: Vec<String>, ref_table: String, ref_columns: Vec<String>, on_delete: Option<OnDelete>, on_update: Option<OnDelete>, deferrable: bool, initially_immediate: bool, validate: bool, if_exists: bool }` — A foreign key and its options
+- `struct` **ImportedMigration**` { source: String, version: i64, name: String, applied_at: Timestamp }` — One row of `seaql_migrations` and the migration in the code it stands for
 - `struct` **IndexBuilder** — An index: `unique`, `name`, `where_`, `expression`, `nulls_not_distinct`, `concurrently`, `using`
 - `struct` **IndexSpec**` { table: String, name: String, columns: Vec<String>, expression: Option<String>, unique: bool, where_: Option<String>, nulls_not_distinct: bool, concurrently: bool, using: Option<String>, include: Vec<String>, desc: Vec<String>, lengths: Vec<(String, u32)>, if_exists: bool, comment: Option<String> }` — An index and its options
 - `struct` **InternalMetadata** — Where the metadata lives and whether it is kept (Rails `use_metadata_table`)
@@ -3025,6 +3028,7 @@ since they restate the trait's own API.
 - `struct` **MigrateOptions**` { version: Option<String>, scope: Option<String>, verbose: bool }` — What `migrate` runs and prints
 - `struct` **MigrateOutcome**` { applied: Vec<Applied>, output: String }` — What `migrate` did
 - `struct` **MigrationFile**` { version: i64, name: String, scope: Option<String>, path: PathBuf }` — One migration file: `<version>_<name>[.<scope>].<ext>`, e.g.…
+- `struct` **MigrationImport**` { imported: Vec<ImportedMigration>, recorded: Vec<ImportedMigration>, unmatched: Vec<String>, pending: Vec<(i64, String)> }` — What [`Migrator::import_plan`] found and [`Migrator::import`] did
 - `enum` **MigrationState** — A migration's state in `status`
 - `struct` **Migrations** — The ordered list of an app's migrations; `migrations!` builds it
 - `struct` **Migrator** — Applies `Migrations` to one `Db`
@@ -3482,6 +3486,8 @@ since they restate the trait's own API.
 
 ### `Migrator`
 
+- **import**`(self: &Self) -> Result<MigrationImport>`
+- **import_plan**`(self: &Self) -> Result<MigrationImport>`
 - **messages**`(self: &Self) -> Vec<String>`
 - **take_messages**`(self: &Self) -> Vec<String>`
 - **with_advisory_lock**`(self: &Self, f: impl Trait) -> Result<T>`
@@ -3489,6 +3495,7 @@ since they restate the trait's own API.
 #### `impl`
 
 - **advisory_lock_id**`(self: &Self) -> Result<i64>`
+- **check_imported**`(self: &Self) -> Result<()>`
 - **check_pending**`(self: &Self) -> Result<()>`
 - **current_version**`(self: &Self) -> Result<Option<i64>>`
 - **down**`(self: &Self, steps: u32) -> Result<Vec<Applied>>`

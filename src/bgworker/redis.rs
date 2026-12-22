@@ -74,7 +74,7 @@ impl JobRegistry {
     }
 
     /// Inserts a pre-erased job handler under `name` (see
-    /// [`super::erase_worker`]).
+    /// [`super::erase_job`]).
     ///
     /// # Errors
     ///
@@ -169,7 +169,13 @@ impl JobRegistry {
                                 }
                             }
                         } else {
-                            error!(job = job.name, "no handler found for job");
+                            let err = super::unregistered(&job.name);
+                            error!(job_id = job.id, name = job.name, err = %err, "job failed");
+                            if let Err(err) =
+                                fail_job_with_conn(&mut conn, &job.id, &queue_name, &err).await
+                            {
+                                error!(err = err.to_string(), job = ?job, "cannot fail job");
+                            }
                         }
                     } else {
                         tokio::select! {
@@ -1332,7 +1338,7 @@ pub async fn create_provider(qcfg: &RedisQueueConfig) -> Result<Queue> {
 mod tests {
     use super::*;
     use crate::{
-        bgworker::BackgroundWorker,
+        jobs::Json,
         tests_cfg::redis::{setup_redis_container, TestRedis},
     };
     use chrono::Utc;
@@ -2019,22 +2025,24 @@ mod tests {
         let mut registry = JobRegistry::new();
 
         // Create a mock worker
-        struct TestWorker;
-        #[async_trait::async_trait]
-        impl BackgroundWorker<String> for TestWorker {
-            fn build(_ctx: &crate::app::AppContext) -> Self {
-                Self
-            }
+        struct TestJob;
+        impl crate::jobs::Job for TestJob {
+            type Args = Json<String>;
 
-            async fn perform(&self, args: String) -> crate::Result<()> {
+            async fn perform(
+                _ctx: &crate::app::AppContext,
+                Json(args): Json<String>,
+            ) -> crate::Result<()> {
                 assert_eq!(args, "test args");
                 Ok(())
             }
         }
 
         // Register worker
-        let handler =
-            crate::bgworker::erase_worker(TestWorker, crate::bgworker::JobScope::default());
+        let handler = crate::bgworker::erase_job::<TestJob>(
+            crate::tests_cfg::app::get_app_context().await,
+            crate::bgworker::JobScope::default(),
+        );
         assert!(registry
             .insert_handler("TestJob".to_string(), handler)
             .is_ok());
@@ -2511,6 +2519,27 @@ mod tests {
         };
         let queue = create_provider(&qcfg).await.unwrap();
         crate::jobs::record_tests::runs_jobs_on(Arc::new(queue), "on redis", false).await;
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_job_without_a_handler_fails_on_redis() {
+        let (redis_url, _container) = setup_redis_container().await;
+        let qcfg = RedisQueueConfig {
+            uri: redis_url,
+            dangerously_flush: false,
+            queues: None,
+            num_workers: 1,
+            reaper: None,
+        };
+        let before = create_provider(&qcfg).await.unwrap();
+        let after = create_provider(&qcfg).await.unwrap();
+        crate::jobs::record_tests::fails_until_registered(
+            Arc::new(before),
+            Arc::new(after),
+            "on redis",
+        )
+        .await;
     }
 
     // `Client::open` does not eagerly connect, so these wiring tests don't
