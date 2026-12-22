@@ -98,8 +98,7 @@ async fn quote(
 ```
 
 Register an `Arc<Svc>`: the extractor clones the value per request. A service
-that was never registered is a 500 whose log line names the missing type. The
-old `SharedStore<T>` extractor is deprecated in favour of `Service<T>`.
+that was never registered is a 500 whose log line names the missing type.
 
 ## Secrets
 
@@ -189,7 +188,7 @@ Set them, give `get_env` a `default=`, or add them to .env (non-production only)
 |---|---|
 | handler | `Settings(s): Settings<AppSettings>`; framework config via `State(ctx)` → `ctx.config` |
 | model method | take `&AppContext` rather than `&Db` when you need config |
-| worker | `self.ctx.settings::<AppSettings>()?` / `self.ctx.config` |
+| job | `ctx.settings::<AppSettings>()?` / `ctx.config` |
 | task | the `AppContext` argument to `run` |
 | mailer | the `&ctx` it is called with |
 

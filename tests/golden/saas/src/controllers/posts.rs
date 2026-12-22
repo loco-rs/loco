@@ -15,7 +15,9 @@ pub struct Params {
 }
 
 #[debug_handler]
-pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Page<PostView>>> {
+pub async fn index(
+    Query(pagination): Query<PaginationQuery>,
+) -> Result<Json<Page<PostView>>> {
     let page = Post::query()
         .order(Post::id)
         .paginate(pagination.page, pagination.page_size)
@@ -25,13 +27,17 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
 }
 
 #[debug_handler]
-pub async fn show(Path(id): Path<Id<Post>>) -> Result<Response> {
+pub async fn show(
+    Path(id): Path<Id<Post>>,
+) -> Result<Response> {
     let item = Post::find(id).await?;
     Ok(Json(PostView::new(&item)).into_response())
 }
 
 #[debug_handler]
-pub async fn create(Json(params): Json<Params>) -> Result<Response> {
+pub async fn create(
+    Json(params): Json<Params>,
+) -> Result<Response> {
     let item = Post::create(
         Post::new()
             .set(Post::title, params.title)
@@ -43,7 +49,10 @@ pub async fn create(Json(params): Json<Params>) -> Result<Response> {
 }
 
 #[debug_handler]
-pub async fn update(Path(id): Path<Id<Post>>, Json(params): Json<Params>) -> Result<Response> {
+pub async fn update(
+    Path(id): Path<Id<Post>>,
+    Json(params): Json<Params>,
+) -> Result<Response> {
     let item = Post::find(id).await?;
     let item = item
         .change()
@@ -56,7 +65,9 @@ pub async fn update(Path(id): Path<Id<Post>>, Json(params): Json<Params>) -> Res
 }
 
 #[debug_handler]
-pub async fn destroy(Path(id): Path<Id<Post>>) -> Result<Response> {
+pub async fn destroy(
+    Path(id): Path<Id<Post>>,
+) -> Result<Response> {
     let item = Post::find(id).await?;
     item.destroy().await?;
 

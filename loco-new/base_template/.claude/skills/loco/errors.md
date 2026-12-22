@@ -196,8 +196,8 @@ The same failure shape applies to jobs (never registered in `Hooks::jobs`,
 so `perform_later` goes nowhere) and tasks (absent from `cargo loco task --list`).
 
 `cargo loco doctor --wiring` finds all of these at once: a file under
-`src/controllers`, `src/jobs`, `src/workers` or `src/tasks` that is not declared in its
-`mod.rs`, or a job, worker, task or controller that is declared but never registered
+`src/controllers`, `src/jobs` or `src/tasks` that is not declared in its
+`mod.rs`, or a job, task or controller that is declared but never registered
 in `src/app.rs`. Each finding prints the line to add. Run it from the project
 root.
 
@@ -240,15 +240,14 @@ this table:
 | `X` does not implement `Initializer` | implement it, return it from `Hooks::initializers` |
 | the trait bound `X: JobArgs` is not satisfied | job args are a model or `Json<T>`; wrap a plain value: `type Args = Json<MyArgs>`, `perform_later(&ctx, &Json(args))` |
 | `X: Job` is not satisfied | `cargo loco generate job <name>`; `type Args` is a model or `Json<T>` |
-| `X` is not a `BackgroundWorker<Args>` | `cargo loco generate worker <name>`; args are `Serialize + DeserializeOwned + Send + Sync + 'static` |
-| the trait bound `Args: Serialize` is not satisfied (on a `BackgroundWorker<Args>` impl) | `#[derive(Serialize, Deserialize)]` on the args type |
+| cannot find `BackgroundWorker`, or `connect_workers` is not a member of trait `Hooks` | 1.x names: `impl Job for X`, registered in `Hooks::jobs` (`recipes/background-job.md`) |
 | `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::tasks` |
 | `X` does not implement `Authenticable` | implement `find_by_api_key` / `find_by_claims_key` on the user model |
 | `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
 | the trait bound `X: Validate` is not satisfied (inside `Valid<..>`) | `#[derive(Validate)]` on the type inside `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
 | `X` has no database-backed rules: it does not implement `ValidateWith` | no database rules: use `Valid<..>` instead of `ValidWith<..>`. Otherwise `impl ValidateWith for X` (`recipes/endpoint.md`, "Rules that need the database") |
 | `X` cannot be wrapped in `Valid` / `ValidWith` (`ValidPayload`) | `Valid` wraps `Json<T>`, `Form<T>` or `Query<T>`, not the bare type |
-| use of deprecated `JsonValidate` / `FormValidate` / `QueryValidate` (a warning) | `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
+| cannot find `JsonValidate` / `FormValidate` / `QueryValidate` | 1.x names: `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
 | `X` does not implement `Validatable` | on a model, put `#[validate(..)]` on the fields instead; otherwise implement `validator()` returning a boxed `Validate` value |
 | `X` does not implement `Mailer` / `Notifier` / `ViewRenderer` / `TenantModel` / `WebhookSource` / `OAuthHandler` | implement the trait; the `note:` line says where it plugs in |
 

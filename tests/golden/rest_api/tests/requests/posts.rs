@@ -1,6 +1,6 @@
 use super::prepare_data;
-use loco_rs::testing::prelude::*;
 use rest_api::app::App;
+use loco_rs::testing::prelude::*;
 
 fn payload() -> serde_json::Value {
     serde_json::json!({

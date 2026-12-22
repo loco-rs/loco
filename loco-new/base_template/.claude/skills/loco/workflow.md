@@ -179,7 +179,7 @@ cargo loco routes          # every registered route. Your endpoint IS here or it
 cargo loco task --list     # every registered task
 cargo loco scheduler --list # every scheduled job
 cargo loco doctor          # config and DB reachability
-cargo loco doctor --wiring # every worker, task and controller file is declared and registered
+cargo loco doctor --wiring # every job, task and controller file is declared and registered
 ```
 
 Run `cargo loco routes` after adding any endpoint. It is the difference between

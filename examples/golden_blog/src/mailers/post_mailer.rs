@@ -1,20 +1,13 @@
 use loco_rs::prelude::*;
 use serde::Serialize;
 
-use crate::{
-    models::{post::Post, user::User},
-    views::posts::PostView,
-};
+use crate::{models::{post::Post, user::User}, views::posts::PostView};
 
 pub struct PostMailer;
 
-impl Mailer for PostMailer {
-    // new
-    fn defaults() -> MailDefaults {
-        // new
-        MailDefaults::new()
-            .from("Blog <notify@blog.example>")
-            .reply_to("support@blog.example") // new
+impl Mailer for PostMailer { // new
+    fn defaults() -> MailDefaults { // new
+        MailDefaults::new().from("Blog <notify@blog.example>").reply_to("support@blog.example") // new
     }
 }
 
@@ -26,14 +19,8 @@ pub struct Updated {
 }
 
 impl PostMailer {
-    pub fn updated(post: &Post, to: &User) -> Mail<Updated> {
-        // new
-        let locals = Updated {
-            name: to.name.clone(),
-            post: PostView::new(post),
-        };
-        Self::mail("updated", locals)
-            .to(&to.email)
-            .subject(format!("{} was updated", post.title)) // new
+    pub fn updated(post: &Post, to: &User) -> Mail<Updated> { // new
+        let locals = Updated { name: to.name.clone(), post: PostView::new(post) };
+        Self::mail("updated", locals).to(&to.email).subject(format!("{} was updated", post.title)) // new
     }
 }

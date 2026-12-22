@@ -12,7 +12,7 @@ since they restate the trait's own API.
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authenticable`, `Authentication`, `BackgroundWorker`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Authenticable`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
@@ -75,7 +75,6 @@ since they restate the trait's own API.
 - `fn` **before_routes**`(_ctx: &AppContext) -> impl Trait` — Returns the initial Axum router for the application, allowing the user
 - `fn` **before_run**`(_app_context: &AppContext) -> impl Trait` — Calling the function before run the app
 - `fn` **boot**`(mode: StartMode, environment: &Environment, config: Config) -> impl Trait where Self: Sized` — Initializes and boots the application based on the specified mode and
-- `fn` **connect_workers**`(_ctx: &AppContext, _queue: &Queue) -> impl Trait` — Connects custom workers to the application using the provided
 - `fn` **dump**`(_ctx: &AppContext, _base: &Path) -> impl Trait` — Dumps database tables to YAML fixtures under `base`, the counterpart to
 - `fn` **init_logger**`(_ctx: &AppContext) -> Result<bool>` — Override and return `Ok(true)` to provide an alternative logging and
 - `fn` **initializers**`(_ctx: &AppContext) -> impl Trait` — Provide a list of initializers
@@ -461,7 +460,6 @@ since they restate the trait's own API.
 - `fn` **ttl**`(self: &Self) -> u64` — Seconds an idle session lives; it slides on use
 ## `bgworker`
 
-- `trait` **BackgroundWorker**
 - `trait` **Driver** — Abstracts the backend-coupled operations of the SQL-based job queue
 - `struct` **Job**` { id: JobId, name: String, data: JobData, status: JobStatus, run_at: DateTime<Utc>, interval: Option<i64>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>, tags: Option<Vec<String>>, priority: i32, attempts: u32, error_message: Option<String>, backtrace: Option<String> }` — A background job, shared between the SQL-based (Postgres/`SQLite`) and
 - `type` **JobData**
@@ -472,27 +470,10 @@ since they restate the trait's own API.
 - `enum` **JobStatus**
 - `struct` **Queue** — A handle to a background job queue
 - `trait` **QueueProvider** — Object-safe interface implemented by every queue backend (Postgres,
-- `struct` **RetryPolicy**` { max_retries: u32, backoff: Duration }` — How a queue provider retries a worker's failed jobs. Built from
+- `struct` **RetryPolicy**` { max_retries: u32, backoff: Duration }` — How a queue provider retries a job's failed runs. Built from
 - `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig> }`
 - `fn` **converge**`(queue: &Queue, config: &QueueConfig) -> Result<()>` — Initialize the system according to configuration
 - `fn` **create_queue_provider**`(config: &Config) -> Result<Option<Arc<Queue>>>` — Create a provider from the `queue` config when `workers.mode` is
-
-### `BackgroundWorker`
-
-- `fn` **build**`(ctx: &AppContext) -> Self`
-- `fn` **class_name**`() -> String where Self: Sized`
-- `fn` **max_retries**`() -> u32` — How many times a queue provider re-runs a failed job before marking it
-- `fn` **perform**`(self: &Self, args: A) -> Pin<Box<dyn Future + Send>>`
-- `fn` **perform_all_later**`(ctx: &AppContext, args_list: Vec<A>) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue (or run) multiple jobs at once at the default priority and
-- `fn` **perform_all_later_with_priority**`(ctx: &AppContext, jobs: Vec<(A, Option<i32>)>) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue (or run) multiple jobs at once, each with its own priority,
-- `fn` **perform_at**`(ctx: &AppContext, args: A, run_at: DateTime<Utc>) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue the job to run at `run_at` and return its ID. A `run_at` in
-- `fn` **perform_in**`(ctx: &AppContext, args: A, delay: Duration) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue the job to run after `delay` and return its ID
-- `fn` **perform_later**`(ctx: &AppContext, args: A) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue (or run) the job at the default priority and return its ID
-- `fn` **perform_later_unique**`(ctx: &AppContext, args: A, key: String) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue the job unless one with the same `key` is already waiting, and
-- `fn` **perform_later_with_priority**`(ctx: &AppContext, args: A, priority: Option<i32>) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue (or run) the job with an explicit priority and return its ID
-- `fn` **queue**`() -> Option<String>` — If you have a specific queue
-- `fn` **retry_backoff**`() -> Duration` — Delay before the first retry; each later retry waits twice as long,
-- `fn` **tags**`() -> Vec<String>` — Specifies tags associated with this worker. Workers might only process jobs
 
 ### `Driver`
 
@@ -546,9 +527,8 @@ since they restate the trait's own API.
 - `fn` **import**`(self: &Self, path: &Path) -> Result<()>` — Imports jobs from a JSON or legacy YAML file into the configured queue provider
 - `fn` **list_jobs**`(self: &Self, filter: &JobFilter) -> Result<Vec<Job>>` — The jobs `filter` selects, newest first: what `jobs list` shows. Each
 - `fn` **ping**`(self: &Self) -> Result<()>` — Returns a ping of this [`Queue`]
-- `fn` **register**`(self: &Self, worker: W) -> Result<()>` — Register a worker
 - `fn` **register_job**`(self: &Self, ctx: &AppContext) -> Result<()>` — Registers the [`crate::jobs::Job`] `J` so this queue's workers can run
-- `fn` **register_with_retry_policy**`(self: &Self, worker: W, policy: RetryPolicy) -> Result<()>` — Register a worker with a retry policy decided at runtime (for example
+- `fn` **register_job_with_retry_policy**`(self: &Self, ctx: &AppContext, policy: RetryPolicy) -> Result<()>` — Registers `J` with a retry policy read at boot (from config, say)
 - `fn` **requeue**`(self: &Self, age_minutes: &i64) -> Result<()>` — Requeued job with the given minutes ages
 - `fn` **retry_failed**`(self: &Self, id: Option<&str>) -> Result<u64>` — Moves failed jobs back to [`JobStatus::Queued`], returning how many
 - `fn` **run**`(self: &Self, tags: Vec<String>) -> Result<()>` — Runs the worker loop for this [`Queue`]
@@ -573,7 +553,7 @@ since they restate the trait's own API.
 - `fn` **requeue**`(self: &Self, age_minutes: &i64) -> Pin<Box<dyn Future + Send>>` — Requeues jobs stuck in processing for longer than `age_minutes`
 - `fn` **retry_failed**`(self: &Self, id: Option<&str>) -> Pin<Box<dyn Future + Send>>` — Moves failed jobs back to [`JobStatus::Queued`], returning how many
 - `fn` **run**`(self: &Self, tags: Vec<String>) -> Pin<Box<dyn Future + Send>>` — Runs the worker loop for this provider
-- `fn` **set_retry_policy**`(self: &Self, name: String, _policy: RetryPolicy) -> Pin<Box<dyn Future + Send>>` — Sets how failed jobs of worker `name` are retried. Called by
+- `fn` **set_retry_policy**`(self: &Self, name: String, _policy: RetryPolicy) -> Pin<Box<dyn Future + Send>>` — Sets how failed jobs named `name` are retried. Called by
 - `fn` **setup**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Runs the setup of this provider
 - `fn` **shutdown**`(self: &Self) -> Result<()>` — Signals this provider's worker loop to stop
 
@@ -1120,9 +1100,6 @@ since they restate the trait's own API.
 ## `controller::extractor::record`
 
 - `struct` **Record** — The record whose key is in the request's path, found by primary key
-## `controller::extractor::shared_store`
-
-- `struct` **SharedStore** — An extractor that streamlines the process of getting static Data from the `DiContainer`
 ## `controller::extractor::valid`
 
 - `enum` **Invalid** — Why [`Valid`] or [`ValidWith`] rejected a request
@@ -1159,14 +1136,6 @@ since they restate the trait's own API.
 ### `ValidateWith`
 
 - `fn` **validate_with**`(self: &Self, rules: &mut Rules) -> impl Trait` — Checks the rules, recording each failure on `rules`
-## `controller::extractor::validate`
-
-- `struct` **FormValidate** — Axum middleware for validating form data with simplified error handling
-- `struct` **FormValidateWithMessage** — Axum middleware for validating form data
-- `struct` **JsonValidate** — Axum middleware for validating JSON request bodies with simplified error
-- `struct` **JsonValidateWithMessage** — Axum middleware for validating JSON request bodies
-- `struct` **QueryValidate** — Axum middleware for validating query parameters with simplified error
-- `struct` **QueryValidateWithMessage** — Axum middleware for validating query parameters
 ## `controller::extractor::webhook`
 
 - `const` **HMAC_HEADER** — Default signature header of [`WebhookScheme::Hmac`] (GitHub's)
@@ -2124,20 +2093,39 @@ since they restate the trait's own API.
 - `struct` **MultiDbInitializer**
 ## `jobs`
 
+- `struct` **ConfiguredJob** — A job with options for one enqueue, from [`Job::set`] (Rails'
 - `const` **DEFAULT_QUEUE** — The queue a job goes to when [`Job::queue`] names none
 - `trait` **Job** — A unit of work run outside the request, as Rails' `ApplicationJob`
 - `trait` **JobArgs** — A value a job can take as its argument
 - `struct` **Jobs** — The app's jobs, as `Hooks::jobs` lists them. A job that is not listed
+
+### `ConfiguredJob`
+
+- `fn` **wait**`(self: Self, delay: Duration) -> Self` — Runs the job once `delay` has passed (Rails' `wait:`)
+
+### `ConfiguredJob<J>`
+
+- `fn` **perform_all_later**`(self: Self, ctx: &AppContext, args: &[J::Args]) -> impl Trait` — Queues one job per entry of `args` with these options. See
+- `fn` **perform_later**`(self: Self, ctx: &AppContext, args: &J::Args) -> impl Trait` — Queues the job with these options. See [`Job::perform_later`]
+- `fn` **priority**`(self: Self, priority: i32) -> Self` — Runs the job before those with a lower priority (Rails' `priority:`,
+- `fn` **priority_by**`(self: Self, priority: impl Trait) -> Self` — The priority as a function of the arguments, so each job of a
+- `fn` **queue**`(self: Self, queue: impl Trait) -> Self` — Sends the job to `queue` instead of [`Job::queue`] (Rails' `queue:`)
+- `fn` **unique**`(self: Self, key: impl Trait) -> Self` — Queues the job unless one with the same `key` is still waiting; then
+- `fn` **wait**`(self: Self, delay: Duration) -> Self` — Runs the job once `delay` has passed (Rails' `wait:`)
+- `fn` **wait_until**`(self: Self, time: DateTime<Utc>) -> Self` — Runs the job at `time`; a time in the past means now (Rails'
 
 ### `Job`
 
 - `fn` **job_name**`() -> &str` — The name the job is queued under: the type's name without its module
 - `fn` **max_retries**`() -> u32` — How many times a failed run is retried before the job is marked
 - `fn` **perform**`(ctx: &AppContext, args: Self::Args) -> impl Trait` — Does the work. Runs in a worker (or inline in tests) with the app's
-- `fn` **perform_later**`(ctx: &AppContext, args: &Self::Args) -> impl Trait` — Queues the job with `args` and returns once it is enqueued (Rails'
+- `fn` **perform_all_later**`(ctx: &AppContext, args: &[Self::Args]) -> impl Trait` — Queues one job per entry of `args` in one round trip to the queue and
+- `fn` **perform_later**`(ctx: &AppContext, args: &Self::Args) -> impl Trait` — Queues the job with `args` and returns its id once it is enqueued
 - `fn` **perform_now**`(ctx: &AppContext, args: Self::Args) -> impl Trait` — Runs the job in place, without the queue (Rails' `perform_now`)
 - `fn` **queue**`() -> Option<&str>` — The queue the job goes to; `None` is the default queue (Rails'
 - `fn` **retry_backoff**`() -> Duration` — Delay before the first retry; each later retry waits twice as long,
+- `fn` **set**`() -> ConfiguredJob<Self>` — Options for the next `perform_later` or `perform_all_later` (Rails'
+- `fn` **tags**`() -> &[&str]` — The tags the job is queued with. A worker process started with
 
 ### `JobArgs`
 
@@ -2219,10 +2207,10 @@ since they restate the trait's own API.
 - `struct` **MailDefaults** — Values a mailer applies to every mail it builds, returned by
 - `trait` **Mailer** — The `Mailer` trait defines methods for sending emails and processing email
 - `struct` **MailerOpts**` { from: String, reply_to: Option<String>, priority: i32 }` — The options struct for configuring the email sender
-- `struct` **MailerWorker**` { ctx: AppContext }` — The [`MailerWorker`] struct represents a worker responsible for asynchronous
+- `struct` **MailerWorker** — The job behind [`Mailer::deliver_email`] and [`Mailer::mail_template`]:
 - `struct` **MultiArgs**` { from: Option<String>, to: Vec<String>, reply_to: Option<String>, locals: Value, bcc: Vec<String>, cc: Vec<String>, headers: Option<EmailHeaders> }` — The arguments struct for specifying email details with multiple recipients
 - `struct` **MultiEmail**` { from: Option<String>, to: Vec<String>, reply_to: Option<String>, subject: String, text: String, html: String, bcc: Vec<String>, cc: Vec<String>, headers: Option<EmailHeaders>, extra_headers: BTreeMap<String, String> }` — The structure representing an email with multiple recipients
-- `struct` **MultiMailerWorker**` { ctx: AppContext }` — The [`MultiMailerWorker`] struct represents a worker responsible for
+- `struct` **MultiMailerWorker** — The job behind [`Mailer::mail_multi`]: sends one email to several
 - `struct` **RenderedMail**` { from: Option<String>, reply_to: Option<String>, to: Vec<String>, cc: Vec<String>, bcc: Vec<String>, headers: BTreeMap<String, String>, subject: String, text: Option<String>, html: Option<String> }` — A mail with its templates rendered and every default applied, as it goes
 - `struct` **SubjectTranslator** — Looks a translation up by key (`post_mailer.updated.subject`), given the
 

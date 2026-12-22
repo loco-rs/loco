@@ -106,7 +106,7 @@ Seed your database with initial data, or dump it with `Hooks::dump`
 
 - `-r, --reset`: Clears all data in the database before seeding
 - `-d, --dump`: Dumps the database through `Hooks::dump`
-- `--from <FROM>`: Specifies the folder containing seed files (defaults to 'src/fixtures') (default `src/fixtures`)
+- `--from <FROM>`: The folder of seed files (default `db/seeds`)
 
 With `--json`: `output` (array)
 
@@ -339,14 +339,6 @@ Set up file attachments: the migration for their two tables and the route that s
 
 With `--json`: `output` (array)
 
-## `cargo loco generate worker <NAME>`
-
-Generate a `BackgroundWorker` (new code: `generate job`)
-
-- `<NAME>`: Name of the thing to generate
-
-With `--json`: `output` (array)
-
 ## `cargo loco generate job <NAME>`
 
 Generate a background job, queued with `perform_later`
@@ -416,7 +408,7 @@ Validate and diagnose configurations
 
 - `-c, --config`: print out the current configurations
 - `-p, --production`: Deprecated alias for `--environment production`
-- `--wiring`: Check that every file under `src/{controllers,workers,tasks,mailers, initializers}` is declared with `mod`, and that every worker, task and controller is registered in `src/app.rs`
+- `--wiring`: Check that every file under `src/{controllers,jobs,tasks,mailers, initializers}` is declared with `mod`, and that every job and task is registered in `src/app.rs`
 
 With `--json`: `checks` (array), `environment` (string), `config` (object)
 

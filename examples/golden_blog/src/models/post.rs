@@ -17,49 +17,31 @@ pub struct Post {
 impl Post {
     #[scope]
     pub fn published(posts: ModelQuery<Self>) -> ModelQuery<Self> {
-        posts
-            .filter(Post::published_at.is_not_null())
-            .order(Post::published_at.desc())
+        posts.filter(Post::published_at.is_not_null()).order(Post::published_at.desc())
     }
 }
 
 impl Post {
     pub async fn draft(author: &User, title: &str, body: &str) -> orm::Result<Self> {
-        let post = Post::new()
-            .set(Post::user_id, author.id)
-            .set(Post::title, title)
-            .set(Post::body, body);
+        let post = Post::new().set(Post::user_id, author.id).set(Post::title, title).set(Post::body, body);
         post.create().await
     }
 
     pub async fn revise(self, title: &str, body: &str) -> orm::Result<Self> {
-        self.change()
-            .set(Post::title, title)
-            .set(Post::body, body)
-            .update()
-            .await
+        self.change().set(Post::title, title).set(Post::body, body).update().await
     }
 
     pub async fn publish(self) -> orm::Result<Self> {
-        self.change()
-            .set(Post::published_at, Some(orm::now()?))
-            .update()
-            .await
+        self.change().set(Post::published_at, Some(orm::now()?)).update().await
     }
 
     pub async fn commenters(&self) -> orm::Result<Vec<User>> {
-        let users = User::query()
-            .joins(User::comments)
-            .filter(Comment::post_id.eq(self.id));
+        let users = User::query().joins(User::comments).filter(Comment::post_id.eq(self.id));
         users.distinct().all().await
     }
 
     /// The post if `user` wrote it; someone else's answers 404.
     pub fn owned_by(self, user: &User) -> Result<Self> {
-        if self.user_id == user.id {
-            Ok(self)
-        } else {
-            Err(Error::NotFound)
-        }
+        if self.user_id == user.id { Ok(self) } else { Err(Error::NotFound) }
     }
 }

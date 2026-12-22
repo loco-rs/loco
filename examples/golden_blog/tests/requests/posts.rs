@@ -1,7 +1,4 @@
-use blog::{
-    app::App,
-    models::{post::Post, user::User},
-};
+use blog::{app::App, models::{post::Post, user::User}};
 use loco_rs::testing::prelude::*;
 use serde_json::{json, Value};
 
@@ -13,11 +10,7 @@ async fn an_update_is_mailed_to_each_commenter() -> loco_rs::Result<()> {
 
     sign_in(&mut app.request, &app.ctx, ann.id.to_string()).await?;
     let body = json!({ "title": "Hello again", "body": "Second" });
-    let res = app
-        .request
-        .patch(&format!("/api/posts/{}", post.id))
-        .json(&body)
-        .await;
+    let res = app.request.patch(&format!("/api/posts/{}", post.id)).json(&body).await;
 
     res.assert_status_ok();
     assert_eq!(res.json::<Value>()["title"], "Hello again");

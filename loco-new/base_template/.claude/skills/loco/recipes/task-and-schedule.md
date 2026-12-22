@@ -168,9 +168,9 @@ job fires once per instance.
 
 ## Choosing, in one pass
 
-- The user is waiting on an HTTP response → **worker** (`perform_later`).
+- The user is waiting on an HTTP response → **job** (`perform_later`).
 - A human will run it by hand → **task**.
 - It must happen every night → **task** + a scheduler entry.
 - It must happen every night *and it is slow* → still a task + scheduler entry.
   The scheduler runs it in its own process; that is already out-of-band.
-- You are reaching for `tokio::spawn` → you want a **worker**.
+- You are reaching for `tokio::spawn` → you want a **job**.
