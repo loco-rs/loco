@@ -2787,7 +2787,7 @@ since they restate the trait's own API.
 - `fn` **init_db**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Initializes the database
 ## `testing::inertia`
 
-- `fn` **inertia_page**`(res: &TestResponse) -> Value` — The page object of an [Inertia](crate::controller::inertia) response: its
+- `fn` **inertia_page**`(res: &TestResponse) -> Value` — The page object of an Inertia response: its
 ## `testing::jobs`
 
 - `struct` **EnqueuedJob**` { id: String, name: String, queue: String, args: Value, run_at: Option<DateTime<Utc>> }` — A job a test queued
