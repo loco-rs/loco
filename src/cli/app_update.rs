@@ -27,7 +27,7 @@ pub(super) enum AppCommands {
  $ cargo loco app update --fix      apply code changes, such as renames")]
     Update {
         /// Compare every file of the template, not only the framework's own
-        /// (config, bin, CI and tooling files)
+        /// (config, bin, CI and tooling files). Asks about each: not with `--yes`
         #[arg(long, conflicts_with = "fix")]
         all: bool,
         /// Apply mechanical code changes instead of comparing files
@@ -63,6 +63,17 @@ fn templates() -> Result<Templates, CliError> {
 /// Runs the command; the caller prints the outcome.
 pub(super) fn run(command: &AppCommands, flags: &OutputArgs) -> Result<Reply, CliError> {
     let AppCommands::Update { all, fix, pretend } = command;
+    // With `--all` the plan holds the app's own code: taking it unasked would
+    // overwrite the routes, the migration list and the rest.
+    if *all && flags.yes && !*pretend {
+        return Err(CliError::usage(
+            "usage",
+            "`--all` asks about each file; it cannot take them all with `--yes`",
+        )
+        .hint(
+            "run `app update --all` in a terminal, or `--all --pretend` to see the differences",
+        ));
+    }
     let mode = if *pretend {
         Mode::Pretend
     } else if flags.yes {

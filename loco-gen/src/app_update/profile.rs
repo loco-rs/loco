@@ -151,9 +151,11 @@ pub fn detect(root: &Path) -> Result<Settings> {
     Ok(Settings {
         package_name: name.to_string(),
         module_name: heck::ToSnakeCase::to_snake_case(name),
-        // `generate authentication`, or the controller older apps started with.
-        auth: root.join("src/models/session.rs").is_file()
-            || root.join("src/controllers/auth.rs").is_file(),
+        // `generate authentication`, or the controller older apps started
+        // with. Both need a database.
+        auth: db.is_some()
+            && (root.join("src/models/session.rs").is_file()
+                || root.join("src/controllers/auth.rs").is_file()),
         mailer: root.join("src/mailers").is_dir(),
         db,
         background,
@@ -164,7 +166,12 @@ pub fn detect(root: &Path) -> Result<Settings> {
             .then_some(Initializers { view_engine: true }),
         features,
         loco_version_text,
-        os: if cfg!(windows) { "windows" } else { "linux" },
+        // What the app was made for, not the machine asking.
+        os: if root.join("src/bin/tool.rs").is_file() {
+            "windows"
+        } else {
+            "linux"
+        },
         kamal: root.join("config/deploy.yml").is_file(),
     })
 }

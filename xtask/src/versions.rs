@@ -31,6 +31,11 @@ const LOCO_MACROS_DEP: (&str, &str) = ("Cargo.toml", r"(?m)^loco-macros [^,]*,")
 const LOCO_NEW_VERSION: (&str, &str) = ("loco-new/Cargo.toml", r"(?m)^version.*$");
 // loco-rs embeds the CLI crate's templates for `app update`.
 const LOCO_NEW_DEP: (&str, &str) = ("Cargo.toml", r#"(?m)^(loco-new = \{.*version = )"[^"]*""#);
+// `loco new` runs loco-gen's generators.
+const LOCO_NEW_GEN_DEP: (&str, &str) = (
+    "loco-new/Cargo.toml",
+    r#"(?m)^(loco-gen = \{.*version = )"[^"]*""#,
+);
 const LOCO_VERSION_CONST: (&str, &str) = (
     "loco-new/src/lib.rs",
     r#"(?m)^pub const LOCO_VERSION: &str = "[^"]*";$"#,
@@ -140,6 +145,14 @@ pub fn bump_version(version: &Version) -> Result<()> {
     let loco_new_dep = format!(r#"${{1}}"={version}""#);
     bump_version_in_file(LOCO_NEW_DEP.0, LOCO_NEW_DEP.1, &loco_new_dep, false)?;
 
+    let loco_new_gen_dep = format!(r#"${{1}}"{version}""#);
+    bump_version_in_file(
+        LOCO_NEW_GEN_DEP.0,
+        LOCO_NEW_GEN_DEP.1,
+        &loco_new_gen_dep,
+        false,
+    )?;
+
     // The `loco-rs` requirement stamped into generated apps. It carries only
     // `major.minor` — a compatibility floor, not the exact release.
     let const_version_replacement = format!(
@@ -182,7 +195,7 @@ pub fn bump_version(version: &Version) -> Result<()> {
 mod tests {
     use super::{
         CRATE_VERSION, LOCO_GEN_DEP, LOCO_GEN_VERSION, LOCO_MACROS_DEP, LOCO_MACROS_VERSION,
-        LOCO_NEW_DEP, LOCO_NEW_VERSION, LOCO_VERSION_CONST,
+        LOCO_NEW_DEP, LOCO_NEW_GEN_DEP, LOCO_NEW_VERSION, LOCO_VERSION_CONST,
     };
 
     /// Each bump pattern must still find its target in the tree.
@@ -202,6 +215,7 @@ mod tests {
             LOCO_GEN_VERSION,
             LOCO_NEW_VERSION,
             LOCO_NEW_DEP,
+            LOCO_NEW_GEN_DEP,
             LOCO_GEN_DEP,
             LOCO_MACROS_VERSION,
             LOCO_MACROS_DEP,
