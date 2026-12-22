@@ -63,6 +63,7 @@ mod backtrace;
 pub mod extractor;
 pub mod format;
 pub mod inertia;
+pub mod jobs_dashboard;
 pub mod middleware;
 pub mod monitoring;
 pub mod rate_limit;

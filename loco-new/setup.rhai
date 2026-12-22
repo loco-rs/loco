@@ -19,6 +19,17 @@ gen.copy_dir_to(".claude/skills", ".agents/skills");
 gen.copy_template_dir(".cargo");
 
 // =====================
+// Deployment
+// =====================
+gen.copy_template("Dockerfile.t");                  // Production image
+gen.copy_file(".dockerignore");
+gen.copy_template("bin/docker-entrypoint.t");       // Prepares the database, starts the app
+if settings.kamal {
+  gen.copy_template("config/deploy.yml.t");         // Kamal deployment
+  gen.copy_template(".kamal/secrets.t");
+}
+
+// =====================
 // Core Source Files
 // =====================
 gen.copy_template("src/controllers/mod.rs.t");      // Main controller module template

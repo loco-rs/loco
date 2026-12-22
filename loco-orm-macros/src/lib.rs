@@ -11,6 +11,7 @@ mod enums;
 mod field_info;
 mod field_parse;
 mod gen_changes;
+mod gen_console;
 mod gen_consts;
 mod gen_model;
 mod gen_module;
@@ -147,6 +148,25 @@ pub fn migrations(input: TokenStream) -> TokenStream {
 }
 
 mod migration_list;
+
+/// On an `impl Model` block: the methods marked `#[console]` can be called from `cargo loco
+/// console` (`post.publish()`). Calling one that is not marked says to mark it. Without the
+/// `console` feature the block is only the methods themselves.
+///
+/// ```rust,ignore
+/// #[console]
+/// impl Post {
+///     #[console]
+///     pub async fn publish(&mut self) -> Result<()> { .. }
+/// }
+/// ```
+#[proc_macro_attribute]
+pub fn console(args: TokenStream, input: TokenStream) -> TokenStream {
+    match gen_console::expand(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
 
 /// Rails `scope :published, -> { .. }`.
 ///

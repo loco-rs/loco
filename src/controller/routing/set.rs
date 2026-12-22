@@ -497,6 +497,7 @@ impl RouteSet {
         let app = self.into_routes();
         let mut framework = Self::new();
         crate::controller::monitoring::draw(&mut framework);
+        crate::controller::jobs_dashboard::draw(&mut framework);
         let mut routes = framework.into_routes();
         routes.retain(|route| !app.iter().any(|drawn| drawn.path() == route.path()));
         routes.extend(app);

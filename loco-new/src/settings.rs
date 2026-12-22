@@ -26,6 +26,8 @@ pub struct Settings {
     pub features: Features,
     pub loco_version_text: String,
     pub os: OS,
+    /// Write `config/deploy.yml` for Kamal (`--kamal`).
+    pub kamal: bool,
 }
 
 impl From<DBOption> for Option<Db> {
@@ -102,6 +104,7 @@ impl Settings {
             features,
             loco_version_text: get_loco_version_text(),
             os,
+            kamal: false,
         }
     }
 
@@ -146,6 +149,7 @@ impl Default for Settings {
             features: Default::default(),
             loco_version_text: get_loco_version_text(),
             os: Default::default(),
+            kamal: false,
         }
     }
 }

@@ -96,12 +96,30 @@ pub async fn readiness(State(ctx): State<AppContext>) -> (StatusCode, Response) 
     )
 }
 
-/// Draws `/_readiness`, `/_ping` and `/_health`. The boot draws them ahead of
-/// the app's routes, unless the app has a route at the same path.
+/// Put in the shared store once the application has booted.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Booted;
+
+/// Rails' `/up`: 200 once the application has booted, 503 until then.
+///
+/// It checks nothing else; `/_readiness` checks the database, queue and cache.
+pub async fn up(State(ctx): State<AppContext>) -> (StatusCode, Response) {
+    let ok = ctx.shared_store.contains::<Booted>();
+    let status = if ok {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    };
+    (status, format::json(Health { ok }).into_response())
+}
+
+/// Draws `/_readiness`, `/_ping`, `/_health` and `/up`. The boot draws them
+/// ahead of the app's routes, unless the app has a route at the same path.
 pub fn draw(routes: &mut RouteSet) {
     routes.get("/_readiness", readiness).name("loco_readiness");
     routes.get("/_ping", ping).name("loco_ping");
     routes.get("/_health", health).name("loco_health");
+    routes.get("/up", up).name("loco_up");
 }
 
 #[cfg(test)]
@@ -116,6 +134,28 @@ mod tests {
 
     #[cfg(feature = "redis")]
     use crate::tests_cfg::redis::setup_redis_container;
+
+    #[tokio::test]
+    async fn up_is_503_until_booted() {
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        let router = axum::Router::new()
+            .route("/up", get(crate::controller::monitoring::up))
+            .with_state(ctx.clone());
+        let request = || {
+            axum::http::Request::builder()
+                .uri("/up")
+                .body(axum::body::Body::empty())
+                .unwrap()
+        };
+
+        let response = router.clone().oneshot(request()).await.unwrap();
+        assert_eq!(response.status(), 503);
+
+        ctx.shared_store
+            .insert(crate::controller::monitoring::Booted);
+        let response = router.oneshot(request()).await.unwrap();
+        assert_eq!(response.status(), 200);
+    }
 
     #[tokio::test]
     async fn ping_works() {

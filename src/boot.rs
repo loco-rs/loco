@@ -227,6 +227,16 @@ pub async fn run_task<H: Hooks>(
     Ok(())
 }
 
+/// Whether there is anything to schedule, in the config or by the environment.
+fn has_schedule(app_context: &AppContext) -> bool {
+    app_context
+        .config
+        .scheduler
+        .as_ref()
+        .is_some_and(|scheduler| !scheduler.jobs.is_empty())
+        || env::var_os(env_vars::SCHEDULER_CONFIG).is_some()
+}
+
 /// Initializes a new scheduler instance based on the provided configuration and context.
 fn scheduler<H: Hooks>(
     app_context: &AppContext,
@@ -326,6 +336,19 @@ pub enum RunDbCommand {
 #[cfg(loco_db)]
 pub const SCHEMA_DUMP_FILE: &str = "db/schema.rs";
 
+/// A deployed app has no seed directory (`src/fixtures` holds development
+/// data): a seed that only missed its files had nothing to load.
+#[cfg(loco_db)]
+fn unless_no_seeds(seeded: Result<()>, seeds: &Path) -> Result<()> {
+    match seeded {
+        Err(Error::IO(err)) if err.kind() == std::io::ErrorKind::NotFound && !seeds.is_dir() => {
+            info!(dir = %seeds.display(), "no seed directory: nothing to seed");
+            Ok(())
+        }
+        other => other,
+    }
+}
+
 /// Where `cargo loco db prepare` seeds from: the default of `cargo loco db seed --from`.
 #[cfg(loco_db)]
 const SEED_DIR: &str = "src/fixtures";
@@ -399,9 +422,9 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
                     migrator.load_schema(schema).await?;
                 }
                 migrator.up().await?;
-                app_context
-                    .db_scope(|| H::seed(app_context, Path::new(SEED_DIR)))
-                    .await?;
+                let seeds = Path::new(SEED_DIR);
+                let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
+                unless_no_seeds(seeded, seeds)?;
             } else {
                 migrator.up().await?;
             }
@@ -590,7 +613,7 @@ pub async fn run_app<H: Hooks>(
             .await?;
     }
 
-    match mode {
+    let result: Result<BootResult> = match mode {
         StartMode::ServerOnly => {
             let router = setup_routes::<H>(&app_context, &initializers).await?;
             Ok(BootResult {
@@ -622,11 +645,14 @@ pub async fn run_app<H: Hooks>(
         StartMode::All => {
             register_workers::<H>(&app_context).await?;
             let router = setup_routes::<H>(&app_context, &initializers).await?;
+            // `--all` is everything the app has: with nothing scheduled, there
+            // is no scheduler to start. `--scheduler` still insists on one.
+            let run_scheduler = has_schedule(&app_context);
             Ok(BootResult {
                 app_context,
                 router: Some(router),
                 worker: Some(vec![]),
-                run_scheduler: true,
+                run_scheduler,
             })
         }
         StartMode::WorkerOnly { tags } => {
@@ -647,7 +673,14 @@ pub async fn run_app<H: Hooks>(
                 run_scheduler: true,
             })
         }
-    }
+    };
+    let result = result?;
+    // `/up` answers 200 from here on.
+    result
+        .app_context
+        .shared_store
+        .insert(crate::controller::monitoring::Booted);
+    Ok(result)
 }
 
 /// Sets up the application's routes based on the provided initializers and hooks.
@@ -848,6 +881,20 @@ fn create_mailer(config: &config::Mailer) -> Result<Option<EmailSender>> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(loco_db)]
+    #[test]
+    fn a_missing_seed_directory_is_nothing_to_seed() {
+        let missing = || {
+            Err(crate::Error::IO(std::io::Error::from(
+                std::io::ErrorKind::NotFound,
+            )))
+        };
+        let here = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        assert!(super::unless_no_seeds(missing(), &here.root.join("fixtures")).is_ok());
+        // With the directory there, a missing file is a mistake.
+        assert!(super::unless_no_seeds(missing(), &here.root).is_err());
+    }
+
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
@@ -1007,13 +1054,14 @@ mod tests {
             routes.layer(tower::layer::util::Identity::new());
             routes.get("/mine", verify);
         });
-        assert_eq!(paths.len(), 4, "{paths:?}");
+        // Loco's own: three health checks, `/up` and the two dashboard pages.
+        assert_eq!(paths.len(), 7, "{paths:?}");
         assert!(
             paths.contains(&"/_ping loco_ping 0".to_string()),
             "{paths:?}"
         );
         assert!(
-            paths[3].starts_with("/mine ") && paths[3].ends_with(" 1"),
+            paths[6].starts_with("/mine ") && paths[6].ends_with(" 1"),
             "{paths:?}"
         );
 
