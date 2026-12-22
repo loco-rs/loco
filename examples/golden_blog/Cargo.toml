@@ -16,7 +16,7 @@ default = ["console"]
 console = ["loco-rs/console"]
 
 [dependencies]
-loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "mailer", "db-sqlite", "cache_inmem"] }
+loco-rs = { path = "../..", default-features = false, features = ["auth", "cli", "mailer", "sqlite"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }
@@ -27,7 +27,7 @@ name = "blog-cli"
 path = "src/bin/main.rs"
 
 [dev-dependencies]
-loco-rs = { path = "../..", default-features = false, features = ["orm", "testing-core", "db-sqlite"] }
+loco-rs = { path = "../..", default-features = false, features = ["testing", "sqlite"] }
 
 [profile.dev.package."*"]
 debug = false
