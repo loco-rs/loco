@@ -3104,3 +3104,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3841 | Coordinator (19 Dec) | banned.sh task-local whitelist names `static SCOPED: TaskScope;` (the type changed; still exactly one allowed task-local) | [D3841](decisions/D3841.md) |
 | D3842 | Owner (19 Dec) | verify.sh writes the checked commit to `$D/HEAD` | [D3842](decisions/D3842.md) |
 | D3843 | Owner (19 Dec) | mutants.sh default `MUTANTS_TESTS` adds suite_k | [D3843](decisions/D3843.md) |
+| D3844 | Coordinator (22 Dec) | banned.sh exempts the `thread_local!` in `src/exec/erased.rs` (call site, set and restored around each poll) and `src/console.rs` (runtime of the script's own thread); layers.py ranks `console` 6 | [D3844](decisions/D3844.md) |

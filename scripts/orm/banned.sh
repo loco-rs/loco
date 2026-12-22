@@ -5,7 +5,8 @@
 #   banned.sh --self-test
 # Everywhere:      task_local! (except encryption_context.rs D1800, locale.rs D1802, zone.rs D1993, unprepared.rs D1998), thread_local! (except
 #                  write/shapes.rs D3802: a memo of checked SQL text; render/mod.rs and write/probe.rs D3805: per-thread
-#                  caches of shared, deterministic results), lazy_static!, and a static /
+#                  caches of shared, deterministic results; exec/erased.rs and console.rs D3844: the call site set around each
+#                  poll, and the runtime of the console's own blocking thread), lazy_static!, and a static /
 #                  OnceLock / LazyLock holding a pool, db or connection.
 #                  Exception D3824 (implements D3822), src/exec.rs only, those two declarations
 #                  exactly: `tokio::task_local! { static SCOPED: TaskScope; }` and
@@ -23,7 +24,7 @@ scan() {  # scan DIR...: print hits, comments (// ...) excluded
     [ -d "$d" ] || { echo "banned.sh: no such dir: $d" >&2; return 2; }
     grep -rnE --include='*.rs' "$ANY" "$d" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
       | grep -vE '(^|/)(encryption_context|locale|zone|unprepared)\.rs:[0-9]+:.*task_local!' \
-      | grep -vE '(^|/)(write/shapes|write/probe|render/mod)\.rs:[0-9]+:[[:space:]]*thread_local! \{$' \
+      | grep -vE '(^|/)(write/shapes|write/probe|render/mod|src/exec/erased|src/console)\.rs:[0-9]+:[[:space:]]*thread_local! \{$' \
       `# D3822: Db::scope / process default (Weak, holds no pool)` \
       | grep -vxE '([^:]*/)?src/exec\.rs:[0-9]+:tokio::task_local! \{ static SCOPED: TaskScope; \}' \
       `# D3822: Db::scope / process default (Weak, holds no pool)` \
