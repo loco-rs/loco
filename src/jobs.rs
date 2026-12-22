@@ -978,6 +978,82 @@ pub(crate) mod record_tests {
         let _ = worker.await;
     }
 
+    static LATE_SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    struct LateJob;
+
+    impl Job for LateJob {
+        type Args = Json<String>;
+
+        async fn perform(_ctx: &AppContext, Json(marker): Json<String>) -> Result<()> {
+            LATE_SEEN.lock().unwrap().push(marker);
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_job_without_a_handler_fails_and_can_be_retried_once_it_has_one() {
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let cfg = queue_config(&tree.root);
+        let before = crate::bgworker::sqlt::create_provider(&cfg).await.unwrap();
+        let after = crate::bgworker::sqlt::create_provider(&cfg).await.unwrap();
+        fails_until_registered(Arc::new(before), Arc::new(after), "on sqlite").await;
+    }
+
+    /// Runs a worker on `before`, which does not know `LateJob`, then retries
+    /// the failed job and runs a worker on `after`, which does. Both are
+    /// connected to the same backend.
+    pub(crate) async fn fails_until_registered(
+        before: Arc<Queue>,
+        after: Arc<Queue>,
+        marker: &str,
+    ) {
+        before.setup().await.unwrap();
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundQueue;
+        ctx.queue_provider = Some(before.clone());
+        let id = LateJob::perform_later(&ctx, &Json(marker.to_string()))
+            .await
+            .unwrap();
+
+        let worker = {
+            let queue = before.clone();
+            tokio::spawn(async move { queue.run(vec![]).await })
+        };
+        wait_for(&before, &id, &JobStatus::Failed).await;
+        before.shutdown().unwrap();
+        let _ = worker.await;
+
+        let failed = before
+            .list_jobs(&JobFilter {
+                status: Some(vec![JobStatus::Failed]),
+                ..JobFilter::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].id, id);
+        let reason = failed[0].last_error().unwrap_or_default().to_string();
+        assert!(
+            reason.contains("no job named `LateJob` is registered"),
+            "{reason}"
+        );
+
+        let mut jobs = Jobs::new();
+        jobs.register::<LateJob>();
+        ctx.queue_provider = Some(after.clone());
+        jobs.connect(&after, &ctx).await.unwrap();
+        assert_eq!(after.retry_failed(Some(&id)).await.unwrap(), 1);
+        let worker = {
+            let queue = after.clone();
+            tokio::spawn(async move { queue.run(vec![]).await })
+        };
+        wait_for(&after, &id, &JobStatus::Completed).await;
+        assert!(LATE_SEEN.lock().unwrap().iter().any(|seen| seen == marker));
+        after.shutdown().unwrap();
+        let _ = worker.await;
+    }
+
     static MOVED_SEEN: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
     #[derive(Debug, Serialize, serde::Deserialize)]
