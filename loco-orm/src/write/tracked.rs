@@ -13,6 +13,7 @@ use std::ops::{Deref, DerefMut};
 
 use crate::model::{Column, Model};
 use crate::types::{Bind, SqlType};
+use crate::write::build::SetKey;
 use crate::write::dirty::Change;
 
 /// The current value of every attribute of `record` by name: the columns in `COLUMNS` order,
@@ -30,6 +31,31 @@ fn values<M: Model>(record: &M) -> Vec<(&'static str, Bind)> {
             .map(|(name, bind)| (name.strip_prefix('~').unwrap_or(name), bind)),
     );
     out
+}
+
+/// An attribute's value as JSON.
+fn json(bind: Bind) -> serde_json::Value {
+    use serde_json::Value;
+    match bind {
+        Bind::Null(_) => Value::Null,
+        Bind::Bool(v) => v.into(),
+        Bind::I16(v) => v.into(),
+        Bind::I32(v) => v.into(),
+        Bind::I64(v) => v.into(),
+        Bind::F32(v) => v.into(),
+        Bind::F64(v) => v.into(),
+        Bind::Text(v) | Bind::Numeric(v) | Bind::Enum(_, v) => v.into(),
+        Bind::Json(v) => v,
+        Bind::Bytes(v) => v.into(),
+        Bind::Timestamp(v) => serde_json::json!(v),
+        Bind::NaiveDateTime(v) => serde_json::json!(v),
+        Bind::Date(v) => serde_json::json!(v),
+        Bind::Time(v) => serde_json::json!(v),
+        Bind::Uuid(v) => serde_json::json!(v),
+        Bind::Decimal(v) => v.to_string().into(),
+        Bind::Array(_, v) | Bind::Row(v) => v.into_iter().map(json).collect(),
+        other => format!("{other:?}").into(),
+    }
 }
 
 /// The attribute a name resolves to: an attribute itself or an `alias_attribute` name.
@@ -81,6 +107,8 @@ pub struct Tracked<M: Model> {
     record: M,
     original_record: M,
     original: Vec<(&'static str, Bind)>,
+    /// The values as they were last loaded, assigned or normalized: one that differs was changed in place.
+    assigned: Vec<(&'static str, Bind)>,
     /// The attributes [`will_change`](Self::will_change) marked.
     forced: Vec<&'static str>,
     /// What the last [`changes_applied`](Self::changes_applied) applied.
@@ -95,6 +123,7 @@ impl<M: Model + Clone> Tracked<M> {
         Self {
             original_record: record.clone(),
             record,
+            assigned: original.clone(),
             original,
             forced: Vec::new(),
             previous: Vec::new(),
@@ -123,16 +152,74 @@ impl<M: Model + Clone> Tracked<M> {
             .collect()
     }
 
-    /// Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed since it was
-    /// loaded (an in-place edit of a JSON document, say) is normalized again with its `normalize` function.
-    pub fn normalize_changed_in_place(&mut self) {
-        let sets: Vec<(&'static str, Bind)> = self
-            .changes()
+    /// Rails `title = value`: sets a column as a changeset does, through its `normalize` function.
+    /// A field written directly (`tracked.title = ..`) is a change in place, normalized by
+    /// [`validate`](Self::validate).
+    pub fn set<K, V, W>(&mut self, key: K, value: V)
+    where
+        K: SetKey<M, V, W>,
+    {
+        let mut sets = Vec::new();
+        key.__put(value, &mut sets);
+        self.assign(sets);
+    }
+
+    /// Rails `normalize_attribute(:title)`: normalizes the present value of a column.
+    pub fn normalize_attribute<C: Column<Model = M>>(&mut self, _column: C) {
+        let name = attribute_name::<C>();
+        let sets = values(&self.record)
             .into_iter()
-            .map(|(name, _, now)| (name, M::__normalize(name, now)))
+            .filter(|(n, _)| *n == name)
             .collect();
-        if !sets.is_empty() {
-            self.record = self.record.__with_binds(&sets);
+        self.assign(sets);
+    }
+
+    /// Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed in place
+    /// since it was loaded or assigned (an edit of a JSON document, say) is normalized again with its
+    /// `normalize` function. A value that already went through it does not go through it twice.
+    pub fn normalize_changed_in_place(&mut self) {
+        let sets = values(&self.record)
+            .into_iter()
+            .zip(&self.assigned)
+            .filter(|((name, now), (_, was))| !super::same_value::<M>(name, now, was))
+            .map(|(value, _)| value)
+            .collect();
+        self.assign(sets);
+    }
+
+    /// Rails `valid?`: normalizes what changed in place, then runs the model's rules. A rule that
+    /// needs the database, such as `unique`, is left to the save.
+    ///
+    /// # Errors
+    /// The errors the rules left.
+    pub fn validate(&mut self) -> Result<(), crate::error::ValidationErrors> {
+        self.normalize_changed_in_place();
+        super::valid_record::<M>(&self.record)
+    }
+
+    /// Writes `sets` through their `normalize` functions; the results count as assigned.
+    fn assign(&mut self, sets: Vec<(&'static str, Bind)>) {
+        if sets.is_empty() {
+            return;
+        }
+        let sets: Vec<(&'static str, Bind)> = sets
+            .into_iter()
+            .map(|(name, bind)| {
+                let bind = M::__normalize(name, bind);
+                (name.strip_prefix('~').unwrap_or(name), bind)
+            })
+            .collect();
+        self.record = self.record.__with_binds(&sets);
+        let names: Vec<&'static str> = sets.into_iter().map(|(name, _)| name).collect();
+        self.settle_assigned(&names);
+    }
+
+    /// The present values of `names` count as assigned.
+    fn settle_assigned(&mut self, names: &[&str]) {
+        for (now, assigned) in values(&self.record).into_iter().zip(&mut self.assigned) {
+            if names.contains(&now.0) {
+                *assigned = now;
+            }
         }
     }
 
@@ -228,6 +315,7 @@ impl<M: Model + Clone> Tracked<M> {
     fn settle(&mut self) {
         self.forced.clear();
         self.original = values(&self.record);
+        self.assigned.clone_from(&self.original);
         self.original_record = self.record.clone();
     }
 
@@ -238,12 +326,14 @@ impl<M: Model + Clone> Tracked<M> {
         if let Some(was) = self.original.iter().find(|(n, _)| *n == name) {
             self.record = self.record.__with_binds(std::slice::from_ref(was));
         }
+        self.settle_assigned(&[name]);
     }
 
     /// Rails `restore_attributes`: put every original value back.
     pub fn restore_all(&mut self) {
         self.forced.clear();
         self.record = self.original_record.clone();
+        self.assigned.clone_from(&self.original);
     }
 }
 
@@ -264,12 +354,24 @@ impl<M: Model + Clone> DerefMut for Tracked<M> {
 pub type AttributeHandler =
     std::sync::Arc<dyn Fn(&str, &[serde_json::Value]) -> serde_json::Value + Send + Sync>;
 
+/// A declared prefix, suffix and what answers for them.
+type Affix = (String, String, AttributeHandler);
+
+/// An attribute method name taken apart (Rails `AttributeMethodPattern::AttributeMethod`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttributeMethodMatch {
+    /// The attribute, `title` of `title_changed?`.
+    pub attr_name: &'static str,
+    /// The method that answers for every attribute, `attribute_changed?` of `title_changed?`.
+    pub proxy_target: String,
+}
+
 /// Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`,
 /// `attribute_method_affix`, `respond_to?`, `public_send`). A declared affix makes `prefix + attribute +
 /// suffix` a method for every attribute of `M`; without one, only the attribute itself
 /// (`title`), its predicate (`title?`) and its writer (`title=`) exist.
 pub struct AttributeMethods<M: Model> {
-    affixes: Vec<(String, String, AttributeHandler)>,
+    affixes: Vec<Affix>,
     _model: std::marker::PhantomData<fn() -> M>,
 }
 
@@ -309,10 +411,33 @@ impl<M: Model> AttributeMethods<M> {
         self
     }
 
-    fn matched(&self, name: &str) -> Option<(&'static str, &AttributeHandler)> {
-        self.affixes.iter().find_map(|(p, s, h)| {
-            let inner = name.strip_prefix(p.as_str())?.strip_suffix(s.as_str())?;
-            resolve::<M>(inner).map(|a| (a, h))
+    /// Rails `attribute_method_patterns`: the declared `(prefix, suffix)` pairs.
+    #[must_use]
+    pub fn patterns(&self) -> Vec<(&str, &str)> {
+        self.affixes
+            .iter()
+            .map(|(prefix, suffix, _)| (prefix.as_str(), suffix.as_str()))
+            .collect()
+    }
+
+    /// The attribute and the declared affix `name` is made of (what Rails hands to
+    /// `attribute_missing`); `None` when no affix matches.
+    #[must_use]
+    pub fn match_name(&self, name: &str) -> Option<AttributeMethodMatch> {
+        let (attr_name, (prefix, suffix, _)) = self.matched(name)?;
+        Some(AttributeMethodMatch {
+            attr_name,
+            proxy_target: format!("{prefix}attribute{suffix}"),
+        })
+    }
+
+    fn matched(&self, name: &str) -> Option<(&'static str, &Affix)> {
+        self.affixes.iter().find_map(|affix| {
+            let (prefix, suffix, _) = affix;
+            let inner = name
+                .strip_prefix(prefix.as_str())?
+                .strip_suffix(suffix.as_str())?;
+            resolve::<M>(inner).map(|attribute| (attribute, affix))
         })
     }
 
@@ -336,11 +461,11 @@ impl<M: Model> AttributeMethods<M> {
         name: &str,
         args: &[serde_json::Value],
     ) -> crate::error::Result<serde_json::Value> {
-        if let Some((attribute, handler)) = self.matched(name) {
+        if let Some((attribute, (_, _, handler))) = self.matched(name) {
             return Ok(handler(attribute, args));
         }
-        if let Some(Bind::Text(t)) = read_attribute(record, name) {
-            return Ok(serde_json::Value::String(t));
+        if let Some(bind) = read_attribute(record, name) {
+            return Ok(json(bind));
         }
         Err(crate::error::Error::NoMethod {
             model: M::NAME,

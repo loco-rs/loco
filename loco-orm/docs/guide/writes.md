@@ -253,6 +253,12 @@ assert_eq!(signup.name.as_deref(), Some("Ann"));
 # }
 ```
 
+`signup.set(Signup::name, "Ann")` assigns as a changeset does, through the column's `normalize` function.
+A field written directly is a change in place: `validate()` normalizes what changed in place, once, and then runs
+the model's rules; `normalize_attribute(Signup::name)` normalizes one column. A value that already went through its function
+does not go through it again. `Signup::normalize_value_for(Signup::name, value)` is what an
+assignment would store, without a record.
+
 `will_change` marks an attribute changed whatever its value, and `clear_changes` accepts the present
 values and forgets the previous changes (Rails `clear_changes_information`).
 
@@ -1318,6 +1324,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 |---|---|
 | `AttributeHandler` | What an attribute method answers: the attribute's name and the call's arguments. |
 | `AttributeMethods` | Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`, `attribute_method_affix`, `respond_to?`, `public_send`). |
+| `AttributeMethodMatch` | An attribute method name taken apart: the attribute and the method that answers for every attribute. |
 | `ChangeRow` | The `PostChanges` struct `#model` generates: the columns an update sets, for Model::update. |
 | `ChangeSet` | See its rustdoc. |
 | `ChangeSetMany` | See its rustdoc. |
@@ -1346,10 +1353,12 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `inverse_loaded` | See its rustdoc. |
 | `inverse_size` | See its rustdoc. |
 | `last_entry` | See its rustdoc. |
+| `match_name` | The attribute and the declared affix an attribute method name is made of (what Rails hands to `attribute_missing`). |
 | `morph_target` | See its rustdoc. |
 | `nested_morph` | See its rustdoc. |
 | `nested_target` | What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph saved, in the order they were given (Rails `association(:r).nes |
-| `normalize_changed_in_place` | Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed since it was loaded (an in-place edit of a JSON document, sa |
+| `normalize_changed_in_place` | Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed in place since it was loaded or assigned (an in-place edit of a JSON document, sa |
+| `patterns` | Rails `attribute_method_patterns`: the declared prefix and suffix pairs. |
 | `primary_key_values_present` | See its rustdoc. |
 | `replace_in_memory` | See its rustdoc. |
 | `responds_to` | Rails `respond_to?(name)` for the attribute methods. |

@@ -538,6 +538,20 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         bind
     }
 
+    /// Rails `normalize_value_for(:name, value)`: what assigning `value` to the column makes of it,
+    /// through its `normalize` function when it has one. No record is needed.
+    #[must_use]
+    fn normalize_value_for<C, V, W>(column: C, value: V) -> Option<C::Type>
+    where
+        Self: Sized,
+        C: Column<Model = Self> + crate::write::SetKey<Self, V, W>,
+    {
+        let mut sets = Vec::new();
+        column.__put(value, &mut sets);
+        let (name, bind) = sets.pop()?;
+        C::Type::from_bind(&Self::__normalize(name, bind))
+    }
+
     /// The values of a new row once the columns it left unset are generated, its secure tokens
     /// filled and its normalizers run: what validates and what is inserted.
     #[doc(hidden)]
