@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 ///   uri: {{ get_env(name="DATABASE_URL", default="...") }}
 ///   # replica_uri: {{ get_env(name="DATABASE_REPLICA_URL", default="...") }}
 ///   enable_logging: true
-///   connect_timeout: 500
+///   connect_timeout: 5000
 ///   idle_timeout: 500
 ///   min_connections: 1
 ///   max_connections: 1
@@ -43,13 +43,14 @@ pub struct Database {
     /// Maximum number of connections for a pool
     pub max_connections: u32,
 
-    /// Set the timeout duration when acquiring a connection
+    /// How long to wait for a connection, in milliseconds. New apps use 5000, like Rails'
+    /// `checkout_timeout`. `acquire_timeout` wins when both are set.
     pub connect_timeout: u64,
 
     /// Set the idle duration before closing a connection
     pub idle_timeout: u64,
 
-    /// Set the timeout for acquiring a connection
+    /// The same wait as `connect_timeout`, and used in its place when set.
     pub acquire_timeout: Option<u64>,
 
     /// Run migration up when application loads. It is recommended to turn it on
@@ -127,7 +128,7 @@ pub fn db_max_conn() -> u32 {
 
 #[must_use]
 pub fn db_connect_timeout() -> u64 {
-    500
+    5000
 }
 
 #[must_use]
@@ -138,6 +139,12 @@ pub fn db_idle_timeout() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Rails' `checkout_timeout` is five seconds.
+    #[test]
+    fn a_connection_is_waited_for_as_long_as_in_rails() {
+        assert_eq!(db_connect_timeout(), 5000);
+    }
 
     #[test]
     fn sqlite_pragmas_parse_from_yaml() {

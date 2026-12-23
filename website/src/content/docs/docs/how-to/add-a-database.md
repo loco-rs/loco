@@ -96,7 +96,7 @@ Add a `database:` block to **every** environment config — `config/development.
 database:
   uri: <%= get_env(name="DATABASE_URL", default="sqlite://myapp_development.sqlite?mode=rwc") %>
   enable_logging: false
-  connect_timeout: 500
+  connect_timeout: 5000
   idle_timeout: 500
   min_connections: 1
   max_connections: 1

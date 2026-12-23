@@ -5,7 +5,7 @@ expression: "format!(\"{:#?}\",\nassertion::yaml::get_value_at_path(&content, &[
 Mapping {
     "uri": String("<%= get_env(name=\"DATABASE_URL\", default=\"sqlite://loco-app-test_test.sqlite?mode=rwc\") %>"),
     "enable_logging": Bool(false),
-    "connect_timeout": String("<%= get_env(name=\"DB_CONNECT_TIMEOUT\", default=\"500\") %>"),
+    "connect_timeout": String("<%= get_env(name=\"DB_CONNECT_TIMEOUT\", default=\"5000\") %>"),
     "idle_timeout": String("<%= get_env(name=\"DB_IDLE_TIMEOUT\", default=\"500\") %>"),
     "min_connections": String("<%= get_env(name=\"DB_MIN_CONNECTIONS\", default=\"1\") %>"),
     "max_connections": String("<%= get_env(name=\"DB_MAX_CONNECTIONS\", default=\"1\") %>"),
