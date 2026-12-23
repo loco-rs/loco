@@ -65,6 +65,7 @@ impl Hooks for App {
 
     fn jobs(jobs: &mut Jobs) {
         jobs.register::<DownloadJob>();
+        jobs.register::<crate::jobs::password_reset_job::PasswordResetJob>();
     }
 
     #[allow(unused_variables)]

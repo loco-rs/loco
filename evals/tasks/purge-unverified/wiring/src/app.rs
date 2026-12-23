@@ -65,6 +65,7 @@ impl Hooks for App {
 
     fn jobs(jobs: &mut Jobs) {
         jobs.register::<DownloadJob>();
+        jobs.register::<crate::jobs::password_reset_job::PasswordResetJob>();
         jobs.register::<crate::jobs::purge_unverified_job::PurgeUnverifiedJob>();
     }
 
