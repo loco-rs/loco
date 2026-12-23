@@ -126,6 +126,60 @@ async fn a_full_pool_times_out_then_serves_in_order() {
     );
 }
 
+/// A caller that comes later never gets a connection before the ones already waiting, whether the
+/// place comes free by a return or by a connection that is closed.
+#[tokio::test]
+async fn nobody_overtakes_the_callers_already_waiting() {
+    let mut settings = small();
+    settings.max = Some(1);
+    settings.checkout_timeout = Duration::from_secs(60);
+    let (pool, _w) = pool(settings);
+    let order = Arc::new(Mutex::new(Vec::new()));
+    let queue = |n: usize| {
+        let (p, order) = (pool.clone(), Arc::clone(&order));
+        tokio::spawn(async move {
+            let lease = p.checkout().await.unwrap();
+            order.lock().unwrap().push(n);
+            lease
+        })
+    };
+    let mut held = pool.checkout().await.unwrap();
+    let mut waiting = std::collections::VecDeque::new();
+    for n in 0..4 {
+        waiting.push_back(queue(n));
+        while pool.stat().waiting < n + 1 {
+            tokio::task::yield_now().await;
+        }
+    }
+    for n in 4..12 {
+        // The place comes free and a newcomer asks at once, before the first waiter has run.
+        if n % 2 == 0 {
+            drop(held);
+        } else {
+            held.discard();
+            drop(held);
+        }
+        {
+            let mut newcomer = std::pin::pin!(pool.checkout());
+            assert!(
+                futures_util::poll!(newcomer.as_mut()).is_pending(),
+                "a newcomer took the place of a caller already waiting"
+            );
+        }
+        waiting.push_back(queue(n));
+        held = waiting.pop_front().unwrap().await.unwrap();
+        assert_eq!(*order.lock().unwrap(), (0..=n - 4).collect::<Vec<_>>());
+        while pool.stat().waiting < 4 {
+            tokio::task::yield_now().await;
+        }
+    }
+    drop(held);
+    for t in waiting {
+        drop(t.await.unwrap());
+    }
+    assert_eq!(*order.lock().unwrap(), (0..12).collect::<Vec<_>>());
+}
+
 #[tokio::test]
 async fn unlimited_and_zero_pools() {
     let mut settings = small();
