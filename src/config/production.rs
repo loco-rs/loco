@@ -36,7 +36,7 @@ const PLACEHOLDERS: [&str; 13] = [
     "password",
 ];
 
-const GENERATE: &str = "Generate one with `openssl rand -base64 64`";
+const GENERATE: &str = "Generate one with `openssl rand -hex 64`";
 
 /// The secrets that the development and test configs next to the production
 /// one hold. They are in the repository, so production cannot use them.
@@ -107,12 +107,16 @@ pub fn problems(config: &Config) -> Vec<String> {
         .and_then(|auth| auth.strategies.as_ref())
         .is_some_and(|strategies| strategies.contains(&AuthStrategy::Jwt));
     if jwt.is_some() || takes_jwt {
-        problems.extend(secret_problem(
-            "auth.jwt.secret",
-            "JWT_SECRET",
-            jwt.map(|jwt| jwt.secret.as_str()),
-            &config.development_secrets,
-        ));
+        let secret = jwt.map(|jwt| jwt.secret.as_str());
+        problems.extend(
+            secret_problem(
+                "auth.jwt.secret",
+                "JWT_SECRET",
+                secret,
+                &config.development_secrets,
+            )
+            .or_else(|| jwt_encoding_problem(secret?)),
+        );
     }
 
     let any_host = "write `hosts: [\"*\"]` to accept any host on purpose";
@@ -152,6 +156,24 @@ pub fn session_secret_problem(config: &Config) -> Option<String> {
     )
 }
 
+/// A secret the JWT signer cannot decode. Every sign-in would answer `500`.
+#[cfg(feature = "auth")]
+fn jwt_encoding_problem(secret: &str) -> Option<String> {
+    crate::auth::jwt::decode_secret(secret).err().map(|_| {
+        advice(
+            "auth.jwt.secret",
+            "JWT_SECRET",
+            "is not valid base64 on one line, so no token could be signed",
+        )
+    })
+}
+
+/// Without the `auth` feature nothing signs a token.
+#[cfg(not(feature = "auth"))]
+const fn jwt_encoding_problem(_secret: &str) -> Option<String> {
+    None
+}
+
 /// What is wrong with the secret at `key`, and how to set it.
 fn secret_problem(
     key: &str,
@@ -184,10 +206,14 @@ fn secret_problem(
     } else {
         return None;
     };
-    Some(format!(
+    Some(advice(key, variable, &problem))
+}
+
+fn advice(key: &str, variable: &str, problem: &str) -> String {
+    format!(
         "{key} {problem}. {GENERATE} and set it from the environment: `secret: <%= \
          get_env(name=\"{variable}\") %>`."
-    ))
+    )
 }
 
 #[cfg(test)]
@@ -244,7 +270,7 @@ mod tests {
             let found = problems(&config);
             assert_eq!(found.len(), 1, "{found:?}");
             assert!(found[0].starts_with(key), "{found:?}");
-            assert!(found[0].contains("openssl rand -base64 64"), "{found:?}");
+            assert!(found[0].contains("openssl rand -hex 64"), "{found:?}");
             if !secret.trim().is_empty() {
                 assert!(!found[0].contains(secret), "{found:?}");
             }
@@ -253,6 +279,27 @@ mod tests {
             assert!(refuse_unsafe(&config, &Environment::Development).is_ok());
             assert!(refuse_unsafe(&config, &Environment::Test).is_ok());
         }
+    }
+
+    #[cfg(feature = "auth")]
+    #[rstest]
+    #[case::other_characters("kX3vQ9zR7mB2nL8w-T5cY1hJ6gF4dS0a_PuE")]
+    #[case::wrong_length("kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPu")]
+    #[case::two_lines("kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aP\nuEiO")]
+    #[case::folded_lines("kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aP uEiO")]
+    fn a_jwt_secret_that_cannot_sign_is_refused(#[case] secret: &str) {
+        assert!(crate::auth::jwt::JWT::new(secret)
+            .generate_token(60, "pid".to_string(), serde_json::Map::new())
+            .is_err());
+
+        let config = config(Some(RANDOM), Some(secret));
+        let found = problems(&config);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].starts_with("auth.jwt.secret is not valid base64"));
+        assert!(found[0].contains(GENERATE), "{found:?}");
+        assert!(!found[0].contains(secret), "{found:?}");
+        assert!(refuse_unsafe(&config, &Environment::Production).is_err());
+        assert!(refuse_unsafe(&config, &Environment::Development).is_ok());
     }
 
     #[cfg(feature = "auth")]

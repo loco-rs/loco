@@ -11,7 +11,7 @@ auth:
   strategies: [session]
   session:
     # Signs the session cookie. Production reads SESSION_SECRET and needs at least
-    # 32 random characters: `openssl rand -base64 64`.
+    # 32 random characters: `openssl rand -hex 64`.
     secret: development-only-RANDOM
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.

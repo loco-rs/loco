@@ -330,7 +330,7 @@ async fn shows_the_errors_of_an_invalid_name() -> Result<()> {
 
 ## 10. Ship it
 
-`npm run build` writes `frontend/dist`, and the app reads it from disk, so the folder has to be next to the binary. The generated `Dockerfile` builds and copies it. Set `SESSION_SECRET` in production (`openssl rand -base64 64`): it signs the cookie that carries the flash messages and errors, and the app does not start without it.
+`npm run build` writes `frontend/dist`, and the app reads it from disk, so the folder has to be next to the binary. The generated `Dockerfile` builds and copies it. Set `SESSION_SECRET` in production (`openssl rand -hex 64`): it signs the cookie that carries the flash messages and errors, and the app does not start without it.
 
 A hash of `frontend/dist/index.html` is the asset version. When a browser with the old assets asks for its next page after a deploy, the app answers `409` and the client loads the page afresh, with the new assets. If your assets are built some other way, use `InertiaConfig::new(version)` with a string that changes whenever they do.
 

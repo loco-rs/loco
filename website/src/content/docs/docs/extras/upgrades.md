@@ -1013,7 +1013,7 @@ unknown key `server.middlewares.forgery_protecton`: did you mean `forgery_protec
 
 Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature.
 
-**Production does not start with a secret that is not secret.** That is a missing, empty or short (under 32 characters) `auth.session.secret` or `auth.jwt.secret`, a placeholder such as `changeme`, Loco's development secret, or a secret that `config/development.yaml` or `config/test.yaml` holds. Generate each with `openssl rand -base64 64` and set it from the environment. Changing the session secret signs everyone out, and changing the JWT secret ends the tokens that are in use.
+**Production does not start with a secret that is not secret.** That is a missing, empty or short (under 32 characters) `auth.session.secret` or `auth.jwt.secret`, a placeholder such as `changeme`, Loco's development secret, or a secret that `config/development.yaml` or `config/test.yaml` holds. A JWT secret that is not valid base64 is refused too, because no sign-in works with it; `openssl rand -base64 64`, which older docs named, prints two lines and so makes such a secret. Generate each with `openssl rand -hex 64` and set it from the environment. Changing the session secret signs everyone out, and changing the JWT secret ends the tokens that are in use.
 
 An app that only uses JWT needs the session secret as well:
 

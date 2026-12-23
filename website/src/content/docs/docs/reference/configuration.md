@@ -70,7 +70,7 @@ auth:
 | `auth.strategies` | `Option<Vec<AuthStrategy>>` | optional, default `[session]` | How a request may say who it is, tried in order: `session` (the cookie), `jwt` (a token at `auth.jwt.location`), `api_key` (`Authorization: Bearer`). `CurrentUser` and `RequireAuthentication` read it |
 | `auth.jwt` | `Option<JWT>` | optional | `auth.rs:30` |
 | `auth.jwt.location` | `Option<JWTLocationConfig>` | optional, default: `Bearer` (resolved by `get_jwt_locations`, `src/controller/extractor/auth.rs:181-189`) | `auth.rs:203` |
-| `auth.jwt.secret` | `String` | required | `auth.rs:205`. **Must be valid base64** — the JWT signer/verifier call `EncodingKey`/`DecodingKey::from_base64_secret` (`src/auth/jwt.rs:83,108`); a non-base64 string fails at token generation/validation time, not at config load time. Production refuses the same secrets as for `auth.session.secret` |
+| `auth.jwt.secret` | `String` | required | `auth.rs:205`. **Must be valid base64** — the JWT signer/verifier call `EncodingKey`/`DecodingKey::from_base64_secret` (`src/auth/jwt.rs:83,108`); production does not start with a non-base64 string; elsewhere it fails when a token is generated or validated. Production also refuses the same secrets as for `auth.session.secret` |
 | `auth.jwt.expiration` | `u64` (seconds) | required | `auth.rs:207` |
 
 `JWTLocationConfig` (`auth.rs:236-280`) accepts either form:
@@ -121,7 +121,7 @@ auth:
 
 | Key | Type | Required? | Notes |
 |---|---|---|---|
-| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning. Production does not start when it is missing, shorter than 32 characters, a placeholder, or the secret of the development or test config; `doctor` reports the same. Generate one with `openssl rand -base64 64` |
+| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning. Production does not start when it is missing, shorter than 32 characters, a placeholder, or the secret of the development or test config; `doctor` reports the same. Generate one with `openssl rand -hex 64` |
 | `auth.session.cookie_name` | `Option<String>` | optional, default `loco_session` | |
 | `auth.session.max_age` | `Option<u64>` | optional, default 30 days | Cookie store only: the cookie `Max-Age` and the server-enforced expiry inside the signed value. Server-side stores use `ttl`, and their session cookie has no `Max-Age` |
 | `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. It slides on use |

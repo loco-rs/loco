@@ -81,7 +81,7 @@ pub fn uses_default_session_secret(config: &super::Config) -> bool {
 /// auth:
 ///   session:
 ///     # Keys every signed cookie. Use 64+ random characters, e.g.
-///     # `openssl rand -base64 64`, and inject it from the environment.
+///     # `openssl rand -hex 64`, and inject it from the environment.
 ///     secret: <%= get_env(name="SESSION_SECRET") %>
 ///     # All optional:
 ///     cookie_name: loco_session
