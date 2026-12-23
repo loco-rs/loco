@@ -29,6 +29,7 @@ pub struct Entry {
 
 /// Every path `index` (an `api-index.md` or `orm-index.md` text) tells its
 /// reader they can import. `root` is the path the crate is named by.
+#[must_use]
 pub fn entries(index: &str, root: &str) -> Vec<Entry> {
     let mut found = BTreeSet::new();
     let mut module: Option<(String, Needs)> = None;
@@ -187,8 +188,8 @@ fn compile(
         format!(
             "[package]\nname = \"agent-skill-import-check\"\nversion = \"0.0.0\"\n\
              edition = \"2024\"\npublish = false\n\n[workspace]\n\n[dependencies]\n\
-             loco-rs = {{ path = {:?}, default-features = false, features = {features:?} }}\n",
-            project_dir.canonicalize()?
+             loco-rs = {{ path = \"{}\", default-features = false, features = {features:?} }}\n",
+            project_dir.canonicalize()?.display()
         ),
     )?;
     let mut source = String::new();

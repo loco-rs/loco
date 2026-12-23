@@ -684,16 +684,16 @@ fn inherent_methods(
             continue;
         };
         let mut section = imp.get("for").map(render_type).unwrap_or_default();
-        let named = names.get(&owner_id);
-        if let Some(named) = named {
+        let importable = names.get(&owner_id);
+        if let Some(importable) = importable {
             // The impl can name the type by an alias of its own module.
             let generics = section.find('<').unwrap_or(section.len());
-            section.replace_range(..generics, &named.name);
+            section.replace_range(..generics, &importable.name);
         }
-        if named.is_some_and(|n| skipped(&n.path())) {
+        if importable.is_some_and(|n| skipped(&n.path())) {
             continue;
         }
-        let owner = named.cloned().unwrap_or_else(|| Name {
+        let owner = importable.cloned().unwrap_or_else(|| Name {
             module: String::new(),
             name: section.clone(),
             needs: Needs::default(),
@@ -718,7 +718,7 @@ fn inherent_methods(
             }
             let needs = needs.and(&Needs::of(detail, always));
             let found = method(&owner, &section, detail, index, &group, needs);
-            if named.is_some() {
+            if importable.is_some() {
                 items.extend(found);
             } else {
                 unnamed.extend(found.map(|item| (owner_id.clone(), item)));
@@ -787,6 +787,7 @@ fn grouped_owners(items: &[Item], style: Style) -> std::collections::HashSet<(St
         .collect()
 }
 
+#[allow(clippy::too_many_lines)]
 fn emit(
     items: &[Item],
     unnamed: &[Item],

@@ -81,7 +81,8 @@ impl Needs {
             .all(|group| group.iter().any(|f| features.contains(&f.as_str())))
     }
 
-    /// `needs feature \`redis\`` or `needs feature \`sqlite\` or \`postgres\``.
+    /// The words after a name that needs features, such as "needs feature" and the
+    /// feature in backticks; alternatives are joined with "or".
     pub fn text(&self) -> String {
         let groups = self
             .0
@@ -184,6 +185,7 @@ fn split_list(text: &str) -> Vec<&str> {
 pub struct Name {
     /// The module it is imported from, relative to the crate root.
     pub module: String,
+    #[allow(clippy::struct_field_names)]
     pub name: String,
     pub needs: Needs,
 }

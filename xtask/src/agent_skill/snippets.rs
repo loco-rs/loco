@@ -149,16 +149,16 @@ fn contexts(text: &str) -> eyre::Result<Vec<Context>> {
     let mut out: Vec<Context> = Vec::new();
     for line in text.lines() {
         if let Some(head) = line.strip_prefix("=== ") {
-            let (head, test) = head
+            let (place, in_test) = head
                 .strip_suffix(" [test]")
                 .map_or((head, false), |h| (h, true));
-            let (file, needle) = head
+            let (file, needle) = place
                 .split_once(": ")
                 .ok_or_else(|| eyre!("`=== <file>: <text>`, not `{line}`"))?;
             out.push(Context {
                 file: file.into(),
                 needle: needle.into(),
-                test,
+                test: in_test,
                 text: String::new(),
             });
         } else if let Some(context) = out.last_mut() {
@@ -268,7 +268,7 @@ fn fresh_app(project_dir: &Path) -> eyre::Result<PathBuf> {
 
     let manifest = app.join("Cargo.toml");
     let mut text = fs::read_to_string(&manifest)?;
-    let features: String = FEATURES.iter().map(|f| format!("\"{f}\", ")).collect();
+    let features = format!("\"{}\", ", FEATURES.join("\", \""));
     text = text.replacen(
         "features = [\"sqlite\"",
         &format!("features = [{features}\"sqlite\""),
