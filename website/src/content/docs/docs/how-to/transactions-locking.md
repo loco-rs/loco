@@ -187,6 +187,17 @@ assert!(matches!(lost, Err(orm::Error::Stale { .. })));
 
 From a handler `?` turns `Stale` into a **409 Conflict**; send the client the fresh record and let them retry. Use pessimistic locks for short critical sections you control, optimistic locking for edit forms where users hold a record for minutes.
 
+## 5. Know what happens when the visitor leaves
+
+When a visitor closes the page or their connection drops, the server stops running the handler, at the `.await` it has reached. For the database this means:
+
+- **A query that is running** is cancelled on PostgreSQL. It does not go on using the server, and the next request does not wait for it. On SQLite a statement that has started runs to its end.
+- **A transaction that is open** is rolled back. None of its writes stay.
+- **A single write outside a transaction** may or may not have been applied, depending on how far it got.
+- **Everything after that `.await`** does not run.
+
+So put writes that belong together in one transaction, and give work that must finish even if nobody is waiting, such as a payment or an email, to a [background job](/docs/how-to/add-worker).
+
 ## Verify
 
 ```sh

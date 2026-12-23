@@ -381,3 +381,244 @@ async fn gauge_tracks_the_pool_with_no_lock() {
     pool.discard().await;
     assert!(pool.gauge().closed);
 }
+
+/// A connection to a pretend server: a statement on it runs until it is cancelled.
+struct Remote {
+    key: i64,
+    server: Arc<Server>,
+}
+
+#[derive(Default)]
+struct Server {
+    /// The connections with a statement running.
+    running: Mutex<Vec<i64>>,
+    /// Open connections, and the most there ever were.
+    open: Mutex<(usize, usize)>,
+    keys: AtomicUsize,
+    /// Cancels do nothing.
+    deaf: AtomicBool,
+}
+
+impl Server {
+    fn runs(&self, key: i64) -> bool {
+        self.running.lock().unwrap().contains(&key)
+    }
+}
+
+impl Drop for Remote {
+    fn drop(&mut self) {
+        self.server.open.lock().unwrap().0 -= 1;
+    }
+}
+
+impl SlotConn for Remote {
+    fn ping(&mut self) -> Fut<'_, bool> {
+        Box::pin(async move {
+            while self.server.runs(self.key) {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            true
+        })
+    }
+    fn close(self) -> Fut<'static, ()> {
+        Box::pin(async move { drop(self) })
+    }
+    fn cancel_key(&self) -> Option<i64> {
+        Some(self.key)
+    }
+}
+
+fn remote(settings: Settings) -> (SlotPool<Remote>, Arc<Server>) {
+    let server = Arc::new(Server::default());
+    let at = Arc::clone(&server);
+    let connect: Connector<Remote> = Arc::new(move || {
+        let server = Arc::clone(&at);
+        Box::pin(async move {
+            {
+                let mut open = server.open.lock().unwrap();
+                open.0 += 1;
+                open.1 = open.1.max(open.0);
+            }
+            let key = i64::try_from(server.keys.fetch_add(1, Ordering::SeqCst)).unwrap();
+            Ok(Remote { key, server })
+        })
+    });
+    let at = Arc::clone(&server);
+    let wire = Wire {
+        no_answer: Some(Arc::new(|_| Error::PoolClosed)),
+        cancel: Some(Arc::new(move |key| {
+            let server = Arc::clone(&at);
+            Box::pin(async move {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                if !server.deaf.load(Ordering::SeqCst) {
+                    server.running.lock().unwrap().retain(|k| *k != key);
+                }
+            })
+        })),
+        cancel_limit: Duration::from_secs(1),
+        lost: None,
+    };
+    let clock: Clock = Arc::new(|| 1000.0);
+    (SlotPool::wired(settings, connect, wire, clock), server)
+}
+
+/// Long enough that only a place that never comes free runs into it.
+fn patient() -> Settings {
+    Settings {
+        checkout_timeout: Duration::from_secs(30),
+        ..small()
+    }
+}
+
+fn start(lease: &mut Lease<Remote>, server: &Server) {
+    let flight = lease.flight();
+    server.running.lock().unwrap().push(flight.key);
+    drop(flight);
+}
+
+/// The caller goes away with its statement running: the statement ends before anyone else gets
+/// the place, on another connection, and the pool is as large as before and never larger.
+#[tokio::test]
+async fn a_connection_with_a_running_statement_is_never_handed_out() {
+    let (pool, server) = remote(patient());
+    for _ in 0..5 {
+        let (mut a, mut b) = (
+            pool.checkout().await.unwrap(),
+            pool.checkout().await.unwrap(),
+        );
+        let keys = [a.key, b.key];
+        start(&mut a, &server);
+        start(&mut b, &server);
+        drop((a, b));
+        let (c, d) = (
+            pool.checkout().await.unwrap(),
+            pool.checkout().await.unwrap(),
+        );
+        for next in [&c, &d] {
+            assert!(!keys.contains(&next.key), "a busy connection came back");
+        }
+        assert!(server.running.lock().unwrap().is_empty());
+    }
+    assert_eq!(server.open.lock().unwrap().1, 2, "the pool grew");
+}
+
+/// The caller stays and runs another statement: the first one is over by then.
+#[tokio::test]
+async fn a_held_connection_recovers_after_its_statement_was_cancelled() {
+    let (pool, server) = remote(patient());
+    let mut lease = pool.checkout().await.unwrap();
+    let key = lease.key;
+    start(&mut lease, &server);
+    assert!(lease.is_adrift());
+    assert!(lease.recover().await);
+    assert!(!lease.is_adrift());
+    assert!(!server.runs(key));
+    drop(lease);
+    assert_eq!(
+        pool.checkout().await.unwrap().key,
+        key,
+        "it is clean: reused"
+    );
+}
+
+/// A server that ignores the cancel does not keep the place for ever.
+#[tokio::test]
+async fn a_statement_that_cannot_be_stopped_frees_its_place_after_the_limit() {
+    let (pool, server) = remote(Settings {
+        max: Some(1),
+        ..patient()
+    });
+    server.deaf.store(true, Ordering::SeqCst);
+    let mut lease = pool.checkout().await.unwrap();
+    let key = lease.key;
+    start(&mut lease, &server);
+    drop(lease);
+    let next = pool.checkout().await.unwrap();
+    assert_ne!(next.key, key);
+}
+
+/// The server missed the client deadline and still holds the only place: a waiter is told that,
+/// not that every connection is in use.
+#[tokio::test]
+async fn a_silent_server_is_the_reason_for_the_wait() {
+    let (pool, server) = remote(Settings {
+        max: Some(1),
+        ..small()
+    });
+    server.deaf.store(true, Ordering::SeqCst);
+    let mut lease = pool.checkout().await.unwrap();
+    server.running.lock().unwrap().push(lease.key);
+    lease.flight().land(End::Expired);
+    drop(lease);
+    let err = pool.checkout().await.err().unwrap();
+    assert!(matches!(err, Error::PoolClosed), "{err:?}");
+}
+
+/// The same when that connection is given up just before the wait ends; a wait that began later has
+/// nothing to do with it.
+#[tokio::test]
+async fn a_server_silent_until_just_now_is_still_the_reason() {
+    let (pool, server) = remote(Settings {
+        max: Some(1),
+        ..small()
+    });
+    server.deaf.store(true, Ordering::SeqCst);
+    let mut lease = pool.checkout().await.unwrap();
+    server.running.lock().unwrap().push(lease.key);
+    let started = Instant::now();
+    lease.flight().land(End::Expired);
+    drop(lease);
+    while pool.inner.closing.load(Ordering::Acquire) > 0 {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    let short = Duration::from_millis(2);
+    let err = pool.timeout_error(short, started);
+    assert!(matches!(err, Error::PoolClosed), "{err:?}");
+    let err = pool.timeout_error(short, Instant::now());
+    assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
+}
+
+/// The check of a released connection gets no answer and holds the only place: a waiter is told
+/// that the server is silent.
+#[tokio::test]
+async fn an_unanswered_check_after_release_is_the_reason_for_the_wait() {
+    let (pool, _server) = remote(Settings {
+        max: Some(1),
+        ..small()
+    });
+    pool.set_after_release(Arc::new(|_| Box::pin(std::future::pending())));
+    drop(pool.checkout().await.unwrap());
+    let err = pool.checkout().await.err().unwrap();
+    assert!(matches!(err, Error::PoolClosed), "{err:?}");
+}
+
+/// The caller goes away when the server has finished and only the answer was unread: the connection
+/// is closed at once, and the cancel, which would need a connection of its own, is taken back.
+#[tokio::test]
+async fn a_statement_that_has_ended_needs_no_cancel() {
+    let (pool, _server) = remote(Settings {
+        max: Some(1),
+        ..patient()
+    });
+    let mut lease = pool.checkout().await.unwrap();
+    let key = lease.key;
+    drop(lease.flight());
+    let taken_back = Arc::new(AtomicBool::new(false));
+    let never = NotifyOnDrop(Arc::clone(&taken_back));
+    lease.adrift.as_mut().unwrap().cancel = Some(tokio::spawn(async move {
+        let _never = never;
+        std::future::pending::<()>().await;
+    }));
+    drop(lease);
+    let next = pool.checkout().await.unwrap();
+    assert_ne!(next.key, key);
+    assert!(taken_back.load(Ordering::SeqCst));
+}
+
+struct NotifyOnDrop(Arc<AtomicBool>);
+
+impl Drop for NotifyOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}

@@ -619,8 +619,8 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
     inserting.close().await;
 }
 
-/// A COPY future dropped in the middle of a transaction: the copy finishes on its own task,
-/// the connection goes back to the pool in step, and the transaction is gone (not committed).
+/// A COPY future dropped in the middle of a transaction: the copy is stopped and nothing is stored,
+/// its connection never comes back out of step, and the transaction is gone (not committed).
 #[tokio::test]
 async fn a_dropped_copy_leaves_the_pool_usable() {
     let Some(db) = pg_copy("d145_dropped").await else {

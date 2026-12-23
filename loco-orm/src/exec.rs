@@ -381,7 +381,8 @@ impl ConnectOptions {
 
     /// How long a statement waits for a lock: SQLite `busy_timeout`, PostgreSQL
     /// `lock_timeout` (sent on every new connection; `None` waits for ever). Default 5 s.
-    /// A wait that runs out is `Error::LockTimeout`.
+    /// A wait that runs out is `Error::LockTimeout` on PostgreSQL, and on SQLite (as in Rails)
+    /// `Error::StatementTimeout` by `TimeoutSource::DatabaseLocked`, with the time waited.
     #[must_use]
     pub const fn lock_timeout(mut self, d: Option<Duration>) -> Self {
         self.lock_timeout = d;
@@ -1911,9 +1912,9 @@ async fn connect_replica(
     driver::Pool::connect(config).await
 }
 
-/// What opening the pool failed with, as Rails raises it: a missing database (`3D000`) is `NoDatabase`; a server that
-/// refuses the login or cannot be reached (`28xxx`, `08xxx`) is `ConnectionLost` before anything was sent
-/// (`DatabaseConnectionError`, a `ConnectionNotEstablished`).
+/// What opening the pool failed with, as Rails raises it: a missing database is `NoDatabase`; a server
+/// that refuses the login or cannot be reached is `ConnectionNotEstablished`, which says where and why. A
+/// connection that opened and then broke is `ConnectionLost` before anything was sent.
 fn connect_error(e: Error, url: &str) -> Error {
     // Nothing was sent: the server was not reachable (refused, no socket) before the first connection opened.
     if matches!(e, Error::PoolTimeout { .. } | Error::ConnectionLost { .. }) {
@@ -1921,15 +1922,19 @@ fn connect_error(e: Error, url: &str) -> Error {
             phase: crate::error::Phase::BeforeSend,
         };
     }
+    if let Error::ConnectionNotEstablished(failure) = &e
+        && failure.reason == crate::error::ConnectReason::UnknownDatabase
+        && let Ok((_, name)) = postgres_admin(url)
+    {
+        return Error::NoDatabase {
+            name,
+            server: format!("{}:{}", failure.host, failure.port),
+        };
+    }
     let Error::Database(db) = &e else {
         return e;
     };
     let code = db.code.as_deref().unwrap_or_default();
-    if code == "3D000"
-        && let Ok((_, name)) = postgres_admin(url)
-    {
-        return Error::NoDatabase { name };
-    }
     if code.starts_with("28") || code.starts_with("08") {
         return Error::ConnectionLost {
             phase: crate::error::Phase::BeforeSend,

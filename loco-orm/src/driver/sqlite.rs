@@ -250,7 +250,15 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     }
     // The first checkout opens the file now, so an unreadable one fails here.
     let started = std::time::Instant::now();
-    let pool = super::slots::SlotPool::open(settings, connect, config, in_memory, started).await?;
+    let pool = super::slots::SlotPool::open(
+        settings,
+        connect,
+        super::slots::Wire::default(),
+        config,
+        in_memory,
+        started,
+    )
+    .await?;
     // The first checkout above created the file: read connections can open it now.
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);
@@ -444,6 +452,14 @@ fn prepare(mut statement: Statement) -> Result<Query> {
     Ok(query)
 }
 
+/// The error of a statement sent at `started`: a lock that never came free says how long that was.
+fn failed(error: sqlx::Error, read: bool, started: std::time::Instant) -> Error {
+    super::locked_for(
+        super::translate_for(error, Dialect::Sqlite, read),
+        started.elapsed(),
+    )
+}
+
 pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
@@ -452,10 +468,11 @@ where
     let local = statement.local;
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
+    let started = std::time::Instant::now();
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| super::attach(failed(e, read, started), &sql))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local))
@@ -481,17 +498,15 @@ pub(super) async fn stream_into<'c, X>(
             return;
         }
     };
+    let started = std::time::Instant::now();
     let mut rows = query.fetch(executor);
     while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
         let item = match next {
             Ok(row) => Ok(Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)),
-            Err(e) => Err(super::attach(
-                super::translate_for(e, Dialect::Sqlite, read),
-                &sql,
-            )),
+            Err(e) => Err(super::attach(failed(e, read, started), &sql)),
         };
-        let failed = item.is_err();
-        if out.send(item).await.is_err() || failed {
+        let last = item.is_err();
+        if out.send(item).await.is_err() || last {
             return;
         }
     }
@@ -507,10 +522,11 @@ where
     let local = statement.local;
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
+    let started = std::time::Instant::now();
     let row = query
         .fetch_optional(executor)
         .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| super::attach(failed(e, read, started), &sql))?;
     Ok(row.map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)))
 }
 
@@ -520,10 +536,11 @@ where
 {
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
+    let started = std::time::Instant::now();
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| super::attach(translate(e, Dialect::Sqlite), &sql))?;
+        .map_err(|e| super::attach(failed(e, false, started), &sql))?;
     Ok(done.rows_affected())
 }
 

@@ -1173,6 +1173,18 @@ db.close().await;                             // waits for borrowed connections,
   `AutocommitWrite` for a write whose outcome is unknown). `idle_timeout` (10 minutes) and
   `max_lifetime` (30 minutes) bound how long a dead connection can sit in the pool. Set
   `test_before_acquire(true)` to ping on every acquire.
+- **When the caller goes away.** A web server drops the handler when the visitor closes the page, and with
+  it the query the handler was waiting for. On PostgreSQL the query is then cancelled on the server and its
+  connection is closed; an open transaction is rolled back. Nobody waits for that, and the next request gets
+  a clean connection. Until the server has stopped the query, its connection still counts towards
+  `max_connections`. A write that was running may or may not have been applied: put writes that belong
+  together in a transaction, and give work that must finish to a background job. On SQLite a statement that
+  has started runs to its end.
+- **When no connection can be opened** the error is `Error::ConnectionNotEstablished`, with the server, the
+  database and the reason:
+  `could not connect to database "shop" at db.internal:5432: Connection refused (os error 111). Check that the
+  server is running and that the host and port in the database URL are right.` `Error::PoolTimeout` means only
+  that every connection was in use for the whole `acquire_timeout`.
 - **SQLite file databases** follow Rails 8: `journal_mode = WAL`, `synchronous = NORMAL`
   (with WAL a power loss can lose the last commits but never corrupts the file; a crash of the
   process loses nothing), `busy_timeout = lock_timeout` (5 s), `mmap_size`, `journal_size_limit`

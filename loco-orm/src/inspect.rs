@@ -564,7 +564,12 @@ pub(crate) async fn class<M: Model, E: Executor>(db: &E) -> Result<String> {
     let exists = match schema.data_source_exists(M::TABLE).await {
         Ok(exists) => exists,
         // A database that cannot be reached (Rails `Bird.inspect` on a model whose connection is invalid).
-        Err(e) if matches!(e.label(), "connection_lost" | "no_database") => {
+        Err(e)
+            if matches!(
+                e.label(),
+                "connection_lost" | "connection_not_established" | "no_database"
+            ) =>
+        {
             return Ok(format!(
                 "{name} (call '{name}.load_schema' to load schema informations)",
                 name = M::NAME

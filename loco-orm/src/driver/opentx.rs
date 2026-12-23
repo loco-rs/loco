@@ -5,6 +5,20 @@
 //! dropped before it ended rolls back on a task of its own (or, with no runtime to run it on,
 //! its connection is closed), so it never goes back to the pool open.
 
+/// Send one statement of our own (`BEGIN`, `COMMIT`, `ROLLBACK`), cancelled when the caller is dropped.
+async fn send<C>(conn: &mut super::slots::Lease<C>, sql: String) -> Result<(), sqlx::Error>
+where
+    C: super::slots::SlotConn + super::Raw,
+{
+    let mut on = conn.flight();
+    let out = on.raw_sql(sql).await;
+    on.land(match &out {
+        Ok(()) | Err(sqlx::Error::Database(_)) => super::slots::End::Answered,
+        Err(_) => super::slots::End::Lost,
+    });
+    out
+}
+
 macro_rules! open_tx {
     ($feature:literal, $name:ident, $lease:ty, $conn:ty) => {
         #[cfg(feature = $feature)]
@@ -33,10 +47,10 @@ macro_rules! open_tx {
                     ended: false,
                     deadline,
                 };
-                if let Err(e) = sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
-                    .execute(&mut *tx)
-                    .await
-                {
+                let Some(conn) = tx.conn.as_mut() else {
+                    return Ok(tx);
+                };
+                if let Err(e) = send(conn, sql).await {
                     tx.ended = true;
                     return Err(e);
                 }
@@ -64,14 +78,11 @@ macro_rules! open_tx {
                     return Ok(());
                 };
                 let commit = sql.starts_with("COMMIT");
-                if let Err(e) = sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
-                    .execute(&mut **conn)
-                    .await
-                {
+                if let Err(e) = send(conn, sql).await {
                     // Rails: a `COMMIT` that raises is followed by `rollback_db_transaction`
                     // (SQLite keeps the transaction open after a deferred-constraint failure; the
                     // server answers "no transaction" where it has already ended it).
-                    if commit && sqlx::raw_sql("ROLLBACK").execute(&mut **conn).await.is_ok() {
+                    if commit && Box::pin(send(conn, "ROLLBACK".to_owned())).await.is_ok() {
                         self.ended = true;
                     }
                     return Err(e);
@@ -110,6 +121,11 @@ macro_rules! open_tx {
                     return;
                 };
                 let deadline = self.deadline.take();
+                if conn.is_adrift() {
+                    // A statement is still running: the lease stops it and closes the connection,
+                    // and the server rolls back.
+                    return;
+                }
                 match tokio::runtime::Handle::try_current() {
                     Ok(runtime) => {
                         runtime.spawn(async move {
@@ -125,7 +141,8 @@ macro_rules! open_tx {
                             let kept = {
                                 let mut kept = false;
                                 for _ in 0..2 {
-                                    let run = sqlx::raw_sql("ROLLBACK").execute(&mut *conn);
+                                    let run =
+                                        super::Raw::raw_sql(&mut *conn, "ROLLBACK".to_owned());
                                     let answer = match &deadline {
                                         Some((limit, _)) => tokio::time::timeout(*limit, run)
                                             .await
@@ -133,7 +150,7 @@ macro_rules! open_tx {
                                         None => run.await,
                                     };
                                     match answer {
-                                        Ok(_) => {
+                                        Ok(()) => {
                                             kept = true;
                                             break;
                                         }
@@ -167,12 +184,20 @@ open_tx!(
     super::SqliteLease,
     sqlx::SqliteConnection
 );
-open_tx!("postgres", PgTx, super::PgLease, sqlx::PgConnection);
+open_tx!("postgres", PgTx, super::PgLease, super::PgLink);
 
 #[cfg(feature = "sqlite")]
 impl SqliteTx {
     /// The driver bits of the pool this transaction's connection came from.
     pub(super) fn marks(&self) -> Option<&std::sync::atomic::AtomicU8> {
         self.conn.as_ref().map(super::SqliteLease::marks)
+    }
+}
+
+#[cfg(feature = "postgres")]
+impl PgTx {
+    /// The connection, for a statement of this transaction.
+    pub(super) const fn lease(&mut self) -> Option<&mut super::PgLease> {
+        self.conn.as_mut()
     }
 }
