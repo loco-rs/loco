@@ -551,6 +551,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __assigned<V: crate::password::AssignedValues>(_values: &mut V) {}
 
+    /// The virtual attributes `__assigned` hashes (`~password`).
+    #[doc(hidden)]
+    const PASSWORDS: &'static [&'static str] = &[];
+
     /// The columns a new row must be given (NOT NULL, no default, not generated): `create`
     /// is `Error::Validation` (`Blank`) for one left unset.
     #[doc(hidden)]
@@ -1051,7 +1055,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         E: Executor + Suits<Self::Write>,
         N: crate::write::NewRow<Self>,
     {
-        crate::write::insert::<Self, E>(new.__values(), db)
+        let given = new.__given_row();
+        async move {
+            let values = crate::password::generated::<Self>(given).await?;
+            crate::write::insert::<Self, E>(values, db).await
+        }
     }
 
     /// The first row whose columns equal the ones `new` was given, else the row `new` creates

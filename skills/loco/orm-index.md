@@ -4424,7 +4424,9 @@ since they restate the trait's own API.
 - `fn` **load_binds**`(text: &str) -> Result<Vec<Bind>>` — The column values (in column order) a document holds, for a record that is not saved and so is not…
 ## `password`
 
+- `enum` **Algorithm** — How a `#[column(secure_password)]` column makes its digests
 - `const` **DEFAULT_COST** — The bcrypt cost of a `#[column(secure_password)]` without a `cost` (Rails'…
+- `const` **MAX_ARGON2_PASSWORD_BYTES** — The longest password an argon2id column takes, in bytes
 - `const` **MAX_PASSWORD_BYTES** — The longest password bcrypt reads, in bytes
 - `const` **MAX_VERIFY_COST** — The highest cost `verify` accepts in a stored digest
 - `struct` **PasswordInput**` { password: Option<&str>, confirmation: Option<&str>, challenge: Option<&str> }` — What an assignment of the virtual `password`, `password_confirmation` and `password_challenge`…
@@ -4435,7 +4437,13 @@ since they restate the trait's own API.
 - `trait` **SecurePassword** — A `String` digest column declared `#[column(secure_password)]` (Rails `has_secure_password`)
 - `fn` **password**`(column: C, secret: impl Trait) -> Passwords<C::Model>` — One password to check against `column` (Rails `authenticate_by(password: ..)`)
 - `fn` **validate_password**`(digest: Option<&str>, digest_was: Option<&str>, input: PasswordInput) -> Vec<(&str, &str)>` — Rails' `has_secure_password` validations, as `(attribute, message)` pairs in Rails' order
-- `fn` **verify**`(stored: &str, plain: &str) -> bool` — Whether `stored` is the bcrypt digest of `plain`
+- `fn` **verify**`(stored: &str, plain: &str) -> bool` — Whether `stored` is a bcrypt or argon2id digest of `plain`
+
+### `Algorithm`
+
+- `variant` **Argon2id** — argon2id, a memory-hard hash (19 MiB, 2 passes, 1 lane: OWASP's parameters)
+- `variant` **Bcrypt** — bcrypt, as Rails: the default
+- `fn` **max_password_bytes**`(self: Self) -> usize` — The longest password the algorithm takes, in bytes
 
 ### `Passwords`
 

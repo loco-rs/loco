@@ -14,7 +14,7 @@ use syn::spanned::Spanned as _;
 pub struct SecureDecl {
     /// The virtual attribute: `password` unless named.
     pub(crate) attribute: Ident,
-    /// What goes to the digest column's `secure_password(..)`: `cost`, `reset_token`.
+    /// What goes to the digest column's `secure_password(..)`: `algorithm`, `cost`, `reset_token`.
     options: Vec<Meta>,
     /// `validations = false` leaves the rules out.
     pub(crate) validations: bool,
@@ -38,7 +38,7 @@ impl SecureDecl {
 }
 
 const OPTIONS: &str = "`#[has_secure_password]` takes the attribute's name (`password` when left \
-     out), `cost = n`, `reset_token = false`, `reset_token(expires_in = secs)` and `validations = false`";
+     out), `algorithm = argon2id`, `cost = n`, `reset_token = false`, `reset_token(expires_in = secs)` and `validations = false`";
 
 /// `#[has_secure_password]`, `#[has_secure_password(recovery_password, validations = false)]`.
 pub fn parse_secure_password(attr: &Attribute) -> Result<SecureDecl> {
@@ -66,7 +66,9 @@ pub fn parse_secure_password(attr: &Attribute) -> Result<SecureDecl> {
                 decl.validations = bool_value(&pair.value)?;
             }
             Meta::NameValue(pair)
-                if pair.path.is_ident("cost") || pair.path.is_ident("reset_token") =>
+                if ["algorithm", "cost", "reset_token"]
+                    .iter()
+                    .any(|name| pair.path.is_ident(name)) =>
             {
                 decl.options.push(meta);
             }
@@ -198,7 +200,13 @@ impl Generator<'_> {
             let attribute = format!("~{}", decl.attribute);
             quote!(#p::assign_password::<#module::__col::#digest, _>(__values, #attribute);)
         });
+        let names = self
+            .secure
+            .iter()
+            .map(|decl| format!("~{}", decl.attribute));
         Some(quote! {
+            const PASSWORDS: &'static [&'static str] = &[#(#names),*];
+
             fn __assigned<__V: #p::AssignedValues>(__values: &mut __V) {
                 #(#calls)*
             }
@@ -209,12 +217,14 @@ impl Generator<'_> {
     pub(crate) fn secure_rules(&self) -> Vec<Tokens> {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
+        let module = &self.module;
         self.secure
             .iter()
             .filter(|decl| decl.validations)
             .map(|decl| {
                 let attribute = decl.attribute.to_string();
-                quote!(#p::check_password::<Self>(__d, __e, #attribute);)
+                let digest = decl.digest();
+                quote!(#p::check_password::<#module::__col::#digest>(__d, __e, #attribute);)
             })
             .collect()
     }

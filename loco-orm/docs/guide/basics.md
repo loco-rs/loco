@@ -2062,6 +2062,7 @@ every keyed model whose key travels as JSON, and `find_signed_or_fail_with` is `
 ..)`. A `String` column declared `#[column(secure_token)]` is a `SecureToken`: `Record::regenerate` accepts it.
 
 **Passwords.** A `String` digest column declared `#[column(secure_password)]` is a `SecurePassword` (`has_secure_password`).
+Its `Algorithm` is bcrypt, or Argon2id with `secure_password(algorithm = argon2id)`; digests of both are accepted.
 `authenticate_by` checks `Passwords`, built with `password` and `Passwords::and`; each value is a `Secret`: a `&str`,
 `String` or an `Option` of either, where NULL and the empty string are "no password" and send no query.
 

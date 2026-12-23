@@ -213,6 +213,24 @@ pub enum Stamp {
     Updated,
 }
 
+/// What `secure_password(..)` says of the digest column.
+#[derive(Clone, Copy)]
+pub struct SecureDigest {
+    /// `algorithm = argon2id`; bcrypt otherwise.
+    pub(crate) argon2id: bool,
+    /// The bcrypt cost.
+    pub(crate) cost: u32,
+}
+
+impl Default for SecureDigest {
+    fn default() -> Self {
+        Self {
+            argon2id: false,
+            cost: 12,
+        }
+    }
+}
+
 pub struct FieldInfo {
     pub(crate) ident: Ident,
     /// The type without `Option`.
@@ -261,9 +279,9 @@ pub struct FieldInfo {
     pub(crate) normalize_nil: bool,
     /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`).
     pub(crate) secure_token: Option<usize>,
-    /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`):
-    /// the digest column; the cost is the bcrypt cost.
-    pub(crate) secure_password: Option<u32>,
+    /// `#[column(secure_password)]` / `secure_password(algorithm = argon2id, cost = n)` (Rails
+    /// `has_secure_password`): the digest column.
+    pub(crate) secure_password: Option<SecureDigest>,
     /// `secure_password(reset_token(expires_in = secs))`: the password-reset token's life; `None` for
     /// `reset_token = false` (Rails `has_secure_password reset_token: ..`, default 15 minutes).
     pub(crate) secure_reset_expires: Option<u64>,

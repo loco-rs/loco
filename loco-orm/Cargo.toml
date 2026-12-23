@@ -66,7 +66,8 @@ sha1 = "0.11.0"
 sha2 = "0.11.3"
 # The MD5 digest of a query in a collection cache key (Rails `ActiveSupport::Digest`); in the lock through sqlx.
 md-5 = "0.11.0"
-# has_secure_password digests are bcrypt, as Rails.
+# has_secure_password digests: bcrypt, as Rails, and argon2id (in the lock through loco-rs).
+argon2 = { version = "0.5", features = ["std"] }
 bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
 aes-gcm = { version = "0.10.3", optional = true }
 base64 = "0.22.1"

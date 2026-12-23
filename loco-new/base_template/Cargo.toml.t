@@ -102,6 +102,10 @@ opt-level = 0
 opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
+[profile.dev.package.bcrypt]
+opt-level = 3
+[profile.dev.package.blowfish]
+opt-level = 3
 {%- if settings.db.kind == "pg" %}
 [profile.dev.package.sqlx-postgres]
 opt-level = 3

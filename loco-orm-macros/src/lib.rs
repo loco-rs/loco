@@ -34,7 +34,7 @@ use args::{
 use enums::{db_enum_impl, sti_enum_impl};
 use field_info::{
     bind_at_fn, is_string, opt_u32, parse_validate, FieldInfo, FieldKind, Generate, MorphInfo,
-    MorphTarget, Rule, Stamp,
+    MorphTarget, Rule, SecureDigest, Stamp,
 };
 use field_parse::{
     context_variants, inject_implied_fields, parse_delegated, parse_field, replace_self_type,
