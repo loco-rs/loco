@@ -737,12 +737,12 @@ fn validators_by_themselves() {
         uuid(Some("{67e55044-10b1-426f-9247-bb680e5fe0c8}")),
         Some(ErrorKind::Invalid)
     );
-    assert_eq!(format_str(Some("c-1"), looks_like_code), None);
+    assert_eq!(format_str(Some("c-1"), looks_like_code, true), None);
     assert_eq!(
-        format_str(Some("x"), looks_like_code),
+        format_str(Some("x"), looks_like_code, true),
         Some(ErrorKind::Invalid)
     );
-    assert_eq!(format_str(None, looks_like_code), None);
+    assert_eq!(format_str(None, looks_like_code, true), Some(ErrorKind::Invalid));
 }
 
 #[tokio::test]

@@ -111,8 +111,19 @@ impl Generator<'_> {
                     .filter(|f| f.rules.iter().any(|r| r.query == query))
                     .map(|f| {
                         let ident = &f.ident;
+                        // `confirmation` also runs when the write sets only the confirmation: its block
+                        // is entered for either, and each other rule keeps its own gate.
+                        let also: Vec<&Ident> =
+                            f.rules.iter().filter_map(|r| r.also.as_ref()).collect();
                         let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
-                            let stmt = &r.stmt;
+                            let gated;
+                            let stmt = if !also.is_empty() && r.also.is_none() && !query {
+                                let stmt = &r.stmt;
+                                gated = quote! { if __d.__applies(Self::#ident) { #stmt } };
+                                &gated
+                            } else {
+                                &r.stmt
+                            };
                             if r.contexts.is_empty() {
                                 stmt.clone()
                             } else {
@@ -130,7 +141,7 @@ impl Generator<'_> {
                         let applies = if query {
                             quote!(true)
                         } else {
-                            quote!(__d.__applies(Self::#ident))
+                            quote!(__d.__applies(Self::#ident) #(|| __d.__applies(Self::#also))*)
                         };
                         quote! {
                             if #applies {
@@ -166,7 +177,8 @@ impl Generator<'_> {
                         if r.query {
                             body
                         } else {
-                            quote! { if __d.__applies(Self::#ident) { #body } }
+                            let also = r.also.iter();
+                            quote! { if __d.__applies(Self::#ident) #(|| __d.__applies(Self::#also))* { #body } }
                         }
                     });
                     quote! {

@@ -5,6 +5,8 @@ use crate::{
     Attribute, Error, Expr, Ident, Meta, Punctuated, Result, Spanned, ToTokens, Token, Tokens,
     Type,
 };
+use quote::quote_spanned;
+use syn::ext::IdentExt;
 
 pub struct MorphTarget {
     pub(crate) ty: Type,
@@ -317,6 +319,8 @@ pub struct Rule {
     pub(crate) query: bool,
     /// The contexts it runs in (`on = ..`), as `Create`/`Update`/`SpecialCase`.
     pub(crate) contexts: Vec<Ident>,
+    /// Another attribute whose change also runs it (`confirmation`: `title_confirmation`).
+    pub(crate) also: Option<Ident>,
 }
 
 impl FieldInfo {
@@ -394,6 +398,81 @@ pub fn message_only(meta: &Meta) -> Result<Option<String>> {
     Ok(message)
 }
 
+/// Take `message = custom_error` (a name, not a text) out of a rule's options: Rails' `message: :custom_error`,
+/// the key the catalogue is asked for instead of the rule's own kind.
+fn take_message_key(meta: Meta) -> Result<(Meta, Option<Ident>)> {
+    let Meta::List(mut list) = meta else {
+        return Ok((meta, None));
+    };
+    // `options(..)` holds the caller's own names.
+    if list.path.is_ident("options") {
+        return Ok((Meta::List(list), None));
+    }
+    let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut key = None;
+    let mut rest: Vec<&Meta> = Vec::new();
+    for pair in &pairs {
+        if let Meta::NameValue(one) = pair
+            && one.path.is_ident("message")
+            && let Expr::Path(path) = &one.value
+            && let Some(name) = path.path.get_ident()
+        {
+            key = Some(name.clone());
+        } else {
+            rest.push(pair);
+        }
+    }
+    if key.is_none() {
+        return Ok((Meta::List(list), None));
+    }
+    if rest.is_empty() {
+        return Ok((Meta::Path(list.path), key));
+    }
+    list.tokens = quote!(#(#rest),*);
+    Ok((Meta::List(list), key))
+}
+
+/// `when = f` / `when = [f, g]`: each one a path or a closure over the draft.
+fn condition_calls(value: &Expr, p: &Tokens) -> Result<Vec<Tokens>> {
+    let items: Vec<&Expr> = match value {
+        Expr::Array(array) => array.elems.iter().collect(),
+        one => vec![one],
+    };
+    items
+        .into_iter()
+        .map(|f| match f {
+            Expr::Path(_) => Ok(quote! { (#f)(__d) }),
+            Expr::Closure(_) => Ok(quote! {{
+                let __f: fn(&#p::Draft<'_, Self>) -> bool = #f;
+                __f(__d)
+            }}),
+            other => Err(Error::new(
+                other.span(),
+                "`when` and `unless` take a `fn(&Draft<Self>) -> bool` (a path or a closure), or a list of them",
+            )),
+        })
+        .collect()
+}
+
+/// Whether a regex anchors with `^` or `$` under the `m` flag: it then accepts a text with one good line
+/// among others (Rails refuses such a `format` without `multiline: true`).
+fn line_anchored(pattern: &str) -> bool {
+    let mut rest = pattern;
+    let mut lines = false;
+    while let Some(tail) = rest.strip_prefix("(?") {
+        let Some(end) = tail.find([')', ':']) else {
+            break;
+        };
+        let on = tail[..end].split('-').next().unwrap_or_default();
+        if !on.chars().all(|c| c.is_ascii_alphabetic()) {
+            break;
+        }
+        lines |= on.contains('m');
+        rest = &tail[end + 1..];
+    }
+    lines && (rest.starts_with('^') || (rest.ends_with('$') && !rest.ends_with("\\$")))
+}
+
 pub fn is_string(ty: &Type) -> bool {
     let inner = option_inner(ty).unwrap_or(ty);
     last_ident(inner).is_some_and(|name| name == "String")
@@ -412,7 +491,7 @@ pub fn parse_validate(
     let p = krate.clone();
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-    let mut out: Vec<(Tokens, bool, String)> = Vec::new();
+    let mut out: Vec<(Tokens, bool, String, Option<Ident>)> = Vec::new();
     // `on = create`, `on = [create, special_case]`: the contexts of every rule of this
     // attribute (Rails' `validates :a, x, y, on: :create`).
     let mut contexts = Vec::new();
@@ -430,19 +509,13 @@ pub fn parse_validate(
         if let Meta::NameValue(pair) = meta {
             let negate = pair.path.is_ident("unless");
             if pair.path.is_ident("when") || negate {
-                let f = path_value(
-                    &pair.value,
-                    "`when` and `unless` take the path of a `fn(&Draft<Self>) -> bool`",
-                )?;
-                let one = if negate {
-                    quote! { !(#f)(__d) }
-                } else {
-                    quote! { (#f)(__d) }
-                };
-                gate = Some(match gate {
-                    Some(prev) => quote! { (#prev) && (#one) },
-                    None => one,
-                });
+                for call in condition_calls(&pair.value, &p)? {
+                    let one = if negate { quote! { !#call } } else { call };
+                    gate = Some(match gate {
+                        Some(prev) => quote! { (#prev) && (#one) },
+                        None => one,
+                    });
+                }
             }
         }
     }
@@ -469,7 +542,24 @@ pub fn parse_validate(
             }
         }
     }
+    // `options(extra = "..")` beside the rules: values of your own a message reads as `%{extra}`.
+    let mut options: Vec<(String, Expr)> = Vec::new();
+    for meta in &metas {
+        if let Meta::List(list) = meta
+            && list.path.is_ident("options")
+        {
+            let pairs =
+                list.parse_args_with(Punctuated::<syn::MetaNameValue, Token![,]>::parse_terminated)?;
+            for pair in pairs {
+                let Some(name) = pair.path.get_ident() else {
+                    return Err(Error::new(pair.path.span(), "expected `name = value`"));
+                };
+                options.push((name.unraw().to_string(), pair.value));
+            }
+        }
+    }
     for meta in metas {
+        let (meta, message_key) = take_message_key(meta)?;
         let name = meta
             .path()
             .get_ident()
@@ -478,8 +568,11 @@ pub fn parse_validate(
         let add =
             quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
         let mut query = false;
+        // The attribute the errors are filed under, when it is not the rule's own.
+        let mut target: Option<Ident> = None;
         let rule = match (name.as_str(), &meta) {
             ("on" | "when" | "unless", Meta::NameValue(_))
+            | ("options", Meta::List(_))
             | ("allow_nil" | "allow_blank" | "strict", Meta::Path(_)) => continue,
             ("uniqueness", Meta::Path(_) | Meta::List(_)) => {
                 query = true;
@@ -601,8 +694,35 @@ pub fn parse_validate(
                 let add = add_with(&col, &add, message);
                 quote! { let __r = #call; #add }
             }
-            ("acceptance", Meta::Path(_)) => {
-                quote! { let __r = #p::validate::acceptance(__v); #add }
+            ("acceptance", Meta::Path(_) | Meta::List(_)) => {
+                // `acceptance(allow_nil = false, message = "..")`: Rails lets a NULL pass unless told
+                // otherwise.
+                let (mut nil_passes, mut message) = (quote!(true), None);
+                if let Meta::List(list) = &meta {
+                    for pair in
+                        list.parse_args_with(Punctuated::<syn::MetaNameValue, Token![,]>::parse_terminated)?
+                    {
+                        if pair.path.is_ident("allow_nil") {
+                            nil_passes = pair.value.to_token_stream();
+                        } else if pair.path.is_ident("message") {
+                            message = Some(string_value(&pair.value)?);
+                        } else {
+                            return Err(Error::new(
+                                pair.span(),
+                                "expected `allow_nil = false` or `message = \"..\"`",
+                            ));
+                        }
+                    }
+                }
+                let add = add_with(&col, &add, message);
+                quote! {
+                    let __r = if __v.is_none() && !(#nil_passes) {
+                        ::core::option::Option::Some(#p::error::ErrorKind::Accepted)
+                    } else {
+                        #p::validate::acceptance(__v)
+                    };
+                    #add
+                }
             }
             ("numericality", Meta::Path(_)) => {
                 // A typed number is a number: the rule fails on NULL (`validates_numericality_of`
@@ -833,20 +953,208 @@ pub fn parse_validate(
                 let func = format_ident!("{}", name);
                 quote! { let __r = #p::validate::#func(__v.map(::std::string::String::as_str)); #add }
             }
-            (
-                "inclusion" | "exclusion" | "format" | "custom",
-                Meta::NameValue(_) | Meta::List(_),
-            ) => {
-                // `inclusion = [..]`, or `inclusion(list = [..], message = "..")`; `format = f`
-                // or `format(with = f, message = "..")`.
+            ("confirmation", Meta::Path(_) | Meta::List(_)) => {
+                // `confirmation(case_sensitive = false, message = "..")`: the attribute equals
+                // `<attribute>_confirmation`, a field or a `#[transient]` beside it.
+                let (mut sensitive, mut message) = (quote!(true), None);
+                if let Meta::List(list) = &meta {
+                    for pair in
+                        list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
+                    {
+                        match &pair {
+                            Meta::NameValue(pair) if pair.path.is_ident("case_sensitive") => {
+                                sensitive = pair.value.to_token_stream();
+                            }
+                            Meta::NameValue(pair) if pair.path.is_ident("message") => {
+                                message = Some(string_value(&pair.value)?);
+                            }
+                            _ => {
+                                return Err(Error::new(
+                                    pair.span(),
+                                    "expected `case_sensitive = false` or `message = \"..\"`",
+                                ));
+                            }
+                        }
+                    }
+                }
+                let raw = ident.unraw().to_string();
+                let other = Ident::new(&format!("{raw}_confirmation"), ident.span());
+                let other_col = quote!(Self::#other);
+                let add = add_with(
+                    &other_col,
+                    &quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#other_col, __k); } },
+                    message,
+                );
+                target = Some(other);
+                quote! {
+                    let __given = __d.get(#other_col);
+                    let __r = #p::validate::confirmation(#raw, __d.current(#col).as_ref(), __given.as_ref(), #sensitive);
+                    #add
+                }
+            }
+            ("with", Meta::NameValue(pair)) => {
+                // `with = validator`: Rails' `EachValidator` (`validates :a, email: true`).
+                let value = &pair.value;
+                let run = quote_spanned! { value.span() =>
+                    #p::validate::EachValidator::validate_each(&(#value), &__each, #p::validate::column_name(#col), __v);
+                };
+                quote! {
+                    let __each = #p::validate::Validator::new(__d);
+                    #run
+                    __each.finish(__e);
+                }
+            }
+            ("inclusion" | "exclusion", Meta::NameValue(_) | Meta::List(_)) => {
+                // `inclusion = [..]`, or `inclusion(list = [..], message = "..")`; `list_by = f` asks
+                // `f: fn(&Draft<Self>) -> list` (Rails `in: ->(topic) { .. }`).
+                let expected = "expected `list = ..`, `list_by = f` or `message = \"..\"`";
+                let (mut list, mut by, mut message) = (None, None, None);
+                match &meta {
+                    Meta::NameValue(pair) => list = Some(pair.value.clone()),
+                    Meta::List(meta) => {
+                        for pair in
+                            meta.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
+                        {
+                            match &pair {
+                                Meta::NameValue(pair)
+                                    if pair.path.is_ident("list") || pair.path.is_ident("within") =>
+                                {
+                                    list = Some(pair.value.clone());
+                                }
+                                Meta::NameValue(pair) if pair.path.is_ident("list_by") => {
+                                    by = Some(pair.value.clone());
+                                }
+                                Meta::NameValue(pair) if pair.path.is_ident("message") => {
+                                    message = Some(string_value(&pair.value)?);
+                                }
+                                _ => return Err(Error::new(pair.span(), expected)),
+                            }
+                        }
+                    }
+                    Meta::Path(_) => {}
+                }
+                let list = match (list, by) {
+                    (Some(list), None) => quote! { let __list = &(#list); },
+                    (None, Some(by)) => quote! {
+                        let __by: fn(&#p::Draft<'_, Self>) -> _ = #by;
+                        let __list = &__by(__d);
+                    },
+                    _ => {
+                        return Err(Error::new(
+                            meta.span(),
+                            format!("`{name}` takes one of `list = ..` and `list_by = f`"),
+                        ))
+                    }
+                };
+                let add = add_valued(&p, &col, &add_with(&col, &add, message));
+                let func = format_ident!("{}", name);
+                quote! {
+                    if !__d.__unknown(#col) { #list let __r = #p::validate::#func(__v, __list); #add }
+                }
+            }
+            ("format", Meta::NameValue(_) | Meta::List(_)) => {
+                // `format = f`, `format(with = "regex", message = "..")`, `format(without = "regex")`;
+                // `with_by = f` and `without_by = f` ask `f: fn(&Draft<Self>) -> Regex` (Rails
+                // `with: ->(topic) { .. }`).
+                let mut given: Vec<(String, Expr)> = Vec::new();
+                let (mut message, mut multiline) = (None, false);
+                match &meta {
+                    Meta::NameValue(pair) => given.push(("with".to_owned(), pair.value.clone())),
+                    Meta::List(list) => {
+                        for pair in
+                            list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
+                        {
+                            let key = pair
+                                .path()
+                                .get_ident()
+                                .map(ToString::to_string)
+                                .unwrap_or_default();
+                            match (key.as_str(), &pair) {
+                                (
+                                    "with" | "without" | "with_by" | "without_by",
+                                    Meta::NameValue(pair),
+                                ) => given.push((key, pair.value.clone())),
+                                ("message", Meta::NameValue(pair)) => {
+                                    message = Some(string_value(&pair.value)?);
+                                }
+                                ("multiline", Meta::Path(_)) => multiline = true,
+                                _ => {
+                                    return Err(Error::new(
+                                        pair.span(),
+                                        "expected `with = ..`, `without = ..`, `with_by = f`, `without_by = f`, \
+                                         `multiline` or `message = \"..\"`",
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    Meta::Path(_) => {}
+                }
+                let [(key, value)] = given.as_slice() else {
+                    return Err(Error::new(
+                        meta.span(),
+                        "`format` takes one of `with = ..` and `without = ..`",
+                    ));
+                };
+                let add = add_valued(&p, &col, &add_with(&col, &add, message));
+                let wanted = key.starts_with("with") && !key.starts_with("without");
+                let is_text =
+                    matches!(value, Expr::Lit(lit) if matches!(lit.lit, syn::Lit::Str(_)));
+                let by = key.ends_with("_by");
+                if (is_text || by) && !text {
+                    return Err(Error::new(
+                        value.span(),
+                        "a regex `format` checks a text column; use `format = f` for other types",
+                    ));
+                }
+                let as_str = quote!(__v.map(::std::string::String::as_str));
+                let rule = if by {
+                    quote! {
+                        let __by: fn(&#p::Draft<'_, Self>) -> _ = #value;
+                        let __re = __by(__d);
+                        let __re: &#p::__private::Regex = ::core::borrow::Borrow::borrow(&__re);
+                        let __r = #p::validate::format_regex(#as_str, __re, #wanted);
+                        #add
+                    }
+                } else if is_text {
+                    let pattern = string_value(value)?;
+                    if let Err(e) = regex::Regex::new(&pattern) {
+                        return Err(Error::new(
+                            value.span(),
+                            format!("`format` regex does not compile: {e}"),
+                        ));
+                    }
+                    if !multiline && line_anchored(&pattern) {
+                        return Err(Error::new(
+                            value.span(),
+                            "this `format` regex matches one line of the text (`^` or `$` under `(?m)`), so a value \
+                             with other lines passes: use `\\A` and `\\z`, or add `multiline`",
+                        ));
+                    }
+                    quote! {{
+                        static __RE: ::std::sync::LazyLock<#p::__private::Regex> =
+                            ::std::sync::LazyLock::new(|| {
+                                #p::__private::Regex::new(#pattern).expect("checked when the model expanded")
+                            });
+                        let __r = #p::validate::format_regex(#as_str, &__RE, #wanted);
+                        #add
+                    }}
+                } else if text {
+                    quote! { let __r = #p::validate::format_str(#as_str, #value, #wanted); #add }
+                } else if wanted {
+                    quote! { let __r = #p::validate::format(__v, #value); #add }
+                } else {
+                    quote! { let __r = #p::validate::format_without(__v, #value); #add }
+                };
+                // A value the database computes is not known here.
+                quote! { if !__d.__unknown(#col) { #rule } }
+            }
+            ("custom", Meta::NameValue(_) | Meta::List(_)) => {
+                // `custom = f`, or `custom(with = f, message = "..")`.
                 let (value, message) = match &meta {
                     Meta::NameValue(pair) => (pair.value.clone(), None),
                     Meta::List(list) => {
-                        let key = if matches!(name.as_str(), "inclusion" | "exclusion") {
-                            "list"
-                        } else {
-                            "with"
-                        };
+                        let key = "with";
                         let (mut value, mut message) = (None, None);
                         let pairs =
                             list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -878,61 +1186,16 @@ pub fn parse_validate(
                         ));
                     }
                 };
-                let add = add_with(&col, &add, message.clone());
-                let add = if name == "custom" {
-                    add
-                } else {
-                    add_valued(&p, &col, &add)
-                };
-                match name.as_str() {
-                    "inclusion" => {
-                        quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add }
-                    }
-                    "exclusion" => {
-                        quote! { let __r = #p::validate::exclusion(__v, &(#value)); #add }
-                    }
-                    "format" if matches!(&value, Expr::Lit(lit) if matches!(lit.lit, syn::Lit::Str(_))) =>
-                    {
-                        let pattern = string_value(&value)?;
-                        if let Err(e) = regex::Regex::new(&pattern) {
-                            return Err(Error::new(
-                                value.span(),
-                                format!("`format` regex does not compile: {e}"),
-                            ));
-                        }
-                        if !text {
-                            return Err(Error::new(
-                                value.span(),
-                                "a regex `format` checks a text column; use `format = f` for other types",
-                            ));
-                        }
-                        quote! {{
-                            static __RE: ::std::sync::LazyLock<#p::__private::Regex> =
-                                ::std::sync::LazyLock::new(|| {
-                                    #p::__private::Regex::new(#pattern).expect("checked when the model expanded")
-                                });
-                            let __r = #p::validate::format_regex(__v.map(::std::string::String::as_str), &__RE);
-                            #add
-                        }}
-                    }
-                    "format" if text => quote! {
-                        let __r = #p::validate::format_str(__v.map(::std::string::String::as_str), #value);
-                        #add
+                let report = message.map_or_else(
+                    || quote! { __e.add(#col, __m); },
+                    |message| {
+                        quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Invalid, #message); }
                     },
-                    "format" => quote! { let __r = #p::validate::format(__v, #value); #add },
-                    _ => {
-                        let report = message.map_or_else(
-                            || quote! { __e.add(#col, __m); },
-                            |message| {
-                                quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Invalid, #message); }
-                            },
-                        );
-                        quote! {
-                            if let ::core::option::Option::Some(__x) = __v {
-                                if let ::core::result::Result::Err(__m) = (#value)(__x) {
-                                    #report
-                                }
-                            }
+                );
+                quote! {
+                    if let ::core::option::Option::Some(__x) = __v {
+                        if let ::core::result::Result::Err(__m) = (#value)(__x) {
+                            #report
                         }
                     }
                 }
@@ -942,23 +1205,35 @@ pub fn parse_validate(
                     meta.span(),
                     "unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`, \
                      `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f`, `custom = f`, \
-                     `email`, `url`, `uuid`, `uniqueness` or `on = context`",
+                     `confirmation`, `with = validator`, `email`, `url`, `uuid`, `uniqueness` or `on = context`",
                 ));
             }
         };
-        out.push((rule, query, name.clone()));
+        let rule = match message_key {
+            Some(key) => {
+                let key = key.unraw().to_string();
+                quote! { let __keyed = __e.len(); { #rule } __e.message_key_since(__keyed, #key); }
+            }
+            None => rule,
+        };
+        out.push((rule, query, name.clone(), target));
     }
     Ok(out
         .into_iter()
-        .filter(|(_, _, name)| name != "on")
-        .map(|(stmt, query, name)| Rule {
+        .map(|(stmt, query, name, also)| Rule {
             // What `%{value}` reads in a message: the attribute's value, for every entry the rule adds.
             stmt: {
+                let col = also.as_ref().map_or_else(|| col.clone(), |also| quote!(Self::#also));
+                let extras = (!options.is_empty()).then(|| {
+                    let (names, values): (Vec<_>, Vec<_>) = options.iter().cloned().unzip();
+                    quote! { __e.options_since(__from, &[#((#names, ::std::string::ToString::to_string(&(#values)))),*]); }
+                });
                 let stmt = quote! {
                     {
                         let __from = __e.len();
                         #stmt
                         if __e.len() > __from {
+                            #extras
                             if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
                                 __e.attempted_since(__from, &__val);
                             }
@@ -970,6 +1245,7 @@ pub fn parse_validate(
             query,
             name,
             contexts: contexts.clone(),
+            also,
         })
         .map(|rule: Rule| Rule {
             stmt: {
@@ -995,6 +1271,7 @@ pub fn parse_validate(
             query: rule.query,
             name: rule.name,
             contexts: rule.contexts,
+            also: rule.also,
         })
         .collect())
 }

@@ -17,7 +17,7 @@ use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
 pub mod hints;
-mod signed;
+pub(crate) mod signed;
 pub use signed::{GeneratesTokens, SignedId, TokenFor};
 
 /// What Loco knows about one column.
@@ -1668,6 +1668,23 @@ impl<'a, M: Model> Draft<'a, M> {
     #[must_use]
     pub fn __applies<C: Column<Model = M>>(&self, column: C) -> bool {
         self.full || self.record.is_none() || self.is_set(column)
+    }
+
+    /// Whether the value the record will hold cannot be told here: the write computes it in SQL
+    /// (`views + 1`), or a create leaves it to the column's default.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __unknown<C: Column<Model = M>>(&self, _column: C) -> bool {
+        match &self.slot {
+            DraftSlot::Create(_) => {
+                self.bind_of(C::NAME).is_none()
+                    && crate::model::column_index(M::COLUMNS, C::NAME)
+                        .is_some_and(|at| M::COLUMNS[at].has_default)
+            }
+            DraftSlot::Update(sets) => sets
+                .iter()
+                .any(|(n, node)| *n == C::NAME && !matches!(node, Node::Bind(_))),
+        }
     }
 
     /// Whether this write sets the column (to a value, an expression or NULL).

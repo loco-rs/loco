@@ -149,6 +149,7 @@ pub use model::{bind_is_blank, secure_token, ByKey, SecureToken};
 pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
 pub mod messages;
+mod text_range;
 pub mod types;
 mod unprepared;
 pub mod upsert;
@@ -278,7 +279,7 @@ pub mod prelude {
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
     pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum, EnumLabels};
-    pub use crate::validate::Validator;
+    pub use crate::validate::{EachValidator, Validator};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
     pub use crate::write::{Graph, NestedMany};

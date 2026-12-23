@@ -100,6 +100,8 @@ pub trait ErrorKey {
 pub enum ErrorKind {
     /// `presence`: nil, empty or blank.
     Blank,
+    /// Nil or empty (Rails `:empty`, which no built-in rule files).
+    Empty,
     /// `absence`: a value was given.
     Present,
     /// `acceptance`: the value is not an accepted one (Rails `:accepted`).
@@ -166,7 +168,7 @@ pub enum ErrorKind {
     Exclusion,
     /// `format` or `custom` said no.
     Invalid,
-    /// `#[has_secure_password]`: a confirmation that differs from the attribute it confirms.
+    /// `confirmation`, `#[has_secure_password]`: a confirmation that differs from the attribute it confirms.
     Confirmation {
         /// The name of the attribute, as the message shows it (`Password`).
         attribute: String,
@@ -189,6 +191,12 @@ pub enum ErrorKind {
         relation: &'static str,
         /// `true` for a `has_many` (`restrict_dependent_destroy.has_many`), `false` for a `has_one`.
         many: bool,
+    },
+    /// An error type of your own (Rails `errors.add(:title, :too_loud)`): a
+    /// [`Messages`](crate::messages::Messages) catalogue gives its text.
+    Named {
+        /// The type, as `errors.details` shows it and the catalogue is asked for it.
+        code: &'static str,
     },
     /// A message of the caller's own (`errors.add(column, "text")`, a `custom` rule).
     Custom,
@@ -219,6 +227,8 @@ impl ErrorKind {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
+            Self::Empty => "empty",
+            Self::Named { code } => code,
             Self::Present => "present",
             Self::Accepted => "accepted",
             Self::TooShort { .. } => "too_short",
@@ -254,6 +264,8 @@ impl ErrorKind {
     pub fn message(&self) -> String {
         match self {
             Self::Blank => "can't be blank".into(),
+            Self::Empty => "can't be empty".into(),
+            Self::Named { code } => humanize(code).to_lowercase(),
             Self::Present => "must be blank".into(),
             Self::Accepted => "must be accepted".into(),
             Self::TooShort { count } => characters("is too short (minimum is", *count),
