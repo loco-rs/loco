@@ -6,6 +6,21 @@
 
 use crate::error::ErrorKind;
 
+mod args;
+mod comparison;
+mod number;
+mod text_range;
+pub use args::{
+    with_draft, with_message_data, BlankKnown, BlankNever, Bound, BoundCall, BoundDraft,
+    BoundValue, MessageData,
+};
+pub use comparison::{
+    acceptance, accepts, comparison, Acceptable, BoundDisplay, BoundText, Comparable, RubyText,
+};
+pub use number::{
+    numeric_errors, numericality, Compare, Number, NumberRange, NumberRules, Numeric,
+};
+
 /// What Rails calls `blank?`.
 pub trait Blank {
     /// Nil-like or whitespace only.
@@ -33,6 +48,19 @@ macro_rules! never_blank {
 }
 never_blank!(i16, i32, i64, f32, f64);
 
+never_blank!(
+    rust_decimal::Decimal,
+    uuid::Uuid,
+    chrono::NaiveDate,
+    chrono::NaiveTime,
+    chrono::NaiveDateTime
+);
+impl<Tz: chrono::TimeZone> Blank for chrono::DateTime<Tz> {
+    fn is_blank(&self) -> bool {
+        false
+    }
+}
+
 /// A key is never blank (`validates_presence_of :human` on the key of a `belongs_to`: only a
 /// missing key fails).
 impl<M, K> Blank for crate::types::Id<M, K> {
@@ -57,6 +85,13 @@ impl<T> Measure for Vec<T> {
         self.len()
     }
 }
+macro_rules! measure_text {
+    ($($t:ty),*) => {$(
+        /// The characters it is written with, as Rails measures a number.
+        impl Measure for $t { fn measure(&self) -> usize { self.to_string().len() } }
+    )*};
+}
+measure_text!(i16, i32, i64);
 
 /// `presence`: not NULL, not blank.
 #[must_use]
@@ -64,118 +99,6 @@ pub fn presence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
     value
         .is_none_or(Blank::is_blank)
         .then_some(ErrorKind::Blank)
-}
-
-/// `acceptance` (Rails `validates_acceptance_of`): `NULL` or `true`; `false` is refused.
-#[must_use]
-pub fn acceptance(value: Option<&bool>) -> Option<ErrorKind> {
-    (value == Some(&false)).then_some(ErrorKind::Accepted)
-}
-
-/// A column type `numericality` accepts: a number. A text column is refused at compile time
-/// (it would pass any text).
-#[doc(hidden)]
-pub trait Numeric {
-    /// The value as `f64` (exact for the integer widths up to 2^53), for `odd`, `even` and `only_integer`.
-    #[doc(hidden)]
-    fn as_f64(&self) -> f64;
-}
-macro_rules! numeric {
-    ($($t:ty),*) => {$(impl Numeric for $t {
-        #[allow(
-            clippy::cast_lossless, clippy::cast_precision_loss,
-            reason = "i64 has no `From` into f64; rounding is intended"
-        )]
-        fn as_f64(&self) -> f64 { *self as f64 }
-    })*};
-}
-numeric!(i16, i32, i64, f32, f64);
-// A decimal column is a number: `numericality(greater_than = Decimal::ZERO)`. The bound is written as a `Decimal`.
-impl Numeric for rust_decimal::Decimal {
-    fn as_f64(&self) -> f64 {
-        rust_decimal::prelude::ToPrimitive::to_f64(self).unwrap_or(f64::NAN)
-    }
-}
-
-/// `numericality`: the column holds a number. A typed number column cannot hold anything
-/// else, so only NULL fails (Rails' `not_a_number` with a `nil` value).
-#[must_use]
-pub fn numericality<T: Numeric>(value: Option<&T>) -> Option<ErrorKind> {
-    value
-        .is_none()
-        .then_some(ErrorKind::NotANumber { value: None })
-}
-
-/// One comparison of `numericality(..)`.
-#[doc(hidden)]
-#[derive(Clone, Copy)]
-pub enum NumCheck {
-    /// `greater_than`.
-    Gt,
-    /// `greater_than_or_equal_to`.
-    Ge,
-    /// `equal_to`.
-    Eq,
-    /// `less_than`.
-    Lt,
-    /// `less_than_or_equal_to`.
-    Le,
-    /// `other_than`.
-    Ne,
-    /// `odd`.
-    Odd,
-    /// `even`.
-    Even,
-    /// `only_integer`.
-    OnlyInteger,
-}
-
-/// One check of `numericality(..)` on a present value (Rails adds one error per failing option, in the order
-/// the options are written, so the macro calls this once per option). `bound` is unused by `Odd`, `Even`
-/// and `OnlyInteger`.
-#[doc(hidden)]
-#[must_use]
-#[allow(clippy::float_cmp, reason = "exact whole-number tests")]
-pub fn numeric_check<T: Numeric + PartialOrd + ToString>(
-    v: &T,
-    check: NumCheck,
-    bound: Option<&T>,
-) -> Option<ErrorKind> {
-    let odd = v.as_f64().rem_euclid(2.0) == 1.0;
-    let count = || bound.map(ToString::to_string).unwrap_or_default();
-    match check {
-        NumCheck::OnlyInteger => (v.as_f64().fract() != 0.0).then_some(ErrorKind::NotAnInteger),
-        NumCheck::Odd => (!odd).then_some(ErrorKind::Odd),
-        NumCheck::Even => odd.then_some(ErrorKind::Even),
-        NumCheck::Gt => bound
-            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Greater)))
-            .map(|_| ErrorKind::GreaterThan { count: count() }),
-        NumCheck::Ge => bound
-            .filter(|b| {
-                !matches!(
-                    v.partial_cmp(b),
-                    Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
-                )
-            })
-            .map(|_| ErrorKind::GreaterThanOrEqualTo { count: count() }),
-        NumCheck::Eq => bound
-            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Equal)))
-            .map(|_| ErrorKind::EqualTo { count: count() }),
-        NumCheck::Lt => bound
-            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Less)))
-            .map(|_| ErrorKind::LessThan { count: count() }),
-        NumCheck::Le => bound
-            .filter(|b| {
-                !matches!(
-                    v.partial_cmp(b),
-                    Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
-                )
-            })
-            .map(|_| ErrorKind::LessThanOrEqualTo { count: count() }),
-        NumCheck::Ne => bound
-            .filter(|b| *b == v)
-            .map(|_| ErrorKind::OtherThan { count: count() }),
-    }
 }
 
 /// `absence`: NULL or blank.
@@ -186,33 +109,67 @@ pub fn absence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
         .then_some(ErrorKind::Present)
 }
 
-/// `length(min, max, is)`; a NULL value passes (Rails `allow_nil`).
-#[must_use]
-pub fn length<T: Measure>(
-    value: Option<&T>,
-    min: Option<usize>,
-    max: Option<usize>,
-    is: Option<usize>,
-) -> Option<ErrorKind> {
-    let n = value?.measure();
-    if let Some(count) = is.filter(|c| n != *c) {
-        return Some(ErrorKind::WrongLength { count });
-    }
-    if let Some(count) = min.filter(|c| n < *c) {
-        return Some(ErrorKind::TooShort { count });
-    }
-    max.filter(|c| n > *c)
-        .map(|count| ErrorKind::TooLong { count })
+/// The bounds of a `length(..)` rule, resolved.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LengthBounds {
+    pub is: Option<usize>,
+    pub minimum: Option<usize>,
+    pub maximum: Option<usize>,
+    /// Neither `allow_nil` nor `allow_blank` was given, `false` included: Rails lets NULL pass
+    /// `maximum` only then.
+    pub null_fits_maximum: bool,
 }
 
-/// `range(min, max)` on any ordered value; a NULL value passes.
+/// The bounds of `length(within = range)`, as Rails reads a `Range`.
+#[doc(hidden)]
+pub fn length_range(range: &impl std::ops::RangeBounds<usize>) -> (Option<usize>, Option<usize>) {
+    use std::ops::Bound::{Excluded, Included, Unbounded};
+    let minimum = match range.start_bound() {
+        Included(n) => Some(*n),
+        Excluded(n) => Some(n + 1),
+        Unbounded => None,
+    };
+    let maximum = match range.end_bound() {
+        Included(n) => Some(*n),
+        Excluded(n) => Some(n.saturating_sub(1)),
+        Unbounded => None,
+    };
+    (minimum, maximum)
+}
+
+/// `length(is, minimum, maximum)`: each bound the value breaks, in that order. NULL breaks `is`
+/// and `minimum` whatever they are (Rails).
+#[doc(hidden)]
+#[must_use]
+pub fn length<T: Measure>(value: Option<&T>, bounds: LengthBounds) -> Vec<ErrorKind> {
+    let n = value.map(Measure::measure);
+    let mut broken = Vec::new();
+    if let Some(count) = bounds.is.filter(|c| n != Some(*c)) {
+        broken.push(ErrorKind::WrongLength { count });
+    }
+    if let Some(count) = bounds.minimum.filter(|c| n.is_none_or(|n| n < *c)) {
+        broken.push(ErrorKind::TooShort { count });
+    }
+    if let Some(count) = bounds
+        .maximum
+        .filter(|c| n.map_or(!bounds.null_fits_maximum, |n| n > *c))
+    {
+        broken.push(ErrorKind::TooLong { count });
+    }
+    broken
+}
+
+/// `range(min, max)` on any ordered value. NULL is `blank`, as in Rails' comparison.
 #[must_use]
 pub fn range<T: PartialOrd + ToString>(
     value: Option<&T>,
     min: Option<&T>,
     max: Option<&T>,
 ) -> Option<ErrorKind> {
-    let v = value?;
+    let Some(v) = value else {
+        return Some(ErrorKind::Blank);
+    };
     if let Some(bound) = min.filter(|b| v < *b) {
         return Some(ErrorKind::GreaterThanOrEqualTo {
             count: bound.to_string(),
@@ -470,7 +427,7 @@ pub fn round_digits(value: rust_decimal::Decimal, digits: u32) -> rust_decimal::
 
 /// `range(min, max, digits = n)` on a decimal: Rails' numericality compares the value and the
 /// bounds each rounded to `digits` significant digits (`Float::DIG`, 15, unless the column says
-/// less); a NULL value passes.
+/// less). NULL is `blank`.
 #[doc(hidden)]
 #[must_use]
 pub fn range_digits(
@@ -479,7 +436,10 @@ pub fn range_digits(
     max: Option<&rust_decimal::Decimal>,
     digits: u32,
 ) -> Option<ErrorKind> {
-    let v = round_digits(*value?, digits);
+    let Some(value) = value else {
+        return Some(ErrorKind::Blank);
+    };
+    let v = round_digits(*value, digits);
     if let Some(bound) = min.filter(|b| v < round_digits(**b, digits)) {
         return Some(ErrorKind::GreaterThanOrEqualTo {
             count: bound.to_string(),
@@ -505,15 +465,16 @@ pub fn enum_label<E: crate::types::EnumLabels>(
     }
 }
 
-/// `inclusion(list)`; a NULL value passes.
+/// `inclusion(list)`: the value is one of the list, or of the range. NULL is in no list, as Rails has it;
+/// `allow_nil` beside the rule lets it pass.
 #[must_use]
 pub fn inclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Option<ErrorKind> {
     value
-        .is_some_and(|v| !list.has(v))
+        .is_none_or(|v| !list.has(v))
         .then_some(ErrorKind::Inclusion)
 }
 
-/// `exclusion(list)`; a NULL value passes.
+/// `exclusion(list)`: the value is not one of the list, or of the range. NULL is in no list, so it passes.
 #[must_use]
 pub fn exclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Option<ErrorKind> {
     value
@@ -521,28 +482,66 @@ pub fn exclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Opti
         .then_some(ErrorKind::Exclusion)
 }
 
-/// `format(predicate)`: the typed predicate says whether the value is well formed.
+/// `format(predicate)`: the typed predicate says whether the value is well formed. NULL is not, as
+/// in Rails; `allow_nil` beside the rule lets it pass.
 #[must_use]
 pub fn format<T>(value: Option<&T>, ok: fn(&T) -> bool) -> Option<ErrorKind> {
-    value.is_some_and(|v| !ok(v)).then_some(ErrorKind::Invalid)
+    value.is_none_or(|v| !ok(v)).then_some(ErrorKind::Invalid)
 }
 
-/// `format(predicate)` on text: the predicate takes `&str` (no `&String`).
+/// `format(without = predicate)`: the predicate says which values are refused.
 #[doc(hidden)]
 #[must_use]
-pub fn format_str(value: Option<&str>, ok: fn(&str) -> bool) -> Option<ErrorKind> {
-    value.is_some_and(|v| !ok(v)).then_some(ErrorKind::Invalid)
+pub fn format_without<T>(value: Option<&T>, refused: fn(&T) -> bool) -> Option<ErrorKind> {
+    value.is_some_and(refused).then_some(ErrorKind::Invalid)
 }
 
-/// `format(with = "regex")` on text (Rails `format: { with: /../ }`): the value must match. The
-/// macro checks the pattern when it expands, so a bad regex is a compile error. A NULL value
-/// passes.
+/// `format` on text: the predicate takes `&str` (no `&String`) and must answer `wanted`. NULL reads
+/// as the empty text (Rails matches `value.to_s`).
 #[doc(hidden)]
 #[must_use]
-pub fn format_regex(value: Option<&str>, re: &regex::Regex) -> Option<ErrorKind> {
-    value
-        .is_some_and(|v| !re.is_match(v))
-        .then_some(ErrorKind::Invalid)
+pub fn format_str(
+    value: Option<&str>,
+    matches: fn(&str) -> bool,
+    wanted: bool,
+) -> Option<ErrorKind> {
+    (matches(value.unwrap_or_default()) != wanted).then_some(ErrorKind::Invalid)
+}
+
+/// `format(with = "regex")` and `format(without = "regex")` on text: whether the value matches must be
+/// `wanted`. The macro checks a literal pattern when it expands, so a bad regex is a compile error.
+/// NULL reads as the empty text (Rails matches `value.to_s`).
+#[doc(hidden)]
+#[must_use]
+pub fn format_regex(value: Option<&str>, re: &regex::Regex, wanted: bool) -> Option<ErrorKind> {
+    (re.is_match(value.unwrap_or_default()) != wanted).then_some(ErrorKind::Invalid)
+}
+
+/// `confirmation`: the attribute equals `<attribute>_confirmation`. A confirmation that was not
+/// given is not checked.
+#[doc(hidden)]
+#[must_use]
+pub fn confirmation<T: PartialEq + 'static>(
+    attribute: &str,
+    value: Option<&T>,
+    given: Option<&T>,
+    case_sensitive: bool,
+) -> Option<ErrorKind> {
+    let given = given?;
+    let same = match (value.and_then(as_text), as_text(given)) {
+        (Some(a), Some(b)) if !case_sensitive => a.eq_ignore_ascii_case(b),
+        _ => value == Some(given),
+    };
+    (!same).then(|| ErrorKind::Confirmation {
+        attribute: crate::error::humanize(attribute),
+    })
+}
+
+/// The text of a `String`, when `T` is one.
+fn as_text<T: 'static>(value: &T) -> Option<&str> {
+    (value as &dyn std::any::Any)
+        .downcast_ref::<String>()
+        .map(String::as_str)
 }
 
 /// `email`: one `@`, a non-empty local part without spaces, and a dotted domain whose
@@ -623,15 +622,72 @@ impl Members<String> for [&str] {
         self.iter().any(|m| m == value)
     }
 }
-impl<T: PartialOrd> Members<T> for std::ops::RangeInclusive<T> {
+// Rails' `in: "text"`: Ruby's `String#include?`, the value is part of the text.
+impl Members<String> for &str {
+    fn has(&self, value: &String) -> bool {
+        self.contains(value.as_str())
+    }
+}
+// A list value is in the list when each of its elements is (Rails `value.all?`).
+impl<T: PartialEq, const N: usize> Members<Vec<T>> for [T; N] {
+    fn has(&self, value: &Vec<T>) -> bool {
+        value.iter().all(|v| self.contains(v))
+    }
+}
+impl<T: PartialEq> Members<Vec<T>> for Vec<T> {
+    fn has(&self, value: &Vec<T>) -> bool {
+        value.iter().all(|v| self.contains(v))
+    }
+}
+impl<const N: usize> Members<Vec<String>> for [&str; N] {
+    fn has(&self, value: &Vec<String>) -> bool {
+        value.iter().all(|v| self.iter().any(|m| m == v))
+    }
+}
+impl<T: PartialOrd + 'static> Members<T> for std::ops::RangeInclusive<T> {
+    fn has(&self, value: &T) -> bool {
+        text_range(self.start(), self.end(), value, false).unwrap_or_else(|| self.contains(value))
+    }
+}
+impl<T: PartialOrd + 'static> Members<T> for std::ops::Range<T> {
+    fn has(&self, value: &T) -> bool {
+        text_range(&self.start, &self.end, value, true).unwrap_or_else(|| self.contains(value))
+    }
+}
+impl<T: PartialOrd> Members<T> for std::ops::RangeFrom<T> {
     fn has(&self, value: &T) -> bool {
         self.contains(value)
     }
 }
-impl<T: PartialOrd> Members<T> for std::ops::Range<T> {
+impl<T: PartialOrd> Members<T> for std::ops::RangeTo<T> {
     fn has(&self, value: &T) -> bool {
         self.contains(value)
     }
+}
+impl<T: PartialOrd> Members<T> for std::ops::RangeToInclusive<T> {
+    fn has(&self, value: &T) -> bool {
+        self.contains(value)
+    }
+}
+impl Members<String> for std::ops::RangeInclusive<&str> {
+    fn has(&self, value: &String) -> bool {
+        text_range::includes(self.start(), self.end(), value, false)
+    }
+}
+impl Members<String> for std::ops::Range<&str> {
+    fn has(&self, value: &String) -> bool {
+        text_range::includes(self.start, self.end, value, true)
+    }
+}
+
+/// Whether text is in a range of texts, when `T` is `String`.
+fn text_range<T: 'static>(start: &T, end: &T, value: &T, exclusive: bool) -> Option<bool> {
+    Some(text_range::includes(
+        as_text(start)?,
+        as_text(end)?,
+        as_text(value)?,
+        exclusive,
+    ))
 }
 
 /// A validation context (Rails `on:`): when a rule runs.
@@ -692,6 +748,35 @@ impl ValidationContext for Context {
     }
 }
 
+/// One context, or a list of them (Rails `on: :publish`, `on: [:publish, :archive]`).
+pub trait ValidationContexts {
+    /// The contexts as a set of bits.
+    fn masks(&self) -> u64;
+}
+
+impl<C: ValidationContext> ValidationContexts for C {
+    fn masks(&self) -> u64 {
+        self.mask()
+    }
+}
+
+impl ValidationContexts for crate::error::Op {
+    fn masks(&self) -> u64 {
+        match self {
+            Self::Create => Context::Create.mask(),
+            Self::Update => Context::Update.mask(),
+            // Nothing is validated when a row is deleted.
+            Self::Delete => 0,
+        }
+    }
+}
+
+impl<C: ValidationContext, const N: usize> ValidationContexts for [C; N] {
+    fn masks(&self) -> u64 {
+        self.iter().fold(0, |set, context| set | context.mask())
+    }
+}
+
 /// The marker a write shape's `context(..)` leaves among its values (never a column).
 #[doc(hidden)]
 pub const CONTEXT: &str = "\0context";
@@ -727,19 +812,20 @@ pub const fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 
-/// A function the model accepts as `#[model(validate = f)]`: `fn(&Validator<M>)`. The bound is
-/// what names the model when `f` takes something else.
-#[doc(hidden)]
+/// What `#[model(validate = f)]` and `#[model(validate(with = v))]` take (Rails `validates_with`): a
+/// `fn(&Validator<M>)`, or a type that implements this trait and keeps its options in its fields, so
+/// that several models can share it.
 #[diagnostic::on_unimplemented(
     message = "`validate = ..` takes a `fn(&Validator<{M}>)` for model `{M}`, but this is `{Self}`",
     label = "not a `fn(&Validator<{M}>)`"
 )]
 pub trait ModelValidator<M: crate::model::Model> {
-    fn run(&self, validator: &Validator<'_, M>);
+    /// Check the record, filing what is wrong with [`Validator::error`] and its siblings.
+    fn validate(&self, validator: &Validator<'_, M>);
 }
 
 impl<M: crate::model::Model, F: Fn(&Validator<'_, M>)> ModelValidator<M> for F {
-    fn run(&self, validator: &Validator<'_, M>) {
+    fn validate(&self, validator: &Validator<'_, M>) {
         self(validator);
     }
 }
@@ -816,9 +902,115 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
         self.errors.borrow_mut().add_kind(column, kind);
     }
 
+    /// `errors.add(attribute, :kind)` for an attribute given by name, as an [`EachValidator`] gets it.
+    pub fn add(&self, attribute: &str, kind: ErrorKind) {
+        self.errors.borrow_mut().add_kind_named(attribute, kind);
+    }
+
+    /// `errors.add(attribute, "message")` for an attribute given by name.
+    pub fn add_message(&self, attribute: &str, message: impl Into<String>) {
+        self.errors.borrow_mut().add_base(attribute, message);
+    }
+
+    /// `errors.add(attribute, :kind, message: "message")` for an attribute given by name (`"base"` for the
+    /// record).
+    pub fn add_with(&self, attribute: &str, kind: ErrorKind, message: impl Into<String>) {
+        self.errors
+            .borrow_mut()
+            .add_kind_with_named(attribute, kind, &message.into());
+    }
+
+    /// Run a shared validator from within another one (Rails' `validates_with` in a `validate` method).
+    pub fn validates_with(&self, validator: &impl ModelValidator<M>) {
+        validator.validate(self);
+    }
+
+    /// Rails' `validates_presence_of :column` on the record: `blank` when the column is NULL or blank.
+    pub fn presence<C: crate::model::Column<Model = M>>(&self, column: C)
+    where
+        C::Type: Blank,
+    {
+        if !self.draft.__unknown(column)
+            && let Some(kind) = presence(self.get(column).as_ref())
+        {
+            self.error_kind(column, kind);
+        }
+    }
+
+    /// Rails' `validates_absence_of :column` on the record.
+    pub fn absence<C: crate::model::Column<Model = M>>(&self, column: C)
+    where
+        C::Type: Blank,
+    {
+        if let Some(kind) = absence(self.get(column).as_ref()) {
+            self.error_kind(column, kind);
+        }
+    }
+
+    /// Rails' `validates_length_of :column, in: range` on the record: `record.length(Post::title, 2..=40)`,
+    /// `10..` for a minimum alone, `..=80` for a maximum. NULL has no length, so it breaks a minimum.
+    pub fn length<C: crate::model::Column<Model = M>>(
+        &self,
+        column: C,
+        range: impl std::ops::RangeBounds<usize>,
+    ) where
+        C::Type: Measure,
+    {
+        use std::ops::Bound;
+        if self.draft.__unknown(column) {
+            return;
+        }
+        let bounds = LengthBounds {
+            is: None,
+            minimum: match range.start_bound() {
+                Bound::Included(n) => Some(*n),
+                Bound::Excluded(n) => Some(n.saturating_add(1)),
+                Bound::Unbounded => None,
+            },
+            maximum: match range.end_bound() {
+                Bound::Included(n) => Some(*n),
+                Bound::Excluded(n) => Some(n.saturating_sub(1)),
+                Bound::Unbounded => None,
+            },
+            null_fits_maximum: true,
+        };
+        for kind in length(self.get(column).as_ref(), bounds) {
+            self.error_kind(column, kind);
+        }
+    }
+
+    /// Run a validator of one attribute on a column (Rails' `validates_each`), as `#[validate(with = v)]`
+    /// does on its field.
+    pub fn validates_each<C: crate::model::Column<Model = M>>(
+        &self,
+        column: C,
+        validator: &impl EachValidator<M, C::Type>,
+    ) {
+        validator.validate_each(self, C::NAME, self.get(column).as_ref());
+    }
+
     /// `errors.add(:base, "message")`: not about one column.
     pub fn base(&self, message: impl Into<String>) {
         self.errors.borrow_mut().add_base("base", message);
+    }
+}
+
+/// What `#[validate(with = v)]` takes (Rails `ActiveModel::EachValidator`): a validator for one
+/// attribute that several models or attributes share.
+///
+/// A `fn(&Validator<M>, &'static str, Option<&T>)` is one; a struct that implements the trait keeps its
+/// options in its fields. It files what it finds with [`Validator::add`] and [`Validator::add_message`]
+/// under `attribute`. `value` is `None` for NULL.
+pub trait EachValidator<M: crate::model::Model, T> {
+    /// Check one attribute of the record.
+    fn validate_each(&self, record: &Validator<'_, M>, attribute: &'static str, value: Option<&T>);
+}
+
+impl<M: crate::model::Model, T, F: Fn(&Validator<'_, M>, &'static str, Option<&T>)>
+    EachValidator<M, T> for F
+{
+    fn validate_each(&self, record: &Validator<'_, M>, attribute: &'static str, value: Option<&T>) {
+        self(record, attribute, value);
     }
 }
 
@@ -829,6 +1021,20 @@ pub struct RuleInfo {
     pub column: &'static str,
     /// The rule: `presence`, `absence`, `length`, `range`, `unique`, `email`, ..
     pub rule: &'static str,
+    /// The options as written, those beside the rule included: `("minimum", "10")`.
+    pub options: &'static [(&'static str, &'static str)],
+}
+
+impl RuleInfo {
+    /// One option as written (Rails `validator.options[:minimum]`): `Some("10")`, `"true"` for
+    /// an option without a value.
+    #[must_use]
+    pub fn option(&self, name: &str) -> Option<&'static str> {
+        self.options
+            .iter()
+            .find(|(option, _)| *option == name)
+            .map(|(_, value)| *value)
+    }
 }
 
 /// A record or create shape that can say whether it is valid: what an association's children are.

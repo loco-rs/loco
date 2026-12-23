@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_validates_absence_of"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__absence_validation__test_validates_absence_of_with_array_arguments"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_validates_absence_of_with_array_arguments"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__absence_validation__test_validates_absence_of_with_custom_error_using_quotes"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_validates_absence_of_with_custom_error_using_quotes"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__absence_validation__test_validates_absence_of_for_ruby_class"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_validates_absence_of_for_ruby_class"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__absence_validation__test_validates_absence_of_for_ruby_class_with_custom_reader"
@@ -47,4 +47,5 @@ area = "activemodel"
 ruby = "test_validates_absence_of_for_ruby_class_with_custom_reader"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
+decision = "D3903"

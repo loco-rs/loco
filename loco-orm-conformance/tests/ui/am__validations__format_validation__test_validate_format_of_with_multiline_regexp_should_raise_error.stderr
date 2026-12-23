@@ -1,0 +1,5 @@
+error: this `format` regex matches one line of the text (`^` or `$` under `(?m)`), so a value with other lines passes: use `\A` and `\z`, or add `multiline`
+ --> tests/ui/am__validations__format_validation__test_validate_format_of_with_multiline_regexp_should_raise_error.rs:8:30
+  |
+8 |     #[validate(format(with = "(?m)^Valid Title$"))]
+  |                              ^^^^^^^^^^^^^^^^^^^

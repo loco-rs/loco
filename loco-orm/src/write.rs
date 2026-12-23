@@ -95,7 +95,7 @@ use crate::model::{
 };
 use crate::query::Projection;
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
-use crate::validate::DecimalInput;
+use crate::validate::{DecimalInput, Number};
 use dirty::{AttributeChange, ColumnRef, Key, Saved};
 
 pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
@@ -877,26 +877,12 @@ fn protected_encryption_rule<M: Model>(
     }
 }
 
-/// The write a draft belongs to: a create until it holds a stored record.
-const fn op_of<M: Model>(draft: &Draft<'_, M>) -> Op {
-    if draft.record().is_none() {
-        Op::Create
-    } else {
-        Op::Update
-    }
-}
-
 /// `Ok` for no errors, else the (strict) validation failure.
 fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
     if errors.is_empty() {
         Ok(())
-    } else if let Some(message) = errors.strict_failure() {
-        Err(Error::StrictValidation {
-            message,
-            errors: Box::new(errors),
-        })
     } else {
-        Err(Error::Validation(errors))
+        Err(errors.into_error())
     }
 }
 
@@ -904,7 +890,9 @@ fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
 fn rule_errors(checked: Result<()>) -> Result<(), crate::error::ValidationErrors> {
     match checked {
         Err(Error::Validation(errors)) => Err(errors),
-        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
+        Err(Error::StrictValidation { errors, .. } | Error::StrictCustom { errors, .. }) => {
+            Err(*errors)
+        }
         _ => Ok(()),
     }
 }
@@ -922,8 +910,7 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
         M::__validate(draft, &mut errors);
     }
     if let Some(chain) = chain {
-        let op = op_of(draft);
-        chain.validate_all(draft, op, &mut errors);
+        chain.validate_all(draft, &mut errors);
     }
     validation_result(errors)
 }
@@ -931,17 +918,16 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
 /// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
 /// without a query. A callback's own `Err` (an abort) is reported as a validation failure.
 fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::ValidationErrors> {
-    let op = op_of(draft);
     let chain = if M::HOOKED { M::__chain() } else { None };
     if let Some(chain) = chain
-        && chain.run_before_validation(draft, op).is_err()
+        && chain.run_before_validation(draft).is_err()
     {
         return Err(crate::error::ValidationErrors::new());
     }
     let outcome = rule_errors(check_rules::<M>(draft));
     // Rails runs `after_validation` whether or not the rules passed.
     if let Some(chain) = chain {
-        let _ = chain.run_after_validation(draft, op);
+        let _ = chain.run_after_validation(draft);
     }
     outcome
 }
@@ -949,18 +935,17 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
 /// `before_validation`, every rule, `after_validation`: Rails' `valid?`. The callbacks
 /// are the model's chain (none for a model without hooks).
 async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E) -> Result<()> {
-    let op = op_of(draft);
     let chain = if M::HOOKED { M::__chain() } else { None };
     if M::DEFAULTS {
         M::__defaults(draft, db).await?;
     }
     if let Some(chain) = chain {
-        chain.run_before_validation(draft, op)?;
+        chain.run_before_validation(draft)?;
     }
     let checked = check_all::<M, E>(draft, db).await;
     // Rails runs `after_validation` whether or not the rules passed; a failed rule still wins.
     if let Some(chain) = chain {
-        let after = chain.run_after_validation(draft, op);
+        let after = chain.run_after_validation(draft);
         checked?;
         after?;
     } else {
@@ -1004,8 +989,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         return Ok(());
     }
     if let Some(chain) = chain {
-        let op = op_of(draft);
-        chain.validate_all(draft, op, &mut errors);
+        chain.validate_all(draft, &mut errors);
     }
     M::__validate_ordered(draft, db, &mut errors).await?;
     // `has_many .. presence`: a new record built on its own has no children, so it is `blank` (Rails
@@ -1021,9 +1005,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
     validation_result(errors)
 }
 
-/// `unique`: whether another row holds the value (and the scope). An update that sets
-/// neither the column nor a scope column is not checked (unless the value is `NULL`), and
-/// the record is left out.
+/// The value a rule checked, as `errors.details` shows it; `None` when only the database knows it.
 #[doc(hidden)]
 #[must_use]
 pub fn unique_value<M: Model>(
@@ -1031,12 +1013,23 @@ pub fn unique_value<M: Model>(
     column: &'static str,
 ) -> Option<serde_json::Value> {
     Some(match draft.__effective(column)? {
-        Bind::Text(t) => serde_json::Value::String(t),
+        Bind::Text(t) | Bind::Numeric(t) | Bind::Enum(_, t) => serde_json::Value::String(t),
         Bind::I16(n) => n.into(),
         Bind::I32(n) => n.into(),
         Bind::I64(n) => n.into(),
         Bind::Bool(b) => b.into(),
         Bind::Null(_) => serde_json::Value::Null,
+        Bind::Json(value) => value,
+        Bind::F32(n) => n
+            .to_string()
+            .parse::<f64>()
+            .map_or(serde_json::Value::Null, Into::into),
+        Bind::F64(n) => n.into(),
+        Bind::Decimal(n) => serde_json::Value::String(Number::from(n).to_string()),
+        Bind::Uuid(id) => serde_json::Value::String(id.to_string()),
+        Bind::Date(d) => serde_json::Value::String(d.to_string()),
+        Bind::Timestamp(t) => serde_json::Value::String(t.format("%FT%T%.3fZ").to_string()),
+        Bind::NaiveDateTime(t) => serde_json::Value::String(t.format("%FT%T%.3fZ").to_string()),
         other => serde_json::Value::String(format!("{other:?}")),
     })
 }
@@ -3229,7 +3222,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .in_full(),
         ) {
             Err(Error::Validation(errors)) => Err(errors),
-            Err(Error::StrictValidation { errors, .. }) => Err(*errors),
+            Err(Error::StrictValidation { errors, .. } | Error::StrictCustom { errors, .. }) => {
+                Err(*errors)
+            }
             _ => Ok(()),
         }
     }

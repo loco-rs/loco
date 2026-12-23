@@ -205,10 +205,10 @@ post.assoc(Post::tags).delete(&tag).on(db).await?;                              
 # Ok(()) }
 ```
 
-`#[validate(numericality)]` is `validates_numericality_of` for a typed number column: a number column holds nothing but a
-number, so the rule fails on `NULL` only, as `ErrorKind::NotANumber { value: None }` (`not_a_number`, "is not a number"). The
-rule takes number types only (`i16`, `i32`, `i64`, `f32`, `f64`); on a `String` field the model does not compile. Used on a child of
-an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
+`#[validate(numericality)]` is `validates_numericality_of`. A number column holds nothing but a number, so there the rule
+fails on `NULL` only, as `ErrorKind::NotANumber { value: None }` (`not_a_number`, "is not a number"). A `String` column must
+hold the text of a number, read as Rails reads it ([section 520](#520-numericality-options-and-the-order-of-validation-errors)).
+Used on a child of an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -537,6 +537,10 @@ it to a context.
 # Ok(()) }
 ```
 
+Inside `f` the record also runs built-in rules, as Rails' `validates_presence_of` and `validates_length_of` do on an instance:
+`v.presence(Booking::ends)`, `v.absence(..)`, `v.length(Booking::name, 2..=40)` (any range: `10..` is a minimum), and
+`v.validates_each(Booking::name, &validator)` for an `EachValidator`.
+
 `record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset does too since
 Rails validates the whole record on every save). `errors.associated(Owner::items, results)` files one `is invalid` under the
 relation when any of the associated records' own `validate()` / `valid()` failed (Rails
@@ -734,10 +738,27 @@ itself still runs, without the key, when the builder is created.
 ## 520. Numericality options and the order of validation errors
 
 `numericality(..)` takes Rails' options: `greater_than`, `greater_than_or_equal_to`, `equal_to`, `less_than`,
-`less_than_or_equal_to`, `other_than`, `odd`, `even`, `only_integer`, `allow_nil` and `message = ".."`. Each
-failing option adds its own error, in the order written, with Rails' error type (`greater_than`, `less_than`,
+`less_than_or_equal_to`, `other_than`, `in_range`, `odd`, `even`, `only_integer`, `only_numeric`, `allow_nil` and
+`message = ".."`. Each failing option adds its own error with Rails' error type (`greater_than`, `less_than`,
 `equal_to`, `other_than`, `odd`, `even`, `not_an_integer`) and text (`Age must be greater than 17`). `allow_nil`
-skips a `None`; without it a NULL is `not_a_number`.
+skips a `None`; without it a NULL is `not_a_number`, with the rule's `message` if it has one.
+
+- **Bounds** are any number, whatever the column's type (`greater_than = 1.5` on an integer), a constant, or a function
+  of the record or of nothing (`greater_than = least`, `|d| d.get(Offer::floor).unwrap_or(1)`). They are compared exactly;
+  a float counts 15 significant digits, as in Rails.
+- **Text.** On a `String`, `"10"`, `" 1.5 "`, `"1e3"` and `"1_000"` are numbers; `""`, `"12a"` and `"0x1f"` are
+  `not_a_number`. `only_integer` accepts `"+10"` and refuses `"10.0"`; `only_numeric` refuses every text.
+- **Your own type** is checked once it implements `validate::Numeric`, which answers a `validate::Number`. An `Attr<T>` column is
+  checked when `T::Value` implements it, and `comparison` takes `Attr(..)` bounds when `T::Value` is `PartialOrd` and `Display`.
+
+`comparison(..)` (Rails `validates_comparison_of`) takes the same six bounds for any ordered column: numbers, texts, dates and
+times (a date is its midnight in UTC beside a time), or a type of your own with `PartialOrd`. `validate::Comparable<B>` lets
+it be compared with a bound of another type. A NULL or a blank text is `blank`, unless `allow_nil` or `allow_blank` is given.
+Types that have no order between them do not compile.
+
+`acceptance` (Rails `validates_acceptance_of`) passes `true` and `"1"`, and NULL unless `allow_nil = false`;
+`acceptance(accept = "I agree.")` or `accept = ["yes", "1"]` names the values. A box that is not stored is a
+`#[transient]` field.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -747,6 +768,11 @@ skips a `None`; without it a NULL is `not_a_number`.
 #     pub id: Id<Person>,
 #[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
 pub age: Option<i32>,
+#[validate(comparison(greater_than = |d| d.get(Person::starts_on).unwrap_or_default()), allow_nil)]
+pub ends_on: Option<chrono::NaiveDate>,
+#     pub starts_on: Option<chrono::NaiveDate>,
+#[validate(acceptance(message = "must be ticked"))]
+pub terms: Option<bool>,
 # }
 ```
 
@@ -803,7 +829,7 @@ arounds that began run innermost first.
 `numericality` files its errors in Rails' order whatever order the options are written in: the comparisons (`greater_than`,
 `greater_than_or_equal_to`, `equal_to`, `less_than`, `less_than_or_equal_to`, `other_than`), then `odd` / `even`, then `in`.
 `numericality(in_range = 1..=5)` is Rails' `in: 1..5`: one error `in` ("must be in 1..5"); `in` is a keyword, so the option is
-`in_range`, and only an inclusive range is offered. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
+`in_range`; `1..5` is Rails' `1...5`. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
 `f: fn(&Draft<Self>) -> bool` gates every rule of the field (`if` is a keyword too).
 
 ## 542. Saved changes, inherited and skipped callbacks, destroy order
@@ -916,6 +942,7 @@ m.human_attribute::<Post>("author_name", Some("Fallback"));        // human_attr
   caller's. **`%{model}`** is `model_name.human` (the `one` form). A rule's own `message = ".."` is interpolated too.
 - **Formats.** `errors.format` always applies; the model and attribute formats only after `customize_full_message()`, as Rails
   leaves `i18n_customize_full_message` off by default. `full_messages` of an error on `base` is the message alone.
+  `Messages::full_message_at::<M>(name, message)` writes one sentence, and the names, messages and formats of `#[transient]` fields count too.
 - `model_name.human(count:)` picks `one` for 1 and `other` otherwise; a plain `model_name` string serves every count.
 - `record_invalid("Not saved: %{errors}")` fills `%{errors}` with the full messages (`record_invalid_message_of::<M>` writes them under the
   catalog's names and formats).
@@ -999,6 +1026,36 @@ Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true
 - `strict`: a rule of the field that fails is not collected but raised: a write answers `Error::StrictValidation { message, errors }` (label
   `strict_validation`, Rails `ActiveModel::StrictValidationFailed`), `message` the full message of the first strict failure (`Name can't be blank`)
   and nothing is written. `validate()` still answers the errors; `errors.strict_failure()` is `Some(message)` when a strict rule failed.
+  `record.validate().map_err(ValidationErrors::into_error)?` is Rails' `validate!`: it gives the same error a write gives.
+- `strict = MyError` (Rails `strict: MyError`) raises an error of your own: `MyError` is a function, or a tuple struct, of the full message
+  whose result is a `std::error::Error`. The write answers `Error::StrictCustom { error, errors }` (label `strict_custom`), and
+  `error.downcast_ref::<MyError>()` is yours.
+
+**Without `allow_nil` a rule sees NULL as Rails sees `nil`.** `length` fails for `is` and `minimum` (`minimum = 0` too) and passes for `maximum`
+alone (`allow_nil = false` or `allow_blank = false` makes that fail as well); `range` and `comparison` report `blank`, `numericality` reports `not_a_number`,
+`inclusion` reports `inclusion`, and `format` matches the empty text. A nullable column that may stay empty says `allow_nil`. `email`, `url`, `uuid` and `custom` pass NULL. A column whose value only the database knows
+(an SQL expression, or an unset column with `#[column(default)]`) is not taken for NULL.
+
+**The options may also stand in one rule's own list**, where they win over the ones beside it: `allow_nil`, `allow_blank`, `strict`, `on = ..`,
+`except_on = ..` (the contexts the rule does not run in), `when = f`, `unless = f`. The flags take `= true` or `= false`, and `presence = false`
+turns a rule off. `when`, `unless`, a rule's bound and its `message` may be functions, by path or as a closure over the draft or nothing:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "xv_members")]
+# pub struct Member {
+#     pub id: Id<Member>,
+#[validate(presence(on = create), length(minimum = 3, allow_nil = false), allow_blank)] pub nick: Option<String>,
+#[validate(length(within = 2..=20, too_short = "%{count} at least", when = |d| d.is_set(Member::nick)))] pub name: String,
+#[validate(length(maximum = |d| if d.get(Member::nick).is_some() { 20 } else { 80 }, message = || "too much".to_owned()))]
+pub bio: String,
+# }
+```
+
+`length` takes `minimum`, `maximum`, `is` and `within` (any range), and the texts `too_short`, `too_long`, `wrong_length` or one `message`. It
+reports every bound that is broken, and measures an integer by its digits. `message = |draft, data| ..` is also told the attribute and the value
+(`loco_orm::validate::MessageData`).
 
 ```rust
 # use loco_orm::prelude::*;
@@ -1014,7 +1071,7 @@ match Member::new().create().on(&db).await { Err(Error::StrictValidation { messa
 # }
 ```
 
-Not mirrored: Rails' `strict: ArgumentError` (any exception class) is one error type here; Rails runs a model's validators in the order of the
+Not mirrored: Rails runs a model's validators in the order of the
 class body, here the field rules in field order, then the model-level `validate = f` in the order written, then the relation checks.
 `loco-orm/tests/xi_validate_options.rs` runs this on SQLite and Postgres; the corpus app `validatesx3` (11 steps) diffs it, `validates_with`
 (`validate = f`), custom contexts, `errors.add` forms, `validates_associated`, `errors.delete` / `merge` and revalidating against ActiveRecord.

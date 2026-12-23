@@ -7,7 +7,7 @@
 //! default). It is passed explicitly (`messages.translate::<M>(&errors)`), never a global.
 //! Locale switching is `crate::locale`: [`Locales`](crate::locale::Locales) holds one `Messages` per tag.
 
-use crate::error::{Error, ErrorKind, Result, ValidationErrors};
+use crate::error::{Error, ErrorKey as _, ErrorKind, Result, ValidationErrors};
 use crate::model::{Column, Model};
 
 pub use crate::error::{humanize, interpolate};
@@ -32,6 +32,29 @@ pub trait HumanColumn: Column {
     }
 }
 impl<C: Column> HumanColumn for C {}
+
+/// A nested path with one separator (`contacts/addresses.street` is `contacts.addresses.street`).
+fn dotted(path: &str) -> String {
+    path.replace('/', ".")
+}
+
+/// Rails' `attribute.remove(/\[\d+\]/)`.
+fn without_indexes(path: &str) -> String {
+    let mut out = String::new();
+    let mut rest = path;
+    while let Some(at) = rest.find('[') {
+        let (before, tail) = rest.split_at(at);
+        out.push_str(before);
+        let digits = tail[1..].bytes().take_while(u8::is_ascii_digit).count();
+        if digits > 0 && tail[1 + digits..].starts_with(']') {
+            rest = &tail[digits + 2..];
+        } else {
+            out.push('[');
+            rest = &tail[1..];
+        }
+    }
+    out + rest
+}
 
 /// Overrides of the built-in messages and attribute names; see the module docs.
 #[derive(Clone, Debug, Default)]
@@ -63,7 +86,9 @@ pub struct Messages {
     /// `activerecord.errors.models.<model>.format` (read once `customize_full_message` is on).
     model_formats: Vec<(&'static str, String)>,
     /// `activerecord.errors.models.<model>.attributes.<attr>.format` (the same).
-    attribute_formats: Vec<(&'static str, &'static str, String)>,
+    attribute_formats: Vec<(&'static str, String, String)>,
+    /// `activerecord.errors.models.<model>/<path>.format`: the format of the errors under a nested path.
+    nested_formats: Vec<(&'static str, String, String)>,
     /// `ActiveModel::Error.i18n_customize_full_message`: read the model and attribute formats.
     customize: bool,
     /// `activerecord.models.<model>` as `{one:, other:}`.
@@ -75,29 +100,6 @@ pub struct Messages {
     /// The catalogue of the parent locale (`en` for `en-US`), asked for a scope this one has no entry
     /// for before the next, wider scope is.
     parent: Option<Box<Self>>,
-}
-
-/// A path without the positions in it: `reports[3].name` is `reports.name` (Rails looks a message up so).
-fn without_index(path: &str) -> std::borrow::Cow<'_, str> {
-    if !path.contains('[') {
-        return path.into();
-    }
-    let mut out = String::with_capacity(path.len());
-    let mut rest = path;
-    while let Some((before, after)) = rest.split_once('[') {
-        out.push_str(before);
-        match after.split_once(']') {
-            Some((at, tail)) if !at.is_empty() && at.bytes().all(|b| b.is_ascii_digit()) => {
-                rest = tail;
-            }
-            _ => {
-                out.push('[');
-                rest = after;
-            }
-        }
-    }
-    out.push_str(rest);
-    out.into()
 }
 
 impl Messages {
@@ -132,12 +134,16 @@ impl Messages {
     #[must_use]
     pub fn attribute_message<C: Column>(
         mut self,
-        _column: C,
+        column: C,
         kind: &ErrorKind,
         text: impl Into<String>,
     ) -> Self {
-        self.attributes
-            .push((<C::Model as Model>::NAME, C::NAME, kind.code(), text.into()));
+        self.attributes.push((
+            <C::Model as Model>::NAME,
+            column.error_key(),
+            kind.code(),
+            text.into(),
+        ));
         self
     }
 
@@ -146,12 +152,12 @@ impl Messages {
     #[must_use]
     pub fn global_attribute_message<C: Column>(
         mut self,
-        _column: C,
+        column: C,
         kind: &ErrorKind,
         text: impl Into<String>,
     ) -> Self {
         self.any_attributes
-            .push((C::NAME, kind.code(), text.into()));
+            .push((column.error_key(), kind.code(), text.into()));
         self
     }
 
@@ -189,9 +195,12 @@ impl Messages {
 
     /// `activerecord.attributes.<model>.<column>`: the name messages and `full_messages` use.
     #[must_use]
-    pub fn attribute_name<C: Column>(mut self, _column: C, name: impl Into<String>) -> Self {
-        self.names
-            .push((<C::Model as Model>::NAME, C::NAME.to_owned(), name.into()));
+    pub fn attribute_name<C: Column>(mut self, column: C, name: impl Into<String>) -> Self {
+        self.names.push((
+            <C::Model as Model>::NAME,
+            column.error_key().to_owned(),
+            name.into(),
+        ));
         self
     }
 
@@ -207,7 +216,7 @@ impl Messages {
     /// `path` is a column's name, or a path (`"addresses.street"`).
     #[must_use]
     pub fn global_attribute_name(mut self, path: &str, name: impl Into<String>) -> Self {
-        self.any_names.push((path.to_owned(), name.into()));
+        self.any_names.push((dotted(path), name.into()));
         self
     }
 
@@ -266,9 +275,40 @@ impl Messages {
     /// `activerecord.errors.models.<model>.attributes.<attr>.format`; read when
     /// [`customize_full_message`](Self::customize_full_message) is on.
     #[must_use]
-    pub fn attribute_format<C: Column>(mut self, _column: C, text: impl Into<String>) -> Self {
+    pub fn attribute_format<C: Column>(mut self, column: C, text: impl Into<String>) -> Self {
+        self.attribute_formats.push((
+            <C::Model as Model>::NAME,
+            column.error_key().to_owned(),
+            text.into(),
+        ));
+        self
+    }
+
+    /// `activerecord.attributes.<model>/contacts/addresses.country`: the name of an attribute under a
+    /// nested path, written `"contacts.addresses.country"`. The indexes of an error's name
+    /// (`contacts[0].addresses[2].country`) are left out of the lookup once
+    /// [`customize_full_message`](Self::customize_full_message) is on.
+    #[must_use]
+    pub fn path_name<M: Model>(mut self, path: &str, name: impl Into<String>) -> Self {
+        self.names.push((M::NAME, dotted(path), name.into()));
+        self
+    }
+
+    /// `activerecord.errors.models.<model>/contacts/addresses.attributes.street.format`: the format of an
+    /// attribute under a nested path; read when [`customize_full_message`](Self::customize_full_message) is on.
+    #[must_use]
+    pub fn path_format<M: Model>(mut self, path: &str, text: impl Into<String>) -> Self {
         self.attribute_formats
-            .push((<C::Model as Model>::NAME, C::NAME, text.into()));
+            .push((M::NAME, dotted(path), text.into()));
+        self
+    }
+
+    /// `activerecord.errors.models.<model>/contacts/addresses.format`: the format of every error under a
+    /// nested path; read when [`customize_full_message`](Self::customize_full_message) is on.
+    #[must_use]
+    pub fn nested_format<M: Model>(mut self, path: &str, text: impl Into<String>) -> Self {
+        self.nested_formats
+            .push((M::NAME, dotted(path), text.into()));
         self
     }
 
@@ -477,6 +517,7 @@ impl Messages {
     /// The name registered for an attribute, if any (an empty name counts): the model's and those it
     /// inherits from, then the names for every model, by the path and by its last part.
     fn registered_name(&self, model: &str, attribute: &str) -> Option<String> {
+        let attribute = dotted(attribute);
         let path = attribute.trim_end_matches('.');
         let anywhere = |key: &str| {
             self.chain().find_map(|c| {
@@ -496,13 +537,24 @@ impl Messages {
                 })
             })
             .or_else(|| anywhere(path))
+            .or_else(|| {
+                // Rails then reads the path itself as a model's (`attributes.person/contacts.gender`).
+                let (first, rest) = path.split_once('.')?;
+                self.chain().find_map(|c| {
+                    c.names
+                        .iter()
+                        .rev()
+                        .find(|(m, a, _)| a == rest && crate::model::signed::underscore(m) == first)
+                        .map(|(_, _, n)| n.clone())
+                })
+            })
             .or_else(|| anywhere(attribute.rsplit_once('.')?.1))
     }
 
     /// `human_attribute_name`: the override, else the humanised column name.
     #[must_use]
-    pub fn human_attribute_name<C: Column>(&self, _column: C) -> String {
-        self.attribute_label(<C::Model as Model>::NAME, C::NAME)
+    pub fn human_attribute_name<C: Column>(&self, column: C) -> String {
+        self.attribute_label(<C::Model as Model>::NAME, column.error_key())
     }
 
     /// `Model.human_attribute_name("author_name", default: "..")`: for a name that is not a typed
@@ -546,10 +598,13 @@ impl Messages {
         message: Option<&str>,
         value: Option<&str>,
     ) -> String {
-        let attribute = self.human_attribute_name(column);
+        let attribute = match kind {
+            ErrorKind::Confirmation { attribute } => attribute.clone(),
+            _ => self.human_attribute_name(column),
+        };
         let built_in = kind.message();
         let text = message
-            .or_else(|| self.pick(<C::Model as Model>::NAME, C::NAME, kind.code()))
+            .or_else(|| self.pick(<C::Model as Model>::NAME, column.error_key(), kind.code()))
             .unwrap_or(&built_in);
         let model = self.model_label(<C::Model as Model>::NAME);
         interpolate(text, Some(&attribute), kind.count().as_deref(), value)
@@ -561,11 +616,10 @@ impl Messages {
     #[must_use]
     pub fn translate<M: Model>(&self, errors: &ValidationErrors) -> ValidationErrors {
         let mut out = ValidationErrors::new();
-        for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
-            let message = errors.template_at(at).unwrap_or(message);
+        for (at, (name, kind)) in errors.kinds().enumerate() {
             let value = errors.attempt_text(at);
-            let text = self.rendered(M::NAME, name, kind, message, explicit, value.as_deref());
-            out.push_entry(name.to_owned(), kind.clone(), errors.fill_options(at, text));
+            let text = self.rendered(M::NAME, name, errors, at, value.as_deref());
+            out.push_entry(name.to_owned(), kind.clone(), text);
         }
         out.take_marks_of(errors)
     }
@@ -602,11 +656,10 @@ impl Messages {
         value_of: impl Fn(&str) -> Option<String>,
     ) -> ValidationErrors {
         let mut out = ValidationErrors::new();
-        for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
-            let message = errors.template_at(at).unwrap_or(message);
+        for (at, (name, kind)) in errors.kinds().enumerate() {
             let value = value_of(name).or_else(|| errors.attempt_text(at));
-            let text = self.rendered(M::NAME, name, kind, message, explicit, value.as_deref());
-            out.push_entry(name.to_owned(), kind.clone(), errors.fill_options(at, text));
+            let text = self.rendered(M::NAME, name, errors, at, value.as_deref());
+            out.push_entry(name.to_owned(), kind.clone(), text);
         }
         out.take_marks_of(errors)
     }
@@ -650,11 +703,12 @@ impl Messages {
     /// Rails `errors.full_message(:title, "can't be blank")`: a message as
     /// [`full_messages`](Self::full_messages) gives it.
     #[must_use]
-    pub fn full_message<C: Column>(&self, _column: C, message: &str) -> String {
-        self.joined(<C::Model as Model>::NAME, C::NAME, message)
+    pub fn full_message<C: Column>(&self, column: C, message: &str) -> String {
+        self.joined(<C::Model as Model>::NAME, column.error_key(), message)
     }
 
-    /// [`full_message`](Self::full_message) for a name that is not a column of `M` (`"base"`).
+    /// [`full_message`](Self::full_message) for a name that is not a column of `M` (`"base"`), or a nested path
+    /// (`"contacts[0].street"`).
     #[must_use]
     pub fn full_message_at<M: Model>(&self, name: &str, message: &str) -> String {
         self.joined(M::NAME, name, message)
@@ -668,10 +722,18 @@ impl Messages {
         if name == "base" {
             return message.to_owned();
         }
+        let stripped;
+        let name = if self.customize {
+            stripped = without_indexes(name);
+            stripped.as_str()
+        } else {
+            name
+        };
         let attribute = self.registered_name(model, name).unwrap_or_else(|| {
             let path = name.strip_suffix(".base").unwrap_or(name);
             humanize(&path.replace('.', "_"))
         });
+        let path = dotted(name);
         let format = self
             .customize
             .then(|| {
@@ -681,16 +743,23 @@ impl Messages {
                             c.attribute_formats
                                 .iter()
                                 .rev()
-                                .find(|(mo, a, _)| *mo == m && *a == name)
+                                .find(|(mo, a, _)| *mo == m && *a == path)
                                 .map(|(_, _, f)| f.clone())
                         })
                         .or_else(|| {
-                            self.chain().find_map(|c| {
-                                c.model_formats
+                            self.chain().find_map(|c| match path.rsplit_once('.') {
+                                Some((scope, _)) => c
+                                    .nested_formats
+                                    .iter()
+                                    .rev()
+                                    .find(|(mo, p, _)| *mo == m && p == scope)
+                                    .map(|(_, _, f)| f.clone()),
+                                None => c
+                                    .model_formats
                                     .iter()
                                     .rev()
                                     .find(|(mo, _)| *mo == m)
-                                    .map(|(_, f)| f.clone())
+                                    .map(|(_, f)| f.clone()),
                             })
                         })
                 })
@@ -703,7 +772,7 @@ impl Messages {
             .replace("%{message}", message)
     }
 
-    /// One entry's text under the overrides of `model`'s scope.
+    /// The text of entry `at` under the overrides of `model`'s scope.
     #[allow(
         clippy::literal_string_with_formatting_args,
         reason = "literal template text"
@@ -712,36 +781,47 @@ impl Messages {
         &self,
         model: &str,
         column: &str,
-        kind: &ErrorKind,
-        message: &str,
-        explicit: bool,
+        errors: &ValidationErrors,
+        at: usize,
         value: Option<&str>,
     ) -> String {
-        if explicit {
-            return interpolate(
-                message,
-                Some(&self.attribute_label(model, column)),
+        let Some((_, kind, message, explicit)) = errors.details_flagged().nth(at) else {
+            return String::new();
+        };
+        // A confirmation's message is about the attribute it confirms.
+        let confirms = matches!(kind, ErrorKind::Confirmation { .. });
+        let about = column
+            .strip_suffix("_confirmation")
+            .filter(|_| confirms)
+            .unwrap_or(column);
+        let fill = |text: &str| {
+            let text = interpolate(
+                text,
+                Some(&self.attribute_label(model, about)),
                 kind.count().as_deref(),
                 value,
             )
             .replace("%{model}", &self.model_label(model));
+            errors.fill_options(at, text)
+        };
+        if explicit {
+            return fill(errors.template_at(at).unwrap_or(message));
         }
+        let picked = self.pick(model, &without_indexes(column), errors.message_key(at));
         if let ErrorKind::Restricted { relation, many } = kind {
             // `%{record}` is the relation's name, lowercased (Rails `human_attribute_name(..).downcase`).
             let record = self.attribute_label(model, relation).to_lowercase();
-            return match self.pick(model, &without_index(column), kind.code()) {
+            return match picked {
                 Some(text) => text.replace("%{record}", &record),
                 None => ErrorKind::restricted_text(&record, *many),
             };
         }
-        match self.pick(model, &without_index(column), kind.code()) {
-            Some(text) => interpolate(
-                text,
-                Some(&self.attribute_label(model, column)),
-                kind.count().as_deref(),
-                value,
-            )
-            .replace("%{model}", &self.model_label(model)),
+        match picked {
+            Some(text) => fill(text),
+            None if confirms => ErrorKind::Confirmation {
+                attribute: self.attribute_label(model, about),
+            }
+            .message(),
             None => message.to_owned(),
         }
     }
@@ -758,8 +838,7 @@ impl Messages {
         errors: &ValidationErrors,
     ) -> ValidationErrors {
         let mut out = ValidationErrors::new();
-        for (at, (name, kind, message, explicit)) in errors.details_flagged().enumerate() {
-            let message = errors.template_at(at).unwrap_or(message);
+        for (at, (name, kind)) in errors.kinds().enumerate() {
             let value = errors.attempt_text(at);
             let nested = name
                 .strip_prefix(R::NAME)
@@ -772,8 +851,8 @@ impl Messages {
                 Some(column) => (<R::Target as Model>::NAME, column),
                 None => (<R::Source as Model>::NAME, name),
             };
-            let text = self.rendered(model, column, kind, message, explicit, value.as_deref());
-            out.push_entry(name.to_owned(), kind.clone(), errors.fill_options(at, text));
+            let text = self.rendered(model, column, errors, at, value.as_deref());
+            out.push_entry(name.to_owned(), kind.clone(), text);
         }
         out.take_marks_of(errors)
     }

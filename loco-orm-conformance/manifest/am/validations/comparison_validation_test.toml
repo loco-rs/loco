@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_greater_than_using_numeric"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_greater_than_using_date"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_greater_than_using_date"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_greater_than_using_time"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_greater_than_using_time"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_greater_than_using_string"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_greater_than_using_string"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_greater_than_or_equal_to_using_numeric"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_greater_than_or_equal_to_using_numeric"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_greater_than_or_equal_to_using_date"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_greater_than_or_equal_to_using_date"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_greater_than_or_equal_to_using_time"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_greater_than_or_equal_to_using_time"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_greater_than_or_equal_to_using_string"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_greater_than_or_equal_to_using_string"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_equal_to_using_numeric"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_equal_to_using_numeric"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_equal_to_using_date"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_equal_to_using_date"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_equal_to_using_time"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_equal_to_using_time"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_equal_to_using_string"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_equal_to_using_string"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_less_than_using_numeric"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_less_than_using_numeric"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_less_than_using_date"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_less_than_using_date"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_less_than_using_time"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_less_than_using_time"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_less_than_using_string"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_less_than_using_string"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_less_than_or_equal_to_using_numeric"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_less_than_or_equal_to_using_numeric"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_less_than_or_equal_to_using_date"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_less_than_or_equal_to_using_date"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_less_than_or_equal_to_using_time"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_less_than_or_equal_to_using_time"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_less_than_or_equal_to_using_string"
@@ -182,7 +182,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_less_than_or_equal_to_using_string"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_other_than_using_numeric"
@@ -191,7 +191,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_other_than_using_numeric"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_other_than_using_date"
@@ -200,7 +200,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_other_than_using_date"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_other_than_using_time"
@@ -209,7 +209,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_other_than_using_time"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_other_than_using_string"
@@ -218,7 +218,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_other_than_using_string"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_proc"
@@ -227,7 +227,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_proc"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_lambda"
@@ -236,7 +236,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_lambda"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_method"
@@ -245,7 +245,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_method"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_custom_compare"
@@ -254,7 +254,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_custom_compare"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_blank_allowed"
@@ -263,7 +263,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_blank_allowed"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_with_nil_allowed"
@@ -272,7 +272,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_with_nil_allowed"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_of_incomparables"
@@ -281,7 +281,8 @@ area = "activemodel"
 ruby = "test_validates_comparison_of_incomparables"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D3902"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_of_multiple_values"
@@ -290,7 +291,7 @@ area = "activemodel"
 ruby = "test_validates_comparison_of_multiple_values"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__comparison_validation__test_validates_comparison_of_no_options"
@@ -299,4 +300,5 @@ area = "activemodel"
 ruby = "test_validates_comparison_of_no_options"
 class = "ComparisonValidationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+decision = "D3902"

@@ -60,11 +60,11 @@ pub struct Item {
     pub copies: Option<i32>,
     #[validate(numericality(in_range = 1..=5, allow_nil))]
     pub rating: Option<i32>,
-    #[validate(format = three_capitals)]
+    #[validate(format = three_capitals, allow_nil)]
     pub code: Option<String>,
-    #[validate(format = no_digit)]
+    #[validate(format = no_digit, allow_nil)]
     pub tag: Option<String>,
-    #[validate(length(is = 5))]
+    #[validate(length(is = 5), allow_nil)]
     pub slug: Option<String>,
     pub status: String,
     #[validate(presence, when = refunding)]

@@ -10,7 +10,7 @@ The suite follows the tests of Rails 8.1.4.1. Every test of a covered suite is o
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8200 | 652 | 639 | 0 | 0 |
 | Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 602 | 46 | 61 | 0 | 0 |
-| Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 373 | 11 | 24 | 0 | 578 |
+| Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 720 | 26 | 34 | 0 | 206 |
 
 "No tests" counts the files that define no test themselves. They are listed, with the reason, in
 `manifest/files-without-tests.toml`. `scripts/orm/manifest.py lint` fails when a test file of these suites is
@@ -28,11 +28,11 @@ neither in the manifest nor in that list.
 
 | status | meaning | rows |
 |---|---|---:|
-| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9175 |
-| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 709 |
-| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 724 |
+| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9522 |
+| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 724 |
+| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 734 |
 | `deferred` | applicable, but waits for the feature it names | 0 |
-| `untriaged` | not looked at yet | 578 |
+| `untriaged` | not looked at yet | 206 |
 
 A `port` or `compile-fail` row says what the test must be, not that it passes. The test runs decide that;
 see `research/orm-eval/state/KPI.md`. The reasons for `na` are a closed list, `manifest/reasons.toml`:
@@ -47,9 +47,9 @@ see `research/orm-eval/state/KPI.md`. The reasons for `na` are a closed list, `m
 | R06 | default_scope / unscoped | 0 |
 | R07 | ambient connection handling | 8 |
 | R08 | implicit transaction around save | 1 |
-| R09 | Ruby object protocol (dup, freeze, inspect, marshal, ractor) | 201 |
+| R09 | Ruby object protocol (dup, freeze, inspect, marshal, ractor) | 208 |
 | R10 | runtime schema reflection | 7 |
-| R11 | dynamic attribute API / serialized coders / store | 1 |
+| R11 | dynamic attribute API / serialized coders / store | 4 |
 | R12 | Arel node internals | 29 |
 | R13 | instrumentation, explain, query cache, async load | 0 |
 | R14 | Rails framework coupling (I18n, GlobalID, signed ids, encryption) | 32 |

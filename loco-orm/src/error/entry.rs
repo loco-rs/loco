@@ -4,6 +4,7 @@ use std::fmt;
 
 use serde_json::{Map, Value};
 
+use super::validation::StrictError;
 use super::{humanize, interpolate, ErrorKey, ErrorKind, ValidationErrors};
 
 /// The options Rails takes for the rule itself: never part of `details`, and ignored by `added?` and `==`.
@@ -20,6 +21,14 @@ const RULE_OPTIONS: [&str; 7] = [
 /// Whether an option describes the failure, not the rule that filed it.
 pub(super) fn describes(name: &str) -> bool {
     !RULE_OPTIONS.contains(&name)
+}
+
+/// What `%{attribute}` reads for a failure: its attribute, or the one a confirmation confirms.
+pub(super) fn attribute_of(name: &str, kind: &ErrorKind) -> String {
+    match kind {
+        ErrorKind::Confirmation { attribute } => attribute.clone(),
+        _ => humanize(name),
+    }
 }
 
 /// The text an option gives for `%{name}`.
@@ -85,6 +94,10 @@ pub struct ValidationError {
     /// The refused value, for `%{value}` only.
     pub(super) attempt: Option<Value>,
     pub(super) strict: bool,
+    /// The error of the app's own a `strict` rule raises.
+    pub(super) raise: Option<StrictError>,
+    /// The key a message catalog is asked for instead of the kind's.
+    pub(super) key: Option<&'static str>,
     /// The message is the one of the kind it had before [`of_kind`](Self::of_kind), not the caller's.
     pub(super) renamed: bool,
 }
@@ -107,6 +120,8 @@ impl ValidationError {
             value: None,
             attempt: None,
             strict: false,
+            raise: None,
+            key: None,
             renamed: false,
         }
     }
@@ -235,7 +250,7 @@ impl ValidationError {
     pub fn message(&self) -> String {
         self.rendered
             .clone()
-            .unwrap_or_else(|| self.message_as(&humanize(&self.attribute)))
+            .unwrap_or_else(|| self.message_as(&attribute_of(&self.attribute, &self.kind)))
     }
 
     /// The message with `label` for `%{attribute}`.

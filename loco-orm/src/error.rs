@@ -274,6 +274,8 @@ pub trait ErrorKey {
 pub enum ErrorKind {
     /// `presence`: nil, empty or blank.
     Blank,
+    /// Nil or empty (Rails `:empty`, which no built-in rule files).
+    Empty,
     /// `absence`: a value was given.
     Present,
     /// `acceptance`: the value is not an accepted one (Rails `:accepted`).
@@ -343,7 +345,7 @@ pub enum ErrorKind {
     /// `format` or `custom` said no.
     #[default]
     Invalid,
-    /// `#[has_secure_password]`: a confirmation that differs from the attribute it confirms.
+    /// `confirmation`, `#[has_secure_password]`: a confirmation that differs from the attribute it confirms.
     Confirmation {
         /// The name of the attribute, as the message shows it (`Password`).
         attribute: String,
@@ -399,6 +401,7 @@ impl ErrorKind {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
+            Self::Empty => "empty",
             Self::Present => "present",
             Self::Accepted => "accepted",
             Self::TooShort { .. } => "too_short",
@@ -436,6 +439,7 @@ impl ErrorKind {
     pub fn message(&self) -> String {
         match self {
             Self::Blank => "can't be blank".into(),
+            Self::Empty => "can't be empty".into(),
             Self::Present => "must be blank".into(),
             Self::Accepted => "must be accepted".into(),
             Self::TooShort { count } => characters("is too short (minimum is", *count),
@@ -803,6 +807,13 @@ pub enum Error {
     StrictValidation {
         /// `Name can't be blank`.
         message: String,
+        /// Every failure, the strict one marked ([`ValidationErrors::strict_failure`]).
+        errors: Box<ValidationErrors>,
+    },
+    /// A rule declared `strict = MyError` failed (Rails `strict: MyError`).
+    StrictCustom {
+        /// What `MyError` made of the full message: `error.downcast_ref::<MyError>()`.
+        error: std::sync::Arc<dyn std::error::Error + Send + Sync>,
         /// Every failure, the strict one marked ([`ValidationErrors::strict_failure`]).
         errors: Box<ValidationErrors>,
     },
@@ -1203,7 +1214,9 @@ impl Error {
     pub const fn validation(&self) -> Option<&ValidationErrors> {
         match self {
             Self::Validation(errors) => Some(errors),
-            Self::StrictValidation { errors, .. } => Some(errors),
+            Self::StrictValidation { errors, .. } | Self::StrictCustom { errors, .. } => {
+                Some(errors)
+            }
             _ => None,
         }
     }
@@ -1265,6 +1278,7 @@ impl Error {
             | Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
+            Self::StrictCustom { .. } => "strict_custom",
             Self::Decode { .. } => "decode",
             Self::UniqueViolation(_) => "unique_violation",
             Self::ForeignKeyViolation(_) => "foreign_key_violation",
@@ -1422,6 +1436,7 @@ impl fmt::Display for Error {
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
             Self::StrictValidation { message, .. } => f.write_str(message),
+            Self::StrictCustom { error, .. } => error.fmt(f),
             Self::Decode {
                 model,
                 column,

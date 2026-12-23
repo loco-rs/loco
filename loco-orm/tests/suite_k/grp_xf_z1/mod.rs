@@ -40,5 +40,8 @@ mod xj_views;
 mod xk_connection_id;
 mod xk_statement_names;
 mod xk_zone;
+mod xv_number_rules;
+mod xv_rule_options;
+mod xv_strict_and_record_rules;
 mod y1_features;
 mod z1_features;

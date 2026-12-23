@@ -408,6 +408,9 @@ pub struct User {
   invalid`, `is too short (minimum is 2 characters)`).
 - A `NOT NULL` text column left unset now fails validation with `can't be
   blank`, and the other rules do not run; in 1.x the database refused it.
+- `length`, `range`, `numericality`, `inclusion` and `format` refuse a `NULL`, as
+  in Rails; 1.x skipped it. A nullable column that may stay empty adds `allow_nil`:
+  `#[validate(range(min = 1, max = 5), allow_nil)]`.
 - A table whose name is not the plural of the struct's needs
   `#[model(crate = loco_rs::orm, table_name = "..")]`.
 - `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `Date` →
@@ -420,7 +423,8 @@ pub struct User {
 | `range(min = 1, max = 5)`, `email`, `url` | the same |
 | `required` | `presence` |
 | `regex(path = ..)` | `format = "^[a-z]+$"` |
-| `contains(..)`, `does_not_contain(..)`, `must_match(..)` | `format`, or a function with `custom` |
+| `contains(..)`, `does_not_contain(..)` | `format(with = "..")`, `format(without = "..")` |
+| `must_match(other = "..")` | `confirmation`, with a `#[transient]` field `<name>_confirmation` |
 | `custom(function = "check")` | `custom = check` |
 | `code = ".."` | not supported; the codes are Rails' (`blank`, `too_short`, `taken`) |
 | a query for a duplicate | `uniqueness` |

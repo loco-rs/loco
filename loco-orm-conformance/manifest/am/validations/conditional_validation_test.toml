@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_if_validation_using_method_true"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_if_validation_using_array_of_true_methods"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_if_validation_using_array_of_true_methods"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_unless_validation_using_array_of_false_methods"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_unless_validation_using_array_of_false_methods"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_unless_validation_using_method_true"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_unless_validation_using_method_true"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_if_validation_using_array_of_true_and_false_methods"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_if_validation_using_array_of_true_and_false_methods"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_unless_validation_using_array_of_true_and_false_methods"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_unless_validation_using_array_of_true_and_false_methods"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_if_validation_using_method_false"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_if_validation_using_method_false"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_unless_validation_using_method_false"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_unless_validation_using_method_false"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_if_validation_using_block_true"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_if_validation_using_block_true"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_unless_validation_using_block_true"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_unless_validation_using_block_true"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_if_validation_using_block_false"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_if_validation_using_block_false"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_unless_validation_using_block_false"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_unless_validation_using_block_false"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_validation_using_combining_if_true_and_unless_true_conditions"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_validation_using_combining_if_true_and_unless_true_conditions"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__conditional_validation__test_validation_using_combining_if_true_and_unless_false_conditions"
@@ -128,4 +128,4 @@ area = "activemodel"
 ruby = "test_validation_using_combining_if_true_and_unless_false_conditions"
 class = "ConditionalValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
