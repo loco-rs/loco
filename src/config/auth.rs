@@ -276,8 +276,10 @@ pub struct OAuthProviderConfig {
     /// any other name needs `strategy: generic`.
     pub strategy: Option<OAuthStrategy>,
     /// OAuth client id.
+    #[serde(deserialize_with = "super::null_is_empty")]
     pub client_id: String,
     /// OAuth client secret.
+    #[serde(deserialize_with = "super::null_is_empty")]
     pub client_secret: String,
     /// Scopes to request. Defaults: GitHub `[read:user, user:email]`,
     /// Google and generic `[openid, email, profile]`.
@@ -401,6 +403,14 @@ mod tests {
 
     fn parse(yaml: &str) -> Result<JWTLocationConfig, serde_yaml::Error> {
         serde_yaml::from_str(yaml)
+    }
+
+    /// What `<%= get_env(name="GITHUB_CLIENT_ID", default="") %>` renders to.
+    #[test]
+    fn an_unset_oauth_client_does_not_stop_the_config() {
+        let config: OAuthProviderConfig =
+            serde_yaml::from_str("client_id: \nclient_secret: \n").expect("a null is empty");
+        assert_eq!((&*config.client_id, &*config.client_secret), ("", ""));
     }
 
     #[test]
