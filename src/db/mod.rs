@@ -418,6 +418,42 @@ pub async fn check_imported<H: Hooks>(db: &Db) -> Result<()> {
     Ok(migrator::<H>(db).check_imported().await?)
 }
 
+/// What to tell about values Loco 1.x wrote to a `SQLite` database in a form this version reads or
+/// compares wrongly; `None` when there are none. Names every column that holds one.
+///
+/// A database without a `seaql_migrations` table is not looked at.
+///
+/// # Errors
+///
+/// When the database cannot be read.
+pub async fn unconverted_values(db: &Db) -> Result<Option<String>> {
+    let columns: Vec<String> = Migrator::new(db, loco_orm::migrate::Migrations::new())
+        .unconverted_columns()
+        .await?
+        .into_iter()
+        // The queue's own table: it keeps the form 1.x used.
+        .filter(|column| !column.starts_with("sqlt_loco_"))
+        .collect();
+    if columns.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "{} hold{} values written by Loco 1.x. Reading them fails, or they compare and sort \
+         wrongly without an error. Convert them with a migration: \
+         https://loco.rs/docs/extras/upgrades/#step-3-values-stored-by-1x-on-sqlite",
+        columns.join(", "),
+        if columns.len() == 1 { "s" } else { "" },
+    )))
+}
+
+/// Print [`unconverted_values`] after a `cargo loco db` command.
+pub(crate) async fn say_unconverted_values(db: &Db) -> Result<()> {
+    if let Some(message) = unconverted_values(db).await? {
+        crate::say::say_args(format_args!("Warning: {message}"));
+    }
+    Ok(())
+}
+
 /// `cargo loco db migrations import`: print what carrying the records of `seaql_migrations`
 /// over to `schema_migrations` does, then do it unless `dry_run` is set.
 ///
@@ -443,14 +479,15 @@ pub(crate) async fn import_migrations<H: Hooks>(db: &Db, dry_run: bool) -> Resul
             if count == 1 { "" } else { "s" }
         ));
     }
-    Ok(())
+    say_unconverted_values(db).await
 }
 
 /// Boot-time convergence, with the config switches Loco has always had.
 ///
 /// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
 /// `dangerously_truncate` calls [`Hooks::truncate`]. Each of them first refuses a database
-/// Loco 1.x migrated whose records were not carried over ([`check_imported`]).
+/// Loco 1.x migrated whose records were not carried over ([`check_imported`]). At the end, a
+/// warning names the columns that still hold values in the form of 1.x ([`unconverted_values`]).
 ///
 /// # Errors
 ///
@@ -471,6 +508,13 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
         tracing::info!("truncating tables");
         check_imported::<H>(&ctx.db).await?;
         ctx.db_scope(|| H::truncate(ctx)).await?;
+    }
+
+    // Reads only, so a database that cannot be read is left to whoever needs it.
+    match unconverted_values(&ctx.db).await {
+        Ok(Some(message)) => tracing::warn!("{message}"),
+        Ok(None) => {}
+        Err(err) => tracing::debug!(error = %err, "did not look for values of Loco 1.x"),
     }
     Ok(())
 }

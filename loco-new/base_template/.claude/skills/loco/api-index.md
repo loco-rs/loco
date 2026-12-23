@@ -1914,6 +1914,7 @@ since they restate the trait's own API.
 - `fn` **status**`(db: &Db) -> Result<Vec<Status>>` — Every migration in the code or the database, in version order
 - `fn` **status_table**`(db: &Db) -> Result<String>` — The table `cargo loco db status` prints: `Migrator::status_table`
 - `fn` **truncate**`(db: &Db) -> Result<u64> where Db: Writes<M>, Current: Writes<M>` — Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many
+- `fn` **unconverted_values**`(db: &Db) -> Result<Option<String>>` — What to tell about values Loco 1.x wrote to a `SQLite` database in a form this version reads or
 
 ### `MultiDb`
 

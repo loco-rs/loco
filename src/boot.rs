@@ -410,6 +410,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
             db::cli_migrator::<H>(&app_context.db).up().await?;
+            db::say_unconverted_values(&app_context.db).await?;
         }
         RunDbCommand::Down(steps) => {
             db::cli_migrator::<H>(&app_context.db).down(steps).await?;
@@ -423,6 +424,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         RunDbCommand::Status => {
             tracing::warn!("status:");
             say!("{}", db::status_table::<H>(&app_context.db).await?);
+            db::say_unconverted_values(&app_context.db).await?;
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");

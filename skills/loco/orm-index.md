@@ -3518,6 +3518,7 @@ since they restate the trait's own API.
 - **status_table**`(self: &Self) -> Result<String>`
 - **table_names**`(self: Self, names: &TableNames) -> Self`
 - **timestamped_migrations**`(self: Self, on: bool) -> Self`
+- **unconverted_columns**`(self: &Self) -> Result<Vec<String>>`
 - **up**`(self: &Self) -> Result<Vec<Applied>>`
 - **up_matching**`(self: &Self, keep: impl Trait) -> Result<Vec<Applied>>`
 - **up_to**`(self: &Self, version: i64) -> Result<Vec<Applied>>`
