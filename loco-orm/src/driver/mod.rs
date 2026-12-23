@@ -46,6 +46,7 @@ macro_rules! arrays {
     };
 }
 
+pub mod bind_names;
 #[cfg(feature = "postgres")]
 mod copy;
 mod opentx;
@@ -1285,7 +1286,15 @@ where
 pub use stored::storable;
 
 /// Record `sql` on a database error: Rails' `StatementInvalid#sql`.
-pub fn attach(error: Error, sql: &std::sync::Arc<str>) -> Error {
+pub fn attach(
+    error: Error,
+    sql: &std::sync::Arc<str>,
+    binds: Option<&[crate::types::Bind]>,
+) -> Error {
+    let error = match binds {
+        Some(binds) => bind_names::hide_values(error, sql, binds),
+        None => bind_names::hide_quoted(error, sql),
+    };
     match error {
         Error::Database(mut e) => {
             e.statement = Some(std::sync::Arc::clone(sql));

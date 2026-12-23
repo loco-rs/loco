@@ -142,14 +142,15 @@ fn push(fields: &mut Punctuated<syn::Field, Token![,]>, field: Tokens) {
 }
 
 /// `#[encrypts]` / `#[encrypts(deterministic, downcase)]` on a `String` or `Option<String>`
-/// field: the field's type becomes the encrypted text type over the application's keys.
-pub fn apply_encrypts(field: &mut syn::Field, krate: &Tokens) -> Result<()> {
+/// field: the field's type becomes the encrypted text type over the application's keys. Whether
+/// the field has the attribute.
+pub fn apply_encrypts(field: &mut syn::Field, krate: &Tokens) -> Result<bool> {
     let Some(at) = field
         .attrs
         .iter()
         .position(|a| a.path().is_ident("encrypts"))
     else {
-        return Ok(());
+        return Ok(false);
     };
     let attr = field.attrs.remove(at);
     let (mut deterministic, mut downcase) = (false, false);
@@ -181,7 +182,7 @@ pub fn apply_encrypts(field: &mut syn::Field, krate: &Tokens) -> Result<()> {
         quote!(#krate::Encrypted<#scheme>)
     };
     field.ty = syn::parse2::<Type>(ty)?;
-    Ok(())
+    Ok(true)
 }
 
 impl Generator<'_> {

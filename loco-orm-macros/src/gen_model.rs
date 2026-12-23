@@ -28,7 +28,12 @@ impl Generator<'_> {
                     quote!(#p::NotNull)
                 };
                 if self.writable && !f.key && !f.lock_version && !f.readonly {
-                    quote!(#p::Rw<#ty, #null>)
+                    let given = f.given();
+                    if f.encrypts {
+                        quote!(#p::Rw<#ty, #null, #given>)
+                    } else {
+                        quote!(#p::Rw<#ty, #null>)
+                    }
                 } else {
                     quote!(#p::Ro<#ty, #null>)
                 }

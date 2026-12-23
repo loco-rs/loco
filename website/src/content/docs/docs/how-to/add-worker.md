@@ -45,7 +45,7 @@ impl Job for NotifyCommentersJob {
 Any other value goes in `Json`, the same type a handler uses:
 
 ```rust
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[derive(FilteredDebug, serde::Deserialize, serde::Serialize)]
 pub struct ReportArgs {
     pub month: String,
 }

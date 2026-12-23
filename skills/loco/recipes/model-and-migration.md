@@ -259,7 +259,9 @@ over a `text` column. `deterministic` allows `filter`/`find_by` by equality;
 `downcase` lowercases the value. The keys are the credentials
 `active_record_encryption.{primary_key, deterministic_key, key_derivation_salt}`
 (all three), else made from `LOCO_MASTER_KEY` (`openssl rand -hex 32`). Changing
-from one to the other makes stored values unreadable. With neither the app
+from one to the other makes stored values unreadable: an equality lookup then finds
+nothing, and the app logs an error at boot that names the column (models in
+`Hooks::models`). `.set` takes text or `Option<String>`. With neither the app
 boots, and reading or writing such a column is an error. Passwords are not encrypted: use
 `#[has_secure_password]` (`auth.md`).
 

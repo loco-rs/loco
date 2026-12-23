@@ -8,6 +8,7 @@
 
 mod args;
 mod attached;
+mod encrypted_columns;
 mod enums;
 mod field_info;
 mod field_parse;

@@ -2,7 +2,7 @@
 //! password, as Rails 8's generator.
 //!
 //! Renders the `User` and `Session` models, their migration, the `sessions`
-//! and `passwords` controllers, the mailer and request tests, then edits the
+//! and `passwords` controllers, the mailer and its job, and request tests, then edits the
 //! config (`auth.session`, `auth.strategies`) and the `loco-rs` features. An
 //! app that renders views or Inertia pages gets forms and a cookie; any other
 //! app a JSON API that answers a token.
@@ -63,7 +63,7 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     let mut messages = Vec::new();
     plan_features(root, &mut writes, &mut messages);
 
-    for module in ["models", "mailers", "controllers"] {
+    for module in ["models", "mailers", "jobs", "controllers"] {
         ensure_module(root, module)?;
     }
     ensure_requests_module(rrgen, appinfo)?;
@@ -88,6 +88,10 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     for (path, content) in writes {
         fs::write(path, content)?;
     }
+    messages.extend(crate::job::register_in_app(
+        root,
+        "password_reset_mail_job",
+    )?);
 
     messages.push(
         "Every route now needs a signed-in user. Open the public ones with \

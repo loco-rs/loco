@@ -13,19 +13,19 @@ use serde_json::Map;
 
 use crate::models::{session::Session, user::User};
 
-#[derive(Debug, Deserialize)]
+#[derive(FilteredDebug, Deserialize)]
 pub struct SessionParams {
     pub email: String,
     pub password: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(FilteredDebug, Serialize)]
 pub struct SessionView {
     pub token: String,
     pub user: UserView,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(FilteredDebug, Serialize)]
 pub struct UserView {
     pub id: i64,
     pub email: String,

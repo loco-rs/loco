@@ -16,23 +16,23 @@ fn get_allow_email_domain_re() -> &'static Regex {
     })
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct ForgotParams {
     pub email: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct ResetParams {
     pub token: String,
     pub password: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct MagicLinkParams {
     pub email: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct ResendVerificationParams {
     pub email: String,
 }

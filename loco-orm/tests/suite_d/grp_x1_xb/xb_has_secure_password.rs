@@ -168,3 +168,68 @@ async fn the_password_rules_are_rails() {
         ["Email can't be blank", "Password can't be blank"]
     );
 }
+
+#[model(table_name = "xb_contacts", timestamps)]
+pub struct Contact {
+    pub id: Id<Contact>,
+    pub email: String,
+    pub password_digest: String,
+    #[encrypts]
+    pub ssn: Option<String>,
+    #[encrypts(deterministic, downcase)]
+    pub phone: Option<String>,
+}
+
+/// A nullable encrypted column is set from what the field is declared as, `Option<String>`, from
+/// `None`, and from another record's value.
+#[tokio::test]
+async fn an_encrypted_column_is_set_from_an_option_of_text() {
+    for db in databases("xb_contacts").await {
+        let given: Option<String> = Some("555-OPT".to_string());
+        let user = Contact::new()
+            .set(Contact::email, "o@b.c")
+            .set(Contact::password_digest, "none")
+            .set(Contact::ssn, given.clone())
+            .set(Contact::phone, given)
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(user.ssn.as_deref(), Some("555-OPT"));
+        let stored: Vec<(Option<String>, Option<String>)> =
+            loco_orm::raw::query("select ssn, phone from xb_contacts")
+                .all()
+                .on(&db)
+                .await
+                .unwrap();
+        assert!(!format!("{stored:?}").to_lowercase().contains("555-opt"));
+
+        let before = user.ssn.clone();
+        let user = user
+            .change()
+            .set(Contact::ssn, None)
+            .set(Contact::phone, Some("555-NEW".to_string()))
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
+        assert!(user.ssn.is_none());
+        let user = user
+            .change()
+            .set(Contact::ssn, &before)
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(user.ssn.as_deref(), Some("555-OPT"));
+        let absent: Option<String> = None;
+        let user = user
+            .change()
+            .set(Contact::phone, absent)
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
+        assert!(user.phone.is_none());
+    }
+}

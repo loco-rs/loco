@@ -17,7 +17,7 @@ Derive `validator::Validate`:
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
-#[derive(Debug, Deserialize, Validate)]
+#[derive(FilteredDebug, Deserialize, Validate)]
 pub struct CreateNote {
     #[validate(length(min = 3, message = "title must be at least 3 characters"))]
     pub title: String,
@@ -151,7 +151,7 @@ use loco_rs::prelude::*;
 use loco_rs::validation::{ModelValidationErrors, ValidationError};
 use std::collections::{BTreeMap, HashMap};
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(FilteredDebug, serde::Deserialize)]
 pub struct CustomParams {
     pub name: String,
 }

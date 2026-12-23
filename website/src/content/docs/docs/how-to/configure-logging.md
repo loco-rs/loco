@@ -92,7 +92,48 @@ logger:
   filter_parameters: [passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc]
 ```
 
-A list you set replaces the default, so keep the parts you still want. The names of `#[encrypts]` columns are added to it. A layer you add in `Hooks::init_logger` is filtered when it is built with `loco_rs::logger::init_layer` or writes through `loco_rs::logger::filter::Filtered`.
+A list you set replaces the default, so keep the parts you still want. `card_number` is not in the default list, as in Rails; an app that takes cards adds it:
+
+```yaml
+logger:
+  filter_parameters: [passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number]
+```
+
+The names of `#[encrypts]` columns are added to the list when the app is compiled, for every model in its `src/` and in the crates it depends on by `path`, so they are filtered from the first request on. A model from a registry or git crate is added when it is listed in `Hooks::models`, else when it is first used, with a warning in the log. Rails adds the name with its model, `user.phone`; Loco adds `phone`, which hides that name everywhere.
+
+A layer you add in `Hooks::init_logger` is filtered when it is built with `loco_rs::logger::init_layer` or writes through `loco_rs::logger::filter::Filtered`.
+
+### Where the filter applies
+
+The same filter hides values in:
+
+- the arguments in `cargo loco jobs list` and `jobs show`, also with `--json`, nested and in lists. `cargo loco jobs dump` writes the raw arguments, because `jobs import` reads them back;
+- the text of a panic: on stderr, on the development error page, in the error reporter and in a job's last error. The values of the filtered params of the request, or of the filtered arguments of the job, are also removed where the text has no name beside them;
+- a database error that quotes a value. The value of a filtered column or param is written as `[FILTERED]`, other values stay. PostgreSQL's detail and hint are not part of the error at all.
+
+Rails filters none of these texts; Loco does because `{params:?}` in a `panic!` is common in Rust.
+
+A type that derives `FilteredDebug` in place of `Debug` hides its filtered fields wherever it is printed. The generators write it on params types:
+
+```rust
+use loco_rs::prelude::*;
+use serde::Deserialize;
+
+#[derive(FilteredDebug, Deserialize)]
+pub struct SignInParams {
+    pub name: String,
+    pub password: String, // printed as [FILTERED]
+}
+```
+
+### What is not caught
+
+- A value your code puts in a message on its own, `panic!("no user for {code}")`, when `code` is not the value of a filtered param or job argument. That includes one that was changed first, such as trimmed, decoded or lowercased.
+- A filtered value shorter than 4 characters, unless the text has it between quotes; one of 4 to 7 characters inside a longer word. Removing those would garble the rest.
+- What your code prints itself with `println!` or `dbg!`.
+- The message of a panic hook you install after the app has booted: it gets the text as it was.
+- A value written into the SQL text, by `raw` with `format!` or with prepared statements off. Bind it instead.
+- A path no route takes. `/passwords/<token>` is logged with the token filtered, because the route names that part; `/passwords/<token>/nope` is logged as it came, because nothing names it. Rails logs the path in clear in both cases, and filters only the query string.
 
 ## 6. Verify
 

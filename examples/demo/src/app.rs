@@ -1,18 +1,26 @@
 use loco_rs::{
+    Result,
     app::{AppContext, Hooks, Initializer},
-    boot::{create_app, BootResult, StartMode},
+    boot::{BootResult, StartMode, create_app},
     config::Config,
     controller::RouteSet,
     db,
     environment::Environment,
     jobs::Jobs,
     task::Tasks,
-    Result,
 };
 use std::path::Path;
 
 use crate::settings::AppSettings;
-use crate::{initializers, jobs::download_job::DownloadJob, models::users::User, routes, tasks};
+use crate::{
+    initializers,
+    jobs::{
+        auth_mail_jobs::{MagicLinkMailJob, ResetMailJob, WelcomeMailJob},
+        download_job::DownloadJob,
+    },
+    models::users::User,
+    routes, tasks,
+};
 
 pub struct App;
 impl Hooks for App {
@@ -57,6 +65,9 @@ impl Hooks for App {
 
     fn jobs(jobs: &mut Jobs) {
         jobs.register::<DownloadJob>();
+        jobs.register::<WelcomeMailJob>();
+        jobs.register::<ResetMailJob>();
+        jobs.register::<MagicLinkMailJob>();
     }
 
     #[allow(unused_variables)]

@@ -32,6 +32,7 @@ use crate::config::SqliteQueueConfig;
 use crate::{
     app::AppContext,
     config::{self, Config, QueueConfig, RedisQueueConfig},
+    instrumentation::scrub,
     Error, Result,
 };
 
@@ -256,17 +257,38 @@ pub(crate) fn erase_job<J: crate::jobs::Job>(ctx: AppContext, scope: JobScope) -
         let ctx = ctx.clone();
         let scope = scope.clone();
         Box::pin(async move {
-            run_guarded(&scope, || {
+            let arguments = crate::jobs::envelope_arguments(&job_data)
+                .unwrap_or(&job_data)
+                .clone();
+            let run = run_guarded(&scope, || {
                 performing(
                     J::job_name(),
                     &job_id,
                     crate::jobs::run_queued::<J>(&ctx, job_data),
                 )
-            })
-            .await
+            });
+            scrub::with_arguments(&arguments, run).await
         })
             as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
     })
+}
+
+/// `error`, or its text without the values of filtered names when it holds
+/// some: what is stored as the job's last error.
+fn without_secrets(error: Error) -> Error {
+    if let Error::WithBacktrace { inner, backtrace } = error {
+        return Error::WithBacktrace {
+            inner: Box::new(without_secrets(*inner)),
+            backtrace,
+        };
+    }
+    let message = error.to_string();
+    let clean = scrub::text(&message);
+    if clean == message {
+        error
+    } else {
+        Error::string(&clean)
+    }
 }
 
 /// Runs a job inside `scope`, turning a panic into an error so one bad job
@@ -281,15 +303,12 @@ where
         .catch_unwind()
         .await
     {
-        Ok(result) => result,
+        Ok(result) => result.map_err(without_secrets),
         Err(panic) => {
-            let panic_msg = panic
-                .downcast_ref::<String>()
-                .map(String::as_str)
-                .or_else(|| panic.downcast_ref::<&str>().copied())
-                .unwrap_or("Unknown panic occurred");
+            let panic_msg = scrub::panic_message(&*panic).unwrap_or("Unknown panic occurred");
+            let panic_msg = scrub::text(panic_msg);
             tracing::error!(err = panic_msg, "worker panicked");
-            let error = Error::string(panic_msg);
+            let error = Error::string(&panic_msg);
             Err(match PANIC_BACKTRACE.take() {
                 Some(backtrace) => Error::WithBacktrace {
                     inner: Box::new(error),

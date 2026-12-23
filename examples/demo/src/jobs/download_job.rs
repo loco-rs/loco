@@ -6,7 +6,7 @@ pub struct DownloadJob;
 /// What `DownloadJob::perform_later` queues, as JSON. A model can be the
 /// argument instead (`type Args = User;`): it is queued as its id and loaded
 /// again before `perform` runs.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct DownloadJobArgs {
     pub user_guid: String,
 }

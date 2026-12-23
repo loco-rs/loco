@@ -37,6 +37,66 @@ pub enum TimeoutSource {
     Client,
 }
 
+/// What a filtered value shows as (Rails `[FILTERED]`).
+pub const MASK: &str = "[FILTERED]";
+
+type ValueMask = std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+static VALUE_MASK: std::sync::RwLock<Option<ValueMask>> = std::sync::RwLock::new(None);
+
+/// Install (or clear) the predicate saying which columns' values the log and an error hide:
+/// `filter` sets it from the process-wide default filters, so nothing here imports upward.
+#[doc(hidden)]
+pub fn set_bind_mask(mask: Option<ValueMask>) {
+    *VALUE_MASK
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = mask;
+}
+
+fn value_mask() -> Option<ValueMask> {
+    VALUE_MASK
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
+/// Whether the values of `column` are hidden.
+pub(crate) fn hides_values_of(column: &str) -> bool {
+    value_mask().is_some_and(|mask| mask(column))
+}
+
+/// Whether any column's values are hidden.
+pub(crate) fn hiding_is_on() -> bool {
+    value_mask().is_some()
+}
+
+/// `message` with what stands between quotes hidden, except what `keep` answers `true` for.
+pub(crate) fn without_quoted(message: &str, keep: impl Fn(&str) -> bool) -> String {
+    let mut out = String::with_capacity(message.len());
+    let mut rest = message;
+    while let Some(at) = rest.find(['"', '\'', '`']) {
+        let quote = &rest[at..=at];
+        // To the last quote of the kind, so a value that holds one is hidden whole; a message with
+        // several quoted parts is cut at the nearest one when that part may stay.
+        let after = &rest[at + 1..];
+        let Some(end) = after.find(quote) else {
+            break;
+        };
+        out.push_str(&rest[..=at]);
+        if keep(&after[..end]) {
+            out.push_str(&after[..=end]);
+            rest = &after[end + 1..];
+        } else {
+            let last = after.rfind(quote).unwrap_or(end);
+            out.push_str(MASK);
+            out.push_str(quote);
+            rest = &after[last + 1..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// When the connection was lost.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -1124,8 +1184,13 @@ impl Error {
         match self {
             Self::Decode { message, .. } => Self::Decode {
                 model,
+                // The driver quotes the stored value it could not read.
+                message: if hides_values_of(column) {
+                    without_quoted(&message, |_| false)
+                } else {
+                    message
+                },
                 column: column.to_string(),
-                message,
             },
             other => other,
         }

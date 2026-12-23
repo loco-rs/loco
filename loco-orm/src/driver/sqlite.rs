@@ -449,7 +449,7 @@ fn failed(error: Error, sql: &std::sync::Arc<str>) -> Error {
     let past_the_range = matches!(&error, Error::Database(e) if e.message == "integer overflow")
         && sql.contains(crate::render::NARROW_FAILS);
     if !past_the_range {
-        return super::attach(error, sql);
+        return super::attach(error, sql, None);
     }
     let mut parts = sql.split(crate::render::NARROW_FAILS);
     let column = match (parts.next(), parts.next(), parts.next()) {
@@ -510,6 +510,7 @@ pub(super) async fn stream_into<'c, X>(
             Err(e) => Err(super::attach(
                 super::translate_for(e, Dialect::Sqlite, read),
                 &sql,
+                None,
             )),
         };
         let failed = item.is_err();

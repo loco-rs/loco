@@ -24,6 +24,7 @@ sign-in with an email address and a password, and a password reset.
 | `src/controllers/sessions.rs` | sign in and out |
 | `src/controllers/passwords.rs` | mail a reset link, set the new password |
 | `src/mailers/passwords_mailer.rs` | `PasswordsMailer::reset` |
+| `src/jobs/password_reset_mail_job.rs` | `PasswordResetMailJob`: queues the user, makes the token, sends the mail |
 | `tests/requests/sessions.rs` | request tests |
 
 It also wires `src/app.rs` and `config/*.yaml`. There is no registration,
