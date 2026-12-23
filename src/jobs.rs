@@ -950,9 +950,12 @@ pub(crate) mod record_tests {
     #[tokio::test]
     async fn perform_later_queues_the_id_and_a_worker_runs_the_job() {
         let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
-        let queue = crate::bgworker::sqlt::create_provider(&queue_config(&tree.root))
-            .await
-            .unwrap();
+        let queue = crate::bgworker::sqlt::create_provider(
+            &queue_config(&tree.root),
+            std::time::Duration::from_secs(5),
+        )
+        .await
+        .unwrap();
         runs_jobs_on(Arc::new(queue), "on sqlite", true).await;
     }
 
@@ -1049,8 +1052,13 @@ pub(crate) mod record_tests {
     async fn a_job_without_a_handler_fails_and_can_be_retried_once_it_has_one() {
         let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
         let cfg = queue_config(&tree.root);
-        let before = crate::bgworker::sqlt::create_provider(&cfg).await.unwrap();
-        let after = crate::bgworker::sqlt::create_provider(&cfg).await.unwrap();
+        let before =
+            crate::bgworker::sqlt::create_provider(&cfg, std::time::Duration::from_secs(5))
+                .await
+                .unwrap();
+        let after = crate::bgworker::sqlt::create_provider(&cfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
         fails_until_registered(Arc::new(before), Arc::new(after), "on sqlite").await;
     }
 
@@ -1137,9 +1145,12 @@ pub(crate) mod record_tests {
     async fn jobs_queued_by_1x_run_or_fail_with_the_reason() {
         let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
         let queue = Arc::new(
-            crate::bgworker::sqlt::create_provider(&queue_config(&tree.root))
-                .await
-                .unwrap(),
+            crate::bgworker::sqlt::create_provider(
+                &queue_config(&tree.root),
+                std::time::Duration::from_secs(5),
+            )
+            .await
+            .unwrap(),
         );
         queue.setup().await.unwrap();
         let mut ctx = tests_cfg::app::get_app_context().await;
@@ -1186,9 +1197,12 @@ pub(crate) mod record_tests {
     async fn set_chooses_the_delay_queue_priority_and_uniqueness_of_one_call() {
         let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
         let queue = Arc::new(
-            crate::bgworker::sqlt::create_provider(&queue_config(&tree.root))
-                .await
-                .unwrap(),
+            crate::bgworker::sqlt::create_provider(
+                &queue_config(&tree.root),
+                std::time::Duration::from_secs(5),
+            )
+            .await
+            .unwrap(),
         );
         queue.setup().await.unwrap();
         let mut ctx = tests_cfg::app::get_app_context().await;

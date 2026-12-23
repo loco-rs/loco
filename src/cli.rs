@@ -1217,7 +1217,7 @@ fn exit_after_shutdown(ctx: &AppContext) {
     tokio::spawn(async move {
         boot::shutdown_signal().await;
         std::thread::spawn(move || {
-            std::thread::sleep(limit + std::time::Duration::from_secs(2));
+            std::thread::sleep(limit + std::time::Duration::from_secs(4));
             tracing::warn!("blocking work is still running after the shutdown limit; exiting");
             exit(0);
         });

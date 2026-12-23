@@ -123,7 +123,7 @@ impl JobRegistry {
                     tags: tags.to_owned(),
                     process: process.cloned(),
                     poll_interval: Duration::from_secs(opts.poll_interval_sec.into()),
-                    shutdown_timeout: process::shutdown_timeout(&opts.process),
+                    shutdown_timeout: opts.shutdown_timeout,
                 };
                 tokio::spawn(worker.run())
             })
@@ -1465,8 +1465,10 @@ pub struct RunOpts {
     /// Opt-in visibility-timeout reaper settings, populated from the queue
     /// config. `None` disables the reaper (default, backward-compatible).
     pub reaper: Option<ReaperConfig>,
-    /// How dead worker processes are found, and how a live one shuts down.
+    /// How dead worker processes are found.
     pub process: WorkerProcessConfig,
+    /// How long running jobs may take to finish once the worker is told to stop.
+    pub shutdown_timeout: Duration,
 }
 
 /// Redis [`QueueProvider`]: holds the client, job registry, run options and
@@ -1597,6 +1599,7 @@ impl QueueProvider for RedisQueue {
             RedisProcesses(self.client.clone()),
             move || Ok(RedisProcesses(client)),
             &self.run_opts.process,
+            self.run_opts.shutdown_timeout,
             &self.token,
             start,
         )
@@ -1665,7 +1668,7 @@ impl QueueProvider for RedisQueue {
 /// from config. Factored out of [`create_provider`] so tests can inspect the
 /// resulting `run_opts` without needing to downcast the opaque [`Queue`].
 #[allow(clippy::unused_async)]
-async fn build_provider(qcfg: &RedisQueueConfig) -> Result<RedisQueue> {
+async fn build_provider(qcfg: &RedisQueueConfig, shutdown_timeout: Duration) -> Result<RedisQueue> {
     process::check(&qcfg.process)?;
     let client = connect(&qcfg.uri)?;
     let registry = JobRegistry::new();
@@ -1676,6 +1679,7 @@ async fn build_provider(qcfg: &RedisQueueConfig) -> Result<RedisQueue> {
         queues: qcfg.queues.clone(),
         reaper: qcfg.reaper.clone(),
         process: qcfg.process.clone(),
+        shutdown_timeout,
     };
     debug!(
         queues = ?qcfg.queues,
@@ -1690,13 +1694,17 @@ async fn build_provider(qcfg: &RedisQueueConfig) -> Result<RedisQueue> {
     })
 }
 
-/// Create this provider
+/// Create this provider. `shutdown_timeout` is how long running jobs may take to
+/// finish once the worker is told to stop; the app passes its config's
+/// `shutdown_timeout`.
 ///
 /// # Errors
 ///
 /// This function will return an error if it fails
-pub async fn create_provider(qcfg: &RedisQueueConfig) -> Result<Queue> {
-    Ok(Queue::from_provider(Arc::new(build_provider(qcfg).await?)))
+pub async fn create_provider(qcfg: &RedisQueueConfig, shutdown_timeout: Duration) -> Result<Queue> {
+    Ok(Queue::from_provider(Arc::new(
+        build_provider(qcfg, shutdown_timeout).await?,
+    )))
 }
 
 #[cfg(test)]
@@ -1860,6 +1868,7 @@ pub(super) mod tests {
                 queues: None,
                 reaper: None,
                 process: WorkerProcessConfig::default(),
+                shutdown_timeout: std::time::Duration::from_secs(5),
             },
             token: CancellationToken::new(),
         };
@@ -2455,6 +2464,7 @@ pub(super) mod tests {
             queues: None,
             reaper: None,
             process: WorkerProcessConfig::default(),
+            shutdown_timeout: std::time::Duration::from_secs(5),
         };
 
         let token = CancellationToken::new();
@@ -2912,7 +2922,9 @@ pub(super) mod tests {
             reaper: None,
             process: crate::config::WorkerProcessConfig::default(),
         };
-        let queue = create_provider(&qcfg).await.unwrap();
+        let queue = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
         crate::jobs::record_tests::runs_jobs_on(Arc::new(queue), "on redis", false).await;
     }
 
@@ -2928,8 +2940,12 @@ pub(super) mod tests {
             reaper: None,
             process: crate::config::WorkerProcessConfig::default(),
         };
-        let before = create_provider(&qcfg).await.unwrap();
-        let after = create_provider(&qcfg).await.unwrap();
+        let before = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
+        let after = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
         crate::jobs::record_tests::fails_until_registered(
             Arc::new(before),
             Arc::new(after),
@@ -2954,7 +2970,9 @@ pub(super) mod tests {
             }),
         };
 
-        let provider = build_provider(&qcfg).await.expect("build provider");
+        let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .expect("build provider");
         let reaper = provider
             .run_opts
             .reaper
@@ -2974,7 +2992,9 @@ pub(super) mod tests {
             process: crate::config::WorkerProcessConfig::default(),
         };
 
-        let provider = build_provider(&qcfg).await.expect("build provider");
+        let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .expect("build provider");
         assert!(provider.run_opts.reaper.is_none());
     }
 }

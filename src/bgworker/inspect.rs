@@ -141,7 +141,7 @@ mod tests {
         }))
         .unwrap();
         lists_and_shows(
-            crate::bgworker::sqlt::create_provider(&config)
+            crate::bgworker::sqlt::create_provider(&config, std::time::Duration::from_secs(5))
                 .await
                 .unwrap(),
         )
@@ -153,6 +153,11 @@ mod tests {
     async fn postgres_lists_and_shows_jobs() {
         let (url, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
         let config = serde_json::from_value(serde_json::json!({ "uri": url })).unwrap();
-        lists_and_shows(crate::bgworker::pg::create_provider(&config).await.unwrap()).await;
+        lists_and_shows(
+            crate::bgworker::pg::create_provider(&config, std::time::Duration::from_secs(5))
+                .await
+                .unwrap(),
+        )
+        .await;
     }
 }

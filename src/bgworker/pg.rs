@@ -360,6 +360,7 @@ impl QueueProvider for PgQueue {
             PgProcesses(self.pool.clone()),
             beats,
             &self.run_opts.process,
+            self.run_opts.shutdown_timeout,
             &self.token,
             start,
         )
@@ -1361,7 +1362,7 @@ pub async fn get_jobs(
 /// Builds the [`PgQueue`] provider (pool, registry, run options, token) from
 /// config. Factored out of [`create_provider`] so tests can inspect the
 /// resulting `run_opts` without needing to downcast the opaque [`Queue`].
-async fn build_provider(qcfg: &PostgresQueueConfig) -> Result<PgQueue> {
+async fn build_provider(qcfg: &PostgresQueueConfig, shutdown_timeout: Duration) -> Result<PgQueue> {
     debug!(
         num_workers = qcfg.num_workers,
         poll_interval = qcfg.poll_interval_sec,
@@ -1380,6 +1381,7 @@ async fn build_provider(qcfg: &PostgresQueueConfig) -> Result<PgQueue> {
             reaper: qcfg.reaper.clone(),
             retention: qcfg.retention.clone(),
             process: qcfg.process.clone(),
+            shutdown_timeout,
         },
         token, // Pass the token
         table: tokio::sync::OnceCell::new(),
@@ -1388,13 +1390,20 @@ async fn build_provider(qcfg: &PostgresQueueConfig) -> Result<PgQueue> {
     })
 }
 
-/// Create this provider
+/// Create this provider. `shutdown_timeout` is how long running jobs may take to
+/// finish once the worker is told to stop; the app passes its config's
+/// `shutdown_timeout`.
 ///
 /// # Errors
 ///
 /// This function will return an error if it fails
-pub async fn create_provider(qcfg: &PostgresQueueConfig) -> Result<Queue> {
-    Ok(Queue::from_provider(Arc::new(build_provider(qcfg).await?)))
+pub async fn create_provider(
+    qcfg: &PostgresQueueConfig,
+    shutdown_timeout: Duration,
+) -> Result<Queue> {
+    Ok(Queue::from_provider(Arc::new(
+        build_provider(qcfg, shutdown_timeout).await?,
+    )))
 }
 
 #[cfg(test)]
@@ -1486,7 +1495,9 @@ mod tests {
             process: crate::config::WorkerProcessConfig::default(),
             retention: None,
         };
-        let queue = create_provider(&qcfg).await.unwrap();
+        let queue = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
         crate::jobs::record_tests::runs_jobs_on(std::sync::Arc::new(queue), "on postgres", true)
             .await;
     }
@@ -1509,8 +1520,12 @@ mod tests {
             process: crate::config::WorkerProcessConfig::default(),
             retention: None,
         };
-        let before = create_provider(&qcfg).await.unwrap();
-        let after = create_provider(&qcfg).await.unwrap();
+        let before = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
+        let after = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
         crate::jobs::record_tests::fails_until_registered(
             std::sync::Arc::new(before),
             std::sync::Arc::new(after),
@@ -2134,7 +2149,9 @@ mod tests {
             retention: None,
         };
 
-        let provider = build_provider(&qcfg).await.expect("build provider");
+        let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .expect("build provider");
         let reaper = provider
             .run_opts
             .reaper
@@ -2161,7 +2178,9 @@ mod tests {
             retention: None,
         };
 
-        let provider = build_provider(&qcfg).await.expect("build provider");
+        let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .expect("build provider");
         assert!(provider.run_opts.reaper.is_none());
     }
 
@@ -2180,6 +2199,7 @@ mod tests {
                 reaper: None,
                 retention: None,
                 process: WorkerProcessConfig::default(),
+                shutdown_timeout: std::time::Duration::from_secs(5),
             },
             token: CancellationToken::new(),
         };
@@ -2304,6 +2324,7 @@ mod tests {
             reaper: None,
             retention: None,
             process: WorkerProcessConfig::default(),
+            shutdown_timeout: std::time::Duration::from_secs(5),
         };
         let token = CancellationToken::new();
         let handles = registry.run::<PgDriver>(&pool, &opts, &token, &[], None);
@@ -2701,6 +2722,7 @@ mod tests {
             reaper: None,
             retention: None,
             process: WorkerProcessConfig::default(),
+            shutdown_timeout: std::time::Duration::from_secs(5),
         };
         let token = CancellationToken::new();
         let handles = registry.run::<PgDriver>(pool, &opts, &token, &[], None);

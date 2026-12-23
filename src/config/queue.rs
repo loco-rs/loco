@@ -248,10 +248,6 @@ pub struct WorkerProcessConfig {
     /// default. Must be more than `heartbeat_interval_seconds`.
     pub alive_threshold_seconds: u64,
 
-    /// Seconds a stopping worker gives its running jobs to finish, `5` by default.
-    /// Jobs still running then are stopped and go back to the queue.
-    pub shutdown_timeout_seconds: u64,
-
     /// How often in a row a job may be recovered from a dead worker, `3` by
     /// default. When the next worker dies running it too, the job is failed.
     pub max_recoveries: u32,
@@ -262,7 +258,6 @@ impl Default for WorkerProcessConfig {
         Self {
             heartbeat_interval_seconds: 60,
             alive_threshold_seconds: 300,
-            shutdown_timeout_seconds: 5,
             max_recoveries: 3,
         }
     }

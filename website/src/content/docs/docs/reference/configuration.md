@@ -211,10 +211,10 @@ One limit for the whole process, counted from the shutdown signal (`SIGTERM` or 
 
 - The server takes no new connections. Connections with no request in progress, or with half a request, are closed.
 - Requests and background jobs in progress go on, both at the same time, until they finish or the limit passes.
-- What is left at the limit is cut off. Each request is logged as a warning with its method and path.
+- What is left at the limit is cut off. Each request is logged as a warning with its method and path. Jobs go back to the queue, which can take a few seconds more.
 - The exit status is 0 in both cases.
 
-Platforms often wait 30 seconds before they kill a process, so keep it below that. `0` cuts everything off at once, and so does a second signal.
+Keep it about 5 seconds below the time your platform waits before it kills the process. Kubernetes waits 30 seconds. `docker stop` waits 10, so with Docker raise that time or lower this setting, see [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker). `0` cuts everything off at once, and so does a second signal.
 
 ## `workers`
 
@@ -378,7 +378,6 @@ queue:
   #   heartbeat_interval_seconds: 60    # optional, default 60
   #   alive_threshold_seconds: 300      # optional, default 300 — silent for longer counts as dead
   #   max_recoveries: 3                 # optional, default 3 — then the job is failed
-  #   shutdown_timeout_seconds: 5       # optional, default 5 — time running jobs get on SIGTERM
   # reaper:                             # optional, disabled by default (opt-in)
   #   age_minutes: 10                   # requeue jobs stuck in `processing` for longer than this
   #   interval_seconds: 60              # optional, default 60 — how often to sweep
@@ -399,7 +398,6 @@ queue:
   #   heartbeat_interval_seconds: 60    # optional, default 60
   #   alive_threshold_seconds: 300      # optional, default 300 — silent for longer counts as dead
   #   max_recoveries: 3                 # optional, default 3 — then the job is failed
-  #   shutdown_timeout_seconds: 5       # optional, default 5 — time running jobs get on SIGTERM
   # reaper:                             # optional, disabled by default (opt-in)
   #   age_minutes: 10                   # requeue jobs stuck in `processing` for longer than this
   #   interval_seconds: 60              # optional, default 60 — how often to sweep
@@ -443,11 +441,10 @@ queue:
 | **Sqlite** (`SqliteQueueConfig`, `queue.rs:59-86`) | | | |
 | `queue.pragmas` | `Map<String, String>` | optional, default empty | SQLite PRAGMAs merged over the same defaults as `database.sqlite.pragmas`, on every connection of the queue's own pool |
 | — | otherwise identical fields to Postgres, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1` (`queue.rs:81-82,92-94`); all other defaults are shared with Postgres via the same `db_*` helper functions |
-| **`WorkerProcessConfig`** (`queue.rs`, all three backends) | | | Heartbeats of the worker processes, recovery of the jobs of a dead one, and shutdown. Always on. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) |
+| **`WorkerProcessConfig`** (`queue.rs`, all three backends) | | | Heartbeats of the worker processes and recovery of the jobs of a dead one. Always on. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) |
 | `queue.process.heartbeat_interval_seconds` | `u64` | optional, default `60` | Seconds between two heartbeats of a worker process. Each one also looks for dead processes |
 | `queue.process.alive_threshold_seconds` | `u64` | optional, default `300` | A process silent for longer counts as dead, and its jobs go back to the queue. Must be more than the interval, or the app does not start |
 | `queue.process.max_recoveries` | `u32` | optional, default `3` | How often in a row a job is taken back from a dead worker before it is marked `failed` |
-| `queue.process.shutdown_timeout_seconds` | `u64` | optional, default `5` | How long a stopping worker waits for its running jobs before it returns them to the queue |
 | **`ReaperConfig`** (`queue.rs`, all three backends) | | | Opt-in visibility-timeout reaper: when set, the queue provider spawns a background task that periodically requeues jobs that have been `processing` for longer than an age you give. Jobs of a dead worker are recovered without it, see `queue.process`. |
 | `queue.reaper.age_minutes` | `i64` | required (only if `reaper` is set) | Requeue jobs that have been `processing` for longer than this many minutes |
 | `queue.reaper.interval_seconds` | `u64` | optional, default `60` (`default_reaper_interval_seconds()`) | How often the reaper sweeps for stale jobs |
