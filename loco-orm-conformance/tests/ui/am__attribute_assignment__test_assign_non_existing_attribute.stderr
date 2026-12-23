@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `hz` found for struct `Model` in the current scope
+  --> tests/ui/am__attribute_assignment__test_assign_non_existing_attribute.rs:13:37
+   |
+ 7 | pub struct Model {
+   | ---------------- associated function or constant `hz` not found for this struct
+...
+13 |     let _ = Model::new().set(Model::hz, 1);
+   |                                     ^^ associated function or constant not found in `Model`

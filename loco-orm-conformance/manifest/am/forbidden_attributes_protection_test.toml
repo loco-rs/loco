@@ -11,7 +11,8 @@ area = "activemodel"
 ruby = "test_forbidden_attributes_cannot_be_used_for_mass_updating"
 class = "ActiveModelMassUpdateProtectionTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "am__forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_mass_updating"
@@ -20,7 +21,7 @@ area = "activemodel"
 ruby = "test_permitted_attributes_can_be_used_for_mass_updating"
 class = "ActiveModelMassUpdateProtectionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__forbidden_attributes_protection__test_regular_attributes_should_still_be_allowed"
@@ -29,4 +30,4 @@ area = "activemodel"
 ruby = "test_regular_attributes_should_still_be_allowed"
 class = "ActiveModelMassUpdateProtectionTest"
 kind = "test"
-status = "untriaged"
+status = "port"

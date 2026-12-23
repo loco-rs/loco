@@ -94,6 +94,7 @@ pub mod key_provider;
 pub mod load;
 pub mod migrate;
 pub mod model;
+pub mod model_callbacks;
 #[cfg(feature = "msgpack")]
 pub mod msgpack;
 pub mod password;
@@ -108,6 +109,7 @@ pub mod pg {
 pub use types::cast;
 #[doc(hidden)]
 pub mod array_text;
+pub mod attributes;
 #[doc(hidden)]
 pub mod connection_pool;
 #[doc(hidden)]

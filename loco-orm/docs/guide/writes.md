@@ -223,6 +223,49 @@ saved.name.clone();                                   // the record, as stored
 to the record. After a create the saved changes are the columns the row was given, its key
 and its managed timestamps.
 
+A model without a table, or any record you change in place, is wrapped in `Tracked` (Rails'
+`ActiveModel::Dirty`). It holds the record and its original values, and a `save` of your own calls
+`changes_applied`:
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# use loco_orm::write::tracked::Tracked;
+#[model(primary_key = none)]
+pub struct Signup { pub name: Option<String>, pub color: Option<String> }
+
+# fn main() {
+let mut signup = Tracked::new(Signup { name: None, color: None });
+signup.name = Some("Ann".to_owned());
+assert!(signup.changed());
+assert_eq!(signup.changed_names(), ["name"]);
+assert_eq!(signup.attribute_change(Signup::name), Some((None, Some("Ann".to_owned()))));
+
+signup.changes_applied();
+assert!(!signup.changed());
+assert!(signup.attribute_previously_changed(Signup::name));
+
+signup.name = Some("Bo".to_owned());
+signup.restore(Signup::name);                 // `restore_all` takes every change back
+assert_eq!(signup.name.as_deref(), Some("Ann"));
+# }
+```
+
+`signup.set(Signup::name, "Ann")` assigns as a changeset does, through the column's `normalize` function.
+A field written directly is a change in place: `validate()` normalizes what changed in place, once, and then runs
+the model's rules; `normalize_attribute(Signup::name)` normalizes one column. A value that already went through its function
+does not go through it again. `Signup::normalize_value_for(Signup::name, value)` is what an
+assignment would store, without a record.
+
+`changed_attributes()` lists the original value of every changed attribute. After `changes_applied`,
+`previous_changes()` lists what it applied, and `attribute_previous_change(Signup::name)` answers the
+values before and after for one column.
+
+`will_change` marks an attribute changed whatever its value, and `clear_changes` accepts the present
+values and forgets the previous changes (Rails `clear_changes_information`).
+
 A query is also where a new row starts. Its equality conditions are the row's first values,
 `create_with` goes over them (a later call replaces earlier ones per column), and what
 `create` is given goes over both:
@@ -1285,6 +1328,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 |---|---|
 | `AttributeHandler` | What an attribute method answers: the attribute's name and the call's arguments. |
 | `AttributeMethods` | Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`, `attribute_method_affix`, `respond_to?`, `public_send`). |
+| `AttributeMethodMatch` | An attribute method name taken apart: the attribute and the method that answers for every attribute. |
 | `ChangeRow` | The `PostChanges` struct `#model` generates: the columns an update sets, for Model::update. |
 | `ChangeSet` | See its rustdoc. |
 | `ChangeSetMany` | See its rustdoc. |
@@ -1313,10 +1357,12 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `inverse_loaded` | See its rustdoc. |
 | `inverse_size` | See its rustdoc. |
 | `last_entry` | See its rustdoc. |
+| `match_name` | The attribute and the declared affix an attribute method name is made of (what Rails hands to `attribute_missing`). |
 | `morph_target` | See its rustdoc. |
 | `nested_morph` | See its rustdoc. |
 | `nested_target` | What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph saved, in the order they were given (Rails `association(:r).nes |
-| `normalize_changed_in_place` | Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed since it was loaded (an in-place edit of a JSON document, sa |
+| `normalize_changed_in_place` | Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed in place since it was loaded or assigned (an in-place edit of a JSON document, sa |
+| `patterns` | Rails `attribute_method_patterns`: the declared prefix and suffix pairs. |
 | `primary_key_values_present` | See its rustdoc. |
 | `replace_in_memory` | See its rustdoc. |
 | `responds_to` | Rails `respond_to?(name)` for the attribute methods. |

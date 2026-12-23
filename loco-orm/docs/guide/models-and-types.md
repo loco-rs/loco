@@ -1992,6 +1992,7 @@ Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed stor
 | Rails | loco-orm | casts |
 |---|---|---|
 | `:decimal, precision: P, scale: S` | `Attr<DecimalAttr<P, S>>` | an integer or text is exact; a float first to `P` significant digits (at most 16); then half up to the scale (`"12.345"` is `12.35`, `"abc"` is `0`, `""` is nil) |
+| `:decimal` | `Attr<ExactDecimalAttr>` | as above, but nothing is rounded: the float `12.3` is `12.3` |
 | `:boolean` | `Attr<BooleanAttr>` | `0 f F false FALSE off OFF` and the integer 0 are false, `""` is nil, anything else true (`0.0` and `BigDecimal(0)` are true: Rails tests a Set) |
 | `:date` | `Attr<DateAttr>` | `cast::date` (ISO, `YYYY/MM/DD`, `DD/MM/YYYY`, `YYYYMMDD`, `D Mon YYYY`), a time keeps its day, an impossible date is nil |
 | `:json` over text | `Attr<JsonAttr>` | a value is the document it encodes (a string stays a string); the column holds its JSON text; text that is not JSON reads as `null`; key order is no change |
@@ -2002,6 +2003,47 @@ equal values are not a change (as before).
 
 Not mirrored: Rails' `:date` returns an Integer assigned to it unchanged (`born = 20260304`); a typed `Date` cannot hold it.
 `loco-orm/tests/xi_attr_builtin.rs` runs this on SQLite and Postgres; the corpus app `attrtypes2` (12 steps) diffs it against ActiveRecord.
+
+**Attributes declared while the program runs.** A `#[model]` fixes its attributes when it is compiled. When they are only known
+at run time (a form an administrator edits, the columns of an import), `loco_orm::attributes` has Rails'
+`ActiveModel::Attributes` without the class: `AttributeRegistration` holds the declarations, and each
+`default_attributes()` is a new `AttributeSet`.
+
+```rust
+use loco_orm::attributes::{AttributeRegistration, Typed};
+use loco_orm::types::{AttributeInput, IntegerAttr, StringAttr};
+
+# fn main() -> loco_orm::Result<()> {
+let form = AttributeRegistration::new();
+form.attribute("seats", Typed::<IntegerAttr<i64>>::new())
+    .attribute("title", Typed::<StringAttr<{ usize::MAX }>>::new())
+    .default_value("title", "Untitled");
+
+let mut answers = form.default_attributes();
+answers.write_from_user("seats", "4.4")?;                     // cast as Rails casts it
+assert_eq!(answers.fetch_value("seats")?, &AttributeInput::Int(4));
+assert_eq!(answers.fetch_value("title")?, &AttributeInput::Text("Untitled".to_owned()));
+assert!(answers.attribute("seats").changed()?);
+assert!(answers.write_from_user("color", "red").is_err());    // Error::UnknownAttribute
+# Ok(()) }
+```
+
+`form.inherit()` starts from the declarations of `form`, as a subclass does. A type of your own implements `ValueType`;
+`alias_attribute`, `decorate_attributes` and `type_for_attribute` are Rails' methods of those names.
+
+| Name | What it is |
+|---|---|
+| `assign` | `assign_attributes`: several names and values; it stops at the first unknown name. |
+| `UserDefault` | A default: a value, or a function called for each new set (`default: -> { .. }`). |
+| `attribute_untyped`, `attribute_shared` | A declaration without a type, and one with a type that is already shared. |
+| `AttributeTypes`, `attribute_types`, `cast_types`, `value_type` | Types by name (a `Value` for a name that has none); the types of the declarations; the types of a set; the type of one attribute. |
+| `Builder`, `build_from_database` | Makes a set of what a query returned. A name with a type but no value takes its default, or is `uninitialized`. |
+| `Attribute`: `original_value`, `value_before_type_cast`, `value_for_database`, `value_mut`, `value_or` | The value before any assignment, before the cast, as stored, to change in place, or a fallback when it was not loaded. |
+| `initialized`, `has_been_read`, `changed_in_place` | Whether it was loaded or assigned, was cast, and differs from what the database holds. |
+| `with_value_from_user`, `with_value_from_database`, `with_cast_value`, `with_type`, `with_shared`, `with_user_default`, `forgetting_assignment` | The attribute with another value, type or default, or no longer changed. |
+| `AttributeSet`: `attribute_mut`, `fetch_value_or`, `to_hash`, `accessed`, `values_before_type_cast`, `values_for_database` | One attribute to change in place, a value or a fallback, and all names with their values. |
+| `write_from_database`, `write_cast_value` | Writes a value the database returned, or one its type does not cast. |
+| `ValueType`: `serialize_value`, `assert_valid_value`, `serialize_cast_value`, `changed_in_place`, `downcast_ref`, `equals` | Make what the database stores (Rails `serialize`), refuse a value before it is assigned, skip work for a cast value, compare with the stored value; the type as a concrete type, and the same type with the same options. |
 
 ## 566. A coded column writes NULL for its default
 

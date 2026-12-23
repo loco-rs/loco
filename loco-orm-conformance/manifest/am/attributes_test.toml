@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_models_that_proxy_attributes_do_not_conflict_with_models_with_generated_methods"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_properties_assignment"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_properties_assignment"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_reading_attributes"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_reading_attributes"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_reading_attribute_names"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_reading_attribute_names"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_nonexistent_attribute"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_nonexistent_attribute"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_children_inherit_attributes"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_children_inherit_attributes"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_children_can_override_parents"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_children_can_override_parents"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_attributes_with_proc_defaults_can_be_marshalled"
@@ -74,7 +74,8 @@ area = "activemodel"
 ruby = "test_attributes_with_proc_defaults_can_be_marshalled"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3882"
 
 [[test]]
 id = "am__attributes__test_attributes_can_be_dup_ed"
@@ -83,7 +84,7 @@ area = "activemodel"
 ruby = "test_attributes_can_be_dup-ed"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_can_t_modify_attributes_if_frozen"
@@ -92,7 +93,8 @@ area = "activemodel"
 ruby = "test_can't_modify_attributes_if_frozen"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3882"
 
 [[test]]
 id = "am__attributes__test_attributes_can_be_frozen_again"
@@ -101,7 +103,8 @@ area = "activemodel"
 ruby = "test_attributes_can_be_frozen_again"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3882"
 
 [[test]]
 id = "am__attributes__test_unknown_type_error_is_raised"
@@ -110,7 +113,7 @@ area = "activemodel"
 ruby = "test_unknown_type_error_is_raised"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__test_type_for_attribute_supports_attribute_aliases"
@@ -119,4 +122,4 @@ area = "activemodel"
 ruby = "test_.type_for_attribute_supports_attribute_aliases"
 class = "ActiveModel::AttributesTest"
 kind = "test"
-status = "untriaged"
+status = "port"

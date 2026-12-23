@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_simple_assignment"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_assignment__test_simple_assignment_alias"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_simple_assignment_alias"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_assignment__test_assign_non_existing_attribute"
@@ -29,7 +29,8 @@ area = "activemodel"
 ruby = "test_assign_non-existing_attribute"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D3881"
 
 [[test]]
 id = "am__attribute_assignment__test_assign_non_existing_attribute_by_overriding_attribute_writer_missing"
@@ -38,7 +39,8 @@ area = "activemodel"
 ruby = "test_assign_non-existing_attribute_by_overriding_#attribute_writer_missing"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D3881"
 
 [[test]]
 id = "am__attribute_assignment__test_assign_private_attribute"
@@ -47,7 +49,8 @@ area = "activemodel"
 ruby = "test_assign_private_attribute"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D3881"
 
 [[test]]
 id = "am__attribute_assignment__test_does_not_swallow_errors_raised_in_an_attribute_writer"
@@ -56,7 +59,7 @@ area = "activemodel"
 ruby = "test_does_not_swallow_errors_raised_in_an_attribute_writer"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_assignment__test_an_argumenterror_is_raised_if_a_non_hash_like_object_is_passed"
@@ -65,7 +68,8 @@ area = "activemodel"
 ruby = "test_an_ArgumentError_is_raised_if_a_non-hash-like_object_is_passed"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D3881"
 
 [[test]]
 id = "am__attribute_assignment__test_forbidden_attributes_cannot_be_used_for_mass_assignment"
@@ -74,7 +78,8 @@ area = "activemodel"
 ruby = "test_forbidden_attributes_cannot_be_used_for_mass_assignment"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "am__attribute_assignment__test_permitted_attributes_can_be_used_for_mass_assignment"
@@ -83,7 +88,7 @@ area = "activemodel"
 ruby = "test_permitted_attributes_can_be_used_for_mass_assignment"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_assignment__test_regular_hash_should_still_be_used_for_mass_assignment"
@@ -92,7 +97,7 @@ area = "activemodel"
 ruby = "test_regular_hash_should_still_be_used_for_mass_assignment"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_assignment__test_assigning_no_attributes_should_not_raise_even_if_the_hash_is_un_permitted"
@@ -101,7 +106,8 @@ area = "activemodel"
 ruby = "test_assigning_no_attributes_should_not_raise,_even_if_the_hash_is_un-permitted"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "am__attribute_assignment__test_passing_an_object_with_each_pair_but_without_each"
@@ -110,4 +116,4 @@ area = "activemodel"
 ruby = "test_passing_an_object_with_each_pair_but_without_each"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "untriaged"
+status = "port"
