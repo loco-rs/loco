@@ -27,7 +27,7 @@ impl Job for {{struct_name}} {
     type Args = Json<{{struct_name}}Args>;
 
     // Drop the `allow` once `perform` awaits something.
-    #[allow(clippy::unused_async_trait_impl)]
+    #[allow(unknown_lints, clippy::unused_async_trait_impl)]
     async fn perform(_ctx: &AppContext, Json(_args): Json<{{struct_name}}Args>) -> Result<()> {
         // TODO: the work goes here.
         Ok(())

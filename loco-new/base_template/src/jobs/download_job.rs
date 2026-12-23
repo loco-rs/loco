@@ -15,7 +15,7 @@ impl Job for DownloadJob {
     type Args = Json<DownloadJobArgs>;
 
     // Drop the `allow` once `perform` awaits something.
-    #[allow(clippy::unused_async_trait_impl)]
+    #[allow(unknown_lints, clippy::unused_async_trait_impl)]
     async fn perform(_ctx: &AppContext, Json(_args): Json<DownloadJobArgs>) -> Result<()> {
         // TODO: Some actual work goes here...
 
