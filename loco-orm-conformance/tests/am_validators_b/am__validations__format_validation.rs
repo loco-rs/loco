@@ -1,5 +1,6 @@
 //! `validations/format_validation_test.rb`. The declarations that raise ArgumentError do not compile: `tests/ui/`.
 
+use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
 use regex::Regex;
 
@@ -33,7 +34,10 @@ async fn am__validations__format_validation__test_validate_format() {
 
     let t = topic("Validation macros rule!");
     valid("L23", &t);
-    check("L24", &t.err().unwrap_or_default().on(Topic::title).to_vec());
+    check(
+        "L24",
+        &t.err().unwrap_or_default().on(Topic::title).to_vec(),
+    );
 }
 
 /// `validates_format_of(:title, with: .., allow_blank: true)`.
@@ -120,8 +124,8 @@ struct TopicMultiline {
 }
 
 #[tokio::test]
-async fn am__validations__format_validation__test_validate_format_of_with_multiline_regexp_and_option()
-{
+async fn am__validations__format_validation__test_validate_format_of_with_multiline_regexp_and_option(
+) {
     let _cx = Cx::active_model().await;
     let t = TopicMultiline::new().set(TopicMultiline::title, "x\nValid Title\ny");
     check_holds("L77", t.validate().is_ok());
@@ -137,7 +141,11 @@ struct TopicWithout {
 #[tokio::test]
 async fn am__validations__format_validation__test_validate_format_with_not_option() {
     let _cx = Cx::active_model().await;
-    let topic = |title: &str| TopicWithout::new().set(TopicWithout::title, title).validate();
+    let topic = |title: &str| {
+        TopicWithout::new()
+            .set(TopicWithout::title, title)
+            .validate()
+    };
     let t = topic("foobar");
     check_errors("L88", &t);
     check("L88", &t.unwrap_err().on(TopicWithout::title).to_vec());
@@ -184,8 +192,8 @@ struct TopicWithFn {
 }
 
 #[tokio::test]
-async fn am__validations__format_validation__test_validates_format_of_with_lambda_without_arguments()
-{
+async fn am__validations__format_validation__test_validates_format_of_with_lambda_without_arguments(
+) {
     let _cx = Cx::active_model().await;
     let topic = |title: &str| TopicWithFn::new().set(TopicWithFn::title, title).validate();
     invalid("L128", &topic("lowercase"));
@@ -223,8 +231,8 @@ struct TopicWithoutFn {
 }
 
 #[tokio::test]
-async fn am__validations__format_validation__test_validates_format_of_without_lambda_without_arguments()
-{
+async fn am__validations__format_validation__test_validates_format_of_without_lambda_without_arguments(
+) {
     let _cx = Cx::active_model().await;
     let topic = |title: &str| {
         TopicWithoutFn::new()

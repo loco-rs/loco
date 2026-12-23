@@ -66,7 +66,8 @@ struct TopicUnlessArrayOfFalse {
 }
 
 #[tokio::test]
-async fn am__validations__conditional_validation__test_unless_validation_using_array_of_false_methods() {
+async fn am__validations__conditional_validation__test_unless_validation_using_array_of_false_methods(
+) {
     let _cx = Cx::active_model().await;
     let t = TopicUnlessArrayOfFalse::new()
         .set(TopicUnlessArrayOfFalse::title, "uhohuhoh")
@@ -74,7 +75,10 @@ async fn am__validations__conditional_validation__test_unless_validation_using_a
         .validate();
     invalid("L32", &t);
     let errors = t.unwrap_err();
-    check("L33", &!errors.on(TopicUnlessArrayOfFalse::title).is_empty());
+    check(
+        "L33",
+        &!errors.on(TopicUnlessArrayOfFalse::title).is_empty(),
+    );
     check("L34", &errors.on(TopicUnlessArrayOfFalse::title).to_vec());
 }
 
@@ -94,7 +98,13 @@ async fn am__validations__conditional_validation__test_unless_validation_using_m
         .set(TopicUnlessTrue::content, "whatever")
         .validate();
     valid("L41", &t);
-    check("L42", &t.err().unwrap_or_default().on(TopicUnlessTrue::title).to_vec());
+    check(
+        "L42",
+        &t.err()
+            .unwrap_or_default()
+            .on(TopicUnlessTrue::title)
+            .to_vec(),
+    );
 }
 
 /// `if: [:condition_is_true, :condition_is_false]`.
@@ -106,14 +116,21 @@ struct TopicIfArrayOfTrueAndFalse {
 }
 
 #[tokio::test]
-async fn am__validations__conditional_validation__test_if_validation_using_array_of_true_and_false_methods() {
+async fn am__validations__conditional_validation__test_if_validation_using_array_of_true_and_false_methods(
+) {
     let _cx = Cx::active_model().await;
     let t = TopicIfArrayOfTrueAndFalse::new()
         .set(TopicIfArrayOfTrueAndFalse::title, "uhohuhoh")
         .set(TopicIfArrayOfTrueAndFalse::content, "whatever")
         .validate();
     valid("L48", &t);
-    check("L49", &t.err().unwrap_or_default().on(TopicIfArrayOfTrueAndFalse::title).to_vec());
+    check(
+        "L49",
+        &t.err()
+            .unwrap_or_default()
+            .on(TopicIfArrayOfTrueAndFalse::title)
+            .to_vec(),
+    );
 }
 
 /// `unless: [:condition_is_true, :condition_is_false]`.
@@ -125,14 +142,21 @@ struct TopicUnlessArrayOfTrueAndFalse {
 }
 
 #[tokio::test]
-async fn am__validations__conditional_validation__test_unless_validation_using_array_of_true_and_false_methods() {
+async fn am__validations__conditional_validation__test_unless_validation_using_array_of_true_and_false_methods(
+) {
     let _cx = Cx::active_model().await;
     let t = TopicUnlessArrayOfTrueAndFalse::new()
         .set(TopicUnlessArrayOfTrueAndFalse::title, "uhohuhoh")
         .set(TopicUnlessArrayOfTrueAndFalse::content, "whatever")
         .validate();
     valid("L55", &t);
-    check("L56", &t.err().unwrap_or_default().on(TopicUnlessArrayOfTrueAndFalse::title).to_vec());
+    check(
+        "L56",
+        &t.err()
+            .unwrap_or_default()
+            .on(TopicUnlessArrayOfTrueAndFalse::title)
+            .to_vec(),
+    );
 }
 
 /// `if: :condition_is_false`.
@@ -151,7 +175,10 @@ async fn am__validations__conditional_validation__test_if_validation_using_metho
         .set(TopicIfFalse::content, "whatever")
         .validate();
     valid("L63", &t);
-    check("L64", &t.err().unwrap_or_default().on(TopicIfFalse::title).to_vec());
+    check(
+        "L64",
+        &t.err().unwrap_or_default().on(TopicIfFalse::title).to_vec(),
+    );
 }
 
 /// `unless: :condition_is_false`.
@@ -212,7 +239,13 @@ async fn am__validations__conditional_validation__test_unless_validation_using_b
         .set(TopicUnlessBlockTrue::content, "whatever")
         .validate();
     valid("L91", &t);
-    check("L92", &t.err().unwrap_or_default().on(TopicUnlessBlockTrue::title).to_vec());
+    check(
+        "L92",
+        &t.err()
+            .unwrap_or_default()
+            .on(TopicUnlessBlockTrue::title)
+            .to_vec(),
+    );
 }
 
 /// `if: Proc.new { |r| r.title != "uhohuhoh" }`.
@@ -231,7 +264,13 @@ async fn am__validations__conditional_validation__test_if_validation_using_block
         .set(TopicIfBlockFalse::content, "whatever")
         .validate();
     valid("L100", &t);
-    check("L101", &t.err().unwrap_or_default().on(TopicIfBlockFalse::title).to_vec());
+    check(
+        "L101",
+        &t.err()
+            .unwrap_or_default()
+            .on(TopicIfBlockFalse::title)
+            .to_vec(),
+    );
 }
 
 /// `unless: Proc.new { |r| r.title != "uhohuhoh" }`.
@@ -264,14 +303,21 @@ struct TopicIfTrueAndUnlessTrue {
 }
 
 #[tokio::test]
-async fn am__validations__conditional_validation__test_validation_using_combining_if_true_and_unless_true_conditions() {
+async fn am__validations__conditional_validation__test_validation_using_combining_if_true_and_unless_true_conditions(
+) {
     let _cx = Cx::active_model().await;
     let t = TopicIfTrueAndUnlessTrue::new()
         .set(TopicIfTrueAndUnlessTrue::title, "uhohuhoh")
         .set(TopicIfTrueAndUnlessTrue::content, "whatever")
         .validate();
     valid("L117", &t);
-    check("L118", &t.err().unwrap_or_default().on(TopicIfTrueAndUnlessTrue::title).to_vec());
+    check(
+        "L118",
+        &t.err()
+            .unwrap_or_default()
+            .on(TopicIfTrueAndUnlessTrue::title)
+            .to_vec(),
+    );
 }
 
 /// `if: :condition_is_true, unless: :condition_is_false`.
@@ -283,7 +329,8 @@ struct TopicIfTrueAndUnlessFalse {
 }
 
 #[tokio::test]
-async fn am__validations__conditional_validation__test_validation_using_combining_if_true_and_unless_false_conditions() {
+async fn am__validations__conditional_validation__test_validation_using_combining_if_true_and_unless_false_conditions(
+) {
     let _cx = Cx::active_model().await;
     let t = TopicIfTrueAndUnlessFalse::new()
         .set(TopicIfTrueAndUnlessFalse::title, "uhohuhoh")
@@ -291,6 +338,12 @@ async fn am__validations__conditional_validation__test_validation_using_combinin
         .validate();
     invalid("L124", &t);
     let errors = t.unwrap_err();
-    check("L125", &!errors.on(TopicIfTrueAndUnlessFalse::title).is_empty());
-    check("L126", &errors.on(TopicIfTrueAndUnlessFalse::title).to_vec());
+    check(
+        "L125",
+        &!errors.on(TopicIfTrueAndUnlessFalse::title).is_empty(),
+    );
+    check(
+        "L126",
+        &errors.on(TopicIfTrueAndUnlessFalse::title).to_vec(),
+    );
 }

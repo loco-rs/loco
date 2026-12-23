@@ -46,7 +46,9 @@ async fn am__validations__exclusion_validation__test_validates_exclusion_of_with
         .set(TopicMessage::content, "abc");
     check_held("L24", &["assert"], topic.validate().is_ok());
 
-    let t = TopicMessage::new().set(TopicMessage::title, "monkey").validate();
+    let t = TopicMessage::new()
+        .set(TopicMessage::title, "monkey")
+        .validate();
     invalid("L27", &t);
     let errors = t.unwrap_err();
     check("L28", &!errors.on(TopicMessage::title).is_empty());
@@ -69,7 +71,9 @@ async fn am__validations__exclusion_validation__test_validates_exclusion_of_with
         .set(TopicWithin::content, "abc");
     check_held("L35", &["assert"], topic.validate().is_ok());
 
-    let t = TopicWithin::new().set(TopicWithin::title, "monkey").validate();
+    let t = TopicWithin::new()
+        .set(TopicWithin::title, "monkey")
+        .validate();
     invalid("L38", &t);
     check("L39", &!t.unwrap_err().on(TopicWithin::title).is_empty());
 }
@@ -125,8 +129,8 @@ struct TopicListFn {
 }
 
 #[tokio::test]
-async fn am__validations__exclusion_validation__test_validates_exclusion_of_with_lambda_without_arguments()
-{
+async fn am__validations__exclusion_validation__test_validates_exclusion_of_with_lambda_without_arguments(
+) {
     let _cx = Cx::active_model().await;
     let titled = |title: &str| TopicListFn::new().set(TopicListFn::title, title).validate();
     invalid("L74", &titled("monkey"));
@@ -161,8 +165,8 @@ struct TopicUpTo {
 }
 
 #[tokio::test]
-async fn am__validations__exclusion_validation__test_validates_exclusion_of_beginless_numeric_range()
-{
+async fn am__validations__exclusion_validation__test_validates_exclusion_of_beginless_numeric_range(
+) {
     let _cx = Cx::active_model().await;
     let priced = |price: i64| {
         TopicUpTo::new()
@@ -234,7 +238,7 @@ async fn am__validations__exclusion_validation__test_validates_exclusion_of_with
 /// `in: :reserved_karmas`: a method of the person. Ruby gives each person a method of its own; here it
 /// reads what the person holds.
 #[model(primary_key = none)]
-struct PersonOwnList {
+pub struct PersonOwnList {
     #[validate(exclusion(list_by = reserved_karmas))]
     karma: Option<String>,
     #[transient]

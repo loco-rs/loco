@@ -7,7 +7,7 @@ use crate::am__validations__inclusion_validation::{invalid, valid};
 
 /// `Topic.validates_confirmation_of(:title)`. Rails defines `title_confirmation`; here it is a transient field.
 #[model(primary_key = none)]
-struct Topic {
+pub struct Topic {
     #[validate(confirmation)]
     title: Option<String>,
     #[transient]
@@ -54,7 +54,7 @@ async fn am__validations__confirmation_validation__test_title_confirmation() {
 
 /// `Topic.validates_confirmation_of(:approved)`.
 #[model(primary_key = none)]
-struct TopicApproved {
+pub struct TopicApproved {
     #[validate(confirmation)]
     approved: Option<bool>,
     #[transient]
@@ -62,8 +62,8 @@ struct TopicApproved {
 }
 
 #[tokio::test]
-async fn am__validations__confirmation_validation__test_validates_confirmation_of_with_boolean_attribute()
-{
+async fn am__validations__confirmation_validation__test_validates_confirmation_of_with_boolean_attribute(
+) {
     let _cx = Cx::active_model().await;
     let topic = |confirmation: Option<bool>| {
         TopicApproved::new()
@@ -78,7 +78,7 @@ async fn am__validations__confirmation_validation__test_validates_confirmation_o
 
 /// `Person.validates_confirmation_of :karma`.
 #[model(primary_key = none)]
-struct Person {
+pub struct Person {
     #[validate(confirmation)]
     karma: Option<String>,
     #[transient]
@@ -120,14 +120,19 @@ async fn am__validations__confirmation_validation__test_title_confirmation_with_
 
 /// A record with a reader and a writer of its own for the confirmation.
 #[model(primary_key = none)]
-struct Own {
+pub struct Own {
     #[validate(confirmation)]
     title: Option<String>,
     #[transient]
     title_confirmation: Option<String>,
 }
 
-impl Own {
+trait OwnConfirmation {
+    fn title_confirmation(&self) -> &'static str;
+    fn set_title_confirmation(&mut self, value: &str);
+}
+
+impl OwnConfirmation for Own {
     fn title_confirmation(&self) -> &'static str {
         "expected title"
     }
@@ -138,8 +143,8 @@ impl Own {
 }
 
 #[tokio::test]
-async fn am__validations__confirmation_validation__test_does_not_override_confirmation_reader_if_present()
-{
+async fn am__validations__confirmation_validation__test_does_not_override_confirmation_reader_if_present(
+) {
     let _cx = Cx::active_model().await;
     let model = Own {
         title: None,
@@ -149,8 +154,8 @@ async fn am__validations__confirmation_validation__test_does_not_override_confir
 }
 
 #[tokio::test]
-async fn am__validations__confirmation_validation__test_does_not_override_confirmation_writer_if_present()
-{
+async fn am__validations__confirmation_validation__test_does_not_override_confirmation_writer_if_present(
+) {
     let _cx = Cx::active_model().await;
     let mut model = Own {
         title: None,
@@ -162,7 +167,7 @@ async fn am__validations__confirmation_validation__test_does_not_override_confir
 
 /// `Topic.validates_confirmation_of(:title, case_sensitive: true)`.
 #[model(primary_key = none)]
-struct TopicCaseSensitive {
+pub struct TopicCaseSensitive {
     #[validate(confirmation(case_sensitive = true))]
     title: Option<String>,
     #[transient]
@@ -170,8 +175,8 @@ struct TopicCaseSensitive {
 }
 
 #[tokio::test]
-async fn am__validations__confirmation_validation__test_title_confirmation_with_case_sensitive_option_true()
-{
+async fn am__validations__confirmation_validation__test_title_confirmation_with_case_sensitive_option_true(
+) {
     let _cx = Cx::active_model().await;
     let t = TopicCaseSensitive::new()
         .set(TopicCaseSensitive::title, "title")
@@ -181,7 +186,7 @@ async fn am__validations__confirmation_validation__test_title_confirmation_with_
 
 /// `Topic.validates_confirmation_of(:title, case_sensitive: false)`.
 #[model(primary_key = none)]
-struct TopicCaseInsensitive {
+pub struct TopicCaseInsensitive {
     #[validate(confirmation(case_sensitive = false))]
     title: Option<String>,
     #[transient]
@@ -189,8 +194,8 @@ struct TopicCaseInsensitive {
 }
 
 #[tokio::test]
-async fn am__validations__confirmation_validation__test_title_confirmation_with_case_sensitive_option_false()
-{
+async fn am__validations__confirmation_validation__test_title_confirmation_with_case_sensitive_option_false(
+) {
     let _cx = Cx::active_model().await;
     let t = TopicCaseInsensitive::new()
         .set(TopicCaseInsensitive::title, "title")

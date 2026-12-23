@@ -564,8 +564,15 @@ impl Messages {
     pub fn full_messages<M: Model>(&self, errors: &ValidationErrors) -> Vec<String> {
         errors
             .details()
-            .map(|(name, _, message)| self.full_message(M::NAME, name, message))
+            .map(|(name, _, message)| self.full_message_of(M::NAME, name, message))
             .collect()
+    }
+
+    /// Rails `errors.full_message(:title, "can't be blank")`: one message as `full_messages` shows it.
+    /// `name` may be a nested path (`"contacts[0].street"`).
+    #[must_use]
+    pub fn full_message<M: Model>(&self, name: &str, message: &str) -> String {
+        self.full_message_of(M::NAME, name, message)
     }
 
     /// Rails `errors.full_messages_for(:title)`.
@@ -579,7 +586,7 @@ impl Messages {
         errors
             .details()
             .filter(|(name, _, _)| *name == key)
-            .map(|(name, _, message)| self.full_message(M::NAME, name, message))
+            .map(|(name, _, message)| self.full_message_of(M::NAME, name, message))
             .collect()
     }
 
@@ -587,7 +594,7 @@ impl Messages {
         clippy::literal_string_with_formatting_args,
         reason = "literal template text"
     )]
-    fn full_message(&self, model: &str, name: &str, message: &str) -> String {
+    fn full_message_of(&self, model: &str, name: &str, message: &str) -> String {
         if name == "base" {
             return message.to_owned();
         }

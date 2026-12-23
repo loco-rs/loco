@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use chrono::{DateTime, Days, Months, NaiveDate, Utc};
 use loco_orm::error::ValidationErrors;
+use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
 
 /// `assert_predicate record, :valid?`: the record has no errors.
@@ -88,6 +89,7 @@ static DATES: LazyLock<(NaiveDate, NaiveDate)> =
 struct TopicDateRange {
     title: Option<String>,
     #[validate(inclusion = DATES.0..=DATES.1)]
+    #[timestamp(none)]
     created_at: Option<NaiveDate>,
 }
 
@@ -131,8 +133,8 @@ struct TopicUpTo {
 }
 
 #[tokio::test]
-async fn am__validations__inclusion_validation__test_validates_inclusion_of_beginless_numeric_range()
-{
+async fn am__validations__inclusion_validation__test_validates_inclusion_of_beginless_numeric_range(
+) {
     let _cx = Cx::active_model().await;
     let priced = |price: i64| {
         TopicUpTo::new()
@@ -301,7 +303,10 @@ async fn am__validations__inclusion_validation__test_validates_inclusion_of_for_
     let p = Person::new().set(Person::karma, "Lifo").validate();
     invalid("L134", &p);
     check("L136", &p.unwrap_err().on(Person::karma).to_vec());
-    valid("L139", &Person::new().set(Person::karma, "monkey").validate());
+    valid(
+        "L139",
+        &Person::new().set(Person::karma, "monkey").validate(),
+    );
 }
 
 /// `in: lambda { |topic| topic.author_name == "sikachu" ? .. : .. }`.
@@ -339,8 +344,8 @@ struct TopicListFn {
 }
 
 #[tokio::test]
-async fn am__validations__inclusion_validation__test_validates_inclusion_of_with_lambda_without_arguments()
-{
+async fn am__validations__inclusion_validation__test_validates_inclusion_of_with_lambda_without_arguments(
+) {
     let _cx = Cx::active_model().await;
     let titled = |title: &str| TopicListFn::new().set(TopicListFn::title, title).validate();
     invalid("L161", &titled("wasabi"));
@@ -350,7 +355,7 @@ async fn am__validations__inclusion_validation__test_validates_inclusion_of_with
 /// `in: :available_karmas`: a method of the person. Ruby gives each person a method of its own; here it
 /// reads what the person holds.
 #[model(primary_key = none)]
-struct PersonOwnList {
+pub struct PersonOwnList {
     #[validate(inclusion(list_by = available_karmas))]
     karma: Option<String>,
     #[transient]
