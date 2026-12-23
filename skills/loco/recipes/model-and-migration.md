@@ -276,7 +276,7 @@ it) and read through `related` / `includes` / `joins`; nothing loads lazily:
 #[model(crate = loco_rs::orm)]
 #[belongs_to(user: User)]
 #[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
-#[has_many(attachments: crate::models::attachment::Attachment, as = attachable)]
+#[has_many(attachments: Attachment, as = attachable)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
 pub struct Post {
     pub id: Id<Post>,

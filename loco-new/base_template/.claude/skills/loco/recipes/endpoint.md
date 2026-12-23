@@ -110,7 +110,7 @@ the pages. By hand, copy `src/controllers/greetings.rs` and `Home.tsx`:
 
 ```rust
 pub async fn index(inertia: Inertia) -> Result<Response> {
-    let posts: Vec<_> = Post::query().all().await?.iter().map(PostView::from).collect();
+    let posts: Vec<_> = Post::query().all().await?.iter().map(PostView::new).collect();
     inertia.render("posts/Index", data!({ "posts": posts }))   // view structs, never models
 }
 
@@ -146,6 +146,7 @@ Guide: <https://loco.rs/docs/how-to/build-an-inertia-app>.
 
 ```rust
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::{models::{post::Post, user::User}, views::posts::PostView};
 
@@ -156,7 +157,7 @@ pub struct PostParams {
 }
 
 pub async fn index(Query(p): Query<PaginationQuery>) -> Result<Response> {
-    let page = Post::published().paginate(p.page, p.page_size).await?;
+    let page = Post::visible().paginate(p.page, p.page_size).await?;
     format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 
@@ -186,6 +187,9 @@ pub async fn destroy(
 ```
 
 Handlers are `pub`: `src/routes.rs` names them.
+
+`owned_by` is a method `generate scaffold` adds to a model that belongs to
+`user`: another user's post answers `404`.
 
 `Record(post): Record<Post>` is Rails' `before_action :set_post`: it loads the
 row the path's `{id}` names, or answers `404`.

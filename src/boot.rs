@@ -470,6 +470,26 @@ async fn set_up_queue(app_context: &AppContext) -> Result<()> {
     Ok(())
 }
 
+/// `db prepare`: create or migrate the database, and seed a new one.
+#[cfg(loco_db)]
+async fn prepare_database<H: Hooks>(app_context: &AppContext) -> Result<()> {
+    let prepared = db::cli_migrator::<H>(&app_context.db)
+        .prepare(H::schema(), db::IGNORED_TABLES)
+        .await?;
+    if prepared.loaded {
+        say!("Loaded the schema from `Hooks::schema`");
+    }
+    // The seeds can enqueue jobs.
+    set_up_queue(app_context).await?;
+    if prepared.first {
+        let seeds = Path::new(SEED_DIR);
+        refuse_old_seeds(Path::new(""), seeds)?;
+        let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
+        unless_no_seeds(seeded, seeds)?;
+    }
+    Ok(())
+}
+
 #[cfg(loco_db)]
 #[allow(clippy::cognitive_complexity)]
 async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
@@ -552,22 +572,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             set_up_queue(app_context).await?;
         }
         RunDbCommand::Prepare => {
-            let prepared = db::cli_migrator::<H>(&app_context.db)
-                .prepare(H::schema(), db::IGNORED_TABLES)
-                .await?;
-            // Before the seeds, which can enqueue jobs.
-            set_up_queue(app_context).await?;
-            if prepared.loaded {
-                say!("Loaded the schema from `Hooks::schema`");
-            }
-            // The seeds can enqueue jobs.
-            set_up_queue(app_context).await?;
-            if prepared.first {
-                let seeds = Path::new(SEED_DIR);
-                refuse_old_seeds(Path::new(""), seeds)?;
-                let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
-                unless_no_seeds(seeded, seeds)?;
-            }
+            prepare_database::<H>(app_context).await?;
         }
         RunDbCommand::FixturesLoad(from) => {
             db::check_imported::<H>(&app_context.db).await?;
@@ -606,6 +611,32 @@ pub(crate) enum Pinned {
     /// console's database ([`loco_orm::Db::pinned_protected`]).
     #[cfg(all(loco_db, feature = "console"))]
     Protected(loco_orm::Protection),
+}
+
+/// Warn about a configuration that works badly, and refuse one that cannot work.
+#[cfg_attr(
+    not(feature = "auth"),
+    allow(clippy::unnecessary_wraps, clippy::extra_unused_type_parameters)
+)]
+fn check_context<H: Hooks>(ctx: &AppContext) -> Result<()> {
+    if let Some(warning) = ctx.config.server.host_warning() {
+        tracing::warn!("{warning}");
+    }
+    #[cfg(feature = "auth")]
+    if let Some(warning) = crate::auth::cookies::plain_http_warning(&ctx.config, &ctx.environment) {
+        tracing::warn!("{warning}");
+    }
+
+    // Refuse a session configuration that cannot work. The server-side store
+    // itself opens on first use, so commands that never touch a session
+    // (migrations, tasks) need neither its table nor Redis.
+    #[cfg(feature = "auth")]
+    crate::auth::session_store::validate(&ctx.config)?;
+    #[cfg(feature = "auth")]
+    ctx.shared_store.insert(H::authentication());
+    #[cfg(feature = "oauth")]
+    crate::auth::oauth::validate(&ctx.config)?;
+    Ok(())
 }
 
 /// [`create_context`], with `ctx.db` held as `pinned` says.
@@ -707,24 +738,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
         errors,
     };
 
-    if let Some(warning) = ctx.config.server.host_warning() {
-        tracing::warn!("{warning}");
-    }
-    #[cfg(feature = "auth")]
-    if let Some(warning) = crate::auth::cookies::plain_http_warning(&ctx.config, &ctx.environment) {
-        tracing::warn!("{warning}");
-    }
-
-    // Refuse a session configuration that cannot work. The server-side store
-    // itself opens on first use, so commands that never touch a session
-    // (migrations, tasks) need neither its table nor Redis.
-    #[cfg(feature = "auth")]
-    crate::auth::session_store::validate(&ctx.config)?;
-    #[cfg(feature = "auth")]
-    ctx.shared_store.insert(H::authentication());
-    #[cfg(feature = "oauth")]
-    crate::auth::oauth::validate(&ctx.config)?;
-
+    check_context::<H>(&ctx)?;
     crate::jobs::keep_listed::<H>(&ctx);
 
     // Scoped to this app's database: there is no process default.

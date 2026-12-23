@@ -46,6 +46,24 @@ impl Post {
             .await?)
     }
 
+    pub async fn draft(author: &User, title: &str, content: &str) -> ModelResult<Self> {
+        Ok(Self::new()
+            .set(Self::user_id, author.id)
+            .set(Self::title, title)
+            .set(Self::content, content)
+            .create()
+            .await?)
+    }
+
+    /// The post, if it belongs to `user`; else the request answers 404.
+    pub fn owned_by(self, user: &User) -> Result<Self> {
+        if self.user_id == user.id {
+            Ok(self)
+        } else {
+            Err(Error::NotFound)
+        }
+    }
+
     pub async fn commenters(&self) -> orm::Result<Vec<User>> {
         User::query().all().await
     }

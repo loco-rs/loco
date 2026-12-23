@@ -7,8 +7,9 @@ pub struct LinkView {
     pub url: String,
 }
 
-impl From<&Link> for LinkView {
-    fn from(link: &Link) -> Self {
+impl LinkView {
+    #[must_use]
+    pub fn new(link: &Link) -> Self {
         Self {
             url: link.url.clone(),
         }
