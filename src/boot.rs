@@ -403,6 +403,16 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         .await
 }
 
+/// Creates the queue's tables, so that jobs can be enqueued before a worker has
+/// started.
+#[cfg(loco_db)]
+async fn set_up_queue(app_context: &AppContext) -> Result<()> {
+    if let Some(queue) = &app_context.queue_provider {
+        queue.setup().await?;
+    }
+    Ok(())
+}
+
 #[cfg(loco_db)]
 #[allow(clippy::cognitive_complexity)]
 async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
@@ -410,6 +420,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
             db::cli_migrator::<H>(&app_context.db).up().await?;
+            set_up_queue(app_context).await?;
         }
         RunDbCommand::Down(steps) => {
             db::cli_migrator::<H>(&app_context.db).down(steps).await?;
@@ -419,6 +430,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::Reset => {
             db::cli_migrator::<H>(&app_context.db).reset().await?;
+            set_up_queue(app_context).await?;
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
@@ -439,6 +451,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             } else {
                 if reset {
                     db::cli_migrator::<H>(&app_context.db).reset().await?;
+                    set_up_queue(app_context).await?;
                 }
                 H::seed(app_context, &from).await?;
                 crate::attachments::finish_deletes().await;
@@ -463,6 +476,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             db::cli_migrator::<H>(&app_context.db)
                 .load_schema(schema)
                 .await?;
+            set_up_queue(app_context).await?;
         }
         RunDbCommand::Prepare => {
             let migrator = db::cli_migrator::<H>(&app_context.db);
@@ -471,12 +485,15 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
                     migrator.load_schema(schema).await?;
                 }
                 migrator.up().await?;
+                // The seeds can enqueue jobs.
+                set_up_queue(app_context).await?;
                 let seeds = Path::new(SEED_DIR);
                 refuse_old_seeds(Path::new(""), seeds)?;
                 let seeded = app_context.db_scope(|| H::seed(app_context, seeds)).await;
                 unless_no_seeds(seeded, seeds)?;
             } else {
                 migrator.up().await?;
+                set_up_queue(app_context).await?;
             }
         }
         RunDbCommand::FixturesLoad(from) => {

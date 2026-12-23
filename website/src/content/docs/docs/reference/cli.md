@@ -181,8 +181,11 @@ In production, a command that writes needs `--write`.
 
 `retry` and `requeue` are not the same tool. `requeue` rescues jobs a crashed
 worker left stranded in `processing` and cannot touch a `failed` job; `retry`
-is the reverse. There is no automatic retry or backoff in any queue driver, so
-without `retry` a failed job is terminal.
+is the reverse. Workers do the first by themselves once a dead worker has been
+silent for 5 minutes ([when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies)),
+so `requeue` is for not wanting to wait. It goes by the age of the job alone, so
+stop the workers first or give an age longer than your longest job. A `failed`
+job runs again only through `retry`, unless it sets `max_retries`.
 
 On the Redis provider, retried jobs go back to the `default` queue: a job does
 not record which queue it was submitted to, and the only trace of it — the id's

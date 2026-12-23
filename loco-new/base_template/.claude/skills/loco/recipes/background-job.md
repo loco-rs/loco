@@ -128,6 +128,18 @@ ResizeJob::set().queue("low").priority(100).perform_later(&ctx, &args).await?;
 A higher `priority` runs first; the default is 0. `perform_later` returns the
 job's id.
 
+## Inside a transaction
+
+`perform_later` inside a `transaction(..)` block is safe: the job starts after
+the commit and is dropped on rollback, as are `perform_all_later`, `set()` and
+`deliver_later`. A queue in the app's own database stores the job as part of the
+transaction; any other queue gets it right after the commit. The returned id is
+the one the job will have. A `db.begin()` guard needs
+`tx.scope(async { .. }).await` around the call. Under `ForegroundBlocking` the job
+runs inside `perform_later` all the same.
+
+Do not wait inside the block for what the job does: it has not started.
+
 ## Many jobs at once
 
 ```rust no-syntax-check="call statements, not items"
@@ -165,7 +177,7 @@ this, so concurrent callers share one job. Postgres and SQLite queues only:
 Redis returns an error. In `ForegroundBlocking` / `BackgroundAsync` modes the
 job always runs. `unique` with a delay or with `perform_all_later` is an error.
 
-Retries keep the rule. When a unique job fails, or the reaper picks it up,
+Retries keep the rule. When a unique job fails, or comes back from a dead worker,
 while a twin with the same key is already queued, it is cancelled rather than
 requeued, because the twin does the same work. `retry_failed` leaves such a job
 `failed`.
@@ -182,8 +194,8 @@ time in the past means "now". Do not model this with a scheduler entry plus a
 | `ForegroundBlocking` | **runs immediately, the delay is ignored**, so tests see the side effect synchronously |
 | `BackgroundAsync` | sleeps in-process until `run_at`, then runs; not durable, lost on restart |
 
-On SQLite `run_at` is stored to the whole second (rounded down), so a sub-second delay
-runs as soon as a worker polls.
+A job never starts before its time on any backend; it starts at the first poll
+after it.
 
 `run_at` comes from the wall clock, not `ctx.clock`: the DB or a separate worker
 process decides when it is due. A custom `QueueProvider` that does not override
@@ -226,19 +238,29 @@ queue:
     failed_days: 30
 ```
 
-## Long jobs and the reaper
+## A job can run twice
 
-With a `reaper` on the queue config, jobs stuck in `processing` longer than
-`age_minutes` are requeued, on the assumption their worker died. A running job
-heartbeats automatically (four times per `age_minutes`), so a long job that is
-still alive is not reaped. There is no heartbeat code to write; set the reaper:
+When a worker process is killed, another one puts its jobs back in the queue
+after 5 minutes without a heartbeat. This is always on, for all three backends;
+there is no heartbeat code to write and no `reaper` to set. The job starts again
+from the beginning, although it may have done part or all of its work. **Write
+`perform` so that a second run does no harm**: look first whether the work is
+done, use `find_or_create_by`, pass an idempotency key to a payment provider.
+
+A long job on a live worker is never taken over. A job whose worker dies 4 times
+in a row is marked `failed`.
+
+On `SIGTERM` a worker gives running jobs 5 seconds, then returns them to the
+queue. The defaults:
 
 ```yaml
 queue:
   kind: Postgres
-  reaper:
-    age_minutes: 10
-    interval_seconds: 60
+  process:
+    heartbeat_interval_seconds: 60
+    alive_threshold_seconds: 300
+    max_recoveries: 3
+    shutdown_timeout_seconds: 5
 ```
 
 ## Execution mode
