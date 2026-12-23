@@ -118,13 +118,12 @@ To read a stashed value in a handler, use the `Service<T>` extractor (`controlle
 
 **Feature-gated**
 - `#[cfg(feature = "auth")] auth::{Authentication, RequireAuthentication}`, `auth::session::{Session, CurrentUser, MaybeCurrentUser, SessionUser, Flash}`, `auth::cookies::{SignedCookies, EncryptedCookies}`
-- `#[cfg(feature = "auth")] controller::extractor::auth` (the whole `auth` extractor module: `JWT`, `JWTWithUser`, `ApiToken`, `UserClaims`, token-extraction helpers)
 - With a database feature, `sqlite` or `postgres` (`#[cfg(loco_db)]`):
   - `orm` — the ORM crate itself (`loco_rs::orm`, i.e. loco-orm), for names the prelude does not carry: `orm::Page`, `orm::LikePattern`, `orm::sanitize_like`, `orm::migrate`, and the ORM's own `orm::Error` / `orm::Result` / `orm::Json` / `orm::Query`
   - `loco_orm::prelude::*` — the `#[model]` attribute, `Db`, `Id`, `Timestamp`, `Date`, `Time`, `NaiveDateTime`, `Uuid`, `Decimal`, `Cond`, `Expr`, `Page`, `Draft`, `Transaction`, `db_enum!`, and the method-carrier traits (imported unnamed) that put `.eq/.gt/.like/...`, `.save`, `.paginate` and the rest on models, columns and queries. The prelude's own `Error`, `Result`, `Json` and `Query` (axum's extractor) shadow the ORM names of the same spelling
   - `ModelQuery` — `loco_orm::Query` under a name that does not clash with axum's `Query`, for model methods that return a query: `fn published() -> ModelQuery<Post>`
   - `select` (the query builder's, `loco_orm::sql::select`) and the `sql` module of SQL functions (`sql::count()`, `sql::sum(..)`, ...)
-  - `model::{Authenticable, ModelError, ModelResult}`
+  - `model::{ModelError, ModelResult}`
   - `controller::views::pagination::{Pager, PagerMeta, PaginationQuery}` — `Query(p): Query<PaginationQuery>` in, `Pager::from(page)` out
   - `model::{TenantModel, TenantQueryExt}` — tenant scoping helpers
 - `#[cfg(feature = "testing")] crate::testing::prelude::*` — pulled in only for apps/tests built with the `testing` feature

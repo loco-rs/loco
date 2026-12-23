@@ -1,11 +1,11 @@
 ---
 title: The Tour
-description: "A faster, end-to-end walkthrough: a model with a relation, a hand-wired controller route, a background worker, and a task — in one sitting."
+description: "A faster, end-to-end walkthrough: a model with a relation, a hand-wired controller route, a background job, and a task — in one sitting."
 sidebar:
   order: 2
 ---
 
-This tour moves faster than [Your First App](/docs/tutorials/your-first-app) and assumes you've already installed `loco` and generated at least one app. In one pass, you'll touch the four pieces that make up almost every Loco feature: **models**, **controllers**, **workers**, and **tasks**. Each section links to the reference page that documents its full surface — this page only shows you the working path.
+This tour moves faster than [Your First App](/docs/tutorials/your-first-app) and assumes you've already installed `loco` and generated at least one app. In one pass, you'll touch the four pieces that make up almost every Loco feature: **models**, **controllers**, **jobs**, and **tasks**. Each section links to the reference page that documents its full surface — this page only shows you the working path.
 
 ## Set up
 
@@ -91,37 +91,37 @@ use serde::{Deserialize, Serialize};
 use crate::models::comment::Comment;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Params {
+pub struct CommentParams {
     pub content: Option<String>,
     pub post_id: i64,
 }
 
 /// What a comment looks like on the wire — the model itself is never serialized.
 #[derive(Serialize)]
-pub struct CommentResponse {
+pub struct CommentView {
     pub id: i64,
     pub post_id: i64,
     pub content: Option<String>,
 }
 
-impl From<Comment> for CommentResponse {
-    fn from(c: Comment) -> Self {
+impl CommentView {
+    pub fn new(comment: &Comment) -> Self {
         Self {
-            id: c.id.into_inner(),
-            post_id: c.post_id.into_inner(),
-            content: c.content,
+            id: comment.id.into_inner(),
+            post_id: comment.post_id.into_inner(),
+            content: comment.content.clone(),
         }
     }
 }
 
-pub async fn create(Json(params): Json<Params>) -> Result<Response> {
-    let item = Comment::new()
+pub async fn create(Json(params): Json<CommentParams>) -> Result<Response> {
+    let comment = Comment::new()
         .set(Comment::content, params.content)
         .set(Comment::post_id, Id::new(params.post_id))
         .create()
         .await?;
 
-    Ok((StatusCode::CREATED, Json(CommentResponse::from(item))).into_response())
+    format::render().status(StatusCode::CREATED).json(CommentView::new(&comment))
 }
 ```
 
@@ -129,17 +129,16 @@ Now add the nested read on the `posts` side. In `src/controllers/posts.rs` (gene
 
 ```rust
 // add to the existing imports
-use crate::{controllers::comments::CommentResponse, models::comment::Comment};
+use crate::{controllers::comments::CommentView, models::comment::Comment};
 
-pub async fn comments_for_post(Path(id): Path<i64>) -> Result<Response> {
-    // A missing post is an `Err(NotFound)`, which `?` turns into a 404.
-    let post = Post::find(Id::new(id)).await?;
+// `Record` loads the post the path's `{id}` names, or answers 404.
+pub async fn comments_for_post(Record(post): Record<Post>) -> Result<Response> {
     let comments = Comment::filter(Comment::post_id.eq(post.id))
         .order(Comment::id)
         .all()
         .await?;
 
-    format::json(comments.into_iter().map(CommentResponse::from).collect::<Vec<_>>())
+    format::json(comments.iter().map(CommentView::new).collect::<Vec<_>>())
 }
 ```
 
@@ -203,18 +202,16 @@ impl Job for AnnouncePostJob {
 Now queue it from `create` in `src/controllers/posts.rs`, right after the post is inserted:
 
 ```rust
-#[debug_handler]
-pub async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
-    let item = Post::create(
-        Post::new()
-            .set(Post::title, params.title)
-            .set(Post::content, params.content),
-    )
-    .await?;
+pub async fn create(State(ctx): State<AppContext>, Json(params): Json<PostParams>) -> Result<Response> {
+    let post = Post::new()
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .create()
+        .await?;
 
-    crate::jobs::announce_post_job::AnnouncePostJob::perform_later(&ctx, &item).await?;
+    crate::jobs::announce_post_job::AnnouncePostJob::perform_later(&ctx, &post).await?;
 
-    Ok((StatusCode::CREATED, Json(PostView::new(&item))).into_response())
+    format::render().status(StatusCode::CREATED).json(PostView::new(&post))
 }
 ```
 

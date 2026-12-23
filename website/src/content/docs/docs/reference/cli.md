@@ -116,15 +116,16 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 
 | Subcommand | Alias | Gated on | Flags | Purpose |
 |---|---|---|---|---|
-| `start` | `s` | — | `-w/--worker[=tags]`, `-s/--server-and-worker`, `-a/--all`, `--scheduler`, `-b/--binding <ADDR>`, `-p/--port <PORT>`, `-n/--no-banner` (`worker`/`server_and_worker`/`all` are mutually exclusive) | Boot the app in a start mode (`cli.rs:66-91`) |
+| `start` | `s`, `server` | — | `-w/--worker[=tags]`, `-s/--server-and-worker`, `-a/--all`, `--scheduler`, `-b/--binding <ADDR>`, `-p/--port <PORT>`, `-n/--no-banner` (`worker`/`server_and_worker`/`all` are mutually exclusive) | Boot the app in a start mode (`cli.rs:66-91`) |
 | `db` | — | `sqlite` or `postgres` | see §2.2 | Database operations (`cli.rs:92-97`) |
 | `routes` | — | — | none | Print all application endpoints as a tree (`cli.rs:98-99`) |
 | `middleware` | — | — | `-c/--config` | List middlewares (enabled first, then disabled); `--config` also prints each one's resolved config (`cli.rs:101-105`) |
 | `task` | `t` | — | `[name]`, `key:val...` params | Run a custom task by name, with `key:value` params (`cli.rs:107-114`) |
 | `jobs` | — | — | see §2.3 | Manage the background jobs queue (`cli.rs:115-120`) |
 | `scheduler` | — | — | `-n/--name <NAME>`, `-t/--tag <TAG>`, `-c/--config <PATH>`, `-l/--list` | Run or inspect the scheduler (`cli.rs:121-137`) |
-| `generate` | `g` | `#[cfg(debug_assertions)]` | see §2.4 | Code generation (`cli.rs:138-146`) |
-| `doctor` | — | — | `-c/--config`, `-p/--production` | Validate/diagnose the app; `--config` instead dumps the resolved config + environment and skips checks. `--production` is **deprecated** and is not a check filter — it switches the resolved *environment* to `production` (printing a warning pointing at `--environment production`), so the checks run against the production config. Which checks apply then follows from the environment (`cli.rs:152-157,756-767,874`) |
+| `generate` | `g` | `#[cfg(debug_assertions)]` | see §2.4 | Code generation |
+| `destroy` | `d` | `#[cfg(debug_assertions)]` | `<GENERATOR> [NAME]`, `--force` | Undo what `generate` wrote. Stops at a file you edited unless `--force`. See [Undo a generator](/docs/reference/generators#undo-a-generator) |
+| `doctor` | — | — | `-c/--config` | Validate/diagnose the app; `--config` instead dumps the resolved config + environment and skips checks. Which checks apply follows from the environment: `--environment production` checks the production config |
 | `app update` | — | debug build | `--all`, `--fix`, `--pretend` | Compare the app's files with what `loco new` of this version writes, and apply what you accept |
 | `logs` | — | — | `--since <AGE>`, `--level <LEVEL>` | Show the development log |
 | `config show` | — | — | none | Print the merged configuration, secrets hidden |
@@ -136,6 +137,8 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 | `watch` | `w` | — | `-w/--worker[=tags]`, `-s/--server-and-worker`, `--scheduler` | Wraps `cargo-watch -s 'cargo loco start ...'` (`cli.rs:158-170`, `838-867`); requires `cargo-watch` installed |
 
 **Start-mode resolution** (`cli.rs:736-750`): `--all` or (`--server-and-worker` **and** `--scheduler`) → `All`; `--server-and-worker` alone → `ServerAndWorker`; `--worker[=tags]` (+ `--scheduler`) → `WorkerAndScheduler` / `WorkerOnly`; `--scheduler` alone → `ServerAndScheduler`; none of the above → `ServerOnly`.
+
+The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so on for every command with a subcommand.
 
 Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production).
 
@@ -153,11 +156,11 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 | `migrate` | — | Apply all pending migrations |
 | `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations |
 | `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
-| `reset` | — | Drop all tables, then reapply every migration |
+| `reset` | — | Drop all tables, reapply every migration, then seed, as Rails' `db:reset` does |
 | `status` | — | Show migration status |
 | `truncate` | — | Truncate table data without dropping tables |
 | `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `db/seeds`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` |
-| `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, or empty the database and build it from `Hooks::schema` |
+| `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, and `Hooks::schema` the first time, or empty the database and build it from `Hooks::schema` |
 | `fixtures load` | — | Replace the rows of every table that has a fixture file |
 | `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |
 
@@ -196,19 +199,17 @@ when it moves anything.
 | Command | Gated | Args / flags | Notes |
 |---|---|---|---|
 | `model` | `sqlite` or `postgres` | `name`, `--without-tz`, `field:type ...` | Fields support `references` (e.g. `director:references`) |
-| `migration` | `sqlite` or `postgres` | `name`, `--without-tz`, `field:type ...` | Add/remove columns, join tables, empty migrations, references |
-| `scaffold` | `sqlite` or `postgres` | `name`, `--without-tz`, `--no-auth`, `field:type ...` | Adaptive — no kind flag: JSON API by default, plus typed React hooks/pages when the app has a `frontend/`. Handlers require a signed-in user (with `generate authentication`) or a JWT unless `--no-auth`. `--api`/`--html`/`--htmx` are accepted for compat (see below) |
+| `migration` | `sqlite` or `postgres` | `name`, `--without-tz`, `field:type ...` | Add/remove columns, join tables, empty migrations, references. Inferred from the name |
+| `scaffold` | `sqlite` or `postgres` | `name`, `--without-tz`, `--no-auth`, `field:type ...` | No kind flag: HTML pages, Inertia pages or a JSON API, whichever the app uses, plus typed React hooks/pages when it has a `frontend/`. In an app with authentication the routes need a signed-in user unless `--no-auth` |
 | `authentication` | `sqlite` or `postgres` | none | Sign-in by email and password with a password reset; see [Generators](/docs/reference/generators#authentication) |
-| `controller` | — | `name`, `--auth`, `actions...` | JSON API controller — no kind flag. Without `generate authentication`, public unless `--auth`. `--api`/`--html`/`--htmx` accepted for compat (see below) |
+| `controller` | — | `name`, `--no-auth`, `actions...` | A controller with empty actions. In an app with authentication the routes need a signed-in user unless `--no-auth` |
 | `task` | — | `name` | |
 | `scheduler` | — | none | Scaffolds a scheduler config template |
-| `worker` | — | `name` | |
-| `mailer` | — | `name` | |
+| `job` | — | `name` | |
+| `mailer` | — | `name`, `mails...` | |
 | `data` | — | `name` | Data loader |
 | `deployment` | — | `kind` = `docker` \| `nginx` \| `lambda` (`DeploymentKind`) | `docker` inspects static-assets config + `frontend/package.json`; `nginx` uses configured host/port; `lambda` writes an AWS Lambda entrypoint (`src/bin/lambda.rs`) + adds `lambda_http` |
 | `override` | — | `[template_path]`, `--info` | Copies a built-in generator template locally for customization; no path lists all available templates |
-
-**Compat with the removed kind flags.** The 1.0 adaptive rebuild removed the `--api`/`--html`/`--htmx`/`-k/--kind` flags (and the `ScaffoldKind` enum). `scaffold`/`controller` still *accept* `--api` (a no-op — it's the headless default) and `--html`/`--htmx` (which error with a pointer to the React SPA frontend that replaced server-rendered views), so pre-1.0 commands don't fail with a clap `unexpected argument` error.
 
 ---
 
@@ -232,6 +233,7 @@ Commands:
   jobs         Managing jobs queue
   scheduler    Run the scheduler
   generate     code generation creates a set of files and code templates based on a predefined set of rules
+  destroy      Undo what `generate` wrote: delete its files and take its lines out of the files it wired them into
   doctor       Validate and diagnose configurations
   version      Display the app version
   credentials  Encrypted credentials (`config/credentials/<env>.yml.enc`)

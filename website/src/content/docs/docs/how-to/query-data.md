@@ -67,8 +67,7 @@ let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape
 `filter` also accepts an `Option<Cond<_>>` — `None` adds nothing — so optional query-string filters need no `if` chain:
 
 ```rust
-let posts = Post::query()
-    .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
+let posts = Post::filter(params.title.as_deref().map(|t| Post::title.contains(t)))
     .filter(params.min_views.map(|v| Post::views.ge(v)))
     .all()
     .on(&db)

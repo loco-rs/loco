@@ -1,11 +1,11 @@
 ---
 title: Query DSL & pagination
-description: loco-orm's typed conditions, ordering and pagination, the Pager response types, and the model-layer error/Authenticable types.
+description: loco-orm's typed conditions, ordering and pagination, the Pager response types, and the model-layer error types.
 sidebar:
   order: 10
 ---
 
-Loco's ORM is loco-orm, re-exported as `loco_rs::orm` and brought into scope by `use loco_rs::prelude::*;`. A query is a value of type `Query<M>` (exported in the prelude a second time as `ModelQuery<M>`, so it does not clash with axum's `Query` extractor), built by chaining methods off a `#[model]` struct and run by awaiting a terminal (`all`, `first`, `find_by`, `count`, `paginate`, ...) on the database in scope (or one you name with `.on(&db)`). Conditions are typed values, `Cond<M>`, produced by calling a comparison on a column constant (`Post::title.eq("Hello")`). This page documents the condition operators, ordering, tenant scoping, the pagination types, and the model-layer `ModelError`/`ModelResult`/`Authenticable` types model code returns. loco-orm's own guide (`loco-orm/docs/guide/querying.md`) is the exhaustive reference for joins, grouping, subqueries and the rest.
+Loco's ORM is loco-orm, re-exported as `loco_rs::orm` and brought into scope by `use loco_rs::prelude::*;`. A query is a value of type `Query<M>` (exported in the prelude a second time as `ModelQuery<M>`, so it does not clash with axum's `Query` extractor), built by chaining methods off a `#[model]` struct and run by awaiting a terminal (`all`, `first`, `find_by`, `count`, `paginate`, ...) on the database in scope (or one you name with `.on(&db)`). Conditions are typed values, `Cond<M>`, produced by calling a comparison on a column constant (`Post::title.eq("Hello")`). This page documents the condition operators, ordering, tenant scoping, the pagination types, and the model-layer `ModelError`/`ModelResult` types model code returns. loco-orm's own guide (`loco-orm/docs/guide/querying.md`) is the exhaustive reference for joins, grouping, subqueries and the rest.
 
 Everything here, the tenant helpers included, needs a database feature: `sqlite` (on by default) or `postgres`. Either one brings in `loco-orm` and `sqlx`.
 
@@ -173,13 +173,12 @@ async fn list(Query(p): Query<PaginationQuery>) -> Result<Response> {
     let page = Post::query()
         .order(Post::id)
         .paginate(p.page, p.page_size)
-        .await?
-        .map(PostView::from);
-    format::json(Pager::from(page))
+        .await?;
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 ```
 
-Scaffolded apps answer with their own typed envelope instead, `views::common::Page<T>` built with `Page::from_orm(page)`, whose fields are `items` plus the same four `PagerMeta` names.
+A scaffold's `index` answers with it too, and `frontend/src/pager.ts` types it in an app with a TypeScript frontend.
 
 ## Model-layer error types
 
@@ -216,17 +215,4 @@ Constructors:
 
 `loco_rs::errors::Error` itself has a `Model(#[from] crate::model::ModelError)` variant (with a database feature), so a `ModelError` returned from a model method converts automatically into the crate-wide `Error` at a controller boundary via `?`.
 
-### `Authenticable`
-
-```rust
-#[async_trait]
-pub trait Authenticable: Clone {
-    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self>;
-    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self>;
-}
-```
-(`src/model/mod.rs`)
-
-A user model implements `Authenticable` so the `JWTWithUser` and `ApiToken` extractors (under `prelude::auth`, feature `auth`) can look the caller up. (The generated `User` implements [`SessionUser`](/docs/how-to/jwt-auth) instead, which `CurrentUser` uses.) In `Authenticable`, `find_by_claims_key` resolves a JWT's claims subject to a model instance; `find_by_api_key` resolves a bearer/API-key header the same way. Both are `async` (the trait itself is `#[async_trait]`) and return `ModelResult<Self>`, so a lookup failure surfaces as a `ModelError` (typically `EntityNotFound`).
-
-Model errors, `Authenticable` and the two tenant traits are re-exported from `loco_rs::prelude` with a database feature.
+Model errors and the two tenant traits are re-exported from `loco_rs::prelude` with a database feature.

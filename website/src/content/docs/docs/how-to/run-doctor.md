@@ -60,8 +60,6 @@ Deployed environments typically don't have a full Rust toolchain or `Cargo.lock`
 cargo loco doctor --environment production
 ```
 
-`--production` (short `-p`) is a deprecated alias for exactly that. It prints a deprecation warning and then **switches the environment to production**, so it also changes which config file is loaded and which database is opened — it is not a way to run dev-environment checks with production filtering, and it never was safe to read it that way.
-
 ## 4. Inspect resolved configuration with `--config`
 
 `--config` (short `-c`) bypasses checks entirely and instead dumps the fully-resolved `Config` (as YAML) plus the active environment name — useful when you're not sure which config file/environment actually got loaded:

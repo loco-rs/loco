@@ -5,30 +5,30 @@ sidebar:
   order: 3
 ---
 
-`cargo loco generate <kind>` (alias `cargo loco g <kind>`) scaffolds application code from templates baked into the `loco-gen` crate. The `generate` subcommand itself is compiled only under `#[cfg(debug_assertions)]` (`src/cli.rs:140`) — it is available in ordinary (dev/debug) builds but is compiled out of `--release` binaries. The kinds that touch the database (`model`, `migration`, `scaffold`) are additionally gated behind a database feature (`sqlite`, on by default, or `postgres`) — see [feature flags](/docs/reference/feature-flags).
+`cargo loco generate <kind>` (alias `cargo loco g <kind>`) scaffolds application code from templates baked into the `loco-gen` crate. The `generate` subcommand itself is compiled only under `#[cfg(debug_assertions)]` — it is available in ordinary (dev/debug) builds but is compiled out of `--release` binaries. The kinds that touch the database (`model`, `migration`, `scaffold`) are additionally gated behind a database feature (`sqlite`, on by default, or `postgres`) — see [feature flags](/docs/reference/feature-flags).
 
 This page is the exhaustive dictionary of generator kinds and the field-type mini-language (`name:type`) they all share. It transcribes `loco-gen/src/lib.rs` (the `Component` enum), `loco-gen/src/column.rs` (the field-type/column model), `loco-gen/src/infer.rs` (naming/inflection conventions), and `src/cli.rs` (the CLI surface), re-verified against `HEAD`.
 
-## Generator kinds
+`cargo loco destroy <kind> <name>` (alias `d`) undoes a generator. See [Undo a generator](#undo-a-generator).
 
-`Component` enum: `loco-gen/src/lib.rs:237`. CLI subcommand enum `ComponentArg`: `src/cli.rs:175` (also gated `#[cfg(debug_assertions)]`).
+## Generator kinds
 
 | Kind | CLI syntax | Feature gate | Notes |
 |---|---|---|---|
-| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Creates a `#[model]` struct in `src/models/<plural>.rs`, a migration in `src/migrations/` (registered in `src/migrations/mod.rs`), and a model test. `lib.rs:239`, `cli.rs:197` |
-| **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Standalone migration file in `src/migrations/`, registered in `src/migrations/mod.rs`; no model. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference). `lib.rs:250`, `cli.rs:250` |
-| **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `sqlite` or `postgres` | Full CRUD: model, migration, views, controller, routes, and a model test — plus typed React hooks/pages when the app has a `frontend/`. Adaptive, no kind flag. `lib.rs:102`, `cli.rs:268` |
+| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Creates a `#[model]` struct in `src/models/<singular>.rs`, a `create_<plural>` migration in `src/migrations/` (registered in `src/migrations/mod.rs`), and a test in `tests/models/<singular>.rs` |
+| **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Standalone migration file in `src/migrations/`, registered in `src/migrations/mod.rs`; no model. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference) |
+| **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `sqlite` or `postgres` | Full CRUD: model, migration, controller, routes, tests, and what the app renders: JSON, HTML pages, or Inertia pages, plus typed React hooks/pages when the app has a `frontend/`. No kind flag |
 | **authentication** | `cargo loco generate authentication` | `sqlite` or `postgres` | Sign-in with email and password, as Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer`, request tests, and the wiring in `app.rs` and `config/`. See [Authentication](#authentication) |
 | **oauth** | `cargo loco generate oauth <provider>` | none | See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in) |
-| **controller** | `cargo loco generate controller <name> [action ...] [--auth]` | none | Controller (JSON API) + routes + a request test only — no model/migration. `lib.rs:117`, `cli.rs:299` |
+| **controller** | `cargo loco generate controller <name> [action ...] [--no-auth]` | none | Controller + routes + a request test only — no model/migration |
 | **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub with a test, registered in `Hooks::tasks`. |
-| **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. `lib.rs:288` |
+| **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. |
 | **job** | `cargo loco generate job <name>` | none | `Job` in `src/jobs/` with a test, registered in `Hooks::jobs`. |
-| **mailer** | `cargo loco generate mailer <name>` | none | Mailer struct in `src/mailers/<name>.rs` + embedded `welcome/{subject,html,text}.t` templates. `lib.rs:293` |
+| **mailer** | `cargo loco generate mailer <name> [mail ...]` | none | Mailer struct in `src/mailers/<name>_mailer.rs`, and `<mail>.html.tera` and `<mail>.text.tera` in `assets/views/<name>_mailer/` for each mail. `user` and `UserMailer` name the same mailer |
 | **notifier** | `cargo loco generate notifier <name>` | none (the app needs the `notifications` feature, which it enables in `Cargo.toml`) | Notifier struct in `src/notifiers/<name>.rs`, registered in `src/notifiers/mod.rs`, plus a `notifications:` block in `config/*.yaml`. See [Send notifications](/docs/how-to/send-notifications). |
-| **data** | `cargo loco generate data <name>` | none | Data-loader struct + a `data/<name>/data.json` static file. `lib.rs:297` |
+| **data** | `cargo loco generate data <name>` | none | Data-loader struct + a `data/<name>/data.json` static file. |
 | **deployment** | `cargo loco generate deployment <docker\|nginx\|lambda>` | none | `kind` is a **positional** value, not a `--kind` flag (see [Deployment](#deployment)). |
-| **override** | `cargo loco generate override [template_path] [--info]` | none | Copies built-in templates into the app's `.loco-templates/` so you can customize them. `cli.rs:373` |
+| **override** | `cargo loco generate override [template_path] [--info]` | none | Copies built-in templates into the app's `.loco-templates/` so you can customize them. |
 
 ### Model, migration, scaffold
 
@@ -44,10 +44,13 @@ cargo loco generate model post title:string! content:text
 # model with a belongs-to reference (adds a `director_id` FK column on `movies`)
 cargo loco generate model movie long_title:string director:references award:references:prize_id
 
-# migration adding columns to an existing table
-cargo loco generate migration AddNameAndAgeToUsers name:string age:int
+# the Rails spellings work too: no type is a string, `:index` and `:uniq` add an index
+cargo loco generate model person name email:string:uniq born_on:date
 
-# scaffold (model + views + controller; adds React hooks/pages if the app has a frontend/)
+# migration adding columns to an existing table
+cargo loco generate migration AddNameAndAgeToUsers name:string age:integer
+
+# scaffold (model + views + controller + pages, whichever the app renders)
 cargo loco generate scaffold post title:string! user:references
 ```
 
@@ -55,43 +58,52 @@ After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco
 
 ### Authentication
 
-`cargo loco generate authentication` needs a database, and stops without writing anything when `src/models/user.rs`, `users.rs` or `session.rs` exists. A new app with a database already has its output.
+`cargo loco generate authentication` needs a database, and stops without writing anything when a `User` or `Session` model exists. A new app with a database already has its output.
 
 The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. In an [Inertia app](/docs/how-to/build-an-inertia-app) it writes the same as React pages in `frontend/src/pages/`. Otherwise, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]`.
 
 It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`init_user_login`, `auth_header`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
 
-Once an app has `src/models/user.rs` and `session.rs`, `scaffold` and `controller` write no `auth::JWT` argument: the routes are protected by `RequireAuthentication`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth` draws the routes in `routes.allow_unauthenticated(..)`.
+The routes `scaffold` and `controller` draw are protected by `RequireAuthentication`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth`, on either generator, draws the routes in `routes.allow_unauthenticated(..)`.
 
-### Scaffold / controller kind
+### What a scaffold writes
 
-**There is no kind flag.** The 1.0 generators are adaptive: `controller` always generates a JSON API controller, and `scaffold` generates the JSON API plus — when the app has a `frontend/` (a clientside React SPA) — typed React Query hooks and pages for the resource. In an [Inertia app](/docs/how-to/build-an-inertia-app) it generates a controller that renders Inertia pages, and those pages, instead of the JSON API. Headless apps get the backend only. Scaffold detects this from `frontend/src/routes.tsx` (`src/cli.rs`, `Component::Scaffold { frontend }`). For what the frontend half generates and how the TypeScript types stay in sync with your Rust views, see [Build a typed React SPA](/docs/how-to/build-a-spa).
+There is no kind flag: `scaffold` looks at the app.
+
+| The app | `scaffold` writes |
+|---|---|
+| renders HTML (`src/initializers/view_engine.rs`, from `loco new --assets serverside`) | a controller with Rails' seven actions, and `index`, `show`, `new`, `edit` and a form in `assets/views/<plural>/` |
+| is an [Inertia app](/docs/how-to/build-an-inertia-app) | a controller that renders Inertia pages, and the pages |
+| has a React SPA in `frontend/` | a JSON API under `/api`, typed React Query hooks and pages. See [Build a typed React SPA](/docs/how-to/build-a-spa) |
+| anything else | a JSON API under `/api`: `index`, `show`, `create`, `update` and `destroy` |
+
+`controller` writes empty actions.
 
 ### Authentication on generated routes
 
-**In an app without `generate authentication`** (in one with it, see [Authentication](#authentication)):
-
-A **scaffold is authenticated by default**: all five CRUD handlers take an `auth::JWT` extractor, so an anonymous request answers `401 Unauthorized`. This is deliberate — a scaffolded resource is backed by a real table, and shipping it open by accident is the more expensive mistake. Pass **`--no-auth`** to generate the same controller with public routes:
+In an app with [authentication](#authentication), which every new app with a database has, the routes of a `scaffold` and a `controller` need a signed-in user: an anonymous request to a JSON route answers `401`, and a browser is sent to the sign-in page. Pass **`--no-auth`** to draw them in `routes.allow_unauthenticated(..)` instead:
 
 ```bash
-# authenticated (default) — requires `Authorization: Bearer <token>`
+# needs a signed-in user
 cargo loco generate scaffold post title:string!
 
 # public
 cargo loco generate scaffold post title:string! --no-auth
+cargo loco generate controller pages about --no-auth
 ```
 
-The authenticated scaffold prints a one-line reminder that its routes require a JWT, and points at `--no-auth`; `--no-auth` itself prints only the plain "controller was added" line (the note sits inside an `{% if auth %}` in `scaffold/api/controller.t:3`). Either way the React frontend half is unchanged: the SPA sends its bearer token when it has one, and a public API ignores it.
+In an app without authentication every route is public. To change it later, move the line in `src/routes.rs` in or out of the `allow_unauthenticated` block: nothing in the controller depends on it. See [Protect a route](/docs/how-to/jwt-auth).
 
-A generated **controller is public by default** — it has no model behind it yet, so there is nothing to protect until you write the handler bodies. **`--auth`** is the opt-in mirror, adding the same `auth::JWT` extractor to every handler (and generating a request test that asserts the route rejects anonymous callers):
+### Undo a generator
 
 ```bash
-cargo loco generate controller posts --auth
+cargo loco generate scaffold post title:string!
+cargo loco destroy scaffold post
 ```
 
-To add or remove auth after generating, add or delete the `_auth: auth::JWT,` argument on the handlers you care about — nothing else in the controller depends on it. For how the token is issued and where it is read from, see [JWT authentication](/docs/how-to/jwt-auth) and [JWT locations](/docs/how-to/jwt-locations).
+`destroy` deletes the files `generate` wrote and takes out the lines it added to other files: `mod` lines, routes, the migration's entry, the `#[has_many]` on another model. It reads what to undo from `.loco/generated/`, where `generate` records it; commit that directory.
 
-The pre-1.0 `--api` / `--html` / `--htmx` flags (and `-k/--kind`, plus the `ScaffoldKind` enum) were removed with the adaptive rebuild. For backward compatibility the generators still **accept** `--api` (a no-op — it's the headless default) and `--html`/`--htmx` (which error with a pointer to the React SPA frontend that replaced server-rendered views), so existing tutorials and scripts don't fail with a clap `unexpected argument` error (`warn_legacy_scaffold_kind`, `src/cli.rs`).
+It stops, and changes nothing, when one of the files was edited since. `--force` deletes it anyway. Roll the migration back first (`cargo loco db rollback`): once its file is gone, the migrator cannot.
 
 ### Deployment
 
@@ -138,11 +150,13 @@ cargo loco generate override .
 
 Every `field:type` argument to `model`/`migration`/`scaffold` is resolved in `loco-gen/src/column.rs` — the `parse_column` function and the `ScalarType` enum. Transcribed in full below (re-verified against `HEAD`).
 
-**Suffix convention:** no suffix = nullable `Option<T>`; **`!`** = required (non-null); **`^`** = unique (implies non-null). Not every base type has all three variants — `bool`, `tstz`, and `json` have no `^` (unique) form.
+**Suffix convention:** no suffix = nullable `Option<T>`; **`!`** = required (non-null); **`^`** = unique (implies non-null). After the type, **`:index`** adds an index and **`:uniq`** (or `:unique`) a unique one, as in Rails; `:uniq` leaves the column nullable. A field with no type is a `string`. Not every base type has all three variants — `bool`, `tstz`, and `json` have no `^` (unique) form.
 
 Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alone, since `^` already implies non-null. On a parametrized type either flag may also ride on the base name ahead of the parameters — `decimal_len!:8:24` and `decimal_len:8:24!` are the same column.
 
 **1.0 change:** `int` now maps to **`i64` / `BIGINT`** (`bigint`), matching the framework's i64 primary keys. Pre-1.0, `int` was `i32`. `unsigned` is an alias of `big_unsigned` (also i64). Use `small_int`/`small_unsigned` if you specifically need 16-bit columns.
+
+**Rails names:** `integer` is `int`, `bigint` is `big_int`, `boolean` is `bool`, `datetime` and `timestamp` are `tstz`, `binary` is `blob`, `decimal{10,2}` is `decimal_len:10:2`, and `belongs_to` is `references`. Rails' `datetime` keeps a point in time, so it is `tstz` here; Loco's `date_time` is a date and a time without a zone.
 
 | `type` (suffix variants) | Rust type | Migration column call | Arity |
 |---|---|---|---|
@@ -222,7 +236,7 @@ For `cargo loco generate migration <Name> ...`, `guess_migration_type` (`loco-ge
 | `Add<Columns>To<Table>` | `AddColumns` |
 | `Remove<Columns>From<Table>` | `RemoveColumns` |
 | `Rename<Old>To<New>On<Table>` | `RenameColumn` (takes no `field:type` arguments — the column keeps its type) |
-| `CreateJoinTable<A>And<B>` | `CreateJoinTable` — both sides are singularized (`loco-gen/src/infer.rs`), then the template (`loco-gen/src/migration.rs:53-60`) calls `s.create_join_table(<plural a>, <plural b>, ..)`, which names the table after both plurals sorted. So `CreateJoinTableUsersAndGroups` creates the table **`groups_users`**, with `group_id` and `user_id` key columns |
+| `CreateJoinTable<A>And<B>`, or `CreateJoinTable<A><B> a b` as in Rails (`CreateJoinTablePostTag post tag`) | `CreateJoinTable` — both sides are singularized (`loco-gen/src/infer.rs`), then the template (`loco-gen/src/migration.rs:53-60`) calls `s.create_join_table(<plural a>, <plural b>, ..)`, which names the table after both plurals sorted. So `CreateJoinTableUsersAndGroups` creates the table **`groups_users`**, with `group_id` and `user_id` key columns |
 | anything else | `Empty` |
 
 ```bash

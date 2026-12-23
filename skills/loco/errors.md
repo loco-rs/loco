@@ -103,7 +103,7 @@ problem. Without it you are guessing. The usual underlying causes:
 
 `#[debug_handler]` reads the state type from a `State<..>` argument and assumes
 `()` when there is none. A handler with an extractor that needs the context
-(`auth::JWT`, `Settings`, `Service`, `Db`, `Inertia`) and no `State<AppContext>` fails this
+(`CurrentUser`, `Settings`, `Service`, `Db`, `Inertia`) and no `State<AppContext>` fails this
 way: add `State(ctx): State<AppContext>`, or write
 `#[debug_handler(state = AppContext)]`.
 
@@ -243,8 +243,8 @@ this table:
 | `X: Job` is not satisfied | `cargo loco generate job <name>`; `type Args` is a model or `Json<T>` |
 | cannot find `BackgroundWorker`, or `connect_workers` is not a member of trait `Hooks` | 1.x names: `impl Job for X`, registered in `Hooks::jobs` (`recipes/background-job.md`) |
 | `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::tasks` |
-| `X` does not implement `Authenticable` | implement `find_by_api_key` / `find_by_claims_key` on the user model |
 | `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
+| cannot find `JWT`, `JWTWithUser` or `ApiToken` in `auth` | `CurrentUser<User>`, with `auth.strategies: [jwt]` or `[api_key]` (`recipes/auth.md`) |
 | the trait bound `X: Validate` is not satisfied (inside `Valid<..>`) | `#[derive(Validate)]` on the type inside `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
 | `X` has no database-backed rules: it does not implement `ValidateWith` | no database rules: use `Valid<..>` instead of `ValidWith<..>`. Otherwise `impl ValidateWith for X` (`recipes/endpoint.md`, "Rules that need the database") |
 | `X` cannot be wrapped in `Valid` / `ValidWith` (`ValidPayload`) | `Valid` wraps `Json<T>`, `Form<T>` or `Query<T>`, not the bare type |
@@ -301,7 +301,7 @@ order; most of these disappear a step at a time.
 | `unresolved import migration` / `loco_rs::schema` (E0432) | The `migration` crate is gone. Port each file to `src/migrations/` with the same name, as `impl Change for Migration`. |
 | `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior` / `ConnectionTrait`; `cannot find type DbErr` / `DatabaseConnection`; `undeclared type ActiveValue` / `Condition` | SeaORM is gone. One `#[model]` struct per table, no `db` argument on finders: `User::find_by(User::email.eq(email)).await.required()?`. |
 | ``unknown `#[validate]` rule`` with a `message` | The message goes inside the rule: `email(message = "..")`, `length(minimum = 2, message = "..")`. An E0599 on `!` beside it goes with it. |
-| `method find_by_api_key has an incompatible type for trait` (E0053) | `Authenticable` takes the database last: `find_by_api_key(api_key: &str, db: &Db)`, with the body `db.scope(Self::find_by_api_key(api_key)).await`. |
+| `cannot find trait Authenticable` (E0405) | `impl SessionUser for User`: `find_by_claims` and `find_by_api_key` take the context, and `CurrentUser<User>` replaces the extractors (`recipes/auth.md`). |
 | `Run<..> is not a future` at `app.scope(..)` (E0277) | Await inside it: `app.scope(async { Post::count().await }).await`. |
 | `cannot find Model in users` (E0433), `users::ActiveModel`, `users::Entity` | They are all `User`. |
 | `unresolved import loco_rs::model::query`; `cannot find module or crate query` | `Post::query()`, with `PaginationQuery` from the prelude and `.paginate(page, page_size)`. |

@@ -101,7 +101,7 @@ pub async fn create(
         Ok(Valid(Json(params))) => session.flash("notice", format!("Hello, {}!", params.name))?,
         Err(invalid) => invalid.flash_errors(session)?,
     };
-    Ok((session, inertia.redirect("/")?).into_response())
+    inertia.session(session)?.redirect("/")
 }
 ```
 
@@ -109,7 +109,7 @@ pub async fn create(
 - `Json`, because the client sends forms as JSON.
 - `flash_errors` puts the first message of each field in the page's `errors` prop. `errors` is always there, and `{}` when nothing is wrong.
 - `session.flash` puts a message in the page's `flash`. Both are shown once.
-- Return `session` with the response, or nothing is saved.
+- Give `session` to `inertia`, or nothing is saved.
 
 In the component, `useForm` holds the input, sends it, and has the errors:
 

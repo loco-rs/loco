@@ -10,7 +10,7 @@ A query or a write in a Loco app names no database. A handler reads a post like 
 ```rust
 async fn show(Path(id): Path<Id<Post>>) -> Result<Response> {
     let post = Post::find(id).await?;
-    format::json(PostView::from(post))
+    format::json(PostView::new(&post))
 }
 ```
 

@@ -12,80 +12,80 @@ A mailer delivers over SMTP in the background, using the same [background job](/
 ## 1. Generate a mailer
 
 ```sh
-cargo loco generate mailer notifications
+cargo loco generate mailer user welcome
 ```
 
-This creates `src/mailers/notifications.rs`, adds `pub mod notifications;` to `src/mailers/mod.rs`, and scaffolds a `welcome/` template directory plus a `shared/` one holding the partials every mailer can extend. (An app with a database already has `PasswordsMailer`, which mails the password reset link from templates in `assets/views/passwords_mailer/`.)
+This creates `src/mailers/user_mailer.rs`, adds `pub mod user_mailer;` to `src/mailers/mod.rs`, and writes the templates of the `welcome` mail and the layouts they extend. `UserMailer` works as the name too; name several mails to get several.
 
 ```
-src/
-  mailers/
-    notifications/
-      welcome/       <-- one directory per email, holding all its parts
-        subject.t
-        html.t
-        text.t
-    shared/          <-- layout partials shared by all mailers, written once
-      base.t
-      subject.t
-      text.t
-    notifications.rs <-- mailer definition
+src/mailers/user_mailer.rs
+assets/views/
+  layouts/mailer.html.tera
+  layouts/mailer.text.tera
+  user_mailer/welcome.html.tera
+  user_mailer/welcome.text.tera
 ```
 
-To add another email, copy `welcome/` to a new directory (say `new_comment/`), point a second `static` at it with `include_dir!`, and add a `send_new_comment` method like `send_welcome`. The rendered subject is trimmed, so the newline at the end of `subject.t` does not end up in the header.
+(An app with a database already has `PasswordsMailer`, which mails the password reset link.)
 
-The generated mailer looks like this:
+A mailer is a struct with one function per mail. The function returns a `Mail`; the caller decides when it is sent:
 
 ```rust
-#![allow(non_upper_case_globals)]
 use loco_rs::prelude::*;
-use serde_json::json;
+use serde::Serialize;
 
-static shared: Dir<'_> = include_dir!("src/mailers/shared");
-static welcome: Dir<'_> = include_dir!("src/mailers/notifications/welcome");
+use crate::models::user::User;
 
-#[allow(clippy::module_name_repetitions)]
-pub struct NotificationsMailer {}
-impl Mailer for NotificationsMailer {}
-impl NotificationsMailer {
-    pub async fn send_welcome(ctx: &AppContext, to: &str, msg: &str) -> Result<()> {
-        Self::mail_template_with_shared(
-            ctx,
-            &welcome,
-            &[&shared],
-            mailer::Args {
-                to: to.to_string(),
-                locals: json!({
-                  "message": msg,
-                  "domain": ctx.config.server.full_url()
-                }),
-                ..Default::default()
-            },
-        )
-        .await?;
-        Ok(())
+pub struct UserMailer;
+
+impl Mailer for UserMailer {}
+
+/// What the `welcome` templates see (`assets/views/user_mailer/`).
+#[derive(Debug, Serialize)]
+pub struct Welcome {
+    pub email: String,
+}
+
+impl UserMailer {
+    pub fn welcome(user: &User) -> Mail<Welcome> {
+        let locals = Welcome { email: user.email.clone() };
+        Self::mail("welcome", locals)
+            .to(&user.email)
+            .subject("Welcome")
     }
 }
 ```
 
-A template directory must contain exactly three files — `subject.t`, `html.t`, `text.t` (all Tera templates, rendered against `locals`). Missing any one of them is an error at send time.
+The templates are Tera, and extend the layout:
+
+```html
+{% extends "layouts/mailer.html.tera" %}
+{% block content %}
+<h1>Welcome</h1>
+<p>You signed up as {{ email }}.</p>
+{% endblock content %}
+```
+
+A mail is rendered outside a request, so a template cannot build a URL. Build it in the function with `ctx.url_for(..)` and pass it in as a local.
+
+To add another mail, add a function, its locals and its two templates.
 
 ## 2. Call it from a controller
 
 ```rust
-use crate::mailers::notifications::NotificationsMailer;
+use crate::mailers::user_mailer::UserMailer;
 
 async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
-    // .. register the user ..
-    NotificationsMailer::send_welcome(&ctx, &user.email, "Welcome!").await?;
+    let user = User::register(&params.email, &params.password).await?;
+    UserMailer::welcome(&user).deliver_later(&ctx).await?;
     format::json(())
 }
 ```
 
-`mail`/`mail_template` return as soon as the job is enqueued — actual SMTP delivery happens in a worker process.
+`deliver_later` returns as soon as the job is enqueued; the SMTP delivery happens in a worker. `deliver_now` sends before it returns.
 
 ## 3. Configure SMTP
 
@@ -125,49 +125,41 @@ mailer:
 
 If `tls` is omitted, the legacy `secure` field still works: `secure: true` → `starttls`, `secure: false` → `none`. If you're setting up a provider that documents "port 465 / SMTPS," set `tls: implicit` explicitly — `secure: true` alone cannot express that mode.
 
-## 4. Set a default from-address or priority
+## 4. Set defaults and a priority
 
-Override `opts()` on your mailer:
+`defaults()` is Rails' `default from: ..`: what every mail of the mailer has unless the mail says otherwise. `opts()` holds the queue priority:
 
 ```rust
-impl Mailer for NotificationsMailer {
+use loco_rs::{mailer::MailerOpts, prelude::*};
+
+impl Mailer for UserMailer {
+    fn defaults() -> MailDefaults {
+        MailDefaults::new()
+            .from("Acme <noreply@acme.example>")
+            .reply_to("support@acme.example")
+    }
+
     fn opts() -> MailerOpts {
-        MailerOpts {
-            from: "Acme <noreply@acme.example>".to_string(),
-            reply_to: None,
-            priority: 100, // default background-queue priority for mailer jobs
-        }
+        MailerOpts { priority: 200, ..Default::default() }
     }
 }
 ```
 
 Mailer jobs enqueue at priority `100` by default (`DEFAULT_MAILER_PRIORITY`) — see [Choose a queue backend](/docs/how-to/choose-queue-backend#priority-queues) for what priority means across queue backends. Raise it if a particular mailer's messages (e.g. password resets) should jump ahead of lower-priority background work.
 
-## 5. CC, BCC, and threading headers
-
-`Args` (passed to `mail_template`) and `Email` (passed to `mail`) both support `cc`, `bcc`, and a `headers` field for threading:
+## 5. CC, BCC, and headers
 
 ```rust
-Self::mail_template(
-    ctx,
-    &welcome,
-    mailer::Args {
-        to: user.email.clone(),
-        cc: Some("audit@acme.example".to_string()),
-        bcc: Some("archive@acme.example".to_string()),
-        headers: Some(mailer::EmailHeaders {
-            in_reply_to: Some(original_message_id.clone()),
-            references: Some(original_message_id.clone()),
-            message_id: None,
-        }),
-        locals: json!({ "name": user.name }),
-        ..Default::default()
-    },
-)
-.await?;
+Self::mail("reply", locals)
+    .to(&user.email)
+    .cc("audit@acme.example")
+    .bcc("archive@acme.example")
+    .header("In-Reply-To", &original_message_id)
+    .header("References", &original_message_id)
+    .subject("Re: your ticket")
 ```
 
-`EmailHeaders` maps to `References`/`In-Reply-To`/`Message-ID`, useful for grouping notification emails into a single thread in the recipient's mail client.
+`In-Reply-To` and `References` group mails into one thread in the recipient's mail client.
 
 ## 6. Run the mailer worker
 

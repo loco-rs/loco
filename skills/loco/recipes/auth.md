@@ -77,9 +77,8 @@ fn authentication() -> loco_rs::auth::Authentication {
 }
 ```
 
-- In such an app `generate scaffold` and `generate controller` write no
-  `auth::JWT` argument: their routes are closed like the rest. `scaffold
-  --no-auth` puts its routes in `allow_unauthenticated`.
+- `generate scaffold` and `generate controller` draw closed routes in such an
+  app; `--no-auth` puts them in `allow_unauthenticated`.
 - `Hooks::authentication` names the user model the layer loads. Without it any
   id in the session counts as signed in.
 - On one group of routes: `routes.scope("/admin", |admin| { admin.layer(RequireAuthentication); .. })`,
@@ -127,20 +126,12 @@ async fn find_by_api_key(_ctx: &AppContext, key: &str) -> Result<Option<Self>> {
 }
 ```
 
-## The `auth::JWT` extractors
+A `jwt` request is checked like a session: the token's `pid` is the id of a
+row in `sessions`, so signing out ends the token too.
 
-`auth::JWT` (claims only), `auth::JWTWithUser<T>` and `auth::ApiToken<T>`
-(`T: Authenticable`) are still there, for apps without this authentication;
-scaffolds use `auth::JWT` there.
+## Issuing a token
 
-**`auth::JWT` checks the signature and expiry only.** It does not look at
-`sessions`, so a signed-out token still passes it. Use `CurrentUser<User>`, or
-put the route behind `RequireAuthentication`, when sign-out must count.
-
-Each of these three needs `State<AppContext>` in the same signature, or the
-build fails with ``the trait bound `AppContext: FromRef<()>` is not satisfied``.
-
-`loco_rs::auth::jwt::JWT` is a different type: it signs and validates.
+`loco_rs::auth::jwt::JWT` signs one. The generated `sessions::create` does this:
 
 ```rust no-syntax-check="handler body fragment"
 let session = Session::start(&user, ip, user_agent).await?;

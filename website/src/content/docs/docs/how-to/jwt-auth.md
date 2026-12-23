@@ -69,7 +69,7 @@ fn authentication() -> loco_rs::auth::Authentication {
 }
 ```
 
-So a generated `scaffold` or `controller` is closed without any code in its handlers; `scaffold --no-auth` adds its routes to `allow_unauthenticated`. To protect one group only, put the layer in its scope: `routes.scope("/admin", |admin| { admin.layer(RequireAuthentication); .. })`; `allow_unauthenticated` works inside it too.
+So a generated `scaffold` or `controller` is closed without any code in its handlers; `--no-auth` adds their routes to `allow_unauthenticated`. To protect one group only, put the layer in its scope: `routes.scope("/admin", |admin| { admin.layer(RequireAuthentication); .. })`; `allow_unauthenticated` works inside it too.
 
 A signed-out request never reaches the handler. A browser is redirected to `auth.session.sign_in_path` when that is set; anything else gets `401`.
 
@@ -100,13 +100,7 @@ auth:
 - `jwt`: a token at `auth.jwt.location`, loaded with `find_by_claims`, which by default takes the token's `pid` as the session id.
 - `api_key`: an `Authorization: Bearer` key, loaded with `find_by_api_key`. See [the API-key guide](/docs/how-to/api-key-auth).
 
-## The `auth::JWT` extractors
-
-`auth::JWT` (claims only) and `auth::JWTWithUser<T>` (claims and the loaded user) check a token without the strategies above, for apps with their own users or none. In such an app scaffolded controllers use `auth::JWT`.
-
-`auth::JWT` checks the signature and expiry only. It does not look at `sessions`, so a signed-out token still passes it. Where sign-out must count, use `CurrentUser<User>` or `RequireAuthentication`.
-
-Both live in `loco_rs::controller::extractor::auth`, re-exported by `loco_rs::prelude::*` with the `auth` feature. `auth` is a default feature; with `default-features = false` add it:
+The names above are in `loco_rs::prelude::*` with the `auth` feature. `auth` is a default feature; with `default-features = false` add it:
 
 ```toml
 loco-rs = { version = "...", default-features = false, features = ["auth", "sqlite"] }
@@ -132,89 +126,35 @@ For the full `auth.jwt` key reference, including `location`, see the [configurat
 
 ## Generate a token
 
-Use `loco_rs::auth::jwt::JWT` (the signer/validator — not to be confused with the extractor of the same name below) to mint a token, as the generated `sessions` controller does, using the secret and expiration already loaded on `AppContext`:
+Use `loco_rs::auth::jwt::JWT` (the signer) to mint a token, as the generated `sessions` controller does, using the secret and expiration already loaded on `AppContext`:
 
 ```rust no-syntax-check="handler body fragment"
 // `session` is the row `Session::start(..)` just created
 let jwt = ctx.config.get_jwt_config()?;
 let token = loco_rs::auth::jwt::JWT::new(&jwt.secret)
-    .generate_token(jwt.expiration, session.token, serde_json::Map::new())?;
+    .generate_token(jwt.expiration, session.token, serde_json::Map::new())
+    .map_err(Error::msg)?;
 ```
 
-`generate_token` takes the expiration (seconds), the `pid` that becomes `claims.pid`, and an optional `serde_json::Map` of custom claims that get flattened alongside `pid` in the token. It returns a `JWTResult` (errors are `auth::jwt::JWTError`), not Loco's `Result`, so map the error explicitly as shown.
+`generate_token` takes the expiration (seconds), the `pid` that becomes `claims.pid`, and an optional `serde_json::Map` of custom claims that get flattened alongside `pid` in the token. It returns a `JWTResult` (errors are `auth::jwt::JWTError`), not Loco's `Result`, so map the error as shown.
 
-## Claims only
+## Tokens another service signs
 
-Add `auth::JWT` as a handler parameter. Axum runs it as an extractor before your handler body executes; if the token is missing, unparsable, in the wrong location, or expired, the request never reaches your code — Loco returns `401 Unauthorized` for you.
+`find_by_claims` decides which user a token stands for. The default takes `claims.pid` as a session id, which is what makes sign-out count. Override it when somebody else issues the tokens, for example to find the user by an email claim:
 
-```rust
-use loco_rs::prelude::*;
-use loco_rs::controller::extractor::auth;
-
-async fn current(
-    auth: auth::JWT,
-    State(_ctx): State<AppContext>,
-) -> Result<Response> {
-    format::json(serde_json::json!({ "pid": auth.claims.pid }))
+```rust no-syntax-check="one method of `impl SessionUser for User`"
+async fn find_by_claims(
+    _ctx: &AppContext,
+    claims: &loco_rs::auth::jwt::UserClaims,
+) -> Result<Option<Self>> {
+    let Some(email) = claims.claims.get("email").and_then(|email| email.as_str()) else {
+        return Ok(None);
+    };
+    Ok(Self::find_by(Self::email.eq(email)).await?)
 }
 ```
 
-`auth.claims` is `UserClaims { pid, claims, .. }` — use `auth.claims.pid` for the subject, and `auth.claims.claims` for any custom claims you flattened in at generation time. This extractor needs no database, so it works even in DB-less apps.
-
-## Claims and a loaded user
-
-When the handler needs the actual user row (not just the `pid`), use `auth::JWTWithUser<T>` where `T` is your user model. This requires a database feature (`sqlite` or `postgres`) and requires `T` to implement `Authenticable`, which the generated `User` does not.
-
-```rust
-use loco_rs::prelude::*;
-use loco_rs::controller::extractor::auth;
-
-use crate::models::user::User;
-
-async fn current(
-    auth: auth::JWTWithUser<User>,
-    State(_ctx): State<AppContext>,
-) -> Result<Response> {
-    format::text(&auth.user.email)
-}
-```
-
-Internally, `JWTWithUser` validates the token exactly like `auth::JWT`, then calls `T::find_by_claims_key(&claims.pid, &ctx.db)` to load the user. A database miss becomes `401 Unauthorized`; a database error becomes `500 Internal Server Error`.
-
-## The `Authenticable` contract
-
-Both `JWTWithUser<T>` and `ApiToken<T>` (see the [API-key guide](/docs/how-to/api-key-auth)) require your user model to implement `loco_rs::model::Authenticable`:
-
-```rust
-#[async_trait]
-pub trait Authenticable: Clone {
-    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self>;
-    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self>;
-}
-```
-
-A typical implementation looks the row up and turns a miss into NotFound with `.required()`; `?` maps that to `ModelError::EntityNotFound`. The trait is `#[async_trait]`, so your `impl` needs the same attribute (`async_trait` is re-exported from `loco_rs::prelude`):
-
-```rust
-use crate::models::{session::Session, user::User};
-
-#[async_trait]
-impl Authenticable for User {
-    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::api_key.eq(api_key))
-            .on(db)
-            .await
-            .required()?)
-    }
-
-    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
-        let owner = Self::query().joins(Self::sessions).filter(Session::token.eq(claims_key));
-        Ok(owner.first().on(db).await.required()?)
-    }
-}
-```
-
-(`api_key` is a column you add; see the [API-key guide](/docs/how-to/api-key-auth).)
+Such a token is accepted until it expires: there is no session to end. Keep `auth.jwt.expiration` short.
 
 ## Verify it works
 
@@ -223,7 +163,7 @@ curl --location '127.0.0.1:5150/api/some/protected/route' \
      --header 'Authorization: Bearer <TOKEN>'
 ```
 
-A missing, malformed, or expired token returns `401 Unauthorized`. A valid token reaches your handler with `auth.claims` (and, for `JWTWithUser`, `auth.user`) populated.
+A missing, malformed, or expired token returns `401 Unauthorized`. So does a valid token whose session was signed out. Otherwise `CurrentUser` holds the user.
 
 ## Related
 

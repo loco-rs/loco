@@ -17,7 +17,7 @@ A clientside app is one Cargo project with a `frontend/` directory inside it:
 myapp/
 ├── src/
 │   ├── controllers/         # your JSON API
-│   └── dtos/                # the wire types — the source of truth
+│   └── views/               # the wire types — the source of truth
 ├── frontend/
 │   ├── package.json         # react 19, react-router, @tanstack/react-query
 │   ├── vite.config.ts
@@ -25,6 +25,7 @@ myapp/
 │       ├── main.tsx         # QueryClientProvider + RouterProvider
 │       ├── routes.tsx       # the route table
 │       ├── api/client.ts    # fetch wrapper: bearer token, error mapping
+│       ├── pager.ts         # `Pager<T>`, what a list endpoint answers
 │       ├── bindings/        # GENERATED TypeScript — never edit by hand
 │       ├── auth/            # token storage, Login, password reset, RequireAuth
 │       └── pages/
@@ -59,14 +60,14 @@ pub struct PostView {
 Keep views separate from your models and convert at the edge:
 
 ```rust
-impl From<crate::models::post::Post> for PostView {
-    fn from(m: crate::models::post::Post) -> Self {
-        Self { id: m.id.into_inner(), title: m.title, status: PostStatus::from(m.status), .. }
+impl PostView {
+    pub fn new(post: &Post) -> Self {
+        Self { id: post.id.into_inner(), title: post.title.clone(), status: post.status.into(), .. }
     }
 }
 ```
 
-That `From` is the seam. Your database schema can change without changing your API, and when you *do* want the API to change, the compiler walks you through it.
+`PostView::new` is the seam. Your database schema can change without changing your API, and when you *do* want the API to change, the compiler walks you through it.
 
 ### Regenerating the bindings
 

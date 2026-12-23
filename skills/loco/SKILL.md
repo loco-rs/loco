@@ -6,8 +6,8 @@ description: Use when writing, reviewing, or debugging a Loco app (loco-rs, "Rai
 # Building Loco apps
 
 Loco is **Rails for Rust**. When unsure how something should work, the answer is
-almost always "the way Rails does it." Where Loco diverges it is because Rust
-forced it, never because Loco disagreed with Rails.
+almost always "the way Rails does it." `doctrine.md` has one table of what is
+different, and why.
 
 ## The three rules that prevent most mistakes
 
@@ -52,7 +52,7 @@ src/
   models/
     <name>.rs             the `#[model]` struct (fields = columns) + your domain logic
   migrations/             loco-orm migrations (`impl Change`), listed in mod.rs
-  views/                  your own response types: `common.rs` (Page<T>, ApiError) + one per scaffolded model
+  views/                  your own response types: `common.rs` (ApiError) + one per scaffolded model, `PostView::new(&post)`
                           — either way, models never go on the wire directly
   jobs/                   Job impls (`perform_later`), registered in Hooks::jobs
   mailers/                mailer structs + templates/
@@ -76,7 +76,7 @@ Then, by subject:
 
 | File | When |
 |---|---|
-| **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the seven Rust-forced divergences from Rails, the task/job/scheduler decision table, and the ranked smell list. |
+| **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the table of differences from Rails, the task/job/scheduler decision table, and the ranked smell list. |
 | `cli.md` | Every `cargo loco` command and flag. Generated from the command line parser. |
 | `app.md` | This app's models, routes, jobs and tasks. Written by `cargo loco skills`, so it exists once that has run; `cargo loco skills --check` fails when it is stale. |
 | `api-index.md` | You need to know whether a `loco_rs` symbol exists or what it is called. Generated from rustdoc — it cannot drift. Check here *before* guessing an API name. |
@@ -129,8 +129,9 @@ application code must not copy. For "what does good app code look like," read
 ```sh
 cargo loco start                          # run the server
 cargo loco generate model post title:string content:text
-cargo loco generate scaffold post title:string   # adaptive: no --api/--html flag
+cargo loco generate scaffold post title:string   # JSON, HTML, Inertia or React pages, whichever the app uses
 cargo loco generate controller|job|mailer|task|migration <name>
+cargo loco destroy scaffold post                 # undo a generate, wiring included
 cargo loco db migrate|rollback|reset|status|seed
 cargo loco task <name>                    # run a task
 cargo loco scheduler --list               # inspect scheduled jobs

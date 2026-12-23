@@ -69,32 +69,32 @@ logic inside a scheduler entry is not possible.
 cargo loco generate model <name> <field:type>...
 cargo loco generate scaffold <name> <field:type>... [--no-auth] [--without-tz]
 cargo loco generate migration <Name> [field:type]...
-cargo loco generate controller <name> [actions]... [--auth]
+cargo loco generate controller <name> [actions]... [--no-auth]
 cargo loco generate task <name>
 cargo loco generate job <name>
-cargo loco generate mailer <name>
+cargo loco generate mailer <name> [mails]...
 cargo loco generate authentication
 cargo loco generate oauth <provider>
 cargo loco generate scheduler
 cargo loco generate data <name>
 cargo loco generate deployment docker|nginx|lambda
+cargo loco destroy <generator> <name> [--force]
 ```
 
-Model names are **plural** (`posts`, `comments`) — the generator derives the
-singular struct name from the plural table name, the way Rails does.
+Name a model in the singular (`post`), as in Rails: the struct is `Post` in
+`src/models/post.rs`, the table `posts`, the migration `create_posts`, the test
+`tests/models/post.rs`. Controllers and views are plural.
 
 `scaffold` is `model` + migration + a typed view (`src/views/`) + a CRUD
 controller in one shot. Use it when the user wants CRUD; use `model` +
 `controller` separately when the endpoints are not CRUD-shaped.
 
-There is no kind flag: generators are adaptive in 1.0. `scaffold` also emits
-React pages when the app has a `frontend/` and only the backend otherwise;
-`controller` always emits a JSON controller plus a request test. `--html` and
-`--htmx` are rejected (no generator emits Tera views any more), and `--api` is
-a silent no-op — leave it off. Scaffolded routes need a signed-in user unless
-you pass `--no-auth`. In an app with `generate authentication` controllers are
-protected too (`RequireAuthentication`); elsewhere they are public unless
-you pass `--auth`.
+There is no kind flag: the generators look at the app. `scaffold` writes a JSON
+API, plus React pages when the app has a `frontend/`; Inertia pages in an
+Inertia app; and HTML pages with all seven Rails actions in a server-rendered
+app. `controller` writes a JSON controller and a request test. In an app with
+authentication the routes of both need a signed-in user unless you pass
+`--no-auth`.
 
 ### The column DSL
 
@@ -120,6 +120,13 @@ deliberate and it will catch you.
 generator rejects `^` on types with no btree index: `bool`, `tstz`, and `json`
 (use `jsonb`).
 
+Rails' spellings are accepted too: no type is a `string` (`generate model
+person name`), an index follows the type (`name:string:index`,
+`email:string:uniq`), and `integer`, `bigint`, `boolean`, `binary`, `datetime`,
+`belongs_to` and `decimal{10,2}` mean `int`, `big_int`, `bool`, `blob`, `tstz`,
+`references` and `decimal_len:10:2`. `:uniq` alone leaves the column nullable;
+`^` does not.
+
 Scalar type names, complete:
 
 `string` `text` `uuid` `bool` `date` `time` `date_time` `tstz` `json` `jsonb`
@@ -137,7 +144,7 @@ cargo loco db migrate      # apply it
 Nothing is regenerated from the database: the `#[model]` struct in
 `src/models/<name>.rs` *is* the model. `generate model` writes the struct and
 the migration together. `generate migration` writes only the migration (the
-name picks the template: `AddXToPosts`, `RemoveXFromPosts`, `CreateJoin..`), so
+name picks the template: `AddXToPosts`, `RemoveXFromPosts`, `CreateJoinTablePostTag post tag`), so
 add the matching field to the struct yourself — a migration that adds a column
 the struct does not declare is invisible to Rust, and a field with no column
 fails at the first query.
@@ -155,7 +162,7 @@ The generator gives you a correct, empty-bodied skeleton. Your work goes
 | `generate controller` | `src/controllers/<name>.rs` | handler bodies; more routes go in `src/routes.rs` |
 | `generate job` | `src/jobs/<name>_job.rs` | set `type Args` (a model, or `Json<..>` of ids), write `perform` |
 | `generate task` | `src/tasks/<name>.rs` | write `run`; read args from the `Vars` it hands you |
-| `generate mailer` | `src/mailers/<name>.rs` + its `templates/` | the send method and the html/text/subject templates |
+| `generate mailer` | `src/mailers/<name>_mailer.rs` + `assets/views/<name>_mailer/` | the locals, recipient and subject of each mail, and its html and text templates |
 | `generate scaffold` | model **and** controller | logic on the model; leave handlers thin |
 
 Two rules that follow from this:
@@ -167,8 +174,16 @@ Two rules that follow from this:
   adding it by hand hides that fact instead of fixing it.
 
 The generator refuses to overwrite an existing file (`skip_exists`). If you
-generated something with the wrong name, delete the file *and* its injected
-lines rather than generating a second one alongside it.
+generated something with the wrong name, undo it with the same words:
+
+```sh
+cargo loco db rollback                 # only if you ran its migration
+cargo loco destroy scaffold post
+```
+
+It deletes the files and takes the wiring out again, from the record `generate`
+left in `.loco/generated/` (keep that directory in git). A file edited since
+stops it before anything is deleted; `--force` deletes those too.
 
 ---
 

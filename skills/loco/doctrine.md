@@ -2,18 +2,21 @@
 
 Loco is Rails for Rust. That is not a tagline — it is the design contract. When
 you are unsure how something should work in Loco, the answer is almost always
-"the way Rails does it." Where Loco diverges, it diverges because Rust forced
-it, never because Loco disagreed with Rails.
+"the way Rails does it." Where it is not, the [table of
+differences](#where-loco-differs-from-rails) says what Loco does instead, and
+whether Rust forced that or Loco chose it.
 
 This file tells you what good Loco code looks like. Read it before writing any.
 
 ---
 
-## What Loco inherits from Rails, unchanged
+## What Loco inherits from Rails
 
-**Convention over configuration.** File layout, naming, and wiring are fixed.
-`src/models/user.rs`, `src/controllers/sessions.rs`, `src/mailers/passwords_mailer.rs`,
-`src/migrations/mYYYYMMDD_HHMMSS_name.rs`. Do not invent a layout. Do not add a
+**Convention over configuration.** File layout, naming, and wiring are fixed,
+as in Rails; the paths themselves are Loco's. `src/models/user.rs`,
+`src/controllers/sessions.rs`, `src/mailers/passwords_mailer.rs`,
+`src/migrations/mYYYYMMDD_HHMMSS_name.rs`. Models are singular files,
+controllers and views plural. Do not invent a layout. Do not add a
 `services/` or `repositories/` or `utils/` directory — Rails does not have them
 and neither does Loco. If you feel the need for one, the code belongs on a model.
 
@@ -32,7 +35,7 @@ Active Record, on purpose.
 
 ---
 
-## Where Rust forced a divergence — and what it looks like
+## Where Rust forced a difference — and what it looks like
 
 This is the part you must internalize, because these are the places where
 guessing "what would Rails do" produces code that does not compile, and guessing
@@ -144,8 +147,7 @@ Rails uses `include Concern`. Loco uses traits, and the important ones are:
 |---|---|---|
 | `#[validate(..)]` on a field | `validates :email, ...` | declarative validation, run by every `create`/`update` |
 | `Callbacks` (opt in with `#[model(callbacks)]`) | `before_save` callbacks | lifecycle hooks: fill derived fields, halt a write |
-| `SessionUser` | Devise's user contract | lets `CurrentUser` find your user |
-| `Authenticable` | Devise's user contract | the same, for the `auth::JWTWithUser` / `ApiToken` extractors |
+| `SessionUser` | Devise's user contract | lets `CurrentUser` find your user, whatever the strategy (session, JWT, API key) |
 | `Hooks` | `config/application.rb` | app-level wiring: routes, jobs, tasks, seeds |
 
 ### 7. Ruby's runtime config → typed, declarative YAML
@@ -156,6 +158,55 @@ declarative and typed, the rule is stricter than in Rails: **application code
 does not read `std::env::var`.** If a value is configurable, it belongs in
 `config/*.yaml`. Secrets come in via config with env interpolation, not via
 ad-hoc env reads scattered through handlers.
+
+---
+
+## Where Loco differs from Rails
+
+Everything not listed here should work the way Rails does it. "Rust" means the
+language or its compile step leaves no other way; "Choice" means Rails' way was
+possible and Loco took another one.
+
+| Rails | Loco | Why |
+|---|---|---|
+| **Files** | | |
+| `app/models`, `app/controllers`, `app/jobs`, .. | `src/models`, `src/controllers`, `src/jobs`, .. | Choice: `src/` is where Cargo looks by default; a `path` in `Cargo.toml` could say `app/` |
+| `posts_controller.rb`, `PostsController` | `src/controllers/posts.rs`, a module of functions with no suffix | Choice of name; there is no class to name |
+| `config/routes.rb` | `src/routes.rs` | Choice: routes are Rust code, so they live with the rest of it |
+| `db/migrate/20240101000000_create_posts.rb` | `src/migrations/m20240101_000000_create_posts.rs` | Rust: migrations are compiled in, and a module name cannot start with a digit. The place is a choice |
+| `app/views/posts/show.html.erb` | `assets/views/posts/show.html` (Tera); `src/views/` holds the response structs | Choice |
+| `lib/tasks/posts.rake`, `rails posts:publish` | `src/tasks/`, `cargo loco task posts:publish` | Choice |
+| `test/controllers`, `test/models` | `tests/requests`, `tests/models` | `tests/` is Cargo's default; `requests` is a choice (RSpec's name) |
+| `db/seeds.rb` | `Hooks::seed`, which loads `db/seeds/*.yaml` | Choice |
+| `config/environments/*.rb` and initializers in Ruby | one typed `config/<env>.yaml`; code in `src/initializers/` | Rust has no script to evaluate at boot; YAML is a choice |
+| `RAILS_MASTER_KEY`, `config/credentials.yml.enc` | `LOCO_MASTER_KEY`, a credentials file per environment | Choice |
+| **Wiring** | | |
+| Zeitwerk loads a file by its name | a `mod` line, and jobs and tasks listed in `src/app.rs`; the generators write both | Rust |
+| columns are read from the database at boot | columns are the fields of the `#[model]` struct; a migration that adds one needs the field too | Rust: fields are checked at compile time. Writing them by hand rather than generating them is a choice |
+| `db/schema.rb` is written after every migrate | `cargo loco db schema dump` writes `db/schema.rs` when you ask | Choice |
+| **Models** | | |
+| `User.find_by_email(..)` | `User::find_by(User::email.eq(..))`, or a finder you write | Rust: no `method_missing` |
+| `post.title = ..; post.save` | `post.change().set(Post::title, ..).update()` | Choice: a record is a plain value, so a changed field cannot be mistaken for a saved one |
+| `save` answers `false`, `save!` raises | `create`/`update`/`destroy` return `Result`; `try_destroy` answers `false` | Rust: no `!` in a method name, and no exceptions |
+| `first` / `first!` | `first()` / `first_or_fail()` | Rust: the same |
+| `where(age: 18..)`, `in: [..]` | `User::filter(User::age.ge(18))`, `.in_list(..)`; in a rule, `in_range` and `when` for `in:` and `if:` | Rust: `where`, `in` and `if` are keywords |
+| `validates :password, confirmation: true` | check it on the params struct, with `must_match` | Choice: not built |
+| `after_create_commit` | `after_commit_on` | Choice |
+| `transaction { }` inside a transaction joins it; `requires_new: true` | the same for `transaction(..)`; the savepoint is `tx.transaction(..)` | The nesting is Rails'; the spelling is a choice |
+| **Controllers and views** | | |
+| `ApplicationController`, `before_action` | layers on routes and extractors in the handler's arguments | Rust: no inheritance |
+| `before_action :set_post` | `Record(post): Record<Post>` | The same idea as an extractor |
+| `params.require(:post).permit(..)` | a params struct with the fields a client may send | Rust: a body has a type |
+| `render json: @post` | `format::json(PostView::new(&post))` | Choice: a model has no `Serialize`, so a password hash cannot leak |
+| `post_path(post)` | `path(posts::show, &post)` | Choice: the handler is the name, so a stale link does not compile |
+| instance variables in a mailer | a struct of locals, passed to `Self::mail(..)` | Rust: no instance variables to copy |
+| **Commands** | | |
+| `rails db:migrate`, `rails server`, `rails g`, `rails d` | `cargo loco db migrate`, `start`, `generate`, `destroy`; the Rails spellings are accepted | Choice |
+| `db:setup`, `db:version` | `db prepare` (`db:setup` runs it); the version is in `db status` | Choice |
+| `rails destroy` works the file names out again and deletes edited files too | `destroy` reads the record `generate` left in `.loco/generated/` and stops at a file you edited | Choice |
+| `string`, `integer`, `boolean`, `datetime`, .. | the same names, or Loco's `int`, `bool`, `tstz`, ..; `!` marks a column required, as in Rails 8 | Choice: Loco has more types to name |
+| `date_time` does not exist | Loco's `date_time` has no time zone; Rails' `datetime` becomes `tstz` | Choice |
+| generators `resource`, `helper`, `channel`, `mailbox`, `system_test`, `integration_test`, `jbuilder` | none | Choice: not built |
 
 ---
 
@@ -213,7 +264,7 @@ mode in agent-written Loco code.
 | store a file | `ctx.storage` | `std::fs`, an S3 SDK |
 | cache a value | `ctx.cache` | a `HashMap` in a `OnceLock` |
 | a unique public id | a `Uuid` column filled by `#[column(generate = ..)]` | your own id scheme |
-| paginate | `Query<PaginationQuery>` in, `.paginate(page, page_size)` | manual `LIMIT`/`OFFSET` arithmetic |
+| paginate | `Query<PaginationQuery>` in, `.paginate(page, page_size)`, `Pager` out | manual `LIMIT`/`OFFSET` arithmetic |
 | validate | `#[validate(..)]` on the model | `if` checks in a handler |
 | read a setting | one `AppSettings` struct: `Settings<T>` in a handler, `ctx.settings::<T>()` elsewhere; `.env` for local values | `std::env::var`, `dotenvy` |
 | the current time | `ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach | `Utc::now()`, `Local::now()`, `SystemTime::now()` |
@@ -234,10 +285,10 @@ async fn register(
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
     let user = User::register(&params.email, &params.password).await?;
-    AccountMailer::send_welcome(&ctx, &user).await?;
+    AccountMailer::welcome(&user).deliver_later(&ctx).await?;
     OnboardingJob::perform_later(&ctx, &user).await?;
     let user = user.set_onboarding_started().await?;
-    format::json(UserResponse::from(&user))
+    format::json(UserView::new(&user))
 }
 ```
 
@@ -310,7 +361,7 @@ If you produce any of these, the code is not idiomatic Loco:
     `CustomError`) → `impl HttpError for MyError`, or
     `#[derive(HttpError)]`.
 18. `format!("/posts/{}", id)` (or a URL typed into a template) for one of
-    your own routes → `path(posts::show, id)` in a handler,
+    your own routes → `path(posts::show, &post)` in a handler,
     `ctx.url_for(posts::show, id)` in a mailer or worker,
     `{{ path(to='posts::show', id=post.id) }}` in a view. A renamed handler
     then fails to compile instead of leaving a dead link. Goes with: routes

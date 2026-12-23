@@ -136,8 +136,6 @@ Add `-c`/`--config` to print the fully-resolved config, after environment substi
 myapp-cli doctor --config --environment production
 ```
 
-`--production` still works as a deprecated alias for `--environment production`.
-
 ## 7. Ship it
 
 Copy the binary and the `config/` folder to the server (no source, no `Cargo.lock`, no toolchain needed):

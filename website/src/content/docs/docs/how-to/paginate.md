@@ -1,6 +1,6 @@
 ---
 title: Paginate query results
-description: Page over a model query with paginate, accept page/page_size from a request with PaginationQuery, and return a Pager or the scaffold's Page<T> from a controller.
+description: Page over a model query with paginate, accept page/page_size from a request with PaginationQuery, and return a Pager from a controller.
 sidebar:
   order: 3
 ---
@@ -31,13 +31,12 @@ pub struct ListQueryParams {
 
 ```rust
 pub async fn list(Query(params): Query<ListQueryParams>) -> Result<Response> {
-    let page = Post::query()
-        .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
+    let page = Post::filter(params.title.as_deref().map(|t| Post::title.contains(t)))
         .order(Post::id)
         .paginate(params.pagination.page, params.pagination.page_size)
         .await?;
 
-    format::json(Pager::from(page.map(PostView::from)))
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 ```
 
@@ -77,34 +76,9 @@ pub struct Page<T> {
 }
 ```
 
-Map the items onto a view before you serialize — `page.map(PostView::from)` — rather than putting the model itself on the wire.
+Map the items onto a view before you serialize — `page.map(|post| PostView::new(&post))` — rather than putting the model itself on the wire.
 
-## 5. The scaffold's typed envelope
-
-A generated `list` handler answers with `Page<T>` (`src/views/common.rs`), not `Pager` directly, because the typed React frontend needs a `ts-rs`-exported type and a flat body is easier to consume:
-
-```json
-{
-  "items": [ { "id": 1, "title": "..." } ],
-  "page": 2,
-  "page_size": 25,
-  "total_pages": 4,
-  "total_items": 87
-}
-```
-
-The metadata field names are `PagerMeta`'s, so there is one pagination vocabulary in the app whichever envelope a handler returns. Build it from a paginated query rather than by hand — that is what keeps the two in step:
-
-```rust
-let page = Post::query()
-    .order(Post::id)
-    .paginate(pagination.page, pagination.page_size)
-    .await?;
-
-Ok(Json(Page::from_orm(page)))
-```
-
-`Page::from_orm` maps each model through `T: From<M>` — the `impl From<Post> for PostView` the scaffold already generates.
+A scaffold's `index` answers with the same `Pager`. In an app with a TypeScript frontend, `frontend/src/pager.ts` is its type there: `Pager<PostView>`.
 
 ## Result
 

@@ -138,12 +138,11 @@ use loco_rs::prelude::*;
 pub async fn show(
     Format(respond_to): Format,
     ViewEngine(v): ViewEngine<TeraView>,
-    Path(id): Path<i64>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    let post = Post::find(Id::new(id)).await?;
     format::respond_to(&respond_to)
-        .html(|| format::render().view(&v, "posts/show.html", data!({"post": PostResponse::from(&post)})))
-        .json(|| format::json(PostResponse::from(&post)))
+        .html(|| format::render().view(&v, "posts/show.html", data!({"post": PostView::new(&post)})))
+        .json(|| format::json(PostView::new(&post)))
         .render()
 }
 ```
@@ -153,7 +152,7 @@ pub async fn show(
 When the HTML view and the JSON body show the same data, `format::respond_with` is the one-liner — the view gets `data` under `key`, JSON gets `data` itself:
 
 ```rust
-format::respond_with(&v, &respond_to, "posts/show.html", PostResponse::from(&post))
+format::respond_with(&v, &respond_to, "posts/show.html", PostView::new(&post))
 ```
 
 ## 6. Serve every route as JSON: the `respond_to` middleware

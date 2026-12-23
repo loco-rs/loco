@@ -38,7 +38,7 @@ async fn create(
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
     // `create_from` is your own method on `impl Post`; render through the view, not the model.
-    let post = PostView::from(Post::create_from(&params).await?);
+    let post = PostView::new(&Post::create_from(&params).await?);
 
     if turbo.0 {
         let stream = TurboStream::prepend("posts", "")
