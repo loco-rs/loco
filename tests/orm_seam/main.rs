@@ -139,6 +139,18 @@ async fn show_model(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Resul
     Ok(Json(NoteView::from(note?)).into_response())
 }
 
+// Finds by a text from the body, through the model error type.
+async fn by_slug(State(ctx): State<AppContext>, Json(p): Json<NoteParams>) -> Result<Response> {
+    let note: ModelResult<Option<Note>> = Note::query()
+        .filter(Note::slug.eq(p.slug))
+        .first()
+        .on(&ctx.db)
+        .await
+        .map_err(ModelError::from);
+    let note = note?.ok_or(loco_rs::Error::NotFound)?;
+    Ok(Json(NoteView::from(note)).into_response())
+}
+
 // The `Db` is also a plain axum state.
 async fn count(State(db): State<Db>) -> Result<Response> {
     let n = Note::query().count().on(&db).await?;
@@ -194,6 +206,7 @@ impl Hooks for SeamApp {
     fn routes(routes: &mut RouteSet) {
         routes.scope("/notes", |notes| {
             notes.post("/", create);
+            notes.post("/by_slug", by_slug);
             notes.get("/count", count);
             notes.get("/{id}", show);
             notes.get("/{id}/model", show_model);
@@ -461,6 +474,68 @@ async fn orm_errors_answer_with_their_status() {
     .await;
 }
 
+/// A NUL in a text value: PostgreSQL cannot store it, which is the client's mistake (400);
+/// SQLite can, so the note is created.
+#[tokio::test]
+async fn a_nul_in_a_text_value_is_a_bad_request() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, server) = boot(&test_db).await;
+        let postgres = test_db.uri.starts_with("postgres");
+
+        let res = server
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "nul", "title": "one\0two"}))
+            .await;
+        if postgres {
+            assert_eq!(res.status_code(), StatusCode::BAD_REQUEST);
+            assert_eq!(res.json::<serde_json::Value>()["error"], "bad_request");
+        } else {
+            assert_eq!(res.status_code(), StatusCode::CREATED);
+            assert_eq!(res.json::<serde_json::Value>()["title"], "one\0two");
+        }
+
+        // The same in a condition, as a sign-in looks its email up.
+        let res = server
+            .post("/notes/by_slug")
+            .json(&serde_json::json!({"slug": "a\0b", "title": ""}))
+            .await;
+        let expected = if postgres {
+            StatusCode::BAD_REQUEST
+        } else {
+            StatusCode::NOT_FOUND
+        };
+        assert_eq!(res.status_code(), expected);
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+/// A page number past every row, up to the largest a query string can hold, is an empty page.
+#[tokio::test]
+async fn a_huge_page_number_is_an_empty_page() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, server) = boot(&test_db).await;
+        server
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "only", "title": "Only"}))
+            .await;
+
+        for page in ["2", "9223372036854775807", "18446744073709551615"] {
+            let res = server.get(&format!("/notes/page/{page}")).await;
+            assert_eq!(res.status_code(), StatusCode::OK, "page {page}");
+            let body: serde_json::Value = res.json();
+            assert_eq!(body["results"], serde_json::json!([]), "page {page}");
+            assert_eq!(body["pagination"]["total_items"], 1, "page {page}");
+        }
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
 async fn status_of(err: impl Into<loco_rs::Error>) -> (StatusCode, serde_json::Value) {
     let response = err.into().into_response();
     let status = response.status();
@@ -504,6 +579,13 @@ async fn every_orm_error_maps_to_a_status() {
             },
             StatusCode::UNPROCESSABLE_ENTITY,
             "aborted",
+        ),
+        (
+            E::InvalidText {
+                message: "x".into(),
+            },
+            StatusCode::BAD_REQUEST,
+            "bad_request",
         ),
         (
             E::Deadlock,
