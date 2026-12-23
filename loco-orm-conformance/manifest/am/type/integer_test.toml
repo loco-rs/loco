@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_simple_values"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_random_objects_cast_to_nil"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_random_objects_cast_to_nil"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__type__integer__test_casting_objects_without_to_i"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_casting_objects_without_to_i"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__type__integer__test_casting_nan_and_infinity"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_casting_nan_and_infinity"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_casting_booleans_for_database"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_casting_booleans_for_database"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_casting_duration"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_casting_duration"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_casting_string_for_database"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_casting_string_for_database"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_casting_empty_string"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_casting_empty_string"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_changed"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_changed?"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_values_below_int_min_value_are_out_of_range"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_values_below_int_min_value_are_out_of_range"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_values_above_int_max_value_are_out_of_range"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_values_above_int_max_value_are_out_of_range"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_very_small_numbers_are_out_of_range"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_very_small_numbers_are_out_of_range"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_very_large_numbers_are_out_of_range"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_very_large_numbers_are_out_of_range"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_normal_numbers_are_in_range"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_normal_numbers_are_in_range"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_int_max_value_is_in_range"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_int_max_value_is_in_range"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_int_min_value_is_in_range"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_int_min_value_is_in_range"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_columns_with_a_larger_limit_have_larger_ranges"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_columns_with_a_larger_limit_have_larger_ranges"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_serialize_cast_value_enforces_range"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_serialize_cast_value_enforces_range"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_deserialising_type_without_max_min"
@@ -173,7 +173,8 @@ area = "activemodel"
 ruby = "test_deserialising_type_without_@max/@min"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3940"
 
 [[test]]
 id = "am__type__integer__test_long_strings_are_truncated_before_being_cast"
@@ -182,7 +183,7 @@ area = "activemodel"
 ruby = "test_long_strings_are_truncated_before_being_cast"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_strings_within_the_byte_cap_are_cast_normally"
@@ -191,7 +192,7 @@ area = "activemodel"
 ruby = "test_strings_within_the_byte_cap_are_cast_normally"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_marshal_round_trip_preserves_behaviour"
@@ -200,4 +201,5 @@ area = "activemodel"
 ruby = "test_Marshal_round-trip_preserves_behaviour"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3940"

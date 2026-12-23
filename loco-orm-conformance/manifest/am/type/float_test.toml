@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_type_cast_float"
 class = "ActiveModel::Type::FloatTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__float__test_type_cast_float_from_invalid_string"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_type_cast_float_from_invalid_string"
 class = "ActiveModel::Type::FloatTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__float__test_changing_float"
@@ -29,4 +29,4 @@ area = "activemodel"
 ruby = "test_changing_float"
 class = "ActiveModel::Type::FloatTest"
 kind = "def"
-status = "untriaged"
+status = "port"

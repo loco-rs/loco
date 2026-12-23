@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_a_class_can_be_registered_for_a_symbol"
 class = "ActiveModel::Type::RegistryTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__registry__test_a_block_can_be_registered"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_a_block_can_be_registered"
 class = "ActiveModel::Type::RegistryTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__registry__test_a_reasonable_error_is_given_when_no_type_is_found"
@@ -29,4 +29,4 @@ area = "activemodel"
 ruby = "test_a_reasonable_error_is_given_when_no_type_is_found"
 class = "ActiveModel::Type::RegistryTest"
 kind = "test"
-status = "untriaged"
+status = "port"

@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_method_serializable_hash_should_work"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_method_serializable_hash_should_work_with_only_option"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_method_serializable_hash_should_work_with_only_option"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_method_serializable_hash_should_work_with_only_option_with_order_of_given_keys"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_method_serializable_hash_should_work_with_only_option_with_order_of_given_keys"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_method_serializable_hash_should_work_with_except_option"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_method_serializable_hash_should_work_with_except_option"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_method_serializable_hash_should_work_with_methods_option"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_method_serializable_hash_should_work_with_methods_option"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_method_serializable_hash_should_work_with_only_and_methods"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_method_serializable_hash_should_work_with_only_and_methods"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_method_serializable_hash_should_work_with_except_and_methods"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_method_serializable_hash_should_work_with_except_and_methods"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_should_raise_nomethoderror_for_non_existing_method"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_should_raise_NoMethodError_for_non_existing_method"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__serialization__test_should_use_read_attribute_for_serialization"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_should_use_read_attribute_for_serialization"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_include_option_with_singular_association"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_include_option_with_singular_association"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_include_option_with_plural_association"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_include_option_with_plural_association"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_include_option_with_empty_association"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_include_option_with_empty_association"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_include_option_with_ary"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_include_option_with_ary"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_multiple_includes"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_multiple_includes"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_include_with_options"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_include_with_options"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_nested_include"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_nested_include"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_only_include"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_only_include"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_except_include"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_except_include"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_multiple_includes_with_options"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_multiple_includes_with_options"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serialization__test_all_includes_with_options"
@@ -182,4 +182,4 @@ area = "activemodel"
 ruby = "test_all_includes_with_options"
 class = "SerializationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

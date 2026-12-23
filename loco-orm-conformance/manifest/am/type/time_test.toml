@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_type_cast_time"
 class = "ActiveModel::Type::TimeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__time__test_user_input_in_time_zone"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_user_input_in_time_zone"
 class = "ActiveModel::Type::TimeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__time__test_serialize_cast_value_is_equivalent_to_serialize_after_cast"
@@ -29,4 +29,4 @@ area = "activemodel"
 ruby = "test_serialize_cast_value_is_equivalent_to_serialize_after_cast"
 class = "ActiveModel::Type::TimeTest"
 kind = "test"
-status = "untriaged"
+status = "port"

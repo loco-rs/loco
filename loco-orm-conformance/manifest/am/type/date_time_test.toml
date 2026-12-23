@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_type_cast_datetime_and_timestamp"
 class = "ActiveModel::Type::DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__date_time__test_string_to_time_with_timezone"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_string_to_time_with_timezone"
 class = "ActiveModel::Type::DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__date_time__test_hash_to_time"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_hash_to_time"
 class = "ActiveModel::Type::DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__date_time__test_hash_with_wrong_keys"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_hash_with_wrong_keys"
 class = "ActiveModel::Type::DateTimeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__date_time__test_serialize_cast_value_is_equivalent_to_serialize_after_cast"
@@ -47,4 +47,4 @@ area = "activemodel"
 ruby = "test_serialize_cast_value_is_equivalent_to_serialize_after_cast"
 class = "ActiveModel::Type::DateTimeTest"
 kind = "test"
-status = "untriaged"
+status = "port"

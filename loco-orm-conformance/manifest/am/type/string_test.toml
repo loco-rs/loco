@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_type_casting"
 class = "ActiveModel::Type::StringTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__string__test_type_casting_for_database"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_type_casting_for_database"
 class = "ActiveModel::Type::StringTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__type__string__test_cast_strings_are_mutable"
@@ -29,7 +29,8 @@ area = "activemodel"
 ruby = "test_cast_strings_are_mutable"
 class = "ActiveModel::Type::StringTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3940"
 
 [[test]]
 id = "am__type__string__test_values_are_duped_coming_out"
@@ -38,4 +39,4 @@ area = "activemodel"
 ruby = "test_values_are_duped_coming_out"
 class = "ActiveModel::Type::StringTest"
 kind = "test"
-status = "untriaged"
+status = "port"

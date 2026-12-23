@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_type_cast_big_integer"
 class = "ActiveModel::Type::BigIntegerTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__big_integer__test_small_values"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_small_values"
 class = "ActiveModel::Type::BigIntegerTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__big_integer__test_large_values"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_large_values"
 class = "ActiveModel::Type::BigIntegerTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__big_integer__test_integer_like_classes_that_are_greater_than_4_bytes_still_serialize"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_integer_like_classes_that_are_greater_than_4_bytes_still_serialize"
 class = "ActiveModel::Type::BigIntegerTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__big_integer__test_serialize_cast_value_is_equivalent_to_serialize_after_cast"
@@ -47,4 +47,4 @@ area = "activemodel"
 ruby = "test_serialize_cast_value_is_equivalent_to_serialize_after_cast"
 class = "ActiveModel::Type::BigIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"

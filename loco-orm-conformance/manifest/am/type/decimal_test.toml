@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_type_cast_decimal"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_type_cast_decimal_from_invalid_string"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_type_cast_decimal_from_invalid_string"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_type_cast_decimal_from_float_with_large_precision"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_type_cast_decimal_from_float_with_large_precision"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_type_cast_from_float_with_unspecified_precision"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_type_cast_from_float_with_unspecified_precision"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_type_cast_decimal_from_rational_with_precision"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_type_cast_decimal_from_rational_with_precision"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_type_cast_decimal_from_rational_with_precision_and_scale"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_type_cast_decimal_from_rational_with_precision_and_scale"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_type_cast_decimal_from_rational_without_precision_defaults_to_18_36"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_type_cast_decimal_from_rational_without_precision_defaults_to_18_36"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_type_cast_decimal_from_object_responding_to_d"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_type_cast_decimal_from_object_responding_to_d"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_changed"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_changed?"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__type__decimal__test_scale_is_applied_before_precision_to_prevent_rounding_errors"
@@ -92,4 +92,4 @@ area = "activemodel"
 ruby = "test_scale_is_applied_before_precision_to_prevent_rounding_errors"
 class = "ActiveModel::Type::DecimalTest"
 kind = "def"
-status = "untriaged"
+status = "port"

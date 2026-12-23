@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_should_not_include_root_in_JSON_(class_method)"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_should_include_root_in_json_if_include_root_in_json_is_true"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_should_include_root_in_JSON_if_include_root_in_json_is_true"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_should_include_root_in_json_option_even_if_the_default_is_set_to_false"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_should_include_root_in_JSON_(option)_even_if_the_default_is_set_to_false"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_should_not_include_root_in_json_option"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_should_not_include_root_in_JSON_(option)"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_should_include_custom_root_in_json"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_should_include_custom_root_in_JSON"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_should_encode_all_encodable_attributes"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_should_encode_all_encodable_attributes"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_should_allow_attribute_filtering_with_only"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_should_allow_attribute_filtering_with_only"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_should_allow_attribute_filtering_with_except"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_should_allow_attribute_filtering_with_except"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_methods_are_called_on_object"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_methods_are_called_on_object"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_should_return_hash_for_errors"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_should_return_Hash_for_errors"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_serializable_hash_should_not_modify_options_passed_in_argument"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_serializable_hash_should_not_modify_options_passed_in_argument"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_serialize_timestamps"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_as_json_should_serialize_timestamps"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_return_a_hash_if_include_root_in_json_is_true"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_as_json_should_return_a_hash_if_include_root_in_json_is_true"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_work_with_root_option_set_to_true"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_as_json_should_work_with_root_option_set_to_true"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_work_with_root_option_set_to_string"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_as_json_should_work_with_root_option_set_to_string"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_allow_attribute_filtering_with_except"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_as_json_should_allow_attribute_filtering_with_except"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_allow_attribute_filtering_with_only"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_as_json_should_allow_attribute_filtering_with_only"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_work_with_methods_options"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_as_json_should_work_with_methods_options"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_work_with_include_option"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_as_json_should_work_with_include_option"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_work_with_include_option_paired_with_only_filter"
@@ -182,7 +182,7 @@ area = "activemodel"
 ruby = "test_as_json_should_work_with_include_option_paired_with_only_filter"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_work_with_include_option_paired_with_except_filter"
@@ -191,7 +191,7 @@ area = "activemodel"
 ruby = "test_as_json_should_work_with_include_option_paired_with_except_filter"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_from_json_should_work_without_a_root_class_attribute"
@@ -200,7 +200,7 @@ area = "activemodel"
 ruby = "test_from_json_should_work_without_a_root_(class_attribute)"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_from_json_should_work_without_a_root_method_parameter"
@@ -209,7 +209,7 @@ area = "activemodel"
 ruby = "test_from_json_should_work_without_a_root_(method_parameter)"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_from_json_should_work_with_a_root_method_parameter"
@@ -218,7 +218,7 @@ area = "activemodel"
 ruby = "test_from_json_should_work_with_a_root_(method_parameter)"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_custom_as_json_should_be_honored_when_generating_json"
@@ -227,7 +227,7 @@ area = "activemodel"
 ruby = "test_custom_as_json_should_be_honored_when_generating_json"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_custom_as_json_options_should_be_extensible"
@@ -236,7 +236,7 @@ area = "activemodel"
 ruby = "test_custom_as_json_options_should_be_extensible"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__serializers__json_serialization__test_class_model_name_should_be_json_encodable"
@@ -245,4 +245,4 @@ area = "activemodel"
 ruby = "test_Class.model_name_should_be_JSON_encodable"
 class = "JsonSerializationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
