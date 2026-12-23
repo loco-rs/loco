@@ -1321,7 +1321,7 @@ Order::query().build(Order::new().set(Order::shop_id, 1).set(Order::id, 123)).to
 # Ok(()) }
 ```
 
-`#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests). `digest` writes it and refuses a password over 72 bytes with a `TooLong` validation error, `authenticate` is Rails'
+`#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests). `digest` writes it and refuses a password over 72 bytes with a `PasswordTooLong` validation error ("is too long"), `authenticate` is Rails'
 `authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches. A missing or
 empty password answers `None` without a statement; a call with no conditions or no password does not compile:
 
@@ -1347,6 +1347,12 @@ User::query()
     .await?;                                                     // Some(user)
 # Ok(()) }
 ```
+
+`#[has_secure_password]` on the struct adds the virtual `password`. Assigning it writes the digest at once, so a new
+record has it before it is saved; an empty password changes nothing and `None` clears the digest. `user.password_salt()` is
+the salt of the stored digest. A column without `cost` follows `loco_orm::password::set_cost(n)` (Rails
+`BCrypt::Engine.cost =`), and `loco_orm::password::set_min_cost(true)` (Rails `ActiveModel::SecurePassword.min_cost =`) gives
+every new digest the lowest cost, whatever its column says; an app booted in the test environment has it on.
 
 `tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
 
@@ -1480,9 +1486,29 @@ assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 ```
 
 `Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
-`attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and refuses `NaN` / infinity (Rails'
-`FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
-`DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
+`attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and makes `NaN` / infinity nil; a number its column cannot hold fails the
+write. `StringAttr` prints a float the way Ruby does (`1.0`). `DateTimeAttr` and `TimeAttr` read
+`"2020-01-01 10:00:00"`, `"Wed, 04 Sep 2013 03:00:00 EAT"` and `"06:07:08+09:00"`, and apply the offset. `DecimalAttr`
+rounds a float to the scale, then to the precision. `BigIntegerAttr` holds a whole number past 64 bits in a `numeric`
+column. `AttributeInput` also carries a date, a fraction, JSON and bytes for custom types.
+
+A type tells whether an assignment is a change from what was assigned as well as from the two values
+(`Type::Value#changed?`):
+
+```rust
+use loco_orm::cast::DecimalAttr;
+use loco_orm::types::{AttributeInput, AttributeType};
+
+type Price = DecimalAttr<8, 2>;
+let zero = Price::cast("0".into()).unwrap();
+let changed = |text: &str| {
+    let input = AttributeInput::from(text);
+    let new = Price::cast(input.clone()).unwrap();
+    Price::changed_by(zero.as_ref(), new.as_ref(), &input)
+};
+assert!(!changed("0.0"));
+assert!(changed("free")); // casts to 0, and is not a number
+```
 
 Not built (known gap): array and range type objects. Not ported (deliberately): in-place mutation of an attribute (`<<`),
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
@@ -1520,6 +1546,12 @@ included relation in the order `include` names it. A Loco model's column order i
 the table), so declare the fields in the table's order, as `generate model` does. `Spec::method` names a computed key
 for an included level; `root("name")` wraps the outer object only, and an included relation never gets a root.
 `loco-orm-corpus/apps/jsonx2` runs these options against ActiveRecord.
+
+`to_json` gives the text, `as_json` the same as a `serde_json::Value`, and `serializable_hash` the keys without a root.
+A `Serializable` is itself `Serialize`, so a hand-written `Serialize` can hand on a narrower view of its record.
+`no_columns()` is Rails' `only: []`: just the computed keys and the included relations.
+`loco_orm::serializable::from_json::<Author>(text, include_root)` reads a record back, from inside the outer object when
+`include_root` is true. `ValidationErrors` serializes as Rails' `errors.to_json`: `{"name":["can't be blank"]}`.
 
 `only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
 relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
@@ -1874,7 +1906,7 @@ anything is sent. `tests/xf_decimal_scale.rs` runs this on SQLite and PostgreSQL
 
 ## 545. The password reset token
 
-Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token).on(db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
+Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token).on(db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). With `#[has_secure_password]` these are `user.password_reset_token()`, `user.password_reset_token_expires_in()`, `User::find_by_password_reset_token(token)` and `User::find_by_password_reset_token_or_fail(token)`. The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 525. Time-zone-aware attributes
 
