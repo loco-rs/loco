@@ -206,6 +206,15 @@ pub fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
     }
 }
 
+/// The bcrypt cost of a `has_secure_password` digest.
+#[derive(Clone, Copy)]
+pub enum PasswordCost {
+    /// `cost = n`.
+    Declared(u32),
+    /// None written: bcrypt's default, or the application's.
+    Default,
+}
+
 /// Which managed timestamp a field is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Stamp {
@@ -265,7 +274,7 @@ pub struct FieldInfo {
     pub(crate) secure_token: Option<usize>,
     /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`):
     /// the digest column; the cost is the bcrypt cost.
-    pub(crate) secure_password: Option<Option<u32>>,
+    pub(crate) secure_password: Option<PasswordCost>,
     /// `secure_password(reset_token(expires_in = secs))`: the password-reset token's life; `None` for
     /// `reset_token = false` (Rails `has_secure_password reset_token: ..`, default 15 minutes).
     pub(crate) secure_reset_expires: Option<u64>,

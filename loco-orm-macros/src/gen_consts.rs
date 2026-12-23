@@ -2,7 +2,7 @@
 
 use crate::{
     format_ident, pluralize, quote, snake_case, type_text, Error, FieldKind, Generator, Ident,
-    IdentExt, RelationKind, Result, Spanned, ToTokens, Tokens, Type,
+    IdentExt, PasswordCost, RelationKind, Result, Spanned, ToTokens, Tokens, Type,
 };
 
 impl Generator<'_> {
@@ -581,13 +581,15 @@ impl Generator<'_> {
             })
             .collect();
         tokens.extend(self.fields.iter().filter_map(|f| {
-            let declared = f.secure_password?;
-            let cost = declared.unwrap_or(12);
-            let undeclared = declared.is_none().then(|| {
-                quote!(
-                    const COST_DECLARED: bool = false;
-                )
-            });
+            let (cost, undeclared) = match f.secure_password? {
+                PasswordCost::Declared(cost) => (cost, None),
+                PasswordCost::Default => {
+                    let undeclared = quote!(
+                        const COST_DECLARED: bool = false;
+                    );
+                    (12, Some(undeclared))
+                }
+            };
             let ident = &f.ident;
             let attribute = ident.unraw().to_string();
             let attribute = attribute.strip_suffix("_digest").unwrap_or(&attribute);

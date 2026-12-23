@@ -4,8 +4,8 @@ use crate::{
     crate_tokens, format_ident, int_value, is_date, is_integer, is_naive_datetime, is_string,
     is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value, quote,
     string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt, Meta,
-    MorphInfo, MorphTarget, ParseStream, Parser, Punctuated, RelationDecl, RelationKind, Result,
-    Rule, Spanned, Stamp, ToTokens, Token, Tokens, Type, RESERVED,
+    MorphInfo, MorphTarget, ParseStream, Parser, PasswordCost, Punctuated, RelationDecl,
+    RelationKind, Result, Rule, Spanned, Stamp, ToTokens, Token, Tokens, Type, RESERVED,
 };
 
 /// `special_case` is the context variant `SpecialCase`.
@@ -310,7 +310,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
     // `#[column(decimal(p, s))]`: the scale Rails rounds an assigned decimal to.
     let mut decimal_scale: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
-    let mut secure_password: Option<Option<u32>> = None;
+    let mut secure_password: Option<PasswordCost> = None;
     let mut secure_reset_expires: Option<u64> = Some(900);
     let mut secure_initialize = false;
     let mut initial: Option<syn::Path> = None;
@@ -375,9 +375,11 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                         )?);
                     }
                     ("apply_to_nil", Meta::Path(_)) => normalize_nil = true,
-                    ("secure_password", Meta::Path(_)) => secure_password = Some(None),
+                    ("secure_password", Meta::Path(_)) => {
+                        secure_password = Some(PasswordCost::Default);
+                    }
                     ("secure_password", Meta::List(list)) => {
-                        let mut declared = None;
+                        let mut declared = PasswordCost::Default;
                         for inner in
                             list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
                         {
@@ -390,7 +392,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                                             "a bcrypt cost is 4 to 31",
                                         ));
                                     }
-                                    declared = Some(cost);
+                                    declared = PasswordCost::Declared(cost);
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("reset_token") => {
                                     let Expr::Lit(syn::ExprLit {
