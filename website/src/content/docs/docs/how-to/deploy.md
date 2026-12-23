@@ -112,7 +112,7 @@ Both secrets need at least 32 random characters; the app does not start with a s
 ```sh
 export DATABASE_URL='postgres://user:password@db-host:5432/myapp_production'
 export JWT_SECRET="$(openssl rand -hex 32)"
-export SESSION_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
+export SESSION_SECRET="$(openssl rand -hex 64)"
 export HOST='https://myapp.example.com'
 ```
 

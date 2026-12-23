@@ -131,6 +131,12 @@ fn now() -> u64 {
     u64::try_from(crate::clock::now().timestamp()).unwrap_or(0)
 }
 
+/// The signing key in a configured secret, which is standard base64 with its
+/// padding.
+pub(crate) fn decode_secret(secret: &str) -> Result<Vec<u8>, base64::DecodeError> {
+    STANDARD.decode(secret)
+}
+
 fn decode_segment<T: DeserializeOwned>(segment: &str) -> JWTResult<T> {
     let bytes = URL_SAFE_NO_PAD.decode(segment).map_err(JWTError::Base64)?;
     Ok(serde_json::from_slice(&bytes)?)
@@ -159,9 +165,7 @@ impl JWT {
     }
 
     fn key(&self) -> JWTResult<Vec<u8>> {
-        STANDARD
-            .decode(&self.secret)
-            .map_err(JWTError::InvalidSecret)
+        decode_secret(&self.secret).map_err(JWTError::InvalidSecret)
     }
 
     /// Generates a new JWT with specified claims and an expiration time.

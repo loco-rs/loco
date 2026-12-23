@@ -96,13 +96,13 @@ database:
 # Authentication Configuration
 auth:
   # Signs the session cookie. The app does not start without one of at least 32
-  # random characters. Generate it with `openssl rand -base64 64`.
+  # random characters. Generate it with `openssl rand -hex 64`.
   session:
     secret: <%= get_env(name="SESSION_SECRET") %>
   # JWT authentication
   jwt:
     # Secret key for token generation and verification, at least 32 characters
-    # of base64. Generate it with `openssl rand -base64 64`.
+    # of base64. Generate it with `openssl rand -hex 64`.
     secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds
     expiration: 604800 # 7 days

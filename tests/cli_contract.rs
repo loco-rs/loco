@@ -391,6 +391,14 @@ fn an_unsafe_production_config_stops_start_and_doctor() {
     let mailer = "mailer: { smtp: { enable: true, host: localhost, secure: true, port: <%= \
                   get_env(name=\"MAILER_PASSWORD\") %>  } }\n";
 
+    // Good session secrets that are not base64, so they sign no token.
+    const URL_SAFE: &str = "kX3vQ9zR7mB2nL8w-T5cY1hJ6gF4dS0a_PuE";
+    const TWO_LINES: &str = "kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aP\ncY1hJ6gF";
+    let jwt = PRODUCTION.replace(
+        "auth:\n",
+        "auth:\n  jwt: { secret: <%= get_env(name=\"SESSION_SECRET\") %>, expiration: 60 }\n",
+    );
+
     // name, config, session secret, what the error names
     let cases = [
         (
@@ -430,6 +438,17 @@ fn an_unsafe_production_config_stops_start_and_doctor() {
             middleware("{ cors: { enable: true } }"),
             SESSION_SECRET,
             "allow_origins",
+        ),
+        ("jwt", jwt.clone(), URL_SAFE, "auth.jwt.secret"),
+        (
+            "jwt-lines",
+            // Unquoted, two lines are not valid YAML either.
+            jwt.replace(
+                "<%= get_env(name=\"SESSION_SECRET\") %>",
+                "\"<%= get_env(name='SESSION_SECRET') %>\"",
+            ),
+            TWO_LINES,
+            "auth.jwt.secret",
         ),
         (
             "bad-value",

@@ -149,7 +149,7 @@ fn session_stanza(env: &str) -> Vec<String> {
         "session:".to_string(),
         "  # Signs the session cookie. Production reads SESSION_SECRET and needs at least"
             .to_string(),
-        "  # 32 random characters: `openssl rand -base64 64`.".to_string(),
+        "  # 32 random characters: `openssl rand -hex 64`.".to_string(),
         format!("  secret: {secret}"),
         "  # Where sessions live: `cookie` (the cookie holds the data), or `database` /"
             .to_string(),

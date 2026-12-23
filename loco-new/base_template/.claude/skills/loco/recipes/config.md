@@ -198,7 +198,7 @@ closest valid key. The app's own values go under `settings:`, which is free-form
 
 Production does not start with a missing, short (under 32 characters),
 placeholder or development `auth.session.secret` or `auth.jwt.secret`, nor with
-an empty `server.hosts`. Generate a secret with `openssl rand -base64 64`.
+an empty `server.hosts`. Generate a secret with `openssl rand -hex 64`.
 
 `cargo loco config show` prints the merged config with the secrets as
 `[secret]`.

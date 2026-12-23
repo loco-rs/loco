@@ -210,7 +210,7 @@ auth:
 ```
 
 Production does not start unless both are random and at least 32 characters:
-`openssl rand -base64 64`. The ones `loco new` wrote for development and test are
+`openssl rand -hex 64`. The ones `loco new` wrote for development and test are
 refused there.
 
 Never `std::env::var` in handler code. Token location (bearer header by

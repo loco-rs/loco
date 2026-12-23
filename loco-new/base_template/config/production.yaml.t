@@ -213,7 +213,7 @@ auth:
     # Secret key for token generation and verification. Required: a secret
     # committed to the repository is a secret your users can forge tokens with.
     # The app does not start with a secret from development.yaml or test.yaml,
-    # nor with a short one. Generate it with `openssl rand -base64 64`.
+    # nor with a short one. Generate it with `openssl rand -hex 64`.
     secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds
     expiration: 604800 # 7 days
@@ -223,7 +223,7 @@ auth:
 auth:
   # Signs the session cookie, which carries flash messages and validation
   # errors to the next page. The app does not start with a short one or one
-  # from development.yaml. Generate it with `openssl rand -base64 64`.
+  # from development.yaml. Generate it with `openssl rand -hex 64`.
   session:
     secret: <%= get_env(name="SESSION_SECRET") %>
 {%- endif %}
