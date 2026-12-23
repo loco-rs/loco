@@ -1,0 +1,1 @@
+//! `naming_test.rb`.

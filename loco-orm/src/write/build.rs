@@ -2,6 +2,7 @@
 //! model. The columns a new row must be given are checked when it is written.
 
 use std::marker::PhantomData;
+use std::sync::OnceLock;
 
 use crate::col::Virtual;
 use crate::error::{Error, ErrorKind, Result, ValidationErrors};
@@ -24,6 +25,8 @@ use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 #[must_use = "a new record does nothing until `.create(db)` is awaited"]
 pub struct Build<M> {
     values: Vec<(&'static str, Bind)>,
+    /// `values` with the digest of an assigned password, once something has read it.
+    hashed: OnceLock<Vec<(&'static str, Bind)>>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -31,6 +34,7 @@ impl<M> Clone for Build<M> {
     fn clone(&self) -> Self {
         Self {
             values: self.values.clone(),
+            hashed: self.hashed.clone(),
             model: PhantomData,
         }
     }
@@ -110,6 +114,7 @@ impl<M: Model> Build<M> {
     pub fn __start(values: Vec<(&'static str, Bind)>) -> Self {
         Self {
             values,
+            hashed: OnceLock::new(),
             model: PhantomData,
         }
     }
@@ -122,20 +127,52 @@ impl<M: Model> Build<M> {
     where
         K: SetKey<M, V, W>,
     {
-        key.__put(value, &mut self.values);
+        let values = self.values_mut();
+        let before = values.len();
+        key.__put(value, values);
+        if let Some((name, _)) = values.get(before) {
+            crate::password::cleared::<M, _>(values, name);
+        }
         self
+    }
+
+    /// The values, with the digest of an assigned password: made here on the first read, so that a
+    /// create nobody read a digest from can make it off the async workers.
+    fn read(&self) -> &Vec<(&'static str, Bind)> {
+        if M::PASSWORDS.is_empty() || !crate::password::pending::<M, _>(&self.values) {
+            return &self.values;
+        }
+        self.hashed.get_or_init(|| {
+            let mut values = self.values.clone();
+            M::__assigned(&mut values);
+            values
+        })
+    }
+
+    /// The values to change: a digest that was read stays the one the create stores.
+    fn values_mut(&mut self) -> &mut Vec<(&'static str, Bind)> {
+        if let Some(hashed) = self.hashed.take() {
+            self.values = hashed;
+        }
+        &mut self.values
+    }
+
+    /// The values the create starts from.
+    fn into_values(self) -> Vec<(&'static str, Bind)> {
+        self.hashed.into_inner().unwrap_or(self.values)
     }
 
     /// Run the rules of this context as well (Rails `save(context: :name)`).
     pub fn context(mut self, context: impl ValidationContext) -> Self {
         let mask = M::__context_mask(context.context_name());
-        self.values.push((CONTEXT, Bind::I64(mask.cast_signed())));
+        self.values_mut()
+            .push((CONTEXT, Bind::I64(mask.cast_signed())));
         self
     }
 
     /// Create without running the model's `#[validate]` rules (Rails `save(validate: false)`).
     pub fn skip_validation(mut self) -> Self {
-        self.values.push((SKIP_VALIDATION, Bind::Bool(true)));
+        self.values_mut().push((SKIP_VALIDATION, Bind::Bool(true)));
         self
     }
 
@@ -144,19 +181,19 @@ impl<M: Model> Build<M> {
     /// and nothing of it is written.
     pub fn will_change<C: Column<Model = M> + Virtual>(mut self, column: C) -> Self {
         let _ = column;
-        self.values
+        self.values_mut()
             .push((C::FORCED, Bind::Null(<C::Type as SqlType>::LOGICAL)));
         self
     }
 
     /// The values the write sends: generated columns filled, normalizers run.
     fn generated(&self) -> Vec<(&'static str, Bind)> {
-        M::__generated(self.values.clone())
+        M::__generated(self.read().clone())
     }
 
     /// The values to insert, or `Blank` for each column the row must be given and was not.
     async fn finished(self) -> Result<Vec<(&'static str, Bind)>> {
-        let values = crate::password::generated::<M>(Given::Raw(self.values)).await?;
+        let values = crate::password::generated::<M>(Given::Raw(self.into_values())).await?;
         match missing::<M>(&values) {
             Some(errors) => Err(Error::Validation(errors)),
             None => Ok(values),
@@ -197,7 +234,7 @@ impl<M: Model> Build<M> {
 
     /// Like `validate`, and also the rules that query the database (`unique`), on `db`.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
-        let given = Given::Raw(self.values.clone());
+        let given = Given::Raw(self.hashed.get().unwrap_or(&self.values).clone());
         let values = crate::password::generated::<M>(given).await?;
         crate::write::validate_new_with::<M, E>(&values, db).await
     }
@@ -250,7 +287,12 @@ impl<M: Model> Build<M> {
 
     /// The value set for `name`, the last one when it was set twice.
     fn bind_of(&self, name: &str) -> Option<&Bind> {
-        self.values
+        let values = if crate::password::is_digest::<M>(name) {
+            self.read()
+        } else {
+            &self.values
+        };
+        values
             .iter()
             .rev()
             .find(|(column, _)| *column == name)
@@ -286,7 +328,7 @@ impl<M: Model> Build<M> {
     /// one to write (`topic.changes` of `Topic.new(title: ..)`).
     #[must_use]
     pub fn changes(&self) -> Vec<AttributeChange<M>> {
-        new_record_changes::<M>(&self.values)
+        new_record_changes::<M>(self.read())
     }
 
     /// Whether the builder sets the column (`will_save_change_to_attribute?` of a new record).
@@ -302,7 +344,12 @@ impl<M: Model> Build<M> {
         column: C,
     ) -> Option<(Option<C::Type>, Option<C::Type>)> {
         let _ = column;
-        new_record_change_to::<M, C>(&self.values)
+        let values = if crate::password::is_digest::<M>(C::NAME) {
+            self.read()
+        } else {
+            &self.values
+        };
+        new_record_change_to::<M, C>(values)
     }
 
     /// Whether the builder changes the key of a document column (Rails `color_changed?`).
@@ -341,17 +388,17 @@ fn missing<M: Model>(values: &[(&'static str, Bind)]) -> Option<ValidationErrors
 
 impl<M: Model> NewRow<M> for Build<M> {
     fn __values(self) -> Vec<(&'static str, Bind)> {
-        M::__generated(self.values)
+        M::__generated(self.into_values())
     }
 
     fn __given_row(self) -> Given {
-        Given::Raw(self.values)
+        Given::Raw(self.into_values())
     }
 }
 
 impl<M: Model> PartialRow<M> for Build<M> {
     fn __partial(self) -> Vec<(&'static str, Bind)> {
-        M::__generated(self.values)
+        M::__generated(self.into_values())
     }
 }
 

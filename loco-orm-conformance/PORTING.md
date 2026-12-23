@@ -1,6 +1,6 @@
 # Porting a Rails test
 
-The conformance suite ports Rails' own Active Record and Arel tests (PLAN §4.5,
+The conformance suite ports Rails' own Active Record, Arel and Active Model tests (PLAN §4.5,
 §5). Each port asks loco-orm the same question the Rails test asked. The
 oracle then compares the answer with what Rails actually produced, which is
 recorded in `oracle/traces/`. A port never writes an expected value by hand.
@@ -11,6 +11,7 @@ recorded in `oracle/traces/`. A port never writes an expected value by hand.
   `arel associations callbacks migrations persistence querying transactions
   validations` and `adapters` (D2909: `adapter_test.rb`, `adapters/postgresql/*`, `adapters/sqlite3/*`, modules named
   `postgresql__<file>`, `sqlite3__<file>`, `adapter_test`).
+  ActiveModel has five, `am_*`; see [ActiveModel](#activemodel).
 - **Module:** one per Rails file, named after the manifest id prefix. For
   example, `calculations_test.rb` has ids `calculations__…`, so its module is
   `mod calculations`. Before its first port a module is declared inline as
@@ -54,7 +55,8 @@ models in `src/arel.rs`.
 | `Cx::arel()` | An Arel test. |
 | `models::*` | Generated skeletons, one per Rails table (`tools/gen_schema.py`). Regenerate them rather than editing. |
 | `check(key, &v)` | `v` must equal Rails' value after Ruby-rule serialisation (`src/ser.rs`). It covers values, `Result`s, `Vec`s, tuples and models. |
-| `check_err(key, &r)` | `r` must be the error Rails raised. Class names map through `oracle/mappings.toml`. |
+| `check_errors(key, &r)` | `r` (a `ValidationErrors`, or what `validate()` returned) must hold the failures Rails held: attribute, type and message, in order. ActiveModel only. |
+| `check_err(key, &r)` | `r` must be the error Rails raised. Class names map through `oracle/mappings.toml` and `oracle/mappings.d/*.toml`. |
 | `capture(fut)` | Runs `fut` and returns `(output, Sql)` with every statement it sent; transaction control is left out. Use `.nth(i)` when there are several. |
 | `check_sql(key, &sql)` | Compares after §5.4 normalisation (case, quoting, whitespace, placeholder style). For Arel, a Rails fragment matches when it is contained in the statement. |
 
@@ -64,7 +66,7 @@ the n-th occurrence explicitly (from 0).
 
 ## When the SQL differs for a known reason
 
-Add an entry to `manifest/sql-equivalences.toml` with one of the closed
+Add an entry to a file of your own in `manifest/sql-equivalences.d/` with one of the closed
 reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc`,
 `bind-vs-literal`, (D74) `star-vs-columns`, `not-equal-spelling` and
 `result-type-cast`, (D79) `unqualified-column` and `exists-select-list`, (D89) `count-derived-table`, or (D92) `outer-join-spelling`. The oracle re-checks that reason structurally on every run.
@@ -105,7 +107,7 @@ An entry that no longer holds is a failure, not a silent pass.
   dialect (its trace says `skip`, or only another dialect's trace has it).
   Use `if known_gap(Dialect::Sqlite, "<slug>") { return; }` when Rails ran
   it and loco-orm cannot yet pass it. The slug must have a row in
-  `research/orm-eval/state/GAPS-PP.md`, and the KPIs count the test as not
+  `research/orm-eval/state/GAPS-PP.md` or in a file of `research/orm-eval/state/gaps/`, and the KPIs count the test as not
   passing.
   Put either call first in the test, before `Mig::new()` or any query: a
   test that returns without one oracle call panics.
@@ -274,6 +276,77 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
 - **Value only.** Where the SQL differs for a reason with no closed name (a grouped
   aggregate's select order and aliases, raw fragments), `check` the value and say why
   in a comment. Use `check_unordered` for key lists.
+
+## ActiveModel
+
+`activemodel/test/cases` runs without a database, so there is one trace per file for both dialects,
+in `oracle/traces/am/`. Manifest ids start with `am__`, and the rows are in `manifest/am/`. Rails' traces
+hold every value, and also the errors each `valid?` left.
+
+| binary | Rails files |
+|---|---|
+| `am_errors` | errors, naming, translation, conversion, model, API, lint, railtie, access |
+| `am_attributes` | attributes, attribute sets, dirty tracking, attribute methods and assignment, normalization, callbacks |
+| `am_validators_a` | length, numericality, comparison, acceptance, absence, presence, `validations_test` |
+| `am_validators_b` | the other files of `validations/` |
+| `am_types` | `type/*`, `type_test`, `secure_password_test`, serialization |
+
+Every Rails file already has its module: `validations/length_validation_test.rb` is
+`tests/am_validators_a/am__validations__length_validation.rs`. Edit that file, not `main.rs`.
+
+**A class without a table.** Rails' tests use plain classes that include `ActiveModel::Validations`,
+`ActiveModel::Attributes` and so on. loco-orm has no model kind for that. Write a `#[model]` with
+`primary_key = none` and never query it: `new`, `set`, `validate`, `changes` and the rest do not touch
+the database. An attribute is an `Option`, as it is nil until it is set.
+
+```rust
+/// `Topic.validates_length_of :title, maximum: 5`.
+#[model(primary_key = none)]
+struct TopicMaximum {
+    #[validate(length(maximum = 5))]
+    title: Option<String>,
+}
+
+#[tokio::test]
+async fn am__validations__length_validation__test_validates_length_of_using_maximum() {
+    let _cx = Cx::active_model().await;
+    let t = TopicMaximum::new().set(TopicMaximum::title, "notvalid").validate();
+    check_errors("L76", &t);        // the errors `valid?` left: attribute, type, message, order
+    check("L76", &t.is_err());      // what the assertion itself compared
+}
+```
+
+- **Rules are part of the struct.** A Rails test adds rules to `Topic` and clears them afterwards. Here
+  each set of rules is a struct of its own, in the test file. Tests with the same rules share it.
+- **`check_errors` with `check`.** `check_errors` reads the errors recorded at the line and does not count
+  as an occurrence of it, so both can name the same key. Use both on every `valid?` / `invalid?`
+  line: `check` alone does not notice a wrong message. It panics on a line without recorded errors.
+- **`assert_predicate x, :invalid?`** records `true`, so check `&t.is_err()`. `refute_predicate x, :valid?`
+  also records the value that makes it pass; look the line up in the trace when in doubt.
+- **Symbols.** Rails answers `[:name]` where loco-orm answers names. Wrap them: `Sym::new(name)`. Error types are
+  `ErrorKind::code()`, compared by `check_errors`.
+- **Generated tests.** `validations/i18n_validation_test.rb` defines tests in a loop (`#{...}` in the row's
+  `ruby`). Such a row serves the assertions of all of them: the n-th generated test is `"L<line>#<n>"`.
+- **NULL.** loco-orm's `length`, `range` and `inclusion` accept NULL (Rails' `allow_nil`). Rails rejects nil
+  unless the rule says `allow_nil`, and `length` with a minimum counts nil as empty. A test that depends on
+  this shows a real difference: record it as a gap, do not bend the port around it.
+- **String ranges.** `inclusion = "aaa"..="bbb"` compares; Rails lists the strings of the range, so `"aaab"` is
+  not in it.
+
+**One file per group.** What would go into a shared file goes into a file named after the binary:
+
+| what | where |
+|---|---|
+| Rails error class to loco-orm error | `oracle/mappings.d/<binary>.toml`, table `[exceptions]`. Two files may map a class only to the same error. Needs a decision, as `mappings.toml` does. |
+| accepted SQL difference | `manifest/sql-equivalences.d/<binary>.toml` |
+| gap named by `known_gap` | `research/orm-eval/state/gaps/<binary>.md`, same columns as `GAPS-PP.md` |
+| decision | row in `research/orm-eval/state/DECISIONS.d/<binary>.md`, text in `decisions/D<number>.md` |
+
+`SCOPE.md` counts the statuses of all rows. Run `scripts/orm/scope.py` after changing them; when two branches
+changed it, run it again instead of merging the file by hand.
+
+Worked examples, one per binary: `am__errors.rs`, `am__attributes_dirty.rs`,
+`am__validations__length_validation.rs`, `am__validations__inclusion_validation.rs`, `am__type__integer.rs`.
 
 ## Running
 

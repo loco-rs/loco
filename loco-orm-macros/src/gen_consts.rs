@@ -2,7 +2,7 @@
 
 use crate::{
     format_ident, pluralize, quote, snake_case, type_text, Error, FieldKind, Generator, Ident,
-    IdentExt, RelationKind, Result, Spanned, ToTokens, Tokens, Type,
+    IdentExt, PasswordCost, RelationKind, Result, Spanned, ToTokens, Tokens, Type,
 };
 
 impl Generator<'_> {
@@ -582,11 +582,19 @@ impl Generator<'_> {
             .collect();
         tokens.extend(self.fields.iter().filter_map(|f| {
             let digest = f.secure_password?;
-            let cost = digest.cost;
             let algorithm = if digest.argon2id {
                 format_ident!("Argon2id")
             } else {
                 format_ident!("Bcrypt")
+            };
+            let (cost, undeclared) = match digest.cost {
+                PasswordCost::Declared(cost) => (cost, None),
+                PasswordCost::Default => {
+                    let undeclared = quote!(
+                        const COST_DECLARED: bool = false;
+                    );
+                    (12, Some(undeclared))
+                }
             };
             let ident = &f.ident;
             let attribute = ident.unraw().to_string();
@@ -603,6 +611,7 @@ impl Generator<'_> {
             Some(quote! {
                 impl #p::SecurePassword for #module::__col::#ident {
                     const COST: u32 = #cost;
+                    #undeclared
                     const ALGORITHM: #p::Algorithm = #p::Algorithm::#algorithm;
                 }
                 #reset

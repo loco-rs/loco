@@ -287,6 +287,8 @@ pub enum ErrorKind {
         /// The longest length the rule accepts (Rails `maximum`), interpolated into the message as `%{count}`.
         count: usize,
     },
+    /// `#[has_secure_password]`: a password of more than 72 bytes (Rails `:password_too_long`).
+    PasswordTooLong,
     /// `length(is)`: not exactly `count`.
     WrongLength {
         /// The exact length the rule demands (Rails `is`), interpolated into the message as `%{count}`.
@@ -396,6 +398,7 @@ impl ErrorKind {
             Self::Accepted => "accepted",
             Self::TooShort { .. } => "too_short",
             Self::TooLong { .. } => "too_long",
+            Self::PasswordTooLong => "password_too_long",
             Self::WrongLength { .. } => "wrong_length",
             Self::In { .. } => "in",
             Self::GreaterThanOrEqualTo { .. } => "greater_than_or_equal_to",
@@ -431,6 +434,7 @@ impl ErrorKind {
             Self::Accepted => "must be accepted".into(),
             Self::TooShort { count } => characters("is too short (minimum is", *count),
             Self::TooLong { count } => characters("is too long (maximum is", *count),
+            Self::PasswordTooLong => "is too long".into(),
             Self::WrongLength { count } => characters("is the wrong length (should be", *count),
             Self::In { count } => format!("must be in {count}"),
             Self::GreaterThanOrEqualTo { count } => {

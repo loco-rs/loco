@@ -143,10 +143,7 @@ async fn the_password_rules_are_rails() {
     assert_eq!(messages(blank.unwrap_err()), ["Password can't be blank"]);
     let long = "x".repeat(73);
     let long = new().set(Account::password, long).create().on(&db).await;
-    assert_eq!(
-        messages(long.unwrap_err()),
-        ["Password is too long (maximum is 72 characters)"]
-    );
+    assert_eq!(messages(long.unwrap_err()), ["Password is too long"]);
     let differs = new()
         .set(Account::password, "one")
         .set(Account::password_confirmation, "two")

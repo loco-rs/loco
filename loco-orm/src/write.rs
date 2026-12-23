@@ -83,6 +83,7 @@ pub mod dirty;
 pub mod tracked;
 
 use std::marker::PhantomData;
+use std::sync::OnceLock;
 
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, Statement, UpdateAst};
 use crate::error::Dialect;
@@ -2882,6 +2883,8 @@ enum Target<M> {
 #[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Changes<M, T> {
     sets: Vec<(&'static str, Node)>,
+    /// `sets` with the digest of an assigned password, once something has read it.
+    hashed: OnceLock<Vec<(&'static str, Node)>>,
     /// Columns marked changed whatever their value (`will_change`).
     forced: Vec<(&'static str, Bind)>,
     /// Values `clear_change` kept in memory without a pending write.
@@ -2907,6 +2910,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
     fn clone(&self) -> Self {
         Self {
             sets: self.sets.clone(),
+            hashed: self.hashed.clone(),
             forced: self.forced.clone(),
             accepted: self.accepted.clone(),
             target: self.target.clone(),
@@ -2927,6 +2931,7 @@ impl<M: Model, T> Changes<M, T> {
     fn with_target(target: Target<M>) -> Self {
         Self {
             sets: Vec::new(),
+            hashed: OnceLock::new(),
             forced: Vec::new(),
             accepted: Vec::new(),
             skip_validation: false,
@@ -2972,10 +2977,49 @@ impl<M: Model, T> Changes<M, T> {
         self
     }
 
+    /// What the write sets, with the digest of an assigned password: made here on the first read, so
+    /// that a write nobody read a digest from can make it off the async workers.
+    fn read(&self) -> &Vec<(&'static str, Node)> {
+        if M::PASSWORDS.is_empty() || !crate::password::pending::<M, _>(&self.sets) {
+            return &self.sets;
+        }
+        self.hashed.get_or_init(|| {
+            let mut sets = self.sets.clone();
+            M::__assigned(&mut sets);
+            sets
+        })
+    }
+
+    /// The sets to change: a digest that was read stays the one the write stores.
+    fn sets_mut(&mut self) -> &mut Vec<(&'static str, Node)> {
+        if let Some(hashed) = self.hashed.take() {
+            self.sets = hashed;
+        }
+        &mut self.sets
+    }
+
+    /// [`sets_mut`](Self::sets_mut), with the digests made when one of them is asked for.
+    fn sets_with(&mut self, column: &str) -> &mut Vec<(&'static str, Node)> {
+        if crate::password::is_digest::<M>(column) {
+            self.read();
+        }
+        self.sets_mut()
+    }
+
+    /// The sets the write starts from.
+    fn into_sets(
+        sets: Vec<(&'static str, Node)>,
+        hashed: OnceLock<Vec<(&'static str, Node)>>,
+    ) -> Vec<(&'static str, Node)> {
+        hashed.into_inner().unwrap_or(sets)
+    }
+
     /// Record `column = node`; a later call for the same column replaces the earlier.
     fn put_node(mut self, column: &'static str, node: Node) -> Self {
-        self.sets.retain(|(name, _)| *name != column);
-        self.sets.push((column, node));
+        let sets = self.sets_mut();
+        sets.retain(|(name, _)| *name != column);
+        sets.push((column, node));
+        crate::password::cleared::<M, _>(sets, column);
         self
     }
 
@@ -3020,7 +3064,7 @@ impl<M: Model, T> Changes<M, T> {
         let Target::Record(record) = &self.target else {
             return None;
         };
-        let sets = self.sets.iter().filter_map(|(name, node)| match node {
+        let sets = self.read().iter().filter_map(|(name, node)| match node {
             Node::Bind(bind) => Some((*name, bind.clone())),
             _ => None,
         });
@@ -3165,7 +3209,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = &self.target else {
             return Ok(());
         };
-        let mut sets = self.sets.clone();
+        let mut sets = self.read().clone();
         rules_phase::<M>(
             &mut Draft::updating(record, &mut sets)
                 .in_contexts(self.contexts)
@@ -3178,7 +3222,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = &self.target else {
             return Ok(());
         };
-        let mut sets = self.sets.clone();
+        let mut sets = self.read().clone();
         match check_rules::<M>(
             &Draft::updating(record, &mut sets)
                 .in_contexts(self.contexts)
@@ -3198,7 +3242,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = &self.target else {
             return Ok(());
         };
-        let mut sets = self.sets.clone();
+        let mut sets = self.read().clone();
         validation_phase::<M, E>(
             &mut Draft::updating(record, &mut sets).in_contexts(self.contexts),
             db,
@@ -3239,13 +3283,20 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
-        let Self { sets, target, .. } = self;
+        let Self {
+            sets,
+            hashed,
+            target,
+            ..
+        } = self;
         let Target::Record(record) = target else {
             return Err(Error::not_found(M::NAME));
         };
         if db.__suppressed(M::TABLE) {
             return Err(Error::Suppressed { model: M::NAME });
         }
+        let sets = Self::into_sets(sets, hashed);
+        let sets = crate::password::hash_ahead::<M, _>(sets).await?;
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
             .filter(|(name, _)| !name.starts_with('~'))
@@ -3383,7 +3434,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let stored = record.__binds();
         let mut changes = dirty::diff::<M>(
             &stored,
-            self.sets.iter().map(|(name, node)| {
+            self.read().iter().map(|(name, node)| {
                 (
                     *name,
                     match node {
@@ -3399,7 +3450,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             if !changes.iter().any(|c| c.column().name() == *name) {
                 // A forced column with a different value pending was stored as `was`.
                 let now = self
-                    .sets
+                    .read()
                     .iter()
                     .find(|(set, _)| set == name)
                     .and_then(|(_, node)| match node {
@@ -3464,7 +3515,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// or an expression.
     #[must_use]
     pub fn attribute<C: Column<Model = M>>(&self, column: C) -> Option<C::Type> {
-        match self.sets.iter().find(|(name, _)| *name == C::NAME) {
+        let sets = if crate::password::is_digest::<M>(C::NAME) {
+            self.read()
+        } else {
+            &self.sets
+        };
+        match sets.iter().find(|(name, _)| *name == C::NAME) {
             Some((_, Node::Bind(bind))) => <C::Type as SqlType>::from_bind(bind),
             Some(_) => None,
             None => match self.accepted.iter().find(|(name, _)| *name == C::NAME) {
@@ -3480,8 +3536,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     #[must_use]
     pub fn will_change<C: Column<Model = M>>(mut self, column: C) -> Self {
         if let Some(stored) = self.attribute_was_bind(column) {
-            if !self.sets.iter().any(|(name, _)| *name == C::NAME) {
-                self.sets.push((C::NAME, Node::Bind(stored.clone())));
+            let sets = self.sets_with(C::NAME);
+            if !sets.iter().any(|(name, _)| *name == C::NAME) {
+                sets.push((C::NAME, Node::Bind(stored.clone())));
             }
             if !self.forced.iter().any(|(name, _)| *name == C::NAME) {
                 self.forced.push((C::NAME, stored));
@@ -3496,8 +3553,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     #[must_use]
     pub fn clear_change<C: Column<Model = M>>(mut self, _column: C) -> Self {
         self.forced.retain(|(name, _)| *name != C::NAME);
-        if let Some(at) = self.sets.iter().position(|(name, _)| *name == C::NAME)
-            && let (_, Node::Bind(bind)) = self.sets.remove(at)
+        let sets = self.sets_with(C::NAME);
+        if let Some(at) = sets.iter().position(|(name, _)| *name == C::NAME)
+            && let (_, Node::Bind(bind)) = sets.remove(at)
         {
             self.accepted.retain(|(name, _)| *name != C::NAME);
             self.accepted.push((C::NAME, bind));
@@ -3511,7 +3569,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     #[must_use]
     pub fn clear_changes(mut self) -> Self {
         self.forced.clear();
-        for (name, node) in std::mem::take(&mut self.sets) {
+        self.read();
+        for (name, node) in std::mem::take(self.sets_mut()) {
             if let Node::Bind(bind) = node {
                 self.accepted.retain(|(n, _)| *n != name);
                 self.accepted.push((name, bind));
@@ -3535,7 +3594,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// Drop the pending change of a column (Rails `restore_attribute!`).
     #[must_use]
     pub fn restore<C: Column<Model = M>>(mut self, _column: C) -> Self {
-        self.sets.retain(|(name, _)| *name != C::NAME);
+        let digest = crate::password::is_digest::<M>(C::NAME);
+        self.sets_mut().retain(|(name, _)| {
+            // The password goes with its digest, or the write would make that again.
+            let password = digest && name.strip_prefix('~') == C::NAME.strip_suffix("_digest");
+            *name != C::NAME && !password
+        });
         self.forced.retain(|(name, _)| *name != C::NAME);
         self.accepted.retain(|(name, _)| *name != C::NAME);
         self
@@ -3552,8 +3616,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             one => vec![one],
         };
         for (column, bind) in M::KEY_COLUMNS.iter().zip(binds) {
-            self.sets.retain(|(name, _)| name != column);
-            self.sets.push((column, Node::Bind(bind)));
+            let sets = self.sets_mut();
+            sets.retain(|(name, _)| name != column);
+            sets.push((column, Node::Bind(bind)));
         }
         self
     }
@@ -3611,7 +3676,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// Drop every pending change (Rails `restore_attributes`).
     #[must_use]
     pub fn restore_all(mut self) -> Self {
-        self.sets.clear();
+        self.sets_mut().clear();
         self.forced.clear();
         self.accepted.clear();
         self
@@ -3637,6 +3702,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     ) -> Result<(M, Vec<AttributeChange<M>>)> {
         let Self {
             sets,
+            hashed,
             target,
             skip_validation,
             contexts,
@@ -3662,6 +3728,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         {
             return Err(stale(&record, "update"));
         }
+        let sets = Self::into_sets(sets, hashed);
         let mut sets = crate::password::hash_ahead::<M, _>(sets).await?;
         if M::NORMALIZES {
             for (name, node) in &mut sets {
@@ -4057,7 +4124,8 @@ impl<M: Writable> Changes<M, ManyRows> {
         E: Executor + Suits<M::Write>,
     {
         let Self {
-            mut sets,
+            sets,
+            hashed,
             target,
             no_touch,
             keep_lock,
@@ -4070,6 +4138,11 @@ impl<M: Writable> Changes<M, ManyRows> {
             });
         };
         db.__report(&query.reports)?;
+        let mut sets = Self::into_sets(sets, hashed);
+        if !M::PASSWORDS.is_empty() {
+            sets = crate::password::hash_ahead::<M, _>(sets).await?;
+            sets.retain(|(name, _)| !name.starts_with('~'));
+        }
         if M::NORMALIZES {
             for (name, node) in &mut sets {
                 if let Node::Bind(bind) = node {

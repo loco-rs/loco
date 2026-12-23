@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/am__type__string__test_type_casting_for_database.rs:7:44
+  |
+7 |     let _ = StringAttr::<0>::try_serialize(&vec![true]);
+  |             ------------------------------ ^^^^^^^^^^^ expected `&String`, found `&Vec<bool>`
+  |             |
+  |             arguments to this function are incorrect
+  |
+  = note: expected reference `&std::string::String`
+             found reference `&Vec<bool>`
+note: associated function defined here
+ --> $WORKSPACE/loco-orm/src/types.rs
+  |
+  |     fn try_serialize(value: &Self::Value) -> std::result::Result<Self::Db, String> {
+  |        ^^^^^^^^^^^^^

@@ -239,6 +239,7 @@ impl Generator<'_> {
             return None;
         }
         let model = self.model;
+        let module = &self.module;
         let vis = self.vis;
         let items = self.secure.iter().map(|decl| {
             let digest = decl.digest();
@@ -254,6 +255,16 @@ impl Generator<'_> {
                     format_ident!("authenticate_by_{attribute}"),
                 )
             };
+            let salt = format_ident!("{attribute}_salt");
+            let alias = (attribute == "password").then(|| {
+                quote! {
+                    /// `authenticate` under its attribute's name (Rails `authenticate_password`).
+                    #[must_use]
+                    #vis fn authenticate_password(&self, password: &str) -> bool {
+                        self.authenticate(password)
+                    }
+                }
+            });
             let resets = self
                 .fields
                 .iter()
@@ -261,6 +272,8 @@ impl Generator<'_> {
             let reset = resets.then(|| {
                 let token = format_ident!("{attribute}_reset_token");
                 let find = format_ident!("find_by_{attribute}_reset_token");
+                let find_or_fail = format_ident!("find_by_{attribute}_reset_token_or_fail");
+                let expires_in = format_ident!("{attribute}_reset_token_expires_in");
                 quote! {
                     /// A signed token that lets its holder set a new password. It expires, and a
                     /// new password ends it (Rails `password_reset_token`).
@@ -282,6 +295,26 @@ impl Generator<'_> {
                     ) -> #p::Result<::core::option::Option<Self>> {
                         #p::ResetsPassword::find_by_reset_token(Self::#digest, token).on(db).await
                     }
+
+                    /// The record a reset token names (Rails `find_by_password_reset_token!`).
+                    ///
+                    /// # Errors
+                    /// `InvalidSignature` for an invalid, expired or superseded token, `NotFound`
+                    /// when the record is gone; the read failed, or no message verifier is set.
+                    #vis async fn #find_or_fail<E: #p::Executor>(
+                        token: &str,
+                        db: &E,
+                    ) -> #p::Result<Self> {
+                        #p::ResetsPassword::find_by_reset_token_or_fail(Self::#digest, token).on(db).await
+                    }
+
+                    /// How long a reset token is good for (Rails `password_reset_token_expires_in`).
+                    #[must_use]
+                    #vis fn #expires_in(&self) -> ::core::time::Duration {
+                        ::core::time::Duration::from_secs(
+                            <#module::__col::#digest as #p::ResetsPassword>::RESET_EXPIRES_IN,
+                        )
+                    }
                 }
             });
             quote! {
@@ -289,6 +322,14 @@ impl Generator<'_> {
                 #[must_use]
                 #vis fn #authenticate(&self, password: &str) -> bool {
                     #p::SecurePassword::authenticate(Self::#digest, self, password).is_some()
+                }
+
+                #alias
+
+                /// The salt of the stored digest, `None` when there is none (Rails `password_salt`).
+                #[must_use]
+                #vis fn #salt(&self) -> ::core::option::Option<::std::string::String> {
+                    #p::SecurePassword::salt(Self::#digest, self)
                 }
 
                 /// The record `conditions` find, when `password` is its password (Rails

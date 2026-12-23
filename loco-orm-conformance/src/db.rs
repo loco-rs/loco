@@ -268,6 +268,15 @@ impl Cx {
         Self::open_with(&[], true, false, false, ClockChoice::System).await
     }
 
+    /// An `ActiveModel`-area test. Rails runs them without a database; loco-orm's calls need one in
+    /// scope, so this opens the small `FakeRecord` schema and no fixtures.
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn active_model() -> Self {
+        Self::arel().await
+    }
+
     /// An ActiveRecord-area test that commits for real: its own database, so what it
     /// commits (or alters) cannot reach another test. On SQLite every `Cx` already is
     /// a fresh in-memory database. On PostgreSQL it is a throwaway clone of the schema

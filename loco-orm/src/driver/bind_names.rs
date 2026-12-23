@@ -203,6 +203,20 @@ pub fn hide_values(error: Error, sql: &str, binds: &[Bind]) -> Error {
     })
 }
 
+/// [`hide_values`] for one refused value of `column`.
+pub fn hide_value(error: Error, column: &str, bind: &Bind) -> Error {
+    if !hides_values_of(column) {
+        return error;
+    }
+    let mut values = Vec::new();
+    if let Some(value) = bind.to_value() {
+        texts_of(&value, &mut values);
+    }
+    in_message(error, |message| {
+        values.iter().fold(message, |m, value| without(&m, value))
+    })
+}
+
 /// [`hide_values`] for a driver that keeps no values: when a bind belongs to a filtered column,
 /// whatever the message quotes that is not part of the SQL itself.
 pub fn hide_quoted(error: Error, sql: &str) -> Error {

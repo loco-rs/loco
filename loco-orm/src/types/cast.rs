@@ -11,13 +11,15 @@
 //!
 //! Ruby's `Date._parse` accepts many free forms; here the forms are ISO 8601, `YYYY/MM/DD`,
 //! `DD/MM/YYYY` (Ruby reads the first number of `a/b/yyyy` as the day), `YYYYMMDD`,
-//! `D Mon YYYY` and `Mon D YYYY`. Any other text is `nil` where Ruby may find a date in it.
+//! `D Mon YYYY` and `Mon D YYYY`, with a day name, a clock and a zone (`Wed, 04 Sep 2013 03:00:00 EAT`).
+//! Any other text is `nil` where Ruby may find a date in it.
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use rust_decimal::Decimal;
 
-#[allow(unused_imports)]
-use crate::types::Date;
+use super::date_parse;
+
+use crate::types::{AttributeInput, AttributeType, Date, IntegerAttr, Precision};
 
 /// A number out of range for the column's size (Rails `ActiveModel::RangeError`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,13 +33,29 @@ impl std::fmt::Display for RangeError {
 
 impl std::error::Error for RangeError {}
 
+// Not a `From` impl: a second source of `Error` would leave the error type of
+// `db.transaction(async |tx| ..).await?` open.
+impl RangeError {
+    /// The [`Error::ValueOutOfRange`](crate::Error::ValueOutOfRange) a write reports for it.
+    #[must_use]
+    pub fn into_error(self) -> crate::error::Error {
+        crate::error::Error::ValueOutOfRange {
+            column: None,
+            message: self.0,
+        }
+    }
+}
+
 fn blank(text: &str) -> bool {
     text.trim().is_empty()
 }
 
-/// Ruby `String#to_i` on the first 16 bytes (Rails slices a longer string, `limit * 4`).
-fn ruby_to_i(text: &str) -> i128 {
-    let mut end = text.len().min(16);
+/// How much of a text a cast to an integer without a `limit` reads (Rails: `limit * 4`, the limit being 4).
+const CAST_BYTES: usize = 16;
+
+/// Ruby `String#to_i` on the first `bytes` bytes. A number past 128 bits is the nearest one that fits.
+fn ruby_to_i(text: &str, bytes: usize) -> i128 {
+    let mut end = text.len().min(bytes);
     while !text.is_char_boundary(end) {
         end -= 1;
     }
@@ -61,7 +79,9 @@ fn ruby_to_i(text: &str) -> i128 {
     let mut last_digit = false;
     while let Some(&b) = bytes.get(i) {
         if b.is_ascii_digit() {
-            value = value * 10 + i128::from(b - b'0');
+            value = value
+                .saturating_mul(10)
+                .saturating_add(i128::from(b - b'0'));
             last_digit = true;
         } else if b == b'_' && last_digit && bytes.get(i + 1).is_some_and(u8::is_ascii_digit) {
             last_digit = false;
@@ -83,7 +103,7 @@ pub fn integer(text: &str) -> Option<i64> {
     if blank(text) {
         return None;
     }
-    i64::try_from(ruby_to_i(text)).ok()
+    i64::try_from(ruby_to_i(text, CAST_BYTES)).ok()
 }
 
 /// The value an assignment writes: the cast value (`"abc"` is 0, as `Post.new(views: "abc")` holds 0) checked
@@ -92,17 +112,28 @@ pub fn integer(text: &str) -> Option<i64> {
 /// # Errors
 /// [`RangeError`] when the number does not fit `bytes` bytes.
 pub fn integer_for_write(text: &str, bytes: u32) -> Result<Option<i64>, RangeError> {
-    let Some(value) = integer(text) else {
+    if blank(text) {
         return Ok(None);
-    };
-    // `i128`: an 8-byte column (every SQLite `integer`, a `bigint`) has the limit 2^63, which an `i64` cannot hold.
-    let limit = 1_i128 << (bytes * 8 - 1);
-    if i128::from(value) >= limit || i128::from(value) < -limit {
-        return Err(RangeError(format!(
-            "{value} is out of range for ActiveModel::Type::Integer with limit {bytes} bytes"
-        )));
     }
-    Ok(Some(value))
+    integer_in_range(ruby_to_i(text, bytes as usize * 4), bytes).map(Some)
+}
+
+/// `ActiveModel::Type::Integer#serialize` of a number, for a column of `bytes` bytes (4 for `integer`, 8 for
+/// `bigint`): the number itself, or a [`RangeError`]
+/// (`2147483648 is out of range for ActiveModel::Type::Integer with limit 4 bytes`).
+///
+/// # Errors
+/// [`RangeError`] when the number does not fit.
+pub fn integer_in_range(value: i128, bytes: u32) -> Result<i64, RangeError> {
+    let limit = 1_i128 << (bytes * 8 - 1);
+    i64::try_from(value)
+        .ok()
+        .filter(|_| (-limit..limit).contains(&value))
+        .ok_or_else(|| {
+            RangeError(format!(
+                "{value} is out of range for ActiveModel::Type::Integer with limit {bytes} bytes"
+            ))
+        })
 }
 
 /// `ActiveRecord::Type::UnsignedInteger#serialize` of a number for a column of `bytes` bytes (4 for `int unsigned`):
@@ -122,7 +153,7 @@ pub fn unsigned_integer_serialize(value: i128, bytes: u32) -> Result<u64, RangeE
 }
 
 /// A number that has no leading digit (`"abc"`, `"-"`): Rails stores `NULL` for it (`serialize`).
-fn non_numeric(text: &str) -> bool {
+pub(super) fn non_numeric(text: &str) -> bool {
     let t = text.trim_start();
     let t = t.strip_prefix(['+', '-']).unwrap_or(t);
     !t.starts_with(|c: char| c.is_ascii_digit())
@@ -138,17 +169,11 @@ pub fn integer_serialize(text: &str, bytes: u32) -> Result<Option<i64>, RangeErr
     if blank(text) {
         return Ok(None);
     }
-    let value = ruby_to_i(text);
+    let value = ruby_to_i(text, text.len());
     if value == 0 && text != "0" && non_numeric(text) {
         return Ok(None);
     }
-    let limit = 1_i128 << (bytes * 8 - 1);
-    if value >= limit || value < -limit {
-        return Err(RangeError(format!(
-            "{value} is out of range for ActiveModel::Type::Integer with limit {bytes} bytes"
-        )));
-    }
-    Ok(Some(i64::try_from(value).unwrap_or(0)))
+    integer_in_range(value, bytes).map(Some)
 }
 
 /// The leading float of Ruby's `String#to_f` (`"1e3"` is 1000, `"1.5x"` is 1.5, `"x"` is 0).
@@ -359,7 +384,8 @@ pub fn date(text: &str) -> Option<NaiveDate> {
             return ymd(d.year(), d.month(), d.day());
         }
     }
-    None
+    let parts = date_parse::parse(t)?;
+    ymd(parts.year?, parts.month?, parts.day?)
 }
 
 /// `Time.utc(y, m, d, h, mi, s, usec)`: Ruby accepts a day up to 31 whatever the month (Feb 30 is
@@ -396,52 +422,8 @@ pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
     if text.is_empty() {
         return None;
     }
-    let (day, rest) = match text.find(['T', ' ']) {
-        Some(at) => (&text[..at], Some(&text[at + 1..])),
-        None => (text, None),
-    };
-    let p: Vec<&str> = day.split('-').collect();
-    let iso_day = p.len() == 3 && all_digits(p[0], 4) && all_digits(p[1], 2) && all_digits(p[2], 2);
-    if let (true, Some(rest)) = (iso_day, rest) {
-        let (clock, zone) = match rest.find(['Z', '+', '-']) {
-            Some(at) => (&rest[..at], &rest[at..]),
-            None => (rest, ""),
-        };
-        let (whole, frac) = clock.split_once('.').map_or((clock, ""), |(a, b)| (a, b));
-        let t: Vec<&str> = whole.split(':').collect();
-        let frac_ok = frac.is_empty() || frac.bytes().all(|b| b.is_ascii_digit());
-        if t.len() == 3 && t.iter().all(|x| all_digits(x, 2)) && frac_ok {
-            let micro: u32 = format!("{:0<6}", &frac[..frac.len().min(6)])
-                .parse()
-                .unwrap_or(0);
-            let mut out = ruby_time_utc(
-                p[0].parse().ok()?,
-                p[1].parse().ok()?,
-                p[2].parse().ok()?,
-                t[0].parse().ok()?,
-                t[1].parse().ok()?,
-                t[2].parse().ok()?,
-                micro,
-            )?;
-            if !zone.is_empty() && zone != "Z" {
-                let sign = if zone.starts_with('-') { -1 } else { 1 };
-                let digits: String = zone[1..].chars().filter(char::is_ascii_digit).collect();
-                if (digits.len() != 2 && digits.len() != 4)
-                    || zone[1..].chars().any(|c| !c.is_ascii_digit() && c != ':')
-                {
-                    return None;
-                }
-                let hh: i64 = digits[..2].parse().ok()?;
-                let mm: i64 = if digits.len() == 4 {
-                    digits[2..].parse().ok()?
-                } else {
-                    0
-                };
-                out -= chrono::Duration::minutes(sign * (hh * 60 + mm));
-            }
-            return Some(out);
-        }
-        return None;
+    if let Some(iso) = iso_datetime(text) {
+        return Some(iso);
     }
     // A date in one of the free forms, then a clock: `04/07/2017 2:19pm`, `2017/07/04 14:19:00`.
     if let Some((day_text, clock_text)) = text.trim().split_once(' ')
@@ -450,22 +432,89 @@ pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
         let naive = d.and_hms_opt(h, mi, s)?;
         return Some(Utc.from_utc_datetime(&naive));
     }
+    if let Some(parts) = date_parse::parse(text)
+        && let (Some(clock), Some(year), Some(month), Some(day)) =
+            (parts.clock, parts.year, parts.month, parts.day)
+    {
+        return instant((year, month, day), clock, parts.offset);
+    }
+    // A clock that does not exist (`2020-01-01 99:00`) makes no time.
+    if text.contains(':') {
+        return None;
+    }
     let d = date(text)?;
     Some(Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0)?))
+}
+
+/// A day, a clock (with microseconds) and an offset in minutes as the moment they name.
+fn instant(
+    (year, month, day): (i32, u32, u32),
+    (hour, minute, second, micro): (u32, u32, u32, u32),
+    offset: Option<i64>,
+) -> Option<DateTime<Utc>> {
+    let local = ruby_time_utc(year, month, day, hour, minute, second, micro)?;
+    local.checked_sub_signed(chrono::Duration::try_minutes(offset.unwrap_or(0))?)
+}
+
+/// `YYYY-MM-DD[T ]HH:MM:SS[.ffffff][Z|+HH[:MM]]`, the form Rails reads without `Date._parse`.
+fn iso_datetime(text: &str) -> Option<DateTime<Utc>> {
+    let (day, rest) = text.split_once(['T', ' '])?;
+    let day: Vec<&str> = day.split('-').collect();
+    if day.len() != 3 || !day.iter().zip([4, 2, 2]).all(|(p, n)| all_digits(p, n)) {
+        return None;
+    }
+    let (clock, zone) = rest.split_at(rest.find(['Z', '+', '-']).unwrap_or(rest.len()));
+    let (whole, frac) = clock.split_once('.').unwrap_or((clock, ""));
+    let time: Vec<&str> = whole.split(':').collect();
+    if time.len() != 3
+        || !time.iter().all(|p| all_digits(p, 2))
+        || !frac.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let micro = format!("{:0<6}", &frac[..frac.len().min(6)]).parse().ok()?;
+    let offset = match zone {
+        "" | "Z" => None,
+        zone => Some(date_parse::numeric_offset(zone)?),
+    };
+    instant(
+        (
+            day[0].parse().ok()?,
+            day[1].parse().ok()?,
+            day[2].parse().ok()?,
+        ),
+        (
+            time[0].parse().ok()?,
+            time[1].parse().ok()?,
+            time[2].parse().ok()?,
+            micro,
+        ),
+        offset,
+    )
 }
 
 /// `ActiveRecord::Type::Time#cast` of text: the time of day, on `2000-01-01` in Rails. A clock
 /// (`5:42:00AM`, `14:19`) or a date and time (its time of day); anything else is `nil`.
 #[must_use]
 pub fn time(text: &str) -> Option<chrono::NaiveTime> {
+    time_on_day_one(text).map(|t| t.time())
+}
+
+/// [`time`] as the moment Rails holds: the clock on `2000-01-01`, in UTC. An offset is applied to that day, so
+/// `06:07:08+09:00` is `1999-12-31 21:07:08`.
+#[must_use]
+pub fn time_on_day_one(text: &str) -> Option<chrono::NaiveDateTime> {
     let t = text.trim();
-    if t.is_empty() {
-        return None;
+    // Rails puts `2000-01-01` in the place of the day the text has.
+    let rest = match t.split_once(['T', ' ']) {
+        Some((day, rest)) if date(day).is_some() => rest,
+        _ => t,
+    };
+    if let Some(iso) = iso_datetime(&format!("2000-01-01 {rest}")) {
+        return Some(iso.naive_utc());
     }
-    if let Some((h, mi, s)) = clock(t) {
-        return chrono::NaiveTime::from_hms_opt(h, mi, s);
-    }
-    datetime(t).map(|d| d.time())
+    let parts = date_parse::parse(rest)?;
+    instant((2000, 1, 1), parts.clock?, parts.offset).map(|t| t.naive_utc())
 }
 
 /// `H:MM[:SS]` with an optional `am` / `pm` (`2:19pm`, `12:00 AM`, `14:19:00`).
@@ -562,48 +611,137 @@ impl<T> Casted<T> {
     }
 }
 
-/// `attribute :x, :decimal, precision: P, scale: S` over a decimal column: an integer or a string is exact, a float is first
-/// rounded to `P` significant digits (at most `Float::DIG + 1`, Rails' `convert_float_to_big_decimal`), then every value is
-/// rounded half up to the scale and, as the column's `numeric(P, S)` would, to `P` digits.
+/// `ActiveModel::Type::Decimal#cast` for a type with a `precision` and a `scale`, either of which may be absent. A
+/// float is rounded to the scale and then, when there is a precision, to that many significant digits (at most
+/// `Float::DIG + 1`); a fraction has `precision` significant digits, 18 without one; an integer, a decimal and text
+/// are exact. The result is rounded half up to the scale.
+#[must_use]
+pub fn decimal_value(
+    input: AttributeInput,
+    precision: Option<u32>,
+    scale: Option<u32>,
+) -> Option<Decimal> {
+    use rust_decimal::RoundingStrategy::MidpointAwayFromZero as HalfUp;
+    let value = match input {
+        // `true.to_s.to_d`: Rails reads the word, which is not a number.
+        AttributeInput::Bool(_) => Decimal::ZERO,
+        AttributeInput::Int(n) => Decimal::from(n),
+        AttributeInput::BigInt(n) => Decimal::try_from_i128_with_scale(n, 0).ok()?,
+        AttributeInput::Float(f) => float_to_decimal(f, precision, scale)?,
+        AttributeInput::Ratio(n, d) => Decimal::from(n)
+            .checked_div(Decimal::from(d))?
+            .round_sf_with_strategy(precision.unwrap_or(18), HalfUp)?,
+        AttributeInput::Text(t) => decimal(&t)?,
+        AttributeInput::Decimal(d) => d,
+        AttributeInput::Nil
+        | AttributeInput::Time(_)
+        | AttributeInput::Date(_)
+        | AttributeInput::Json(_)
+        | AttributeInput::Bytes(_) => return None,
+    };
+    Some(scale.map_or(value, |scale| value.round_dp_with_strategy(scale, HalfUp)))
+}
+
+fn float_to_decimal(value: f64, precision: Option<u32>, scale: Option<u32>) -> Option<Decimal> {
+    let value = scale.map_or(value, |scale| super::ruby_round(value, scale));
+    let text = match precision.map(|precision| precision.min(16)) {
+        None | Some(0) => value.to_string(),
+        Some(digits) => format!("{:.*e}", (digits - 1) as usize, value),
+    };
+    text.parse()
+        .or_else(|_| Decimal::from_scientific(&text))
+        .ok()
+}
+
+/// `attribute :x, :decimal, precision: P, scale: S` over a decimal column: the value [`decimal_value`] makes, rounded as
+/// the column's `numeric(P, S)` would when it is read.
 pub struct DecimalAttr<const P: u32, const S: u32>;
 
-impl<const P: u32, const S: u32> crate::types::AttributeType for DecimalAttr<P, S> {
+impl<const P: u32, const S: u32> AttributeType for DecimalAttr<P, S> {
     type Value = Decimal;
     type Db = Decimal;
     const PRECISION: Option<u32> = Some(P);
     const SCALE: Option<u32> = Some(S);
-    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<Decimal>> {
-        let exact = match input {
-            crate::types::AttributeInput::Nil
-            | crate::types::AttributeInput::Time(_)
-            | crate::types::AttributeInput::Date(_)
-            | crate::types::AttributeInput::Json(_)
-            | crate::types::AttributeInput::Bytes(_) => None,
-            // `true.to_s.to_d`: Rails reads the word, which is not a number.
-            crate::types::AttributeInput::Bool(_) => Some(Decimal::ZERO),
-            crate::types::AttributeInput::Int(n) => Some(Decimal::from(n)),
-            crate::types::AttributeInput::Float(f) => {
-                let digits = P.min(16);
-                let text = if digits == 0 {
-                    f.to_string()
-                } else {
-                    format!("{:.*e}", (digits - 1) as usize, f)
-                };
-                text.parse::<Decimal>()
-                    .or_else(|_| Decimal::from_scientific(&text))
-                    .ok()
-            }
-            crate::types::AttributeInput::Text(t) => decimal(&t),
-            crate::types::AttributeInput::Decimal(d) => Some(d),
-        };
-        Ok(exact.map(|d| {
-            d.round_dp_with_strategy(S, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
-        }))
+    fn cast(input: AttributeInput) -> crate::error::Result<Option<Decimal>> {
+        Ok(decimal_value(input, Some(P), Some(S)))
     }
     fn deserialize(db: Decimal) -> Decimal {
         crate::types::cast_decimal::<P, S>(db)
     }
     fn serialize(value: &Decimal) -> Decimal {
+        *value
+    }
+    fn changed_by(old: Option<&Decimal>, new: Option<&Decimal>, input: &AttributeInput) -> bool {
+        super::numeric_changed::<Self>(old, new, input)
+    }
+}
+
+/// `attribute :x, :big_integer` over a `numeric` column: a whole number past 64 bits. The column has no size to
+/// check.
+pub struct BigIntegerAttr;
+
+impl AttributeType for BigIntegerAttr {
+    type Value = i128;
+    type Db = i128;
+    fn cast(input: AttributeInput) -> crate::error::Result<Option<i128>> {
+        use rust_decimal::prelude::ToPrimitive as _;
+        Ok(match input {
+            AttributeInput::BigInt(n) => Some(n),
+            AttributeInput::Text(t) => (!blank(&t)).then(|| ruby_to_i(&t, CAST_BYTES)),
+            AttributeInput::Decimal(d) => d.to_i128(),
+            other => IntegerAttr::<i64>::cast(other)?.map(i128::from),
+        })
+    }
+    fn deserialize(db: i128) -> i128 {
+        db
+    }
+    fn serialize(value: &i128) -> i128 {
+        *value
+    }
+    fn changed_by(old: Option<&i128>, new: Option<&i128>, input: &AttributeInput) -> bool {
+        super::numeric_changed::<Self>(old, new, input)
+    }
+}
+
+/// `attribute :x, :binary`: bytes. Text is its UTF-8 bytes, and any other value the bytes of its text.
+pub struct BinaryAttr;
+
+impl AttributeType for BinaryAttr {
+    type Value = Vec<u8>;
+    type Db = Vec<u8>;
+    fn cast(input: AttributeInput) -> crate::error::Result<Option<Vec<u8>>> {
+        Ok(match input {
+            AttributeInput::Bytes(b) => Some(b),
+            other => super::StringAttr::<0>::cast(other)?.map(String::into_bytes),
+        })
+    }
+    fn deserialize(db: Vec<u8>) -> Vec<u8> {
+        db
+    }
+    fn serialize(value: &Vec<u8>) -> Vec<u8> {
+        value.clone()
+    }
+}
+
+/// `attribute :x, :time, precision: P` over a `time` column: a clock, with its offset applied. The day in the
+/// text is dropped. A time zone aware one is [`ZonedTimeOfDayAttr`](crate::zone::ZonedTimeOfDayAttr).
+pub struct TimeAttr<const P: u32>;
+
+impl<const P: u32> AttributeType for TimeAttr<P> {
+    type Value = chrono::NaiveTime;
+    type Db = chrono::NaiveTime;
+    const PRECISION: Option<u32> = Some(P);
+    fn cast(input: AttributeInput) -> crate::error::Result<Option<chrono::NaiveTime>> {
+        Ok(match input {
+            AttributeInput::Text(t) => time(&t).map(|t| t.truncated(P)),
+            AttributeInput::Time(t) => Some(t.time().truncated(P)),
+            _ => None,
+        })
+    }
+    fn deserialize(db: chrono::NaiveTime) -> chrono::NaiveTime {
+        db
+    }
+    fn serialize(value: &chrono::NaiveTime) -> chrono::NaiveTime {
         *value
     }
 }
@@ -612,23 +750,24 @@ impl<const P: u32, const S: u32> crate::types::AttributeType for DecimalAttr<P, 
 /// everything else true.
 pub struct BooleanAttr;
 
-impl crate::types::AttributeType for BooleanAttr {
+impl AttributeType for BooleanAttr {
     type Value = bool;
     type Db = bool;
-    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<bool>> {
+    fn cast(input: AttributeInput) -> crate::error::Result<Option<bool>> {
         Ok(match input {
-            crate::types::AttributeInput::Nil => None,
-            crate::types::AttributeInput::Bool(b) => Some(b),
-            crate::types::AttributeInput::Int(n) => Some(n != 0),
+            AttributeInput::Nil => None,
+            AttributeInput::Bool(b) => Some(b),
+            AttributeInput::Int(n) => Some(n != 0),
+            AttributeInput::BigInt(n) => Some(n != 0),
             // Rails tests `FALSE_VALUES.include?(value)` on a Set: only the integer 0 is in it, not `0.0` or `BigDecimal("0")`.
-            crate::types::AttributeInput::Float(_) | crate::types::AttributeInput::Decimal(_) => {
+            AttributeInput::Float(_) | AttributeInput::Decimal(_) | AttributeInput::Ratio(..) => {
                 Some(true)
             }
-            crate::types::AttributeInput::Text(t) => boolean(&t),
-            crate::types::AttributeInput::Time(_)
-            | crate::types::AttributeInput::Date(_)
-            | crate::types::AttributeInput::Json(_)
-            | crate::types::AttributeInput::Bytes(_) => Some(true),
+            AttributeInput::Text(t) => boolean(&t),
+            AttributeInput::Time(_)
+            | AttributeInput::Date(_)
+            | AttributeInput::Json(_)
+            | AttributeInput::Bytes(_) => Some(true),
         })
     }
     fn deserialize(db: bool) -> bool {
@@ -643,14 +782,14 @@ impl crate::types::AttributeType for BooleanAttr {
 /// (`date`), a time keeps its day, anything else is nil.
 pub struct DateAttr;
 
-impl crate::types::AttributeType for DateAttr {
+impl AttributeType for DateAttr {
     type Value = Date;
     type Db = Date;
-    fn cast(input: crate::types::AttributeInput) -> crate::error::Result<Option<Date>> {
+    fn cast(input: AttributeInput) -> crate::error::Result<Option<Date>> {
         Ok(match input {
-            crate::types::AttributeInput::Date(d) => Some(d),
-            crate::types::AttributeInput::Time(t) => Some(t.date()),
-            crate::types::AttributeInput::Text(t) => date(&t),
+            AttributeInput::Date(d) => Some(d),
+            AttributeInput::Time(t) => Some(t.date()),
+            AttributeInput::Text(t) => date(&t),
             _ => None,
         })
     }
@@ -666,27 +805,25 @@ impl crate::types::AttributeType for DateAttr {
 /// Rails, which encodes and decodes it), the column holds its JSON text, and text that is not JSON reads as `null`.
 pub struct JsonAttr;
 
-impl crate::types::AttributeType for JsonAttr {
+impl AttributeType for JsonAttr {
     type Value = serde_json::Value;
     type Db = String;
-    fn cast(
-        input: crate::types::AttributeInput,
-    ) -> crate::error::Result<Option<serde_json::Value>> {
+    fn cast(input: AttributeInput) -> crate::error::Result<Option<serde_json::Value>> {
         Ok(match input {
-            crate::types::AttributeInput::Nil => None,
-            crate::types::AttributeInput::Bool(b) => Some(serde_json::Value::Bool(b)),
-            crate::types::AttributeInput::Int(n) => Some(n.into()),
-            crate::types::AttributeInput::Float(f) => {
+            AttributeInput::Nil => None,
+            AttributeInput::Bool(b) => Some(serde_json::Value::Bool(b)),
+            AttributeInput::Int(n) => Some(n.into()),
+            AttributeInput::BigInt(n) => Some(serde_json::Value::String(n.to_string())),
+            AttributeInput::Float(f) => {
                 serde_json::Number::from_f64(f).map(serde_json::Value::Number)
             }
-            crate::types::AttributeInput::Text(t) => Some(serde_json::Value::String(t)),
-            crate::types::AttributeInput::Decimal(d) => {
-                Some(serde_json::Value::String(d.to_string()))
-            }
-            crate::types::AttributeInput::Time(t) => Some(serde_json::Value::String(t.to_string())),
-            crate::types::AttributeInput::Date(d) => Some(serde_json::Value::String(d.to_string())),
-            crate::types::AttributeInput::Json(j) => Some(j),
-            crate::types::AttributeInput::Bytes(b) => Some(serde_json::Value::String(
+            AttributeInput::Text(t) => Some(serde_json::Value::String(t)),
+            AttributeInput::Decimal(d) => Some(serde_json::Value::String(d.to_string())),
+            AttributeInput::Ratio(n, d) => Some(serde_json::Value::String(format!("{n}/{d}"))),
+            AttributeInput::Time(t) => Some(serde_json::Value::String(t.to_string())),
+            AttributeInput::Date(d) => Some(serde_json::Value::String(d.to_string())),
+            AttributeInput::Json(j) => Some(j),
+            AttributeInput::Bytes(b) => Some(serde_json::Value::String(
                 String::from_utf8_lossy(&b).into_owned(),
             )),
         })

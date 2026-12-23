@@ -9,6 +9,8 @@
 
 mod hashing;
 
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
 pub use hashing::{Algorithm, MAX_ARGON2_PASSWORD_BYTES, MAX_PASSWORD_BYTES, MAX_VERIFY_COST};
 
 use crate::ast::{BinOp, Node, UpdateAst};
@@ -22,6 +24,49 @@ use hashing::{hash_plain, Check};
 
 /// The bcrypt cost of a `#[column(secure_password)]` without a `cost` (Rails' `BCrypt::Engine::DEFAULT_COST`).
 pub const DEFAULT_COST: u32 = 12;
+
+/// The lowest cost bcrypt takes (Rails' `BCrypt::Engine::MIN_COST`): what [`set_min_cost`] turns on.
+pub const MIN_COST: u32 = 4;
+
+static ENGINE_COST: AtomicU32 = AtomicU32::new(DEFAULT_COST);
+static USE_MIN_COST: AtomicBool = AtomicBool::new(false);
+
+/// Make every new digest cost [`MIN_COST`], whatever its column declares (Rails
+/// `ActiveModel::SecurePassword.min_cost = true`), to speed up tests. An app booted in the test
+/// environment has it on. Process-wide; stored digests keep their cost.
+pub fn set_min_cost(on: bool) {
+    USE_MIN_COST.store(on, Ordering::Relaxed);
+}
+
+/// Whether [`set_min_cost`] is on (Rails `ActiveModel::SecurePassword.min_cost`).
+#[must_use]
+pub fn min_cost() -> bool {
+    USE_MIN_COST.load(Ordering::Relaxed)
+}
+
+/// Set the cost of a new digest whose column declares none (Rails `BCrypt::Engine.cost = n`),
+/// [`DEFAULT_COST`] until then. Process-wide; a cost bcrypt does not take is moved into `4..=31`.
+pub fn set_cost(cost: u32) {
+    ENGINE_COST.store(cost.clamp(MIN_COST, 31), Ordering::Relaxed);
+}
+
+/// The cost of a new digest whose column declares none (Rails `BCrypt::Engine.cost`).
+#[must_use]
+pub fn cost() -> u32 {
+    ENGINE_COST.load(Ordering::Relaxed)
+}
+
+/// The cost of a new digest of `C`: the lowest when [`set_min_cost`] is on, else the declared one,
+/// else [`cost`].
+fn cost_of<C: SecurePassword>() -> u32 {
+    if min_cost() {
+        MIN_COST
+    } else if C::COST_DECLARED {
+        C::COST
+    } else {
+        cost()
+    }
+}
 
 /// Whether `stored` is a bcrypt or argon2id digest of `plain`. Any other text, a digest that asks
 /// for more work than a sign-in may take (bcrypt above [`MAX_VERIFY_COST`]), and a password longer
@@ -38,6 +83,10 @@ pub trait SecurePassword: Column<Type = String> {
     /// a refused sign-in spends that much on bcrypt, because the column may hold bcrypt digests.
     const COST: u32;
 
+    /// Whether the column declares its cost; one that does not follows [`cost`].
+    #[doc(hidden)]
+    const COST_DECLARED: bool = true;
+
     /// How new digests are made (`secure_password(algorithm = argon2id)`).
     const ALGORITHM: Algorithm = Algorithm::Bcrypt;
 
@@ -48,16 +97,16 @@ pub trait SecurePassword: Column<Type = String> {
     /// `TooLong` on this column when `plain` is over the algorithm's limit: 72 bytes for bcrypt
     /// (Rails' `password` length validation), 1024 for argon2id.
     fn digest(self, plain: &str) -> std::result::Result<String, ValidationErrors> {
-        hash_plain(plain, Self::ALGORITHM, Self::COST).ok_or_else(|| {
+        hash_plain(plain, Self::ALGORITHM, cost_of::<Self>()).ok_or_else(|| {
             let mut errors = ValidationErrors::default();
-            errors.add_kind(
-                self,
-                ErrorKind::TooLong {
-                    count: Self::ALGORITHM.max_password_bytes(),
-                },
-            );
+            errors.add_kind(self, ErrorKind::PasswordTooLong);
             errors
         })
+    }
+
+    /// The salt of the stored digest, `None` when the digest is blank (Rails `password_salt`).
+    fn salt(self, record: &Self::Model) -> Option<String> {
+        stored_digest::<Self>(record).and_then(|digest| salt_of(&digest).map(str::to_owned))
     }
 
     /// Rails `authenticate(password)`: the record when its digest matches, `None` otherwise
@@ -144,18 +193,21 @@ where
         Some(std::time::Duration::from_secs(C::RESET_EXPIRES_IN));
     type Data = Option<String>;
     fn data(record: &C::Model) -> Option<String> {
-        stored_digest::<C>(record).and_then(|d| salt_end(&d).map(str::to_owned))
+        // `password_salt.last(10)`.
+        stored_digest::<C>(record).and_then(|digest| {
+            let salt = salt_of(&digest)?;
+            salt.get(salt.len().checked_sub(10)?..).map(str::to_owned)
+        })
     }
 }
 
-/// Rails' `password_salt.last(10)`. The salt is the first 29 characters of a bcrypt digest, and
-/// the fifth part of an argon2id one (`$argon2id$v=19$m=..,t=..,p=..$salt$hash`).
-fn salt_end(digest: &str) -> Option<&str> {
+/// The salt of a digest: a bcrypt one starts with it (its version, its cost and 22 characters), and
+/// it is the fifth part of an argon2id one (`$argon2id$v=19$m=..,t=..,p=..$salt$hash`).
+fn salt_of(digest: &str) -> Option<&str> {
     if digest.starts_with("$argon2id$") {
-        let salt = digest.rsplit('$').nth(1)?;
-        return salt.get(salt.len().checked_sub(10)?..);
+        return digest.rsplit('$').nth(1);
     }
-    digest.get(19..29)
+    digest.get(..29)
 }
 
 fn stored_digest<C: Column>(record: &C::Model) -> Option<String> {
@@ -245,7 +297,7 @@ impl<M: Model> Passwords<M> {
         self.checks.push(Asked {
             at,
             column: C::NAME,
-            cost: C::COST,
+            cost: cost_of::<C>(),
             algorithm: C::ALGORITHM,
             secret: secret.secret(),
         });
@@ -389,6 +441,8 @@ fn all_checked<T>(items: &[T], mut check: impl FnMut(&T) -> bool) -> bool {
 pub trait AssignedValues {
     /// The value set for `name`; `None` when it is unset or an expression.
     fn value(&self, name: &str) -> Option<&Bind>;
+    /// Where the last value of `name` stands among the assignments.
+    fn place(&self, name: &str) -> Option<usize>;
     /// Set `name`, replacing a value set before.
     fn put(&mut self, name: &'static str, value: Bind);
 }
@@ -396,6 +450,9 @@ pub trait AssignedValues {
 impl AssignedValues for Vec<(&'static str, Bind)> {
     fn value(&self, name: &str) -> Option<&Bind> {
         self.iter().rev().find(|(n, _)| *n == name).map(|(_, b)| b)
+    }
+    fn place(&self, name: &str) -> Option<usize> {
+        self.iter().rposition(|(n, _)| *n == name)
     }
     fn put(&mut self, name: &'static str, value: Bind) {
         self.retain(|(n, _)| *n != name);
@@ -410,6 +467,9 @@ impl AssignedValues for Vec<(&'static str, Node)> {
             _ => None,
         }
     }
+    fn place(&self, name: &str) -> Option<usize> {
+        self.iter().rposition(|(n, _)| *n == name)
+    }
     fn put(&mut self, name: &'static str, value: Bind) {
         self.retain(|(n, _)| *n != name);
         self.push((name, Node::Bind(value)));
@@ -418,16 +478,16 @@ impl AssignedValues for Vec<(&'static str, Node)> {
 
 /// Rails' `password=`: the digest of the virtual `attribute` goes to `C`. NULL clears the digest
 /// (unless the write names one, as a whole row does), an empty string leaves it alone, and one
-/// longer than the column takes is left to [`check_password`], which refuses the write. Nothing
-/// happens when [`hash_ahead`] has done it.
+/// longer than the column takes is left to [`check_password`], which refuses the write.
 #[doc(hidden)]
 pub fn assign_password<C: SecurePassword, V: AssignedValues>(values: &mut V, attribute: &str) {
-    if values.value(HASHED).is_some() {
+    // The later assignment counts: a digest after the password is the password's own, or replaces it.
+    if values.place(C::NAME) > values.place(attribute) {
         return;
     }
     let digest = match values.value(attribute) {
         Some(Bind::Text(plain)) if !plain.is_empty() => {
-            match hash_plain(plain, C::ALGORITHM, C::COST) {
+            match hash_plain(plain, C::ALGORITHM, cost_of::<C>()) {
                 Some(digest) => Bind::Text(digest),
                 None => return,
             }
@@ -438,8 +498,44 @@ pub fn assign_password<C: SecurePassword, V: AssignedValues>(values: &mut V, att
     values.put(C::NAME, digest);
 }
 
-/// Among a create's values: the passwords are already digests.
-const HASHED: &str = "~passwords_hashed";
+/// The digest column of the virtual `password` (`~password`).
+fn digest_column<M: Model>(password: &str) -> Option<&'static str> {
+    let attribute = password.strip_prefix('~')?;
+    M::COLUMNS
+        .iter()
+        .map(|column| column.name)
+        .find(|name| name.strip_suffix("_digest") == Some(attribute))
+}
+
+/// Whether `column` is where a virtual password's digest goes.
+pub(crate) fn is_digest<M: Model>(column: &str) -> bool {
+    column.strip_suffix("_digest").is_some_and(|attribute| {
+        M::PASSWORDS
+            .iter()
+            .any(|password| password.strip_prefix('~') == Some(attribute))
+    })
+}
+
+/// Whether a password is among `values` whose digest is not made yet. It is made when something
+/// reads it, and else by the write, off the async workers.
+pub(crate) fn pending<M: Model, V: AssignedValues>(values: &V) -> bool {
+    M::PASSWORDS.iter().any(|password| {
+        matches!(values.value(password), Some(Bind::Text(plain)) if !plain.is_empty())
+            && digest_column::<M>(password)
+                .is_none_or(|digest| values.place(digest) < values.place(password))
+    })
+}
+
+/// `password = nil` clears the digest whatever was assigned before.
+pub(crate) fn cleared<M: Model, V: AssignedValues>(values: &mut V, password: &str) {
+    if M::PASSWORDS.contains(&password)
+        && let Some(Bind::Null(logical)) = values.value(password)
+        && let Some(digest) = digest_column::<M>(password)
+    {
+        let nothing = Bind::Null(*logical);
+        values.put(digest, nothing);
+    }
+}
 
 /// `M::__assigned` for a write that can wait: when a password is among `values`, its digest is made
 /// on the blocking pool, so the hashing does not hold an async worker.
@@ -451,8 +547,7 @@ where
     M: Model,
     V: AssignedValues + Send + 'static,
 {
-    let given = |name: &&str| matches!(values.value(name), Some(Bind::Text(p)) if !p.is_empty());
-    if M::PASSWORDS.iter().any(given) {
+    if pending::<M, V>(&values) {
         hashing::off_the_workers(move || {
             M::__assigned(&mut values);
             values
@@ -482,13 +577,7 @@ pub(crate) async fn generated<M: Model>(given: Given) -> Result<Vec<(&'static st
     match given {
         Given::Ready(values) => Ok(values),
         Given::Raw(values) if M::PASSWORDS.is_empty() => Ok(M::__generated(values)),
-        Given::Raw(values) => {
-            let mut values = hash_ahead::<M, _>(values).await?;
-            values.put(HASHED, Bind::Bool(true));
-            let mut values = M::__generated(values);
-            values.retain(|(name, _)| *name != HASHED);
-            Ok(values)
-        }
+        Given::Raw(values) => Ok(M::__generated(hash_ahead::<M, _>(values).await?)),
     }
 }
 
@@ -516,7 +605,7 @@ pub fn check_password<C: SecurePassword>(
         _ => None,
     };
     let column = format!("{attribute}_digest");
-    let digest = text(&column).filter(|d| !d.is_empty());
+    let digest = text(&column).filter(|d| !d.trim().is_empty());
     let plain = text(&format!("~{attribute}"));
     let too_long = plain.as_ref().is_some_and(|p| p.len() > limit);
     if digest.is_none() && !too_long {
@@ -529,7 +618,7 @@ pub fn check_password<C: SecurePassword>(
         }
     }
     if too_long {
-        errors.add_kind_named(attribute, ErrorKind::TooLong { count: limit });
+        errors.add_kind_named(attribute, ErrorKind::PasswordTooLong);
     }
     if let (Some(plain), Some(confirmation)) = (plain, text(&format!("~{attribute}_confirmation")))
         && plain != confirmation
@@ -593,7 +682,7 @@ pub fn validate_password(
     input: PasswordInput<'_>,
 ) -> Vec<(&'static str, &'static str)> {
     let mut errors = Vec::new();
-    if digest.is_none_or(str::is_empty) {
+    if digest.is_none_or(|d| d.trim().is_empty()) {
         errors.push(("password", "can't be blank"));
     }
     if let Some(challenge) = input.challenge

@@ -1,0 +1,3152 @@
+{
+  "file": "test/cases/errors_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_add,_type_being_Proc,_which_evaluates_to_Symbol",
+      "class": "ErrorsTest",
+      "name": "test_add,_type_being_Proc,_which_evaluates_to_Symbol",
+      "line": 212,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "blank"
+          },
+          "value": {
+            "__sym": "blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 219,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "can't be blank"
+          ],
+          "value": [
+            "can't be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_add,_with_options[:message]_as_Proc,_which_evaluates_to_String,_where_type_is_nil",
+      "class": "ErrorsTest",
+      "name": "test_add,_with_options[:message]_as_Proc,_which_evaluates_to_String,_where_type_is_nil",
+      "line": 239,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "invalid"
+          },
+          "value": {
+            "__sym": "invalid"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom msg"
+          ],
+          "value": [
+            "custom msg"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_add,_with_type_as_Proc,_which_evaluates_to_String",
+      "class": "ErrorsTest",
+      "name": "test_add,_with_type_as_Proc,_which_evaluates_to_String",
+      "line": 202,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom msg"
+          ],
+          "value": [
+            "custom msg"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_add,_with_type_as_String",
+      "class": "ErrorsTest",
+      "name": "test_add,_with_type_as_String",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom msg"
+          ],
+          "value": [
+            "custom msg"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_add,_with_type_as_nil",
+      "class": "ErrorsTest",
+      "name": "test_add,_with_type_as_nil",
+      "line": 194,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "invalid"
+          },
+          "value": {
+            "__sym": "invalid"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is invalid"
+          ],
+          "value": [
+            "is invalid"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_add,_with_type_as_symbol",
+      "class": "ErrorsTest",
+      "name": "test_add,_with_type_as_symbol",
+      "line": 177,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "blank"
+          },
+          "value": {
+            "__sym": "blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "can't be blank"
+          ],
+          "value": [
+            "can't be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_add_an_error_message_on_a_specific_attribute_with_a_defined_type",
+      "class": "ErrorsTest",
+      "name": "test_add_an_error_message_on_a_specific_attribute_with_a_defined_type",
+      "line": 222,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "cannot be blank"
+          ],
+          "value": [
+            "cannot be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_add_creates_an_error_object_and_returns_it",
+      "class": "ErrorsTest",
+      "name": "test_add_creates_an_error_object_and_returns_it",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "name"
+          },
+          "value": {
+            "__sym": "name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "blank"
+          },
+          "value": {
+            "__sym": "blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__error": {
+              "class": "ActiveModel::Error",
+              "attribute": "name",
+              "type": {
+                "__sym": "blank"
+              },
+              "options": {},
+              "message": "can't be blank",
+              "full_message": "name can't be blank"
+            }
+          },
+          "value": {
+            "__error": {
+              "class": "ActiveModel::Error",
+              "attribute": "name",
+              "type": {
+                "__sym": "blank"
+              },
+              "options": {},
+              "message": "can't be blank",
+              "full_message": "name can't be blank"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_defaults_message_to_:invalid",
+      "class": "ErrorsTest",
+      "name": "test_added?_defaults_message_to_:invalid",
+      "line": 298,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 301,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_detects_indifferent_if_a_specific_error_was_added_to_the_object",
+      "class": "ErrorsTest",
+      "name": "test_added?_detects_indifferent_if_a_specific_error_was_added_to_the_object",
+      "line": 272,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_handles_proc_messages",
+      "class": "ErrorsTest",
+      "name": "test_added?_handles_proc_messages",
+      "line": 291,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 295,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_handles_symbol_message",
+      "class": "ErrorsTest",
+      "name": "test_added?_handles_symbol_message",
+      "line": 279,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 282,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_ignores_callback_option",
+      "class": "ErrorsTest",
+      "name": "test_added?_ignores_callback_option",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_ignores_message_option",
+      "class": "ErrorsTest",
+      "name": "test_added?_ignores_message_option",
+      "line": 265,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 269,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_matches_the_given_message_when_several_errors_are_present_for_the_same_attribute",
+      "class": "ErrorsTest",
+      "name": "test_added?_matches_the_given_message_when_several_errors_are_present_for_the_same_attribute",
+      "line": 304,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 308,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 310,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_returns_false_when_checking_a_nonexisting_error_and_other_errors_are_present_for_the_given_attribute",
+      "class": "ErrorsTest",
+      "name": "test_added?_returns_false_when_checking_a_nonexisting_error_and_other_errors_are_present_for_the_given_attribute",
+      "line": 318,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 321,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_returns_false_when_checking_for_an_error,_but_not_providing_message_argument",
+      "class": "ErrorsTest",
+      "name": "test_added?_returns_false_when_checking_for_an_error,_but_not_providing_message_argument",
+      "line": 324,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_returns_false_when_checking_for_an_error_by_symbol_and_a_different_error_with_same_message_is_present",
+      "class": "ErrorsTest",
+      "name": "test_added?_returns_false_when_checking_for_an_error_by_symbol_and_a_different_error_with_same_message_is_present",
+      "line": 341,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 345,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 346,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_returns_false_when_checking_for_an_error_with_an_incorrect_or_missing_option",
+      "class": "ErrorsTest",
+      "name": "test_added?_returns_false_when_checking_for_an_error_with_an_incorrect_or_missing_option",
+      "line": 330,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 334,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 337,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 338,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_returns_false_when_no_errors_are_present",
+      "class": "ErrorsTest",
+      "name": "test_added?_returns_false_when_no_errors_are_present",
+      "line": 313,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_returns_true_when_string_attribute_is_used_with_a_symbol_message",
+      "class": "ErrorsTest",
+      "name": "test_added?_returns_true_when_string_attribute_is_used_with_a_symbol_message",
+      "line": 285,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 288,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_added?_when_attribute_was_added_through_a_collection",
+      "class": "ErrorsTest",
+      "name": "test_added?_when_attribute_was_added_through_a_collection",
+      "line": 250,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 253,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_adding_errors_using_conditionals_with_Person#validate!",
+      "class": "ErrorsTest",
+      "name": "test_adding_errors_using_conditionals_with_Person#validate!",
+      "line": 161,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "name cannot be nil"
+          ],
+          "value": [
+            "name cannot be nil"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "cannot be nil"
+          ],
+          "value": [
+            "cannot be nil"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_any?",
+      "class": "ErrorsTest",
+      "name": "test_any?",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": [
+            {
+              "attribute": "name",
+              "type": {
+                "__sym": "invalid"
+              },
+              "message": "is invalid",
+              "full_message": "name is invalid"
+            }
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_as_json_creates_a_json_formatted_representation_of_the_errors_hash",
+      "class": "ErrorsTest",
+      "name": "test_as_json_creates_a_json_formatted_representation_of_the_errors_hash",
+      "line": 526,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 530,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              "cannot be nil"
+            ]
+          },
+          "value": {
+            ":name": [
+              "cannot be nil"
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_as_json_returns_a_hash_without_default_proc",
+      "class": "ErrorsTest",
+      "name": "test_as_json_returns_a_hash_without_default_proc",
+      "line": 453,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 455,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_as_json_with_:full_messages_option_creates_a_json_formatted_representation_of_the_errors_containing_complete_messages",
+      "class": "ErrorsTest",
+      "name": "test_as_json_with_:full_messages_option_creates_a_json_formatted_representation_of_the_errors_containing_complete_messages",
+      "line": 533,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 537,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              "name cannot be nil"
+            ]
+          },
+          "value": {
+            ":name": [
+              "name cannot be nil"
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_attribute_names_only_returns_unique_attribute_names",
+      "class": "ErrorsTest",
+      "name": "test_attribute_names_only_returns_unique_attribute_names",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "foo"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "foo"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_attribute_names_returns_an_empty_array_after_try_to_get_a_message_only",
+      "class": "ErrorsTest",
+      "name": "test_attribute_names_returns_an_empty_array_after_try_to_get_a_message_only",
+      "line": 133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_attribute_names_returns_the_error_attributes",
+      "class": "ErrorsTest",
+      "name": "test_attribute_names_returns_the_error_attributes",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "foo"
+            },
+            {
+              "__sym": "baz"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "foo"
+            },
+            {
+              "__sym": "baz"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_clear_errors",
+      "class": "ErrorsTest",
+      "name": "test_clear_errors",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__errors": {}
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": []
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_clear_removes_details",
+      "class": "ErrorsTest",
+      "name": "test_clear_removes_details",
+      "line": 619,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 623,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 625,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_copy_errors",
+      "class": "ErrorsTest",
+      "name": "test_copy_errors",
+      "line": 636,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 642,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 644,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "at": 643,
+          "expected": {
+            "__model": "ErrorsTest::Person",
+            "attributes": {}
+          },
+          "value": {
+            "__model": "ErrorsTest::Person",
+            "attributes": {}
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_count_calculates_the_number_of_error_messages",
+      "class": "ErrorsTest",
+      "name": "test_count_calculates_the_number_of_error_messages",
+      "line": 429,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 432,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_delete",
+      "class": "ErrorsTest",
+      "name": "test_delete",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_delete_removes_details_on_given_attribute",
+      "class": "ErrorsTest",
+      "name": "test_delete_removes_details_on_given_attribute",
+      "line": 606,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 610,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_delete_returns_nil_when_no_errors_were_deleted",
+      "class": "ErrorsTest",
+      "name": "test_delete_returns_nil_when_no_errors_were_deleted",
+      "line": 600,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 603,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_delete_returns_the_deleted_messages",
+      "class": "ErrorsTest",
+      "name": "test_delete_returns_the_deleted_messages",
+      "line": 613,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 616,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is invalid"
+          ],
+          "value": [
+            "is invalid"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_details_do_not_include_message_option",
+      "class": "ErrorsTest",
+      "name": "test_details_do_not_include_message_option",
+      "line": 560,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 563,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "value": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_details_retains_original_type_as_error",
+      "class": "ErrorsTest",
+      "name": "test_details_retains_original_type_as_error",
+      "line": 566,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 573,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              {
+                ":error": "cannot be nil"
+              }
+            ],
+            ":foo": [
+              {
+                ":error": "bar"
+              }
+            ],
+            ":baz": [
+              {
+                ":error": null
+              }
+            ],
+            ":age": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                },
+                ":count": 3
+              }
+            ]
+          },
+          "value": {
+            ":name": [
+              {
+                ":error": "cannot be nil"
+              }
+            ],
+            ":foo": [
+              {
+                ":error": "bar"
+              }
+            ],
+            ":baz": [
+              {
+                ":error": null
+              }
+            ],
+            ":age": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                },
+                ":count": 3
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_details_returns_added_error_detail",
+      "class": "ErrorsTest",
+      "name": "test_details_returns_added_error_detail",
+      "line": 548,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 551,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "value": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_details_returns_added_error_detail_with_custom_option",
+      "class": "ErrorsTest",
+      "name": "test_details_returns_added_error_detail_with_custom_option",
+      "line": 554,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 557,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "greater_than"
+                },
+                ":count": 5
+              }
+            ]
+          },
+          "value": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "greater_than"
+                },
+                ":count": 5
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_details_returns_empty_array_when_accessed_with_non-existent_attribute",
+      "class": "ErrorsTest",
+      "name": "test_details_returns_empty_array_when_accessed_with_non-existent_attribute",
+      "line": 628,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 631,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 632,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "FrozenError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "FrozenError",
+            "message": "can't modify frozen Array: []"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 633,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "FrozenError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "FrozenError",
+            "message": "can't modify frozen Array: []"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_detecting_whether_there_are_errors_with_empty?,_blank?,_include?",
+      "class": "ErrorsTest",
+      "name": "test_detecting_whether_there_are_errors_with_empty?,_blank?,_include?",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__errors": {}
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": []
+        },
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "blank?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": []
+        },
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            "__errors": {}
+          },
+          "expected": {
+            "__sym": "foo"
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__errors": {}
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": []
+        },
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": {
+            "__errors": {
+              ":foo": [
+                "New error"
+              ]
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": [
+            {
+              "attribute": "foo",
+              "type": "New error",
+              "message": "New error",
+              "full_message": "foo New error"
+            }
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "blank?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": [
+            {
+              "attribute": "foo",
+              "type": "New error",
+              "message": "New error",
+              "full_message": "foo New error"
+            }
+          ]
+        },
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__errors": {
+              ":foo": [
+                "New error"
+              ]
+            }
+          },
+          "expected": {
+            "__sym": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__errors": {
+                  ":foo": [
+                    "New error"
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": [
+            {
+              "attribute": "foo",
+              "type": "New error",
+              "message": "New error",
+              "full_message": "foo New error"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_dup",
+      "class": "ErrorsTest",
+      "name": "test_dup",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "refute_same",
+          "expected": [
+            {
+              "__error": {
+                "class": "ActiveModel::Error",
+                "attribute": "name",
+                "type": {
+                  "__sym": "invalid"
+                },
+                "options": {},
+                "message": "is invalid",
+                "full_message": "name is invalid"
+              }
+            }
+          ],
+          "value": [
+            {
+              "__error": {
+                "class": "ActiveModel::Error",
+                "attribute": "name",
+                "type": {
+                  "__sym": "invalid"
+                },
+                "options": {},
+                "message": "is invalid",
+                "full_message": "name is invalid"
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_dup_duplicates_details",
+      "class": "ErrorsTest",
+      "name": "test_dup_duplicates_details",
+      "line": 592,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 597,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              },
+              {
+                ":error": {
+                  "__sym": "taken"
+                }
+              }
+            ]
+          },
+          "value": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_each_when_arity_is_negative",
+      "class": "ErrorsTest",
+      "name": "test_each_when_arity_is_negative",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "name"
+            },
+            {
+              "__sym": "gender"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "name"
+            },
+            {
+              "__sym": "gender"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_error_access_is_indifferent",
+      "class": "ErrorsTest",
+      "name": "test_error_access_is_indifferent",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "omg"
+          ],
+          "value": [
+            "omg"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_errors_are_compatible_with_YAML_dumped_from_Rails_6.x",
+      "class": "ErrorsTest",
+      "name": "test_errors_are_compatible_with_YAML_dumped_from_Rails_6.x",
+      "line": 690,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 707,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              "is invalid"
+            ]
+          },
+          "value": {
+            ":name": [
+              "is invalid"
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 708,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "value": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 711,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {},
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 712,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {},
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_errors_are_marshalable",
+      "class": "ErrorsTest",
+      "name": "test_errors_are_marshalable",
+      "line": 680,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 685,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ErrorsTest::Person"
+          },
+          "value": {
+            "__class": "ErrorsTest::Person"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 686,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              "is invalid"
+            ]
+          },
+          "value": {
+            ":name": [
+              "is invalid"
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 687,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "value": {
+            ":name": [
+              {
+                ":error": {
+                  "__sym": "invalid"
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_first",
+      "class": "ErrorsTest",
+      "name": "test_first",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "ActiveModel::Error"
+          },
+          "value": {
+            "__class": "ActiveModel::Error"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_full_message_returns_the_given_message_when_attribute_is_:base",
+      "class": "ErrorsTest",
+      "name": "test_full_message_returns_the_given_message_when_attribute_is_:base",
+      "line": 515,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 517,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "press the button",
+          "value": "press the button",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_full_message_returns_the_given_message_with_the_attribute_name_included",
+      "class": "ErrorsTest",
+      "name": "test_full_message_returns_the_given_message_with_the_attribute_name_included",
+      "line": 520,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "name cannot be blank",
+          "value": "name cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 523,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "name_test cannot be blank",
+          "value": "name_test cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_full_messages_creates_a_list_of_error_messages_with_the_attribute_name_included",
+      "class": "ErrorsTest",
+      "name": "test_full_messages_creates_a_list_of_error_messages_with_the_attribute_name_included",
+      "line": 487,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 491,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "name cannot be blank",
+            "name cannot be nil"
+          ],
+          "value": [
+            "name cannot be blank",
+            "name cannot be nil"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_full_messages_doesn't_require_the_base_object_to_respond_to_`:errors",
+      "class": "ErrorsTest",
+      "name": "test_full_messages_doesn't_require_the_base_object_to_respond_to_`:errors",
+      "line": 466,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 484,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo bar"
+          ],
+          "value": [
+            "foo bar"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_full_messages_for_contains_all_the_error_messages_for_the_given_attribute_indifferent",
+      "class": "ErrorsTest",
+      "name": "test_full_messages_for_contains_all_the_error_messages_for_the_given_attribute_indifferent",
+      "line": 494,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 498,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "name cannot be blank",
+            "name cannot be nil"
+          ],
+          "value": [
+            "name cannot be blank",
+            "name cannot be nil"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_full_messages_for_does_not_contain_error_messages_from_other_attributes",
+      "class": "ErrorsTest",
+      "name": "test_full_messages_for_does_not_contain_error_messages_from_other_attributes",
+      "line": 501,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 505,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "name cannot be blank"
+          ],
+          "value": [
+            "name cannot be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 506,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "name cannot be blank"
+          ],
+          "value": [
+            "name cannot be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_full_messages_for_returns_an_empty_list_in_case_there_are_no_errors_for_the_given_attribute",
+      "class": "ErrorsTest",
+      "name": "test_full_messages_for_returns_an_empty_list_in_case_there_are_no_errors_for_the_given_attribute",
+      "line": 509,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 512,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_generate_message_works_without_i18n_scope",
+      "class": "ErrorsTest",
+      "name": "test_generate_message_works_without_i18n_scope",
+      "line": 540,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 542,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "i18n_scope",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 543,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": "can't be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_group_by_attribute",
+      "class": "ErrorsTest",
+      "name": "test_group_by_attribute",
+      "line": 584,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 589,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              {
+                "__error": {
+                  "class": "ActiveModel::Error",
+                  "attribute": "name",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "options": {
+                    ":message": "is bad"
+                  },
+                  "message": "is bad",
+                  "full_message": "name is bad"
+                }
+              }
+            ]
+          },
+          "value": {
+            ":name": [
+              {
+                "__error": {
+                  "class": "ActiveModel::Error",
+                  "attribute": "name",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "options": {
+                    ":message": "is bad"
+                  },
+                  "message": "is bad",
+                  "full_message": "name is bad"
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_has_key?",
+      "class": "ErrorsTest",
+      "name": "test_has_key?",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_has_no_key",
+      "class": "ErrorsTest",
+      "name": "test_has_no_key",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_import_does_not_mutate_the_override_options_passed_in",
+      "class": "ErrorsTest",
+      "name": "test_import_does_not_mutate_the_override_options_passed_in",
+      "line": 648,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 655,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":attribute": "age",
+            ":type": "blank"
+          },
+          "value": {
+            ":attribute": "age",
+            ":type": "blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_include?",
+      "class": "ErrorsTest",
+      "name": "test_include?",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__errors": {
+              ":foo": [
+                "omg"
+              ]
+            }
+          },
+          "expected": {
+            "__sym": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__errors": {
+                  ":foo": [
+                    "omg"
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": [
+            {
+              "attribute": "foo",
+              "type": "omg",
+              "message": "omg",
+              "full_message": "foo omg"
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__errors": {
+              ":foo": [
+                "omg"
+              ]
+            }
+          },
+          "expected": "foo",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__errors": {
+                  ":foo": [
+                    "omg"
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": [
+            {
+              "attribute": "foo",
+              "type": "omg",
+              "message": "omg",
+              "full_message": "foo omg"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_include?_does_not_add_a_key_to_messages_hash",
+      "class": "ErrorsTest",
+      "name": "test_include?_does_not_add_a_key_to_messages_hash",
+      "line": 154,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_initialize_options[:message]_as_Proc,_which_evaluates_to_String",
+      "class": "ErrorsTest",
+      "name": "test_initialize_options[:message]_as_Proc,_which_evaluates_to_String",
+      "line": 228,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 235,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "blank"
+          },
+          "value": {
+            "__sym": "blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 236,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom msg"
+          ],
+          "value": [
+            "custom msg"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_inspect",
+      "class": "ErrorsTest",
+      "name": "test_inspect",
+      "line": 715,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 719,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "#<ActiveModel::Errors [#<ActiveModel::Error attribute=base, type=invalid, options={}>]>",
+          "value": "#<ActiveModel::Errors [#<ActiveModel::Error attribute=base, type=invalid, options={}>]>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_key?",
+      "class": "ErrorsTest",
+      "name": "test_key?",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_merge_does_not_import_errors_when_merging_with_self",
+      "class": "ErrorsTest",
+      "name": "test_merge_does_not_import_errors_when_merging_with_self",
+      "line": 670,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 677,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__error": {
+                "class": "ActiveModel::Error",
+                "attribute": "name",
+                "type": {
+                  "__sym": "invalid"
+                },
+                "options": {},
+                "message": "is invalid",
+                "full_message": "name is invalid"
+              }
+            }
+          ],
+          "value": [
+            {
+              "__error": {
+                "class": "ActiveModel::Error",
+                "attribute": "name",
+                "type": {
+                  "__sym": "invalid"
+                },
+                "options": {},
+                "message": "is invalid",
+                "full_message": "name is invalid"
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_merge_errors",
+      "class": "ErrorsTest",
+      "name": "test_merge_errors",
+      "line": 658,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 666,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 667,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_messages_returns_empty_frozen_array_when_accessed_with_non-existent_attribute",
+      "class": "ErrorsTest",
+      "name": "test_messages_returns_empty_frozen_array_when_accessed_with_non-existent_attribute",
+      "line": 458,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 461,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 462,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "FrozenError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "FrozenError",
+            "message": "can't modify frozen Array: []"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 463,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "FrozenError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "FrozenError",
+            "message": "can't modify frozen Array: []"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_no_key",
+      "class": "ErrorsTest",
+      "name": "test_no_key",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_defaults_message_to_:invalid",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_defaults_message_to_:invalid",
+      "line": 375,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_detects_indifferent_if_a_specific_error_was_added_to_the_object",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_detects_indifferent_if_a_specific_error_was_added_to_the_object",
+      "line": 400,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 403,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 404,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_handles_proc_messages",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_handles_proc_messages",
+      "line": 381,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_handles_symbol_message",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_handles_symbol_message",
+      "line": 394,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_ignores_options",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_ignores_options",
+      "line": 407,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 411,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 412,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_matches_the_given_message_when_several_errors_are_present_for_the_same_attribute",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_matches_the_given_message_when_several_errors_are_present_for_the_same_attribute",
+      "line": 366,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 370,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_returns_false_when_checking_a_nonexisting_error_and_other_errors_are_present_for_the_given_attribute",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_returns_false_when_checking_a_nonexisting_error_and_other_errors_are_present_for_the_given_attribute",
+      "line": 355,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 358,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_returns_false_when_checking_for_an_error,_but_not_providing_message_argument",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_returns_false_when_checking_for_an_error,_but_not_providing_message_argument",
+      "line": 349,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_returns_false_when_checking_for_an_error_by_symbol_and_a_different_error_with_same_message_is_present",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_returns_false_when_checking_for_an_error_by_symbol_and_a_different_error_with_same_message_is_present",
+      "line": 415,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 419,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 420,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_returns_false_when_no_errors_are_present",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_returns_false_when_no_errors_are_present",
+      "line": 361,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 363,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_of_kind?_returns_true_when_string_attribute_is_used_with_a_symbol_message",
+      "class": "ErrorsTest",
+      "name": "test_of_kind?_returns_true_when_string_attribute_is_used_with_a_symbol_message",
+      "line": 388,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 391,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_size_calculates_the_number_of_error_messages",
+      "class": "ErrorsTest",
+      "name": "test_size_calculates_the_number_of_error_messages",
+      "line": 423,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 426,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_to_a_returns_the_list_of_errors_with_complete_messages_containing_the_attribute_names",
+      "class": "ErrorsTest",
+      "name": "test_to_a_returns_the_list_of_errors_with_complete_messages_containing_the_attribute_names",
+      "line": 435,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 439,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "name cannot be blank",
+            "name cannot be nil"
+          ],
+          "value": [
+            "name cannot be blank",
+            "name cannot be nil"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_to_hash_returns_a_hash_without_default_proc",
+      "class": "ErrorsTest",
+      "name": "test_to_hash_returns_a_hash_without_default_proc",
+      "line": 448,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 450,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/errors_test.rb::ErrorsTest#test_to_hash_returns_the_error_messages_hash",
+      "class": "ErrorsTest",
+      "name": "test_to_hash_returns_the_error_messages_hash",
+      "line": 442,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 445,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":name": [
+              "cannot be blank"
+            ]
+          },
+          "value": {
+            ":name": [
+              "cannot be blank"
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

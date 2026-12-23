@@ -1,0 +1,23 @@
+error[E0277]: the trait bound `AttributeInput: std::convert::From<Object>` is not satisfied
+ --> tests/ui/am__type__integer__test_casting_objects_without_to_i.rs:9:45
+  |
+9 |     let _ = IntegerAttr::<i32>::cast(Object.into());
+  |                                             ^^^^ the trait `std::convert::From<Object>` is not implemented for `AttributeInput`
+  |
+  = help: `AttributeInput` implements trait `std::convert::From<T>`:
+            std::convert::From<&str>
+            std::convert::From<Option<T>>
+            std::convert::From<TimeWithZone>
+            std::convert::From<Vec<u8>>
+            std::convert::From<bool>
+            std::convert::From<chrono::naive::date::NaiveDate>
+            std::convert::From<chrono::time_delta::TimeDelta>
+            std::convert::From<f64>
+            std::convert::From<i128>
+            std::convert::From<i32>
+            std::convert::From<i64>
+            std::convert::From<loco_orm::Decimal>
+            std::convert::From<loco_orm::NaiveDateTime>
+            std::convert::From<serde_json::value::Value>
+            std::convert::From<std::string::String>
+  = note: required for `Object` to implement `Into<AttributeInput>`

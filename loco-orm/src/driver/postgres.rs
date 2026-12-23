@@ -550,7 +550,7 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(statement)?;
+    let query = prepare(&statement)?;
     let mut rejected = super::stored::Rejected::default();
     let sent = super::warnings::watch(&cfg.warnings, &sql, async {
         query
@@ -726,7 +726,7 @@ async fn copy_or_run_inner(
         }
         return sent.map_err(fail);
     }
-    let done = prepare(&statement)?
+    let done = prepare(statement)?
         .execute(&mut *conn)
         .await
         .map_err(fail)?;

@@ -164,3 +164,14 @@ rows_in_scope = 10200
 rows_in_scope_ar = 9491
 grep = 9542
 report_alpha = 11422
+
+# The ActiveModel suite (activemodel/test/cases), not part of [TOTAL].
+[activemodel]
+scope = "in"
+files = 57
+rows = 986
+def = 495
+test = 491
+it = 0
+dynamic = 0
+grep = 986

@@ -4,6 +4,9 @@
 
 use chrono::Timelike as _;
 
+use super::bind_names::hide_value;
+#[cfg(feature = "postgres")]
+use super::bind_names::hide_values;
 use super::sqlite_decimal;
 use crate::ast::Statement;
 use crate::error::{hides_values_of, Dialect, Error, Result, Violation, MASK};
@@ -21,7 +24,11 @@ pub(super) fn check(statement: &Statement, dialect: Dialect) -> Result<()> {
         let Some(column) = target.column(index) else {
             continue;
         };
-        return Err(refusal.of_column(column, &target.table));
+        return Err(hide_value(
+            refusal.of_column(column, &target.table),
+            column,
+            bind,
+        ));
     }
     Ok(())
 }
@@ -29,7 +36,7 @@ pub(super) fn check(statement: &Statement, dialect: Dialect) -> Result<()> {
 /// [`check`] for one value, for a renderer that knows its column but not its table.
 pub fn storable(bind: &Bind, column: &str, dialect: Dialect) -> Result<()> {
     match refusal(bind, dialect) {
-        Some(refusal) => Err(refusal.of_column(column, "")),
+        Some(refusal) => Err(hide_value(refusal.of_column(column, ""), column, bind)),
         None => Ok(()),
     }
 }
@@ -171,7 +178,7 @@ impl Rejected {
         }
         let column = self.column(statement, cfg).await;
         let message = self.message;
-        match self.code.as_str() {
+        let error = match self.code.as_str() {
             "22001" => Error::ValueTooLong { column, message },
             "22003" | "22008" => Error::ValueOutOfRange { column, message },
             _ if column.is_some() => Error::UnstorableValue {
@@ -179,7 +186,8 @@ impl Rejected {
                 message: NUL.to_owned(),
             },
             _ => error,
-        }
+        };
+        hide_values(error, &statement.sql, &statement.binds)
     }
 
     async fn column(&self, statement: &Statement, cfg: &super::PgOpts) -> Option<String> {

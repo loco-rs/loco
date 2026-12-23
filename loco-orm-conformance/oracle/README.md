@@ -1,7 +1,7 @@
 # Ruby oracle (unit O1)
 
 Expected values for the conformance suite, recorded by running Rails' own
-ActiveRecord and Arel tests against the pinned Rails release (PLAN §5.1–5.4,
+ActiveRecord, Arel and ActiveModel tests against the pinned Rails release (PLAN §5.1–5.4,
 D3–D6). Nothing in `traces/`, `schema/` or `fixtures/` is written by hand: every
 value comes from a Rails process.
 
@@ -25,6 +25,7 @@ export ORM_PG18_URL=postgres://orm:orm@localhost:5433/orm_test # optional, for t
 export ORACLE_PG_PREFIX=/usr/lib/postgresql                    # <prefix>/<major>/bin holds the server binaries
 export ORM_MYSQL_URL=mysql://root:orm@127.0.0.1:3306/orm_test
 ./record_arel.sh                 # traces/arel/
+./record_am.sh                   # traces/am/      (ActiveModel; no database)
 ./record_all.sh sqlite3 4        # traces/sqlite/ and traces/sqlite-rev/   (4 parallel workers)
 ./record_all.sh postgresql 4     # traces/postgres/
 ./record_all.sh trilogy 4        # traces/mysql/   (UNUSED, see below)
@@ -69,6 +70,9 @@ the affected files again, find the cause of each `answer`, and write it down in
 | `inscope.tsv` | `area<TAB>test file`: the 336 in-scope AR test files (13 areas). The 71 files under `adapters/postgresql` and `adapters/sqlite3` have a trace for their own adapter only |
 | `lib/oracle_common.rb` | test tracking, the fixed serializer, trace writing |
 | `lib/arel_recorder.rb` | Arel hook: SQL from the test's own visitor and from the PostgreSQL, MySQL and SQLite visitors |
+| `lib/assertion_recorder.rb` | Minitest assertion hook shared by the ActiveRecord and ActiveModel recorders |
+| `lib/am_recorder.rb`, `bin/run_am.rb`, `record_am.sh` | ActiveModel: the shared hook plus validation runs and error lists; one process per file, two runs, merge |
+| `lib/isolation_carry.rb` | carries the records of tests that Rails runs in a forked process back to the recorder |
 | `lib/ar_recorder.rb` | Minitest assertion hook plus the `sql.active_record` statement log |
 | `bin/run_arel.rb`, `bin/run_ar.rb` | process entry points (load Rails' test helper, the recorder, the test file) |
 | `lib/typed_values.rb` | assertions whose compared value Rails throws away (a regexp match, a block): what is recorded for each |
@@ -86,6 +90,7 @@ the affected files again, find the cause of each `answer`, and write it down in
 | `bin/stats.rb`, `bin/checksum.sh` | counts, `TRACES.sha256` |
 | `config/arconfig.yml.erb` | Rails test `config.yml` for the three adapters (rendered per worker) |
 | `traces/arel/**.json` | one per Arel test file |
+| `traces/am/**.json` | one per ActiveModel test file, path mirrors `activemodel/test/cases/` |
 | `traces/{sqlite,postgres,mysql}/**.json` | one per AR test file, path mirrors `test/cases/` |
 | `traces/sqlite-rev/**.json` | the traces the suite uses for these files when it runs with `ORM_REVERSE_UNORDERED_SELECTS=1`: the `reversed` tests of `modes.tsv` under that pragma, the rest as in `traces/sqlite` |
 | `schema/{sqlite,postgres,mysql}.sql` | DDL of the Rails test schema (`schema.rb` + the adapter's specific schema), read back from the DB |
@@ -94,7 +99,7 @@ the affected files again, find the cause of each `answer`, and write it down in
 
 ## Trace format
 
-Top level: `file`, `ruby`, `activerecord`, `kind` (`arel`/`activerecord`),
+Top level: `file`, `ruby`, `activerecord`, `kind` (`arel`/`activerecord`/`activemodel`),
 `adapter`, `runs: 2`, `tests[]`. Each test: `id`
 (`<file>::<Class>#<name>`; `@<line>` appended when Rails defines two tests with the same
 class and name), `class`, `name`, `line`, `outcome` (pass/fail/error/skip in
@@ -114,6 +119,11 @@ Rails), `message` if not passed, plus:
   counted in `schema_queries`). Tests also carry `trailing_statements`.
   `nested[]`: tests that this test defines and runs itself (`name`, `line`): their assertions are
   the `count` ones from position `first` of `assertions`.
+- **ActiveModel** `assertions[]`: as for AR, without statements, and two more fields. `errors` is there
+  when the asserted value is an `ActiveModel::Errors`: its errors in order, each with `attribute`,
+  `type`, `message` and `full_message`. `validations` lists every `valid?` / `validate` call since the
+  previous assertion: `model`, `valid` and the `errors` it left. A `type` that is a symbol is
+  `{"__sym": "too_short"}`; a plain string is a message the caller gave.
 
 Serializer (`Oracle.ser`): scalars pass through. Times become UTC ISO-8601 (µs).
 Tagged objects: `__sym`, `__decimal`, `__rational`, `__float` (non-finite),
@@ -174,6 +184,7 @@ items marked volatile; "opaque" counts items holding an `__opaque` value.
 | area | files | tests ran | passed in Rails | skipped | flaky/unstable | assertions | volatile | opaque |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | arel (compiles; 446 tests produced SQL) | 59 | 772 | 771 | 0 | 0 | 1099 | 12 | 0 |
+| activemodel | 58 | 1100 | 1100 | 0 | 0 | 3380 | 9 | 3 |
 | sqlite / adapters | 48 | 567 | 555 | 12 | 0 | 2593 | 22 | 152 |
 | sqlite / associations | 32 | 2313 | 2312 | 1 | 0 | 5627 | 322 | 24 |
 | sqlite / attributes | 29 | 641 | 640 | 1 | 0 | 1731 | 98 | 67 |
@@ -207,7 +218,7 @@ No SQLite test fails. The two PostgreSQL tests that do not pass are `test_optimi
 `test_optimizer_hints_is_sanitized` in `adapters/postgresql/optimizer_hints_test.rb`: PostgreSQL 18
 prints another EXPLAIN than they expect.
 
-Sizes (uncompressed): traces/arel 2.0M, traces/sqlite 38M, traces/sqlite-rev 1.4M, traces/postgres 64M,
+Sizes (uncompressed): traces/arel 2.0M, traces/am 2.3M, traces/sqlite 38M, traces/sqlite-rev 1.4M, traces/postgres 64M,
 schema/ 396K, fixtures/ 12M.
 
 Fixtures: 149 sets. 116 load alone on SQLite; 33 record an error in `_index.json`.

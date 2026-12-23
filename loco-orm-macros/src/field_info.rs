@@ -206,6 +206,15 @@ pub fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
     }
 }
 
+/// The bcrypt cost of a `has_secure_password` digest.
+#[derive(Clone, Copy)]
+pub enum PasswordCost {
+    /// `cost = n`.
+    Declared(u32),
+    /// None written: bcrypt's default, or the application's.
+    Default,
+}
+
 /// Which managed timestamp a field is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Stamp {
@@ -218,15 +227,14 @@ pub enum Stamp {
 pub struct SecureDigest {
     /// `algorithm = argon2id`; bcrypt otherwise.
     pub(crate) argon2id: bool,
-    /// The bcrypt cost.
-    pub(crate) cost: u32,
+    pub(crate) cost: PasswordCost,
 }
 
 impl Default for SecureDigest {
     fn default() -> Self {
         Self {
             argon2id: false,
-            cost: 12,
+            cost: PasswordCost::Default,
         }
     }
 }

@@ -187,7 +187,7 @@ async fn argon2id_takes_1024_bytes() {
         };
         assert_eq!(
             errors.full_messages(),
-            ["Password is too long (maximum is 1024 characters)"]
+            ["Password is too long"]
         );
         let user = with("x".repeat(1024)).await.unwrap();
         assert!(user.authenticate(&"x".repeat(1024)));
@@ -286,4 +286,53 @@ fn passwords_are_hashed_off_the_async_workers() {
         blocker.await.unwrap().unwrap();
         new().create().on(&db).await.unwrap();
     });
+}
+
+/// The digest a record shows before it is saved is the one the save stores, also when more is
+/// assigned in between; a password assigned later has a digest of its own.
+#[tokio::test]
+async fn a_digest_read_before_the_save_is_the_one_stored() {
+    let (_turn, mut dbs) = databases("xb_argon_users").await;
+    let db = dbs.remove(0);
+    let new = Member::new().set(Member::password, "one");
+    let shown = new.attribute(Member::password_digest).unwrap();
+    assert_eq!(new.attribute(Member::password_digest).unwrap(), shown);
+    let user = new
+        .set(Member::email, "shown@example.com")
+        .create()
+        .on(&db)
+        .await
+        .unwrap();
+    assert_eq!(user.password_digest, shown);
+
+    let change = user.change().set(Member::password, "two");
+    let second = change.attribute(Member::password_digest).unwrap();
+    assert!(second != shown);
+    let user = change
+        .clone()
+        .set(Member::email, "second@example.com")
+        .update()
+        .on(&db)
+        .await
+        .unwrap();
+    assert_eq!(user.password_digest, second);
+    let user = change
+        .set(Member::password, "three")
+        .update()
+        .on(&db)
+        .await
+        .unwrap();
+    assert!(user.authenticate("three") && !user.authenticate("two"));
+
+    // Going back to the stored digest drops the password with it.
+    let kept = user
+        .change()
+        .set(Member::password, "four")
+        .restore(Member::password_digest)
+        .set(Member::email, "kept@example.com")
+        .update()
+        .on(&db)
+        .await
+        .unwrap();
+    assert!(kept.authenticate("three"));
 }

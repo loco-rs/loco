@@ -2,6 +2,7 @@
 //! follow the model's columns; an included relation comes after the columns, in the order `include` names them.
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::serializable::from_json;
 use loco_orm::{Serializable, Spec};
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -94,5 +95,67 @@ async fn keys_follow_only_then_columns_then_includes() {
     assert!(
         nested.contains(r#""toys":[{"kind":"ball","id":1}]"#),
         "{nested}"
+    );
+}
+
+fn owner() -> Owner {
+    Owner {
+        id: Id::new(1),
+        name: "ann".into(),
+        age: 30,
+    }
+}
+
+#[test]
+fn a_hash_and_a_value_carry_what_the_text_does() {
+    let owner = owner();
+    let json = Serializable::new(&owner)
+        .only(Owner::name)
+        .computed("adult", |o| o.age >= 18)
+        .root("person");
+    let hash = json.serializable_hash().unwrap();
+    assert_eq!(hash.keys().collect::<Vec<_>>(), ["name", "adult"]);
+    let text = json.to_json().unwrap();
+    assert_eq!(text, r#"{"person":{"name":"ann","adult":true}}"#);
+    assert_eq!(json.as_json().unwrap().to_string(), text);
+    assert_eq!(serde_json::to_string(&json).unwrap(), text);
+}
+
+#[test]
+fn no_columns_leaves_the_computed_keys() {
+    let owner = owner();
+    let json = Serializable::new(&owner)
+        .no_columns()
+        .computed("label", |_| "owner");
+    assert_eq!(json.to_json().unwrap(), r#"{"label":"owner"}"#);
+}
+
+#[test]
+fn a_record_is_read_from_json_with_and_without_a_root() {
+    let bare = r#"{"id":1,"name":"ann","age":30}"#;
+    let read: Owner = from_json(bare, false).unwrap();
+    assert_eq!((read.name.as_str(), read.age), ("ann", 30));
+    let read: Owner = from_json(&format!(r#"{{"owner":{bare}}}"#), true).unwrap();
+    assert_eq!(read.age, 30);
+    for (text, root) in [
+        ("not json", false),
+        ("[]", true),
+        ("{}", true),
+        (bare, true),
+    ] {
+        let refused = from_json::<Owner>(text, root).map(|o| o.name).unwrap_err();
+        assert!(matches!(refused, loco_orm::Error::Decode { .. }), "{text}");
+    }
+}
+
+#[test]
+fn errors_are_grouped_by_attribute() {
+    let mut errors = loco_orm::error::ValidationErrors::new();
+    errors.add(Owner::name, "can't be blank");
+    errors.add(Owner::age, "is too low");
+    errors.add(Owner::name, "is too short");
+    assert_eq!(
+        serde_json::to_string(&errors).unwrap(),
+        r#"{"name":["can't be blank","is too short"],"age":["is too low"]}"#
     );
 }

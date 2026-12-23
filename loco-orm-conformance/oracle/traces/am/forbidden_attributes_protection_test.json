@@ -1,0 +1,95 @@
+{
+  "file": "test/cases/forbidden_attributes_protection_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/forbidden_attributes_protection_test.rb::ActiveModelMassUpdateProtectionTest#test_forbidden_attributes_cannot_be_used_for_mass_updating",
+      "class": "ActiveModelMassUpdateProtectionTest",
+      "name": "test_forbidden_attributes_cannot_be_used_for_mass_updating",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::ForbiddenAttributesError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::ForbiddenAttributesError",
+            "message": "ActiveModel::ForbiddenAttributesError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/forbidden_attributes_protection_test.rb::ActiveModelMassUpdateProtectionTest#test_permitted_attributes_can_be_used_for_mass_updating",
+      "class": "ActiveModelMassUpdateProtectionTest",
+      "name": "test_permitted_attributes_can_be_used_for_mass_updating",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "a": "b"
+          },
+          "value": {
+            "a": "b"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/forbidden_attributes_protection_test.rb::ActiveModelMassUpdateProtectionTest#test_regular_attributes_should_still_be_allowed",
+      "class": "ActiveModelMassUpdateProtectionTest",
+      "name": "test_regular_attributes_should_still_be_allowed",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":a": "b"
+          },
+          "value": {
+            ":a": "b"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

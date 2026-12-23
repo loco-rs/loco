@@ -20,7 +20,7 @@ abort "usage: merge_runs.rb A B OUT" unless out_path
 # is normally inside the oracle's own.
 PLACES = {
   ENV["ORACLE_WORKDIR"] => "/work",
-  ENV["ORACLE_AR_ROOT"]&.delete_suffix("/activerecord") => "/rails",
+  ENV["ORACLE_AR_ROOT"]&.delete_suffix("/activerecord")&.delete_suffix("/activemodel") => "/rails",
   File.expand_path("..", __dir__) => "/oracle"
 }.reject { |dir, _| dir.to_s.empty? }.freeze
 

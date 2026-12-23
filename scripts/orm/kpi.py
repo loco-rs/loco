@@ -235,8 +235,8 @@ def kpi_rows(rows, vdir, state):
     parts.append(None if raw is None else raw <= 10.0)
     out[1] = ("; ".join(text + unscored_text(s)), verdict(parts))
 
-    # 2. ActiveRecord, in scope
-    ar = [r["area"] for r in rows if r["scope"] == "in" and r["area"] != "arel"]
+    # 2. ActiveRecord, in scope (ActiveModel has its own line in "Conformance by area", D3850)
+    ar = [r["area"] for r in rows if r["scope"] == "in" and r["area"] not in ("arel", O.AM_AREA)]
     s = merge(stats, sorted(set(ar)))
     text, parts = conformance_kpi(s, results, {"sqlite": 98.0, "postgres": 98.0})
     out[2] = (f"{s['total']} rows; " + "; ".join(text + unscored_text(s)), verdict(parts))
@@ -536,6 +536,8 @@ def self_test():
         kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
         assert kpis[17] == (f"{BENCH_LABEL}; postgres loco-orm/sqlx: b3 1.07x; sqlite loco-orm/sqlx: b1 1.55x, b2 0.85x; "
                             "clean build of 30 models 10.7s", "measured"), kpis[17]
+        # an ActiveModel shard has its own line in the area table and leaves KPI 2 as it was (above)
+        assert "| activemodel | 1 | 1 | 0 | 0 | 0 | 0/0 | 0/0 |" in md1 and entry["triage"]["activemodel"]["untriaged"] == 1, md1
         assert entry["pass_counts"]["arel/postgres"] == 2 and entry["triage"]["associations"]["untriaged"] == 1
         assert "| associations | 3 | 1 | 0 | 2 | 0 | 1/2 | 2/2 |" in md1, md1
         # Named rules only: an adapters/postgresql row is scored on postgres alone; without trybuild

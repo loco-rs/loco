@@ -55,6 +55,13 @@ macro_rules! ser_int {
 // `u8` is left out: `Vec<u8>` and `[u8]` are bytes, as in Ruby.
 ser_int!(i8, i16, i32, i64, u16, u32, u64, usize, isize);
 
+/// A number past 64 bits is read from the trace as a float, so it is compared as one.
+impl Ser for i128 {
+    fn ser(&self) -> Value {
+        i64::try_from(*self).map_or_else(|_| json!(*self as f64), |n| json!(n))
+    }
+}
+
 impl Ser for loco_orm::raw::Cast {
     fn ser(&self) -> Value {
         match self {
@@ -92,6 +99,23 @@ impl Ser for loco_orm::raw::CastType {
             Self::Identity => "ActiveModel::Type::Value",
         };
         json!({ "__class": class })
+    }
+}
+
+/// An `ActiveSupport::Duration` of whole hours, minutes and seconds.
+impl Ser for std::time::Duration {
+    fn ser(&self) -> Value {
+        let secs = self.as_secs();
+        let mut text = String::from("PT");
+        for (count, unit) in [(secs / 3600, 'H'), (secs / 60 % 60, 'M'), (secs % 60, 'S')] {
+            if count > 0 {
+                text.push_str(&format!("{count}{unit}"));
+            }
+        }
+        if secs == 0 {
+            text.push_str("0S");
+        }
+        json!({ "__duration": text })
     }
 }
 

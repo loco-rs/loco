@@ -629,6 +629,9 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;
+    // Rails' railtie: password digests are as cheap as bcrypt allows in tests.
+    #[cfg(loco_db)]
+    loco_orm::password::set_min_cost(matches!(environment, crate::environment::Environment::Test));
     #[cfg(loco_db)]
     db::encryption::install(&[&config.credentials, &db::encryption::MasterKey])?;
     // Everything built from here on (the cache, the hooks, the router) holds

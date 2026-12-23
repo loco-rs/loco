@@ -4,8 +4,9 @@ use crate::{
     crate_tokens, format_ident, int_value, is_date, is_integer, is_naive_datetime, is_string,
     is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value, quote,
     string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt, Meta,
-    MorphInfo, MorphTarget, ParseStream, Parser, Punctuated, RelationDecl, RelationKind, Result,
-    Rule, SecureDigest, Spanned, Stamp, ToTokens, Token, Tokens, Type, RESERVED,
+    MorphInfo, MorphTarget, ParseStream, Parser, PasswordCost, Punctuated, RelationDecl,
+    RelationKind, Result, Rule, SecureDigest, Spanned, Stamp, ToTokens, Token, Tokens, Type,
+    RESERVED,
 };
 
 /// `special_case` is the context variant `SpecialCase`.
@@ -385,13 +386,14 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                         {
                             match &inner {
                                 Meta::NameValue(pair) if pair.path.is_ident("cost") => {
-                                    digest.cost = int_value(&pair.value, "the cost is an integer")?;
-                                    if !(4..=31).contains(&digest.cost) {
+                                    let cost = int_value(&pair.value, "the cost is an integer")?;
+                                    if !(4..=31).contains(&cost) {
                                         return Err(Error::new(
                                             pair.value.span(),
                                             "a bcrypt cost is 4 to 31",
                                         ));
                                     }
+                                    digest.cost = PasswordCost::Declared(cost);
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("algorithm") => {
                                     let named = |name: &str| {

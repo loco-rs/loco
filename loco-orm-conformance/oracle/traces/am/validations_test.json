@@ -1,0 +1,3124 @@
+{
+  "file": "test/cases/validations_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_accessing_instance_of_validator_on_an_attribute",
+      "class": "ValidationsTest",
+      "name": "test_accessing_instance_of_validator_on_an_attribute",
+      "line": 299,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 301,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_callback_options_to_validate",
+      "class": "ValidationsTest",
+      "name": "test_callback_options_to_validate",
+      "line": 177,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [
+            {
+              "__class": null
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "anonymous#1",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "b"
+            },
+            {
+              "__sym": "a"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "b"
+            },
+            {
+              "__sym": "a"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_does_not_modify_options_argument",
+      "class": "ValidationsTest",
+      "name": "test_does_not_modify_options_argument",
+      "line": 422,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 425,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":presence": true
+          },
+          "value": {
+            ":presence": true
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_double_attr_validation_and_error_msg",
+      "class": "ValidationsTest",
+      "name": "test_double_attr_validation_and_error_msg",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Reply",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "content",
+                  "type": "is Empty",
+                  "message": "is Empty",
+                  "full_message": "Content is Empty"
+                },
+                {
+                  "attribute": "title",
+                  "type": "is Empty",
+                  "message": "is Empty",
+                  "full_message": "Title is Empty"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is Empty"
+          ],
+          "value": [
+            "is Empty"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is Empty"
+          ],
+          "value": [
+            "is Empty"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_dup_validity_is_independent",
+      "class": "ValidationsTest",
+      "name": "test_dup_validity_is_independent",
+      "line": 428,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 435,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            },
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 439,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 440,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_errors_empty_after_errors_on_check",
+      "class": "ValidationsTest",
+      "name": "test_errors_empty_after_errors_on_check",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__errors": {}
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": []
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_errors_on_base",
+      "class": "ValidationsTest",
+      "name": "test_errors_on_base",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Reply is not dignifying"
+          ],
+          "value": [
+            "Reply is not dignifying"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Reply",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": "is Empty",
+                  "message": "is Empty",
+                  "full_message": "Title is Empty"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Title is Empty",
+            "Reply is not dignifying"
+          ],
+          "expected": "Title is Empty",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Title is Empty",
+                "Reply is not dignifying"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Title is Empty",
+            "Reply is not dignifying"
+          ],
+          "expected": "Reply is not dignifying",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Title is Empty",
+                "Reply is not dignifying"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_errors_on_base_with_symbol_message",
+      "class": "ValidationsTest",
+      "name": "test_errors_on_base_with_symbol_message",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is invalid"
+          ],
+          "value": [
+            "is invalid"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Reply",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": "is Empty",
+                  "message": "is Empty",
+                  "full_message": "Title is Empty"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Title is Empty",
+            "is invalid"
+          ],
+          "expected": "Title is Empty",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Title is Empty",
+                "is invalid"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Title is Empty",
+            "is invalid"
+          ],
+          "expected": "is invalid",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Title is Empty",
+                "is invalid"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_errors_on_nested_attributes_expands_name",
+      "class": "ValidationsTest",
+      "name": "test_errors_on_nested_attributes_expands_name",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Replies name can't be blank"
+          ],
+          "value": [
+            "Replies name can't be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_errors_to_json",
+      "class": "ValidationsTest",
+      "name": "test_errors_to_json",
+      "line": 212,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                },
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Content can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 220,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{\"title\":[\"can't be blank\"],\"content\":[\"can't be blank\"]}",
+          "value": "{\"title\":[\"can't be blank\"],\"content\":[\"can't be blank\"]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_frozen_models_can_be_validated",
+      "class": "ValidationsTest",
+      "name": "test_frozen_models_can_be_validated",
+      "line": 459,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 462,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "frozen?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 463,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_invalid_options_to_validate",
+      "class": "ValidationsTest",
+      "name": "test_invalid_options_to_validate",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown key: :presence. Valid keys are: :on, :if, :unless, :prepend, :except_on. Perhaps you meant to call `validates` instead of `validate`?"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Unknown key: :presence. Valid keys are: :on, :if, :unless, :prepend, :except_on. Perhaps you meant to call `validates` instead of `validate`?",
+          "value": "Unknown key: :presence. Valid keys are: :on, :if, :unless, :prepend, :except_on. Perhaps you meant to call `validates` instead of `validate`?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_invalid_should_be_the_opposite_of_valid",
+      "class": "ValidationsTest",
+      "name": "test_invalid_should_be_the_opposite_of_valid",
+      "line": 262,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 266,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 267,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 270,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_invalid_validator",
+      "class": "ValidationsTest",
+      "name": "test_invalid_validator",
+      "line": 160,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `i_dont_exist' for an instance of Topic"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_list_of_validators_for_model",
+      "class": "ValidationsTest",
+      "name": "test_list_of_validators_for_model",
+      "line": 281,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 286,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "presence"
+            },
+            {
+              "__sym": "length"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "presence"
+            },
+            {
+              "__sym": "length"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_list_of_validators_on_an_attribute",
+      "class": "ValidationsTest",
+      "name": "test_list_of_validators_on_an_attribute",
+      "line": 289,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 293,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "presence"
+            },
+            {
+              "__sym": "length"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "presence"
+            },
+            {
+              "__sym": "length"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 295,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 296,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "presence"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "presence"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_list_of_validators_on_multiple_attributes",
+      "class": "ValidationsTest",
+      "name": "test_list_of_validators_on_multiple_attributes",
+      "line": 304,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 310,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__class": "ActiveModel::Validations::FormatValidator"
+            },
+            {
+              "__class": "ActiveModel::Validations::LengthValidator"
+            },
+            {
+              "__class": "ActiveModel::Validations::PresenceValidator"
+            }
+          ],
+          "value": [
+            {
+              "__class": "ActiveModel::Validations::FormatValidator"
+            },
+            {
+              "__class": "ActiveModel::Validations::LengthValidator"
+            },
+            {
+              "__class": "ActiveModel::Validations::PresenceValidator"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_list_of_validators_will_be_empty_when_empty",
+      "class": "ValidationsTest",
+      "name": "test_list_of_validators_will_be_empty_when_empty",
+      "line": 317,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_multiple_errors_per_attr_iteration_with_full_error_composition",
+      "class": "ValidationsTest",
+      "name": "test_multiple_errors_per_attr_iteration_with_full_error_composition",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Content is Empty",
+          "value": "Content is Empty",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Reply",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "content",
+                  "type": "is Empty",
+                  "message": "is Empty",
+                  "full_message": "Content is Empty"
+                },
+                {
+                  "attribute": "title",
+                  "type": "is Empty",
+                  "message": "is Empty",
+                  "full_message": "Title is Empty"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Title is Empty",
+          "value": "Title is Empty",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_single_attr_validation_and_error_msg",
+      "class": "ValidationsTest",
+      "name": "test_single_attr_validation_and_error_msg",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Reply",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "content",
+                  "type": "is Empty",
+                  "message": "is Empty",
+                  "full_message": "Content is Empty"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is Empty"
+          ],
+          "value": [
+            "is Empty"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_single_field_validation",
+      "class": "ValidationsTest",
+      "name": "test_single_field_validation",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Reply",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "content",
+                  "type": "is Empty",
+                  "message": "is Empty",
+                  "full_message": "Content is Empty"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Reply",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_strict_validation_custom_exception",
+      "class": "ValidationsTest",
+      "name": "test_strict_validation_custom_exception",
+      "line": 394,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 396,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ValidationsTest::CustomStrictValidationException"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ValidationsTest::CustomStrictValidationException",
+            "message": "Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_strict_validation_error_message",
+      "class": "ValidationsTest",
+      "name": "test_strict_validation_error_message",
+      "line": 413,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 416,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::StrictValidationFailed"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::StrictValidationFailed",
+            "message": "Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 419,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Title can't be blank",
+          "value": "Title can't be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_strict_validation_in_custom_validator_helper",
+      "class": "ValidationsTest",
+      "name": "test_strict_validation_in_custom_validator_helper",
+      "line": 387,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::StrictValidationFailed"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::StrictValidationFailed",
+            "message": "Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_strict_validation_in_validates",
+      "class": "ValidationsTest",
+      "name": "test_strict_validation_in_validates",
+      "line": 368,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 370,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::StrictValidationFailed"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::StrictValidationFailed",
+            "message": "Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_strict_validation_not_fails",
+      "class": "ValidationsTest",
+      "name": "test_strict_validation_not_fails",
+      "line": 375,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_strict_validation_particular_validator",
+      "class": "ValidationsTest",
+      "name": "test_strict_validation_particular_validator",
+      "line": 380,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 382,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::StrictValidationFailed"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::StrictValidationFailed",
+            "message": "Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validate",
+      "class": "ValidationsTest",
+      "name": "test_validate",
+      "line": 336,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 343,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__errors": {}
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": []
+        },
+        {
+          "line": 346,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": {
+            "__errors": {
+              ":title": [
+                "can't be blank"
+              ],
+              ":author_name": [
+                "can't be blank"
+              ],
+              ":content": [
+                "is too short (minimum is 10 characters)"
+              ]
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "errors": [
+            {
+              "attribute": "title",
+              "type": {
+                "__sym": "blank"
+              },
+              "message": "can't be blank",
+              "full_message": "Title can't be blank"
+            },
+            {
+              "attribute": "author_name",
+              "type": {
+                "__sym": "blank"
+              },
+              "message": "can't be blank",
+              "full_message": "Author name can't be blank"
+            },
+            {
+              "attribute": "content",
+              "type": {
+                "__sym": "too_short"
+              },
+              "message": "is too short (minimum is 10 characters)",
+              "full_message": "Content is too short (minimum is 10 characters)"
+            }
+          ],
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                },
+                {
+                  "attribute": "author_name",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Author name can't be blank"
+                },
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 10 characters)",
+                  "full_message": "Content is too short (minimum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validate_block",
+      "class": "ValidationsTest",
+      "name": "test_validate_block",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": "will never be valid",
+                  "message": "will never be valid",
+                  "full_message": "Title will never be valid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "will never be valid"
+          ],
+          "value": [
+            "will never be valid"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validate_block_with_params",
+      "class": "ValidationsTest",
+      "name": "test_validate_block_with_params",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": "will never be valid",
+                  "message": "will never be valid",
+                  "full_message": "Title will never be valid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "will never be valid"
+          ],
+          "value": [
+            "will never be valid"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validate_with_bang",
+      "class": "ValidationsTest",
+      "name": "test_validate_with_bang",
+      "line": 349,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::ValidationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::ValidationError",
+            "message": "Validation failed: Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validate_with_bang_and_context",
+      "class": "ValidationsTest",
+      "name": "test_validate_with_bang_and_context",
+      "line": 357,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 360,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::ValidationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::ValidationError",
+            "message": "Validation failed: Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 365,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validate_with_except_on",
+      "class": "ValidationsTest",
+      "name": "test_validate_with_except_on",
+      "line": 466,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 472,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "can't be blank"
+          ],
+          "value": [
+            "can't be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 474,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validates_each",
+      "class": "ValidationsTest",
+      "name": "test_validates_each",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": "gotcha",
+                  "message": "gotcha",
+                  "full_message": "Title gotcha"
+                },
+                {
+                  "attribute": "content",
+                  "type": "gotcha",
+                  "message": "gotcha",
+                  "full_message": "Content gotcha"
+                },
+                {
+                  "attribute": "title",
+                  "type": "gotcha",
+                  "message": "gotcha",
+                  "full_message": "Title gotcha"
+                },
+                {
+                  "attribute": "content",
+                  "type": "gotcha",
+                  "message": "gotcha",
+                  "full_message": "Content gotcha"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "gotcha",
+            "gotcha"
+          ],
+          "value": [
+            "gotcha",
+            "gotcha"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "gotcha",
+            "gotcha"
+          ],
+          "value": [
+            "gotcha",
+            "gotcha"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validates_each_custom_reader",
+      "class": "ValidationsTest",
+      "name": "test_validates_each_custom_reader",
+      "line": 123,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "CustomReader",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": "gotcha",
+                  "message": "gotcha",
+                  "full_message": "Title gotcha"
+                },
+                {
+                  "attribute": "content",
+                  "type": "gotcha",
+                  "message": "gotcha",
+                  "full_message": "Content gotcha"
+                },
+                {
+                  "attribute": "title",
+                  "type": "gotcha",
+                  "message": "gotcha",
+                  "full_message": "Title gotcha"
+                },
+                {
+                  "attribute": "content",
+                  "type": "gotcha",
+                  "message": "gotcha",
+                  "full_message": "Content gotcha"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "gotcha",
+            "gotcha"
+          ],
+          "value": [
+            "gotcha",
+            "gotcha"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "gotcha",
+            "gotcha"
+          ],
+          "value": [
+            "gotcha",
+            "gotcha"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validates_with_array_condition_does_not_mutate_the_array",
+      "class": "ValidationsTest",
+      "name": "test_validates_with_array_condition_does_not_mutate_the_array",
+      "line": 154,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validates_with_bang",
+      "class": "ValidationsTest",
+      "name": "test_validates_with_bang",
+      "line": 401,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 403,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::StrictValidationFailed"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::StrictValidationFailed",
+            "message": "Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validates_with_false_hash_value",
+      "class": "ValidationsTest",
+      "name": "test_validates_with_false_hash_value",
+      "line": 408,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 410,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validation_order",
+      "class": "ValidationsTest",
+      "name": "test_validation_order",
+      "line": 223,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                },
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 2 characters)",
+                  "full_message": "Title is too short (minimum is 2 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't be blank",
+          "value": "can't be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 235,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                },
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 2 characters)",
+                  "full_message": "Title is too short (minimum is 2 characters)"
+                },
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                },
+                {
+                  "attribute": "author_name",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Author name can't be blank"
+                },
+                {
+                  "attribute": "author_email_address",
+                  "type": "will never be valid",
+                  "message": "will never be valid",
+                  "full_message": "Author email address will never be valid"
+                },
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 2 characters)",
+                  "full_message": "Title is too short (minimum is 2 characters)"
+                },
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 2 characters)",
+                  "full_message": "Content is too short (minimum is 2 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 237,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "title"
+          },
+          "value": {
+            "__sym": "title"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't be blank",
+          "value": "can't be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 239,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is too short (minimum is 2 characters)",
+          "value": "is too short (minimum is 2 characters)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "author_name"
+          },
+          "value": {
+            "__sym": "author_name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 241,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't be blank",
+          "value": "can't be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "author_email_address"
+          },
+          "value": {
+            "__sym": "author_email_address"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "will never be valid",
+          "value": "will never be valid",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "content"
+          },
+          "value": {
+            "__sym": "content"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is too short (minimum is 2 characters)",
+          "value": "is too short (minimum is 2 characters)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validation_with_if_and_on",
+      "class": "ValidationsTest",
+      "name": "test_validation_with_if_and_on",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 258,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 259,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validation_with_message_as_proc",
+      "class": "ValidationsTest",
+      "name": "test_validation_with_message_as_proc",
+      "line": 273,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "NO BLANKS HERE",
+                  "full_message": "Title NO BLANKS HERE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 278,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "NO BLANKS HERE"
+          ],
+          "value": [
+            "NO BLANKS HERE"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validation_with_message_as_proc_that_takes_a_record_as_a_parameter",
+      "class": "ValidationsTest",
+      "name": "test_validation_with_message_as_proc_that_takes_a_record_as_a_parameter",
+      "line": 443,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 447,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "You have failed me for the last time, Admiral.",
+                  "full_message": "Title You have failed me for the last time, Admiral."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 448,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "You have failed me for the last time, Admiral."
+          ],
+          "value": [
+            "You have failed me for the last time, Admiral."
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validation_with_message_as_proc_that_takes_record_and_data_as_a_parameters",
+      "class": "ValidationsTest",
+      "name": "test_validation_with_message_as_proc_that_takes_record_and_data_as_a_parameters",
+      "line": 451,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 455,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "Title is missing. You have failed me for the last time, Admiral.",
+                  "full_message": "Title Title is missing. You have failed me for the last time, Admiral."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 456,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Title is missing. You have failed me for the last time, Admiral."
+          ],
+          "value": [
+            "Title is missing. You have failed me for the last time, Admiral."
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validations_on_the_instance_level",
+      "class": "ValidationsTest",
+      "name": "test_validations_on_the_instance_level",
+      "line": 322,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                },
+                {
+                  "attribute": "author_name",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Author name can't be blank"
+                },
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 10 characters)",
+                  "full_message": "Content is too short (minimum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 328,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 333,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations_test.rb::ValidationsTest#test_validations_some_with_except",
+      "class": "ValidationsTest",
+      "name": "test_validations_some_with_except",
+      "line": 477,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 480,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::ValidationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::ValidationError",
+            "message": "Validation failed: Title can't be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Title can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 484,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::ValidationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::ValidationError",
+            "message": "Validation failed: Title is too long (maximum is 10 characters)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 10 characters)",
+                  "full_message": "Title is too long (maximum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 488,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

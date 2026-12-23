@@ -1,0 +1,1051 @@
+{
+  "file": "test/cases/attribute_methods_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#alias_attribute_generates_attribute_aliases_lookup_hash",
+      "class": "AttributeMethodsTest",
+      "name": "test_#alias_attribute_generates_attribute_aliases_lookup_hash",
+      "line": 200,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "bar": "foo"
+          },
+          "value": {
+            "bar": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#alias_attribute_is_idempotent_when_called_multiple_times_with_the_same_arguments",
+      "class": "AttributeMethodsTest",
+      "name": "test_#alias_attribute_is_idempotent_when_called_multiple_times_with_the_same_arguments",
+      "line": 209,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "bar": "foo"
+          },
+          "value": {
+            "bar": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "bar"
+          ],
+          "value": [
+            "bar"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#alias_attribute_works_with_attributes_named_as_a_ruby_keyword",
+      "class": "AttributeMethodsTest",
+      "name": "test_#alias_attribute_works_with_attributes_named_as_a_ruby_keyword",
+      "line": 239,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of begin",
+          "value": "value of begin",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of end",
+          "value": "value of end",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#alias_attribute_works_with_attributes_with_spaces_in_their_names",
+      "class": "AttributeMethodsTest",
+      "name": "test_#alias_attribute_works_with_attributes_with_spaces_in_their_names",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of foo bar",
+          "value": "value of foo bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#define_attribute_method_does_not_generate_attribute_method_if_already_defined_in_attribute_module",
+      "class": "AttributeMethodsTest",
+      "name": "test_#define_attribute_method_does_not_generate_attribute_method_if_already_defined_in_attribute_module",
+      "line": 150,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "<3",
+          "value": "<3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#define_attribute_method_generates_a_method_that_is_already_defined_on_the_host",
+      "class": "AttributeMethodsTest",
+      "name": "test_#define_attribute_method_generates_a_method_that_is_already_defined_on_the_host",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of foo",
+          "value": "value of foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#define_attribute_method_generates_attribute_method",
+      "class": "AttributeMethodsTest",
+      "name": "test_#define_attribute_method_generates_attribute_method",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "foo",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of foo",
+          "value": "value of foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#define_attribute_method_generates_attribute_method_with_invalid_identifier_characters",
+      "class": "AttributeMethodsTest",
+      "name": "test_#define_attribute_method_generates_attribute_method_with_invalid_identifier_characters",
+      "line": 173,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "a?b",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of a?b",
+          "value": "value of a?b",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#define_attribute_methods_defines_alias_attribute_methods_after_undefining",
+      "class": "AttributeMethodsTest",
+      "name": "test_#define_attribute_methods_defines_alias_attribute_methods_after_undefining",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Active Model Topic",
+          "value": "Active Model Topic",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "aliased_title_to_be_redefined",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "aliased_title_to_be_redefined",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Active Model Topic",
+          "value": "Active Model Topic",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#define_attribute_methods_generates_attribute_methods",
+      "class": "AttributeMethodsTest",
+      "name": "test_#define_attribute_methods_generates_attribute_methods",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "foo",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of foo",
+          "value": "value of foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#define_attribute_methods_generates_attribute_methods_with_spaces_in_their_names",
+      "class": "AttributeMethodsTest",
+      "name": "test_#define_attribute_methods_generates_attribute_methods_with_spaces_in_their_names",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "foo bar",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of foo bar",
+          "value": "value of foo bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#define_attribute_methods_works_passing_multiple_arguments",
+      "class": "AttributeMethodsTest",
+      "name": "test_#define_attribute_methods_works_passing_multiple_arguments",
+      "line": 182,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of foo",
+          "value": "value of foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value of baz",
+          "value": "value of baz",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#undefine_attribute_methods_removes_attribute_methods",
+      "class": "AttributeMethodsTest",
+      "name": "test_#undefine_attribute_methods_removes_attribute_methods",
+      "line": 250,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "foo",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `foo' for an instance of ModelWithAttributes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_#undefine_attribute_methods_undefines_alias_attribute_methods",
+      "class": "AttributeMethodsTest",
+      "name": "test_#undefine_attribute_methods_undefines_alias_attribute_methods",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Active Model Topic",
+          "value": "Active Model Topic",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ],
+            "match": {
+              "__regexp": "undefined method [`']subject_to_be_undefined'",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `subject_to_be_undefined' for an instance of #<Class:0x00007f34436d2b20>"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_accessing_a_suffixed_attribute",
+      "class": "AttributeMethodsTest",
+      "name": "test_accessing_a_suffixed_attribute",
+      "line": 282,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 288,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_alias_attribute_respects_user_defined_method",
+      "class": "AttributeMethodsTest",
+      "name": "test_alias_attribute_respects_user_defined_method",
+      "line": 387,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 402,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "George",
+          "value": "George",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 403,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "George",
+          "value": "George",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_alias_attribute_respects_user_defined_method_in_parent_classes",
+      "class": "AttributeMethodsTest",
+      "name": "test_alias_attribute_respects_user_defined_method_in_parent_classes",
+      "line": 406,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 423,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "George",
+          "value": "George",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 424,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "George",
+          "value": "George",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_defined_attribute_doesn't_expand_positional_hash_argument",
+      "class": "AttributeMethodsTest",
+      "name": "test_defined_attribute_doesn't_expand_positional_hash_argument",
+      "line": 293,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 300,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 301,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 302,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 303,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_method_missing_works_correctly_even_if_attributes_method_is_not_defined",
+      "class": "AttributeMethodsTest",
+      "name": "test_method_missing_works_correctly_even_if_attributes_method_is_not_defined",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `foo' for an instance of ModelWithoutAttributesMethod"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_name_clashes_are_handled",
+      "class": "AttributeMethodsTest",
+      "name": "test_name_clashes_are_handled",
+      "line": 382,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 383,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "model_1"
+          },
+          "value": {
+            "__sym": "model_1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 384,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "model_2"
+          },
+          "value": {
+            "__sym": "model_2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_should_not_interfere_with_method_missing_if_the_attr_has_a_private/protected_method",
+      "class": "AttributeMethodsTest",
+      "name": "test_should_not_interfere_with_method_missing_if_the_attr_has_a_private/protected_method",
+      "line": 308,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 313,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "<3 <3",
+          "value": "<3 <3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 314,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "O_o O_o",
+          "value": "O_o O_o",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "private method `private_method' called for an instance of ModelWithAttributes2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "protected method `protected_method' called for an instance of ModelWithAttributes2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_should_not_interfere_with_respond_to?_if_the_attribute_has_a_private/protected_method",
+      "class": "AttributeMethodsTest",
+      "name": "test_should_not_interfere_with_respond_to?_if_the_attribute_has_a_private/protected_method",
+      "line": 327,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 331,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "private_method",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 332,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 338,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 339,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_should_use_attribute_missing_to_dispatch_a_missing_attribute",
+      "class": "AttributeMethodsTest",
+      "name": "test_should_use_attribute_missing_to_dispatch_a_missing_attribute",
+      "line": 342,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 353,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "attribute_test",
+          "value": "attribute_test",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_methods_test.rb::AttributeMethodsTest#test_unrelated_classes_should_not_share_attribute_method_matchers",
+      "class": "AttributeMethodsTest",
+      "name": "test_unrelated_classes_should_not_share_attribute_method_matchers",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": [
+            {
+              "__opaque": "ActiveModel::AttributeMethods::ClassMethods::AttributeMethodPattern"
+            }
+          ],
+          "value": [
+            {
+              "__opaque": "ActiveModel::AttributeMethods::ClassMethods::AttributeMethodPattern"
+            },
+            {
+              "__opaque": "ActiveModel::AttributeMethods::ClassMethods::AttributeMethodPattern"
+            },
+            {
+              "__opaque": "ActiveModel::AttributeMethods::ClassMethods::AttributeMethodPattern"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

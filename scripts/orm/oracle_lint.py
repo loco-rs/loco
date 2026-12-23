@@ -5,7 +5,7 @@ In every .rs file under loco-orm-conformance/tests/ it rejects
   - assert!, assert_eq!, assert_ne!, debug_assert*!, assert_matches!;
   - an `if` on Dialect::current() that only returns (a skip the report cannot see;
     use oracle::rails_skipped or oracle::known_gap);
-  - a literal expected value passed to oracle::check / check_err / check_sql:
+  - a literal expected value passed to oracle::check / check_err / check_errors / check_sql:
     the second argument is literal when, after removing string/char/number
     literals, it names nothing but literal-building words (Some, None, Ok, Err,
     vec, true, false, to_string, into, String, from, ...). `&users.len()` is fine,
@@ -22,7 +22,7 @@ import sys
 
 ASSERT_RE = re.compile(r"\b(assert|assert_eq|assert_ne|debug_assert\w*|assert_matches)!")
 GATE_RE = re.compile(r"\bif\b[^{;]*\bDialect::current\(\)[^{;]*\{\s*return\s*;\s*\}")
-CALL_RE = re.compile(r"(?<![.\w])(?:oracle::)?(check|check_err|check_sql)\s*\(")
+CALL_RE = re.compile(r"(?<![.\w])(?:oracle::)?(check|check_err|check_errors|check_sql)\s*\(")
 LITERAL_WORDS = {"Some", "None", "Ok", "Err", "vec", "true", "false", "to_string", "to_owned", "into",
                  "String", "from", "Vec", "new", "as", "i8", "i16", "i32", "i64", "u8", "u16", "u32",
                  "u64", "f32", "f64", "usize", "isize", "bool", "str", "b"}
@@ -108,6 +108,7 @@ def self_test():
         "bad.rs:8: literal expected value `&vec![1, 2, 3]` in check",
         "bad.rs:9: literal expected value `\"SELECT 1\"` in check_sql",
         "bad.rs:10: a dialect gate returns without the oracle; use `if rails_skipped()` or `if known_gap(dialect, gap)`",
+        "bad.rs:12: literal expected value `&Ok(())` in check_errors",
     ]
     assert got == want, "\n".join(got)
     print("oracle_lint.py self-test: ok")
