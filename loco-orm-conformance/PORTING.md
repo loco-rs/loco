@@ -327,10 +327,9 @@ async fn am__validations__length_validation__test_validates_length_of_using_maxi
   `ErrorKind::code()`, compared by `check_errors`.
 - **Generated tests.** `validations/i18n_validation_test.rb` defines tests in a loop (`#{...}` in the row's
   `ruby`). Such a row serves the assertions of all of them: the n-th generated test is `"L<line>#<n>"`.
-- **NULL.** `length`, `range` and `numericality` treat NULL as Rails treats nil: refused unless the rule says
-  `allow_nil` (`length(maximum = n)` alone accepts it).
-- **String ranges.** `inclusion = "aaa"..="bbb"` compares; Rails lists the strings of the range, so `"aaab"` is
-  not in it.
+- **NULL.** The rules treat NULL as Rails treats nil: refused unless the rule says `allow_nil`
+  (`length(maximum = n)` alone and `exclusion` accept it; `format` matches the empty text).
+- **String ranges.** `inclusion = "aaa"..="bbb"` holds the strings Ruby's range lists: `"aab"`, not `"aaab"`.
 
 **One file per group.** What would go into a shared file goes into a file named after the binary:
 

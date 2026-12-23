@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_no_title_confirmation"
 class = "ConfirmationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__confirmation_validation__test_title_confirmation"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_title_confirmation"
 class = "ConfirmationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__confirmation_validation__test_validates_confirmation_of_with_boolean_attribute"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_validates_confirmation_of_with_boolean_attribute"
 class = "ConfirmationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__confirmation_validation__test_validates_confirmation_of_for_ruby_class"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_validates_confirmation_of_for_ruby_class"
 class = "ConfirmationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__confirmation_validation__test_title_confirmation_with_i18n_attribute"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_title_confirmation_with_i18n_attribute"
 class = "ConfirmationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__confirmation_validation__test_does_not_override_confirmation_reader_if_present"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_does_not_override_confirmation_reader_if_present"
 class = "ConfirmationValidationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__confirmation_validation__test_does_not_override_confirmation_writer_if_present"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_does_not_override_confirmation_writer_if_present"
 class = "ConfirmationValidationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__confirmation_validation__test_title_confirmation_with_case_sensitive_option_true"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_title_confirmation_with_case_sensitive_option_true"
 class = "ConfirmationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__confirmation_validation__test_title_confirmation_with_case_sensitive_option_false"
@@ -83,4 +83,4 @@ area = "activemodel"
 ruby = "test_title_confirmation_with_case_sensitive_option_false"
 class = "ConfirmationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

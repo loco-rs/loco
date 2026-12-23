@@ -588,19 +588,23 @@ impl fmt::Display for ValidationErrors {
     }
 }
 
-/// What Rails' `validate!` raises: `record.validate()?` in a function that answers this crate's
-/// `Result`. A `strict` failure is its own error, as in a write.
-impl From<ValidationErrors> for super::Error {
-    fn from(errors: ValidationErrors) -> Self {
-        match errors.first_strict() {
-            None => Self::Validation(errors),
-            Some((message, None)) => Self::StrictValidation {
+impl ValidationErrors {
+    /// What Rails' `validate!` raises, and a write answers: [`Error::Validation`](super::Error::Validation),
+    /// or the error of the first `strict` rule. `record.validate().map_err(ValidationErrors::into_error)?`.
+    ///
+    /// An explicit conversion, not a `From` impl: a second `From<_> for Error` would leave
+    /// `db.transaction(async |tx| ..).await?` unable to infer its error type.
+    #[must_use]
+    pub fn into_error(self) -> super::Error {
+        match self.first_strict() {
+            None => super::Error::Validation(self),
+            Some((message, None)) => super::Error::StrictValidation {
                 message,
-                errors: Box::new(errors),
+                errors: Box::new(self),
             },
-            Some((message, Some(raise))) => Self::StrictCustom {
+            Some((message, Some(raise))) => super::Error::StrictCustom {
                 error: raise(message),
-                errors: Box::new(errors),
+                errors: Box::new(self),
             },
         }
     }

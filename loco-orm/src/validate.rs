@@ -9,6 +9,7 @@ use crate::error::ErrorKind;
 mod args;
 mod comparison;
 mod number;
+mod text_range;
 pub use args::{
     with_draft, with_message_data, BlankKnown, BlankNever, Bound, BoundCall, BoundDraft,
     BoundValue, MessageData,
@@ -670,18 +671,18 @@ impl<T: PartialOrd> Members<T> for std::ops::RangeToInclusive<T> {
 }
 impl Members<String> for std::ops::RangeInclusive<&str> {
     fn has(&self, value: &String) -> bool {
-        crate::text_range::includes(self.start(), self.end(), value, false)
+        text_range::includes(self.start(), self.end(), value, false)
     }
 }
 impl Members<String> for std::ops::Range<&str> {
     fn has(&self, value: &String) -> bool {
-        crate::text_range::includes(self.start, self.end, value, true)
+        text_range::includes(self.start, self.end, value, true)
     }
 }
 
 /// Whether text is in a range of texts, when `T` is `String`.
 fn text_range<T: 'static>(start: &T, end: &T, value: &T, exclusive: bool) -> Option<bool> {
-    Some(crate::text_range::includes(
+    Some(text_range::includes(
         as_text(start)?,
         as_text(end)?,
         as_text(value)?,

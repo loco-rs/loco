@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_if_condition_is_respected_for_before_validation"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_on_condition_is_respected_for_validation_with_matching_context"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_on_condition_is_respected_for_validation_with_matching_context"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_on_condition_is_respected_for_validation_without_matching_context"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_on_condition_is_respected_for_validation_without_matching_context"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_on_condition_is_respected_for_validation_without_context"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_on_condition_is_respected_for_validation_without_context"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_with_matching_context"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_on_multiple_condition_is_respected_for_validation_with_matching_context"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_without_matching_context"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_on_multiple_condition_is_respected_for_validation_without_matching_context"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_without_context"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_on_multiple_condition_is_respected_for_validation_without_context"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_before_validation_and_after_validation_callbacks_should_be_called"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called_with_proc"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_before_validation_and_after_validation_callbacks_should_be_called_with_proc"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called_in_declared_order"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_before_validation_and_after_validation_callbacks_should_be_called_in_declared_order"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_further_callbacks_should_not_be_called_if_before_validation_throws_abort"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_further_callbacks_should_not_be_called_if_before_validation_throws_abort"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_further_callbacks_should_be_called_if_before_validation_returns_false"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_further_callbacks_should_be_called_if_before_validation_returns_false"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_further_callbacks_should_be_called_if_after_validation_returns_false"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_further_callbacks_should_be_called_if_after_validation_returns_false"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_validation_test_should_be_done"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_validation_test_should_be_done"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__callbacks__test_before_validation_does_not_mutate_the_if_options_array"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_before_validation_does_not_mutate_the_if_options_array"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "am__validations__callbacks__test_after_validation_does_not_mutate_the_if_options_array"
@@ -146,4 +146,4 @@ area = "activemodel"
 ruby = "test_after_validation_does_not_mutate_the_if_options_array"
 class = "CallbacksWithMethodNamesShouldBeCalled"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"

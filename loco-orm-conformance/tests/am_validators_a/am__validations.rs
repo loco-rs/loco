@@ -136,7 +136,7 @@ topic!(TitleStrict [] #[validate(presence, strict)] title, author_name, content)
 
 /// `topic.valid?` with a strict rule, as a write runs it: `Error` tells a strict failure from others.
 fn strict<M: Model>(topic: &Build<M>) -> loco_orm::Result<()> {
-    Ok(topic.validate()?)
+    topic.validate().map_err(ValidationErrors::into_error)
 }
 
 #[tokio::test]
@@ -545,7 +545,7 @@ async fn am__validations__test_validate_with_bang() {
     let topic = TitlePresence::new();
     let t = topic.validate();
     check_errors("L352", &t);
-    check_err("L352", &t.map_err(Error::from));
+    check_err("L352", &t.map_err(ValidationErrors::into_error));
 }
 
 // `Topic.validates :title, presence: true, on: :context`.
@@ -557,7 +557,7 @@ async fn am__validations__test_validate_with_bang_and_context() {
     let topic = OnContext::new().context(OnContextContext::Context);
     let t = topic.validate();
     check_errors("L360", &t);
-    check_err("L360", &t.map_err(Error::from));
+    check_err("L360", &t.map_err(ValidationErrors::into_error));
     let t = OnContext::new()
         .set(OnContext::title, "Valid title")
         .context(OnContextContext::Context);
@@ -726,13 +726,13 @@ async fn am__validations__test_validations_some_with_except() {
     let topic = SomeExcept::new();
     let t = topic.validate();
     check_errors("L480", &t);
-    check_err("L480", &t.map_err(Error::from));
+    check_err("L480", &t.map_err(ValidationErrors::into_error));
     let topic = SomeExcept::new()
         .set(SomeExcept::title, "A".repeat(11))
         .context(SomeExceptContext::CustomContext);
     let t = topic.validate();
     check_errors("L484", &t);
-    check_err("L484", &t.map_err(Error::from));
+    check_err("L484", &t.map_err(ValidationErrors::into_error));
     valid(
         "L488",
         &SomeExcept::new()

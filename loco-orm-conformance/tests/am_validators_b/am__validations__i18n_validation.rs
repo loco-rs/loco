@@ -28,7 +28,8 @@ async fn am__validations__i18n_validation__test_full_message_encoding() {
     let messages = customized().default_message(&ErrorKind::TooShort { count: 3 }, "猫舌");
     let errors =
         messages.translate::<PersonTooShort>(&PersonTooShort::new().validate().unwrap_err());
-    check_errors("L35", &Err::<(), _>(errors.clone()));
+    let translated: std::result::Result<(), _> = Err(errors.clone());
+    check_errors("L35", &translated);
     check("L35", &messages.full_messages::<PersonTooShort>(&errors));
 }
 
@@ -514,7 +515,8 @@ macro_rules! every_validation {
                     .set(Person::title_confirmation, "foo");
                 let messages: Messages = $catalogue(Person::$column, &$kind);
                 let errors = messages.translate::<Person>(&person.validate().unwrap_err());
-                check_errors($key, &Err::<(), _>(errors.clone()));
+                let translated: std::result::Result<(), _> = Err(errors.clone());
+                check_errors($key, &translated);
                 check($key, &errors.on(Person::$column).to_vec());
             }
         }
@@ -571,7 +573,8 @@ fn custom_error(key: &str, messages: &Messages) {
         .set(PersonMessageKey::title, None::<String>)
         .validate();
     let errors = messages.translate::<PersonMessageKey>(&person.unwrap_err());
-    check_errors(key, &Err::<(), _>(errors.clone()));
+    let translated: std::result::Result<(), _> = Err(errors.clone());
+    check_errors(key, &translated);
     check(key, &errors.on(PersonMessageKey::title).to_vec());
 }
 

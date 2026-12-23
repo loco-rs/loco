@@ -1,7 +1,9 @@
-//! `strict = MyError` (Rails `strict: MyError`), `validate()?` as `validate!`, and the built-in rules a
+//! `strict = MyError` (Rails `strict: MyError`), `into_error` as `validate!`, and the built-in rules a
 //! `validate = f` function runs on the record.
 
+use loco_orm::error::ValidationErrors;
 use loco_orm::prelude::*;
+use loco_orm::types::{Attr, AttributeInput, AttributeType};
 use loco_orm::validate::Validator;
 use loco_orm::Error;
 
@@ -27,7 +29,7 @@ pub struct Page {
 }
 
 fn write_result(page: &loco_orm::Build<Page>) -> loco_orm::Result<()> {
-    Ok(page.validate()?)
+    page.validate().map_err(ValidationErrors::into_error)
 }
 
 #[test]
@@ -98,7 +100,7 @@ fn a_model_function_runs_the_built_in_rules() {
 }
 
 /// A price in cents, as an attribute type of its own.
-struct Cents;
+pub struct Cents;
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 pub struct Price(i64);
@@ -115,12 +117,12 @@ impl loco_orm::validate::Numeric for Price {
     }
 }
 
-impl loco_orm::types::AttributeType for Cents {
+impl AttributeType for Cents {
     type Value = Price;
     type Db = i64;
-    fn cast(input: loco_orm::types::AttributeInput) -> loco_orm::Result<Option<Price>> {
+    fn cast(input: AttributeInput) -> loco_orm::Result<Option<Price>> {
         Ok(match input {
-            loco_orm::types::AttributeInput::Int(cents) => Some(Price(cents)),
+            AttributeInput::Int(cents) => Some(Price(cents)),
             _ => None,
         })
     }

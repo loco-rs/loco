@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_validates_with_messages_empty"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_built_in_validation"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_validates_with_built_in_validation"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_attribute_specified_as_string"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_validates_with_attribute_specified_as_string"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_built_in_validation_and_options"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_validates_with_built_in_validation_and_options"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_validator_class"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_validates_with_validator_class"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_namespaced_validator_class"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_validates_with_namespaced_validator_class"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_if_as_local_conditions"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_validates_with_if_as_local_conditions"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_if_as_shared_conditions"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_validates_with_if_as_shared_conditions"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_unless_as_local_conditions"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_validates_with_unless_as_local_conditions"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_unless_shared_conditions"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_validates_with_unless_shared_conditions"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_allow_nil_shared_conditions"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_validates_with_allow_nil_shared_conditions"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_regexp"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_validates_with_regexp"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_array"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_validates_with_array"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_range"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_validates_with_range"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_validator_class_and_options"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_validates_with_validator_class_and_options"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_unknown_validator"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_validates_with_unknown_validator"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_disabled_unknown_validator"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_validates_with_disabled_unknown_validator"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_included_validator"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_validates_with_included_validator"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_included_validator_and_options"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_validates_with_included_validator_and_options"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_validates_with_included_validator_and_wildcard_shortcut"
@@ -182,7 +182,7 @@ area = "activemodel"
 ruby = "test_validates_with_included_validator_and_wildcard_shortcut"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validates__test_defining_extra_default_keys_for_validates"
@@ -191,4 +191,4 @@ area = "activemodel"
 ruby = "test_defining_extra_default_keys_for_validates"
 class = "ValidatesTest"
 kind = "def"
-status = "untriaged"
+status = "port"

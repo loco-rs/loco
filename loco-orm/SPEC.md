@@ -1999,6 +1999,7 @@ Built: `presence`, `absence`, `length(min, max, is)`, `range(min, max)`, `inclus
 `exclusion = [..]`, `format = pred_fn`, `custom = fn(&T) -> Result<(), String>`, each with
 `presence(message = "..")`-style messages; failures carry a typed `ErrorKind` (`kinds_on`,
 `full_messages`). `None` fails `presence`, `length` (but for `maximum` alone), `range`, `numericality` and `comparison` unless `allow_nil`. Updates check the columns they set.
+`full_messages`). `None` fails `presence`, `length` (`minimum`, `is`), `range`, `numericality`, `inclusion` and `format` unless `allow_nil` is given. Updates check the columns they set.
 `.skip_validation()` on a create shape and on `PostChanges<OneRow>` is `save(validate: false)`.
 Built: `unique`, `unique(scope = col | (a, b))`, `unique(case_insensitive)`, `unique(allow_null)`,
 `unique(message = "..")`: a `SELECT 1 .. LIMIT 1` on the write's own executor (inside its transaction),
@@ -3773,7 +3774,7 @@ Saved changes and inherited callbacks (guide §537): `Chain::after_create_change
 - a `has_one` with `dependent: :delete` / `:nullify` writes only when a row exists (Rails loads it first); a `has_many` sends its statement regardless.
 - `Numeric for Decimal` (`numericality(greater_than = Decimal::ZERO)`); a `#[column(decimal(p, s))]` column casts to its scale in `select(col)` / `group_by` tuples (guide §565).
 - `#[validate(.., allow_nil, allow_blank, strict)]` on a field; `Error::StrictValidation` and `ValidationErrors::strict_failure` (guide §570).
-- `strict = MyError` (Rails `strict: MyError`) fails a write with `Error::StrictCustom { error, errors }`, label `strict_custom`; `record.validate()?` is Rails `validate!` (guide §570).
+- `strict = MyError` (Rails `strict: MyError`) fails a write with `Error::StrictCustom { error, errors }`, label `strict_custom`; `ValidationErrors::into_error` is what Rails `validate!` raises (guide §570).
 - `Validator::presence`, `absence`, `length` and `validates_each` run a built-in rule inside a `validate = f` function (guide §121).
 - `numericality` and `comparison` read the value of an `Attr<T>` column.
 

@@ -542,7 +542,7 @@ pub fn parse_validate(
             }
             _ => meta,
         };
-        let options = rule_options::written(&meta, &shared_metas)?;
+        let written = rule_options::written(&meta, &shared_metas)?;
         let (shared, meta) = beside.for_rule(&p, meta)?;
         let cx = RuleCx {
             p: &p,
@@ -1008,7 +1008,7 @@ pub fn parse_validate(
             stmt: shared.wrap(&p, stmt),
             query,
             name,
-            options,
+            options: written,
             contexts: shared.on.clone().unwrap_or_default(),
             also,
             except: shared.except_on.clone().unwrap_or_default(),

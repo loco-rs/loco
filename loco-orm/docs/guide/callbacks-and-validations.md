@@ -741,7 +741,7 @@ itself still runs, without the key, when the builder is created.
 `less_than_or_equal_to`, `other_than`, `in_range`, `odd`, `even`, `only_integer`, `only_numeric`, `allow_nil` and
 `message = ".."`. Each failing option adds its own error with Rails' error type (`greater_than`, `less_than`,
 `equal_to`, `other_than`, `odd`, `even`, `not_an_integer`) and text (`Age must be greater than 17`). `allow_nil`
-skips a `None`; without it a NULL is `not_a_number`.
+skips a `None`; without it a NULL is `not_a_number`, with the rule's `message` if it has one.
 
 - **Bounds** are any number, whatever the column's type (`greater_than = 1.5` on an integer), a constant, or a function
   of the record or of nothing (`greater_than = least`, `|d| d.get(Offer::floor).unwrap_or(1)`). They are compared exactly;
@@ -942,6 +942,7 @@ m.human_attribute::<Post>("author_name", Some("Fallback"));        // human_attr
   caller's. **`%{model}`** is `model_name.human` (the `one` form). A rule's own `message = ".."` is interpolated too.
 - **Formats.** `errors.format` always applies; the model and attribute formats only after `customize_full_message()`, as Rails
   leaves `i18n_customize_full_message` off by default. `full_messages` of an error on `base` is the message alone.
+  `Messages::full_message::<M>(name, message)` writes one sentence, and the names, messages and formats of `#[transient]` fields count too.
 - `model_name.human(count:)` picks `one` for 1 and `other` otherwise; a plain `model_name` string serves every count.
 - `record_invalid("Not saved: %{errors}")` fills `%{errors}` with the full messages (`record_invalid_message_of::<M>` writes them under the
   catalog's names and formats).
@@ -996,14 +997,14 @@ Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true
 - `strict`: a rule of the field that fails is not collected but raised: a write answers `Error::StrictValidation { message, errors }` (label
   `strict_validation`, Rails `ActiveModel::StrictValidationFailed`), `message` the full message of the first strict failure (`Name can't be blank`)
   and nothing is written. `validate()` still answers the errors; `errors.strict_failure()` is `Some(message)` when a strict rule failed.
-  `record.validate()?` in a function that answers `loco_orm::Result` is Rails' `validate!`: it gives the same error a write gives.
+  `record.validate().map_err(ValidationErrors::into_error)?` is Rails' `validate!`: it gives the same error a write gives.
 - `strict = MyError` (Rails `strict: MyError`) raises an error of your own: `MyError` is a function, or a tuple struct, of the full message
   whose result is a `std::error::Error`. The write answers `Error::StrictCustom { error, errors }` (label `strict_custom`), and
   `error.downcast_ref::<MyError>()` is yours.
 
 **Without `allow_nil` a rule sees NULL as Rails sees `nil`.** `length` fails for `is` and `minimum` (`minimum = 0` too) and passes for `maximum`
-alone (`allow_nil = false` or `allow_blank = false` makes that fail as well); `range` and `comparison` report `blank`, `numericality` reports `not_a_number`. A
-nullable column that may stay empty says `allow_nil`. `email`, `url`, `uuid` and `custom` pass NULL. A column whose value only the database knows
+alone (`allow_nil = false` or `allow_blank = false` makes that fail as well); `range` and `comparison` report `blank`, `numericality` reports `not_a_number`,
+`inclusion` reports `inclusion`, and `format` matches the empty text. A nullable column that may stay empty says `allow_nil`. `email`, `url`, `uuid` and `custom` pass NULL. A column whose value only the database knows
 (an SQL expression, or an unset column with `#[column(default)]`) is not taken for NULL.
 
 **The options may also stand in one rule's own list**, where they win over the ones beside it: `allow_nil`, `allow_blank`, `strict`, `on = ..`,

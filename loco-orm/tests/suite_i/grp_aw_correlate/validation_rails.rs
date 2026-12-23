@@ -342,3 +342,26 @@ fn shared_model_validators_and_text_as_a_list() {
         ["is not included in the list"]
     );
 }
+
+#[model(primary_key = none)]
+pub struct Pledge {
+    #[transient]
+    #[validate(presence)]
+    pub code_word: Option<String>,
+    #[validate(numericality(greater_than = 5, message = "is odd"))]
+    pub amount: Option<i32>,
+    #[validate(numericality(in_range = 1..=3, message = "is off"))]
+    pub stars: Option<i32>,
+}
+
+#[test]
+fn messages_reach_transient_attributes_and_missing_numbers() {
+    let messages = Messages::new()
+        .attribute_name(Pledge::code_word, "Secret")
+        .attribute_message(Pledge::code_word, &ErrorKind::Blank, "must be said");
+    let errors = Pledge::new().set(Pledge::stars, 9).validate().unwrap_err();
+    assert_eq!(
+        messages.full_messages::<Pledge>(&errors),
+        ["Secret must be said", "Amount is odd", "Stars is off"]
+    );
+}

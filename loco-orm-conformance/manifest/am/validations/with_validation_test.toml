@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_validation_with_class_that_adds_errors"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_with_a_class_that_returns_valid"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_with_a_class_that_returns_valid"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_with_multiple_classes"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_with_multiple_classes"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_passes_all_configuration_options_to_the_validator_class"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_passes_all_configuration_options_to_the_validator_class"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_validates_with_with_options"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_validates_with_with_options"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_validates_with_preserves_standard_options"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_validates_with_preserves_standard_options"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_validates_with_preserves_validator_options"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_validates_with_preserves_validator_options"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_instance_validates_with_method_preserves_validator_options"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_instance_validates_with_method_preserves_validator_options"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_validates_with_each_validator"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_validates_with_each_validator"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_each_validator_checks_validity"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_each_validator_checks_validity"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__validations__with_validation__test_each_validator_expects_attributes_to_be_given"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_each_validator_expects_attributes_to_be_given"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__validations__with_validation__test_each_validator_skip_nil_values_if_allow_nil_is_set_to_true"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_each_validator_skip_nil_values_if_:allow_nil_is_set_to_true"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_each_validator_skip_blank_values_if_allow_blank_is_set_to_true"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_each_validator_skip_blank_values_if_:allow_blank_is_set_to_true"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_validates_with_can_validate_with_an_instance_method"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_validates_with_can_validate_with_an_instance_method"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__with_validation__test_optionally_pass_in_the_attribute_being_validated_when_validating_with_an_instance_method"
@@ -137,4 +137,4 @@ area = "activemodel"
 ruby = "test_optionally_pass_in_the_attribute_being_validated_when_validating_with_an_instance_method"
 class = "ValidatesWithTest"
 kind = "test"
-status = "untriaged"
+status = "port"

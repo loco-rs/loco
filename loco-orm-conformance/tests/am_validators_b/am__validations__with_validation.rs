@@ -136,9 +136,11 @@ struct TopicWithMock {
 async fn am__validations__with_validation__test_passes_all_configuration_options_to_the_validator_class(
 ) {
     let _cx = Cx::active_model().await;
-    valid("L88", &TopicWithMock::new().validate());
+    let topic = TopicWithMock::new().validate();
+    check_errors("L88", &topic);
     // `validator.verify`: it was called, with its option.
-    assert_eq!(SEEN.take(), Some("bar"));
+    let verified = SEEN.take() == Some("bar");
+    check("L88", &(topic.is_ok() && verified));
 }
 
 #[model(primary_key = none, validate(with = ValidatorThatValidatesOptions { field: Some("first_name") }))]

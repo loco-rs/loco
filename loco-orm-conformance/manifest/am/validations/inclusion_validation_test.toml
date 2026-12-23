@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_range"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_time_range"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_time_range"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_date_range"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_date_range"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_date_time_range"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_date_time_range"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_beginless_numeric_range"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_beginless_numeric_range"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_endless_numeric_range"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_endless_numeric_range"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_with_allow_nil"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_with_allow_nil"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_with_formatted_message"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_with_formatted_message"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_with_within_option"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_with_within_option"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_for_ruby_class"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_for_ruby_class"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_with_lambda"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_with_lambda"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_with_lambda_without_arguments"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_with_lambda_without_arguments"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_with_symbol"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_with_symbol"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__inclusion_validation__test_validates_inclusion_of_with_array_value"
@@ -137,4 +137,4 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_with_array_value"
 class = "InclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

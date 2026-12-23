@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_with_formatted_message"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_with_formatted_message"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_with_within_option"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_with_within_option"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_for_ruby_class"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_for_ruby_class"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_with_lambda"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_with_lambda"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_with_lambda_without_arguments"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_with_lambda_without_arguments"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_with_range"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_with_range"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_beginless_numeric_range"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_beginless_numeric_range"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_endless_numeric_range"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_endless_numeric_range"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_exclusion_of_with_time_range"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_validates_exclusion_of_with_time_range"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__exclusion_validation__test_validates_inclusion_of_with_symbol"
@@ -101,4 +101,4 @@ area = "activemodel"
 ruby = "test_validates_inclusion_of_with_symbol"
 class = "ExclusionValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

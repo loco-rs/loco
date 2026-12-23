@@ -822,7 +822,7 @@ fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(errors.into())
+        Err(errors.into_error())
     }
 }
 
