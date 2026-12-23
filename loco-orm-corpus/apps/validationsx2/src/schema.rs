@@ -64,7 +64,7 @@ pub struct Item {
     pub code: Option<String>,
     #[validate(format = no_digit)]
     pub tag: Option<String>,
-    #[validate(length(is = 5))]
+    #[validate(length(is = 5), allow_nil)]
     pub slug: Option<String>,
     pub status: String,
     #[validate(presence, when = refunding)]

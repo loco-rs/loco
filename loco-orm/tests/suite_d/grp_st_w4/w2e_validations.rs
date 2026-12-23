@@ -35,7 +35,7 @@ pub struct Post {
     pub title: String,
     #[validate(format = is_slug, custom = not_reserved)]
     pub slug: Option<String>,
-    #[validate(range(min = 1, max = 5))]
+    #[validate(range(min = 1, max = 5), allow_nil)]
     pub rating: Option<i32>,
     #[validate(inclusion = ["draft".to_string(), "live".to_string()])]
     pub state: Option<String>,

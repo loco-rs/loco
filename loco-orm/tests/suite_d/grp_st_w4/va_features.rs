@@ -29,7 +29,7 @@ pub struct Booking {
     pub shop: String,
     pub starts: i64,
     pub ends: i64,
-    #[validate(length(minimum = 2))]
+    #[validate(length(minimum = 2), allow_nil)]
     pub note: Option<String>,
 }
 

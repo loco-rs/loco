@@ -971,6 +971,32 @@ Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true
   `strict_validation`, Rails `ActiveModel::StrictValidationFailed`), `message` the full message of the first strict failure (`Name can't be blank`)
   and nothing is written. `validate()` still answers the errors; `errors.strict_failure()` is `Some(message)` when a strict rule failed.
 
+**Without `allow_nil` a rule sees NULL as Rails sees `nil`.** `length` fails for `is` and `minimum` (`minimum = 0` too) and passes for `maximum`
+alone (`allow_nil = false` or `allow_blank = false` makes that fail as well); `range` reports `blank`, `numericality` reports `not_a_number`. A
+nullable column that may stay empty says `allow_nil`. `email`, `url`, `uuid` and `custom` pass NULL. A column whose value only the database knows
+(an SQL expression, or an unset column with `#[column(default)]`) is not taken for NULL.
+
+**The options may also stand in one rule's own list**, where they win over the ones beside it: `allow_nil`, `allow_blank`, `strict`, `on = ..`,
+`except_on = ..` (the contexts the rule does not run in), `when = f`, `unless = f`. The flags take `= true` or `= false`, and `presence = false`
+turns a rule off. `when`, `unless`, a rule's bound and its `message` may be functions, by path or as a closure over the draft or nothing:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "xv_members")]
+# pub struct Member {
+#     pub id: Id<Member>,
+#[validate(presence(on = create), length(minimum = 3, allow_nil = false), allow_blank)] pub nick: Option<String>,
+#[validate(length(within = 2..=20, too_short = "%{count} at least", when = |d| d.is_set(Member::nick)))] pub name: String,
+#[validate(length(maximum = |d| if d.get(Member::nick).is_some() { 20 } else { 80 }, message = || "too much".to_owned()))]
+pub bio: String,
+# }
+```
+
+`length` takes `minimum`, `maximum`, `is` and `within` (any range), and the texts `too_short`, `too_long`, `wrong_length` or one `message`. It
+reports every bound that is broken, and measures an integer by its digits. `message = |draft, data| ..` is also told the attribute and the value
+(`loco_orm::validate::MessageData`).
+
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}

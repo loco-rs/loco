@@ -111,20 +111,11 @@ impl Generator<'_> {
                     .filter(|f| f.rules.iter().any(|r| r.query == query))
                     .map(|f| {
                         let ident = &f.ident;
-                        let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
-                            let stmt = &r.stmt;
-                            if r.contexts.is_empty() {
-                                stmt.clone()
-                            } else {
-                                let masks = r
-                                    .contexts
-                                    .iter()
-                                    .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
-                                quote! {
-                                    if __d.__in_context(0u64 #(#masks)*) { #stmt }
-                                }
-                            }
-                        });
+                        let rules = f
+                            .rules
+                            .iter()
+                            .filter(|r| r.query == query)
+                            .map(|r| r.in_context(&p, &ctx_enum));
                         // A query rule gates itself: `unique` also looks at its scope columns
                         // and at an unchanged NULL.
                         let applies = if query {
@@ -153,16 +144,7 @@ impl Generator<'_> {
                 .map(|f| {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
-                        let stmt = &r.stmt;
-                        let body = if r.contexts.is_empty() {
-                            stmt.clone()
-                        } else {
-                            let masks = r
-                                .contexts
-                                .iter()
-                                .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
-                            quote! { if __d.__in_context(0u64 #(#masks)*) { #stmt } }
-                        };
+                        let body = r.in_context(&p, &ctx_enum);
                         if r.query {
                             body
                         } else {

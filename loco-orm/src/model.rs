@@ -1666,6 +1666,23 @@ impl<'a, M: Model> Draft<'a, M> {
         self.full || self.record.is_none() || self.is_set(column)
     }
 
+    /// Whether only the database knows the column's value: an SQL expression, or the column's own
+    /// default on a create that leaves it unset. A rule that refuses NULL leaves it alone.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __unknown<C: Column<Model = M>>(&self, _column: C) -> bool {
+        match &self.slot {
+            DraftSlot::Create(values) => {
+                !values.iter().any(|(n, _)| *n == C::NAME)
+                    && crate::model::column_index(M::COLUMNS, C::NAME)
+                        .is_some_and(|at| M::COLUMNS[at].has_default)
+            }
+            DraftSlot::Update(sets) => sets
+                .iter()
+                .any(|(n, node)| *n == C::NAME && !matches!(node, Node::Bind(_))),
+        }
+    }
+
     /// Whether this write sets the column (to a value, an expression or NULL).
     #[must_use]
     pub fn is_set<C: Column<Model = M>>(&self, _column: C) -> bool {
