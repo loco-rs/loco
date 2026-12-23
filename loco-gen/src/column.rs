@@ -287,8 +287,8 @@ fn rails_spelling(spec: &str) -> (String, bool, bool) {
 
 /// Parses one `name:spec` pair from a generator invocation into a [`Column`].
 ///
-/// Rails' spellings are accepted beside ours: see [`rails_spelling`] and the
-/// type names in [`scalar_from_base_name`].
+/// Rails' spellings are accepted beside ours: see `rails_spelling` and the
+/// type names in `scalar_from_base_name`.
 ///
 /// # Errors
 ///
