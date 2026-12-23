@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_attributes_can_be_registered"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_the_default_type_is_used_when_type_is_omitted"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_the_default_type_is_used_when_type_is_omitted"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_type_is_resolved_when_specified_by_name"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_type_is_resolved_when_specified_by_name"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_type_options_are_forwarded_when_type_is_specified_by_name"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_type_options_are_forwarded_when_type_is_specified_by_name"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_default_value_can_be_specified"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_default_value_can_be_specified"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_default_value_can_be_nil"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_default_value_can_be_nil"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_attribute_types_reflects_registered_attribute_types"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_.attribute_types_reflects_registered_attribute_types"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_attribute_types_returns_the_default_type_when_key_is_missing"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_.attribute_types_returns_the_default_type_when_key_is_missing"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_type_for_attribute_returns_the_registered_attribute_type"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_.type_for_attribute_returns_the_registered_attribute_type"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_type_for_attribute_returns_the_default_type_when_an_unregistered_attribute_is_specified"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_.type_for_attribute_returns_the_default_type_when_an_unregistered_attribute_is_specified"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_new_attributes_can_be_registered_at_any_time"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_new_attributes_can_be_registered_at_any_time"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_attributes_are_inherited"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_attributes_are_inherited"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_subclass_attributes_do_not_affect_superclass"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_subclass_attributes_do_not_affect_superclass"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_new_superclass_attributes_are_inherited_even_after_subclass_attributes_are_registered"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_new_superclass_attributes_are_inherited_even_after_subclass_attributes_are_registered"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_new_superclass_attributes_do_not_override_subclass_attributes"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_new_superclass_attributes_do_not_override_subclass_attributes"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_superclass_attributes_can_be_overridden"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_superclass_attributes_can_be_overridden"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_superclass_default_values_can_be_overridden"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_superclass_default_values_can_be_overridden"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_decorate_attributes_decorates_specified_attributes"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_.decorate_attributes_decorates_specified_attributes"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_decorate_attributes_decorates_all_attributes_when_none_are_specified"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_.decorate_attributes_decorates_all_attributes_when_none_are_specified"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_decorate_attributes_supports_conditional_decoration"
@@ -182,7 +182,7 @@ area = "activemodel"
 ruby = "test_.decorate_attributes_supports_conditional_decoration"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_decorate_attributes_stacks_decorators"
@@ -191,7 +191,7 @@ area = "activemodel"
 ruby = "test_.decorate_attributes_stacks_decorators"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_superclass_attribute_types_can_be_decorated"
@@ -200,7 +200,7 @@ area = "activemodel"
 ruby = "test_superclass_attribute_types_can_be_decorated"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_registration__test_re_registering_an_attribute_overrides_previous_decorators"
@@ -209,4 +209,4 @@ area = "activemodel"
 ruby = "test_re-registering_an_attribute_overrides_previous_decorators"
 class = "ActiveModel::AttributeRegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "port"

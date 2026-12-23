@@ -1,1 +1,95 @@
-//! `attribute_assignment_test.rb`.
+//! `attribute_assignment_test.rb`: attributes are assigned column by column through the builder.
+use loco_orm::attributes::{AttributeRegistration, Typed, ValueType};
+use loco_orm::types::{AttributeInput, StringAttr};
+use loco_orm_conformance::prelude::*;
+
+use super::am__attribute::json_of;
+
+type Text = Typed<StringAttr<{ usize::MAX }>>;
+
+/// `class Model`.
+#[model(primary_key = none)]
+struct Model {
+    name: Option<String>,
+    description: Option<String>,
+}
+
+/// `Model.new(name: .., description: ..)`, then `model.name` and `model.description`.
+fn assigned(name: &str, description: &str) -> (Option<String>, Option<String>) {
+    let model = Model::new()
+        .set(Model::name, name)
+        .set(Model::description, description);
+    (
+        model.attribute(Model::name),
+        model.attribute(Model::description),
+    )
+}
+
+#[tokio::test]
+async fn am__attribute_assignment__test_simple_assignment() {
+    let _cx = Cx::active_model().await;
+    let (name, description) = assigned("hello", "world");
+    check("L67", &name);
+    check("L68", &description);
+}
+
+#[tokio::test]
+async fn am__attribute_assignment__test_simple_assignment_alias() {
+    let _cx = Cx::active_model().await;
+    // `attributes=` is `assign_attributes`; the builder has the one form.
+    let (name, description) = assigned("hello", "world");
+    check("L75", &name);
+    check("L76", &description);
+}
+
+#[tokio::test]
+async fn am__attribute_assignment__test_permitted_attributes_can_be_used_for_mass_assignment() {
+    let _cx = Cx::active_model().await;
+    // What is named in code is permitted.
+    let (name, description) = assigned("Guille", "desc");
+    check("L136", &name);
+    check("L137", &description);
+}
+
+#[tokio::test]
+async fn am__attribute_assignment__test_regular_hash_should_still_be_used_for_mass_assignment() {
+    let _cx = Cx::active_model().await;
+    let (name, description) = assigned("Guille", "m");
+    check("L143", &name);
+    check("L144", &description);
+}
+
+#[tokio::test]
+async fn am__attribute_assignment__test_passing_an_object_with_each_pair_but_without_each() {
+    let _cx = Cx::active_model().await;
+    let class = AttributeRegistration::new();
+    class
+        .attribute("name", Text::new())
+        .attribute("description", Text::new());
+    let mut model = class.default_attributes();
+    // An iterator of pairs, which is not a map.
+    model
+        .assign([("name", "hello"), ("description", "world")].into_iter())
+        .unwrap();
+    check("L158", &json_of(model.fetch_value("name").unwrap()));
+    check("L159", &json_of(model.fetch_value("description").unwrap()));
+}
+
+/// `def broken_attribute=(value) raise ErrorFromAttributeWriter end`: the type refuses every value.
+#[derive(Debug)]
+struct Broken;
+
+impl ValueType for Broken {
+    fn assert_valid_value(&self, _: &AttributeInput) -> Result<()> {
+        Err(Error::Configuration("ErrorFromAttributeWriter".into()))
+    }
+}
+
+#[tokio::test]
+async fn am__attribute_assignment__test_does_not_swallow_errors_raised_in_an_attribute_writer() {
+    let _cx = Cx::active_model().await;
+    let class = AttributeRegistration::new();
+    class.attribute("broken_attribute", Broken);
+    let assigned = class.default_attributes().assign([("broken_attribute", 1)]);
+    check_err("L110", &assigned);
+}

@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_setting_attribute_will_result_in_change"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_list_of_changed_attribute_keys"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_list_of_changed_attribute_keys"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_changes_to_attribute_values"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_changes_to_attribute_values"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_checking_if_an_attribute_has_changed_to_a_particular_value"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_checking_if_an_attribute_has_changed_to_a_particular_value"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_changes_accessible_through_both_strings_and_symbols"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_changes_accessible_through_both_strings_and_symbols"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_be_consistent_with_symbols_arguments_after_the_changes_are_applied"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_be_consistent_with_symbols_arguments_after_the_changes_are_applied"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_attribute_mutation"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_attribute_mutation"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_resetting_attribute"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_resetting_attribute"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_setting_color_to_same_value_should_not_result_in_change_being_recorded"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_setting_color_to_same_value_should_not_result_in_change_being_recorded"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_saving_should_reset_model_s_changed_status"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_saving_should_reset_model's_changed_status"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_saving_should_preserve_previous_changes"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_saving_should_preserve_previous_changes"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_setting_new_attributes_should_not_affect_previous_changes"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_setting_new_attributes_should_not_affect_previous_changes"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_saving_should_preserve_model_s_previous_changed_status"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_saving_should_preserve_model's_previous_changed_status"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_previous_value_is_preserved_when_changed_after_save"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_previous_value_is_preserved_when_changed_after_save"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_using_attribute_will_change_with_a_symbol"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_using_attribute_will_change!_with_a_symbol"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_clear_changes_information_should_reset_all_changes"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_clear_changes_information_should_reset_all_changes"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_restore_attributes_should_restore_all_previous_data"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_restore_attributes_should_restore_all_previous_data"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_restore_attributes_can_restore_only_some_attributes"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_restore_attributes_can_restore_only_some_attributes"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes_dirty__test_changing_the_attribute_reports_a_change_only_when_the_cast_value_changes"
@@ -182,4 +182,4 @@ area = "activemodel"
 ruby = "test_changing_the_attribute_reports_a_change_only_when_the_cast_value_changes"
 class = "AttributesDirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"

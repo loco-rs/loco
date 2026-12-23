@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_normalizes_value_from_validation"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_normalizes_value_from_assignment"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_normalizes_value_from_assignment"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_normalizes_changed_in_place_value_before_validation"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_normalizes_changed-in-place_value_before_validation"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_normalizes_value_on_demand"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_normalizes_value_on_demand"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_normalizes_value_without_model"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_normalizes_value_without_model"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_casts_value_when_no_normalization_is_declared"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_casts_value_when_no_normalization_is_declared"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_casts_value_before_applying_normalization"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_casts_value_before_applying_normalization"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_ignores_nil_by_default"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_ignores_nil_by_default"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_normalizes_nil_if_apply_to_nil"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_normalizes_nil_if_apply_to_nil"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_can_stack_normalizations"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_can_stack_normalizations"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_does_not_re_apply_normalization_on_repeated_validation"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_does_not_re-apply_normalization_on_repeated_validation"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attributes__normalization__test_minimizes_number_of_times_normalization_is_applied"
@@ -110,4 +110,4 @@ area = "activemodel"
 ruby = "test_minimizes_number_of_times_normalization_is_applied"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "untriaged"
+status = "port"

@@ -1,0 +1,5 @@
+# Error classes of the `am_attributes` tests. Decision: D3880.
+[exceptions]
+"ActiveModel::UnknownAttributeError" = "Error::UnknownAttribute"
+# attribute_assignment_test.rb: the error the test's own attribute writer raises.
+"AttributeAssignmentTest::ErrorFromAttributeWriter" = "Error::Configuration"

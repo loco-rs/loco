@@ -1,8 +1,8 @@
 //! `dirty_test.rb`: `Tracked` holds the model that is changed in place.
 use loco_orm::types::Bind;
 use loco_orm::write::tracked::Tracked;
-use loco_orm_conformance::prelude::*;
 use loco_orm::{to_json_list, Serializable, Spec};
+use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::bind;
 use serde_json::Value;
 
@@ -180,7 +180,10 @@ async fn am__dirty__test_saving_should_preserve_model_s_previous_changed_status(
     let mut model = new_model();
     model.name = text("Jericho Cane");
     model.changes_applied();
-    check("L151", &model.attribute_previously_changed(DirtyModel::name));
+    check(
+        "L151",
+        &model.attribute_previously_changed(DirtyModel::name),
+    );
 }
 
 #[tokio::test]
@@ -215,7 +218,8 @@ async fn am__dirty__test_previous_value_is_preserved_when_changed_after_save() {
 }
 
 #[tokio::test]
-async fn am__dirty__test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value() {
+async fn am__dirty__test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value(
+) {
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.name = text("Otto");
@@ -227,7 +231,10 @@ async fn am__dirty__test_changing_the_same_attribute_multiple_times_retains_the_
     model.status = text("finished");
     check("L186", &model.attribute_change(DirtyModel::name));
     check("L187", &model.attribute_change(DirtyModel::status));
-    check("L188", &bind(&model.attribute_was("name").expect("an attribute")));
+    check(
+        "L188",
+        &bind(&model.attribute_was("name").expect("an attribute")),
+    );
 }
 
 #[tokio::test]
@@ -296,7 +303,9 @@ async fn am__dirty__test_to_json_should_work_on_model_with_except_string_option(
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.name = text("Dmitry");
-    let json = Serializable::new(&*model).except(DirtyModel::name).to_json();
+    let json = Serializable::new(&*model)
+        .except(DirtyModel::name)
+        .to_json();
     check("L250", &json);
 }
 

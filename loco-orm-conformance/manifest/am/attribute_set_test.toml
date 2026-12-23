@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_building_a_new_set_from_raw_attributes"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_building_with_custom_types"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_building_with_custom_types"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_returns_a_null_object"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_[]_returns_a_null_object"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_duping_creates_a_new_hash_but_does_not_dup_the_attributes"
@@ -38,7 +38,8 @@ area = "activemodel"
 ruby = "test_duping_creates_a_new_hash,_but_does_not_dup_the_attributes"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3882"
 
 [[test]]
 id = "am__attribute_set__test_deep_duping_creates_a_new_hash_and_dups_each_attribute"
@@ -47,7 +48,7 @@ area = "activemodel"
 ruby = "test_deep_duping_creates_a_new_hash_and_dups_each_attribute"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_freezing_cloned_set_does_not_freeze_original"
@@ -56,7 +57,8 @@ area = "activemodel"
 ruby = "test_freezing_cloned_set_does_not_freeze_original"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3882"
 
 [[test]]
 id = "am__attribute_set__test_to_hash_returns_a_hash_of_the_type_cast_values"
@@ -65,7 +67,7 @@ area = "activemodel"
 ruby = "test_to_hash_returns_a_hash_of_the_type_cast_values"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_to_hash_maintains_order"
@@ -74,7 +76,7 @@ area = "activemodel"
 ruby = "test_to_hash_maintains_order"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_values_before_type_cast"
@@ -83,7 +85,7 @@ area = "activemodel"
 ruby = "test_values_before_type_cast"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_known_columns_are_built_with_uninitialized_attributes"
@@ -92,7 +94,7 @@ area = "activemodel"
 ruby = "test_known_columns_are_built_with_uninitialized_attributes"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_uninitialized_attributes_are_not_included_in_the_attributes_hash"
@@ -101,7 +103,7 @@ area = "activemodel"
 ruby = "test_uninitialized_attributes_are_not_included_in_the_attributes_hash"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_uninitialized_attributes_are_not_included_in_keys"
@@ -110,7 +112,7 @@ area = "activemodel"
 ruby = "test_uninitialized_attributes_are_not_included_in_keys"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_uninitialized_attributes_return_false_for_key"
@@ -119,7 +121,7 @@ area = "activemodel"
 ruby = "test_uninitialized_attributes_return_false_for_key?"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_unknown_attributes_return_false_for_key"
@@ -128,7 +130,7 @@ area = "activemodel"
 ruby = "test_unknown_attributes_return_false_for_key?"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_fetch_value_returns_the_value_for_the_given_initialized_attribute"
@@ -137,7 +139,7 @@ area = "activemodel"
 ruby = "test_fetch_value_returns_the_value_for_the_given_initialized_attribute"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_fetch_value_returns_nil_for_unknown_attributes"
@@ -146,7 +148,7 @@ area = "activemodel"
 ruby = "test_fetch_value_returns_nil_for_unknown_attributes"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_fetch_value_returns_nil_for_unknown_attributes_when_types_has_a_default"
@@ -155,7 +157,7 @@ area = "activemodel"
 ruby = "test_fetch_value_returns_nil_for_unknown_attributes_when_types_has_a_default"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_fetch_value_uses_the_given_block_for_uninitialized_attributes"
@@ -164,7 +166,7 @@ area = "activemodel"
 ruby = "test_fetch_value_uses_the_given_block_for_uninitialized_attributes"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_fetch_value_returns_nil_for_uninitialized_attributes_if_no_block_is_given"
@@ -173,7 +175,7 @@ area = "activemodel"
 ruby = "test_fetch_value_returns_nil_for_uninitialized_attributes_if_no_block_is_given"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_the_primary_key_is_always_initialized"
@@ -182,7 +184,7 @@ area = "activemodel"
 ruby = "test_the_primary_key_is_always_initialized"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_write_from_database_sets_the_attribute_with_database_typecasting"
@@ -191,7 +193,7 @@ area = "activemodel"
 ruby = "test_write_from_database_sets_the_attribute_with_database_typecasting"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_write_from_user_sets_the_attribute_with_user_typecasting"
@@ -200,7 +202,7 @@ area = "activemodel"
 ruby = "test_write_from_user_sets_the_attribute_with_user_typecasting"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_values_for_database"
@@ -209,7 +211,7 @@ area = "activemodel"
 ruby = "test_values_for_database"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_freezing_doesn_t_prevent_the_set_from_materializing"
@@ -218,7 +220,7 @@ area = "activemodel"
 ruby = "test_freezing_doesn't_prevent_the_set_from_materializing"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_marshalling_dump_load_materialized_attribute_hash"
@@ -227,7 +229,8 @@ area = "activemodel"
 ruby = "test_marshalling_dump/load_materialized_attribute_hash"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3882"
 
 [[test]]
 id = "am__attribute_set__test_accessed_attributes_returns_only_attributes_which_have_been_read"
@@ -236,7 +239,7 @@ area = "activemodel"
 ruby = "test_#accessed_attributes_returns_only_attributes_which_have_been_read"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_map_returns_a_new_attribute_set_with_the_changes_applied"
@@ -245,7 +248,7 @@ area = "activemodel"
 ruby = "test_#map_returns_a_new_attribute_set_with_the_changes_applied"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_comparison_for_equality_is_correctly_implemented"
@@ -254,7 +257,7 @@ area = "activemodel"
 ruby = "test_comparison_for_equality_is_correctly_implemented"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__attribute_set__test_other_is_safe_to_use_with_any_instance"
@@ -263,7 +266,8 @@ area = "activemodel"
 ruby = "test_==(other)_is_safe_to_use_with_any_instance"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
+decision = "D3881"
 
 [[test]]
 id = "am__attribute_set__test_custom_type_is_mutable"
@@ -272,4 +276,4 @@ area = "activemodel"
 ruby = "test_custom_type_is_mutable"
 class = "ActiveModel::AttributeSetTest"
 kind = "test"
-status = "untriaged"
+status = "port"

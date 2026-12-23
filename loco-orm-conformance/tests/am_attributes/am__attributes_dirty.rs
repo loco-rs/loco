@@ -103,7 +103,8 @@ async fn am__attributes_dirty__test_changes_accessible_through_both_strings_and_
 }
 
 #[tokio::test]
-async fn am__attributes_dirty__test_be_consistent_with_symbols_arguments_after_the_changes_are_applied() {
+async fn am__attributes_dirty__test_be_consistent_with_symbols_arguments_after_the_changes_are_applied(
+) {
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.name = text("David");
@@ -121,7 +122,7 @@ async fn am__attributes_dirty__test_attribute_mutation() {
     model.changes_applied();
     check("L70", &!model.attribute_changed(DirtyModel::name));
     if let Some(name) = &mut model.name {
-    name.replace_range(.., "Hadad");
+        name.replace_range(.., "Hadad");
     }
     check("L72", &model.attribute_changed(DirtyModel::name));
 }
@@ -137,7 +138,8 @@ async fn am__attributes_dirty__test_resetting_attribute() {
 }
 
 #[tokio::test]
-async fn am__attributes_dirty__test_setting_color_to_same_value_should_not_result_in_change_being_recorded() {
+async fn am__attributes_dirty__test_setting_color_to_same_value_should_not_result_in_change_being_recorded(
+) {
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.color = text("red");
@@ -186,7 +188,10 @@ async fn am__attributes_dirty__test_saving_should_preserve_model_s_previous_chan
     let mut model = new_model();
     model.name = text("Jericho Cane");
     model.changes_applied();
-    check("L117", &model.attribute_previously_changed(DirtyModel::name));
+    check(
+        "L117",
+        &model.attribute_previously_changed(DirtyModel::name),
+    );
 }
 
 #[tokio::test]
@@ -202,7 +207,8 @@ async fn am__attributes_dirty__test_previous_value_is_preserved_when_changed_aft
 }
 
 #[tokio::test]
-async fn am__attributes_dirty__test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value() {
+async fn am__attributes_dirty__test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value(
+) {
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.name = text("Otto");
@@ -210,7 +216,10 @@ async fn am__attributes_dirty__test_changing_the_same_attribute_multiple_times_r
     model.name = text("DudeFella ManGuy");
     model.name = text("Mr. Manfredgensonton");
     check("L136", &model.attribute_change(DirtyModel::name));
-    check("L137", &bind(&model.attribute_was("name").expect("an attribute")));
+    check(
+        "L137",
+        &bind(&model.attribute_was("name").expect("an attribute")),
+    );
 }
 
 #[tokio::test]
@@ -266,7 +275,8 @@ async fn am__attributes_dirty__test_restore_attributes_can_restore_only_some_att
 }
 
 #[tokio::test]
-async fn am__attributes_dirty__test_changing_the_attribute_reports_a_change_only_when_the_cast_value_changes() {
+async fn am__attributes_dirty__test_changing_the_attribute_reports_a_change_only_when_the_cast_value_changes(
+) {
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.size = size("2.3");
