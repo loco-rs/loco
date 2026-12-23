@@ -1808,8 +1808,11 @@ transaction commits, `after_commit`.
 
 The chain has a few more spellings of the same points, each a Rails option:
 
-- `validate_on(op, ..)` and `after_validation_on(op, ..)` are `validate(on: op)` and
-  `after_validation(on: op)`; `around_update` is the update-only `around_save`.
+- `before_validation_on(contexts, ..)`, `validate_on(contexts, ..)` and `after_validation_on(contexts, ..)`
+  are the callbacks with `on:`, and `.._except_on(contexts, ..)` those with `except_on:`. `Op::Create` and
+  `Op::Update` are the write's own contexts, `NoteContext::Publish` is one of the model's, and an array is
+  any of them. `#[model(contexts = [publish])]` declares a context that no rule names.
+- `around_update` is the update-only `around_save`.
 - `before_commit_on(ops, ..)` and `after_rollback_on(ops, ..)` take the operations they fire for
   (`before_commit(on: [..])`, `after_rollback(on: [..])`); `after_commit_prepend` is
   `after_commit(prepend: true)`, first in the list, ahead of everything registered so far.
@@ -1822,7 +1825,7 @@ The chain has a few more spellings of the same points, each a Rails option:
 
 | Rails | Chain method |
 |---|---|
-| `before_validation`, `after_validation`, `validate` (the validation callbacks, [section 18](#18-validations-section-by-section)) | `before_validation`, `after_validation`, `validate`; `_on(op)` for `on: :create` |
+| `before_validation`, `after_validation`, `validate` (the validation callbacks, [section 18](#18-validations-section-by-section)) | `before_validation`, `after_validation`, `validate`; `_on(..)` for `on:`, `_except_on(..)` for `except_on:` |
 | `before_save`, `around_save`, `after_save` | the same names |
 | `before_create`, `around_create`, `after_create` | the same names; `before_update` … for updates |
 | `before_destroy`, `around_destroy`, `after_destroy` | `before_destroy`, `around_destroy`, `after_destroy` (and `before_destroy` in the single-purpose form) |

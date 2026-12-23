@@ -692,6 +692,35 @@ impl ValidationContext for Context {
     }
 }
 
+/// One context, or a list of them (Rails `on: :publish`, `on: [:publish, :archive]`).
+pub trait ValidationContexts {
+    /// The contexts as a set of bits.
+    fn masks(&self) -> u64;
+}
+
+impl<C: ValidationContext> ValidationContexts for C {
+    fn masks(&self) -> u64 {
+        self.mask()
+    }
+}
+
+impl ValidationContexts for crate::error::Op {
+    fn masks(&self) -> u64 {
+        match self {
+            Self::Create => Context::Create.mask(),
+            Self::Update => Context::Update.mask(),
+            // Nothing is validated when a row is deleted.
+            Self::Delete => 0,
+        }
+    }
+}
+
+impl<C: ValidationContext, const N: usize> ValidationContexts for [C; N] {
+    fn masks(&self) -> u64 {
+        self.iter().fold(0, |set, context| set | context.mask())
+    }
+}
+
 /// The marker a write shape's `context(..)` leaves among its values (never a column).
 #[doc(hidden)]
 pub const CONTEXT: &str = "\0context";

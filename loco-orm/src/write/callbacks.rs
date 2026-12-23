@@ -29,6 +29,7 @@ use crate::exec::{Executor, Savepoint, Transaction, TxRef};
 use crate::load::{Many, OptionalOne};
 use crate::model::Keyed;
 use crate::model::{Draft, Model};
+use crate::validate::ValidationContexts;
 
 /// A `before_save` / `before_create` callback that may build children.
 #[doc(hidden)]
@@ -243,9 +244,9 @@ chain! {
     after_find: Vec<Fetched<M>>,
     after_find_through: Vec<Through<M>>,
     after_initialize_through: Vec<Through<M>>,
-    before_validation: Vec<(Option<Op>, Before<M>)>,
-    validate: Vec<(Option<Op>, Check<M>)>,
-    after_validation: Vec<(Option<Op>, Before<M>)>,
+    before_validation: Vec<(When, Before<M>)>,
+    validate: Vec<(When, Check<M>)>,
+    after_validation: Vec<(When, Before<M>)>,
     before_save: Vec<Before<M>>,
     before_save_kids: Vec<BeforeKids<M>>,
     before_create_kids: Vec<BeforeKids<M>>,
@@ -518,17 +519,31 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.before_validation.push((None, Box::new(callback)));
+        self.before_validation
+            .push((When::ALWAYS, Box::new(callback)));
         self
     }
 
-    /// `before_validation(on: op)`: only when the write is a create (or an update).
+    /// `before_validation(on: ..)`: only in these contexts. `Op::Create` and `Op::Update` are the
+    /// write's own; `PostContext::Publish` is one the model names, and `[a, b]` is either.
     pub fn before_validation_on(
         &mut self,
-        op: Op,
+        contexts: impl ValidationContexts,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.before_validation.push((Some(op), Box::new(callback)));
+        self.before_validation
+            .push((When::on(contexts), Box::new(callback)));
+        self
+    }
+
+    /// `before_validation(except_on: ..)`: in every context but these.
+    pub fn before_validation_except_on(
+        &mut self,
+        contexts: impl ValidationContexts,
+        callback: impl Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.before_validation
+            .push((When::except_on(contexts), Box::new(callback)));
         self
     }
 
@@ -537,17 +552,28 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.validate.push((None, Box::new(callback)));
+        self.validate.push((When::ALWAYS, Box::new(callback)));
         self
     }
 
-    /// `validate(on: op)`.
+    /// `validate(on: ..)`, with the contexts of [`before_validation_on`](Self::before_validation_on).
     pub fn validate_on(
         &mut self,
-        op: Op,
+        contexts: impl ValidationContexts,
         callback: impl Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.validate.push((Some(op), Box::new(callback)));
+        self.validate.push((When::on(contexts), Box::new(callback)));
+        self
+    }
+
+    /// `validate(except_on: ..)`: in every context but these.
+    pub fn validate_except_on(
+        &mut self,
+        contexts: impl ValidationContexts,
+        callback: impl Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.validate
+            .push((When::except_on(contexts), Box::new(callback)));
         self
     }
 
@@ -556,17 +582,30 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_validation.push((None, Box::new(callback)));
+        self.after_validation
+            .push((When::ALWAYS, Box::new(callback)));
         self
     }
 
-    /// `after_validation(on: op)`.
+    /// `after_validation(on: ..)`, with the contexts of [`before_validation_on`](Self::before_validation_on).
     pub fn after_validation_on(
         &mut self,
-        op: Op,
+        contexts: impl ValidationContexts,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_validation.push((Some(op), Box::new(callback)));
+        self.after_validation
+            .push((When::on(contexts), Box::new(callback)));
+        self
+    }
+
+    /// `after_validation(except_on: ..)`: in every context but these.
+    pub fn after_validation_except_on(
+        &mut self,
+        contexts: impl ValidationContexts,
+        callback: impl Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_validation
+            .push((When::except_on(contexts), Box::new(callback)));
         self
     }
 
@@ -925,8 +964,41 @@ impl<M: Model> Chain<M> {
     }
 }
 
-fn applies(on: Option<Op>, op: Op) -> bool {
-    on.is_none_or(|on| on == op)
+/// The validation contexts a callback runs in (`on`), or stays out of (`except_on`), as sets of bits.
+#[derive(Clone, Copy)]
+struct When {
+    on: Option<u64>,
+    except: u64,
+}
+
+impl When {
+    const ALWAYS: Self = Self {
+        on: None,
+        except: 0,
+    };
+
+    fn on(contexts: impl ValidationContexts) -> Self {
+        Self {
+            on: Some(contexts.masks()),
+            except: 0,
+        }
+    }
+
+    fn except_on(contexts: impl ValidationContexts) -> Self {
+        Self {
+            on: None,
+            except: contexts.masks(),
+        }
+    }
+
+    const fn applies<M: Model>(self, draft: &Draft<'_, M>) -> bool {
+        let active = draft.active_contexts();
+        let on = match self.on {
+            Some(on) => active & on != 0,
+            None => true,
+        };
+        on && active & self.except == 0
+    }
 }
 
 /// The after halves of the around callbacks of one write, innermost first at the end.
@@ -1143,26 +1215,26 @@ impl<M: Model> Chain<M> {
         self.__initialized(Some(row));
     }
 
-    pub(crate) fn run_before_validation(&self, draft: &mut Draft<'_, M>, op: Op) -> Result<()> {
-        for (on, callback) in &self.before_validation {
-            if applies(*on, op) {
+    pub(crate) fn run_before_validation(&self, draft: &mut Draft<'_, M>) -> Result<()> {
+        for (when, callback) in &self.before_validation {
+            if when.applies(draft) {
                 callback(draft).map_err(halted_validation)?;
             }
         }
         Ok(())
     }
 
-    pub(crate) fn validate_all(&self, draft: &Draft<'_, M>, op: Op, errors: &mut ValidationErrors) {
-        for (on, callback) in &self.validate {
-            if applies(*on, op) {
+    pub(crate) fn validate_all(&self, draft: &Draft<'_, M>, errors: &mut ValidationErrors) {
+        for (when, callback) in &self.validate {
+            if when.applies(draft) {
                 callback(draft, errors);
             }
         }
     }
 
-    pub(crate) fn run_after_validation(&self, draft: &mut Draft<'_, M>, op: Op) -> Result<()> {
-        for (on, callback) in &self.after_validation {
-            if applies(*on, op) {
+    pub(crate) fn run_after_validation(&self, draft: &mut Draft<'_, M>) -> Result<()> {
+        for (when, callback) in &self.after_validation {
+            if when.applies(draft) {
                 callback(draft).map_err(halted_validation)?;
             }
         }

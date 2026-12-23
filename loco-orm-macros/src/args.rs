@@ -69,6 +69,8 @@ pub struct ModelArgs {
     /// `#[model(validate = f)]` / `validate(with = f, on = ..)`: model-level validators in
     /// the order written, each with the contexts it runs in (empty: every context).
     pub(crate) validators: Vec<(syn::Path, Vec<Ident>)>,
+    /// `#[model(contexts = [publish, archive])]`: contexts no rule names, for callbacks.
+    pub(crate) contexts: Vec<Ident>,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype.
     pub(crate) sti: Option<StiArgs>,
@@ -609,6 +611,7 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     "`#[model(primary_key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[primary_key]`",
                 ));
             }
+            ("contexts", Meta::NameValue(pair)) => out.contexts = context_variants(&pair.value)?,
             ("validate", Meta::NameValue(pair)) => {
                 let path = path_value(
                     &pair.value,
@@ -626,7 +629,7 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table_name = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order_column = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `primary_key = none`",
+                    "unknown `#[model]` option; expected `table_name = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `contexts = [..]`, `implicit_order_column = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `primary_key = none`",
                 ));
             }
         }

@@ -1,4 +1,4 @@
-error: unknown `#[model]` option; expected `table_name = ".."`, `table_prefix = ".."`, `table_suffix = ".."`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order_column = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `primary_key = none`
+error: unknown `#[model]` option; expected `table_name = ".."`, `table_prefix = ".."`, `table_suffix = ".."`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `contexts = [..]`, `implicit_order_column = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `primary_key = none`
  --> tests/ui/be_singular_value.rs:4:9
   |
 4 | #[model(singular = "x")]

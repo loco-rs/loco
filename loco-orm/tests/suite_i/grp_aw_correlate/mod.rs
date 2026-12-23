@@ -54,3 +54,4 @@ mod cm_update_all_expr;
 mod co_features;
 mod collation_reflect;
 mod correlate_alias;
+mod validation_rails;

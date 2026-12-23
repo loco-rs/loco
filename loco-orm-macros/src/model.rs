@@ -519,6 +519,7 @@ pub struct Generator<'a> {
     pub(crate) no_record_timestamps: bool,
     pub(crate) database: Option<String>,
     pub(crate) validators: Vec<(syn::Path, Vec<Ident>)>,
+    pub(crate) contexts: Vec<Ident>,
     pub(crate) params: bool,
     pub(crate) join_hooks: bool,
     pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
@@ -613,6 +614,7 @@ impl<'a> Generator<'a> {
             no_record_timestamps: args.no_record_timestamps,
             database: args.database.clone(),
             validators: args.validators.clone(),
+            contexts: args.contexts.clone(),
             params: args.params,
             join_hooks: args.join_hooks,
             sti,
@@ -795,7 +797,10 @@ impl<'a> Generator<'a> {
             .chain(self.transients.iter())
             .flat_map(|f| f.rules.iter())
             .flat_map(|r| r.contexts.iter());
-        for c in rule_contexts.chain(validator_contexts) {
+        for c in rule_contexts
+            .chain(validator_contexts)
+            .chain(self.contexts.iter())
+        {
             if c != "Create" && c != "Update" && !names.contains(c) {
                 names.push(c.clone());
             }
@@ -809,6 +814,7 @@ impl<'a> Generator<'a> {
             .chain(self.transients.iter())
             .any(|f| !f.rules.is_empty())
             || !self.validators.is_empty()
+            || !self.contexts.is_empty()
             || self.secure.iter().any(|decl| decl.validations)
             || self
                 .relations

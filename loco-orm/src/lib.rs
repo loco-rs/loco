@@ -408,7 +408,8 @@ pub mod __private {
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{
-        ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, Validator, CONTEXT,
+        ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, ValidationContexts,
+        Validator, CONTEXT,
     };
     pub use crate::write::callbacks::Chain;
     pub use crate::write::delete_target;

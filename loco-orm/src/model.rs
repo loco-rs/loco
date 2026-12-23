@@ -1551,14 +1551,18 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub const fn __in_context(&self, rule: u64) -> bool {
-        let active = if self.contexts != 0 {
+        rule == 0 || self.active_contexts() & rule != 0
+    }
+
+    /// The contexts asked for, or the write's own.
+    pub(crate) const fn active_contexts(&self) -> u64 {
+        if self.contexts != 0 {
             self.contexts
         } else if self.record.is_none() {
             1
         } else {
             2
-        };
-        rule == 0 || active & rule != 0
+        }
     }
 
     /// Whether a rule on the column applies by name (see `__applies`).
