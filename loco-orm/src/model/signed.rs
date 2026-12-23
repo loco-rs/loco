@@ -21,7 +21,7 @@ use crate::query::Query;
 use crate::types::Timestamp;
 
 /// `snake_case(M::NAME)`, Rails' `base_class.name.underscore`.
-pub(crate) fn underscore(name: &str) -> String {
+pub fn underscore(name: &str) -> String {
     let mut out = String::with_capacity(name.len() + 4);
     for (at, c) in name.chars().enumerate() {
         if c.is_ascii_uppercase() {
