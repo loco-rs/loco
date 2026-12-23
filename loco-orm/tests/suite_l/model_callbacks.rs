@@ -1,4 +1,8 @@
 //! `ModelCallbacks`: callbacks around a step of a plain type (Rails `ActiveModel::Callbacks`).
+#![allow(
+    clippy::unnecessary_wraps,
+    reason = "the callback or column type gives the signature"
+)]
 
 use loco_orm::model_callbacks::{Kind, ModelCallbacks, Stop};
 use loco_orm::Error;
@@ -19,8 +23,16 @@ fn step(log: &mut Log) -> loco_orm::Result<bool> {
 #[test]
 fn callbacks_nest_in_the_order_they_were_registered() {
     let mut c = callbacks();
-    c.after("create", |log| Ok(log.push("after 1"))).unwrap();
-    c.before("create", |log| Ok(log.push("before 1"))).unwrap();
+    c.after("create", |log| {
+        log.push("after 1");
+        Ok(())
+    })
+    .unwrap();
+    c.before("create", |log| {
+        log.push("before 1");
+        Ok(())
+    })
+    .unwrap();
     c.around("create", |log, rest| {
         log.push("in");
         rest(log)?;
@@ -28,8 +40,16 @@ fn callbacks_nest_in_the_order_they_were_registered() {
         Ok(())
     })
     .unwrap();
-    c.before("create", |log| Ok(log.push("before 2"))).unwrap();
-    c.after("create", |log| Ok(log.push("after 2"))).unwrap();
+    c.before("create", |log| {
+        log.push("before 2");
+        Ok(())
+    })
+    .unwrap();
+    c.after("create", |log| {
+        log.push("after 2");
+        Ok(())
+    })
+    .unwrap();
     let mut log = Log::new();
     assert!(c.run("create", &mut log, step).unwrap());
     assert_eq!(
@@ -48,7 +68,11 @@ fn an_abort_ends_the_run_and_closes_the_around_callbacks() {
     })
     .unwrap();
     c.before("create", |_| Err(Stop::Abort)).unwrap();
-    c.after("create", |log| Ok(log.push("after"))).unwrap();
+    c.after("create", |log| {
+        log.push("after");
+        Ok(())
+    })
+    .unwrap();
     let mut log = Log::new();
     assert!(!c.run("create", &mut log, step).unwrap());
     assert_eq!(log, ["out"]);
@@ -57,7 +81,11 @@ fn an_abort_ends_the_run_and_closes_the_around_callbacks() {
 #[test]
 fn a_false_step_skips_the_after_callbacks_and_an_error_is_returned() {
     let mut c = callbacks();
-    c.after("create", |log| Ok(log.push("after"))).unwrap();
+    c.after("create", |log| {
+        log.push("after");
+        Ok(())
+    })
+    .unwrap();
     let mut log = Log::new();
     assert!(!c.run("create", &mut log, |_| Ok(false)).unwrap());
     assert!(log.is_empty());

@@ -1,4 +1,8 @@
 //! `callbacks_test.rb`: `loco_orm::model_callbacks`.
+#![allow(
+    clippy::unnecessary_wraps,
+    reason = "the callback or column type gives the signature"
+)]
 use loco_orm::model_callbacks::{Kind, ModelCallbacks, Stop};
 use loco_orm_conformance::prelude::*;
 

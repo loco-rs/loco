@@ -421,7 +421,7 @@ impl Attribute {
     pub fn value_before_type_cast(&self) -> &AttributeInput {
         match &self.before {
             Before::Value(value) => value,
-            Before::Call(make, made) => made.get_or_init(|| make()),
+            Before::Call(default, value) => value.get_or_init(|| default()),
         }
     }
 
@@ -1014,6 +1014,7 @@ impl AttributeRegistration {
 
     /// Declares an attribute without a type (Rails `attribute :name`): it keeps the type it has, or is a
     /// [`Value`].
+    #[allow(clippy::must_use_candidate, reason = "called for its effect")]
     pub fn attribute_untyped(&self, name: &str) -> &Self {
         self.push(Pending::Type(name.to_owned(), None))
     }

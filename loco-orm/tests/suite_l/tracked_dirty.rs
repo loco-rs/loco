@@ -1,5 +1,9 @@
 //! `Tracked`: the changes of a record changed in place (Rails `ActiveModel::Dirty`), without a
 //! database.
+#![allow(
+    clippy::unnecessary_wraps,
+    reason = "the callback or column type gives the signature"
+)]
 
 use loco_orm::prelude::*;
 use loco_orm::types::{Attr, AttributeInput, IntegerAttr};

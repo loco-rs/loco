@@ -1,5 +1,9 @@
 //! `Tracked` and `normalize` (Rails `ActiveModel::Attributes::Normalization`), and attribute
 //! methods by name, without a database.
+#![allow(
+    clippy::unnecessary_wraps,
+    reason = "the callback or column type gives the signature"
+)]
 
 use loco_orm::prelude::*;
 use loco_orm::write::tracked::{AttributeMethods, Tracked};

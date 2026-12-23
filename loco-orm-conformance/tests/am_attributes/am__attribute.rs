@@ -1,4 +1,5 @@
 //! `attribute_test.rb`: `loco_orm::attributes::Attribute`.
+#![allow(clippy::redundant_clone, reason = "the copy is what the test is about")]
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -9,12 +10,12 @@ use loco_orm_conformance::oracle::{check_held, check_pair_equal, check_passes};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
-pub(super) type Integer = Typed<IntegerAttr<i64>>;
-pub(super) type Float = Typed<FloatAttr>;
-pub(super) type Text = Typed<StringAttr<{ usize::MAX }>>;
+pub type Integer = Typed<IntegerAttr<i64>>;
+pub type Float = Typed<FloatAttr>;
+pub type Text = Typed<StringAttr<{ usize::MAX }>>;
 
 /// A run-time value as the traces spell it.
-pub(super) fn json_of(value: &AttributeInput) -> Value {
+pub fn json_of(value: &AttributeInput) -> Value {
     match value {
         AttributeInput::Nil => Value::Null,
         AttributeInput::Bool(v) => json!(v),

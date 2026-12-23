@@ -1,4 +1,8 @@
 //! `attributes_dirty_test.rb`: `Tracked` holds the model that is changed in place.
+#![allow(
+    clippy::unnecessary_wraps,
+    reason = "the callback or column type gives the signature"
+)]
 use loco_orm::types::{Attr, AttributeInput, Bind, IntegerAttr};
 use loco_orm::write::tracked::Tracked;
 use loco_orm_conformance::prelude::*;

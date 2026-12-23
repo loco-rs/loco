@@ -1,4 +1,9 @@
 //! `attributes/normalization_test.rb`: `#[column(normalize = f)]` on a model without a table.
+#![allow(
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_wraps,
+    reason = "the callback or column type gives the signature"
+)]
 use std::cell::RefCell;
 
 use loco_orm::types::{Attr, AttributeInput, DateTimeAttr, IntegerAttr, NaiveDateTime};

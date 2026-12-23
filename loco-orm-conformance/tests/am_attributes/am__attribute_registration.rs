@@ -1,4 +1,8 @@
 //! `attribute_registration_test.rb`: `loco_orm::attributes::AttributeRegistration`.
+#![allow(
+    clippy::unnecessary_wraps,
+    reason = "the callback or column type gives the signature"
+)]
 use std::sync::{Arc, LazyLock};
 
 use loco_orm::attributes::{AttributeRegistration, AttributeSet, Value as AnyValue, ValueType};

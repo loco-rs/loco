@@ -1,4 +1,5 @@
 //! `attribute_set_test.rb`: `loco_orm::attributes::AttributeSet` and its `Builder`.
+#![allow(clippy::disallowed_names, reason = "the names of the Rails test")]
 use std::sync::Arc;
 
 use loco_orm::attributes::{

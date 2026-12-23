@@ -543,7 +543,6 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[must_use]
     fn normalize_value_for<C, V, W>(column: C, value: V) -> Option<C::Type>
     where
-        Self: Sized,
         C: Column<Model = Self> + crate::write::SetKey<Self, V, W>,
     {
         let mut sets = Vec::new();
