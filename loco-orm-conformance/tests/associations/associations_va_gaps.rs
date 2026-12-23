@@ -33,7 +33,7 @@ async fn associations__nested_error__test_index_in_association_order() {
         .has_many(Guitar::tuning_pegs, Graph::update(peg1.clone().change()))
         .has_many(
             Guitar::tuning_pegs,
-            Graph::update(peg2.clone().change().set(TuningPeg::pitch, None::<f64>)),
+            Graph::update(peg2.change().set(TuningPeg::pitch, None::<f64>)),
         )
         .index_errors();
     // The pegs as assigned: the error's index says which one it is about.
