@@ -424,6 +424,7 @@ fn production(name: &str, yaml: &str, secret: &str, args: &[&str]) -> (Option<i3
         .env("SESSION_SECRET", secret)
         .env("STRIPE", "plain-looking-value")
         .env("MAILER_PASSWORD", "8811223344")
+        .env("LOCO_ACTOR", "cli contract")
         .env_remove("LOCO_ENV")
         .env_remove("LOCO_MASTER_KEY")
         .stdin(Stdio::null())

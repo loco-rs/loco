@@ -240,8 +240,7 @@ impl Hooks for App {
 // ---------------------------------------------------------------- harness
 
 const KEY: &str = "0123456789abcdef0123456789abcdef";
-const SESSION_SECRET: &str =
-    "5e0c9f1ab27d4836905cfe1284ab37d65e0c9f1ab27d4836905cfe1284ab37d6";
+const SESSION_SECRET: &str = "5e0c9f1ab27d4836905cfe1284ab37d65e0c9f1ab27d4836905cfe1284ab37d6";
 const OTHER_KEY: &str = "fedcba9876543210fedcba9876543210";
 
 /// One database, one folder for the config, the logs and the reports.
