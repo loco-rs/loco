@@ -4,7 +4,9 @@
 
 use chrono::Timelike as _;
 
-use super::bind_names::{hide_value, hide_values};
+use super::bind_names::hide_value;
+#[cfg(feature = "postgres")]
+use super::bind_names::hide_values;
 use super::sqlite_decimal;
 use crate::ast::Statement;
 use crate::error::{Dialect, Error, Result, Violation};
