@@ -46,6 +46,12 @@ pub struct Deliveries {
     pub messages: Vec<String>,
 }
 
+/// How long sending a mail of `bytes` may take. The transport limits only the
+/// connecting, so a server that stops answering would hold the job forever.
+const fn time_to_send(bytes: usize) -> std::time::Duration {
+    std::time::Duration::from_secs(60 + bytes as u64 / 100_000)
+}
+
 impl EmailSender {
     /// Creates a new `EmailSender` using the SMTP transport method based on the
     /// provided SMTP configuration.
@@ -278,7 +284,16 @@ impl EmailSender {
     async fn send(&self, msg: lettre::Message) -> Result<()> {
         match &self.transport {
             EmailTransport::Smtp(xp) => {
-                xp.send(msg).await?;
+                let limit = time_to_send(msg.formatted().len());
+                tokio::time::timeout(limit, xp.send(msg))
+                    .await
+                    .map_err(|_| {
+                        Error::Message(format!(
+                            "sending email error: the mail server did not take the mail within {} \
+                             seconds",
+                            limit.as_secs()
+                        ))
+                    })??;
             }
             EmailTransport::Test(xp) => {
                 xp.send(&msg)
@@ -332,6 +347,44 @@ mod tests {
             cfg(Some(MailerTls::Implicit), true).tls_mode(),
             MailerTls::Implicit
         );
+    }
+
+    #[tokio::test]
+    async fn a_mail_server_that_never_answers_is_an_error() {
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a listener");
+        let sender = EmailSender::smtp(&config::SmtpMailer {
+            enable: true,
+            host: "127.0.0.1".to_string(),
+            port: server.local_addr().expect("its address").port(),
+            secure: false,
+            tls: None,
+            auth: None,
+            hello_name: None,
+        })
+        .expect("a sender");
+        let sending = tokio::spawn(async move {
+            sender
+                .mail(&Email {
+                    from: Some("a@example.com".to_string()),
+                    to: "b@example.com".to_string(),
+                    subject: "Hi".to_string(),
+                    text: "Hi".to_string(),
+                    ..Default::default()
+                })
+                .await
+        });
+        // Connected, and then silence.
+        let _connection = server.accept().await.expect("the sender connects");
+        tokio::time::pause();
+
+        let sent = tokio::time::timeout(std::time::Duration::from_secs(3600), sending)
+            .await
+            .expect("the sender gives up")
+            .expect("no panic");
+        let error = sent.expect_err("the mail was not taken").to_string();
+        assert!(error.contains("within 60 seconds"), "{error}");
     }
 
     #[tokio::test]

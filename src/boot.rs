@@ -595,6 +595,8 @@ pub async fn create_context<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<AppContext> {
+    #[cfg(feature = "cli")]
+    crate::bgworker::in_process::set_limit(config.shutdown_timeout);
     Box::pin(create_context_on::<H>(environment, config, Pinned::No)).await
 }
 

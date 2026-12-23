@@ -44,7 +44,7 @@ use serde_json::Value;
 
 use crate::{
     app::AppContext,
-    bgworker::{performing, Queue},
+    bgworker::{in_process, performing, Queue},
     config::WorkerMode,
     instrumentation::{self, scrub},
     Error, Result,
@@ -525,23 +525,22 @@ impl<J: Job> ConfiguredJob<J> {
             WorkerMode::BackgroundAsync => {
                 instrumentation::job_enqueued(described);
                 let ctx = ctx.clone();
-                let job = async move {
+                let job = move |unfinished: in_process::Unfinished| async move {
                     if let Some(run_at) = run_at
                         && let Ok(wait) = (run_at - ctx.clock.now()).to_std()
                     {
                         tokio::time::sleep(wait).await;
                     }
+                    unfinished.start();
                     let arguments = arguments_of(&data);
                     let run = || performing(J::job_name(), "async", run_queued::<J>(&ctx, data));
-                    scrub::with_arguments(&arguments, async {
-                        if let Err(err) = ctx.job_scope(run).await {
-                            let error = scrub::text(&err.to_string());
-                            tracing::error!(job = J::job_name(), error, "job failed");
-                        }
-                    })
+                    scrub::with_arguments(
+                        &arguments,
+                        in_process::run(J::job_name(), ctx.job_scope(run)),
+                    )
                     .await;
                 };
-                spawn_after_commit(job)?;
+                spawn_after_commit(move || job(in_process::add(J::job_name(), run_at.is_none())))?;
             }
         }
         Ok(id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
@@ -549,11 +548,14 @@ impl<J: Job> ConfiguredJob<J> {
 }
 
 /// Runs `job` in the background; inside a transaction, once it has committed.
-fn spawn_after_commit(job: impl Future<Output = ()> + Send + 'static) -> Result<()> {
+fn spawn_after_commit<F>(job: impl FnOnce() -> F + Send + 'static) -> Result<()>
+where
+    F: Future<Output = ()> + Send + 'static,
+{
     #[cfg(loco_db)]
     {
         let start = crate::bgworker::transactional::after_commit(Box::new(move || {
-            crate::spawn(job);
+            crate::spawn(job());
             Box::pin(std::future::ready(Ok(())))
         }))?;
         if let Some(start) = start {
@@ -562,7 +564,7 @@ fn spawn_after_commit(job: impl Future<Output = ()> + Send + 'static) -> Result<
         }
     }
     #[cfg(not(loco_db))]
-    crate::spawn(job);
+    crate::spawn(job());
     Ok(())
 }
 

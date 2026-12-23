@@ -67,7 +67,9 @@ Redis additionally supports **named queues** (`queue.queues: [high, low, ...]`, 
 |---|---|---|---|
 | `BackgroundQueue` (default) | yes | a separate worker process/thread, dequeuing from the configured `queue:` backend | production |
 | `ForegroundBlocking` | n/a — runs inline | the calling request/task, synchronously | tests, where you want deterministic execution before asserting on side effects |
-| `BackgroundAsync` | no — lost on crash | `tokio::spawn` in the same process | low-stakes, best-effort work where standing up a queue backend isn't worth it |
+| `BackgroundAsync` | no — lost on restart | `tokio::spawn` in the same process | low-stakes, best-effort work where standing up a queue backend isn't worth it |
+
+A `BackgroundAsync` job lives only as long as its process. A process that ends, be it the server or a `cargo loco task`, waits up to [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) (25 seconds by default) for the jobs that are running, then logs an error `job lost` with the name of each job it did not finish, delayed ones included. After a crash or a `SIGKILL` there is no such line.
 
 The reason this is a mode switch rather than a code difference is the same reason the backend is a config switch: `perform_later` and `perform` don't change, so a job written and tested under `ForegroundBlocking` behaves identically once the app is switched to `BackgroundQueue` in production — the only thing that changes is *when* and *where* `perform` actually executes, not its logic.
 

@@ -278,7 +278,7 @@ workers:
 | Mode | Behaviour | Use for |
 |---|---|---|
 | `BackgroundQueue` | persisted to Redis/Postgres/SQLite, processed by a worker process | production |
-| `BackgroundAsync` | in-process async, not durable | simple dev |
+| `BackgroundAsync` | in-process async, not durable; a process that ends waits up to `shutdown_timeout` for running jobs, then logs `job lost` for each unfinished one | simple dev |
 | `ForegroundBlocking` | runs inline, synchronously | tests — makes assertions deterministic |
 
 Run the worker process:

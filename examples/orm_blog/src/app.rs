@@ -49,6 +49,7 @@ impl Hooks for App {
 
     fn tasks(tasks: &mut Tasks) {
         tasks.register(tasks::prune_drafts::PruneDrafts);
+        tasks.register(tasks::reading_times::ReadingTimes);
         tasks.register(tasks::seed_blog::SeedBlog);
     }
 

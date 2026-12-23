@@ -1230,7 +1230,9 @@ where
     }
     let format = cli.output.format();
     output::set_json_mode(matches!(format, OutputFormat::Json));
-    match run(cli).await {
+    let result = run(cli).await;
+    crate::bgworker::in_process::finish().await;
+    match result {
         Ok(reply) => {
             print_reply(format, &reply);
             Ok(())
@@ -1247,6 +1249,7 @@ fn exit_after_shutdown(ctx: &AppContext) {
     let limit = std::time::Duration::from_millis(ctx.config.shutdown_timeout);
     tokio::spawn(async move {
         boot::shutdown_signal().await;
+        crate::bgworker::in_process::stopping();
         std::thread::spawn(move || {
             std::thread::sleep(limit + std::time::Duration::from_secs(4));
             tracing::warn!("blocking work is still running after the shutdown limit; exiting");

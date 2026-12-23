@@ -1023,3 +1023,54 @@ fn credentials_edit_removes_what_a_killed_run_left_and_nothing_else() {
     }
     assert!(!live[0].exists());
 }
+
+/// `BackgroundAsync` runs jobs inside the process, so a command that queues one
+/// must not end before it.
+#[test]
+fn a_task_ends_after_the_jobs_it_started() {
+    let dir = scratch().join("jobs");
+    let config = dir.join("config");
+    let seeds = dir.join("db/seeds");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::create_dir_all(&seeds).unwrap();
+    for f in std::fs::read_dir(example().join("db/seeds")).unwrap() {
+        let f = f.unwrap();
+        std::fs::copy(f.path(), seeds.join(f.file_name())).unwrap();
+    }
+    let yaml = std::fs::read_to_string(example().join("config/test.yaml")).unwrap();
+    let in_process = yaml
+        .replace("mode: ForegroundBlocking", "mode: BackgroundAsync")
+        .replace("dangerously_recreate: true", "dangerously_recreate: false")
+        .replace("dangerously_truncate: true", "dangerously_truncate: false");
+    assert_ne!(yaml, in_process);
+    std::fs::write(config.join("test.yaml"), in_process).unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(binary())
+            .args(args)
+            .current_dir(&dir)
+            .env("LOCO_ENV", "test")
+            .env("LOCO_CONFIG_FOLDER", &config)
+            .env("ORM_PG_URL", "sqlite://jobs.sqlite?mode=rwc")
+            .env_remove("LOCO_MASTER_KEY")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(
+            out.status.success(),
+            "{args:?}: {stdout}{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        stdout
+    };
+    run(&["db", "migrate"]);
+    run(&["task", "seed_blog"]);
+    let said = run(&["task", "reading_times"]);
+    assert!(said.contains("queued 4 post(s)"), "{said}");
+    let without = run(&[
+        "eval",
+        "sql(\"SELECT count(*) AS n FROM posts WHERE reading_minutes IS NULL\")",
+        "--json",
+    ]);
+    assert!(without.contains("\"n\":0"), "{without}");
+}

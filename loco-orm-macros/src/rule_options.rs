@@ -39,7 +39,7 @@ fn flag(meta: &Meta) -> Result<bool> {
 }
 
 /// The value of a `true` / `false` literal.
-pub fn literal_bool(expr: &Expr) -> Option<bool> {
+pub const fn literal_bool(expr: &Expr) -> Option<bool> {
     match expr {
         Expr::Lit(syn::ExprLit {
             lit: syn::Lit::Bool(value),
