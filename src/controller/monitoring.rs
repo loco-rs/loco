@@ -461,6 +461,7 @@ mod tests {
             queues: None,
             num_workers: 1,
             reaper: None,
+            process: loco_rs::config::WorkerProcessConfig::default(),
         }));
 
         // Create Redis queue provider directly with failing Redis connection
@@ -471,6 +472,7 @@ mod tests {
                 queues: None,
                 num_workers: 1,
                 reaper: None,
+                process: loco_rs::config::WorkerProcessConfig::default(),
             })
             .await
             .expect("Failed to create Redis queue provider"),

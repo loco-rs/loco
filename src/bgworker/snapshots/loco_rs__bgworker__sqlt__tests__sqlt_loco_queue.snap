@@ -125,4 +125,22 @@ expression: table_info
         dflt_value: None,
         pk: false,
     },
+    TableInfo {
+        cid: 14,
+        name: "process_id",
+        _type: "TEXT",
+        notnull: false,
+        dflt_value: None,
+        pk: false,
+    },
+    TableInfo {
+        cid: 15,
+        name: "recoveries",
+        _type: "INTEGER",
+        notnull: true,
+        dflt_value: Some(
+            "0",
+        ),
+        pk: false,
+    },
 ]

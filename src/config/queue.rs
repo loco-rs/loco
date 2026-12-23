@@ -47,6 +47,11 @@ pub struct RedisQueueConfig {
     /// Opt-in visibility-timeout reaper. See [`ReaperConfig`].
     #[serde(default)]
     pub reaper: Option<ReaperConfig>,
+
+    /// How worker processes report that they are alive, how the jobs of a dead
+    /// one are recovered, and how long a stopping worker waits for its jobs.
+    #[serde(default)]
+    pub process: WorkerProcessConfig,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -80,6 +85,11 @@ pub struct PostgresQueueConfig {
     /// Opt-in visibility-timeout reaper. See [`ReaperConfig`].
     #[serde(default)]
     pub reaper: Option<ReaperConfig>,
+
+    /// How worker processes report that they are alive, how the jobs of a dead
+    /// one are recovered, and how long a stopping worker waits for its jobs.
+    #[serde(default)]
+    pub process: WorkerProcessConfig,
 
     /// Opt-in deletion of finished jobs. See [`RetentionConfig`].
     #[serde(default)]
@@ -118,6 +128,11 @@ pub struct SqliteQueueConfig {
     /// Opt-in visibility-timeout reaper. See [`ReaperConfig`].
     #[serde(default)]
     pub reaper: Option<ReaperConfig>,
+
+    /// How worker processes report that they are alive, how the jobs of a dead
+    /// one are recovered, and how long a stopping worker waits for its jobs.
+    #[serde(default)]
+    pub process: WorkerProcessConfig,
 
     /// Opt-in deletion of finished jobs. See [`RetentionConfig`].
     #[serde(default)]
@@ -212,6 +227,44 @@ impl RetentionConfig {
         .into_iter()
         .filter_map(|(status, days)| days.map(|d| (status, d)))
         .collect()
+    }
+}
+
+/// How a worker process shows it is alive, and what happens to its jobs when it
+/// dies or stops.
+///
+/// Every worker process keeps a heartbeat in the queue's own database. A process
+/// whose heartbeat is older than `alive_threshold_seconds` counts as dead, and
+/// another worker puts the jobs it was running back in the queue. The age of a
+/// job plays no part, so a long job on a live worker is never taken over.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct WorkerProcessConfig {
+    /// Seconds between two heartbeats, `60` by default. Each heartbeat also looks
+    /// for dead processes and recovers their jobs.
+    pub heartbeat_interval_seconds: u64,
+
+    /// Seconds without a heartbeat after which a process counts as dead, `300` by
+    /// default. Must be more than `heartbeat_interval_seconds`.
+    pub alive_threshold_seconds: u64,
+
+    /// Seconds a stopping worker gives its running jobs to finish, `5` by default.
+    /// Jobs still running then are stopped and go back to the queue.
+    pub shutdown_timeout_seconds: u64,
+
+    /// How often in a row a job may be recovered from a dead worker, `3` by
+    /// default. When the next worker dies running it too, the job is failed.
+    pub max_recoveries: u32,
+}
+
+impl Default for WorkerProcessConfig {
+    fn default() -> Self {
+        Self {
+            heartbeat_interval_seconds: 60,
+            alive_threshold_seconds: 300,
+            shutdown_timeout_seconds: 5,
+            max_recoveries: 3,
+        }
     }
 }
 

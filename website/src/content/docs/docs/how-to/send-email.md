@@ -85,7 +85,7 @@ async fn register(
 }
 ```
 
-`mail`/`mail_template` return as soon as the job is enqueued — actual SMTP delivery happens in a worker process.
+`mail`/`mail_template` return as soon as the job is enqueued — actual SMTP delivery happens in a worker process. Inside a `transaction(..)` block the mail goes out after the commit, and not at all after a rollback.
 
 ## 3. Configure SMTP
 

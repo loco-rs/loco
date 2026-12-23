@@ -16,12 +16,18 @@ use serde_variant::to_variant_name;
 pub mod inspect;
 #[cfg(feature = "postgres")]
 pub mod pg;
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+pub(crate) mod process;
 #[cfg(feature = "redis")]
 pub mod redis;
 #[cfg(any(feature = "postgres", feature = "sqlite"))]
 pub(crate) mod sql;
 #[cfg(feature = "sqlite")]
 pub mod sqlt;
+#[cfg(loco_db)]
+pub(crate) mod transactional;
+#[cfg(all(test, any(feature = "postgres", feature = "sqlite", feature = "redis")))]
+mod worker_tests;
 
 use tracing::Instrument as _;
 
@@ -357,6 +363,79 @@ impl JobScope {
     }
 }
 
+/// A job on its way to the queue.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct NewJob {
+    /// The id the job must get, when its enqueuer was already given one.
+    pub id: Option<JobId>,
+    /// Name of the job.
+    pub class: String,
+    /// The queue asked for.
+    pub queue: Option<String>,
+    /// Serialized arguments.
+    pub args: JsonValue,
+    /// Tags of the job.
+    pub tags: Option<Vec<String>>,
+    /// Higher runs first; `None` for the default.
+    pub priority: Option<i32>,
+    /// When the job may start; `None` for now.
+    pub run_at: Option<DateTime<Utc>>,
+    /// See [`Queue::enqueue_unique`].
+    pub unique_key: Option<String>,
+}
+
+impl NewJob {
+    /// A job with no options.
+    #[must_use]
+    pub fn new(class: impl Into<String>, args: JsonValue) -> Self {
+        Self {
+            id: None,
+            class: class.into(),
+            queue: None,
+            args,
+            tags: None,
+            priority: None,
+            run_at: None,
+            unique_key: None,
+        }
+    }
+
+    /// The id given to the job, or a new one.
+    #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+    pub(crate) fn id_or_new(&self) -> JobId {
+        self.id
+            .clone()
+            .unwrap_or_else(|| ulid::Ulid::new().to_string())
+    }
+}
+
+/// Queues `job` with the method of `provider` that its options call for.
+async fn enqueue_one<P: QueueProvider + ?Sized>(
+    provider: &P,
+    job: NewJob,
+) -> Result<Option<JobId>> {
+    let NewJob {
+        class,
+        queue,
+        args,
+        tags,
+        priority,
+        ..
+    } = job;
+    if let Some(key) = job.unique_key {
+        provider
+            .enqueue_unique(class, queue, args, tags, priority, key)
+            .await
+    } else if let Some(run_at) = job.run_at {
+        provider
+            .enqueue_at(class, queue, args, tags, priority, run_at)
+            .await
+    } else {
+        provider.enqueue(class, queue, args, tags, priority).await
+    }
+}
+
 /// Object-safe interface implemented by every queue backend (Postgres,
 /// `SQLite`, Redis, and the built-in no-op).
 ///
@@ -458,6 +537,50 @@ pub trait QueueProvider: Send + Sync {
             "{} does not support unique jobs (worker `{class}`)",
             self.describe()
         )))
+    }
+
+    /// Checks a job whose enqueue waits for the commit of the transaction it was
+    /// asked for in, and sets [`NewJob::id`] to the id it will have.
+    ///
+    /// The default sets none: the enqueuer is then told that the id is not
+    /// known. A provider that sets ids must keep them in
+    /// [`enqueue_deferred`](Self::enqueue_deferred).
+    ///
+    /// # Errors
+    /// Return an error for a job this provider can never queue, so that it is
+    /// reported while the transaction can still roll back.
+    fn prepare(&self, _job: &mut NewJob) -> Result<()> {
+        Ok(())
+    }
+
+    /// Queues jobs that waited for a transaction's commit, after
+    /// [`prepare`](Self::prepare). They were asked for in one call, so a
+    /// provider that can should queue all of them or none.
+    ///
+    /// The default queues them one at a time.
+    ///
+    /// # Errors
+    /// Returns an error if a job cannot be queued.
+    async fn enqueue_deferred(&self, jobs: Vec<NewJob>) -> Result<()> {
+        for job in jobs {
+            enqueue_one(self, job).await?;
+        }
+        Ok(())
+    }
+
+    /// Queues `jobs` as part of the open transaction `tx` and answers their
+    /// ids in order, or `None` when `tx` is not on the database this queue
+    /// is in: they are then queued after the commit.
+    ///
+    /// # Errors
+    /// Returns an error if a job cannot be queued.
+    #[cfg(loco_db)]
+    async fn enqueue_in(
+        &self,
+        _tx: &loco_orm::Current,
+        _jobs: &[NewJob],
+    ) -> Result<Option<Vec<JobId>>> {
+        Ok(None)
     }
 
     /// Registers a pre-erased job handler under `name`.
@@ -793,6 +916,15 @@ impl Queue {
     /// (`Some(String)` for Redis / `PostgreSQL` / `SQLite`), or `None` when no
     /// queue provider is configured.
     ///
+    /// Inside a `transaction(..)` block the job belongs to the transaction: it
+    /// starts only after the commit, and a rollback drops it. A queue in the
+    /// transaction's database stores the job in the transaction. Any other is
+    /// given the job after the commit; the ID returned is the one the job will
+    /// have, or `None` when the provider cannot say yet. If queueing then
+    /// fails, the block returns that error although it has committed.
+    /// [`Queue::enqueue_batch`], [`Queue::enqueue_at`] and
+    /// [`Queue::enqueue_unique`] do the same.
+    ///
     /// # Errors
     ///
     /// This function will return an error if the enqueue operation fails.
@@ -810,9 +942,13 @@ impl Queue {
         priority: Option<i32>,
     ) -> Result<Option<String>> {
         tracing::debug!(worker = class, queue = ?queue, tags = ?tags, "Enqueuing background job");
-        self.0
-            .enqueue(class, queue, serde_json::to_value(args)?, tags, priority)
-            .await
+        self.submit(NewJob {
+            queue,
+            tags,
+            priority,
+            ..NewJob::new(class, serde_json::to_value(args)?)
+        })
+        .await
     }
 
     /// Add multiple jobs to the queue in a single batch operation, returning
@@ -856,7 +992,46 @@ impl Queue {
             .into_iter()
             .map(|(args, priority)| Ok((serde_json::to_value(args)?, priority)))
             .collect::<Result<Vec<_>>>()?;
+        #[cfg(loco_db)]
+        let jobs = if let Some(tx) = transactional::current() {
+            let jobs = jobs
+                .into_iter()
+                .map(|(args, priority)| NewJob {
+                    queue: queue.clone(),
+                    tags: tags.clone(),
+                    priority,
+                    ..NewJob::new(class.clone(), args)
+                })
+                .collect();
+            match transactional::submit(&self.0, &tx, jobs).await? {
+                Ok(ids) => return Ok(ids.into_iter().flatten().collect()),
+                Err(jobs) => jobs
+                    .into_iter()
+                    .map(|job| (job.args, job.priority))
+                    .collect(),
+            }
+        } else {
+            jobs
+        };
         self.0.enqueue_batch(class, queue, jobs, tags).await
+    }
+
+    /// Queues one job: with the open transaction, after its commit, or now
+    /// when none is open.
+    async fn submit(&self, job: NewJob) -> Result<Option<JobId>> {
+        #[cfg(loco_db)]
+        let job = if let Some(tx) = transactional::current() {
+            match transactional::submit(&self.0, &tx, vec![job]).await? {
+                Ok(ids) => return Ok(ids.into_iter().flatten().next()),
+                Err(mut jobs) => match jobs.pop() {
+                    Some(job) => job,
+                    None => return Ok(None),
+                },
+            }
+        } else {
+            job
+        };
+        enqueue_one(&*self.0, job).await
     }
 
     /// Add a job that becomes eligible to run at `run_at`.
@@ -880,16 +1055,14 @@ impl Queue {
         run_at: DateTime<Utc>,
     ) -> Result<Option<String>> {
         tracing::debug!(worker = class, queue = ?queue, tags = ?tags, %run_at, "Enqueuing delayed background job");
-        self.0
-            .enqueue_at(
-                class,
-                queue,
-                serde_json::to_value(args)?,
-                tags,
-                priority,
-                run_at,
-            )
-            .await
+        self.submit(NewJob {
+            queue,
+            tags,
+            priority,
+            run_at: Some(run_at),
+            ..NewJob::new(class, serde_json::to_value(args)?)
+        })
+        .await
     }
 
     /// Add a job unless one with the same `class` and `key` is already
@@ -917,16 +1090,14 @@ impl Queue {
         key: String,
     ) -> Result<Option<String>> {
         tracing::debug!(worker = class, queue = ?queue, tags = ?tags, key, "Enqueuing unique background job");
-        self.0
-            .enqueue_unique(
-                class,
-                queue,
-                serde_json::to_value(args)?,
-                tags,
-                priority,
-                key,
-            )
-            .await
+        self.submit(NewJob {
+            queue,
+            tags,
+            priority,
+            unique_key: Some(key),
+            ..NewJob::new(class, serde_json::to_value(args)?)
+        })
+        .await
     }
 
     /// Runs the worker loop for this [`Queue`].
@@ -1244,6 +1415,7 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
             num_workers: _,
             min_connections: _,
             reaper: _,
+            process: _,
             retention: _,
         }) => {
             if *dangerously_flush {
@@ -1257,6 +1429,7 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
             queues: _,
             num_workers: _,
             reaper: _,
+            process: _,
         }) => {
             if *dangerously_flush {
                 tracing::warn!("Flush mode enabled - clearing all jobs from queue");
@@ -1275,6 +1448,7 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
             num_workers: _,
             min_connections: _,
             reaper: _,
+            process: _,
             retention: _,
             pragmas: _,
         }) => {
@@ -1366,6 +1540,7 @@ mod tests {
             poll_interval_sec: 1,
             num_workers: 1,
             reaper: None,
+            process: crate::config::WorkerProcessConfig::default(),
             retention: None,
             pragmas: std::collections::BTreeMap::new(),
         }

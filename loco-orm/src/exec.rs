@@ -1057,6 +1057,8 @@ pub struct Deferred {
     on_rollback: Option<Callback>,
     before_in: Option<BeforeIn>,
     after_in: Option<AfterIn>,
+    /// It queues a job ([`Deferred::enqueue`]).
+    enqueue: bool,
 }
 
 impl Deferred {
@@ -1080,6 +1082,7 @@ impl Deferred {
             on_rollback,
             before_in: None,
             after_in: None,
+            enqueue: false,
         }
     }
 
@@ -1098,7 +1101,20 @@ impl Deferred {
             on_rollback: Some(Box::new(on_rollback)),
             before_in: None,
             after_in: None,
+            enqueue: false,
         }
+    }
+
+    /// Queue a job once the transaction has committed: `after` runs on the pool then. Under a
+    /// test's fixture transaction it runs when the outermost block in it ends well.
+    #[doc(hidden)]
+    pub fn enqueue(
+        after: impl for<'a> FnOnce(crate::error::Op, &'a Db) -> BoxFuture<'a> + Send + 'static,
+    ) -> Self {
+        let mut deferred = Self::plain(|| (), true);
+        deferred.after_in = Some(Box::new(after));
+        deferred.enqueue = true;
+        deferred
     }
 
     /// The commit hooks that may write: `before` runs in the committing transaction ahead of
@@ -1564,6 +1580,33 @@ impl Current {
         if let Some(at) = self.__tx_ref() {
             at.view().after_rollback(f);
         }
+    }
+
+    /// Whether a job queued now waits for a commit ([`Deferred::enqueue`]).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __defers_enqueues(&self) -> bool {
+        self.__tx_ref()
+            .is_some_and(|at| at.core().defers_enqueues())
+    }
+
+    /// Whether statements that write are refused here: under a `preventing_writes` guard or in
+    /// a read-only transaction.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __refuses_writes(&self) -> bool {
+        self.__preventing_writes()
+            || self
+                .__tx_ref()
+                .is_some_and(|at| at.core().plan.sql.contains("READ ONLY"))
+    }
+
+    /// The pool behind this executor, to compare with another's.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __pool_key(&self) -> Option<std::sync::Weak<dyn std::any::Any + Send + Sync>> {
+        let pool: std::sync::Weak<DbInner> = Arc::downgrade(&self.pool_behind()?.inner);
+        Some(pool)
     }
 
     /// [`Transaction::set_rollback_only`] of the block statements run in; nothing outside one.
@@ -5074,6 +5117,31 @@ impl TxCore {
         }
     }
 
+    /// Whether a job queued now waits for a commit: always, except straight on a transaction
+    /// that is not joinable or is a test's fixture, whose commit nobody waits for.
+    fn defers_enqueues(&self) -> bool {
+        (self.joinable && !self.fixture.load(Ordering::Relaxed))
+            || !lock(&self.blocks).stack.is_empty()
+    }
+
+    /// The outermost block under a transaction whose commit nobody waits for ends well: the
+    /// jobs queued since `mark` are sent now.
+    async fn enqueue_since(&self, mark: usize) -> Result<()> {
+        let taken: Vec<Deferred> = {
+            let mut queue = lock(&self.deferred);
+            let at = mark.min(queue.len());
+            let (jobs, kept) = queue.split_off(at).into_iter().partition(|d| d.enqueue);
+            queue.extend::<Vec<_>>(kept);
+            jobs
+        };
+        for mut deferred in taken {
+            if let Some((op, f)) = deferred.take_after_in() {
+                f(op, &self.pool).await?;
+            }
+        }
+        Ok(())
+    }
+
     /// Take back what was queued since `mark`: the rollback work runs, the commit work
     /// is dropped.
     fn discard_since(&self, mark: usize) {
@@ -5238,6 +5306,13 @@ impl Transaction<'_> {
     #[doc(hidden)]
     pub fn __fixture(&self) {
         self.core.fixture.store(true, Ordering::Relaxed);
+    }
+
+    /// Run `fut` with this transaction as the one statements use when none is named
+    /// ([`Current`]), as inside a `transaction(..)` block. A guard taken with [`Db::begin`]
+    /// is not in scope by itself: `tx.scope(async { Post::create(..).await }).await`.
+    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
+        scoped(self, fut)
     }
 
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
@@ -5745,6 +5820,12 @@ impl Savepoint<'_> {
         self.commit().await
     }
 
+    /// [`Transaction::scope`]: run `fut` with this savepoint as the executor statements use
+    /// when none is named.
+    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
+        scoped(self, fut)
+    }
+
     /// Make the savepoint block roll back while still returning its `Ok` value.
     pub fn set_rollback_only(&self) {
         self.rollback_only.store(true, Ordering::Relaxed);
@@ -5808,10 +5889,16 @@ impl Savepoint<'_> {
         if self.depth == 1 && self.core.fixture.load(Ordering::Relaxed) {
             self.core.flush_later(self.later_mark).await?;
         }
+        let outermost = self.depth == 1 && !self.core.defers_enqueues();
+        let queued = if outermost {
+            self.core.enqueue_since(self.mark).await
+        } else {
+            Ok(())
+        };
         if self.depth == 1 && !self.core.joinable {
             self.core.commit_since(self.mark);
         }
-        Ok(())
+        queued
     }
 
     /// `ROLLBACK TO SAVEPOINT`. A failed or cancelled call still rolls back: the

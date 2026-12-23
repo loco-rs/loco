@@ -12,9 +12,10 @@ use tokio::{task::JoinHandle, time::sleep};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, trace};
 
+use super::process::{self, ProcessId};
 pub use super::{Job, JobData, JobHandler, JobId, RetryPolicy};
 use crate::{
-    config::{ReaperConfig, RetentionConfig},
+    config::{ReaperConfig, RetentionConfig, WorkerProcessConfig},
     Error, Result,
 };
 
@@ -141,6 +142,48 @@ pub struct RunOpts {
     /// Opt-in deletion of finished jobs, populated from the queue config.
     /// `None` keeps every job forever (default, backward-compatible).
     pub retention: Option<RetentionConfig>,
+    /// Heartbeat, recovery and shutdown settings of the worker process.
+    pub process: WorkerProcessConfig,
+}
+
+/// The id of the worker process a job is claimed under; `None` claims it for no
+/// process, and such a job is not recovered.
+pub type Claim<'a> = Option<&'a str>;
+
+/// Logs that a job's result was dropped because another worker has the job now.
+pub(super) fn taken_over(id: &JobId) {
+    tracing::warn!(
+        job_id = %id,
+        "this worker no longer holds the job, so its result is not recorded"
+    );
+}
+
+/// Whether a failed statement may well succeed when it is repeated: the
+/// connection was lost, or the server is starting, stopping or overloaded.
+pub(super) fn is_transient(err: &Error) -> bool {
+    let Error::Sqlx(err) = err else {
+        return false;
+    };
+    match err {
+        sqlx::Error::Io(_)
+        | sqlx::Error::Tls(_)
+        | sqlx::Error::Protocol(_)
+        | sqlx::Error::PoolTimedOut
+        | sqlx::Error::WorkerCrashed => true,
+        sqlx::Error::Database(err) => err.code().is_some_and(|code| {
+            // PostgreSQL connection, resource, operator and rollback classes;
+            // SQLite's busy and locked, whose extended codes end in the same byte.
+            if code.len() == 5 {
+                ["08", "53", "57", "40"]
+                    .iter()
+                    .any(|class| code.starts_with(class))
+            } else {
+                code.parse::<u32>()
+                    .is_ok_and(|code| matches!(code & 0xff, 5 | 6))
+            }
+        }),
+        _ => false,
+    }
 }
 
 /// Rows a retention sweep deletes per statement, so a large backlog never
@@ -176,6 +219,10 @@ where
 /// Abstracts the backend-coupled operations of the SQL-based job queue
 /// providers (Postgres, `SQLite`) so that [`JobRegistry::run`] can be shared
 /// between them.
+///
+/// Every write after `dequeue` names the claim it was made under. It changes
+/// nothing when the job is no longer held under that claim, because the process
+/// was taken for dead and the job went to another worker.
 pub trait Driver: Send + Sync + 'static {
     type Pool: Clone + Send + Sync + 'static;
 
@@ -184,18 +231,21 @@ pub trait Driver: Send + Sync + 'static {
     fn dequeue(
         pool: &Self::Pool,
         tags: &[String],
+        claim: Claim<'_>,
     ) -> impl std::future::Future<Output = crate::Result<Option<Job>>> + Send;
 
     fn complete_job(
         pool: &Self::Pool,
         id: &JobId,
         interval: Option<i64>,
+        claim: Claim<'_>,
     ) -> impl std::future::Future<Output = crate::Result<()>> + Send;
 
     fn fail_job(
         pool: &Self::Pool,
         id: &JobId,
         error: &crate::Error,
+        claim: Claim<'_>,
     ) -> impl std::future::Future<Output = crate::Result<()>> + Send;
 
     /// Counts one more failed attempt for a job, keeps why it failed and
@@ -204,6 +254,7 @@ pub trait Driver: Send + Sync + 'static {
         pool: &Self::Pool,
         id: &JobId,
         error: &crate::Error,
+        claim: Claim<'_>,
     ) -> impl std::future::Future<Output = crate::Result<u32>> + Send;
 
     /// Puts a failed job back in the queue to run again at `run_at`.
@@ -211,6 +262,7 @@ pub trait Driver: Send + Sync + 'static {
         pool: &Self::Pool,
         id: &JobId,
         run_at: DateTime<Utc>,
+        claim: Claim<'_>,
     ) -> impl std::future::Future<Output = crate::Result<()>> + Send;
 
     /// Marks a running job as still alive, so the reaper leaves it alone.
@@ -250,55 +302,87 @@ pub(super) async fn run_with_heartbeat<D: Driver>(
     }
 }
 
-/// Fails a job no registered job is named after. Retrying cannot help, so the
-/// first failure is final.
-async fn fail_unregistered<D: Driver>(pool: &D::Pool, job: &Job) {
-    let err = super::unregistered(&job.name);
-    error!(job_id = %job.id, job_name = %job.name, error = %err, "Job failed");
-    if let Err(fail_err) = handle_failure::<D>(pool, job, None, &err).await {
-        error!(
-            error = %fail_err,
-            job_id = %job.id,
-            job_name = %job.name,
-            "Failed to mark job as failed"
-        );
-    }
+/// One worker's hold on a job while it records how the run went.
+struct Held<'a, D: Driver> {
+    pool: &'a D::Pool,
+    job: &'a Job,
+    claim: Claim<'a>,
+    token: &'a CancellationToken,
 }
 
-/// Records a failed run: requeues the job with a backoff while `policy` has
-/// retries left, and marks it failed otherwise.
-async fn handle_failure<D: Driver>(
-    pool: &D::Pool,
-    job: &Job,
-    policy: Option<&RetryPolicy>,
-    err: &Error,
-) -> Result<()> {
-    // Every failed run counts, retried or not, so a failed job shows how many
-    // runs it took (`jobs show`).
-    // Whatever goes wrong here, the job must not stay `processing`.
-    let attempts = match D::record_attempt(pool, &job.id, err).await {
-        Ok(attempts) => Some(attempts),
-        Err(record_err) => {
-            error!(error = %record_err, job_id = %job.id, "Failed to record job attempt");
-            None
-        }
-    };
-    if let Some((policy, attempts)) = policy.zip(attempts)
-        && attempts <= policy.max_retries
-    {
-        let delay = chrono::Duration::from_std(policy.delay(attempts))
-            .unwrap_or_else(|_| chrono::Duration::hours(1));
-        debug!(
-            job_id = %job.id,
-            job_name = %job.name,
-            attempt = attempts,
-            max_retries = policy.max_retries,
-            error = %err,
-            "Job failed, retrying"
-        );
-        return D::retry_job(pool, &job.id, Utc::now() + delay).await;
+impl<D: Driver> Held<'_, D> {
+    async fn persist<T, F: std::future::Future<Output = Result<T>>>(
+        &self,
+        write: impl Fn() -> F,
+    ) -> Result<T> {
+        process::persist(self.token, is_transient, write).await
     }
-    D::fail_job(pool, &job.id, err).await
+
+    async fn complete(&self) {
+        let Self {
+            pool, job, claim, ..
+        } = *self;
+        match self
+            .persist(|| D::complete_job(pool, &job.id, job.interval, claim))
+            .await
+        {
+            Ok(()) => debug!(job_id = %job.id, "Job completed successfully"),
+            Err(err) => error!(
+                error = %err,
+                job_id = %job.id,
+                job_name = %job.name,
+                "Failed to mark job as completed"
+            ),
+        }
+    }
+
+    /// Records a failed run: requeues the job with a backoff while `policy` has
+    /// retries left, and marks it failed otherwise.
+    async fn fail(&self, policy: Option<&RetryPolicy>, err: &Error) {
+        let Self {
+            pool, job, claim, ..
+        } = *self;
+        // Every failed run counts, retried or not, so a failed job shows how many
+        // runs it took (`jobs show`).
+        // Whatever goes wrong here, the job must not stay `processing`.
+        let attempts = match self
+            .persist(|| D::record_attempt(pool, &job.id, err, claim))
+            .await
+        {
+            Ok(attempts) => Some(attempts),
+            Err(record_err) => {
+                error!(error = %record_err, job_id = %job.id, "Failed to record job attempt");
+                None
+            }
+        };
+        let recorded = if let Some((policy, attempts)) = policy.zip(attempts)
+            && attempts <= policy.max_retries
+        {
+            let delay = chrono::Duration::from_std(policy.delay(attempts))
+                .unwrap_or_else(|_| chrono::Duration::hours(1));
+            debug!(
+                job_id = %job.id,
+                job_name = %job.name,
+                attempt = attempts,
+                max_retries = policy.max_retries,
+                error = %err,
+                "Job failed, retrying"
+            );
+            self.persist(|| D::retry_job(pool, &job.id, Utc::now() + delay, claim))
+                .await
+        } else {
+            self.persist(|| D::fail_job(pool, &job.id, err, claim))
+                .await
+        };
+        if let Err(fail_err) = recorded {
+            error!(
+                error = %fail_err,
+                job_id = %job.id,
+                job_name = %job.name,
+                "Failed to mark job as failed"
+            );
+        }
+    }
 }
 
 pub struct JobRegistry {
@@ -345,7 +429,9 @@ impl JobRegistry {
         &self.handlers
     }
 
-    /// Runs the job handlers with the provided number of workers.
+    /// Runs the job handlers with the provided number of workers. With a
+    /// `process`, workers wait until it is registered and claim jobs under its
+    /// id; without one, their jobs are not recovered should the process die.
     #[must_use]
     pub fn run<D: Driver>(
         &self,
@@ -353,107 +439,133 @@ impl JobRegistry {
         opts: &RunOpts,
         token: &CancellationToken,
         tags: &[String],
+        process: Option<&ProcessId>,
     ) -> Vec<JoinHandle<()>> {
-        let mut jobs = Vec::new();
+        (0..opts.num_workers)
+            .map(|idx| {
+                let worker = Worker::<D> {
+                    idx,
+                    pool: pool.clone(),
+                    handlers: self.handlers.clone(),
+                    retry_policies: self.retry_policies.clone(),
+                    token: token.clone(),
+                    tags: tags.to_vec(),
+                    process: process.cloned(),
+                    poll_interval: Duration::from_secs(opts.poll_interval_sec.into()),
+                    shutdown_timeout: process::shutdown_timeout(&opts.process),
+                    heartbeat: heartbeat_every(opts.reaper.as_ref()),
+                };
+                tokio::spawn(worker.run())
+            })
+            .collect()
+    }
+}
 
-        let interval = opts.poll_interval_sec;
-        let heartbeat = heartbeat_every(opts.reaper.as_ref());
-        for idx in 0..opts.num_workers {
-            let handlers = self.handlers.clone();
-            let retry_policies = self.retry_policies.clone();
-            let worker_token = token.clone(); // Clone token for this worker
-            let worker_tags = tags.to_vec();
+/// One of the loops that take jobs from the queue and run them.
+struct Worker<D: Driver> {
+    idx: u32,
+    pool: D::Pool,
+    handlers: Arc<HashMap<String, JobHandler>>,
+    retry_policies: Arc<HashMap<String, RetryPolicy>>,
+    token: CancellationToken,
+    tags: Vec<String>,
+    process: Option<ProcessId>,
+    poll_interval: Duration,
+    shutdown_timeout: Duration,
+    heartbeat: Option<Duration>,
+}
 
-            let pool = pool.clone();
-            let job = tokio::spawn(async move {
-                loop {
-                    // Check for cancellation before potentially blocking on dequeue
-                    if worker_token.is_cancelled() {
-                        trace!(worker_id = idx, "Cancellation received, stopping worker");
+impl<D: Driver> Worker<D> {
+    async fn run(mut self) {
+        let idx = self.idx;
+        loop {
+            // Check for cancellation before potentially blocking on dequeue
+            if self.token.is_cancelled() {
+                trace!(worker_id = idx, "Cancellation received, stopping worker");
+                break;
+            }
+            let claim = match &mut self.process {
+                Some(process) => match process::registered(process, &self.token).await {
+                    Some(id) => Some(id),
+                    None => break,
+                },
+                None => None,
+            };
+            trace!(
+                pool_size = D::idle_count(&self.pool),
+                worker_id = idx,
+                "Connection pool stats"
+            );
+            let job = match D::dequeue(&self.pool, &self.tags, claim.as_deref()).await {
+                Ok(job) => job,
+                Err(err) => {
+                    error!(error = %err, "Failed to fetch job from queue");
+                    None
+                }
+            };
+
+            if let Some(job) = job {
+                if !self.perform(&job, claim.as_deref()).await {
+                    break;
+                }
+            } else {
+                // Use tokio::select! to wait for interval or cancellation
+                tokio::select! {
+                    biased;
+                    () = self.token.cancelled() => {
+                        trace!(worker_id = idx, "Cancellation received during sleep, stopping worker");
                         break;
                     }
-                    trace!(
-                        pool_size = D::idle_count(&pool),
-                        worker_id = idx,
-                        "Connection pool stats"
-                    );
-                    let job_opt = match D::dequeue(&pool, &worker_tags).await {
-                        Ok(t) => t,
-                        Err(err) => {
-                            error!(error = %err, "Failed to fetch job from queue");
-                            None
-                        }
-                    };
-
-                    if let Some(job) = job_opt {
-                        debug!(job_id = %job.id, job_name = %job.name, "Processing job");
-                        if let Some(handler) = handlers.get(&job.name) {
-                            let run = handler(job.id.clone(), job.data.clone());
-                            let result = match heartbeat {
-                                Some(every) => {
-                                    run_with_heartbeat::<D>(&pool, &job.id, every, run).await
-                                }
-                                None => run.await,
-                            };
-                            match result {
-                                Ok(()) => match D::complete_job(&pool, &job.id, job.interval).await
-                                {
-                                    Err(err) => {
-                                        error!(
-                                            error = %err,
-                                            job_id = %job.id,
-                                            job_name = %job.name,
-                                            "Failed to mark job as completed"
-                                        );
-                                    }
-                                    _ => {
-                                        debug!(job_id = %job.id, "Job completed successfully");
-                                    }
-                                },
-                                Err(err) => match handle_failure::<D>(
-                                    &pool,
-                                    &job,
-                                    retry_policies.get(&job.name),
-                                    &err,
-                                )
-                                .await
-                                {
-                                    Err(fail_err) => {
-                                        error!(
-                                            error = %fail_err,
-                                            job_id = %job.id,
-                                            job_name = %job.name,
-                                            "Failed to mark job as failed"
-                                        );
-                                    }
-                                    _ => {
-                                        debug!(job_id = %job.id, error = %err, "Job execution failed");
-                                    }
-                                },
-                            }
-                        } else {
-                            fail_unregistered::<D>(&pool, &job).await;
-                        }
-                    } else {
-                        // Use tokio::select! to wait for interval or cancellation
-                        tokio::select! {
-                            biased;
-                            () = worker_token.cancelled() => {
-                                trace!(worker_id = idx, "Cancellation received during sleep, stopping worker");
-                                break;
-                            }
-                            () = sleep(Duration::from_secs(interval.into())) => {
-                                // Interval elapsed, continue loop
-                            }
-                        }
+                    () = sleep(self.poll_interval) => {
+                        // Interval elapsed, continue loop
                     }
                 }
-            });
-
-            jobs.push(job);
+            }
         }
+    }
 
-        jobs
+    /// Runs a claimed job and records the result. `false` when the job was
+    /// stopped by the shutdown: it is still claimed, and goes back to the queue
+    /// when the process deregisters.
+    async fn perform(&self, job: &Job, claim: Claim<'_>) -> bool {
+        debug!(job_id = %job.id, job_name = %job.name, "Processing job");
+        let held = Held::<D> {
+            pool: &self.pool,
+            job,
+            claim,
+            token: &self.token,
+        };
+        let Some(handler) = self.handlers.get(&job.name) else {
+            // Retrying a job no registered job is named after cannot help, so the
+            // first failure is final.
+            let err = super::unregistered(&job.name);
+            error!(job_id = %job.id, job_name = %job.name, error = %err, "Job failed");
+            held.fail(None, &err).await;
+            return true;
+        };
+        let run = handler(job.id.clone(), job.data.clone());
+        let run = async {
+            match self.heartbeat {
+                Some(every) => run_with_heartbeat::<D>(&self.pool, &job.id, every, run).await,
+                None => run.await,
+            }
+        };
+        match process::run_until_shutdown(run, &self.token, self.shutdown_timeout).await {
+            Some(Ok(())) => held.complete().await,
+            Some(Err(err)) => {
+                debug!(job_id = %job.id, error = %err, "Job execution failed");
+                held.fail(self.retry_policies.get(&job.name), &err).await;
+            }
+            None => {
+                tracing::warn!(
+                    job_id = %job.id,
+                    job_name = %job.name,
+                    "Job did not finish within the shutdown timeout and was stopped"
+                );
+                return false;
+            }
+        }
+        true
     }
 }
 

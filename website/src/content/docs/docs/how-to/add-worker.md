@@ -109,6 +109,27 @@ app.assert_performed_jobs(1);
 
 See [request tests](/docs/how-to/request-tests#4-jobs-mails-and-tasks).
 
+## Inside a transaction
+
+A job queued inside a `transaction(..)` block starts only after the commit, and a rollback drops it:
+
+```rust
+transaction(async |_tx| {
+    let order = Order::new().set(Order::total, 100).create().await?;
+    ReceiptJob::perform_later(&ctx, &order).await?; // starts after the commit, or never
+    Stock::reserve(&order).await?;
+    Ok::<_, Error>(())
+})
+.await?;
+```
+
+- **The queue is in the app's database** (`queue.uri` names the same PostgreSQL database or SQLite file): the job is a row the transaction writes. Order and job are stored together or not at all.
+- **The queue is somewhere else** (another database, Redis, `BackgroundAsync`): the job is queued right after the outermost transaction commits, like Rails' `enqueue_after_transaction_commit`. If the process dies between the two, the job is lost. If the queue cannot be reached then, the block returns that error although the transaction has committed.
+
+`perform_later` returns the job's id in both cases. In the second one it is the id the job is going to have, so `cargo loco jobs show` finds it only after the commit. For a `unique` job queued that way the id can turn out unused, when the same job was already waiting.
+
+The same goes for `perform_all_later`, `set()` with a delay or a key, and mails sent with `deliver_later`. A job queued in a savepoint that is rolled back is dropped with it. Under a `db.begin()` guard, put the call in `tx.scope(async { .. }).await`; a guard alone is not the transaction statements run in. Under `ForegroundBlocking` a job runs inside `perform_later`, transaction or not.
+
 ## Delays, priorities, unique jobs, bulk
 
 Options for one enqueue go in `set()`, as Active Job's `set(wait: ..)`:
@@ -124,7 +145,22 @@ DownloadJob::set().unique(format!("download:{id}")).perform_later(&ctx, &args).a
 let job_ids = DownloadJob::perform_all_later(&ctx, &args_list).await?;
 ```
 
-`wait_until` takes a time, and a higher `priority` runs first. `unique` needs the Postgres or SQLite queue and does not combine with a delay.
+`wait_until` takes a time. A job never starts before it, and starts at the next poll after it. A higher `priority` runs first. `unique` needs the Postgres or SQLite queue and does not combine with a delay.
+
+## Retries
+
+A job that returns `Err` fails at once, unless it says otherwise:
+
+```rust
+fn max_retries() -> u32 {
+    5
+}
+fn retry_backoff() -> std::time::Duration {
+    std::time::Duration::from_secs(10) // doubles per retry
+}
+```
+
+This needs the Postgres or SQLite queue. A job can also run a second time when its worker dies or is stopped in the middle of it, on every backend and without `max_retries`; write jobs so that this does no harm. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) and [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
 
 ## Tags
 

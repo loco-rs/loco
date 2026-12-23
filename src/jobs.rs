@@ -521,7 +521,7 @@ impl<J: Job> ConfiguredJob<J> {
             WorkerMode::BackgroundAsync => {
                 instrumentation::job_enqueued(described);
                 let ctx = ctx.clone();
-                crate::spawn(async move {
+                let job = async move {
                     if let Some(run_at) = run_at
                         && let Ok(wait) = (run_at - ctx.clock.now()).to_std()
                     {
@@ -531,11 +531,30 @@ impl<J: Job> ConfiguredJob<J> {
                     if let Err(err) = ctx.db_scope_if_unscoped(run).await {
                         tracing::error!(job = J::job_name(), error = %err, "job failed");
                     }
-                });
+                };
+                spawn_after_commit(job)?;
             }
         }
         Ok(id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
     }
+}
+
+/// Runs `job` in the background; inside a transaction, once it has committed.
+fn spawn_after_commit(job: impl Future<Output = ()> + Send + 'static) -> Result<()> {
+    #[cfg(loco_db)]
+    {
+        let start = crate::bgworker::transactional::after_commit(Box::new(move || {
+            crate::spawn(job);
+            Box::pin(std::future::ready(Ok(())))
+        }))?;
+        if let Some(start) = start {
+            // It only spawns, so there is nothing to wait for.
+            drop(start());
+        }
+    }
+    #[cfg(not(loco_db))]
+    crate::spawn(job);
+    Ok(())
 }
 
 fn provider(ctx: &AppContext) -> Result<&Queue> {
@@ -910,6 +929,7 @@ pub(crate) mod record_tests {
             poll_interval_sec: 1,
             num_workers: 1,
             reaper: None,
+            process: crate::config::WorkerProcessConfig::default(),
             retention: None,
             pragmas: std::collections::BTreeMap::new(),
         }

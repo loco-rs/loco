@@ -41,7 +41,9 @@ pub(crate) const IGNORED_TABLES: &[&str] = &[
     "loco_cache",
     "loco_sessions",
     "pg_loco_queue",
+    "pg_loco_queue_processes",
     "sqlt_loco_queue",
+    "sqlt_loco_queue_processes",
     "sqlt_loco_queue_lock",
 ];
 

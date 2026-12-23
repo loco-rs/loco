@@ -979,6 +979,18 @@ In production, `cargo loco db` commands that change the database, `jobs` command
 
 `cargo loco app update` compares your app's config, `bin/`, CI and tooling files with what `loco new` writes now, and asks about each difference. `--pretend` only reports.
 
+## Jobs of dead workers come back, and jobs follow transactions
+
+**Jobs of a killed worker are run again.** Nothing has to be configured any more. A job may therefore run twice, so check that a second run does no harm. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies). Jobs that were already stuck in `processing` when you upgraded do not say which process had them, and are left alone: once every old worker has stopped, run `cargo loco jobs requeue` (with `--write` in production). If you had set `queue.reaper` for this alone, you can remove it.
+
+**A stopping worker waits 5 seconds for its jobs**, where it used to wait without limit. Jobs still running then go back to the queue. If yours need longer, raise `queue.process.shutdown_timeout_seconds`. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
+
+**`perform_later` inside `transaction(..)` waits for the commit**, and a rollback drops the job. Code that queued a job in a transaction and waited for its result before the commit now waits forever; queue it before or after the block. See [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
+
+**The queue table gets new columns** and a second table for the worker processes. `cargo loco db migrate`, the first enqueue or the first worker adds them. An old worker keeps running next to a new one, but its jobs are not recovered if it is killed.
+
+`PgQueue`, `SqliteQueue` and the queue config structs have new fields; build the queues with `create_provider`. A `QueueProvider` of your own needs no change: jobs queued in a transaction reach it after the commit. Implement `prepare` to give them their ids beforehand.
+
 ## Hosts, log filtering and the starter's sign-in
 
 **Production refuses unknown hosts.** Without `server.hosts`, an app in production now answers only for the host in `server.host`; any other `Host` gets `403` (the health checks excepted). If the app is reached by more than one name, list them:

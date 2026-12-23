@@ -66,7 +66,7 @@ queue:
   num_workers: 2
 ```
 
-Requires the `postgres` Cargo feature, which is **not** in the default feature set. An app whose database is Postgres has it already. Jobs live in a `pg_loco_queue` table; the table (and a `priority` column, for pre-1.0 tables) is created/migrated automatically on boot.
+Requires the `postgres` Cargo feature, which is **not** in the default feature set. An app whose database is Postgres has it already. Jobs live in a `pg_loco_queue` table; `cargo loco db migrate` and `db prepare` create the table, and so does the first enqueue or the first worker, whichever comes first. Any number of processes can do so at the same time. Columns an older version lacks are added in the same way.
 
 ### SQLite
 
@@ -122,9 +122,40 @@ cargo loco jobs requeue --from-age 0  # move stuck "processing" jobs back to "qu
 
 See the full flag list in the [CLI reference](/docs/reference/cli#2-3-jobs-subcommands).
 
-### Automatic requeue (reaper)
+### When a worker dies
 
-Running `cargo loco jobs requeue` by hand recovers jobs stranded in `processing` after a worker crash, but nothing does this automatically by default. To have the running worker process do it periodically, opt in with a `reaper` block under `queue:` (all three backends support it):
+A worker process that is killed (`SIGKILL`, out of memory, a lost server) leaves its running jobs in `processing`. The other workers put them back in the queue. There is nothing to configure; it works the same on all three backends.
+
+Every worker process writes a heartbeat to the queue's own database once a minute. When a process has written none for 5 minutes it counts as dead, and its jobs go back to `queued`. The age of a job plays no part: a job may run for hours, also one that never yields, and is left alone as long as its process is alive. A worker that starts looks for dead processes too, so with a single worker the jobs come back at the first check after both the restart and the 5 minutes.
+
+**A job can run twice.** A worker can die after a job did its work and before the queue recorded it, and a worker that was cut off from the database for longer than the threshold may still be running a job that another one has taken. Write jobs so that a second run does no harm: check whether the work is done, use `find_or_create_by`, or give the payment provider an idempotency key.
+
+A job that kills its worker each time (one that runs out of memory, for example) is not tried forever. After 3 recoveries in a row the next death marks it `failed`, with an error that says so in `cargo loco jobs show <ID>`. An error returned by the job does not count here; for those see [retries](/docs/how-to/add-worker#retries).
+
+The times can be changed under `queue.process`:
+
+```yaml
+queue:
+  kind: Postgres
+  # ...
+  process:
+    heartbeat_interval_seconds: 60 # default 60
+    alive_threshold_seconds: 300 # default 300; must be more than the interval
+    max_recoveries: 3 # default 3
+    shutdown_timeout_seconds: 5 # default 5, see below
+```
+
+The clock of the queue's database (or Redis) is used throughout on Postgres and Redis, so workers whose clocks differ do not take each other's jobs. The workers of a SQLite queue share one machine and its clock.
+
+### Stopping a worker
+
+On `SIGTERM` or ctrl-c a worker takes no more jobs and gives the running ones `queue.process.shutdown_timeout_seconds` to finish, 5 by default. Jobs still running then are stopped at their next `.await` and go back to the queue, for the next worker to run from the start. This does not count as a failure or as a recovery.
+
+Set the timeout to a little more than your usual job takes, and the time your platform waits between `SIGTERM` and `SIGKILL` to more than the timeout: `terminationGracePeriodSeconds` on Kubernetes (30 by default), `docker stop --time` (10 by default), `TimeoutStopSec` in systemd (90 by default). A worker killed before it could return its jobs is recovered as above, minutes later.
+
+### Requeue by age (reaper)
+
+Older than the recovery above, and rarely needed next to it. A `reaper` block requeues jobs whose own heartbeat is older than the given age:
 
 ```yaml
 queue:
@@ -136,7 +167,7 @@ queue:
     interval_seconds: 60 # optional, default 60 — how often to sweep
 ```
 
-Leaving `reaper` unset (the default) keeps prior behavior unchanged — no background sweep runs, and stranded jobs stay in `processing` until you run `cargo loco jobs requeue` yourself.
+It is off by default. The limit of `max_recoveries` holds for it as well.
 
 ### Automatic cleanup (retention)
 

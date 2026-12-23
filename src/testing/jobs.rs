@@ -16,7 +16,7 @@ use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 use crate::{
-    bgworker::{Job, JobHandler, JobStatus, QueueProvider},
+    bgworker::{Job, JobHandler, JobStatus, NewJob, QueueProvider},
     Result,
 };
 
@@ -130,15 +130,32 @@ impl TestQueue {
         data: Value,
         run_at: Option<DateTime<Utc>>,
     ) -> Result<Option<String>> {
+        let id = self.next_id();
+        self.record_as(id, name, queue, data, run_at).await
+    }
+
+    fn next_id(&self) -> String {
+        let mut state = self.state();
+        state.next_id += 1;
+        state.next_id.to_string()
+    }
+
+    async fn record_as(
+        &self,
+        id: String,
+        name: String,
+        queue: Option<String>,
+        data: Value,
+        run_at: Option<DateTime<Utc>>,
+    ) -> Result<Option<String>> {
         let job = {
             let mut state = self.state();
-            state.next_id += 1;
             let queue = crate::jobs::envelope_queue(&data)
                 .map(str::to_string)
                 .or(queue)
                 .unwrap_or_else(|| crate::jobs::DEFAULT_QUEUE.to_string());
             let job = EnqueuedJob {
-                id: state.next_id.to_string(),
+                id,
                 name,
                 queue,
                 args: crate::jobs::envelope_arguments(&data)
@@ -196,6 +213,20 @@ impl QueueProvider for TestQueue {
         _key: String,
     ) -> Result<Option<String>> {
         self.record(class, queue, args, None).await
+    }
+
+    fn prepare(&self, job: &mut NewJob) -> Result<()> {
+        job.id = Some(self.next_id());
+        Ok(())
+    }
+
+    async fn enqueue_deferred(&self, jobs: Vec<NewJob>) -> Result<()> {
+        for job in jobs {
+            let id = job.id.unwrap_or_else(|| self.next_id());
+            self.record_as(id, job.class, job.queue, job.args, job.run_at)
+                .await?;
+        }
+        Ok(())
     }
 
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {

@@ -122,6 +122,8 @@ If you run more than one instance, or migrate as a separate release step, set `D
 
 See [Configure logging](/docs/how-to/configure-logging) for logging, and the [Configuration reference](/docs/reference/configuration) for every key in the file.
 
+Stop workers with `SIGTERM` and give them time: a worker lets running jobs finish for `queue.process.shutdown_timeout_seconds` (5 by default) and returns the rest to the queue. The grace period of your platform must be longer than that. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
+
 ## 6. Run `loco doctor` before going live
 
 ```sh

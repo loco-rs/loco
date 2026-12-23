@@ -40,6 +40,8 @@ The closure's error type must be convertible from <code>orm::Error</code>. Insid
 
 Callbacks and counter caches run inside the transaction, and `after_commit` hooks fire only when the outermost transaction commits. A helper that is handed a database (`db: &Db`) runs its statements with `.on(db)`; if `db` is the one the transaction is open on, the statement joins the transaction instead of taking a second connection.
 
+Jobs and `deliver_later` mails queued inside the block follow the transaction: they start after the commit, and a rollback drops them. See [Add a background job](/docs/how-to/add-worker#inside-a-transaction).
+
 ## 2. Roll back part of a transaction (savepoints)
 
 Three calls look like "a transaction inside a transaction", and they behave differently:
@@ -102,7 +104,7 @@ db.transaction(async |tx| {
 .await?;
 ```
 
-For a transaction that spans something a closure cannot (a stream, a test that always rolls back) take a guard instead: `db.begin().await?` returns a `Transaction` with `commit()` and `rollback()`; dropping it rolls back. A guard is not the scope, so run statements on it with `.on(&tx)`. More in `loco-orm/docs/guide/basics.md` §10.
+For a transaction that spans something a closure cannot (a stream, a test that always rolls back) take a guard instead: `db.begin().await?` returns a `Transaction` with `commit()` and `rollback()`; dropping it rolls back. A guard is not the scope, so run statements on it with `.on(&tx)`, or run a block of code in it with `tx.scope(async { .. }).await`. More in `loco-orm/docs/guide/basics.md` §10.
 
 ## 3. Lock rows while you change them (pessimistic)
 

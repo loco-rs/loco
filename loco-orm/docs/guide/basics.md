@@ -1143,7 +1143,9 @@ outermost transaction has committed.
 When a block does not fit (a transaction that spans a stream, a test that always
 rolls back), take the guard: `db.begin()` returns a `Transaction` and
 `tx.begin_savepoint()` a `Savepoint`. Each has `commit()` and `rollback()`, and
-dropping one without either rolls it back. These two pairs are the whole surface:
+dropping one without either rolls it back. A guard is not the scope: name it with
+`.on(&tx)`, or run code in it with `tx.scope(async { .. }).await`, which a
+`Savepoint` has too. These two pairs are the whole surface:
 blocks with `transaction`, guards with `begin` /
 `begin_savepoint`.
 

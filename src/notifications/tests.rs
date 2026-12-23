@@ -665,6 +665,7 @@ async fn deliveries_go_through_a_real_queue_as_one_job_per_channel() {
         poll_interval_sec: 1,
         num_workers: 1,
         reaper: None,
+        process: crate::config::WorkerProcessConfig::default(),
         retention: None,
         pragmas: BTreeMap::new(),
     })

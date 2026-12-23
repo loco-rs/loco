@@ -468,22 +468,23 @@ since they restate the trait's own API.
 - `type` **JobId**
 - `struct` **JobRegistry**
 - `enum` **JobStatus**
+- `struct` **NewJob**` { id: Option<JobId>, class: String, queue: Option<String>, args: Value, tags: Option<Vec<String>>, priority: Option<i32>, run_at: Option<DateTime<Utc>>, unique_key: Option<String> }` — A job on its way to the queue
 - `struct` **Queue** — A handle to a background job queue
 - `trait` **QueueProvider** — Object-safe interface implemented by every queue backend (Postgres,
 - `struct` **RetryPolicy**` { max_retries: u32, backoff: Duration }` — How a queue provider retries a job's failed runs. Built from
-- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig> }`
+- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig>, process: WorkerProcessConfig }`
 - `fn` **converge**`(queue: &Queue, config: &QueueConfig) -> Result<()>` — Initialize the system according to configuration
 - `fn` **create_queue_provider**`(config: &Config) -> Result<Option<Arc<Queue>>>` — Create a provider from the `queue` config when `workers.mode` is
 
 ### `Driver`
 
-- `fn` **complete_job**`(pool: &Self::Pool, id: &JobId, interval: Option<i64>) -> impl Trait`
-- `fn` **dequeue**`(pool: &Self::Pool, tags: &[String]) -> impl Trait`
-- `fn` **fail_job**`(pool: &Self::Pool, id: &JobId, error: &Error) -> impl Trait`
+- `fn` **complete_job**`(pool: &Self::Pool, id: &JobId, interval: Option<i64>, claim: Option<&str>) -> impl Trait`
+- `fn` **dequeue**`(pool: &Self::Pool, tags: &[String], claim: Option<&str>) -> impl Trait`
+- `fn` **fail_job**`(pool: &Self::Pool, id: &JobId, error: &Error, claim: Option<&str>) -> impl Trait`
 - `fn` **heartbeat**`(pool: &Self::Pool, id: &JobId) -> impl Trait` — Marks a running job as still alive, so the reaper leaves it alone
 - `fn` **idle_count**`(pool: &Self::Pool) -> usize`
-- `fn` **record_attempt**`(pool: &Self::Pool, id: &JobId, error: &Error) -> impl Trait` — Counts one more failed attempt for a job, keeps why it failed and
-- `fn` **retry_job**`(pool: &Self::Pool, id: &JobId, run_at: DateTime<Utc>) -> impl Trait` — Puts a failed job back in the queue to run again at `run_at`
+- `fn` **record_attempt**`(pool: &Self::Pool, id: &JobId, error: &Error, claim: Option<&str>) -> impl Trait` — Counts one more failed attempt for a job, keeps why it failed and
+- `fn` **retry_job**`(pool: &Self::Pool, id: &JobId, run_at: DateTime<Utc>, claim: Option<&str>) -> impl Trait` — Puts a failed job back in the queue to run again at `run_at`
 
 ### `Job`
 
@@ -497,7 +498,7 @@ since they restate the trait's own API.
 - `fn` **handlers**`(self: &Self) -> &Arc<HashMap<String, JobHandler>>` — Returns a reference to the job handlers
 - `fn` **insert_handler**`(self: &mut Self, name: String, handler: JobHandler) -> Result<()>` — Inserts a pre-erased job handler under `name` (see
 - `fn` **new**`() -> Self` — Creates a new `JobRegistry`
-- `fn` **run**`(self: &Self, pool: &D::Pool, opts: &RunOpts, token: &CancellationToken, tags: &[String]) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers
+- `fn` **run**`(self: &Self, pool: &D::Pool, opts: &RunOpts, token: &CancellationToken, tags: &[String], process: Option<&Receiver<Option<String>>>) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers. With a
 - `fn` **set_retry_policy**`(self: &mut Self, name: String, policy: RetryPolicy) -> Result<()>` — Sets the retry policy for jobs of worker `name`
 
 ### `JobStatus`
@@ -507,6 +508,11 @@ since they restate the trait's own API.
 - `variant` **Failed**
 - `variant` **Processing**
 - `variant` **Queued**
+
+### `NewJob`
+
+- `field` **id** — The id the job must get, when its enqueuer was already given one
+- `fn` **new**`(class: impl Trait, args: JsonValue) -> Self` — A job with no options
 
 ### `Queue`
 
@@ -545,10 +551,13 @@ since they restate the trait's own API.
 - `fn` **enqueue**`(self: &Self, class: String, queue: Option<String>, args: JsonValue, tags: Option<Vec<String>>, priority: Option<i32>) -> Pin<Box<dyn Future + Send>>` — Add a job to the queue. See [`Queue::enqueue`] for the full contract
 - `fn` **enqueue_at**`(self: &Self, class: String, queue: Option<String>, args: JsonValue, tags: Option<Vec<String>>, priority: Option<i32>, run_at: DateTime<Utc>) -> Pin<Box<dyn Future + Send>>` — Add a job that becomes eligible to run at `run_at`. See
 - `fn` **enqueue_batch**`(self: &Self, class: String, queue: Option<String>, jobs: Vec<(JsonValue, Option<i32>)>, tags: Option<Vec<String>>) -> Pin<Box<dyn Future + Send>>` — Add multiple jobs to the queue in one batch. See [`Queue::enqueue_batch`]
+- `fn` **enqueue_deferred**`(self: &Self, jobs: Vec<NewJob>) -> Pin<Box<dyn Future + Send>>` — Queues jobs that waited for a transaction's commit, after
+- `fn` **enqueue_in**`(self: &Self, _tx: &Current, _jobs: &[NewJob]) -> Pin<Box<dyn Future + Send>>` — Queues `jobs` as part of the open transaction `tx` and answers their
 - `fn` **enqueue_unique**`(self: &Self, class: String, _queue: Option<String>, _args: JsonValue, _tags: Option<Vec<String>>, _priority: Option<i32>, _key: String) -> Pin<Box<dyn Future + Send>>` — Adds a job unless a queued job with the same `class` and `key` already
 - `fn` **get_job**`(self: &Self, id: &str) -> Pin<Box<dyn Future + Send>>` — The job with this id, in any state, or `None`
 - `fn` **get_jobs**`(self: &Self, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Pin<Box<dyn Future + Send>>` — Retrieves jobs from this provider, optionally filtered
 - `fn` **ping**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Pings this provider
+- `fn` **prepare**`(self: &Self, _job: &mut NewJob) -> Result<()>` — Checks a job whose enqueue waits for the commit of the transaction it was
 - `fn` **register_handler**`(self: &Self, name: String, handler: JobHandler) -> Pin<Box<dyn Future + Send>>` — Registers a pre-erased job handler under `name`
 - `fn` **requeue**`(self: &Self, age_minutes: &i64) -> Pin<Box<dyn Future + Send>>` — Requeues jobs stuck in processing for longer than `age_minutes`
 - `fn` **retry_failed**`(self: &Self, id: Option<&str>) -> Pin<Box<dyn Future + Send>>` — Moves failed jobs back to [`JobStatus::Queued`], returning how many
@@ -592,7 +601,7 @@ since they restate the trait's own API.
 - `struct` **JobRegistry**
 - `type` **RedisPool**
 - `struct` **RedisQueue**` { client: RedisPool, registry: Arc<Mutex<JobRegistry>>, run_opts: RunOpts, token: CancellationToken }` — Redis [`QueueProvider`]: holds the client, job registry, run options and
-- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, queues: Option<Vec<String>>, reaper: Option<ReaperConfig> }`
+- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, queues: Option<Vec<String>>, reaper: Option<ReaperConfig>, process: WorkerProcessConfig }`
 - `fn` **cancel_jobs_by_name**`(client: &RedisPool, job_name: &str) -> Result<()>` — Cancels jobs with the specified name in the Redis queue
 - `fn` **clear**`(client: &RedisPool) -> Result<()>` — Clear tasks
 - `fn` **clear_by_status**`(client: &RedisPool, status: Vec<JobStatus>) -> Result<()>` — Clears jobs based on their status from the Redis queue
@@ -611,7 +620,7 @@ since they restate the trait's own API.
 - `fn` **handlers**`(self: &Self) -> &Arc<HashMap<String, JobHandler>>` — Returns a reference to the job handlers
 - `fn` **insert_handler**`(self: &mut Self, name: String, handler: JobHandler) -> Result<()>` — Inserts a pre-erased job handler under `name` (see
 - `fn` **new**`() -> Self` — Creates a new [`JobRegistry`]
-- `fn` **run**`(self: &Self, client: &RedisPool, opts: &RunOpts, token: &CancellationToken, tags: &[String]) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers
+- `fn` **run**`(self: &Self, client: &RedisPool, opts: &RunOpts, token: &CancellationToken, tags: &[String], process: Option<&Receiver<Option<String>>>) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers
 ## `bgworker::sqlt`
 
 - `struct` **SqliteDriver** — [`Driver`] implementation delegating to the `SQLite`-specific
@@ -903,11 +912,11 @@ since they restate the trait's own API.
 - `struct` **OAuthProviderConfig**` { strategy: Option<OAuthStrategy>, client_id: String, client_secret: String, scopes: Option<Vec<String>>, base_url: Option<String>, api_url: Option<String>, authorize_url: Option<String>, token_url: Option<String>, userinfo_url: Option<String>, emails_url: Option<String>, redirect_uri: Option<String>, authorize_params: BTreeMap<String, String>, pkce: Option<bool>, token_auth: Option<OAuthTokenAuth> }` — One OAuth provider. Every URL is overridable, for GitHub Enterprise,
 - `enum` **OAuthStrategy** — Which provider preset a configured provider uses
 - `enum` **OAuthTokenAuth** — How the client authenticates to the token endpoint
-- `struct` **PostgresQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig> }`
+- `struct` **PostgresQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig> }`
 - `enum` **QueueConfig**
 - `struct` **ReaperConfig**` { age_minutes: i64, interval_seconds: u64 }` — Configuration for an opt-in visibility-timeout reaper
 - `struct` **RedisCacheConfig**` { uri: String, max_size: u32 }`
-- `struct` **RedisQueueConfig**` { uri: String, dangerously_flush: bool, queues: Option<Vec<String>>, num_workers: u32, reaper: Option<ReaperConfig> }`
+- `struct` **RedisQueueConfig**` { uri: String, dangerously_flush: bool, queues: Option<Vec<String>>, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig }`
 - `struct` **RetentionConfig**` { completed_days: Option<i64>, cancelled_days: Option<i64>, failed_days: Option<i64>, interval_seconds: u64 }` — Configuration for opt-in retention of finished jobs
 - `struct` **Server**` { binding: String, port: i32, host: String, ident: Option<String>, hosts: Option<Vec<String>>, csp: Option<ContentSecurityPolicy>, middlewares: Config }` — Server configuration structure
 - `struct` **SessionConfig**` { secret: Option<String>, cookie_name: Option<String>, max_age: Option<u64>, secure: Option<bool>, sign_in_path: Option<String>, return_to_param: Option<String>, navigational_formats: Option<Vec<String>>, store: SessionStoreKind, ttl: Option<u64>, remember_for: Option<u64>, remember_cookie_name: Option<String>, redis_uri: Option<String> }` — Signed cookies and the cookie session, Rails' `secret_key_base` plus its
@@ -916,13 +925,14 @@ since they restate the trait's own API.
 - `struct` **SlackNotifications**` { webhook_url: String }` — Default Slack destination
 - `struct` **SmtpMailer**` { enable: bool, host: String, port: u16, secure: bool, tls: Option<MailerTls>, auth: Option<MailerAuth>, hello_name: Option<String> }` — SMTP mailer configuration structure
 - `struct` **SqliteConfig**` { pragmas: BTreeMap<String, String> }` — `SQLite` settings shared by the database and the `SQLite` queue
-- `struct` **SqliteQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig>, pragmas: BTreeMap<String, String> }`
+- `struct` **SqliteQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig>, pragmas: BTreeMap<String, String> }`
 - `enum` **StorageConfig** — Storage configuration for the application
 - `enum` **ValidationResponse** — The response to a failed validation: an
 - `struct` **Webhook**` { secret: String, scheme: WebhookScheme, header: Option<String>, prefix: Option<String>, encoding: SignatureEncoding, tolerance_secs: u64 }` — An incoming webhook source whose requests are signed with a shared secret,
 - `struct` **WebhookNotifications**` { url: String, secret: Option<String>, headers: BTreeMap<String, String> }` — Default webhook destination
 - `enum` **WebhookScheme** — The signature layouts `SignedWebhook` understands
 - `enum` **WorkerMode** — Worker mode configuration
+- `struct` **WorkerProcessConfig**` { heartbeat_interval_seconds: u64, alive_threshold_seconds: u64, shutdown_timeout_seconds: u64, max_recoveries: u32 }` — How a worker process shows it is alive, and what happens to its jobs when it
 - `struct` **Workers**` { mode: WorkerMode }` — Background worker configuration
 - `fn` **db_connect_timeout**`() -> u64`
 - `fn` **db_idle_timeout**`() -> u64`
