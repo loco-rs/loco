@@ -23,8 +23,21 @@ pub fn in_block_on(db: &Db) -> bool {
     let Ok(current) = Current::get() else {
         return false;
     };
-    current.transaction_uuid().is_some()
-        && Current::db().is_some_and(|c| c.pool_id(Role::Writing) == db.pool_id(Role::Writing))
+    current.transaction_uuid().is_some() && in_scope_of(db)
+}
+
+/// Whether the current task's statements run where `db`'s do: its scope is on
+/// `db`'s pool and, when `db` is a test's (all on one connection, in a
+/// transaction), in that transaction. A task in no scope at all is not.
+pub fn runs_on(db: &Db) -> bool {
+    let in_block = || Current::get().is_ok_and(|c| c.transaction_uuid().is_some());
+    in_scope_of(db) && (!db.is_pinned() || in_block())
+}
+
+/// Whether the current task's scope is on `db`'s pool, in a transaction block
+/// or not. A task in no scope at all is not.
+fn in_scope_of(db: &Db) -> bool {
+    Current::db().is_some_and(|c| c.pool_id(Role::Writing) == db.pool_id(Role::Writing))
 }
 
 /// Numbers the savepoints [`contained`] opens, so that no two share a name.

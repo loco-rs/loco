@@ -440,15 +440,16 @@ impl AppContext {
             .await
     }
 
-    /// [`Self::db_scope`] unless a database is already in scope, in which case
-    /// `make`'s future runs in that one: a foreground job run from a request
-    /// (or a test transaction) stays in the caller's database.
-    pub(crate) async fn db_scope_if_unscoped<F: std::future::Future>(
+    /// [`Self::db_scope`], unless the caller's scope is already on this app's
+    /// database: then `make`'s future runs in that one, so a job or task run
+    /// inline from a request (or a test transaction) sees the caller's open rows. A
+    /// scope on any other database is left for this app's own.
+    pub(crate) async fn job_scope<F: std::future::Future>(
         &self,
         make: impl FnOnce() -> F,
     ) -> F::Output {
         #[cfg(loco_db)]
-        if crate::orm::Current::get().is_ok() {
+        if crate::db::own::runs_on(&self.db) {
             return make().await;
         }
         self.db_scope(make).await

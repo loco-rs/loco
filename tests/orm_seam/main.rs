@@ -8,7 +8,9 @@
 
 mod convert_sqlite_values;
 mod loco_1;
+mod own_database;
 mod schema_dump;
+mod send_futures;
 
 use std::path::Path as FsPath;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -387,6 +389,20 @@ where
         match TestDb::new(dialect).await {
             Some(db) => body(db).await,
             None => eprintln!("skipping {dialect:?}: ORM_PG_URL is not set"),
+        }
+    }
+}
+
+/// [`on_each_dialect`] with two databases of the dialect.
+async fn on_each_dialect_pair<F, Fut>(body: F)
+where
+    F: Fn(TestDb, TestDb) -> Fut,
+    Fut: std::future::Future<Output = ()>,
+{
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        match (TestDb::new(dialect).await, TestDb::new(dialect).await) {
+            (Some(a), Some(b)) => body(a, b).await,
+            _ => eprintln!("skipping {dialect:?}: ORM_PG_URL is not set"),
         }
     }
 }
@@ -1020,15 +1036,21 @@ async fn boot_test_with_mode(
     test_db: &TestDb,
     mode: loco_rs::config::WorkerMode,
 ) -> loco_rs::testing::prelude::TestApp {
+    seam_test::<SeamApp>(test_db, mode).await.expect("boot")
+}
+
+/// A test app `H` over `test_db`, not booted yet.
+fn seam_test<H: Hooks>(
+    test_db: &TestDb,
+    mode: loco_rs::config::WorkerMode,
+) -> loco_rs::testing::prelude::BootTest<H> {
     let mut config = test_db.config();
     config.workers.mode = mode;
     let dir = std::env::temp_dir().join(format!("seam_no_fixtures_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    loco_rs::testing::prelude::boot_test::<SeamApp>()
+    loco_rs::testing::prelude::boot_test::<H>()
         .config(config)
         .fixture_path(&dir)
-        .await
-        .expect("boot")
 }
 
 #[tokio::test]

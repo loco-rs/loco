@@ -44,9 +44,9 @@ async fn d02(db: &Db) -> Value {
     let mut seen = Vec::new();
     Order::query()
         .batch_size(4)
-        .find_each(async |o| {
+        .find_each(|o| {
             seen.push(okey(&o));
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -55,9 +55,9 @@ async fn d02(db: &Db) -> Value {
     Order::query()
         .batch_size(4)
         .in_batches()
-        .each(async |b| {
+        .each(|b| {
             sizes.push(b.len());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await

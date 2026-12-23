@@ -545,49 +545,28 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         }
     }
 
-    /// Visit every batch; `each` answers whether to go on. Answers how many batches ran.
-    pub(crate) async fn drive<E: Executor>(
-        self,
-        db: &E,
-        mut each: impl AsyncFnMut(Batch<M>) -> Result<bool>,
-    ) -> Result<u64> {
+    /// Start the walk: [`Walk::next`] reads the batches one by one.
+    ///
+    /// The terminals pull the batches in a loop of their own. An async closure passed to one
+    /// shared loop would make their futures not `Send` where the caller needs it (a handler, a
+    /// job).
+    pub(crate) async fn walk<E: Executor>(self, db: &E) -> Result<Walk<M, S, L, C>> {
         let directions = self.validate(db).await?;
         let original = self.query.ast.clone();
-        let ranges = self.uses_ranges(&original);
-        let mut remaining = original.limit;
-        if remaining == Some(0) {
-            return Ok(0);
-        }
-        let mut batch_limit = self.of.max(1);
-        if let Some(r) = remaining {
-            batch_limit = batch_limit.min(r);
-        }
-        let mut relation = self.walk_relation(&original, batch_limit, &directions);
-        let mut current = relation.clone();
-        let mut batches = 0;
-        loop {
-            let want = remaining.map_or(batch_limit, |r| r.min(batch_limit));
-            let (size, last, yielded) = self
-                .read_batch(db, &original, &current, (ranges, want), &directions)
-                .await?;
-            if size == 0 {
-                break;
-            }
-            batches += 1;
-            if !each(yielded).await? {
-                break;
-            }
-            if size < batch_limit {
-                break;
-            }
-            if !advance(&mut remaining, size, batch_limit, &mut relation) {
-                break;
-            }
-            let Some(last) = last else { break };
-            current = relation.clone();
-            current.and_filter(self.bound_node(Bound::After, &last, &directions));
-        }
-        Ok(batches)
+        let remaining = original.limit;
+        let of = self.of.max(1);
+        let batch_limit = remaining.map_or(of, |r| of.min(r));
+        let relation = self.walk_relation(&original, batch_limit, &directions);
+        Ok(Walk {
+            ranges: self.uses_ranges(&original),
+            current: (remaining != Some(0)).then(|| relation.clone()),
+            relation,
+            original,
+            directions,
+            remaining,
+            batch_limit,
+            set: self,
+        })
     }
 
     /// `key > previous AND key <= last` (descending: `<` and `>=`), over the query's own
@@ -658,26 +637,31 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     }
 
     /// Hand every batch to `each`; answers how many batches ran (`in_batches { .. }`).
-    pub async fn each<E: Executor>(
+    /// A closure that changes a local variable is written as for [`Query::find_each`].
+    pub async fn each<Fut, E: Executor>(
         self,
         db: &E,
-        mut each: impl AsyncFnMut(Batch<M>) -> Result<()>,
-    ) -> Result<u64> {
-        self.drive(db, async |batch| {
+        mut each: impl FnMut(Batch<M>) -> Fut,
+    ) -> Result<u64>
+    where
+        Fut: Future<Output = Result<()>>,
+    {
+        let mut walk = self.walk(db).await?;
+        let mut batches = 0;
+        while let Some(batch) = walk.next(db).await? {
+            batches += 1;
             crate::exec::in_caller(each(batch)).await?;
-            Ok(true)
-        })
-        .await
+        }
+        Ok(batches)
     }
 
     /// Every batch, collected (`in_batches.to_a`).
     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<Batch<M>>> {
+        let mut walk = self.walk(db).await?;
         let mut out = Vec::new();
-        self.drive(db, async |batch| {
+        while let Some(batch) = walk.next(db).await? {
             out.push(batch);
-            Ok(true)
-        })
-        .await?;
+        }
         Ok(out)
     }
 
@@ -692,31 +676,34 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         if n == 0 {
             return Ok(out);
         }
-        self.drive(db, async |batch| {
+        let mut walk = self.walk(db).await?;
+        while (out.len() as u64) < n
+            && let Some(batch) = walk.next(db).await?
+        {
             out.push(batch);
-            Ok((out.len() as u64) < n)
-        })
-        .await?;
+        }
         Ok(out)
     }
 
     /// Hand every row to `each`, loading a batch at a time (`each_record`); answers how many
     /// rows were handed over.
-    pub async fn each_record<E: Executor>(
+    /// A closure that changes a local variable is written as for [`Query::find_each`].
+    pub async fn each_record<Fut, E: Executor>(
         self,
         db: &E,
-        mut each: impl AsyncFnMut(M) -> Result<()>,
-    ) -> Result<u64> {
+        mut each: impl FnMut(M) -> Fut,
+    ) -> Result<u64>
+    where
+        Fut: Future<Output = Result<()>>,
+    {
+        let mut walk = self.load(true).walk(db).await?;
         let mut n = 0;
-        self.load(true)
-            .drive(db, async |batch| {
-                for row in batch.rows.unwrap_or_default() {
-                    crate::exec::in_caller(each(row)).await?;
-                    n += 1;
-                }
-                Ok(true)
-            })
-            .await?;
+        while let Some(batch) = walk.next(db).await? {
+            for row in batch.rows.unwrap_or_default() {
+                crate::exec::in_caller(each(row)).await?;
+                n += 1;
+            }
+        }
         Ok(n)
     }
 }
@@ -729,11 +716,10 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         E: Executor + Suits<M::Write>,
     {
         let mut total = 0;
-        self.drive(db, async |batch| {
+        let mut walk = self.walk(db).await?;
+        while let Some(batch) = walk.next(db).await? {
             total += batch.__in_delete_all(db).await?;
-            Ok(true)
-        })
-        .await?;
+        }
         Ok(total)
     }
 
@@ -749,13 +735,12 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         C: Send,
     {
         let mut total = 0;
-        self.drive(db, async |batch| {
+        let mut walk = self.walk(db).await?;
+        while let Some(batch) = walk.next(db).await? {
             let changes: M::Changes<ManyRows> = Changes::for_query(batch.relation.ast).into();
             let changes: Changes<M, ManyRows> = set(changes).into();
             total += changes.__in_update_all(db).await?;
-            Ok(true)
-        })
-        .await?;
+        }
         Ok(total)
     }
 
@@ -766,13 +751,12 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         E: Executor + Suits<M::Write>,
     {
         let mut total = 0;
-        self.drive(db, async |batch| {
+        let mut walk = self.walk(db).await?;
+        while let Some(batch) = walk.next(db).await? {
             total += Changes::<M, ManyRows>::for_query(batch.relation.ast)
                 .__in_touch_all(time, db)
                 .await?;
-            Ok(true)
-        })
-        .await?;
+        }
         Ok(total)
     }
 
@@ -785,20 +769,73 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         E: Executor + Suits<M::Write>,
     {
         let mut total = 0;
-        self.load(true)
-            .drive(db, async |batch| {
-                for row in batch.rows.unwrap_or_default() {
-                    match row.__in_destroy(db).await {
-                        Ok(()) => total += 1,
-                        // `throw :abort` in `before_destroy`: the row stays, uncounted.
-                        Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
-                        Err(other) => return Err(other),
-                    }
+        let mut walk = self.load(true).walk(db).await?;
+        while let Some(batch) = walk.next(db).await? {
+            for row in batch.rows.unwrap_or_default() {
+                match row.__in_destroy(db).await {
+                    Ok(()) => total += 1,
+                    // `throw :abort` in `before_destroy`: the row stays, uncounted.
+                    Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
+                    Err(other) => return Err(other),
                 }
-                Ok(true)
-            })
-            .await?;
+            }
+        }
         Ok(total)
+    }
+}
+
+/// A walk under way, started by [`InBatches::walk`].
+pub struct Walk<M: Keyed, S, L, C: Cursor<M>> {
+    set: InBatches<M, S, L, C>,
+    /// The query as it was given.
+    original: SelectAst,
+    /// The query of a batch, before the condition on the previous batch's last key.
+    relation: SelectAst,
+    /// The query of the next batch; `None` once the walk is over.
+    current: Option<SelectAst>,
+    directions: Vec<BatchOrder>,
+    ranges: bool,
+    /// How many rows the query's own limit still allows.
+    remaining: Option<u64>,
+    batch_limit: u64,
+}
+
+impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> Walk<M, S, L, C> {
+    /// Read the next batch; `None`, with no statement, after a batch that was not full.
+    pub(crate) async fn next<E: Executor>(&mut self, db: &E) -> Result<Option<Batch<M>>> {
+        let Some(current) = self.current.take() else {
+            return Ok(None);
+        };
+        let want = self
+            .remaining
+            .map_or(self.batch_limit, |r| r.min(self.batch_limit));
+        let (size, last, batch) = self
+            .set
+            .read_batch(
+                db,
+                &self.original,
+                &current,
+                (self.ranges, want),
+                &self.directions,
+            )
+            .await?;
+        if size == 0 {
+            return Ok(None);
+        }
+        if size >= self.batch_limit
+            && advance(
+                &mut self.remaining,
+                size,
+                self.batch_limit,
+                &mut self.relation,
+            )
+            && let Some(last) = last
+        {
+            let mut next = self.relation.clone();
+            next.and_filter(self.set.bound_node(Bound::After, &last, &self.directions));
+            self.current = Some(next);
+        }
+        Ok(Some(batch))
     }
 }
 

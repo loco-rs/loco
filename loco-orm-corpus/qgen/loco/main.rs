@@ -181,9 +181,9 @@ macro_rules! tables {
                     let mut ids: Vec<i64> = Vec::new();
                     if op == "batched" {
                         let q = mk()?.batch_size(size);
-                        q.find_in_batches(async |batch: Vec<super::$model>| {
+                        q.find_in_batches(|batch: Vec<super::$model>| {
                             ids.extend(batch.iter().map(|r| r.id.into_inner()));
-                            Ok(())
+                            async { Ok(()) }
                         }).on(db).await.map_err(|e| e.to_string())?;
                     } else {
                         let ks = if t["dir"] == "desc" { Keyset::by((super::$model::id.desc(),)) } else { Keyset::by((super::$model::id.asc(),)) };

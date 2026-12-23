@@ -765,11 +765,11 @@ async fn a19(db: &Db) -> Value {
     Event::filter(Event::property_id.eq(1))
         .batch_size(10_000)
         .in_batches()
-        .each_record(async |e| {
+        .each_record(|e| {
             rows += 1;
             revenue += e.revenue.unwrap_or_default();
             value_int += e.value_int.unwrap_or(0) as i128;
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -806,7 +806,7 @@ async fn a20(db: &Db) -> Value {
     Event::filter(Event::property_id.eq(1))
         .batch_size(10_000)
         .in_batches()
-        .each_record(async |e| {
+        .each_record(|e| {
             rows += 1;
             let s = |v: &String| v.clone();
             let n = |v: &i16| v.to_string();
@@ -847,7 +847,7 @@ async fn a20(db: &Db) -> Value {
             ];
             hasher.update(cols.join("\t").as_bytes());
             hasher.update(b"\n");
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await

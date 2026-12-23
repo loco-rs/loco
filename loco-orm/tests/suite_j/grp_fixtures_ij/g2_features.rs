@@ -200,7 +200,7 @@ async fn batches_check(db: &Db) -> Result<()> {
             .on(db)
             .await?;
     }
-    let mut seen = Vec::new();
+    let seen = std::cell::RefCell::new(Vec::new());
     Pair::query()
         .batch_size(2)
         .in_batches()
@@ -213,13 +213,13 @@ async fn batches_check(db: &Db) -> Result<()> {
                 .on(db)
                 .await?
             {
-                seen.push((pair.a, pair.b));
+                seen.borrow_mut().push((pair.a, pair.b));
             }
             Ok(())
         })
         .on(db)
         .await?;
-    assert_eq!(seen, [(1, 1), (1, 2), (2, 1)]);
+    assert_eq!(seen.into_inner(), [(1, 1), (1, 2), (2, 1)]);
     Ok(())
 }
 

@@ -613,10 +613,10 @@ async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconn
     let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
-    let mut invocations = 0;
+    let invocations = std::cell::Cell::new(0);
     let r = conn
         .transaction(async |c| {
-            invocations += 1;
+            invocations.set(invocations.get() + 1);
             raw::execute("DELETE FROM posts").run().on(c).await?;
             remote_disconnect(db, c).await;
             posts_count(c).await
@@ -624,7 +624,7 @@ async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconn
         .await;
     check_err("L845", &r);
     // The whole transaction block is not retried.
-    check("L854", &invocations);
+    check("L854", &invocations.get());
     // After the outermost transaction block failed, the connection is ready to reconnect on next use.
     check("L858", &!conn.is_active().await);
     check("L859", &posts_count(&conn).await.unwrap());

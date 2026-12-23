@@ -241,7 +241,11 @@ impl<M: Model> RowStream<M> {
     }
 
     /// Hand every remaining record to `each`; answers how many were handed over.
-    pub async fn each(mut self, mut each: impl AsyncFnMut(M) -> Result<()>) -> Result<u64> {
+    /// A closure that changes a local variable is written as for [`Query::find_each`].
+    pub async fn each<Fut>(mut self, mut each: impl FnMut(M) -> Fut) -> Result<u64>
+    where
+        Fut: Future<Output = Result<()>>,
+    {
         let mut n = 0;
         while let Some(record) = self.next().await? {
             each(record).await?;
@@ -2844,6 +2848,59 @@ impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     }
 }
 
+/// The walk of [`Query::find_in_batches`] and [`Query::find_each`]: each batch with the values
+/// its loads read.
+struct LoadedWalk<M: Keyed, S, L> {
+    walk: batches::Walk<M, S, (), batches::PrimaryKey>,
+    loads: L,
+    /// A joined load reads the batch's rows again, through the batch's relation.
+    eager: bool,
+}
+
+impl<M: Keyed, S, L: LoadSet<M>> Query<M, S, L> {
+    async fn walk_loaded<E: Executor>(self, db: &E) -> Result<LoadedWalk<M, S, L>> {
+        let eager = !self.loads.eager_columns().is_empty();
+        let query = Query::<M, S, ()> {
+            ast: self.ast,
+            loads: (),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        };
+        Ok(LoadedWalk {
+            walk: query.in_batches().load(!eager).walk(db).await?,
+            loads: self.loads,
+            eager,
+        })
+    }
+}
+
+impl<M: Keyed, S, L: LoadSet<M>> LoadedWalk<M, S, L> {
+    async fn next<E: Executor>(&mut self, db: &E) -> Result<Option<Vec<L::Output>>> {
+        let Some(batch) = self.walk.next(db).await? else {
+            return Ok(None);
+        };
+        if self.eager {
+            let mut relation = Query::<M, S, L> {
+                ast: batch.relation().ast,
+                loads: self.loads.clone(),
+                create_with: Vec::new(),
+                _marker: PhantomData,
+            };
+            // The batch is handed over in key order, as the walk reads it.
+            default_order::<M>(&mut relation.ast);
+            return relation.__in_all(db).await.map(Some);
+        }
+        let rows = batch.__in_all(db).await?;
+        let values = self.loads.load_together(&rows, db).await?;
+        Ok(Some(
+            rows.into_iter()
+                .zip(values)
+                .map(|(m, v)| L::wrap(m, v))
+                .collect(),
+        ))
+    }
+}
+
 #[loco_orm_macros::terminals]
 impl<M: Keyed, S, L> Query<M, S, L> {
     /// Hand the matching rows to `each` in batches of `size`, in key order
@@ -2854,74 +2911,55 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// limit on the query bounds the total. The relations the query loads (`includes`, `eager_load`)
     /// are loaded for each batch, as Rails' `includes(..).find_in_batches` does, and the batch
     /// holds the loaded values (`L::Output`: the plain model when nothing is loaded). Answers how
-    /// many batches ran.
-    pub async fn find_in_batches<E>(
+    /// many batches ran. A closure that changes a local variable is written as for
+    /// [`find_each`](Self::find_each).
+    pub async fn find_in_batches<Fut, E>(
         self,
         db: &E,
-        mut each: impl AsyncFnMut(Vec<L::Output>) -> Result<()>,
+        mut each: impl FnMut(Vec<L::Output>) -> Fut,
     ) -> Result<u64>
     where
+        Fut: Future<Output = Result<()>>,
         E: Executor,
         L: LoadSet<M>,
     {
-        let loads = self.loads.clone();
-        let eager = !loads.eager_columns().is_empty();
-        let walk = Query::<M, S, ()> {
-            ast: self.ast,
-            loads: (),
-            create_with: Vec::new(),
-            _marker: PhantomData,
-        };
-        walk.in_batches()
-            .load(!eager)
-            .drive(db, async |batch| {
-                if eager {
-                    // A joined load reads the batch's rows again, through the batch's relation.
-                    let mut relation = Self {
-                        ast: batch.relation().ast,
-                        loads: loads.clone(),
-                        create_with: Vec::new(),
-                        _marker: PhantomData,
-                    };
-                    // The batch is handed over in key order, as the walk reads it.
-                    default_order::<M>(&mut relation.ast);
-                    let rows = relation.__in_all(db).await?;
-                    crate::exec::in_caller(each(rows)).await?;
-                    return Ok(true);
-                }
-                let rows = batch.__in_all(db).await?;
-                let values = loads.load_together(&rows, db).await?;
-                let rows = rows
-                    .into_iter()
-                    .zip(values)
-                    .map(|(m, v)| L::wrap(m, v))
-                    .collect();
-                crate::exec::in_caller(each(rows)).await?;
-                Ok(true)
-            })
-            .await
+        let mut walk = self.walk_loaded(db).await?;
+        let mut batches = 0;
+        while let Some(rows) = walk.next(db).await? {
+            batches += 1;
+            crate::exec::in_caller(each(rows)).await?;
+        }
+        Ok(batches)
     }
 
     /// [`find_in_batches`](Self::find_in_batches), one row at a time (Rails `find_each`).
     /// Answers how many rows were handed over.
-    pub async fn find_each<E>(
+    ///
+    /// `each` may read what is around it. To change a local variable, do it before the future:
+    /// `|row| { total += row.n; async { Ok(()) } }`.
+    pub async fn find_each<Fut, E>(
         self,
         db: &E,
-        mut each: impl AsyncFnMut(L::Output) -> Result<()>,
+        mut each: impl FnMut(L::Output) -> Fut,
     ) -> Result<u64>
     where
+        Fut: Future<Output = Result<()>>,
         E: Executor,
         L: LoadSet<M>,
     {
+        let mut walk = self.walk_loaded(db).await?;
         let mut n = 0;
-        self.__in_find_in_batches(db, async |rows: Vec<L::Output>| {
-            for row in rows {
-                each(row).await?;
-                n += 1;
-            }
-            Ok(())
-        })
-        .await?;
+        while let Some(rows) = walk.next(db).await? {
+            // One scope for the whole batch, not one per row.
+            crate::exec::in_caller(async {
+                for row in rows {
+                    each(row).await?;
+                    n += 1;
+                }
+                Ok::<_, Error>(())
+            })
+            .await?;
+        }
         Ok(n)
     }
 
@@ -4814,7 +4852,8 @@ impl<M: Model, E: Executor + Suits<<M as Model>::Write>> Writes<M> for E {}
 impl crate::exec::Db {
     /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
     /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
-    /// transaction and the row it got back. `Ok` commits, `Err` rolls back. A lock on SQLite
+    /// transaction and the row it got back; statements in `f` that name no database run in the
+    /// transaction. `Ok` commits, `Err` rolls back. A lock on SQLite
     /// is the write lock the transaction already holds.
     pub async fn with_lock<M, F, T, Er>(
         &self,
@@ -4828,27 +4867,16 @@ impl crate::exec::Db {
         Er: From<Error>,
     {
         let tx = self.begin_planned(&options, true).await?;
-        let locked = match crate::query::Query::<M>::new()
-            .lock()
-            .__in_find(record.key(), &tx)
-            .await
-        {
-            Ok(locked) => locked,
-            Err(error) => {
-                tx.rollback().await.ok();
-                return Err(error.into());
-            }
+        let block = async {
+            let locked = crate::query::Query::<M>::new()
+                .lock()
+                .__in_find(record.key(), &tx)
+                .await?;
+            f(&tx, locked).await
         };
-        match f(&tx, locked).await {
-            Ok(value) => {
-                tx.finish().await?;
-                Ok(value)
-            }
-            Err(error) => {
-                tx.rollback().await.ok();
-                Err(error)
-            }
-        }
+        let out = Box::pin(crate::exec::scoped(&tx, block)).await;
+        self.end_block(tx, out.is_ok(), false).await?;
+        out
     }
 
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence

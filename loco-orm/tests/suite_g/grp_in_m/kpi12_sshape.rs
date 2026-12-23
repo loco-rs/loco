@@ -386,14 +386,14 @@ async fn s_rows_large_1e5() {
         let mut seen = 0u64;
         let mut last = 0i64;
         let batches = Row::query()
-            .find_in_batches(async |b| {
+            .find_in_batches(|b| {
                 assert_eq!(b.len(), 1000);
                 for r in &b {
                     assert!(r.id.into_inner() > last, "key order, each row once");
                     last = r.id.into_inner();
                     seen += 1;
                 }
-                Ok(())
+                async { Ok(()) }
             })
             .on(&db)
             .await
@@ -447,10 +447,10 @@ async fn s_rows_large_1e6() {
 
         let mut seen = 0u64;
         let batches = Row::query()
-            .find_in_batches(async |b| {
+            .find_in_batches(|b| {
                 seen += u64::try_from(b.len()).unwrap();
                 peak = peak.max(rss_kib());
-                Ok(())
+                async { Ok(()) }
             })
             .on(&db)
             .await
@@ -526,9 +526,9 @@ async fn s_page_boundaries() {
             let mut got = Vec::new();
             let batches = Row::query()
                 .batch_size(size)
-                .find_in_batches(async |b| {
+                .find_in_batches(|b| {
                     got.extend(ids_of(&b));
-                    Ok(())
+                    async { Ok(()) }
                 })
                 .on(&db)
                 .await
@@ -1247,9 +1247,9 @@ async fn s_key_uuid() {
         let mut batched = Vec::new();
         KUuid::query()
             .batch_size(2)
-            .find_in_batches(async |b| {
+            .find_in_batches(|b| {
                 batched.extend(b.iter().map(|k| k.id));
-                Ok(())
+                async { Ok(()) }
             })
             .on(&db)
             .await
@@ -1455,9 +1455,9 @@ async fn s_key_composite2() {
         let mut walked = Vec::new();
         C2::query()
             .batch_size(4)
-            .find_in_batches(async |b| {
+            .find_in_batches(|b| {
                 walked.extend(b.iter().map(|r| (r.b, r.a)));
-                Ok(())
+                async { Ok(()) }
             })
             .on(&db)
             .await
@@ -1659,9 +1659,9 @@ async fn s_key_composite3() {
         let mut order = Vec::new();
         C3::query()
             .batch_size(2)
-            .find_in_batches(async |b| {
+            .find_in_batches(|b| {
                 order.extend(b.iter().map(|r| (r.room, r.name.clone(), r.day)));
-                Ok(())
+                async { Ok(()) }
             })
             .on(&db)
             .await
@@ -2915,10 +2915,10 @@ async fn s_soft_deleted_mix() {
         let mut batched = 0;
         SdKid::query()
             .batch_size(128)
-            .find_in_batches(async |b| {
+            .find_in_batches(|b| {
                 assert!(b.iter().all(|k| k.n % 2 == 1));
                 batched += b.len();
-                Ok(())
+                async { Ok(()) }
             })
             .on(&db)
             .await

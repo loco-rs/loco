@@ -80,7 +80,7 @@ async fn interleave(
     writes: bool,
 ) -> Result<()> {
     let mine = || Note::filter(Note::owner.eq(owner));
-    let mut seen = 0u64;
+    let seen = std::cell::Cell::new(0u64);
     mine()
         .batch_size(2)
         .find_each(async |row: Note| {
@@ -103,12 +103,12 @@ async fn interleave(
                 .await?
                 .unwrap();
             assert_eq!(one, 1);
-            seen += 1;
+            seen.set(seen.get() + 1);
             Ok(())
         })
         .on(outer)
         .await?;
-    assert_eq!(seen, 5);
+    assert_eq!(seen.get(), 5);
     // in_batches over the open iteration, with a create and a delete in the middle
     let batches = mine()
         .batch_size(3)
@@ -210,9 +210,9 @@ async fn interleave_cursor(
         .stream()
         .on(outer)
         .await?
-        .each(async |_row| {
+        .each(|_row| {
             left += 1;
-            Ok(())
+            async { Ok(()) }
         })
         .await?;
     assert_eq!((n, left), (5, 5));

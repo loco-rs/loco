@@ -185,7 +185,22 @@ Post::query()
     .await?;
 ```
 
-`find_each` returns the number of rows it visited, and a closure error stops the walk. The default slice is 1000 rows. To change rows in slices instead of loading them, use `in_batches`, which hands you slices as relations you can update or delete:
+`find_each` returns the number of rows it visited, and a closure error stops the walk. The default slice is 1000 rows.
+
+The closure can read local variables. An `async` closure cannot change one; do that before the `async` block of a plain closure instead:
+
+```rust
+let mut words = 0;
+Post::query()
+    .find_each(|post: Post| {
+        words += post.body.split_whitespace().count();
+        async { Ok(()) }
+    })
+    .on(&db)
+    .await?;
+```
+
+To change rows in slices instead of loading them, use `in_batches`, which hands you slices as relations you can update or delete:
 
 ```rust
 let archived = Post::filter(Post::status.eq(PostStatus::Draft))

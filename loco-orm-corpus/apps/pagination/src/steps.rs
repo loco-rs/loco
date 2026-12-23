@@ -1,5 +1,6 @@
 //! Workload steps P01..P09. `limit` and `offset` take `u64`; keyset pages are plain filters.
 
+use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -127,16 +128,17 @@ async fn p06(db: &Db) -> Value {
         of: u64,
         f: impl FnOnce(InBatches<Item, Item, ()>) -> InBatches<Item, Item, ()>,
     ) -> Vec<Vec<i64>> {
-        let mut out = Vec::new();
+        let out = RefCell::new(Vec::new());
         f(q.batch_size(of).in_batches())
             .each(async |b| {
-                out.push(nums(b.relation().ids().await?));
+                let ids = nums(b.relation().ids().await?);
+                out.borrow_mut().push(ids);
                 Ok(())
             })
             .on(db)
             .await
             .unwrap();
-        out
+        out.into_inner()
     }
     let all = || Item::query();
     let loaded = {
@@ -145,9 +147,9 @@ async fn p06(db: &Db) -> Value {
             .batch_size(10)
             .in_batches()
             .load(true)
-            .each(async |b| {
+            .each(|b| {
                 sizes.push(b.rows().map_or(0, <[Item]>::len));
-                Ok(())
+                async { Ok(()) }
             })
             .on(db)
             .await
@@ -169,9 +171,9 @@ async fn p07(db: &Db) -> Value {
     let mut all = Vec::new();
     Item::query()
         .batch_size(7)
-        .find_each(async |r| {
+        .find_each(|r| {
             all.push(*r.id.get());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -180,9 +182,9 @@ async fn p07(db: &Db) -> Value {
     let mut batches = Vec::new();
     Item::query()
         .batch_size(10)
-        .find_in_batches(async |g| {
+        .find_in_batches(|g| {
             batches.push(g.len());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -193,9 +195,9 @@ async fn p07(db: &Db) -> Value {
         .in_batches()
         .start(Id::new(5))
         .finish(Id::new(9))
-        .each_record(async |r| {
+        .each_record(|r| {
             ranged.push(*r.id.get());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -205,9 +207,9 @@ async fn p07(db: &Db) -> Value {
         .batch_size(10)
         .in_batches()
         .order(BatchOrder::Desc)
-        .each_record(async |r| {
+        .each_record(|r| {
             desc.push(*r.id.get());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await

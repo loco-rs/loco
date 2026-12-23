@@ -1,5 +1,6 @@
 //! Uuidx2 steps W01..W08. Every list is in a stated, total order.
 
+use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::AtomicBool;
@@ -43,9 +44,9 @@ async fn w01(db: &Db) -> Value {
     let mut all = Vec::new();
     Post::query()
         .batch_size(2)
-        .find_each(async |p| {
+        .find_each(|p| {
             all.push(short(&p.id));
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -56,9 +57,9 @@ async fn w01(db: &Db) -> Value {
         .in_batches()
         .start(id(100, 2))
         .finish(id(100, 5))
-        .each_record(async |p| {
+        .each_record(|p| {
             bounded.push(short(&p.id));
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await
@@ -68,19 +69,15 @@ async fn w01(db: &Db) -> Value {
 
 /// W02 `in_batches(of: 2)`: the keys of each batch, then `update_all` per batch.
 async fn w02(db: &Db) -> Value {
-    let mut batches = Vec::new();
+    let batches = RefCell::new(Vec::new());
     Post::query()
         .batch_size(4)
         .in_batches()
         .each(async |b| {
-            batches.push(
-                b.all()
-                    .await
-                    .unwrap()
-                    .iter()
-                    .map(|p| short(&p.id))
-                    .collect::<Vec<_>>(),
-            );
+            let rows = b.all().await.unwrap();
+            batches
+                .borrow_mut()
+                .push(rows.iter().map(|p| short(&p.id)).collect::<Vec<_>>());
             Ok(())
         })
         .on(db)
@@ -99,7 +96,7 @@ async fn w02(db: &Db) -> Value {
         .all()
         .await
         .unwrap();
-    json!({"batches": batches, "updated": n, "titles": titles})
+    json!({"batches": batches.into_inner(), "updated": n, "titles": titles})
 }
 
 /// W03 `first(2)`, `last(2)`, `ids`, `pluck` on a uuid key.

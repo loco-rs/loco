@@ -211,6 +211,15 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// A fresh cache that keeps at most `capacity` statements, dropping the least
     /// recently used one beyond that.
     pub fn with_capacity(inner: &'a E, capacity: usize) -> Self {
+        Self::holding(By::Ref(inner), capacity)
+    }
+
+    /// [`new`](Self::new) over an executor held either way.
+    pub(crate) fn over(inner: By<'a, E>) -> Self {
+        Self::holding(inner, DEFAULT_CAPACITY)
+    }
+
+    fn holding(inner: By<'a, E>, capacity: usize) -> Self {
         let state = Arc::new(State {
             groups: Mutex::new(Vec::new()),
             hooks: Mutex::new(Vec::new()),
@@ -229,7 +238,7 @@ impl<'a, E: Executor> Cached<'a, E> {
             state.set_group(h.caches.clone());
         }
         Self {
-            inner: By::Ref(inner),
+            inner,
             state,
             enabled: true,
             dirties: true,
@@ -350,9 +359,9 @@ impl<'a, E: Executor> Cached<'a, E> {
         self.state.clear();
     }
 
-    fn view(&self, enabled: bool, dirties: bool) -> Self {
+    fn view(&self, enabled: bool, dirties: bool) -> Cached<'_, E::__At<'static>> {
         Cached {
-            inner: self.inner.clone(),
+            inner: self.inner.__at(),
             state: Arc::clone(&self.state),
             enabled,
             dirties,
@@ -364,7 +373,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// the cache when it ends. Where caching is already on it changes nothing.
     pub async fn cached<F, T>(&self, f: F) -> T
     where
-        F: AsyncFnOnce(&Self) -> T,
+        F: AsyncFnOnce(&Cached<'_, E::__At<'_>>) -> T,
     {
         let turned_on = !self.enabled;
         let view = self.view(true, true);
@@ -380,7 +389,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// block that changes the data cannot leave stale answers behind.
     pub async fn uncached<F, T>(&self, f: F) -> T
     where
-        F: AsyncFnOnce(&Self) -> T,
+        F: AsyncFnOnce(&Cached<'_, E::__At<'_>>) -> T,
     {
         let view = self.view(false, true);
         crate::exec::scoped(&view, f(&view)).await
@@ -391,7 +400,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// cached read.
     pub async fn uncached_clean<F, T>(&self, f: F) -> T
     where
-        F: AsyncFnOnce(&Self) -> T,
+        F: AsyncFnOnce(&Cached<'_, E::__At<'_>>) -> T,
     {
         let view = self.view(false, false);
         crate::exec::scoped(&view, f(&view)).await
@@ -499,6 +508,10 @@ fn key_of(statement: &Statement) -> String {
 impl<E: Executor> sealed::Sealed for Cached<'_, E> {}
 
 impl<E: Executor> Executor for Cached<'_, E> {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> crate::exec::erased::Slotted {
         crate::exec::erased::Slotted::of(Cached {
             inner: self.inner.shared(),
@@ -639,6 +652,18 @@ impl<E: InTransaction> InTransaction for Cached<'_, E> {}
 /// emptied with it (nothing read inside can be trusted afterwards).
 macro_rules! cached_transact {
     ($($inner:ty => $tx:ident),+) => {$(
+        impl Cached<'_, $inner> {
+            /// Run `f` in a transaction (a savepoint inside one) that reads through this cache:
+            /// `Ok` keeps its writes, `Err` undoes them and empties the cache.
+            pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+            where
+                F: AsyncFnOnce(&Cached<'_, $tx<'_>>) -> Result<T, Er>,
+                Er: From<Error>,
+            {
+                cached_transact!(@run self, f)
+            }
+        }
+
         impl Transact for Cached<'_, $inner> {
             type Tx<'t> = Cached<'t, $tx<'t>>;
 
@@ -647,24 +672,25 @@ macro_rules! cached_transact {
                 F: AsyncFnOnce(&Self::Tx<'_>) -> Result<T, Er>,
                 Er: From<Error>,
             {
-                async move {
-                    let (state, enabled, dirties) =
-                        (Arc::clone(&self.state), self.enabled, self.dirties);
-                    let out = self
-                        .inner
-                        .transaction(async |tx| {
-                            let view = Cached { inner: By::Ref(tx), state, enabled, dirties };
-                            crate::exec::scoped(&view, f(&view)).await
-                        })
-                        .await;
-                    if out.is_err() {
-                        self.dirty();
-                    }
-                    out
-                }
+                async move { cached_transact!(@run self, f) }
             }
         }
     )+};
+    (@run $self:ident, $f:ident) => {{
+        let (state, enabled, dirties) =
+            (Arc::clone(&$self.state), $self.enabled, $self.dirties);
+        let out = $self
+            .inner
+            .transaction(async |tx| {
+                let view = Cached { inner: By::Ref(tx), state, enabled, dirties };
+                crate::exec::scoped(&view, $f(&view)).await
+            })
+            .await;
+        if out.is_err() {
+            $self.dirty();
+        }
+        out
+    }};
 }
 
 cached_transact!(Db => Transaction, Transaction<'_> => Savepoint, Savepoint<'_> => Savepoint);
@@ -677,6 +703,10 @@ pub struct Skipping<'a, E>(pub(crate) By<'a, E>);
 impl<E: Executor> sealed::Sealed for Skipping<'_, E> {}
 
 impl<E: Executor> Executor for Skipping<'_, E> {
+    type __At<'y> = Self;
+    fn __at(&self) -> By<'_, Self::__At<'static>> {
+        By::Ref(self)
+    }
     fn __share(&self) -> crate::exec::erased::Slotted {
         crate::exec::erased::Slotted::of(Skipping(self.0.shared()))
     }

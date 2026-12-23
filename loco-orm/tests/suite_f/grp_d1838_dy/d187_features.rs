@@ -347,9 +347,9 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
     let mut seen = Vec::new();
     Book::query()
         .batch_size(1)
-        .find_each(async |book| {
+        .find_each(|book| {
             seen.push(book.key());
-            Ok(())
+            async { Ok(()) }
         })
         .on(db)
         .await?;

@@ -59,21 +59,23 @@ async fn a_custom_cursor_reads_one_statement_per_batch() {
         let seen = Arc::new(Mutex::new(0_u32));
         let sink = Arc::clone(&seen);
         db.on_statement(move |_| *sink.lock().unwrap() += 1);
-        let mut batches: Vec<Vec<String>> = Vec::new();
+        let batches = Mutex::new(Vec::<Vec<String>>::new());
         Person::query()
             .batch_size(3)
             .in_batches()
             .cursor((Person::team, Person::id))
             .load(true)
             .each(async |b| {
-                batches.push(b.all().on(&db).await?.into_iter().map(|p| p.name).collect());
+                let rows = b.all().on(&db).await?;
+                let names = rows.into_iter().map(|p| p.name).collect();
+                batches.lock().unwrap().push(names);
                 Ok(())
             })
             .on(&db)
             .await
             .unwrap();
         assert_eq!(
-            batches,
+            batches.into_inner().unwrap(),
             vec![vec!["b", "d", "g"], vec!["a", "c", "e"], vec!["f"]]
         );
         // Three batches, three reads: the walk stops after the short batch.

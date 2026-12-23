@@ -176,14 +176,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let mut walked = Vec::new();
     let walk = CpkBook::query()
         .batch_size(1)
-        .find_each(async |book| {
+        .find_each(|book| {
             walked.push((book.author_id, book.id));
-            if walked.len() > 6 {
-                return Err(Error::Configuration(
-                    "the batch walk did not end".to_owned(),
-                ));
+            let endless = walked.len() > 6;
+            async move {
+                if endless {
+                    return Err(Error::Configuration(
+                        "the batch walk did not end".to_owned(),
+                    ));
+                }
+                Ok(())
             }
-            Ok(())
         })
         .on(db)
         .await;

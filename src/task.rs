@@ -186,7 +186,9 @@ impl Tasks {
             .collect::<Vec<_>>()
     }
 
-    /// Run a registered task by name with provided variables.
+    /// Run a registered task by name with provided variables
+    ///
+    /// The task runs on `app_context`'s database.
     ///
     /// # Errors
     ///
@@ -197,8 +199,9 @@ impl Tasks {
             .registry
             .get(task)
             .ok_or_else(|| Error::TaskNotFound(task.to_string()))?;
-        task.run_boxed(app_context, vars).await?;
-        Ok(())
+        app_context
+            .job_scope(|| task.run_boxed(app_context, vars))
+            .await
     }
 
     /// Register a new task to the registry.
