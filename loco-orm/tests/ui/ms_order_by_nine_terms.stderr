@@ -15,7 +15,6 @@ error[E0277]: `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::s
    |
    = help: the trait `Column` is not implemented for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)`
    = note: `order` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those
-   = note: guide: querying §4 (ordering)
    = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
              `()` implements `loco_orm::expr::IntoOrder<S, ()>`
              `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`

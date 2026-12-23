@@ -1297,7 +1297,7 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
             waited: Duration::ZERO,
         },
         sqlx::Error::PoolClosed => Error::PoolClosed,
-        // TODO(spec §8): the phase is not tracked per call site yet; the conservative
+        // The phase is not tracked per call site; the conservative
         // answer for a lost connection is "the write may have been applied".
         sqlx::Error::Io(_) => Error::ConnectionLost {
             phase: if read {

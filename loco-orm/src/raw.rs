@@ -4,8 +4,8 @@
 //!
 //! Like the typed API, a raw statement is built first and ends in a terminal that
 //! takes the executor: `run` for a statement, `all` / `first` / `one` for rows.
-// TODO(spec §4.12): `stream`.
-// Schema statements belong in a migration (`loco_orm::migrate`, SPEC §10); `execute` is for the rest.
+// Schema statements belong in a migration (`loco_orm::migrate`); `execute` is for the rest.
+// Rows are read all at once: there is no `stream`.
 
 pub mod quoting;
 

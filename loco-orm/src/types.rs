@@ -427,7 +427,7 @@ impl Eq for EncryptedColumn {}
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a column type",
     note = "column types are the integers, `f32`/`f64`, `bool`, `String`, `Vec<u8>`, `Uuid`, `Decimal`, the date and time types, `Json`, enums from `db_enum!`, and `Option<T>` of those",
-    note = "guide: basics §1 (column types); a `&str` is accepted only where a bind is expected"
+    note = "a `&str` is accepted only where a bind is expected"
 )]
 pub trait SqlType: Clone + Send + Sync + 'static {
     /// The SQL type.
@@ -474,8 +474,7 @@ pub trait SqlType: Clone + Send + Sync + 'static {
 /// A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be bound as a parameter",
-    note = "bind a column type (`i64`, `String`, `bool`, `Uuid`, ..) or a `&str`; for a `String` field of a record pass `&record.name` or `record.name.clone()`",
-    note = "guide: querying §20 (finding by SQL)"
+    note = "bind a column type (`i64`, `String`, `bool`, `Uuid`, ..) or a `&str`; for a `String` field of a record pass `&record.name` or `record.name.clone()`"
 )]
 pub trait IntoBind {
     /// The bind for this value.
