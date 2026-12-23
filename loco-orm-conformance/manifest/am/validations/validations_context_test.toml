@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_with_a_class_that_adds_errors_on_create_and_validating_a_new_model_with_no_arguments"
 class = "ValidationsContextTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validations_context__test_with_a_class_that_adds_errors_on_update_and_validating_a_new_model"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_with_a_class_that_adds_errors_on_update_and_validating_a_new_model"
 class = "ValidationsContextTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validations_context__test_with_a_class_that_adds_errors_on_create_and_validating_a_new_model"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_with_a_class_that_adds_errors_on_create_and_validating_a_new_model"
 class = "ValidationsContextTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validations_context__test_with_a_class_that_adds_errors_on_multiple_contexts_and_validating_a_new_model"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_with_a_class_that_adds_errors_on_multiple_contexts_and_validating_a_new_model"
 class = "ValidationsContextTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__validations_context__test_with_a_class_that_validating_a_model_for_a_multiple_contexts"
@@ -47,4 +47,4 @@ area = "activemodel"
 ruby = "test_with_a_class_that_validating_a_model_for_a_multiple_contexts"
 class = "ValidationsContextTest"
 kind = "test"
-status = "untriaged"
+status = "port"
