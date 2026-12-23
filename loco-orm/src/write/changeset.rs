@@ -56,7 +56,7 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     /// Hash a password set here, and check a `password_challenge`, now instead of at the write (it
     /// takes tens of milliseconds, on another thread). A write hashes before it takes a
     /// connection; call this before a transaction of your own, which holds one. The error is
-    /// [`Error::PasswordQueueFull`] when too many callers wait already.
+    /// [`Error::PasswordQueueFull`](crate::Error::PasswordQueueFull) when too many callers wait already.
     fn hash_passwords(self) -> impl Future<Output = Result<Self>> + Send {
         async move { Ok(Self::__wrap(self.__unwrap().hash_passwords().await?)) }
     }

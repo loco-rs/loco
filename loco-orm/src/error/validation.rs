@@ -347,7 +347,7 @@ impl ValidationErrors {
     }
 
     /// Rails `errors.full_message(:title, "can't be blank")`: a message as `full_messages` gives it.
-    /// [`Messages::full_message`](crate::Messages::full_message) uses the app's own names and format.
+    /// [`Messages::full_message`](crate::messages::Messages::full_message) uses the app's own names and format.
     #[must_use]
     pub fn full_message<C: ErrorKey>(column: C, message: &str) -> String {
         Self::full_message_named(column.error_key(), message)

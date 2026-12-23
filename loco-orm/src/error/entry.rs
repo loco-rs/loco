@@ -245,7 +245,7 @@ impl ValidationError {
     }
 
     /// The message (Rails `error.message`), with the built-in English text of the kind when the caller
-    /// wrote none. [`Messages`](crate::Messages) gives it in the app's own words or language.
+    /// wrote none. [`Messages`](crate::messages::Messages) gives it in the app's own words or language.
     #[must_use]
     pub fn message(&self) -> String {
         self.rendered
