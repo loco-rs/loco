@@ -259,6 +259,10 @@ the model's rules; `normalize_attribute(Signup::name)` normalizes one column. A 
 does not go through it again. `Signup::normalize_value_for(Signup::name, value)` is what an
 assignment would store, without a record.
 
+`changed_attributes()` lists the original value of every changed attribute. After `changes_applied`,
+`previous_changes()` lists what it applied, and `attribute_previous_change(Signup::name)` answers the
+values before and after for one column.
+
 `will_change` marks an attribute changed whatever its value, and `clear_changes` accepts the present
 values and forgets the previous changes (Rails `clear_changes_information`).
 
