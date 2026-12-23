@@ -2652,14 +2652,12 @@ async fn migration__test_add_table_with_decimals() {
     // Rails lets SQLite cut `value_of_e` to the 16 digits its REAL holds (L507, L532). Here a value
     // that would lose digits is refused, and the 16 digits are what a program may store.
     let stored_e = if m.dialect() == Dialect::Sqlite {
-        let refused = big_number(e).on(m.db()).await;
-        assert!(
-            matches!(
-                &refused,
-                Err(loco_orm::Error::UnstorableValue { column: Some(c), .. }) if c == "value_of_e"
-            ),
-            "{refused:?}"
-        );
+        match big_number(e).on(m.db()).await {
+            Err(loco_orm::Error::UnstorableValue {
+                column: Some(c), ..
+            }) if c == "value_of_e" => {}
+            other => panic!("value_of_e was not refused: {other:?}"),
+        }
         decimal("2.718281828459045")
     } else {
         e
