@@ -40,6 +40,7 @@ pub const LOCO_DATA_FOLDER_ENV: &str = "LOCO_DATA";
 pub const LOCO_DOTENV: &str = "LOCO_DOTENV";
 /// Who runs a production write command, for its audit record.
 pub const ACTOR: &str = "LOCO_ACTOR";
+#[cfg(feature = "cli")]
 /// The audit file, instead of `log/audit.jsonl`.
 pub const AUDIT_LOG: &str = "LOCO_AUDIT_LOG";
 
