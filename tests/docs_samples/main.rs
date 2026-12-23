@@ -645,6 +645,37 @@ async fn a_transaction_block_commits_on_ok() {
     assert_eq!(Post::find(post.id).on(&db).await.unwrap().views, 1);
 }
 
+/// transactions-locking.md: a block that is retried when the database aborts it for a deadlock.
+async fn swap_titles(db: &Db, a: Id<Post>, b: Id<Post>) -> orm::Result<()> {
+    use loco_rs::orm::{Retry, TxOptions};
+    use std::time::Duration;
+
+    let retry = Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(20));
+    db.transaction_with(TxOptions::new().retry(retry), async |_tx| {
+        let first = Post::filter(Post::id.eq(a)).lock().one().await?;
+        let second = Post::filter(Post::id.eq(b)).lock().one().await?;
+        let title = first.title.clone();
+        first
+            .change()
+            .set(Post::title, second.title.clone())
+            .update()
+            .await?;
+        second.change().set(Post::title, title).update().await?;
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_retried_block_swaps_two_titles() {
+    let db = sqlite().await;
+    let a = post(&db, "a", 0, false).await;
+    let b = post(&db, "b", 0, false).await;
+    swap_titles(&db, a.id, b.id).await.unwrap();
+    assert_eq!(Post::find(a.id).on(&db).await.unwrap().title, "b");
+    assert_eq!(Post::find(b.id).on(&db).await.unwrap().title, "a");
+}
+
 /// finding-the-database.md §4: fire-and-forget work keeps the caller's database.
 #[tokio::test]
 async fn a_spawned_task_updates_the_callers_database() {
