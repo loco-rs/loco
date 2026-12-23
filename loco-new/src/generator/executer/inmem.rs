@@ -109,6 +109,13 @@ impl Executer for Inmem {
         }
     }
 
+    fn copy_template_to(&self, from: &Path, to: &Path, settings: &Settings) -> super::Result<()> {
+        let template = fs_extra::file::read_to_string(from)?;
+        let rendered = self.template_engine.render(&template, settings)?;
+        self.create_file(to, rendered)?;
+        Ok(())
+    }
+
     fn copy_template_dir(&self, _path: &Path, _data: &Settings) -> super::Result<()> {
         Ok(())
     }

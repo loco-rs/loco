@@ -161,6 +161,19 @@ impl Executer for FileSystem {
         self.render_and_rename_template_file(&copied_path, settings)
     }
 
+    fn copy_template_to(&self, from: &Path, to: &Path, settings: &Settings) -> super::Result<()> {
+        let template = fs_extra::file::read_to_string(self.source_dir.join(from))?;
+        let target_path = self.target_dir.join(to);
+        if let Some(parent) = target_path.parent() {
+            fs_extra::dir::create_all(parent, false)?;
+        }
+        write_all(
+            target_path,
+            &self.template_engine.render(&template, settings)?,
+        )?;
+        Ok(())
+    }
+
     #[allow(clippy::cognitive_complexity)]
     fn copy_template_dir(&self, directory_path: &Path, settings: &Settings) -> super::Result<()> {
         let source_path = self.source_dir.join(directory_path);
@@ -276,6 +289,29 @@ mod tests {
             fs_extra::file::read_to_string(copied_path).expect("read content"),
             "crate: loco-app"
         );
+    }
+
+    #[test]
+    fn can_copy_template_to() {
+        let (fs, _tree) = init_filesystem();
+
+        let settings = Settings {
+            package_name: "loco-app".to_string(),
+            ..Default::default()
+        };
+
+        fs.copy_template_to(
+            &PathBuf::from("test").join("bar.txt.t"),
+            &PathBuf::from("other").join("foo.md"),
+            &settings,
+        )
+        .expect("copy template");
+        assert_eq!(
+            fs_extra::file::read_to_string(fs.target_dir.join("other").join("foo.md"))
+                .expect("read content"),
+            "crate: loco-app"
+        );
+        assert!(!fs.target_dir.join("test").exists());
     }
 
     #[test]

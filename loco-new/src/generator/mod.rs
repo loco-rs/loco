@@ -80,6 +80,7 @@ impl Generator {
             .register_fn("copy_dirs", Self::copy_dirs)
             .register_fn("copy_dir_to", Self::copy_dir_to)
             .register_fn("copy_template", Self::copy_template)
+            .register_fn("copy_template_to", Self::copy_template_to)
             .register_fn("copy_template_dir", Self::copy_template_dir)
             .register_fn("authentication", Self::authentication);
 
@@ -244,6 +245,28 @@ impl Generator {
             .map_err(|err| {
                 Box::new(rhai::EvalAltResult::ErrorSystem(
                     "copy_template".to_string(),
+                    err.into(),
+                ))
+            })
+    }
+
+    /// Renders the template file `from` and writes the result to `to`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the template cannot be rendered or written.
+    pub fn copy_template_to(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> Result<(), Box<rhai::EvalAltResult>> {
+        let span = tracing::info_span!("copy_template_to", from, to);
+        let _guard = span.enter();
+        self.executer
+            .copy_template_to(Path::new(from), Path::new(to), &self.settings)
+            .map_err(|err| {
+                Box::new(rhai::EvalAltResult::ErrorSystem(
+                    "copy_template_to".to_string(),
                     err.into(),
                 ))
             })

@@ -247,8 +247,12 @@ pub fn plan(root: &Path, all: bool, templates: &template::Templates) -> Result<V
     let (first, second) = (lay_out(&first)?, lay_out(&second)?);
     let mut files = Vec::new();
     for path in paths {
-        // The placeholder a fresh app has until its frontend is built.
-        if path.starts_with("frontend/dist/") || !(all || owned(&path)) {
+        // The placeholder a fresh app has until its frontend is built, and the
+        // description `cargo loco skills` writes from the app's own code.
+        if path.starts_with("frontend/dist/")
+            || path.ends_with("/skills/loco/app.md")
+            || !(all || owned(&path))
+        {
             continue;
         }
         let rendered = first.root.join(&path);

@@ -15,6 +15,15 @@ gen.copy_template(".env.example.t");                // The env vars production.y
 // while Zed, Cursor and other Agent Skills clients read `.agents/skills/`.
 gen.copy_dir(".claude");
 gen.copy_dir_to(".claude/skills", ".agents/skills");
+// `cargo loco skills` rewrites `app.md` and `cli.md` from the compiled app; these
+// are what it writes for an app nobody has changed yet.
+for dir in [".claude/skills/loco", ".agents/skills/loco"] {
+  gen.copy_template_to("skills/app.md.t", dir + "/app.md");
+  if !db {
+    // Without a database there are no `db` and console commands.
+    gen.copy_template_to("skills/cli.md.t", dir + "/cli.md");
+  }
+}
 
 gen.copy_template_dir(".cargo");
 
