@@ -2,6 +2,7 @@
 
 Paths, manifest loading, status grammar, libtest parsing and a tiny TOML writer.
 """
+import glob
 import json
 import os
 import re
@@ -212,11 +213,20 @@ DECISION_ROW_RE = re.compile(r"^\|\s*D(\d+)\s*\|(.*)$")
 
 
 def load_decisions(path):
-    """{number: row text} from the decision log table."""
+    """{number: row text} from the decision log table and from every DECISIONS.d/*.md beside it
+    (one file per porting group, D3855). A number belongs to one file."""
     out = {}
-    if os.path.exists(path):
-        for line in open(path, encoding="utf-8"):
+    extra = os.path.splitext(path)[0] + ".d"
+    for p in [path] + sorted(glob.glob(os.path.join(extra, "*.md"))):
+        if not os.path.exists(p):
+            continue
+        here = {}
+        for line in open(p, encoding="utf-8"):
             m = DECISION_ROW_RE.match(line)
             if m:
-                out[int(m.group(1))] = m.group(2)
+                here[int(m.group(1))] = m.group(2)
+        twice = sorted(set(out) & set(here))
+        if twice:
+            raise ValueError(f"{p}: D{twice[0]} is already taken in another decision file")
+        out.update(here)
     return out

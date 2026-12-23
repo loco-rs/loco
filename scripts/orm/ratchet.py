@@ -5,7 +5,7 @@
   - any (area, dialect) pass count in the latest kpi-history.jsonl line dropped;
   - a row became na(...) from port/compile-fail/deferred without `decision = "D<n>"`
     naming an existing decision (untriaged -> na is ordinary triage);
-  - a protected file changed (reasons.toml, oracle/mappings.toml, oracle/TRACES.sha256,
+  - a protected file changed (reasons.toml, oracle/mappings.toml, oracle/mappings.d/*.toml, oracle/TRACES.sha256,
     the guard scripts in scripts/orm/, state/api-index.txt) without a new decision
     (number above the baseline's) whose row mentions the file's name;
   - the taxonomy lost a value; round.toml changed once recorded; a bugs.jsonl line
@@ -34,6 +34,7 @@ MATURITY = "loco-orm-corpus/maturity"
 PROTECTED = [f"{MANIFEST}/reasons.toml", "loco-orm-conformance/oracle/mappings.toml",
              "loco-orm-conformance/oracle/TRACES.sha256", f"{STATE}/api-index.txt"]
 GUARDS = "scripts/orm/*"
+MAPPINGS_D = "loco-orm-conformance/oracle/mappings.d/*.toml"  # one file per porting group (D3855)
 
 
 def sha(path):
@@ -43,6 +44,7 @@ def sha(path):
 
 def protected_files(root):
     files = [p for p in PROTECTED if os.path.exists(os.path.join(root, p))]
+    files += sorted(os.path.relpath(p, root) for p in glob.glob(os.path.join(root, MAPPINGS_D)))
     files += sorted(os.path.relpath(p, root) for p in glob.glob(os.path.join(root, GUARDS))
                     if os.path.isfile(p) and re.search(r"\.(py|sh|rb)$", p))
     return files
@@ -168,6 +170,19 @@ def self_test():
         expect("reasons.toml changed without a new decision")
         w(r, f"{STATE}/DECISIONS.md", "| D1 | x | y |\n| D2 | add R20 to reasons.toml | z |\n")
         assert check(r) == []
+        # a group's own mappings are protected as mappings.toml is, and its own decision file counts
+        mapped = "loco-orm-conformance/oracle/mappings.d/am_x.toml"
+        w(r, mapped, "[exceptions]\n")
+        expect("am_x.toml added without a new decision")
+        w(r, f"{STATE}/DECISIONS.d/am_x.md", "| D3 | add am_x.toml | z |\n")
+        assert check(r) == [], check(r)
+        os.remove(os.path.join(r, mapped))
+        os.remove(os.path.join(r, STATE, "DECISIONS.d/am_x.md"))
+        # an ActiveModel row is ratcheted like the others
+        am = shard.replace("arel", "activemodel")
+        w(r, f"{MANIFEST}/am/x_test.toml", am.format(s="na(R01)", extra=""))
+        assert "activemodel__x__test_a" in snapshot(r)["statuses"]
+        os.remove(os.path.join(r, MANIFEST, "am/x_test.toml"))
         w(r, "scripts/orm/g.py", "print(2)\n")
         expect("scripts/orm/g.py changed")
         w(r, "scripts/orm/g.py", "print(1)\n")
