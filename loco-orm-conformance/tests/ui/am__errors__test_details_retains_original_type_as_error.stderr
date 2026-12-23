@@ -1,0 +1,27 @@
+warning: unused import: `ErrorKind`
+ --> tests/ui/am__errors__test_details_retains_original_type_as_error.rs:5:23
+  |
+5 | use loco_orm::error::{ErrorKind, ValidationError, ValidationErrors};
+  |                       ^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+  --> tests/ui/am__errors__test_details_retains_original_type_as_error.rs:15:51
+   |
+15 |     errors.push(ValidationError::new(Person::baz, None));
+   |                 --------------------              ^^^^ expected `ErrorKind`, found `Option<_>`
+   |                 |
+   |                 arguments to this function are incorrect
+   |
+   = note: expected enum `loco_orm::error::ErrorKind`
+              found enum `Option<_>`
+note: associated function defined here
+  --> $WORKSPACE/loco-orm/src/error/entry.rs
+   |
+   |     pub fn new<C: ErrorKey>(column: C, kind: ErrorKind) -> Self {
+   |            ^^^
+help: try wrapping the expression in `loco_orm::error::ErrorKind::NotANumber`
+   |
+15 |     errors.push(ValidationError::new(Person::baz, loco_orm::error::ErrorKind::NotANumber { value: None }));
+   |                                                   +++++++++++++++++++++++++++++++++++++++++++++++      +

@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_singular"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_plural"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_plural"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_element"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_element"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_collection"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_collection"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_human"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_human"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_route_key"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_route_key"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_param_key"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_param_key"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_i18n_key"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_i18n_key"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_uncountable"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_uncountable"
 class = "NamingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_singular_2"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_singular"
 class = "NamingWithNamespacedModelInIsolatedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_plural_2"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_plural"
 class = "NamingWithNamespacedModelInIsolatedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_element_2"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_element"
 class = "NamingWithNamespacedModelInIsolatedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_collection_2"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_collection"
 class = "NamingWithNamespacedModelInIsolatedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_human_2"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_human"
 class = "NamingWithNamespacedModelInIsolatedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_route_key_2"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_route_key"
 class = "NamingWithNamespacedModelInIsolatedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_param_key_2"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_param_key"
 class = "NamingWithNamespacedModelInIsolatedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_i18n_key_2"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_i18n_key"
 class = "NamingWithNamespacedModelInIsolatedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_singular_3"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_singular"
 class = "NamingWithNamespacedModelInSharedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_plural_3"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_plural"
 class = "NamingWithNamespacedModelInSharedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_element_3"
@@ -182,7 +182,7 @@ area = "activemodel"
 ruby = "test_element"
 class = "NamingWithNamespacedModelInSharedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_collection_3"
@@ -191,7 +191,7 @@ area = "activemodel"
 ruby = "test_collection"
 class = "NamingWithNamespacedModelInSharedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_human_3"
@@ -200,7 +200,7 @@ area = "activemodel"
 ruby = "test_human"
 class = "NamingWithNamespacedModelInSharedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_route_key_3"
@@ -209,7 +209,7 @@ area = "activemodel"
 ruby = "test_route_key"
 class = "NamingWithNamespacedModelInSharedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_param_key_3"
@@ -218,7 +218,7 @@ area = "activemodel"
 ruby = "test_param_key"
 class = "NamingWithNamespacedModelInSharedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_i18n_key_3"
@@ -227,7 +227,7 @@ area = "activemodel"
 ruby = "test_i18n_key"
 class = "NamingWithNamespacedModelInSharedNamespaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_singular_4"
@@ -236,7 +236,7 @@ area = "activemodel"
 ruby = "test_singular"
 class = "NamingWithSuppliedModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_plural_4"
@@ -245,7 +245,7 @@ area = "activemodel"
 ruby = "test_plural"
 class = "NamingWithSuppliedModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_element_4"
@@ -254,7 +254,7 @@ area = "activemodel"
 ruby = "test_element"
 class = "NamingWithSuppliedModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_collection_4"
@@ -263,7 +263,7 @@ area = "activemodel"
 ruby = "test_collection"
 class = "NamingWithSuppliedModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_human_4"
@@ -272,7 +272,7 @@ area = "activemodel"
 ruby = "test_human"
 class = "NamingWithSuppliedModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_route_key_4"
@@ -281,7 +281,7 @@ area = "activemodel"
 ruby = "test_route_key"
 class = "NamingWithSuppliedModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_param_key_4"
@@ -290,7 +290,7 @@ area = "activemodel"
 ruby = "test_param_key"
 class = "NamingWithSuppliedModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_i18n_key_4"
@@ -299,7 +299,7 @@ area = "activemodel"
 ruby = "test_i18n_key"
 class = "NamingWithSuppliedModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_singular_5"
@@ -308,7 +308,7 @@ area = "activemodel"
 ruby = "test_singular"
 class = "NamingWithSuppliedLocaleTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_plural_5"
@@ -317,7 +317,7 @@ area = "activemodel"
 ruby = "test_plural"
 class = "NamingWithSuppliedLocaleTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_singular_6"
@@ -326,7 +326,7 @@ area = "activemodel"
 ruby = "test_singular"
 class = "NamingUsingRelativeModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_plural_6"
@@ -335,7 +335,7 @@ area = "activemodel"
 ruby = "test_plural"
 class = "NamingUsingRelativeModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_element_5"
@@ -344,7 +344,7 @@ area = "activemodel"
 ruby = "test_element"
 class = "NamingUsingRelativeModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_collection_5"
@@ -353,7 +353,7 @@ area = "activemodel"
 ruby = "test_collection"
 class = "NamingUsingRelativeModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_human_5"
@@ -362,7 +362,7 @@ area = "activemodel"
 ruby = "test_human"
 class = "NamingUsingRelativeModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_route_key_5"
@@ -371,7 +371,7 @@ area = "activemodel"
 ruby = "test_route_key"
 class = "NamingUsingRelativeModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_param_key_5"
@@ -380,7 +380,7 @@ area = "activemodel"
 ruby = "test_param_key"
 class = "NamingUsingRelativeModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_i18n_key_5"
@@ -389,7 +389,7 @@ area = "activemodel"
 ruby = "test_i18n_key"
 class = "NamingUsingRelativeModelNameTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_to_model_called_on_record"
@@ -398,7 +398,7 @@ area = "activemodel"
 ruby = "test_to_model_called_on_record"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_singular_7"
@@ -407,7 +407,7 @@ area = "activemodel"
 ruby = "test_singular"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_singular_for_class"
@@ -416,7 +416,7 @@ area = "activemodel"
 ruby = "test_singular_for_class"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_plural_7"
@@ -425,7 +425,7 @@ area = "activemodel"
 ruby = "test_plural"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_plural_for_class"
@@ -434,7 +434,7 @@ area = "activemodel"
 ruby = "test_plural_for_class"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_route_key_6"
@@ -443,7 +443,7 @@ area = "activemodel"
 ruby = "test_route_key"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_route_key_for_class"
@@ -452,7 +452,7 @@ area = "activemodel"
 ruby = "test_route_key_for_class"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_param_key_6"
@@ -461,7 +461,7 @@ area = "activemodel"
 ruby = "test_param_key"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_param_key_for_class"
@@ -470,7 +470,7 @@ area = "activemodel"
 ruby = "test_param_key_for_class"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_uncountable_2"
@@ -479,7 +479,7 @@ area = "activemodel"
 ruby = "test_uncountable"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_uncountable_route_key"
@@ -488,7 +488,7 @@ area = "activemodel"
 ruby = "test_uncountable_route_key"
 class = "NamingHelpersTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_anonymous_class_without_name_argument"
@@ -497,7 +497,7 @@ area = "activemodel"
 ruby = "test_anonymous_class_without_name_argument"
 class = "NameWithAnonymousClassTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__naming__test_anonymous_class_with_name_argument"
@@ -506,7 +506,7 @@ area = "activemodel"
 ruby = "test_anonymous_class_with_name_argument"
 class = "NameWithAnonymousClassTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_model_name"
@@ -515,7 +515,7 @@ area = "activemodel"
 ruby = "test_model_name"
 class = "NamingMethodDelegationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__naming__test_overriding_accessors_keys"
@@ -524,4 +524,4 @@ area = "activemodel"
 ruby = "test_overriding_accessors_keys"
 class = "OverridingAccessorsTest"
 kind = "def"
-status = "untriaged"
+status = "port"

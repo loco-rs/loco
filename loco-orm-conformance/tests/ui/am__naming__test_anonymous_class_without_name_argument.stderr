@@ -1,0 +1,15 @@
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+ --> tests/ui/am__naming__test_anonymous_class_without_name_argument.rs:7:5
+  |
+7 |     ModelName::new()
+  |     ^^^^^^^^^^^^^^-- argument #1 of type `&str` is missing
+  |
+note: associated function defined here
+ --> $WORKSPACE/loco-orm/src/model/naming.rs
+  |
+  |     pub fn new(name: &str) -> Self {
+  |            ^^^
+help: provide the argument
+  |
+7 |     ModelName::new(/* &str */)
+  |                    ++++++++++

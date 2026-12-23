@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_initialize"
 class = "NestedErrorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__nested_error__test_initialize_with_overriding_attribute_and_type"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_initialize_with_overriding_attribute_and_type"
 class = "NestedErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__nested_error__test_message"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_message"
 class = "NestedErrorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__nested_error__test_full_message"
@@ -38,4 +38,4 @@ area = "activemodel"
 ruby = "test_full_message"
 class = "NestedErrorTest"
 kind = "def"
-status = "untriaged"
+status = "port"

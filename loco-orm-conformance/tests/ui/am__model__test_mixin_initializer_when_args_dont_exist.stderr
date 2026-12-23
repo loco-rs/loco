@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `hello` found for struct `SimpleModel` in the current scope
+  --> tests/ui/am__model__test_mixin_initializer_when_args_dont_exist.rs:12:49
+   |
+ 7 | pub struct SimpleModel {
+   | ---------------------- associated function or constant `hello` not found for this struct
+...
+12 |     let _ = SimpleModel::new().set(SimpleModel::hello, "world");
+   |                                                 ^^^^^ associated function or constant not found in `SimpleModel`

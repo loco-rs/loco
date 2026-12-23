@@ -41,3 +41,5 @@ mod am__nested_error;
 mod am__railtie;
 /// `translation_test.rb`: 26 manifest rows.
 mod am__translation;
+/// Values in the recorded shapes.
+mod support;

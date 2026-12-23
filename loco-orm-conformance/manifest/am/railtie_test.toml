@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_secure_password_min_cost_is_false_in_the_development_environment"
 class = "RailtieTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "am__railtie__test_secure_password_min_cost_is_true_in_the_test_environment"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_secure_password_min_cost_is_true_in_the_test_environment"
 class = "RailtieTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "am__railtie__test_i18n_customize_full_message_defaults_to_false"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_i18n_customize_full_message_defaults_to_false"
 class = "RailtieTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__railtie__test_i18n_customize_full_message_can_be_disabled"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_i18n_customize_full_message_can_be_disabled"
 class = "RailtieTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__railtie__test_i18n_customize_full_message_can_be_enabled"
@@ -47,4 +47,4 @@ area = "activemodel"
 ruby = "test_i18n_customize_full_message_can_be_enabled"
 class = "RailtieTest"
 kind = "test"
-status = "untriaged"
+status = "port"

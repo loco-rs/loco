@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_with_default"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_with_default"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_using_default_option"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_using_default_option"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_using_default_option_as_symbol"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_using_default_option_as_symbol"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_falling_back_to_default"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_falling_back_to_default"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_with_symbols"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_with_symbols"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_with_ancestor"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_with_ancestor"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_with_ancestors_fallback"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_with_ancestors_fallback"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_attributes_with_attribute_matching_namespaced_model_name"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_translated_model_attributes_with_attribute_matching_namespaced_model_name"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_deeply_nested_model_attributes"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_translated_deeply_nested_model_attributes"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_nested_model_attributes"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_translated_nested_model_attributes"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_nested_model_attributes_with_namespace_fallback"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_translated_nested_model_attributes_with_namespace_fallback"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_names"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_translated_model_names"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_when_missing_translation"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_translated_model_when_missing_translation"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_with_namespace"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_translated_model_with_namespace"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_subclass_model"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_translated_subclass_model"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_subclass_model_when_ancestor_translation"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_translated_subclass_model_when_ancestor_translation"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_attributes_when_nil"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_translated_attributes_when_nil"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_deeply_nested_attributes_when_nil"
@@ -182,7 +182,7 @@ area = "activemodel"
 ruby = "test_translated_deeply_nested_attributes_when_nil"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_subclass_model_when_missing_translation"
@@ -191,7 +191,7 @@ area = "activemodel"
 ruby = "test_translated_subclass_model_when_missing_translation"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_with_default_value_when_missing_translation"
@@ -200,7 +200,7 @@ area = "activemodel"
 ruby = "test_translated_model_with_default_value_when_missing_translation"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_translated_model_with_default_key_when_missing_both_translations"
@@ -209,7 +209,7 @@ area = "activemodel"
 ruby = "test_translated_model_with_default_key_when_missing_both_translations"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_human_does_not_modify_options"
@@ -218,7 +218,7 @@ area = "activemodel"
 ruby = "test_human_does_not_modify_options"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_human_attribute_name_does_not_modify_options"
@@ -227,7 +227,7 @@ area = "activemodel"
 ruby = "test_human_attribute_name_does_not_modify_options"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__translation__test_raise_on_missing_translations"
@@ -236,4 +236,4 @@ area = "activemodel"
 ruby = "test_raise_on_missing_translations"
 class = "ActiveModelI18nTests"
 kind = "def"
-status = "untriaged"
+status = "port"
