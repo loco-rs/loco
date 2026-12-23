@@ -196,7 +196,7 @@ and your tests run against rules that production does not have.
 | `Date`, `Time` | `t.date(..)`, `t.time(..)` |
 | `TimestampWithTimeZone`, `DateTime` | `t.timestamp(..)`, `t.datetime(..)` |
 | `Json`, `JsonBinary` | `t.json(..)` |
-| `Array(..)`, `Enum(name, ..)` | `t.array(.., \|e\| { e.text(); })`, `t.enum_native(.., name)` |
+| `Array(..)`, `Enum(name, ..)` | `t.array(.., \|e\| { e.text(); })`, `t.enum_native(.., name)` after `s.create_enum(name, [..])` |
 | `..Null` | `.null()`; without it a column is `NOT NULL` |
 | `..Uniq` | `.unique()` |
 | `..WithDefault(v)` | `.default(v)` |
@@ -1246,7 +1246,7 @@ gone: `db seed --dump` calls `Hooks::dump`, which you override.
 | `Local::now().into()`, `DateTime<FixedOffset>` | `Utc::now()`, `Timestamp` |
 | `.paginate(db, per_page).fetch_page(n)` | `.paginate(page, per_page)` → `orm::Page<T>` |
 | `Condition::all().add(a).add(b)` / `Condition::any()` | `a & b` / `a \| b`, or `Cond::all_of([..])` / `Cond::any_of([..])` |
-| `.find_also_related(..)` / `.find_with_related(..)` | `.with(Post::user)` on the query (eager loading) |
+| `.find_also_related(..)` / `.find_with_related(..)` | `.includes(Post::user)` on the query (eager loading) |
 | `posts::ActiveModel { title: Set(t), .. }.insert(db)` | `Post::new().set(Post::title, t).create()` |
 | `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().set(Post::title, t).update()` |
 | `m.delete(db)` / `Entity::delete_many().filter(c).exec(db)` | `m.destroy()` / `Post::filter(c).delete_all()` |
