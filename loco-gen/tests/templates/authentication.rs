@@ -174,6 +174,17 @@ fn an_app_that_has_users_is_left_alone() {
     }
 }
 
+/// The mail for a known address is written after the answer has gone out, so
+/// the work does not show in the time the answer takes.
+#[rstest::rstest]
+fn the_reset_mail_waits_for_the_answer(#[values("html", "inertia", "api")] kind: &str) {
+    let tree = app(kind);
+    run(&tree).expect("generate");
+    let controller = read(&tree, "src/controllers/passwords.rs");
+    assert!(controller.contains(".wait(RESET_MAIL_DELAY)"), "{controller}");
+    assert!(!controller.contains("find_by_email"), "{controller}");
+}
+
 #[test]
 fn an_app_with_sign_in_is_told_so() {
     let tree = app("api");
