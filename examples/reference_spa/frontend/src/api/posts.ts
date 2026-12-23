@@ -6,9 +6,9 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type { CreatePost } from "../bindings/CreatePost";
-import type { Page } from "../bindings/Page";
 import type { PostView } from "../bindings/PostView";
 import type { UpdatePost } from "../bindings/UpdatePost";
+import type { Pager } from "../pager";
 import { ApiClientError, del, get, post, put } from "./client";
 
 export interface ListPostsParams {
@@ -44,10 +44,10 @@ function buildQueryString(params?: ListPostsParams): string {
 
 export function useListPosts(
   params?: ListPostsParams,
-): UseQueryResult<Page<PostView>, ApiClientError> {
+): UseQueryResult<Pager<PostView>, ApiClientError> {
   return useQuery({
     queryKey: postKeys.list(params),
-    queryFn: () => get<Page<PostView>>(`/api/posts${buildQueryString(params)}`),
+    queryFn: () => get<Pager<PostView>>(`/api/posts${buildQueryString(params)}`),
   });
 }
 

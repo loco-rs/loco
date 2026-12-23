@@ -14,7 +14,7 @@ use std::path::Path;
 use crate::settings::AppSettings;
 use crate::{
     jobs::download_job::DownloadJob,
-    models::{posts::Post, users::User},
+    models::{post::Post, session::Session, user::User},
     routes, tasks,
 };
 
@@ -70,6 +70,7 @@ impl Hooks for App {
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
         db::truncate::<Post>(&ctx.db).await?;
+        db::truncate::<Session>(&ctx.db).await?;
         db::truncate::<User>(&ctx.db).await?;
         Ok(())
     }

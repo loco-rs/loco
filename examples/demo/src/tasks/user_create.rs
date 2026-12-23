@@ -2,7 +2,7 @@ use loco_rs::prelude::*;
 
 use crate::{
     mailers::auth::AuthMailer,
-    models::users::{RegisterParams, User},
+    models::user::{RegisterParams, User},
 };
 
 pub struct UserCreate;

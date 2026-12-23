@@ -1,8 +1,8 @@
-use async_trait::async_trait;
 use chrono::Duration;
-use loco_rs::{auth::jwt, hash, prelude::*};
+use loco_rs::{hash, prelude::*};
 use serde::{Deserialize, Serialize};
-use serde_json::Map;
+
+use super::session::Session;
 
 pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;
@@ -26,8 +26,9 @@ fn new_api_key() -> String {
     format!("lo-{}", Uuid::new_v4())
 }
 
-#[model(crate = loco_rs::orm)]
+#[model(crate = loco_rs::orm, timestamps)]
 #[derive(Deserialize)]
+#[has_many(sessions: Session, dependent = delete)]
 pub struct User {
     pub id: Id<User>,
     #[column(generate = Uuid::new_v4)]
@@ -46,21 +47,21 @@ pub struct User {
     pub email_verified_at: Option<Timestamp>,
     pub magic_link_token: Option<String>,
     pub magic_link_expiration: Option<Timestamp>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
 }
 
+/// What `CurrentUser<User>` loads: the owner of the session the token names.
 #[async_trait]
-impl Authenticable for User {
-    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::api_key.eq(api_key))
-            .on(db)
-            .await
-            .required()?)
+impl SessionUser for User {
+    async fn find_by_session_id(_ctx: &AppContext, token: &str) -> Result<Option<Self>> {
+        let owner = Self::query()
+            .joins(Self::sessions)
+            .filter(Session::token.eq(token));
+        Ok(owner.first().await?)
     }
 
-    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
-        db.scope(Self::find_by_pid(claims_key)).await
+    /// Used once `api_key` is in `auth.strategies`.
+    async fn find_by_api_key(_ctx: &AppContext, key: &str) -> Result<Option<Self>> {
+        Ok(Self::find_by(Self::api_key.eq(key)).await?)
     }
 }
 
@@ -230,20 +231,35 @@ impl User {
             .await
     }
 
-    /// Resets the current user password with a new password.
+    /// Resets the current user password with a new password and signs the user out everywhere.
     ///
     /// # Errors
     ///
     /// when has DB query error or could not hashed the given password
     pub async fn reset_password(self, password: &str) -> ModelResult<Self> {
         let password = hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?;
-        Ok(self
-            .change()
-            .set(User::password, password)
-            .set(User::reset_token, None)
-            .set(User::reset_sent_at, None)
-            .update()
-            .await?)
+        let user = orm::transaction(async |_| {
+            let user = self
+                .change()
+                .set(User::password, password)
+                .set(User::reset_token, None)
+                .set(User::reset_sent_at, None)
+                .update()
+                .await?;
+            user.sign_out_everywhere().await?;
+            Ok::<_, orm::Error>(user)
+        })
+        .await?;
+        Ok(user)
+    }
+
+    /// Ends every session of the user: no token issued to them works any more.
+    ///
+    /// # Errors
+    ///
+    /// when has DB query error
+    pub async fn sign_out_everywhere(&self) -> orm::Result<u64> {
+        self.related(Self::sessions).delete_all().await
     }
 
     /// Creates a magic link token for passwordless authentication.
@@ -270,16 +286,5 @@ impl User {
             .set(User::magic_link_expiration, None)
             .update()
             .await
-    }
-
-    /// Creates a JWT
-    ///
-    /// # Errors
-    ///
-    /// when could not convert user claims to jwt token
-    pub fn generate_jwt(&self, secret: &str, expiration: u64) -> ModelResult<String> {
-        jwt::JWT::new(secret)
-            .generate_token(expiration, self.pid.to_string(), Map::new())
-            .map_err(ModelError::from)
     }
 }

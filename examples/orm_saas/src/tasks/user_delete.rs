@@ -1,4 +1,4 @@
-use crate::models::users::User;
+use crate::models::user::User;
 use loco_rs::prelude::*;
 
 pub struct UserDelete;

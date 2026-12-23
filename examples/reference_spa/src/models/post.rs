@@ -3,7 +3,7 @@ use serde::Deserialize;
 
 use crate::views::posts::{CreatePost, UpdatePost};
 
-#[model(crate = loco_rs::orm)]
+#[model(crate = loco_rs::orm, timestamps)]
 #[derive(Deserialize)]
 pub struct Post {
     pub id: Id<Post>,
@@ -12,8 +12,6 @@ pub struct Post {
     pub status: String,
     pub price: Decimal,
     pub published_at: Option<Timestamp>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
 }
 
 impl Post {

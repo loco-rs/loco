@@ -115,6 +115,8 @@ database:
 
 # Authentication Configuration
 auth:
+  # How a request signs in: a JWT that names a row in `sessions`.
+  strategies: [jwt]
   # JWT authentication
   jwt:
     # Secret key for token generation and verification. Required: a secret

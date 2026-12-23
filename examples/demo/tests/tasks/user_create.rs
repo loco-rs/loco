@@ -1,4 +1,4 @@
-use demo::{app::App, models::users::User};
+use demo::{app::App, models::user::User};
 use loco_rs::boot::{create_context, run_task};
 use loco_rs::testing::prelude::*;
 use loco_rs::{config::WorkerMode, environment::Environment, orm::Required, task};

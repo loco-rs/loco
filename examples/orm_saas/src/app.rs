@@ -12,7 +12,11 @@ use loco_rs::{
 use std::path::Path;
 
 use crate::settings::AppSettings;
-use crate::{jobs::download_job::DownloadJob, models::users::User, routes, tasks};
+use crate::{
+    jobs::download_job::DownloadJob,
+    models::{session::Session, user::User},
+    routes, tasks,
+};
 
 pub struct App;
 impl Hooks for App {
@@ -66,6 +70,7 @@ impl Hooks for App {
         crate::migrations::all()
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        db::truncate::<Session>(&ctx.db).await?;
         db::truncate::<User>(&ctx.db).await?;
         Ok(())
     }

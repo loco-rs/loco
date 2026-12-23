@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::users::User;
+use crate::models::user::User;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginResponse {

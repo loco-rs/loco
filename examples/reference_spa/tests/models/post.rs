@@ -1,5 +1,5 @@
 use loco_rs::testing::prelude::*;
-use reference_spa::{app::App, models::posts::Post};
+use reference_spa::{app::App, models::post::Post};
 
 #[tokio::test]
 async fn listed_filters_by_status() {

@@ -1,11 +1,14 @@
 use chrono::{offset::Local, Duration};
 use insta::assert_debug_snapshot;
 use loco_rs::orm::Required;
-use loco_rs::prelude::{orm, Authenticable, ModelError};
+use loco_rs::prelude::{orm, ModelError, RemoteIP, SessionUser};
 use loco_rs::testing::prelude::*;
-use orm_saas::{
+use reference_spa::{
     app::App,
-    models::users::{self, RegisterParams, User},
+    models::{
+        session::Session,
+        user::{self, RegisterParams, User},
+    },
 };
 
 macro_rules! configure_insta {
@@ -316,7 +319,7 @@ async fn magic_link() {
         let magic_link_token = updated_user.magic_link_token.unwrap();
         assert_eq!(
             magic_link_token.len(),
-            users::MAGIC_LINK_LENGTH as usize,
+            user::MAGIC_LINK_LENGTH as usize,
             "Magic link token length does not match expected length"
         );
 
@@ -326,7 +329,7 @@ async fn magic_link() {
         );
 
         let now = Local::now();
-        let should_expired_at = now + Duration::minutes(users::MAGIC_LINK_EXPIRATION_MIN.into());
+        let should_expired_at = now + Duration::minutes(user::MAGIC_LINK_EXPIRATION_MIN.into());
         let actual_expiration = updated_user.magic_link_expiration.unwrap();
 
         assert!(
@@ -369,23 +372,36 @@ async fn unique_email_is_validated_by_the_model() {
 }
 
 #[tokio::test]
-async fn can_authenticate_by_api_key_and_claims_key() {
+async fn can_authenticate_by_api_key_and_session() {
     let app = boot_test::<App>().await.unwrap();
     app.scope(async {
-        let db = &app.ctx.db;
+        let ctx = &app.ctx;
 
-        let by_key = User::find_by_api_key("lo-95ec80d7-cb60-4b70-9b4b-9ef74cb88758", db)
+        let by_key = User::find_by_api_key(ctx, "lo-95ec80d7-cb60-4b70-9b4b-9ef74cb88758")
             .await
-            .unwrap();
+            .unwrap()
+            .expect("the key is user1's");
         assert_eq!(by_key.email, "user1@example.com");
+        assert!(User::find_by_api_key(ctx, "lo-nope")
+            .await
+            .unwrap()
+            .is_none());
 
-        let by_pid = User::find_by_claims_key("22222222-2222-2222-2222-222222222222", db)
+        let user2 = User::find_by_pid("22222222-2222-2222-2222-222222222222")
             .await
             .unwrap();
-        assert_eq!(by_pid.email, "user2@example.com");
+        let session = Session::start(&user2, RemoteIP::None, None).await.unwrap();
+        let by_session = User::find_by_session_id(ctx, &session.token)
+            .await
+            .unwrap()
+            .expect("the session is user2's");
+        assert_eq!(by_session.email, "user2@example.com");
 
-        let missing = User::find_by_api_key("lo-nope", db).await;
-        assert!(matches!(missing, Err(ModelError::EntityNotFound)));
+        Session::end(&session.token).await.unwrap();
+        assert!(User::find_by_session_id(ctx, &session.token)
+            .await
+            .unwrap()
+            .is_none());
     })
     .await;
 }

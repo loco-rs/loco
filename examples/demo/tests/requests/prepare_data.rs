@@ -1,5 +1,5 @@
 use axum::http::{HeaderName, HeaderValue};
-use demo::{models::users::User, views::auth::LoginResponse};
+use demo::{models::user::User, views::auth::LoginResponse};
 use loco_rs::orm::Required;
 use loco_rs::TestServer;
 

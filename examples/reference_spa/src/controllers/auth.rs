@@ -1,9 +1,13 @@
 use crate::{
     mailers::auth::AuthMailer,
-    models::users::{LoginParams, RegisterParams, User},
+    models::{
+        session::Session,
+        user::{LoginParams, RegisterParams, User},
+    },
     views::auth::{CurrentResponse, LoginResponse},
 };
-use loco_rs::prelude::*;
+use axum::http::HeaderMap;
+use loco_rs::{auth::session::SessionId, prelude::*};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
@@ -39,7 +43,6 @@ pub struct ResendVerificationParams {
 
 /// Register function creates a new user with the given parameters and sends a
 /// welcome email to the user
-#[debug_handler]
 pub async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
@@ -71,7 +74,6 @@ pub async fn register(
 /// # Errors
 ///
 /// When the token is unknown or the user cannot be saved.
-#[debug_handler]
 pub async fn verify(Path(token): Path<String>) -> Result<Response> {
     let Some(user) = User::find_by_verification_token(&token).await? else {
         return unauthorized("invalid token");
@@ -91,7 +93,6 @@ pub async fn verify(Path(token): Path<String>) -> Result<Response> {
 /// and send email to the user. In case the email not found in our DB, we are
 /// returning a valid request for security reasons (not exposing users DB
 /// list).
-#[debug_handler]
 pub async fn forgot(
     State(ctx): State<AppContext>,
     Json(params): Json<ForgotParams>,
@@ -110,7 +111,6 @@ pub async fn forgot(
 }
 
 /// reset user password by the given parameters
-#[debug_handler]
 pub async fn reset(Json(params): Json<ResetParams>) -> Result<Response> {
     let Ok(user) = User::find_by_reset_token(&params.token).await else {
         // we don't want to expose our users email. if the email is invalid we still
@@ -124,10 +124,11 @@ pub async fn reset(Json(params): Json<ResetParams>) -> Result<Response> {
     format::json(())
 }
 
-/// Creates a user login and returns a token
-#[debug_handler]
+/// Signs the user in: starts a session and returns the token that names it
 pub async fn login(
     State(ctx): State<AppContext>,
+    ip: RemoteIP,
+    headers: HeaderMap,
     Json(params): Json<LoginParams>,
 ) -> Result<Response> {
     let Some(user) = User::find_by_email(&params.email).await? else {
@@ -144,18 +145,20 @@ pub async fn login(
         return unauthorized("unauthorized!");
     }
 
-    let jwt_secret = ctx.config.get_jwt_config()?;
-
-    let token = user
-        .generate_jwt(&jwt_secret.secret, jwt_secret.expiration)
-        .or_else(|_| unauthorized("unauthorized!"))?;
+    let token = Session::start(&user, ip, user_agent(&headers))
+        .await?
+        .jwt(&ctx)?;
 
     format::json(LoginResponse::new(&user, &token))
 }
 
-#[debug_handler(state = AppContext)]
-pub async fn current(auth: auth::JWT) -> Result<Response> {
-    let user = User::find_by_pid(&auth.claims.pid).await?;
+/// Ends the session the token names: the token stops working.
+pub async fn logout(SessionId(token): SessionId) -> Result<Response> {
+    Session::end(&token).await?;
+    format::empty_json()
+}
+
+pub async fn current(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
     format::json(CurrentResponse::new(&user))
 }
 
@@ -207,6 +210,8 @@ pub async fn magic_link(
 pub async fn magic_link_verify(
     Path(token): Path<String>,
     State(ctx): State<AppContext>,
+    ip: RemoteIP,
+    headers: HeaderMap,
 ) -> Result<Response> {
     let Ok(user) = User::find_by_magic_token(&token).await else {
         // we don't want to expose our users email. if the email is invalid we still
@@ -216,16 +221,13 @@ pub async fn magic_link_verify(
 
     let user = user.clear_magic_link().await?;
 
-    let jwt_secret = ctx.config.get_jwt_config()?;
-
-    let token = user
-        .generate_jwt(&jwt_secret.secret, jwt_secret.expiration)
-        .or_else(|_| unauthorized("unauthorized!"))?;
+    let token = Session::start(&user, ip, user_agent(&headers))
+        .await?
+        .jwt(&ctx)?;
 
     format::json(LoginResponse::new(&user, &token))
 }
 
-#[debug_handler]
 pub async fn resend_verification_email(
     State(ctx): State<AppContext>,
     Json(params): Json<ResendVerificationParams>,
@@ -252,4 +254,10 @@ pub async fn resend_verification_email(
     tracing::info!(pid = user.pid.to_string(), "Verification email re-sent");
 
     format::json(())
+}
+
+fn user_agent(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
 }
