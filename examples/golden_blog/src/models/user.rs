@@ -15,7 +15,9 @@ pub struct User {
 #[async_trait]
 impl SessionUser for User {
     async fn find_by_session_id(_ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-        let Ok(id) = id.parse::<i64>() else { return Ok(None) };
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(None);
+        };
         Ok(User::find_by(User::id.eq(Id::from(id))).await?)
     }
 }

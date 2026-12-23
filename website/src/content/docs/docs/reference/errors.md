@@ -57,7 +57,7 @@ Constructors:
 | `ErrorDetail::new` | `new<T1, T2>(error: T1, description: T2) -> Self` (`:147`) | Sets `error`; sets `description` to `None` if the passed description is an empty string, `Some(..)` otherwise. `errors` is always `None`. |
 | `ErrorDetail::with_reason` | `with_reason<T>(error: T) -> Self` (`:161`) | Sets only `error`; `description`/`errors` are `None`. |
 
-The body is always wrapped in the crate's own `Json<T>` type (`src/controller/mod.rs:170-178`, a thin `axum::Json` newtype), not raw `axum::Json`.
+The body is always wrapped in the crate's own `Json<T>` type (`src/controller/mod.rs:170-178`, a thin `axum::Json` newtype), not raw `axum::Json`. A type that fails to serialize there, or in `format::json`, becomes a 500 of this shape; the log names the type and the reason.
 
 ## Constructor helpers on `Error`
 

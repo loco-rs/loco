@@ -121,6 +121,70 @@ pub enum Resource {
     /// ORM statements on a path with no database scope: a thread, a
     /// `#[tokio::main]` or a `#[tokio::test]` that runs them bare.
     Unscoped,
+    /// Models whose table lacks a column, or takes `NULL` where the field is
+    /// not an `Option`.
+    Schema,
+}
+
+/// Fails when a migration file exists that is not listed. See
+/// [`check_wiring`].
+#[cfg(loco_db)]
+pub(crate) fn check_migrations<H: crate::app::Hooks>() -> Result<()> {
+    wiring::check_migrations::<H>()
+}
+
+/// The models that exist and `Hooks::models` does not list.
+#[cfg(all(loco_db, feature = "cli"))]
+pub(crate) fn unlisted_model_notes<H: crate::app::Hooks>() -> Vec<String> {
+    wiring::unlisted_model_notes::<H>()
+}
+
+/// In development, logs what is written and never used: the problems of
+/// [`check_wiring`], and models that do not match their table.
+#[cfg_attr(not(loco_db), allow(clippy::unused_async))]
+pub(crate) async fn warn_at_boot<H: crate::app::Hooks>(ctx: &crate::app::AppContext) {
+    if ctx.environment != crate::environment::Environment::Development {
+        return;
+    }
+    wiring::warn_at_boot::<H>();
+    #[cfg(loco_db)]
+    warn_of_schema::<H>(&ctx.db).await;
+}
+
+/// Logs each model that does not match its table.
+#[cfg(loco_db)]
+pub(crate) async fn warn_of_schema<H: crate::app::Hooks>(db: &loco_orm::Db) {
+    match crate::describe::models::<H>().schema_problems(db).await {
+        Ok(problems) => {
+            for problem in problems {
+                tracing::warn!("{problem}");
+            }
+        }
+        Err(err) => tracing::debug!(error = %err, "the models were not compared with the database"),
+    }
+}
+
+/// Compares each model of `Hooks::models` with its table.
+#[cfg(loco_db)]
+pub async fn check_schema<H: crate::app::Hooks>(db: &loco_orm::Db) -> Check {
+    let models = crate::describe::models::<H>();
+    match models.schema_problems(db).await {
+        Ok(problems) if problems.is_empty() => Check {
+            status: CheckStatus::Ok,
+            message: format!("models: {} match the database", models.list().len()),
+            description: None,
+        },
+        Ok(problems) => Check {
+            status: CheckStatus::NotOk,
+            message: format!("models: {} problem(s) with the database", problems.len()),
+            description: Some(problems.join("\n   ")),
+        },
+        Err(err) => Check {
+            status: CheckStatus::NotConfigure,
+            message: "models: not compared with the database".to_string(),
+            description: Some(err.to_string()),
+        },
+    }
 }
 
 /// The boot-time route check, without booting: every conflict the router
@@ -223,6 +287,9 @@ pub async fn run_all<H: crate::app::Hooks>(
         [],
     );
 
+    #[cfg(loco_db)]
+    checks.insert(Resource::Schema, check_schema::<H>(&app_context.db).await);
+
     if app_context.config.workers.mode == config::WorkerMode::BackgroundQueue {
         checks.insert(Resource::Queue, check_queue(&app_context.config).await);
     }
@@ -268,11 +335,11 @@ pub async fn run_all<H: crate::app::Hooks>(
 /// Finds code that exists but is never reached.
 ///
 /// That is a file under `src/controllers`,
-/// `jobs`, `tasks`, `mailers` or `initializers` that its `mod.rs` does not
-/// declare, and a job, task or controller that the app's hooks
+/// `jobs`, `tasks`, `mailers`, `initializers` or `models` that its `mod.rs`
+/// does not declare, and a job, task, model or migration that the app's hooks
 /// ([`Hooks::jobs`](crate::app::Hooks::jobs),
-/// [`tasks`](crate::app::Hooks::tasks),
-/// [`routes`](crate::app::Hooks::routes)) never register. Each problem names
+/// [`tasks`](crate::app::Hooks::tasks), `models` and `migrations`) never
+/// register. Each problem names
 /// the line to add. This is `cargo loco doctor --wiring`; it is not part of
 /// [`run_all`].
 ///
@@ -286,16 +353,23 @@ pub async fn run_all<H: crate::app::Hooks>(
 /// found in the app are returned as [`Check`]s.
 #[allow(clippy::unused_async)] // public signature
 pub async fn check_wiring<H: crate::app::Hooks>(
-    ctx: &crate::app::AppContext,
+    _ctx: &crate::app::AppContext,
     root: &std::path::Path,
 ) -> Result<Vec<Check>> {
-    Ok(wiring::check::<H>(ctx, root))
+    Ok(wiring::check::<H>(root))
 }
 
 /// Records that a job was registered in `Hooks::jobs`. Does nothing outside
 /// `check_wiring`.
 pub(crate) fn record_job(type_name: &str) {
     wiring::record(|recorded| recorded.jobs.push(type_name.to_string()));
+}
+
+/// Records that a model was registered in `Hooks::models`. Does nothing outside
+/// `check_wiring`.
+#[cfg(loco_db)]
+pub(crate) fn record_model(type_name: &str) {
+    wiring::record(|recorded| recorded.models.push(type_name.to_string()));
 }
 
 /// Records that a task was registered. Does nothing outside `check_wiring`.

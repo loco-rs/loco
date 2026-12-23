@@ -139,7 +139,7 @@ impl RouteTable {
     pub fn resolve<M, H, T>(mut self, _handler: H) -> Self
     where
         M: 'static,
-        H: axum::handler::Handler<T, crate::app::AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         Arc::make_mut(&mut self.0)
@@ -229,7 +229,7 @@ impl RouteTable {
     /// [`path_named`](Self::path_named)), or `params` does not fit the path.
     pub fn path<H, T>(&self, handler: H, params: impl PathParams) -> Result<String>
     where
-        H: axum::handler::Handler<T, crate::app::AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         let target = HandlerTarget::of(handler);
@@ -243,7 +243,7 @@ impl RouteTable {
     /// The errors of [`path`](Self::path).
     pub fn url<H, T>(&self, handler: H, params: impl PathParams) -> Result<String>
     where
-        H: axum::handler::Handler<T, crate::app::AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         Ok(format!("{}{}", self.0.host, self.path(handler, params)?))

@@ -85,7 +85,7 @@ impl Default for Notifications {
 #[derive(Clone, Default, Deserialize, Serialize)]
 pub struct SlackNotifications {
     /// A Slack incoming-webhook URL. Empty means "not configured".
-    #[serde(default)]
+    #[serde(default, deserialize_with = "super::null_is_empty")]
     pub webhook_url: String,
 }
 
@@ -93,7 +93,7 @@ pub struct SlackNotifications {
 #[derive(Clone, Default, Deserialize, Serialize)]
 pub struct WebhookNotifications {
     /// Where to POST the JSON payload. Empty means "not configured".
-    #[serde(default)]
+    #[serde(default, deserialize_with = "super::null_is_empty")]
     pub url: String,
     /// HMAC-SHA256 signing secret. Empty or absent sends unsigned requests.
     #[serde(default)]

@@ -1,0 +1,16 @@
+error: unused `loco_rs::loco_orm::Run` that must be used
+  --> tests/ui/statement_not_awaited.rs:12:5
+   |
+12 |     post.destroy();
+   |     ^^^^^^^^^^^^^^
+   |
+   = note: a statement does nothing until it is awaited
+note: the lint level is defined here
+  --> tests/ui/statement_not_awaited.rs:2:9
+   |
+ 2 | #![deny(unused_must_use)]
+   |         ^^^^^^^^^^^^^^^
+help: use `let _ = ...` to ignore the resulting value
+   |
+12 |     let _ = post.destroy();
+   |     +++++++

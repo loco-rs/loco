@@ -5,11 +5,15 @@
 //! Two passes find that:
 //!
 //! 1. **Static**: every `*.rs` under `src/{controllers,jobs,tasks,mailers,
-//!    initializers}` must be declared in its directory's `mod.rs`, and the
-//!    directory in `src/lib.rs`.
+//!    initializers,models,migrations}` must be declared in its directory's
+//!    `mod.rs`, and the directory in `src/lib.rs`.
 //! 2. **Runtime**: the app's own hooks are called once with a recorder
-//!    installed (see [`record`]), and each job and task file is
-//!    matched against what they registered.
+//!    installed (see [`record`]), and each job, task, model and migration file
+//!    is matched against what they registered.
+//!
+//! Boot runs the same passes in development ([`warn_at_boot`]), and
+//! `db migrate` refuses to run while a migration is not listed
+//! ([`check_migrations`]).
 
 use std::{
     cell::RefCell,
@@ -20,11 +24,7 @@ use std::{
 use regex::Regex;
 
 use super::{Check, CheckStatus};
-use crate::{
-    app::{AppContext, Hooks},
-    jobs::Jobs,
-    task::Tasks,
-};
+use crate::{app::Hooks, jobs::Jobs, task::Tasks};
 
 /// What the hooks registered while the recorder was installed.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -33,9 +33,10 @@ pub struct Recorded {
     pub jobs: Vec<String>,
     /// `type_name` of each task passed to `Tasks::register`.
     pub tasks: Vec<String>,
-    /// `workers.mode` is not `BackgroundQueue`, so an unregistered job still
-    /// runs and is only reported as a warning.
-    pub jobs_optional: bool,
+    /// `type_name` of each model passed to `Models::register`.
+    pub models: Vec<String>,
+    /// The version of each migration in `Hooks::migrations`.
+    pub migrations: Vec<i64>,
 }
 
 tokio::task_local! {
@@ -55,15 +56,19 @@ enum Kind {
     Tasks,
     Mailers,
     Initializers,
+    Models,
+    Migrations,
 }
 
 impl Kind {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 7] = [
         Self::Controllers,
         Self::Jobs,
         Self::Tasks,
         Self::Mailers,
         Self::Initializers,
+        Self::Models,
+        Self::Migrations,
     ];
 
     const fn dir(self) -> &'static str {
@@ -73,13 +78,16 @@ impl Kind {
             Self::Tasks => "tasks",
             Self::Mailers => "mailers",
             Self::Initializers => "initializers",
+            Self::Models => "models",
+            Self::Migrations => "migrations",
         }
     }
 
     /// What "all good" means for this kind, for the summary line.
     const fn done(self) -> &'static str {
         match self {
-            Self::Jobs | Self::Tasks => "registered",
+            Self::Jobs | Self::Tasks | Self::Models => "registered",
+            Self::Migrations => "listed",
             Self::Controllers | Self::Mailers | Self::Initializers => "declared",
         }
     }
@@ -90,7 +98,7 @@ impl Kind {
         match self {
             Self::Jobs => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bJob\s+for\b"),
             Self::Tasks => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bTask\s+for\b"),
-            Self::Controllers | Self::Mailers | Self::Initializers => None,
+            _ => None,
         }
     }
 }
@@ -189,21 +197,10 @@ fn runtime_problem(kind: Kind, stem: &str, text: &str, recorded: &Recorded) -> O
                 return None;
             }
             let ty = type_in(text, r"impl\s+Job\s+for\s+(\w+)").unwrap_or_else(|| pascal(stem));
-            let message =
-                format!("Wiring: job `jobs::{stem}::{ty}` is not registered in Hooks::jobs");
-            let fix = format!("add: jobs.register::<crate::jobs::{stem}::{ty}>();");
-            if recorded.jobs_optional {
-                // Outside `BackgroundQueue` `perform_later` runs the job in
-                // place; it breaks only once the mode is switched.
-                return Some(make_check(
-                    CheckStatus::NotConfigure,
-                    format!("{message} (workers.mode is not BackgroundQueue)"),
-                    Some(format!(
-                        "{fix} It is needed once you switch to BackgroundQueue."
-                    )),
-                ));
-            }
-            Some(not_ok(message, fix))
+            Some(not_ok(
+                format!("Wiring: job `jobs::{stem}::{ty}` is not registered in Hooks::jobs"),
+                format!("add: jobs.register::<crate::jobs::{stem}::{ty}>();"),
+            ))
         }
         Kind::Tasks => {
             if defined_in(&recorded.tasks, "tasks") {
@@ -217,6 +214,113 @@ fn runtime_problem(kind: Kind, stem: &str, text: &str, recorded: &Recorded) -> O
         }
         _ => None,
     }
+}
+
+/// The structs `text` declares with `#[model]`, by name.
+fn models_in(text: &str) -> Vec<String> {
+    // Other attributes, doc comments and derives may stand between the two.
+    Regex::new(r"(?m)^\s*#\[(?:\w+::)*model\b[\s\S]*?^\s*(?:pub(?:\([^)]*\))?\s+)?struct\s+(\w+)")
+        .map(|re| re.captures_iter(text).map(|c| c[1].to_string()).collect())
+        .unwrap_or_default()
+}
+
+/// The `#[model]` structs under `dir` that `Hooks::models` does not list, as
+/// `(module path below the crate, struct)`.
+fn unlisted_models(dir: &Path, recorded: &Recorded) -> Vec<(String, String)> {
+    let mut files = Vec::new();
+    rs_files_under(dir, &mut files);
+    files.sort();
+    let mut missing = Vec::new();
+    for path in files {
+        let Ok(below) = path.strip_prefix(dir) else {
+            continue;
+        };
+        let mut module = vec!["models".to_string()];
+        module.extend(
+            below
+                .with_extension("")
+                .iter()
+                .map(|part| part.to_string_lossy().into_owned())
+                .filter(|part| part != "mod"),
+        );
+        let module = module.join("::");
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        for name in models_in(&text) {
+            let (inside, own) = (format!("{module}::"), format!("::{name}"));
+            // A module inside the file may hold the struct: match both ends.
+            let listed = recorded.models.iter().any(|ty| {
+                ty.ends_with(&own)
+                    && (ty.contains(&format!("::{inside}")) || ty.starts_with(&inside))
+            });
+            if !listed {
+                missing.push((module.clone(), name));
+            }
+        }
+    }
+    missing
+}
+
+fn model_problem(module: &str, name: &str) -> Check {
+    not_ok(
+        format!("Wiring: model `{module}::{name}` is not registered in Hooks::models"),
+        format!("add: models.register::<crate::{module}::{name}>();"),
+    )
+}
+
+/// The version in a migration's file name: `m20261202_101500_create_posts`
+/// is `20261202101500`. `None` for a helper module.
+fn migration_version(stem: &str) -> Option<i64> {
+    let mut digits = String::new();
+    for part in stem.strip_prefix('m')?.split('_') {
+        if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
+            break;
+        }
+        digits.push_str(part);
+    }
+    digits.parse().ok()
+}
+
+/// The migration files of `dir` that `Hooks::migrations` does not list. One
+/// that `mod.rs` mentions in a comment is left out on purpose.
+fn unlisted_migrations(dir: &Path, recorded: &Recorded) -> Vec<String> {
+    let mod_rs = fs::read_to_string(dir.join("mod.rs")).unwrap_or_default();
+    let commented_out = |stem: &str| {
+        mod_rs
+            .lines()
+            .filter_map(|line| line.split_once("//"))
+            .any(|(_, comment)| mentions(comment, stem))
+    };
+    let folders = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.join("mod.rs").is_file())
+        .filter_map(|path| Some(path.file_name()?.to_str()?.to_string()));
+    let mut stems: Vec<String> = module_files(dir)
+        .into_iter()
+        .map(|(stem, _)| stem)
+        .chain(folders)
+        .filter(|stem| {
+            migration_version(stem).is_some_and(|version| !recorded.migrations.contains(&version))
+        })
+        .filter(|stem| !commented_out(stem))
+        .collect();
+    stems.sort();
+    stems
+}
+
+/// Whether `text` has the identifier `name`.
+fn mentions(text: &str, name: &str) -> bool {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .any(|word| word == name)
+}
+
+fn migration_problem(stem: &str) -> Check {
+    not_ok(
+        format!("Wiring: migration `{stem}` is not listed in Hooks::migrations, so it never runs"),
+        format!("add: {stem}, to the `migrations!` list in src/migrations/mod.rs"),
+    )
 }
 
 /// Whether some other file under `src/` mentions the mailer `stem`.
@@ -259,6 +363,21 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
         };
     }
     let files = module_files(&dir);
+    if kind == Kind::Migrations {
+        // The macro list both declares and registers; what it lacks is one
+        // problem, with one line to add.
+        let Some(recorded) = recorded else {
+            return vec![];
+        };
+        let missing = unlisted_migrations(&dir, recorded);
+        return if !missing.is_empty() {
+            missing.iter().map(|m| migration_problem(m)).collect()
+        } else if files.is_empty() {
+            vec![]
+        } else {
+            vec![all_good(kind, files.len())]
+        };
+    }
     if files.is_empty() {
         return vec![];
     }
@@ -306,19 +425,41 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
         }
     }
 
+    if kind == Kind::Models
+        && let Some(recorded) = recorded
+    {
+        // A file nobody declared is reported once, for that.
+        let undeclared = |module: &str| {
+            files
+                .iter()
+                .any(|(stem, _)| module == format!("models::{stem}") && !declares(&mod_rs, stem))
+        };
+        found.extend(
+            unlisted_models(&dir, recorded)
+                .iter()
+                .filter(|(module, _)| !undeclared(module))
+                .map(|(module, name)| model_problem(module, name)),
+        );
+    }
+
     if found.is_empty() {
-        vec![make_check(
-            CheckStatus::Ok,
-            format!(
-                "Wiring: {dir_name}: {}, all {}",
-                plural(files.len()),
-                kind.done()
-            ),
-            None,
-        )]
+        vec![all_good(kind, files.len())]
     } else {
         found
     }
+}
+
+fn all_good(kind: Kind, files: usize) -> Check {
+    make_check(
+        CheckStatus::Ok,
+        format!(
+            "Wiring: {}: {}, all {}",
+            kind.dir(),
+            plural(files),
+            kind.done()
+        ),
+        None,
+    )
 }
 
 /// Calls the app's hooks with the recorder installed.
@@ -326,11 +467,108 @@ fn record_hooks<H: Hooks>() -> Recorded {
     RECORDER.sync_scope(RefCell::new(Recorded::default()), || {
         H::jobs(&mut Jobs::new());
         H::tasks(&mut Tasks::default());
+        #[cfg(loco_db)]
+        {
+            let _ = crate::describe::models::<H>();
+            let migrations = H::migrations().list();
+            record(|recorded| {
+                recorded.migrations = migrations.into_iter().map(|(version, _)| version).collect();
+            });
+        }
         RECORDER.with(RefCell::take)
     })
 }
 
-pub fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Vec<Check> {
+/// The app's source directory, when the process runs in it: a checkout, not a
+/// deployed binary. The crate there must be the app's own.
+fn source_root<H: Hooks>() -> Option<PathBuf> {
+    let root = std::env::current_dir().ok()?;
+    is_source_of(&root, H::app_name()).then_some(root)
+}
+
+fn is_source_of(root: &Path, app: &str) -> bool {
+    let Ok(manifest) = fs::read_to_string(root.join("Cargo.toml")) else {
+        return false;
+    };
+    root.join("src").is_dir()
+        && Regex::new(r#"(?m)^name\s*=\s*"([^"]+)""#).is_ok_and(|re| {
+            re.captures_iter(&manifest)
+                .any(|c| c[1].replace('-', "_") == app)
+        })
+}
+
+/// Fails when a migration file exists that `Hooks::migrations` does not list.
+///
+/// The `migrations!` macro refuses to compile such a file, but Cargo does not
+/// rebuild the crate because a file nobody mentions was added. Looks only when
+/// the process runs in the app's source directory.
+#[cfg(loco_db)]
+pub fn check_migrations<H: Hooks>() -> crate::Result<()> {
+    source_root::<H>().map_or(Ok(()), |root| check_migrations_in::<H>(&root))
+}
+
+#[cfg(loco_db)]
+fn check_migrations_in<H: Hooks>(root: &Path) -> crate::Result<()> {
+    let recorded = Recorded {
+        migrations: H::migrations().list().into_iter().map(|m| m.0).collect(),
+        ..Recorded::default()
+    };
+    let missing = unlisted_migrations(&root.join("src/migrations"), &recorded);
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(crate::Error::Message(unlisted_migrations_message(&missing)))
+}
+
+#[cfg(loco_db)]
+fn unlisted_migrations_message(missing: &[String]) -> String {
+    let (names, lines) = (missing.join("`, `"), missing.join(", "));
+    format!(
+        "the migration `{names}` is not listed, so it would never run: add `{lines},` to the \
+         `migrations!` list in src/migrations/mod.rs, or name it there in a comment to leave it out"
+    )
+}
+
+/// The models of the app's source that `Hooks::models` does not list, as notes
+/// for the commands that print or use the list.
+#[cfg(all(loco_db, feature = "cli"))]
+pub fn unlisted_model_notes<H: Hooks>() -> Vec<String> {
+    let Some(root) = source_root::<H>() else {
+        return vec![];
+    };
+    let recorded = record_hooks::<H>();
+    unlisted_models(&root.join("src/models"), &recorded)
+        .iter()
+        .map(|(module, name)| {
+            let check = model_problem(module, name);
+            format!(
+                "{}. {}",
+                check.message,
+                check.description.unwrap_or_default()
+            )
+        })
+        .collect()
+}
+
+/// Logs every job, task, model or migration that exists and is not registered.
+///
+/// Once per process, and only when it runs in the app's source directory.
+pub fn warn_at_boot<H: Hooks>() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    if let Some(root) = source_root::<H>() {
+        ONCE.call_once(|| {
+            for check in check::<H>(&root).iter().filter(|check| !check.valid()) {
+                tracing::warn!(
+                    fix = check.description.as_deref().unwrap_or_default(),
+                    "{}",
+                    check.message
+                );
+            }
+        });
+    }
+}
+
+pub fn check<H: Hooks>(root: &Path) -> Vec<Check> {
     if !root.join("src").is_dir() {
         return vec![make_check(
             CheckStatus::NotConfigure,
@@ -338,11 +576,7 @@ pub fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Vec<Check> {
             Some("run `cargo loco doctor --wiring` from the app root".to_string()),
         )];
     }
-    let mut recorded = record_hooks::<H>();
-    recorded.jobs_optional = !matches!(
-        ctx.config.workers.mode,
-        crate::config::WorkerMode::BackgroundQueue
-    );
+    let recorded = record_hooks::<H>();
     Kind::ALL
         .iter()
         .flat_map(|kind| check_kind(*kind, root, Some(&recorded)))
@@ -354,6 +588,7 @@ mod tests {
     use tree_fs::{Tree, TreeBuilder};
 
     use super::*;
+    use crate::app::AppContext;
 
     fn app(files: &[(&str, &str)]) -> Tree {
         let mut builder = TreeBuilder::default();
@@ -466,7 +701,7 @@ mod tests {
         let recorded = Recorded {
             jobs: vec!["myapp::jobs::digest::DigestJob".to_string()],
             tasks: vec!["myapp::tasks::cleanup::Cleanup".to_string()],
-            jobs_optional: false,
+            ..Recorded::default()
         };
         let miss = |kind, stem, text: &str| runtime_problem(kind, stem, text, &recorded);
         assert!(miss(Kind::Jobs, "digest", JOB).is_none());
@@ -514,14 +749,96 @@ mod tests {
     }
 
     #[test]
-    fn an_unregistered_job_is_a_warning_outside_background_queue_mode() {
-        let recorded = Recorded {
-            jobs_optional: true,
+    fn a_model_missing_from_the_hook_is_not_ok_wherever_it_is_declared() {
+        let tree = app(&[
+            ("src/lib.rs", "pub mod models;\n"),
+            (
+                "src/models/mod.rs",
+                "pub mod post;\npub mod blog;\npub mod helper;\n",
+            ),
+            (
+                "src/models/post.rs",
+                "/// One post.\n#[model(crate = loco_rs::orm, timestamps)]\n#[belongs_to(user: User)]\n\
+                 pub struct Post {}\n#[loco_rs::orm::model]\nstruct Draft {}\n",
+            ),
+            (
+                "src/models/helper.rs",
+                "// #[model]\npub struct NotAModel;\n",
+            ),
+            ("src/models/blog/mod.rs", "pub mod tag;\n"),
+            ("src/models/blog/tag.rs", "#[model]\npub struct Tag {}\n"),
+        ]);
+        let mut recorded = Recorded {
+            models: vec![
+                "app::models::post::Post".to_string(),
+                // The same name elsewhere is another model.
+                "app::other::Tag".to_string(),
+            ],
             ..Recorded::default()
         };
-        let check = runtime_problem(Kind::Jobs, "digest", JOB, &recorded).expect("not registered");
-        assert_eq!(check.status, CheckStatus::NotConfigure);
-        assert!(check.valid());
+        let checks = check_kind(Kind::Models, &tree.root, Some(&recorded));
+        assert_eq!(statuses(&checks), [&CheckStatus::NotOk; 2]);
+        assert_eq!(
+            checks[0].message,
+            "Wiring: model `models::blog::tag::Tag` is not registered in Hooks::models"
+        );
+        assert_eq!(
+            checks[1].description.as_deref(),
+            Some("add: models.register::<crate::models::post::Draft>();")
+        );
+
+        recorded.models.extend([
+            "app::models::blog::tag::Tag".to_string(),
+            "app::models::post::Draft".to_string(),
+        ]);
+        let checks = check_kind(Kind::Models, &tree.root, Some(&recorded));
+        assert_eq!(checks[0].message, "Wiring: models: 2 files, all registered");
+    }
+
+    #[test]
+    fn a_migration_missing_from_the_list_is_not_ok() {
+        let tree = app(&[
+            ("src/lib.rs", "pub mod migrations;\n"),
+            (
+                "src/migrations/mod.rs",
+                "loco_rs::orm::migrations!(crate = loco_rs::orm;\n    m20260101_000001_posts,\n    \
+                 // m20260103_000001_later,\n);\n",
+            ),
+            ("src/migrations/m20260101_000001_posts.rs", ""),
+            ("src/migrations/m20260102_000001_comments.rs", ""),
+            ("src/migrations/m20260103_000001_later.rs", ""),
+            ("src/migrations/helpers.rs", ""),
+        ]);
+        let mut recorded = Recorded {
+            migrations: vec![20_260_101_000_001],
+            ..Recorded::default()
+        };
+        let checks = check_kind(Kind::Migrations, &tree.root, Some(&recorded));
+        assert_eq!(checks.len(), 1);
+        assert_eq!(checks[0].status, CheckStatus::NotOk);
+        assert_eq!(
+            checks[0].message,
+            "Wiring: migration `m20260102_000001_comments` is not listed in Hooks::migrations, so \
+             it never runs"
+        );
+
+        recorded.migrations.push(20_260_102_000_001);
+        let checks = check_kind(Kind::Migrations, &tree.root, Some(&recorded));
+        assert_eq!(statuses(&checks), [&CheckStatus::Ok]);
+    }
+
+    #[test]
+    fn only_the_apps_own_crate_is_its_source() {
+        let tree = app(&[
+            (
+                "Cargo.toml",
+                "[package]\nname = \"my-app\"\n[dependencies]\nother = \"1\"\n",
+            ),
+            ("src/lib.rs", ""),
+        ]);
+        assert!(is_source_of(&tree.root, "my_app"));
+        assert!(!is_source_of(&tree.root, "other"));
+        assert!(!is_source_of(&tree.root.join("src"), "my_app"));
     }
 
     #[test]
@@ -530,6 +847,31 @@ mod tests {
         assert!(
             runtime_problem(Kind::Controllers, "pages", "pub fn routes() {}", &recorded).is_none()
         );
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn an_unlisted_migration_stops_the_commands_that_run_migrations() {
+        let list = "loco_rs::orm::migrations!(crate = loco_rs::orm;\n";
+        let files = |list: String| {
+            app(&[
+                ("src/migrations/mod.rs", list.as_str()),
+                ("src/migrations/m20260102_000001_comments.rs", ""),
+            ])
+        };
+        let tree = files(format!("{list});\n"));
+        let error = check_migrations_in::<crate::tests_cfg::db::AppHook>(&tree.root)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.starts_with(
+                "the migration `m20260102_000001_comments` is not listed, so it would never run"
+            ),
+            "{error}"
+        );
+
+        let tree = files(format!("{list}    // m20260102_000001_comments,\n);\n"));
+        check_migrations_in::<crate::tests_cfg::db::AppHook>(&tree.root).unwrap();
     }
 
     #[test]
@@ -655,11 +997,10 @@ mod tests {
     }
 
     #[cfg(loco_db)]
-    #[tokio::test]
-    async fn without_a_src_directory_it_asks_for_the_app_root() {
-        let ctx = crate::tests_cfg::app::get_app_context().await;
+    #[test]
+    fn without_a_src_directory_it_asks_for_the_app_root() {
         let tree = app(&[("README.md", "")]);
-        let checks = check::<crate::tests_cfg::db::AppHook>(&ctx, &tree.root);
+        let checks = check::<crate::tests_cfg::db::AppHook>(&tree.root);
         assert_eq!(statuses(&checks), [&CheckStatus::NotConfigure]);
         assert!(checks[0].valid());
     }

@@ -56,9 +56,9 @@ fn verifiers_of<E: Executor>(db: &E) -> Arc<MessageVerifiers> {
 /// else the process-wide verifiers and the system clock (Rails' `Time.now`). Signing touches no
 /// database, so it needs none in scope.
 fn signer() -> (Arc<MessageVerifiers>, Timestamp) {
-    match Current::get() {
-        Ok(db) => (verifiers_of(&db), db.now()),
-        Err(_) => (MessageVerifiers::installed(), SystemClock.now()),
+    match Current::__peek() {
+        Some(db) => (verifiers_of(&db), db.now()),
+        None => (MessageVerifiers::installed(), SystemClock.now()),
     }
 }
 

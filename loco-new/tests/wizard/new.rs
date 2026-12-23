@@ -582,6 +582,12 @@ struct Tester {
 
 impl Tester {
     fn run_clippy(&self) -> Result<Output, std::io::Error> {
+        // What the app's own CI and the agent skill ask for: no warning at all,
+        // unknown lints of an older toolchain included.
+        cmd!("cargo", "clippy", "--all-targets", "--", "-D", "warnings")
+            .full_env(&self.env_map)
+            .dir(&self.dir)
+            .run()?;
         cmd!(
             "cargo",
             "clippy",

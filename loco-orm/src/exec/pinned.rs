@@ -196,7 +196,7 @@ impl Pin {
         };
         let inside = [
             id_of(&scope.exec),
-            id_of(&scope.caller.flatten()),
+            id_of(&scope.caller.and_then(|caller| caller.exec)),
             id_of(&scope.over),
         ];
         let me = Owner::now();
@@ -739,6 +739,7 @@ impl Db {
             core: Arc::clone(&begun.core),
             _db: PhantomData,
             block: None,
+            note: None,
         };
         drop(begun);
         Ok(Self {

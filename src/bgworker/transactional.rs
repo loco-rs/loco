@@ -19,7 +19,7 @@ use crate::Result;
 
 /// The transaction statements run in now, if one is open.
 pub(super) fn current() -> Option<Current> {
-    Current::get().ok().filter(Current::__in_transaction)
+    Current::__peek().filter(Current::__in_transaction)
 }
 
 /// Work that waits for the commit of the transaction it was asked for in.

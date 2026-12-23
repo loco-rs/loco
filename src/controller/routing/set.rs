@@ -99,7 +99,7 @@ impl RouteSet {
     #[track_caller]
     pub fn get<H, T>(&mut self, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::GET, path, handler))
@@ -109,7 +109,7 @@ impl RouteSet {
     #[track_caller]
     pub fn post<H, T>(&mut self, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::POST, path, handler))
@@ -119,7 +119,7 @@ impl RouteSet {
     #[track_caller]
     pub fn put<H, T>(&mut self, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::PUT, path, handler))
@@ -129,7 +129,7 @@ impl RouteSet {
     #[track_caller]
     pub fn patch<H, T>(&mut self, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::PATCH, path, handler))
@@ -139,7 +139,7 @@ impl RouteSet {
     #[track_caller]
     pub fn delete<H, T>(&mut self, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::DELETE, path, handler))
@@ -149,7 +149,7 @@ impl RouteSet {
     #[track_caller]
     pub fn head<H, T>(&mut self, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::HEAD, path, handler))
@@ -159,7 +159,7 @@ impl RouteSet {
     #[track_caller]
     pub fn options<H, T>(&mut self, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::OPTIONS, path, handler))
@@ -169,7 +169,7 @@ impl RouteSet {
     #[track_caller]
     pub fn any<H, T>(&mut self, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::ANY, path, handler))
@@ -188,7 +188,7 @@ impl RouteSet {
     #[track_caller]
     pub fn on<H, T>(&mut self, verbs: impl Into<Verbs>, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(verbs.into(), path, handler))
@@ -199,7 +199,7 @@ impl RouteSet {
     #[track_caller]
     pub fn root<H, T>(&mut self, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.push(Route::handler(Verbs::GET, "/", handler))
@@ -440,7 +440,7 @@ impl RouteSet {
     /// When no route has that name.
     pub fn replace<H, T>(&mut self, name: &str, handler: H) -> Result<&mut Route>
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         let index = self.index_of(name)?;

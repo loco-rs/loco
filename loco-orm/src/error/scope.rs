@@ -1,0 +1,167 @@
+//! [`ScopeError`]: a statement that had no database to run on, reported even when its result
+//! is dropped.
+
+use std::backtrace::Backtrace;
+use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, PoisonError, RwLock};
+
+/// A statement without `.on(..)` that had nothing to run on: no database is in scope, or a
+/// [`Db::begin`](crate::Db::begin) guard it does not name is open.
+///
+/// It is a mistake in the code, never in the data, and the statement did not run. So it is not
+/// lost when nobody looks at it (`tokio::spawn` with the handle dropped, `let _ = ..`): once the
+/// last copy is dropped without having been shown (`Display` or `Debug`), it is given to
+/// [`on_unseen_scope_error`], or logged with `tracing::error!` when no function is set.
+#[derive(Clone)]
+pub struct ScopeError(Arc<Unseen>);
+
+struct Unseen {
+    message: &'static str,
+    raised: Backtrace,
+    seen: AtomicBool,
+}
+
+type Report = Arc<dyn Fn(&str, Option<&str>) + Send + Sync>;
+
+/// What reports an unseen error, and the crates whose functions are not the app's.
+static REPORT: RwLock<Option<(Report, &'static [&'static str])>> = RwLock::new(None);
+
+/// Set what a [`ScopeError`] dropped unseen is given to: its message, and the function the
+/// statement was run in when the backtrace names it. One for the process; the last one set wins.
+///
+/// `libraries` are the crates between the app and this one, each as `"name::"`: the function
+/// named is the first that is in none of them.
+pub fn on_unseen_scope_error(
+    libraries: &'static [&'static str],
+    report: impl Fn(&str, Option<&str>) + Send + Sync + 'static,
+) {
+    *REPORT.write().unwrap_or_else(PoisonError::into_inner) = Some((Arc::new(report), libraries));
+}
+
+impl ScopeError {
+    #[cold]
+    pub(crate) fn new(message: &'static str) -> Self {
+        Self(Arc::new(Unseen {
+            message,
+            raised: Backtrace::force_capture(),
+            seen: AtomicBool::new(false),
+        }))
+    }
+
+    /// What went wrong and how to fix it.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        self.0.seen.store(true, Ordering::Relaxed);
+        self.0.message
+    }
+}
+
+impl fmt::Display for ScopeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.message())
+    }
+}
+
+impl fmt::Debug for ScopeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ScopeError").field(&self.message()).finish()
+    }
+}
+
+impl Drop for Unseen {
+    fn drop(&mut self) {
+        // A panic says more than this error, and a second one in here would abort.
+        if *self.seen.get_mut() || std::thread::panicking() {
+            return;
+        }
+        let trace = self.raised.to_string();
+        let set = REPORT
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some((report, libraries)) = set {
+            report(self.message, raised_in(&trace, libraries).as_deref());
+        } else {
+            let place = raised_in(&trace, &[]);
+            tracing::error!(place = place.as_deref(), "{}", self.message);
+        }
+    }
+}
+
+/// The first function of a printed backtrace that is neither this crate's, a runtime's, the
+/// standard library's nor in `libraries`, with its line when the build has one: `app::posts::create (src/posts.rs:12)`.
+fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
+    const LIBRARIES: [&str; 7] = [
+        "loco_orm::",
+        "tokio::",
+        "futures_util::",
+        "futures_core::",
+        "std::",
+        "core::",
+        "alloc::",
+    ];
+    let mut lines = trace.lines().map(str::trim).peekable();
+    while let Some(line) = lines.next() {
+        let Some((number, name)) = line.split_once(": ") else {
+            continue;
+        };
+        if number.parse::<u32>().is_err() {
+            continue;
+        }
+        // `<T as Trait>::method`: `T` is whose code it is. `name[hash]::..` is a crate of the
+        // v0 mangling.
+        let owner = name.trim_start_matches(['<', '&']);
+        let owner = match owner.split_once('[') {
+            Some((name, rest)) if rest.find("]::").is_some_and(|at| at <= 16) => {
+                format!("{name}::")
+            }
+            _ => owner.to_string(),
+        };
+        if !owner.contains("::")
+            || LIBRARIES
+                .iter()
+                .chain(libraries)
+                .any(|library| owner.starts_with(library))
+        {
+            continue;
+        }
+        // `create::{{closure}}`, or `create::{closure#2}` in the v0 mangling.
+        let name = name.split("::{").next().unwrap_or(name).to_string();
+        let at = lines
+            .peek()
+            .and_then(|next| next.strip_prefix("at "))
+            .map(|at| {
+                // `path:line:column`, without the column.
+                at.rsplit_once(':').map_or(at, |(place, _)| place)
+            });
+        return Some(at.map_or_else(|| name.clone(), |at| format!("{name} ({at})")));
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::raised_in;
+
+    #[test]
+    fn the_first_frame_of_the_app_is_named() {
+        let trace = "   0: std::backtrace::Backtrace::create\n\
+                     \x20  1: loco_orm::error::scope::ScopeError::new\n\
+                     \x20            at /src/scope.rs:40:21\n\
+                     \x20  2: <loco_orm::query::Query<M> as core::future::Future>::poll\n\
+                     \x20  3: framework::controller::run\n\
+                     \x20  4: app::controllers::posts::create::{{closure}}::{{closure}}\n\
+                     \x20            at ./src/controllers/posts.rs:12:30\n\
+                     \x20  5: tokio::runtime::task::core::poll\n";
+        assert_eq!(
+            raised_in(trace, &["framework::"]).as_deref(),
+            Some("app::controllers::posts::create (./src/controllers/posts.rs:12)")
+        );
+        assert_eq!(
+            raised_in("   0: std::thread::start\n   1: __clone\n", &[]),
+            None
+        );
+        assert_eq!(raised_in("disabled backtrace", &[]), None);
+    }
+}

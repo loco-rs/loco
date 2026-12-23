@@ -911,8 +911,9 @@ finds new things. Allow them where they occur:
   `#![allow(clippy::missing_errors_doc, clippy::too_long_first_doc_paragraph)]`
   at the top of `src/controllers/mod.rs`.
 - Without `#[async_trait]`, a `perform`, `run` or hook that awaits nothing gets
-  `unused_async_trait_impl`: put `#[allow(clippy::unused_async_trait_impl)]` on
-  it.
+  `unused_async_trait_impl` from Rust 1.98 on: put
+  `#[allow(unknown_lints, clippy::unused_async_trait_impl)]` on it. Older
+  versions do not know the lint, which is what `unknown_lints` is for.
 
 ### Step 13: carry the migration records over
 

@@ -38,6 +38,21 @@ pub enum Endpoint {
     Mount(MountTarget),
 }
 
+/// What a route runs: an axum handler over [`AppContext`]. Every handler is one; the trait is
+/// here for the error a function that is not a handler gets.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a route handler",
+    label = "this function cannot be a route's handler",
+    note = "put `#[debug_handler]` on the function: the error then points at the argument or the return type that is wrong",
+    note = "the extractor that reads the body (`Json`, `Form`, `Valid<Json<..>>`, `Multipart`, `Bytes`, `String`) must be the last argument, and there can be only one",
+    note = "every other argument must be an extractor, such as `State(ctx): State<AppContext>` or `Path(id): Path<i64>`",
+    note = "it must be `async` and return a response, `Result<Response>`: a model is not one; build a type of `src/views/` from it and return `format::json(PostView::from(post))`"
+)]
+pub trait RouteHandler<T>: axum::handler::Handler<T, AppContext> {}
+
+#[diagnostic::do_not_recommend]
+impl<H, T> RouteHandler<T> for H where H: axum::handler::Handler<T, AppContext> {}
+
 /// A handler a route runs, known by its type.
 #[derive(Clone)]
 pub struct HandlerTarget {
@@ -49,7 +64,7 @@ pub struct HandlerTarget {
 impl HandlerTarget {
     pub(crate) fn of<H, T>(handler: H) -> Self
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         Self {
@@ -225,7 +240,7 @@ impl Route {
     #[track_caller]
     pub(crate) fn handler<H, T>(verbs: Verbs, path: &str, handler: H) -> Self
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         let target = HandlerTarget::of(handler);
@@ -486,7 +501,7 @@ impl Route {
     /// and action follow the new handler.
     pub(crate) fn set_handler<H, T>(&mut self, handler: H)
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         let target = HandlerTarget::of(handler);

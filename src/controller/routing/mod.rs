@@ -17,7 +17,9 @@ pub use params::{path, PathArgs, PathParams};
 pub use pattern::{Pattern, Segment};
 pub use report::{RouteFilter, RouteReport, RouteRow};
 pub use resources::{Extras, IntoResources, PathNames, Resources};
-pub use route::{Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, RedirectTarget, Route};
+pub use route::{
+    Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, RedirectTarget, Route, RouteHandler,
+};
 pub use set::RouteSet;
 pub use table::{Recognized, RouteTable};
 pub use verbs::Verbs;

@@ -442,15 +442,18 @@ impl AppContext {
 
     /// [`Self::db_scope`], unless the caller's scope is already on this app's
     /// database: then `make`'s future runs in that one, so a job or task run
-    /// inline from a request (or a test transaction) sees the caller's open rows. A
-    /// scope on any other database is left for this app's own.
+    /// inline from a request (or a test transaction) sees the caller's open rows. It
+    /// gets a scope of its own there: a `begin()` guard the caller holds is not the
+    /// job's. A scope on any other database is left for this app's own.
     pub(crate) async fn job_scope<F: std::future::Future>(
         &self,
         make: impl FnOnce() -> F,
     ) -> F::Output {
         #[cfg(loco_db)]
-        if crate::db::own::runs_on(&self.db) {
-            return make().await;
+        if crate::db::own::runs_on(&self.db)
+            && let Some(current) = crate::orm::Current::__peek()
+        {
+            return current.__scope_with(make).await;
         }
         self.db_scope(make).await
     }
@@ -526,7 +529,7 @@ impl AppContext {
     /// See [`RouteTable::path`].
     pub fn path<H, T>(&self, handler: H, params: impl PathParams) -> Result<String>
     where
-        H: axum::handler::Handler<T, Self>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.routes.path(handler, params)
@@ -546,7 +549,7 @@ impl AppContext {
     /// See [`RouteTable::path`].
     pub fn url_for<H, T>(&self, handler: H, params: impl PathParams) -> Result<String>
     where
-        H: axum::handler::Handler<T, Self>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         Ok(format!(
@@ -828,8 +831,8 @@ pub trait Hooks: Send + 'static {
     /// Lists the app's [`Job`](crate::jobs::Job) types (`jobs.register::<NotifyCommentersJob>()`),
     /// so a worker can run what `perform_later` queued. Defaults to none.
     ///
-    /// A job that is not listed fails when a worker picks it up, with an
-    /// error that names it.
+    /// `perform_later` refuses a job that is not listed, with an error that
+    /// names the line to add.
     fn jobs(_jobs: &mut crate::jobs::Jobs) {}
 
     /// Lists the app's models (`models.register::<Post>()`): what `cargo loco

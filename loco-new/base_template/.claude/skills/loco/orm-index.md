@@ -1255,6 +1255,7 @@ since they restate the trait's own API.
 - `enum` **Op** — What a write did to a row, as the hooks see it (and [`Error::Aborted`] names it)
 - `enum` **Phase** — When the connection was lost
 - `type` **Result** — Result alias used across the crate
+- `struct` **ScopeError** — A statement without `.on(..)` that had nothing to run on: no database is in scope, or a `Db::begin`…
 - `enum` **TimeoutSource** — Who raised a statement timeout
 - `enum` **UseContext** — Why a deprecated association was used (Rails' `context:` of…
 - `struct` **ValidationErrors** — Validation failures, one entry per column or, for a rule that is not about one column, per name…
@@ -1262,6 +1263,7 @@ since they restate the trait's own API.
 - `struct` **Warning**` { level: String, message: String, sqlstate: String, sql: String }` — One warning a statement raised
 - `fn` **humanize**`(name: &str) -> String` — `"price_estimate"` / `"PriceEstimate"` as Rails' `humanize`: `"Price estimate"`; a trailing `_id`…
 - `fn` **interpolate**`(text: &str, attribute: Option<&str>, count: Option<&str>, value: Option<&str>) -> String` — Replace `%{attribute}`, `%{count}` and `%{value}` in a message (Rails' I18n interpolation of the…
+- `fn` **on_unseen_scope_error**`(libraries: &[&str], report: impl Trait)` — Set what a [`ScopeError`] dropped unseen is given to: its message, and the function the statement…
 
 ### `AssociationUse`
 
@@ -1330,6 +1332,7 @@ since they restate the trait's own API.
 - `variant` **Refused** — A statement a protected session does not run (`Db::pinned_protected`), and why
 - `variant` **ReplaceNotSaved** — Replacing a collection (`firm.accounts = [..]`) could not save one of the new members: a failed…
 - `variant` **RolledBack** — `commit` was called after `set_rollback_only`; the work was rolled back
+- `variant` **Scope** — A statement without `.on(..)` that had no database to run on, or that would have missed the open…
 - `variant` **SerializationFailure** — Serializable or repeatable-read conflict
 - `variant` **Stale** — Optimistic lock failure
 - `variant` **StatementTimeout** — The statement ran past its deadline
@@ -1439,6 +1442,10 @@ since they restate the trait's own API.
 - `variant` **BeforeSend** — Nothing was sent; safe to retry
 - `variant` **Commit** — The commit was sent; the outcome is unknown
 - `variant` **InTransaction** — Inside a transaction: the transaction is gone, its work was not committed
+
+### `ScopeError`
+
+- `fn` **message**`(self: &Self) -> &str` — What went wrong and how to fix it
 
 ### `TimeoutSource`
 

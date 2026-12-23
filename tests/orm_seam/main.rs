@@ -11,6 +11,7 @@ mod cut_short;
 mod isolation;
 mod key_rotation;
 mod loco_1;
+mod mistakes;
 mod own_database;
 mod pretty_backtrace;
 mod schema_dump;

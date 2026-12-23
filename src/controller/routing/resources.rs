@@ -11,7 +11,6 @@ use super::{
     set::RouteSet,
     verbs::Verbs,
 };
-use crate::app::AppContext;
 
 /// The seven standard actions, in the order Rails draws them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -65,7 +64,7 @@ macro_rules! extra_verb {
         #[track_caller]
         pub fn $method<H, T>(&mut self, path: &str, handler: H) -> &mut Route
         where
-            H: axum::handler::Handler<T, AppContext>,
+            H: crate::controller::routing::RouteHandler<T>,
             T: 'static,
         {
             self.add($verbs, path, handler)
@@ -103,7 +102,7 @@ impl Extras {
     #[track_caller]
     fn add<H, T>(&mut self, verbs: Verbs, path: &str, handler: H) -> &mut Route
     where
-        H: axum::handler::Handler<T, AppContext>,
+        H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
         self.routes.push(Route::handler(verbs, path, handler));
@@ -170,7 +169,7 @@ macro_rules! action_method {
         #[track_caller]
         pub fn $method<H, T>(&mut self, handler: H) -> &mut Self
         where
-            H: axum::handler::Handler<T, AppContext>,
+            H: crate::controller::routing::RouteHandler<T>,
             T: 'static,
         {
             self.actions

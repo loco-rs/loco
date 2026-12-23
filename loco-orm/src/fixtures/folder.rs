@@ -10,20 +10,21 @@
 //! - a missing `id` is `identify(label)`, and missing `created_at` / `updated_at` (and the
 //!   `_on` forms) are the load time.
 //!
-//! Tables are written parents first, by their foreign keys, after every table of the folder
+//! A reference to a label its file does not have is an error that names the row, the key and
+//! the label. Tables are written parents first, by their foreign keys, after every table of the folder
 //! is emptied.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::{
-    bind_of, collect_yml, disable_referential_integrity, identify, identify_uuid, interpolate,
-    parse, plain, restore_referential_integrity, scalar_text, Row,
+    bind_of, check_foreign_keys, collect_yml, disable_referential_integrity, identify,
+    identify_uuid, interpolate, parse, plain, restore_referential_integrity, scalar_text, Row,
 };
 use crate::ast::Statement;
 use crate::error::{Error, Result};
 use crate::exec::{Dialect, Executor, Primary};
-use crate::migrate::reflect::{DbColumn, DbColumnType, Reflect};
+use crate::migrate::reflect::{DbColumn, DbColumnType, DbForeignKey, Reflect};
 use crate::model::{ColumnInfo, Keyed};
 use crate::render::quote::{ident, ident_list};
 use crate::types::{Bind, Id, LogicalType, Timestamp};
@@ -88,21 +89,18 @@ impl FixtureFolder {
     /// Empty every table of the folder, then write its rows, and return how many were written.
     ///
     /// # Errors
-    /// A key that is neither a column nor a reference, a value the column cannot take, or the
-    /// database refusing a row.
+    /// A key that is neither a column nor a reference, a label the referenced file does not
+    /// have, a value the column cannot take, or the database refusing a row.
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
         let now = db.now();
-        let mut schema: BTreeMap<&str, (Vec<DbColumn>, Vec<String>)> = BTreeMap::new();
+        let mut schema: Schema<'_> = BTreeMap::new();
         for set in &self.tables {
             let columns = db.schema().columns(&set.table).await?;
-            let parents = db
-                .schema()
-                .foreign_keys(&set.table)
-                .await?
-                .into_iter()
-                .map(|k| k.to_table)
-                .collect();
-            schema.insert(&set.table, (columns, parents));
+            let keys = db.schema().foreign_keys(&set.table).await?;
+            schema.insert(&set.table, (columns, keys));
+        }
+        for set in &self.tables {
+            self.check_labels(set, &schema[set.table.as_str()])?;
         }
         let order = parents_first(&self.tables, &schema);
         disable_referential_integrity(db).await?;
@@ -120,12 +118,47 @@ impl FixtureFolder {
             }
         }
         restore_referential_integrity(db).await?;
+        check_foreign_keys(db, &self.table_names()).await?;
         if db.dialect() == Dialect::Postgres {
             for set in &order {
                 reset_sequence(db, &set.table, &schema[set.table.as_str()].0).await?;
             }
         }
         Ok(written)
+    }
+
+    /// Each `user: ann` of `set` whose foreign key points at a table of this folder must name a
+    /// row of it. The folder's tables are emptied first, so no other row can be meant.
+    fn check_labels(
+        &self,
+        set: &FolderTable,
+        (columns, keys): &(Vec<DbColumn>, Vec<DbForeignKey>),
+    ) -> Result<()> {
+        for row in &set.rows {
+            for (key, value) in &row.values {
+                if columns.iter().any(|c| c.name == *key) {
+                    continue;
+                }
+                let column = format!("{key}_id");
+                let Some(parent) = keys
+                    .iter()
+                    .find(|k| k.columns == [column.as_str()])
+                    .and_then(|k| self.tables.iter().find(|t| t.table == k.to_table))
+                else {
+                    continue;
+                };
+                let label = interpolate(value, &row.label)
+                    .ok()
+                    .and_then(|value| scalar_text(&value));
+                if let Some(problem) = label.and_then(|label| parent.missing(&label)) {
+                    return Err(Error::Configuration(format!(
+                        "fixtures {} `{}`: `{key}: {problem}",
+                        set.table, row.label
+                    )));
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The `M` row labelled `label` (Rails' `posts(:hello)`): found by the `id` the row gives,
@@ -163,6 +196,48 @@ impl FixtureFolder {
     }
 }
 
+impl FolderTable {
+    /// Why the reference `label` finds no row here; `None` when it does. A reference is
+    /// `identify(label)`, so a row that gives its own `id` is not found by its label.
+    fn missing(&self, label: &str) -> Option<String> {
+        let Self { table, rows } = self;
+        let id = |row: &Row| row.values.get("id").and_then(scalar_text);
+        let hashes = [
+            identify(label).to_string(),
+            identify_uuid(label).to_string(),
+        ];
+        if rows.iter().any(|row| match id(row) {
+            None => row.label == label,
+            Some(id) => hashes.contains(&id),
+        }) {
+            return None;
+        }
+        if let Some(id) = rows.iter().find(|row| row.label == label).and_then(id) {
+            return Some(format!(
+                "{label}` does not find the {table} row `{label}`, because that row gives its own \
+                 `id`: write the column with that id, {id}, or leave the `id` out of the row"
+            ));
+        }
+        let labels: Vec<String> = rows
+            .iter()
+            .take(10)
+            .map(|row| format!("`{}`", row.label))
+            .collect();
+        let more = if rows.len() > 10 { ", .." } else { "" };
+        Some(format!(
+            "{label}` names no row: the {table} fixtures have no `{label}`, they have {}{more}",
+            if labels.is_empty() {
+                "no rows".to_string()
+            } else {
+                labels.join(", ")
+            }
+        ))
+    }
+}
+
+/// A table's columns and foreign keys, by table.
+type Schema<'a> = BTreeMap<&'a str, (Vec<DbColumn>, Vec<DbForeignKey>)>;
+
 /// `admin/users.yml` under `dir` is `admin_users`.
 fn table_name(dir: &Path, path: &Path) -> String {
     let relative = path.strip_prefix(dir).unwrap_or(path).with_extension("");
@@ -175,15 +250,13 @@ fn table_name(dir: &Path, path: &Path) -> String {
 
 /// The tables ordered so a table comes after the tables its foreign keys point at. A cycle
 /// keeps file order for the tables in it.
-fn parents_first<'a>(
-    tables: &'a [FolderTable],
-    schema: &BTreeMap<&str, (Vec<DbColumn>, Vec<String>)>,
-) -> Vec<&'a FolderTable> {
+fn parents_first<'a>(tables: &'a [FolderTable], schema: &Schema<'_>) -> Vec<&'a FolderTable> {
     let mut placed: Vec<&FolderTable> = Vec::new();
     let mut left: Vec<&FolderTable> = tables.iter().collect();
     while !left.is_empty() {
         let ready = left.iter().position(|t| {
-            schema[t.table.as_str()].1.iter().all(|parent| {
+            schema[t.table.as_str()].1.iter().all(|key| {
+                let parent = &key.to_table;
                 *parent == t.table
                     || placed.iter().any(|p| p.table == *parent)
                     || !left.iter().any(|l| l.table == *parent)

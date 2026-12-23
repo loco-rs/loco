@@ -17,7 +17,7 @@ impl Job for NotifyCommentersJob {
     type Args = Json<NotifyCommentersJobArgs>;
 
     // Drop the `allow` once `perform` awaits something.
-    #[allow(clippy::unused_async_trait_impl)]
+    #[allow(unknown_lints, clippy::unused_async_trait_impl)]
     async fn perform(_ctx: &AppContext, Json(_args): Json<NotifyCommentersJobArgs>) -> Result<()> {
         // TODO: the work goes here.
         Ok(())

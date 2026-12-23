@@ -84,8 +84,15 @@ is `.filter(params.tag.as_deref().map(|t| Post::slug.eq(t)))`.
 
 ## 3. "the trait bound ... is not satisfied" on a handler — add `#[debug_handler]`
 
-Axum reports handler signature problems as an unreadable trait-bound wall that
-names none of the offending types.
+A function that cannot be a route's handler is refused where the route is
+drawn, and the notes list the rules it may have broken:
+
+```
+`fn(Json<PostParams>, State<AppContext>) -> ... {create}` is not a route handler
+```
+
+`#[debug_handler]` goes further: it names the argument or the return type that
+is wrong.
 
 ```rust
 #[debug_handler]                    // <- this, always, on every handler
@@ -99,7 +106,16 @@ problem. Without it you are guessing. The usual underlying causes:
 
 - an extractor that is not last when it consumes the body (`Json<T>`,
   `Form<T>`, `Multipart` must come **last** in the argument list)
-- a return type that is not a response (handlers return `Result<Response>`)
+- a return type that is not a response (handlers return `Result<Response>`). A
+  model is not one, and neither is it a JSON body:
+
+  ```
+  `fn(Path<i64>) -> ... {show}` is not a route handler
+  `Post` cannot be sent as JSON: it does not implement `serde::Serialize`
+  ```
+
+  Do **not** derive `Serialize` on the model: every column would go on the wire.
+  Write a struct in `src/views/`, and send `format::json(PostView::from(post))`.
 - a parameter type that is not an extractor at all
 
 ## 4. "`AppContext: FromRef<()>` is not satisfied" / state type mismatch
@@ -166,7 +182,15 @@ the column (`Option<String>` for a nullable column), and run
 
 The mirror failure is at runtime: a struct field with no column (the migration
 was never run, or names the column differently) fails at the first query that
-reads the table.
+reads the table. `cargo loco doctor`, `cargo loco db migrate` and a boot in
+development compare every model of `Hooks::models` with its table and say it
+before that:
+
+| Said at boot | Then, at the first query |
+|---|---|
+| `` `SluggedPost.slug`: the table `posts` has no such column. Write the migration that adds it, or run `cargo loco db migrate` `` | `database error: no such column: posts.slug` on SQLite, `database error: column posts.slug does not exist` on PostgreSQL |
+| `` `Comment`: the table `comments` does not exist. Write the migration that creates it, or run `cargo loco db migrate` `` | `database error: no such table: comments` on SQLite, `database error: relation "comments" does not exist` on PostgreSQL |
+| `` `Post.subtitle`: the column accepts NULL, and reading one fails. Declare the field as an `Option`, or make the column NOT NULL in a migration `` | `cannot decode Post.subtitle: NULL in a column declared NOT NULL`, at the first row that has a `NULL` |
 
 Related compile errors, all from the `#[model]` struct:
 
@@ -196,14 +220,18 @@ is not there, the handler was never drawn in `src/routes.rs`.
 This is what generating instead of hand-writing prevents. The fix is not to add
 the line by hand — it is to check why the generator did not run.
 
-The same failure shape applies to jobs (never registered in `Hooks::jobs`,
-so `perform_later` goes nowhere) and tasks (absent from the list `cargo loco task` prints).
+The same happens to a job, a task, a model or a migration that exists and that
+no list names. `cargo loco doctor --wiring`, run from the project root, finds
+them all and prints the line to add; a boot in development logs the same:
 
-`cargo loco doctor --wiring` finds all of these at once: a file under
-`src/controllers`, `src/jobs` or `src/tasks` that is not declared in its
-`mod.rs`, or a job, task or controller that is declared but never registered
-in `src/app.rs`. Each finding prints the line to add. Run it from the project
-root.
+| Not listed | `doctor --wiring` says | Without it |
+|---|---|---|
+| a job | `` Wiring: job `jobs::notify_author_job::NotifyAuthorJob` is not registered in Hooks::jobs ``, and `add: jobs.register::<crate::jobs::notify_author_job::NotifyAuthorJob>();` | `perform_later` fails, in every `workers.mode`: `` the job `NotifyAuthorJob` is not listed in `Hooks::jobs`, so no worker would run it: add `jobs.register::<crate::jobs::NotifyAuthorJob>();` to `fn jobs` in src/app.rs `` |
+| a model | `` Wiring: model `models::post::Post` is not registered in Hooks::models ``, and `add: models.register::<crate::models::post::Post>();` | `describe` and the console do not know it, and its table is not checked. Queries work. |
+| a migration | `` Wiring: migration `m20260102_101500_create_comments` is not listed in Hooks::migrations, so it never runs ``, and `` add: m20260102_101500_create_comments, to the `migrations!` list in src/migrations/mod.rs `` | the app does not compile: `` the migration `m20260102_101500_create_comments` is not listed, so it would never run: add `m20260102_101500_create_comments,` to this list, or name it in a comment here to leave it out ``. If Cargo saw no change and did not rebuild, `db migrate` and `db status` say it. |
+
+A migration you want to keep out of the list for now is named in a comment
+there: `// m20260102_101500_create_comments`.
 
 ## 10. Raw SQL: the escape hatch
 
@@ -254,9 +282,7 @@ this table:
 | cannot find `JsonValidate` / `FormValidate` / `QueryValidate` | 1.x names: `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
 | `X` does not implement `Validatable` | on a model, put `#[validate(..)]` on the fields instead; otherwise implement `validator()` returning a boxed `Validate` value |
 | `X` does not implement `Mailer` / `Notifier` / `ViewRenderer` / `TenantModel` / `WebhookSource` / `OAuthHandler` | implement the trait; the `note:` line says where it plugs in |
-
-The axum "handler does not implement `Handler`" family cannot be annotated by
-Loco (the trait is foreign): put `#[debug_handler]` on the handler, see section 3.
+| `X` is not a route handler / `X` cannot be sent as JSON | section 3 |
 
 ## 12. Boot fails: "config/<env>.yaml references environment variables that are not set"
 
@@ -327,6 +353,18 @@ At run time:
 | `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
 | `No handler registered for job` / `no handler found for job` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
+
+## 16. A write that did not happen, or did not roll back
+
+These compile, and some of them answer 200:
+
+| Message | Cause and fix |
+|---|---|
+| warning or error: ``unused `loco_rs::loco_orm::Run` that must be used``, with the note `a statement does nothing until it is awaited` | The `.await` is missing. New apps have `unused_must_use = "deny"` under `[lints.rust]` in `Cargo.toml`, which makes it an error; add it to an older app. |
+| ``configuration: no database in scope: run this inside db.scope(..) or name the database with .on(&db). A task started with `tokio::spawn` is outside the scope: start it with Loco's `spawn` `` | A query in a `tokio::spawn`ed task. When nobody awaits the task the request still answers 200; the error is in the log as `a statement did not run, and its error was dropped`, and goes to `ctx.errors`. Use `loco_rs::spawn`, or a job. |
+| ``configuration: a transaction opened with `begin()` is open here, and this statement does not name it: it would run on another connection, outside the transaction. Add `.on(&tx)`, or use `db.transaction(..)`, whose block runs its statements in the transaction. To run it outside on purpose, name the database: `.on(&db)` `` | As it says. Prefer the block: it commits and rolls back by itself. |
+| ``the response was not sent: `app::views::PostView` does not serialize to JSON: key must be a string. What the handler wrote to the database before this is saved`` | The 500 came after the write, as when a Rails view raises. Fix the type (here a map whose keys are not strings). The same goes for any error after a commit, such as `no route runs the handler` from `path()` (§14): what must not be saved without the response goes in the same `transaction(..)` block. |
+| ``configuration: fixtures posts `hello`: `user: anne` names no row: the users fixtures have no `anne`, they have `ann`, `bob` `` | A reference in `tests/fixtures/posts.yml` to a label that `users.yml` does not have. |
 
 ## Failures that are not your code
 

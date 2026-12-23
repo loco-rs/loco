@@ -24,6 +24,10 @@ default = ["console"]
 console = ["loco-rs/console"]
 {%- endif %}
 
+# A statement without `.await` does nothing: an error, not a warning.
+[lints.rust]
+unused_must_use = "deny"
+
 [workspace.dependencies]
 loco-rs = { {{settings.loco_version_text}} {%- if not settings.features.default_features  %}, default-features = false {%- endif %} }
 

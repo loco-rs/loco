@@ -14,10 +14,11 @@ use tokio::sync::Mutex;
 use crate::ast::Statement;
 use crate::driver::{self, JournalMode, PoolConfig, Row, RowCursor, Synchronous};
 pub use crate::error::Dialect;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, ScopeError};
 use crate::types::{truncate_micros, Timestamp};
 
 mod async_destroy;
+mod begun;
 mod cache;
 pub(crate) mod carry;
 mod erased;
@@ -1478,11 +1479,19 @@ impl<E: Primary> RawConnection<'_, E> {
 #[doc(hidden)]
 pub struct TaskScope {
     exec: Option<Arc<dyn DynExec>>,
-    #[allow(clippy::option_option, reason = "outer: not given; inner: value")]
-    caller: Option<Option<Arc<dyn DynExec>>>,
+    /// The `begin()` guards opened in this scope.
+    begun: begun::Begun,
+    caller: Option<Caller>,
     /// In a callback, the executor of the statement that runs it: what a pinned `Db` tells its
     /// own transaction from another task's by.
     over: Option<Arc<dyn DynExec>>,
+}
+
+/// The scope a [`Run::on`] statement was called in.
+#[derive(Clone, Default)]
+struct Caller {
+    exec: Option<Arc<dyn DynExec>>,
+    begun: begun::Begun,
 }
 
 tokio::task_local! { static SCOPED: TaskScope; }
@@ -1498,7 +1507,16 @@ pub(crate) fn enter_scope<F: Future>(
     fut: F,
 ) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
     let TaskScope { caller, over, .. } = scope_now();
-    SCOPED.scope(TaskScope { exec, caller, over }, fut)
+    let begun = begun::Begun::default();
+    SCOPED.scope(
+        TaskScope {
+            exec,
+            begun,
+            caller,
+            over,
+        },
+        fut,
+    )
 }
 
 /// `f` run synchronously with `exec` as the executor in scope, the caller kept.
@@ -1507,6 +1525,7 @@ fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
     SCOPED.sync_scope(
         TaskScope {
             exec: Some(exec),
+            begun: begun::Begun::default(),
             caller,
             over,
         },
@@ -1535,12 +1554,16 @@ pub(crate) fn on_scope<F: Future>(
     fut: F,
 ) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
     let TaskScope {
-        exec: caller, over, ..
+        exec: from,
+        begun,
+        over,
+        ..
     } = scope_now();
     SCOPED.scope(
         TaskScope {
             exec: Some(exec),
-            caller: Some(caller),
+            begun: begun::Begun::default(),
+            caller: Some(Caller { exec: from, begun }),
             over,
         },
         fut,
@@ -1552,9 +1575,10 @@ pub(crate) fn on_scope<F: Future>(
 pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
     let now = scope_now();
     match now.caller {
-        Some(exec) => {
+        Some(Caller { exec, begun }) => {
             let scope = TaskScope {
                 exec,
+                begun,
                 caller: None,
                 over: now.exec,
             };
@@ -1569,27 +1593,48 @@ impl Current {
     /// process-wide default: a statement outside every scope names its database with `.on(&db)`.
     ///
     /// # Errors
-    /// `Error::Configuration` when no scope is open.
+    /// `Error::Scope` when no scope is open, and while a [`Db::begin`] guard opened in
+    /// this scope is open on the same database: a statement that does not name the guard would
+    /// run on another connection, outside its transaction.
     pub fn get() -> Result<Self> {
-        caller_scope()
-            .map(|scoped| Self(Slot::Shared(scoped)))
-            .ok_or_else(|| {
-                Error::Configuration(
-                    "no database in scope: run this inside db.scope(..) or name the database \
-                 with .on(&db)"
-                        .into(),
-                )
-            })
+        let current = SCOPED.try_with(|s| {
+            let current = Self(Slot::Shared(s.exec.clone()?));
+            if s.begun.any() && s.begun.misses(&current) {
+                return Some(Err(begun::outside_the_guard()));
+            }
+            Some(Ok(current))
+        });
+        current.ok().flatten().unwrap_or_else(|| {
+            Err(Error::Scope(ScopeError::new(
+                "no database in scope: run this inside db.scope(..) or name the database \
+                 with .on(&db). A task started with `tokio::spawn` is outside the scope: \
+                 start it with Loco's `spawn`",
+            )))
+        })
+    }
+
+    /// The executor in scope, to ask it something rather than to run a statement on it.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __peek() -> Option<Self> {
+        caller_scope().map(|scoped| Self(Slot::Shared(scoped)))
+    }
+
+    /// [`Db::scope_with`] on this executor: work that is not the caller's own (a job run in
+    /// the foreground) gets a scope of its own, which no `begin()` guard of the caller is in.
+    #[doc(hidden)]
+    pub fn __scope_with<F: Future>(
+        &self,
+        make: impl FnOnce() -> F,
+    ) -> impl Future<Output = F::Output> {
+        let Slot::Shared(exec) = &self.0;
+        enter_scope(Some(Arc::clone(exec)), async move { make().await })
     }
 
     /// The database [`Current::get`] resolves to; in a transaction scope, the pool behind it.
     #[must_use]
     pub fn db() -> Option<Db> {
-        let current = Self::get().ok()?;
-        current
-            .__pool()
-            .cloned()
-            .or_else(|| Some(current.__tx_ref()?.core().pool.clone()))
+        Self::__peek()?.pool_behind()
     }
 
     /// The pool this executor runs on, or the one behind its transaction.
@@ -1745,9 +1790,12 @@ where
 /// `db.now()` gives it (Rails `Time.current`).
 ///
 /// # Errors
-/// `Error::Configuration` when no database resolves ([`Current::get`]).
+/// `Error::Scope` when no database resolves ([`Current::get`]).
 pub fn now() -> Result<Timestamp> {
-    Ok(Current::get()?.now())
+    match Current::__peek() {
+        Some(current) => Ok(current.now()),
+        None => Current::get().map(|current| current.now()),
+    }
 }
 
 /// Run `f` in a transaction on the database statements run on when none is named ([`Current`]):
@@ -1755,7 +1803,7 @@ pub fn now() -> Result<Timestamp> {
 /// block it joins that transaction. The transaction scopes itself, as `db.transaction(..)` does.
 ///
 /// # Errors
-/// `Error::Configuration` when no database resolves ([`Current::get`]); else `f`'s error, or the
+/// `Error::Scope` when no database resolves ([`Current::get`]); else `f`'s error, or the
 /// commit's.
 pub async fn transaction<F, T, Er>(f: F) -> Result<T, Er>
 where
@@ -1804,6 +1852,7 @@ where
             core,
             _db: PhantomData,
             block,
+            note: None,
         };
         return f(&view).await;
     }
@@ -2843,15 +2892,22 @@ impl Db {
     /// Begin a transaction and return its guard. Dropping the guard rolls back. The `BEGIN`
     /// is sent at once; [`Db::begin_with`] with `TxOptions::lazy()` waits for the first
     /// statement.
+    ///
+    /// The guard does not change where other statements run: each one names it, `.on(&tx)`.
+    /// While it is open, a statement on this database that names no executor fails, so none
+    /// runs outside the transaction unnoticed; `.on(&db)` runs one outside on purpose. In a
+    /// [`Db::transaction`] block statements run in the transaction without naming it.
     pub async fn begin(&self) -> Result<Transaction<'_>> {
-        self.begin_planned(&TxOptions::new(), false).await
+        self.begin_with(TxOptions::new()).await
     }
 
     /// Begin a transaction with options: isolation level, `read_only`,
     /// `deferrable`, per-transaction timeouts, lazy or eager `BEGIN`. `retry` is only
     /// honoured by [`Db::transaction_with`].
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>> {
-        self.begin_planned(&options, false).await
+        let mut tx = self.begin_planned(&options, false).await?;
+        tx.note = SCOPED.try_with(|s| s.begun.note(self)).ok();
+        Ok(tx)
     }
 
     /// The isolation level this handle gives a transaction that names none (Rails
@@ -3029,6 +3085,7 @@ impl Db {
             }),
             _db: PhantomData,
             block: None,
+            note: None,
         };
         self.inner
             .hooks
@@ -5385,6 +5442,8 @@ pub struct Transaction<'a> {
     /// A nested `db.transaction(..)` block joined into an open savepoint: that savepoint's
     /// rollback flag, depth and UUID (`None` for the transaction itself).
     block: Option<(Arc<AtomicBool>, u32, Arc<std::sync::OnceLock<String>>)>,
+    /// A [`Db::begin`] guard's entry in the scope it was opened in, gone when the guard is.
+    note: Option<begun::Note>,
 }
 
 /// Where a transaction is in its life (Rails `TransactionState`).
@@ -5426,6 +5485,7 @@ impl Transaction<'_> {
                 sp.depth,
                 Arc::clone(&sp.uuid),
             )),
+            note: None,
         }
     }
 
@@ -5435,6 +5495,7 @@ impl Transaction<'_> {
             core: Arc::clone(&self.core),
             _db: PhantomData,
             block: self.block.clone(),
+            note: None,
         })
     }
 
@@ -5891,6 +5952,7 @@ impl Transaction<'_> {
             core: Arc::clone(&self.core),
             _db: PhantomData,
             block: self.block.clone(),
+            note: None,
         }
     }
 }

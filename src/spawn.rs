@@ -7,7 +7,8 @@ use std::future::Future;
 /// Use it in app code in place of [`tokio::spawn`]. A tokio task does not
 /// inherit the caller's task-local state, so a future spawned with
 /// `tokio::spawn` from a request, job or task loses the app's database scope
-/// (its ORM calls fail with "no database in scope") and the request's clock
+/// (its ORM calls fail with "no database in scope", which is logged and sent
+/// to `ctx.errors` when nobody awaits the task) and the request's clock
 /// (a test's `travel_to` does not reach it). `spawn` takes the database the
 /// caller's ORM calls run on ([`loco_orm::Current::db`]) and the clock
 /// [`crate::clock::now`] reads, and runs the future inside both.

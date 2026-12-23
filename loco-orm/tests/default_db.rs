@@ -40,8 +40,8 @@ async fn tagged(t: &str) -> Db {
 #[tokio::test]
 async fn no_default_a_scope_is_the_way_in() {
     // No pool yet: nothing resolves, and that is an error, not a panic.
-    assert!(matches!(Current::get(), Err(Error::Configuration(_))));
-    assert!(matches!(loco_orm::now(), Err(Error::Configuration(_))));
+    assert!(matches!(Current::get(), Err(Error::Scope(_))));
+    assert!(matches!(loco_orm::now(), Err(Error::Scope(_))));
 
     // One pool open is not a default either: outside a scope nothing resolves, and the
     // error names both ways out.
@@ -53,7 +53,7 @@ async fn no_default_a_scope_is_the_way_in() {
         "{none}"
     );
     let out: Result<(), Error> = loco_orm::transaction(async |_| Ok(())).await;
-    assert!(matches!(out, Err(Error::Configuration(_))), "{out:?}");
+    assert!(matches!(out, Err(Error::Scope(_))), "{out:?}");
 
     // A scope resolves, nested scopes included; leaving it leaves nothing behind.
     let second = tagged("second").await;
@@ -66,7 +66,7 @@ async fn no_default_a_scope_is_the_way_in() {
             assert_eq!(tag().await.unwrap(), "second");
         })
         .await;
-    assert!(matches!(Current::get(), Err(Error::Configuration(_))));
+    assert!(matches!(Current::get(), Err(Error::Scope(_))));
 
     // `.on(&db)` works outside every scope.
     let (t,): (String,) = raw::query("SELECT tag FROM def_t")
@@ -91,7 +91,7 @@ async fn no_default_a_scope_is_the_way_in() {
     }));
     assert!(futures::poll!(cancelled.as_mut()).is_pending());
     drop(cancelled);
-    assert!(matches!(Current::get(), Err(Error::Configuration(_))));
+    assert!(matches!(Current::get(), Err(Error::Scope(_))));
     drop((first, second));
 }
 

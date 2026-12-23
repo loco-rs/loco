@@ -133,7 +133,7 @@ impl Ambient {
     /// The context now. The database in scope is the pool behind an open transaction, never the
     /// transaction: that one is going away too. With none in scope it is `db`.
     fn capture(db: &Db) -> Self {
-        let scope = Current::get().ok().and_then(|current| {
+        let scope = Current::__peek().and_then(|current| {
             let pinned = current
                 .__tx_ref()
                 .is_some_and(|at| at.core().fixture.load(Ordering::Relaxed));
@@ -169,6 +169,7 @@ impl Ambient {
         }
         let scope = TaskScope {
             exec: self.scope,
+            begun: super::begun::Begun::default(),
             caller: None,
             over: None,
         };

@@ -35,6 +35,7 @@ If **any** check comes back `NotOk`, the process exits with a non-zero status �
 | Check | Condition | What it does |
 |---|---|---|
 | Database | `sqlite` or `postgres` enabled | Connects, pings, and verifies access using `config.database`. |
+| Schema | `sqlite` or `postgres` enabled | Compares every model of `Hooks::models` with its table: a missing table or column, and a nullable column behind a field that is not an `Option`. `cargo loco db migrate` and a boot in development log the same. |
 | Queue | `workers.mode` is `BackgroundQueue` | Creates the queue provider and pings it; reports `NotConfigure` if no queue is set up. |
 | Initializer checks | any registered `Initializer` implements `check()` | Runs each one, prefixing its message with `Initializer {name}: `. |
 | Dotenv | always | Reports which `.env*` files fed config rendering, and whether they are safe. |
@@ -77,7 +78,22 @@ Environment: development
 
 This complements the [configuration reference](/docs/reference/configuration#loading-precedence) — if a setting doesn't look like what you expect, `doctor --config` shows you the config *after* file precedence, environment resolution, and Tera templating have all been applied, not just what's on disk. Secrets print as `[secret]`.
 
-## 5. Add your own checks
+## 5. Find what was never registered
+
+Rust has no autoloading, so a file no list names is never reached. `--wiring` reads `src/` and the lists of `src/app.rs`, and prints the line to add for each controller, job, task, model and migration it finds unlisted. Run it from the project root:
+
+```sh
+cargo loco doctor --wiring
+```
+
+```
+❌ Wiring: model `models::post::Post` is not registered in Hooks::models
+   add: models.register::<crate::models::post::Post>();
+```
+
+Some of these stop earlier. `perform_later` returns an error for a job that `Hooks::jobs` does not list, and a migration file that the `migrations!` list leaves out does not compile. A boot in development logs unlisted models as a warning.
+
+## 6. Add your own checks
 
 If you ship a custom [`Initializer`](/docs/how-to/add-middleware), implement its `check` method and `doctor` will pick it up automatically — no extra wiring needed:
 

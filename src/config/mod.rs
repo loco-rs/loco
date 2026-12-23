@@ -484,6 +484,14 @@ impl std::fmt::Display for Config {
     }
 }
 
+/// `url: <%= get_env(name="..", default="") %>` renders to `url: `, which YAML
+/// reads as null.
+pub(crate) fn null_is_empty<'de, D: serde::Deserializer<'de>>(
+    value: D,
+) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(value)?.unwrap_or_default())
+}
+
 #[cfg(test)]
 mod loading_tests;
 

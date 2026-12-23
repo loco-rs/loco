@@ -395,6 +395,7 @@ impl<J: Job> ConfiguredJob<J> {
     ) -> impl Future<Output = Result<String>> + Send {
         let job = self.serialize(args);
         async move {
+            check_listed::<J>(ctx)?;
             let (data, priority) = job?;
             let run_at = self.run_at(ctx)?;
             if self.unique.is_some() && run_at.is_some() {
@@ -426,6 +427,7 @@ impl<J: Job> ConfiguredJob<J> {
             .map(|args| self.serialize(args))
             .collect::<Result<Vec<_>>>();
         async move {
+            check_listed::<J>(ctx)?;
             let jobs = jobs?;
             if self.unique.is_some() {
                 return Err(Error::string(
@@ -636,9 +638,58 @@ fn connect<'a, J: Job>(
     Box::pin(queue.register_job::<J>(ctx))
 }
 
+/// The job names the app runs: `Hooks::jobs` and the framework's own. Boot
+/// keeps it in `ctx.shared_store`; a context made with the builder has none,
+/// and queues whatever it is given.
+struct Listed(Vec<&'static str>);
+
+/// Keeps the names `H` lists, for [`check_listed`].
+pub(crate) fn keep_listed<H: crate::app::Hooks>(ctx: &AppContext) {
+    let mut jobs = Jobs::new();
+    H::jobs(&mut jobs);
+    #[cfg_attr(
+        not(any(feature = "mailer", feature = "notifications")),
+        allow(unused_mut)
+    )]
+    let mut names = jobs.names;
+    #[cfg(feature = "mailer")]
+    {
+        use crate::mailer::{DeliverMailJob, MailerWorker, MultiMailerWorker};
+        names.extend([
+            MailerWorker::job_name(),
+            MultiMailerWorker::job_name(),
+            DeliverMailJob::job_name(),
+        ]);
+    }
+    #[cfg(feature = "notifications")]
+    names.push(crate::notifications::NotificationWorker::job_name());
+    ctx.shared_store.insert(Listed(names));
+}
+
+/// Refuses a job no worker would run, in every `workers.mode`: a job that
+/// works in development and fails in production is found too late.
+fn check_listed<J: Job>(ctx: &AppContext) -> Result<()> {
+    let name = J::job_name();
+    let listed = ctx
+        .shared_store
+        .get_ref::<Listed>()
+        .is_none_or(|listed| listed.0.contains(&name));
+    if listed {
+        return Ok(());
+    }
+    let ty = type_name::<J>();
+    let path = ty
+        .split_once("::")
+        .map_or_else(|| ty.to_string(), |(_, rest)| format!("crate::{rest}"));
+    Err(Error::Message(format!(
+        "the job `{name}` is not listed in `Hooks::jobs`, so no worker would run it: add \
+         `jobs.register::<{path}>();` to `fn jobs` in src/app.rs"
+    )))
+}
+
 /// The app's jobs, as `Hooks::jobs` lists them. A job that is not listed
-/// cannot be run by a worker: once queued, it fails there with an error that
-/// names it.
+/// cannot be queued: `perform_later` fails with an error that names the line to
+/// add.
 #[derive(Default)]
 pub struct Jobs {
     names: Vec<&'static str>,
