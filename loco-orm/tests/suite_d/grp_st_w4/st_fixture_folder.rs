@@ -142,6 +142,38 @@ async fn run(db: &Db, dir: &std::path::Path) -> Result<()> {
         .expect_err("unknown key");
     assert!(err.to_string().contains("nickname"), "{err}");
 
+    // A reference to a label that is not there says which one, and nothing is left behind.
+    for (posts, wanted) in [
+        (
+            "hello: { user: anne, title: Hello }\n",
+            "configuration: fixtures ff_posts `hello`: `user: anne` names no row: the ff_users \
+             fixtures have no `anne`, they have `ann`, `bob`",
+        ),
+        (
+            "hello: { user: bob, title: Hello }\n",
+            "configuration: fixtures ff_posts `hello`: `user: bob` does not find the ff_users row \
+             `bob`, because that row gives its own `id`: write the column with that id, 42, or \
+             leave the `id` out of the row",
+        ),
+        (
+            "hello: { user_id: 7, title: Hello }\n",
+            "Foreign key violations found in your fixture data",
+        ),
+    ] {
+        std::fs::write(
+            dir.join("ff_users.yml"),
+            "ann: { name: Ann }\nbob: { id: 42, name: Bob }\n",
+        )
+        .expect("rewrite");
+        std::fs::write(dir.join("ff_posts.yml"), posts).expect("rewrite");
+        let fixtures = FixtureFolder::read(dir)?;
+        let err = db
+            .transaction(async |tx| fixtures.load().on(tx).await)
+            .await
+            .expect_err("a dangling reference");
+        assert!(err.to_string().contains(wanted), "{err}");
+    }
+
     // A folder that does not exist holds no fixtures.
     assert!(FixtureFolder::read(dir.join("missing"))?
         .table_names()

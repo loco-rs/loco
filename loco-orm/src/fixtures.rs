@@ -1035,7 +1035,8 @@ impl Fixtures {
             db.__execute(statement).await?;
         }
         restore_referential_integrity(db).await?;
-        self.check_foreign_keys(db).await?;
+        let mine: Vec<&str> = self.tables.iter().map(|t| t.table).collect();
+        check_foreign_keys(db, &mine).await?;
         if db.dialect() == Dialect::Postgres {
             self.reset_pk_sequences(db).await?;
         }
@@ -1137,35 +1138,6 @@ impl Fixtures {
                 .await?;
         }
         restore_referential_integrity(db).await?;
-        Ok(())
-    }
-
-    /// After the load: every foreign key of the loaded tables must find its row (Rails'
-    /// `check_all_foreign_keys_valid!` under `verify_foreign_keys_for_fixtures`), or this is the
-    /// `RuntimeError` Rails raises, an [`Error::Configuration`] reading "Foreign key violations
-    /// found in your fixture data. Ensure you aren't referring to labels that don't exist on
-    /// associations. Error from database:" and then the database's finding, which names the table.
-    async fn check_foreign_keys<E: Primary>(&self, db: &E) -> Result<()> {
-        let mine: Vec<&str> = self.tables.iter().map(|t| t.table).collect();
-        if db.dialect() == Dialect::Postgres {
-            check_postgres_foreign_keys(db, &mine).await?;
-        } else {
-            // Rails' SQLite adapter: "Foreign key violations found: <tables>".
-            let rows = db.__fetch(plain("PRAGMA foreign_key_check")).await?;
-            let mut tables: Vec<String> = Vec::new();
-            for row in &rows {
-                let table = row.get_string(0)?.unwrap_or_default();
-                if mine.contains(&table.as_str()) && !tables.contains(&table) {
-                    tables.push(table);
-                }
-            }
-            if !tables.is_empty() {
-                return Err(fk_violation(&format!(
-                    "Foreign key violations found: {}",
-                    tables.join(", ")
-                )));
-            }
-        }
         Ok(())
     }
 
@@ -2480,7 +2452,34 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
 /// `SQLITE_MAX_VARIABLE_NUMBER` (PostgreSQL allows 65535).
 const MAX_BINDS: usize = 32_766;
 
-/// The error of [`Fixtures::check_foreign_keys`] for the database's finding `detail`.
+/// After a load: every foreign key of the loaded tables `mine` must find its row (Rails'
+/// `check_all_foreign_keys_valid!` under `verify_foreign_keys_for_fixtures`), or this is the
+/// `RuntimeError` Rails raises, an [`Error::Configuration`] reading "Foreign key violations
+/// found in your fixture data. Ensure you aren't referring to labels that don't exist on
+/// associations. Error from database:" and then the database's finding, which names the table.
+async fn check_foreign_keys<E: Primary>(db: &E, mine: &[&str]) -> Result<()> {
+    if db.dialect() == Dialect::Postgres {
+        return check_postgres_foreign_keys(db, mine).await;
+    }
+    // Rails' SQLite adapter: "Foreign key violations found: <tables>".
+    let rows = db.__fetch(plain("PRAGMA foreign_key_check")).await?;
+    let mut tables: Vec<String> = Vec::new();
+    for row in &rows {
+        let table = row.get_string(0)?.unwrap_or_default();
+        if mine.contains(&table.as_str()) && !tables.contains(&table) {
+            tables.push(table);
+        }
+    }
+    if tables.is_empty() {
+        return Ok(());
+    }
+    Err(fk_violation(&format!(
+        "Foreign key violations found: {}",
+        tables.join(", ")
+    )))
+}
+
+/// The error of [`check_foreign_keys`] for the database's finding `detail`.
 fn fk_violation(detail: &str) -> Error {
     Error::Configuration(format!(
         "Foreign key violations found in your fixture data. Ensure you aren't referring \
@@ -2488,7 +2487,7 @@ fn fk_violation(detail: &str) -> Error {
     ))
 }
 
-/// The PostgreSQL branch of [`Fixtures::check_foreign_keys`]: each foreign key of a table in
+/// The PostgreSQL branch of [`check_foreign_keys`]: each foreign key of a table in
 /// `mine` counted for rows that reference a missing row.
 async fn check_postgres_foreign_keys<E: Primary>(db: &E, mine: &[&str]) -> Result<()> {
     let keys = db
