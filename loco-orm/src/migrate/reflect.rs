@@ -211,7 +211,8 @@ pub struct DbColumn {
     pub null: bool,
     /// The column's database default (Rails `default:`); `None` when it has none.
     pub default: Option<DbDefault>,
-    /// `varchar(n)`'s `n`; `None` when the type has none.
+    /// Rails' `column.limit`: the `n` of `varchar(n)` or `bit(n)`. On PostgreSQL also the width of a number:
+    /// 2, 4 and 8 (bytes) for `smallint`, `integer` and `bigint`, 24 (bits) for `real`. `None` when the type has none.
     pub limit: Option<u32>,
     /// A decimal's total digits, or a timestamp's fractional digits.
     pub precision: Option<u32>,
@@ -696,6 +697,7 @@ fn pg_declared_column(r: &Row, default: Option<&str>) -> Result<DbColumn> {
         r.get_i64(3)?.unwrap_or(0) == 0,
         default,
     );
+    c.limit = c.limit.or_else(|| pg_limit(&c.sql_type));
     c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
     c.primary_key = r.get_bool(8)?.unwrap_or(false);
     c.collation = r.get_string(9)?;
@@ -703,7 +705,8 @@ fn pg_declared_column(r: &Row, default: Option<&str>) -> Result<DbColumn> {
     // `domain_test#test_column`) and keeps its own name as `sql_type`.
     if let Some(base) = r.get_string(10)? {
         let b = column_of(c.name.clone(), &base, c.null, None);
-        (c.ty, c.limit, c.precision, c.scale) = (b.ty, b.limit, b.precision, b.scale);
+        let limit = b.limit.or_else(|| pg_limit(&base));
+        (c.ty, c.limit, c.precision, c.scale) = (b.ty, limit, b.precision, b.scale);
         c.array = b.array;
     }
     Ok(c)
@@ -2502,9 +2505,11 @@ type TypeShape = (DbColumnType, Option<u32>, Option<u32>, Option<u32>);
 /// The shape of an integer, floating-point or numeric type head; `None` for every other head.
 fn numeric_shape(head: &str, args: &[u32]) -> Option<TypeShape> {
     Some(match head {
-        "smallint" | "int2" => (DbColumnType::SmallInt, None, None, None),
-        "integer" | "int" | "int4" | "mediumint" => (DbColumnType::Integer, None, None, None),
-        "bigint" | "int8" => (DbColumnType::BigInt, None, None, None),
+        "smallint" | "int2" => (DbColumnType::SmallInt, args.first().copied(), None, None),
+        "integer" | "int" | "int4" | "mediumint" => {
+            (DbColumnType::Integer, args.first().copied(), None, None)
+        }
+        "bigint" | "int8" => (DbColumnType::BigInt, args.first().copied(), None, None),
         "real" | "float4" | "float" if args.is_empty() => (DbColumnType::Real, None, None, None),
         "double precision" | "double" | "float8" => (DbColumnType::Double, None, None, None),
         "numeric" | "decimal" => (
@@ -2522,8 +2527,8 @@ fn other_shape(head: &str, args: &[u32]) -> TypeShape {
     match head {
         "character varying" | "varchar" | "character" | "char" | "nvarchar"
         | "varying character" => (DbColumnType::Varchar, args.first().copied(), None, None),
-        "text" | "clob" => (DbColumnType::LongText, None, None, None),
-        "boolean" | "bool" => (DbColumnType::Boolean, None, None, None),
+        "text" | "clob" => (DbColumnType::LongText, args.first().copied(), None, None),
+        "boolean" | "bool" => (DbColumnType::Boolean, args.first().copied(), None, None),
         "date" => (DbColumnType::Day, None, None, None),
         "time" | "time without time zone" => {
             (DbColumnType::TimeOfDay, None, args.first().copied(), None)
@@ -2544,6 +2549,20 @@ fn other_shape(head: &str, args: &[u32]) -> TypeShape {
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),
         _ => (DbColumnType::Other, None, None, None),
+    }
+}
+
+/// The limits Rails' PostgreSQL type map adds to what the declared type spells: the widths of the
+/// number types, and the length of a bit string. An array has its element's limit.
+fn pg_limit(sql_type: &str) -> Option<u32> {
+    let (head, args) = type_head_args(sql_type.trim_end_matches("[]"));
+    match head.as_str() {
+        "smallint" => Some(2),
+        "integer" => Some(4),
+        "bigint" => Some(8),
+        "real" => Some(24),
+        "bit" | "bit varying" => args.first().copied(),
+        _ => None,
     }
 }
 
