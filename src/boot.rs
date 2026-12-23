@@ -511,10 +511,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
     pinned: bool,
 ) -> Result<AppContext> {
     if config.logger.pretty_backtrace {
-        // SAFETY: `create_context` runs during boot, before the server or any
-        // background-worker threads are spawned, so no other thread is reading
-        // or writing the environment concurrently.
-        unsafe { std::env::set_var("RUST_BACKTRACE", "1") };
+        crate::backtrace::enable();
         warn!(
             "pretty backtraces are enabled (this is great for development but has a runtime cost \
              for production. disable with `logger.pretty_backtrace` in your config yaml)"

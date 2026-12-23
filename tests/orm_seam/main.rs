@@ -9,6 +9,7 @@
 mod convert_sqlite_values;
 mod key_rotation;
 mod loco_1;
+mod pretty_backtrace;
 
 use std::path::Path as FsPath;
 use std::sync::atomic::{AtomicU32, Ordering};

@@ -22,7 +22,7 @@ logger:
 
 - `level`: `off` | `trace` | `debug` | `info` | `warn` | `error`.
 - `format`: `rails` | `compact` | `pretty` | `json`.
-- `pretty_backtrace`: when `true`, forces `RUST_BACKTRACE=1` and nicely-formatted panic backtraces. It's a development convenience — turn it off in performance-sensitive production deployments.
+- `pretty_backtrace`: when `true`, captures backtraces of errors and prints one for a panic, as `RUST_BACKTRACE=1` does. It does not set the variable, so other crates that read it are not affected. It's a development convenience — turn it off in performance-sensitive production deployments.
 
 ## 2. Know the filtering precedence
 

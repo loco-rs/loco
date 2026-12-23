@@ -99,7 +99,8 @@ pub struct Job {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
     /// Where the last failure was raised. Only recorded when the error or
-    /// panic carried a backtrace (run the worker with `RUST_BACKTRACE=1`).
+    /// panic carried a backtrace (run the worker with `RUST_BACKTRACE=1`
+    /// or `logger.pretty_backtrace`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backtrace: Option<String>,
 }
@@ -123,14 +124,15 @@ thread_local! {
         const { std::cell::Cell::new(None) };
 }
 
-/// Makes panics keep their backtrace (when `RUST_BACKTRACE` asks for one), so
-/// a job that panics records where. The panic hook already set still runs.
+/// Makes panics keep their backtrace (when `RUST_BACKTRACE` or
+/// `logger.pretty_backtrace` asks for one), so a job that panics records
+/// where. The panic hook already set still runs.
 fn keep_panic_backtraces() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            let backtrace = std::backtrace::Backtrace::capture();
+            let backtrace = crate::backtrace::capture();
             if backtrace.status() == std::backtrace::BacktraceStatus::Captured {
                 PANIC_BACKTRACE.set(Some(backtrace));
             }

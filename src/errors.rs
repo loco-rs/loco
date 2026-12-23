@@ -17,9 +17,10 @@ use crate::{controller::ErrorDetail, depcheck, validation::ModelValidationErrors
 backtrace principles:
 - use a plan warapper variant with no 'from' conversion
 - hand-code "From" conversion and force capture there with 'bt', which
-  will wrap and create backtrace only if RUST_BACKTRACE=1.
+  will wrap and create backtrace only if RUST_BACKTRACE=1 or
+  logger.pretty_backtrace is on.
 costs:
-- when RUST_BACKTRACE is not set, we don't pay for the capture and we dont pay for printing.
+- when neither is set, we don't pay for the capture and we dont pay for printing.
 
  */
 impl From<serde_json::Error> for Error {
@@ -249,7 +250,7 @@ impl Error {
     }
     #[must_use]
     pub fn bt(self) -> Self {
-        let backtrace = std::backtrace::Backtrace::capture();
+        let backtrace = crate::backtrace::capture();
         match backtrace.status() {
             std::backtrace::BacktraceStatus::Disabled
             | std::backtrace::BacktraceStatus::Unsupported => self,

@@ -19,7 +19,8 @@ pub struct JobView {
     /// How many runs have failed.
     pub attempts: u32,
     pub last_error: Option<String>,
-    /// Recorded when the error or panic carried one (`RUST_BACKTRACE=1`).
+    /// Recorded when the error or panic carried one (`RUST_BACKTRACE=1` or
+    /// `logger.pretty_backtrace`).
     pub backtrace: Option<String>,
     pub priority: i32,
     pub tags: Vec<String>,

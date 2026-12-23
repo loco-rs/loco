@@ -4,7 +4,7 @@
 logger:
   # Enable or disable logging.
   enable: false
-  # Enable pretty backtrace (sets RUST_BACKTRACE=1)
+  # Enable pretty backtrace (as RUST_BACKTRACE=1)
   pretty_backtrace: true
   # Log level, options: trace, debug, info, warn or error.
   level: debug

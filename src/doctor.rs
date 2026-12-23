@@ -353,7 +353,7 @@ pub fn check_production_safety(config: &Config) -> Check {
 
     if config.logger.pretty_backtrace {
         problems.push(
-            "logger.pretty_backtrace sets RUST_BACKTRACE=1, which costs performance and puts \
+            "logger.pretty_backtrace works as RUST_BACKTRACE=1: it costs performance and puts \
              source paths into your logs."
                 .to_string(),
         );

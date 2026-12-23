@@ -16,6 +16,7 @@ pub use self::errors::Error;
 /// `#[http(status = 409, code = "...")]` attributes.
 pub use loco_macros::HttpError;
 
+mod backtrace;
 mod banner;
 pub mod bgworker;
 mod byte_size;
