@@ -1,6 +1,7 @@
 //! Value types: what a column can hold and how it is bound and decoded.
 
 pub mod cast;
+mod date_parse;
 pub mod registry;
 pub mod type_map;
 use std::fmt;
@@ -1757,12 +1758,16 @@ pub enum AttributeInput {
     Bool(bool),
     /// An integer.
     Int(i64),
+    /// An integer past 64 bits.
+    BigInt(i128),
     /// A float.
     Float(f64),
     /// A string.
     Text(String),
     /// A decimal.
     Decimal(Decimal),
+    /// A fraction, numerator and denominator (Ruby's `Rational`).
+    Ratio(i64, i64),
     /// A date and time.
     Time(NaiveDateTime),
     /// A date.
@@ -1794,10 +1799,46 @@ attribute_input_from!(
     Date => Date(|v| v),
     serde_json::Value => Json(|v| v),
     Vec<u8> => Bytes(|v| v),
+    i128 => BigInt(|v| v),
+    // `30.minutes.to_i`.
+    chrono::Duration => Int(|v: chrono::Duration| v.num_seconds()),
 );
 impl<T: Into<Self>> From<Option<T>> for AttributeInput {
     fn from(v: Option<T>) -> Self {
         v.map_or(Self::Nil, Into::into)
+    }
+}
+
+impl AttributeInput {
+    /// Whether this is something other than a number that does not start like one (Rails
+    /// `non_numeric_string?`): `"wibble"`, `true`, but not `"5wibble"` or `5`.
+    #[must_use]
+    pub fn is_non_numeric(&self) -> bool {
+        match self {
+            Self::Int(_)
+            | Self::BigInt(_)
+            | Self::Float(_)
+            | Self::Decimal(_)
+            | Self::Ratio(..)
+            | Self::Time(_)
+            | Self::Date(_) => false,
+            Self::Text(text) => cast::non_numeric(text),
+            Self::Nil | Self::Bool(_) | Self::Json(_) | Self::Bytes(_) => true,
+        }
+    }
+}
+
+/// Rails' `changed?` of a numeric type: text that is not a number changes an attribute that has a
+/// value, though it casts to the same number (`"wibble"` over `0`).
+fn numeric_changed<T: AttributeType>(
+    old: Option<&T::Value>,
+    new: Option<&T::Value>,
+    input: &AttributeInput,
+) -> bool {
+    match (old, new) {
+        (None, new) => new.is_some(),
+        (Some(_), None) => true,
+        (Some(old), Some(new)) => T::changed(old, new) || input.is_non_numeric(),
     }
 }
 
@@ -1826,6 +1867,20 @@ pub trait AttributeType: 'static {
     /// is `old != new`.
     fn changed(old: &Self::Value, new: &Self::Value) -> bool {
         old != new
+    }
+    /// Whether an assignment changes the attribute, told by what was assigned too (Rails
+    /// `Type::Value#changed?(old, new, value_before_type_cast)`): over a number that is `0`, `"0"` is no
+    /// change and `"wibble"` is one, though both cast to `0`.
+    fn changed_by(
+        old: Option<&Self::Value>,
+        new: Option<&Self::Value>,
+        input: &AttributeInput,
+    ) -> bool {
+        let _ = input;
+        match (old, new) {
+            (Some(old), Some(new)) => Self::changed(old, new),
+            (old, new) => old.is_some() || new.is_some(),
+        }
     }
     /// [`serialize`](Self::serialize) for a type whose value may not fit the column. An `Err`
     /// does not fail the assignment: the model holds the value and the write fails (Rails'
@@ -1970,27 +2025,6 @@ where
     }
 }
 
-/// Ruby's `String#to_i`: a leading integer, `0` when there is none.
-fn leading_int(text: &str) -> i64 {
-    let t = text.trim_start();
-    let end = t
-        .char_indices()
-        .take_while(|(i, c)| c.is_ascii_digit() || (*i == 0 && matches!(c, '+' | '-')))
-        .last()
-        .map_or(0, |(i, c)| i + c.len_utf8());
-    t[..end].parse().unwrap_or(0)
-}
-
-/// Ruby's `String#to_f`: a leading number, `0.0` when there is none.
-fn leading_float(text: &str) -> f64 {
-    let t = text.trim_start();
-    (1..=t.len())
-        .rev()
-        .filter(|i| t.is_char_boundary(*i))
-        .find_map(|i| t[..i].parse::<f64>().ok())
-        .unwrap_or(0.0)
-}
-
 /// Ruby's `Float#to_s`: `1.0`, `1.5`, `1.0e+16`, `1.0e-05`, `NaN`, `Infinity`.
 fn ruby_float_text(f: f64) -> String {
     if f.is_nan() {
@@ -2023,36 +2057,8 @@ fn ruby_float_text(f: f64) -> String {
     }
 }
 
-/// A datetime as Rails' `string_to_time` reads it: `2020-01-01 10:00:00[.fff]` or the `T` form.
-fn parse_datetime(text: &str) -> Option<NaiveDateTime> {
-    let t = text.trim();
-    // An offset is applied (`"1999-12-31 12:34:56.789 -1000"` is 22:34:56.789 UTC).
-    for f in [
-        "%Y-%m-%d %H:%M:%S%.f %z",
-        "%Y-%m-%dT%H:%M:%S%.f%:z",
-        "%Y-%m-%dT%H:%M:%S%.f%z",
-    ] {
-        if let Ok(d) = chrono::DateTime::parse_from_str(t, f) {
-            return Some(d.naive_utc());
-        }
-    }
-    [
-        "%Y-%m-%d %H:%M:%S%.f",
-        "%Y-%m-%dT%H:%M:%S%.f",
-        "%Y-%m-%d %H:%M",
-        "%Y-%m-%d",
-    ]
-    .iter()
-    .find_map(|f| {
-        NaiveDateTime::parse_from_str(t, f).ok().or_else(|| {
-            Date::parse_from_str(t, f)
-                .ok()
-                .and_then(|d| d.and_hms_opt(0, 0, 0))
-        })
-    })
-}
-
-/// `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, ..).
+/// `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, `i32`, `i16`). A number the
+/// column cannot hold is kept and fails the write, as Rails' `ActiveModel::RangeError` does.
 pub struct IntegerAttr<Db>(std::marker::PhantomData<Db>);
 
 macro_rules! integer_attr {
@@ -2065,16 +2071,11 @@ macro_rules! integer_attr {
                 Ok(match input {
                     AttributeInput::Bool(b) => Some(i64::from(b)),
                     AttributeInput::Int(n) => Some(n),
-                    AttributeInput::Float(f) if f.is_finite() => Some(f.trunc() as i64),
-                    // Rails: `FloatDomainError` ("NaN", "Infinity", "-Infinity").
-                    AttributeInput::Float(f) => {
-                        return Err(Error::ValueOutOfRange {
-                            column: None,
-                            message: ruby_float_text(f),
-                        })
-                    }
-                    AttributeInput::Text(t) if t.trim().is_empty() => None,
-                    AttributeInput::Text(t) => Some(leading_int(&t)),
+                    AttributeInput::BigInt(n) => i64::try_from(n).ok(),
+                    // `NaN` and the infinities have no `to_i`: nil.
+                    AttributeInput::Float(f) => f.is_finite().then(|| f.trunc() as i64),
+                    AttributeInput::Ratio(n, d) => n.checked_div(d),
+                    AttributeInput::Text(t) => cast::integer(&t),
                     AttributeInput::Decimal(d) => d.trunc().to_string().parse().ok(),
                     AttributeInput::Nil
                     | AttributeInput::Time(_)
@@ -2097,10 +2098,24 @@ macro_rules! integer_attr {
             fn serialize(value: &i64) -> $db {
                 ($to)(*value)
             }
+            fn changed_by(old: Option<&i64>, new: Option<&i64>, input: &AttributeInput) -> bool {
+                numeric_changed::<Self>(old, new, input)
+            }
+            fn try_serialize(value: &i64) -> std::result::Result<$db, String> {
+                let bytes = u32::try_from(size_of::<$db>()).unwrap_or(8);
+                cast::integer_in_range(i128::from(*value), bytes)
+                    .map(|n| Self::serialize(&n))
+                    .map_err(|e| e.0)
+            }
         }
     )*};
 }
-integer_attr!(f64 => (|f: f64| f.trunc() as i64, |n: i64| n as f64), i64 => (|n| n, |n| n));
+integer_attr!(
+    f64 => (|f: f64| f.trunc() as i64, |n: i64| n as f64),
+    i64 => (|n| n, |n| n),
+    i32 => (i64::from, |n: i64| i32::try_from(n).unwrap_or_default()),
+    i16 => (i64::from, |n: i64| i16::try_from(n).unwrap_or_default()),
+);
 
 /// `attribute :x, :float` over a `double` column.
 pub struct FloatAttr;
@@ -2118,11 +2133,19 @@ impl AttributeType for FloatAttr {
             | AttributeInput::Bytes(_) => None,
             AttributeInput::Bool(b) => Some(f64::from(u8::from(b))),
             AttributeInput::Int(n) => Some(n as f64),
+            AttributeInput::BigInt(n) => Some(n as f64),
             AttributeInput::Float(f) => Some(f),
-            AttributeInput::Text(t) if t.trim().is_empty() => None,
-            AttributeInput::Text(t) => Some(leading_float(&t)),
+            AttributeInput::Text(t) => cast::float(&t),
             AttributeInput::Decimal(d) => d.to_string().parse().ok(),
+            AttributeInput::Ratio(n, d) => Some(n as f64 / d as f64),
         })
+    }
+    /// `NaN` over `NaN` is no change (Rails `equal_nan?`).
+    fn changed(old: &f64, new: &f64) -> bool {
+        old != new && !(old.is_nan() && new.is_nan())
+    }
+    fn changed_by(old: Option<&f64>, new: Option<&f64>, input: &AttributeInput) -> bool {
+        numeric_changed::<Self>(old, new, input)
     }
     fn deserialize(db: f64) -> f64 {
         db
@@ -2322,9 +2345,11 @@ impl<const LIMIT: usize> AttributeType for StringAttr<LIMIT> {
             AttributeInput::Nil => None,
             AttributeInput::Bool(b) => Some(if b { "t" } else { "f" }.to_owned()),
             AttributeInput::Int(n) => Some(n.to_string()),
+            AttributeInput::BigInt(n) => Some(n.to_string()),
             AttributeInput::Float(f) => Some(ruby_float_text(f)),
             AttributeInput::Text(t) => Some(t),
             AttributeInput::Decimal(d) => Some(d.to_string()),
+            AttributeInput::Ratio(n, d) => Some(format!("{n}/{d}")),
             AttributeInput::Time(t) => Some(t.to_string()),
             AttributeInput::Date(d) => Some(d.to_string()),
             AttributeInput::Json(j) => Some(j.to_string()),
@@ -2352,7 +2377,7 @@ impl<const P: u32, const L: usize, const S: u32> AttributeType for DateTimeAttr<
         Ok(match input {
             AttributeInput::Time(t) => Some(t.truncated(P)),
             AttributeInput::Date(d) => d.and_hms_opt(0, 0, 0),
-            AttributeInput::Text(t) => parse_datetime(&t).map(|t| t.truncated(P)),
+            AttributeInput::Text(t) => cast::datetime(&t).map(|t| t.naive_utc().truncated(P)),
             _ => None,
         })
     }

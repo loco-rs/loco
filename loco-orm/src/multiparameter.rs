@@ -195,9 +195,21 @@ pub fn datetime(
 ) -> Result<Option<NaiveDateTime>, Errors> {
     let missing: Vec<u32> = (1..=3).filter(|k| !parts.contains_key(k)).collect();
     if !missing.is_empty() {
+        let given: Vec<String> = parts
+            .iter()
+            .map(|(position, part)| match part {
+                None => format!("{position}=>nil"),
+                Some(Part::Int(n)) => format!("{position}=>{n}"),
+                Some(Part::Float(n)) => format!("{position}=>{n:?}"),
+                Some(Part::Text(text)) => format!("{position}=>{text:?}"),
+            })
+            .collect();
         return Err(error(
             attribute,
-            format!("Provided hash doesn't contain necessary keys: {missing:?}"),
+            format!(
+                "Provided hash {{{}}} doesn't contain necessary keys: {missing:?}",
+                given.join(", ")
+            ),
         ));
     }
     value(attribute, parts, &[(4, 0), (5, 0)], zone)

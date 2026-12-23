@@ -8,6 +8,7 @@ mod x1_features;
 mod xa_async;
 mod xa_attributes;
 mod xa_attrtypes;
+mod xa_cast_rails;
 mod xa_cursor_stmts;
 mod xa_features;
 mod xa_fixtures;

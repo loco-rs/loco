@@ -80,9 +80,9 @@ fn guide_attributes() {
 
 /// docs/guide/querying.md §146 (casts).
 fn guide_casts() {
-    // Integer: floats truncate, NaN and infinity are refused (Rails `FloatDomainError`).
-    assert!(Attr::<IntegerAttr<f64>>::cast(f64::NAN).is_err());
-    assert!(Attr::<IntegerAttr<f64>>::cast(f64::INFINITY).is_err());
+    // Integer: floats truncate, NaN and infinity are nil (Rails rescues `FloatDomainError`).
+    assert_eq!(Attr::<IntegerAttr<f64>>::cast(f64::NAN).unwrap(), None);
+    assert_eq!(Attr::<IntegerAttr<f64>>::cast(f64::INFINITY).unwrap(), None);
     assert_eq!(
         Attr::<IntegerAttr<f64>>::cast(2.9).unwrap().map(|a| a.0),
         Some(2)
