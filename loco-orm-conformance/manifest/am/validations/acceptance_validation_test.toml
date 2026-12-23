@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_terms_of_service_agreement_no_acceptance"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_terms_of_service_agreement"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_terms_of_service_agreement"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_eula"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_eula"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_terms_of_service_agreement_with_accept_value"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_terms_of_service_agreement_with_accept_value"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_terms_of_service_agreement_with_multiple_accept_values"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_terms_of_service_agreement_with_multiple_accept_values"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_validates_acceptance_of_for_ruby_class"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_validates_acceptance_of_for_ruby_class"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_validates_acceptance_of_true"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_validates_acceptance_of_true"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_lazy_attribute_module_included_only_once"
@@ -74,7 +74,8 @@ area = "activemodel"
 ruby = "test_lazy_attribute_module_included_only_once"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3903"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_lazy_attributes_module_included_again_if_needed"
@@ -83,7 +84,8 @@ area = "activemodel"
 ruby = "test_lazy_attributes_module_included_again_if_needed"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3903"
 
 [[test]]
 id = "am__validations__acceptance_validation__test_lazy_attributes_respond_to"
@@ -92,4 +94,5 @@ area = "activemodel"
 ruby = "test_lazy_attributes_respond_to?"
 class = "AcceptanceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
+decision = "D3903"
