@@ -123,6 +123,8 @@ mailer:
 | `implicit` | 465 (typical) | Connection is encrypted from the first byte (SMTPS). **Required** for providers that only accept implicit TLS — `STARTTLS` will not work against a 465 listener. |
 | `none` | — | Cleartext, no TLS. Local sinks (Mailpit, mailtutan) only. |
 
+The server has 60 seconds to take a mail, plus 1 second for every 100 kB. After that the delivery job fails, as on any other mail error: it is logged, and a queue keeps it as `failed`, so you can retry it with `cargo loco jobs retry`.
+
 If `tls` is omitted, the legacy `secure` field still works: `secure: true` → `starttls`, `secure: false` → `none`. If you're setting up a provider that documents "port 465 / SMTPS," set `tls: implicit` explicitly — `secure: true` alone cannot express that mode.
 
 ## 4. Set a default from-address or priority
