@@ -56,7 +56,7 @@ use crate::{config::ValidationResponse, errors::Error, Result};
 
 mod backtrace;
 pub mod extractor;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod form;
 pub mod format;
 pub mod inertia;

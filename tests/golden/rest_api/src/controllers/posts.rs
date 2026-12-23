@@ -1,75 +1,66 @@
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::{
-    models::posts::Post,
-    views::{common::Page, posts::PostView},
+    models::post::Post,
+    views::posts::PostView,
 };
 
-/// What a client may send: the owner key is never in it.
-#[derive(serde::Deserialize)]
-pub struct Params {
-    title: String,
-    content: Option<String>,
+/// What a client may send.
+#[derive(Deserialize)]
+pub struct PostParams {
+    pub title: String,
+    pub content: Option<String>,
 }
 
-#[debug_handler]
 pub async fn index(
     Query(pagination): Query<PaginationQuery>,
-) -> Result<Json<Page<PostView>>> {
+) -> Result<Response> {
     let page = Post::query()
         .order(Post::id)
         .paginate(pagination.page, pagination.page_size)
         .await?;
-
-    Ok(Json(Page::from_orm(page)))
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 
-#[debug_handler]
 pub async fn show(
-    Path(id): Path<Id<Post>>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    let item = Post::find(id).await?;
-    Ok(Json(PostView::new(&item)).into_response())
+    format::json(PostView::new(&post))
 }
 
-#[debug_handler]
 pub async fn create(
-    Json(params): Json<Params>,
+    Json(params): Json<PostParams>,
 ) -> Result<Response> {
-    let item = Post::create(
-        Post::new()
-            .set(Post::title, params.title)
-            .set(Post::content, params.content),
-    )
-    .await?;
-
-    Ok((StatusCode::CREATED, Json(PostView::new(&item))).into_response())
+    let post = Post::new()
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .create()
+        .await?;
+    let location = path(show, &post)?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .header(header::LOCATION, location)
+        .json(PostView::new(&post))
 }
 
-#[debug_handler]
 pub async fn update(
-    Path(id): Path<Id<Post>>,
-    Json(params): Json<Params>,
+    Record(post): Record<Post>,
+    Json(params): Json<PostParams>,
 ) -> Result<Response> {
-    let item = Post::find(id).await?;
-    let item = item
+    let post = post
         .change()
         .set(Post::title, params.title)
         .set(Post::content, params.content)
         .update()
         .await?;
-
-    Ok(Json(PostView::new(&item)).into_response())
+    format::json(PostView::new(&post))
 }
 
-#[debug_handler]
 pub async fn destroy(
-    Path(id): Path<Id<Post>>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    let item = Post::find(id).await?;
-    item.destroy().await?;
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    post.destroy().await?;
+    format::render().status(StatusCode::NO_CONTENT).empty()
 }

@@ -4,9 +4,7 @@ use crate::controllers;
 
 /// Every route of the app. `cargo loco routes` lists them.
 pub fn draw(routes: &mut RouteSet) {
-    routes.namespace("api", |api| {
-        api.resources(resources!(controllers::posts, except: [new, edit]));
-    });
+    routes.resources(resources!(controllers::posts));
     routes.layer(RequireAuthentication);
     routes.allow_unauthenticated(|routes| {
         let period = std::time::Duration::from_secs(180);

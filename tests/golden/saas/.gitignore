@@ -26,5 +26,8 @@ target/
 *.sqlite
 *.sqlite-*
 
+# The development log `cargo loco logs` reads.
+/log/
+
 # `cargo loco console` history
 tmp/

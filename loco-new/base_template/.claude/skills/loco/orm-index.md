@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::orm::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`
+`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`, `transaction_with`
 
 ## `loco_rs::orm`
 
@@ -1605,6 +1605,7 @@ since they restate the trait's own API.
 - `fn` **sql_log_lines**`(entry: &SqlLogEntry, colorize: bool, source: Option<&str>) -> Vec<String>` — The lines Rails writes for a statement: the line itself, and, when verbose query logs are on, the…
 - `fn` **sql_log_lines_here**`(entry: &SqlLogEntry, colorize: bool) -> Vec<String>` — [`sql_log_lines`] with the source of the caller of this function
 - `fn` **transaction**`(f: F) -> Result<T, Er>` — Run `f` in a transaction on the database statements run on when none is named ([`Current`]): `Ok`…
+- `fn` **transaction_with**`(options: TxOptions, f: F) -> Result<T, Er>` — [`transaction`] with `options` (Rails `transaction(isolation: ..)`): an isolation level…
 - `fn` **verbose_query_logs**`() -> bool` — `ActiveRecord.verbose_query_logs`
 
 ### `AsDbError`

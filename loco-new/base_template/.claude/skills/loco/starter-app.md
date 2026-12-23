@@ -77,7 +77,7 @@ src/
   tasks/user_create.rs      a working Task
   tasks/user_delete.rs      a second working Task
   jobs/download_job.rs      a working Job
-  views/common.rs           Page<T> and ApiError; `scaffold` adds views/<plural>.rs (a ts-rs `<Model>View`) beside it
+  views/common.rs           ApiError; `scaffold` adds views/<plural>.rs (a ts-rs `<Model>View`) beside it
   migrations/mod.rs         `orm::migrations!` — the list of migrations, in order
   migrations/m..._create_users_and_sessions.rs  the users and sessions tables
 db/seeds/users.yaml         seed data for `cargo loco db seed`

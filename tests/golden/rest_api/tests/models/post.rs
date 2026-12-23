@@ -1,5 +1,5 @@
-use saas::app::App;
-use saas::models::posts::Post;
+use rest_api::app::App;
+use rest_api::models::post::Post;
 
 use loco_rs::testing::prelude::*;
 

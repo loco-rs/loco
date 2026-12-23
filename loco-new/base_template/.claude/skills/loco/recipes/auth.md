@@ -77,9 +77,8 @@ fn authentication() -> loco_rs::auth::Authentication {
 }
 ```
 
-- In such an app `generate scaffold` and `generate controller` write no
-  `auth::JWT` argument: their routes are closed like the rest. `scaffold
-  --no-auth` puts its routes in `allow_unauthenticated`.
+- `generate scaffold` and `generate controller` draw closed routes in such an
+  app; `--no-auth` puts them in `allow_unauthenticated`.
 - `Hooks::authentication` names the user model the layer loads. Without it any
   id in the session counts as signed in.
 - On one group of routes: `routes.scope("/admin", |admin| { admin.layer(RequireAuthentication); .. })`,
@@ -127,20 +126,12 @@ async fn find_by_api_key(_ctx: &AppContext, key: &str) -> Result<Option<Self>> {
 }
 ```
 
-## The `auth::JWT` extractors
+A `jwt` request is checked like a session: the token's `pid` is the id of a
+row in `sessions`, so signing out ends the token too.
 
-`auth::JWT` (claims only), `auth::JWTWithUser<T>` and `auth::ApiToken<T>`
-(`T: Authenticable`) are still there, for apps without this authentication;
-scaffolds use `auth::JWT` there.
+## Issuing a token
 
-**`auth::JWT` checks the signature and expiry only.** It does not look at
-`sessions`, so a signed-out token still passes it. Use `CurrentUser<User>`, or
-put the route behind `RequireAuthentication`, when sign-out must count.
-
-Each of these three needs `State<AppContext>` in the same signature, or the
-build fails with ``the trait bound `AppContext: FromRef<()>` is not satisfied``.
-
-`loco_rs::auth::jwt::JWT` is a different type: it signs and validates.
+`loco_rs::auth::jwt::JWT` signs one. The generated `sessions::create` does this:
 
 ```rust no-syntax-check="handler body fragment"
 let session = Session::start(&user, ip, user_agent).await?;
@@ -230,7 +221,7 @@ loco_rs::auth::session_store::sign_out_everywhere(&ctx, &id).await?;
 
 - `remember_for` (seconds) with `store: cookie` is a boot error: remember-me needs the server to hold the series. So is a `remember_for` that is not longer than `ttl` (server-side idle timeout, default 1 day; the session cookie has no `Max-Age`, `max_age` is cookie-store only). `.remember()?` errors on the cookie store. Also boot errors: `ttl: 0`, `remember_for` over 400 days, `remember_cookie_name` equal to `cookie_name`. A rotated token lost to a panic or failed write looks like theft and signs the user out everywhere, by design. The series has a fixed lifetime (rotation never extends it) and a replayed old token signs the user out everywhere. The `redis` store needs a single node (no Cluster).
 - `store: database` needs a database driver feature (`sqlite` or `postgres`); `redis` needs the `redis` feature. Tables are created on first use.
-- Server-side stores need the `auth_session` middleware: keep it if you override `Hooks::middlewares`.
+- Server-side stores need the `auth_session` middleware: do not remove it in `Hooks::middleware`.
 - Signed out, `CurrentUser` redirects navigational requests to `auth.session.sign_in_path?return_to=<path>` and answers `401` otherwise. Tune it with config, not a custom extractor: `navigational_formats` (default `[html]`; add `turbo_stream` for Hotwire) and `return_to_param`. For anything else override `SessionUser::on_signed_out` (Devise's failure app); `session::signed_out(parts, ctx)` is the default to fall back to.
 - `session.flash("notice", "Saved")?`, `.flash_errors(&errors)?` and `.flash_input(&params)?` carry a message, validation errors and the submitted form (minus secrets) across one redirect; templates read them with `flash()`, `old(name=)` and `field_errors(name=)`. See `recipes/endpoint.md` (Forms).
 

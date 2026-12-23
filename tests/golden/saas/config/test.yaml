@@ -123,7 +123,7 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: e2Cu5ZUAFLgrSKjSYVtL
+    secret: c07a1qqfibwy1wq0sm92
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 

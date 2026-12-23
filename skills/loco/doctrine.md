@@ -190,7 +190,7 @@ possible and Loco took another one.
 | `save` answers `false`, `save!` raises | `create`/`update`/`destroy` return `Result`; `try_destroy` answers `false` | Rust: no `!` in a method name, and no exceptions |
 | `first` / `first!` | `first()` / `first_or_fail()` | Rust: the same |
 | `where(age: 18..)`, `in: [..]` | `User::filter(User::age.ge(18))`, `.in_list(..)`; in a rule, `in_range` and `when` for `in:` and `if:` | Rust: `where`, `in` and `if` are keywords |
-| `validates :password, confirmation: true` | check it on the params struct, with `must_match` | Choice: not built |
+| `validates :password, confirmation: true` | check it on the params struct, with the `must_match` rule of `validator` | Choice: not built |
 | `after_create_commit` | `after_commit_on` | Choice |
 | `transaction { }` inside a transaction joins it; `requires_new: true` | the same for `transaction(..)`; the savepoint is `tx.transaction(..)` | The nesting is Rails'; the spelling is a choice |
 | **Controllers and views** | | |

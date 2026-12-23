@@ -2,9 +2,9 @@
 
 ```sh
 cargo loco generate controller posts index show        # JSON controller + request test
-cargo loco generate scaffold post title:string!       # model + migration + view + CRUD controller
-                                                       # (+ React pages when the app has frontend/;
-                                                       # Inertia pages in an Inertia app)
+cargo loco generate scaffold post title:string!       # model + migration + CRUD controller, with
+                                                       # HTML pages, Inertia pages or JSON (and React
+                                                       # pages), whichever the app uses
 ```
 
 Handlers carry the Rails action names — `index`, `show`, `new`, `create`, `edit`,
@@ -14,16 +14,15 @@ Handlers carry the Rails action names — `index`, `show`, `new`, `create`, `edi
 The generator writes the file **and** draws its routes in `src/routes.rs`. Rust has no
 autoloading — hand-wiring a route is how "the handler exists but 404s" happens.
 
-Generators are adaptive and take no kind flag: `--html`/`--htmx` are rejected
-and `--api` does nothing.
+There is no kind flag: the generators look at the app.
 
 ## Server-side HTML pages (Tera)
 
-No generator emits views in 1.0. In an app created with `--assets serverside`,
-write the page by hand: put the template at `assets/views/<name>/<file>.html`
-(the `ViewEngineInitializer` loads `assets/views/`), then render it from a
-handler that takes the `ViewEngine` extractor — the generated `src/controllers/page.rs`
-is the working example:
+In an app created with `--assets serverside`, `generate scaffold` writes the
+pages and all seven actions; read what it wrote before writing your own. For a
+single page, put the template at `assets/views/<name>/<file>.html` (the
+`ViewEngineInitializer` loads `assets/views/`), then render it from a handler
+that takes the `ViewEngine` extractor:
 
 ```rust
 #[debug_handler]
@@ -39,7 +38,8 @@ Format text with the built-in Rails view helpers, not hand-written code. In a
 template they are filters: `{{ post.created_at | time_ago_in_words }} ago`,
 `{{ n | pluralize(word="comment") }}`, `{{ names | to_sentence }}`,
 `{{ place | ordinalize }}`, `{{ total | number_with_delimiter }}`,
-`{{ views | number_to_human }}`, `{{ a | distance_of_time_in_words(to=b) }}`.
+`{{ views | number_to_human }}`, `{{ a | distance_of_time_in_words(to=b) }}`,
+`{{ post.settings | to_json }}` (JSON text, escaped like any other text).
 In Rust (mailers, JSON) the same functions live in
 `loco_rs::controller::views::helpers`.
 
@@ -57,16 +57,12 @@ pub async fn create(
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
     match Post::create_from(&params, &ctx.db).await {
-        Ok(post) => Ok((
-            session.flash("notice", "Post created")?,
-            format::redirect(&format!("/posts/{}", post.id))?,
-        )
-            .into_response()),
-        Err(ModelError::Validation(errors)) => Ok((
-            session.flash_errors(&errors)?.flash_input(&params)?,
-            format::redirect("/posts/new")?,
-        )
-            .into_response()),
+        Ok(post) => format::render()
+            .session(session.flash("notice", "Post created")?)?
+            .redirect(&path(show, &post)?),
+        Err(ModelError::Validation(errors)) => format::render()
+            .session(session.flash_errors(&errors)?.flash_input(&params)?)?
+            .redirect(&path(new, ())?),
         Err(e) => Err(e.into()),
     }
 }
@@ -102,8 +98,8 @@ pub async fn create(
   the `auth` feature), so it works on the cookie, database and
   redis stores alike. `session.clear()` / `renew()` drop a flash not yet shown;
   flash after them (`session.clear().flash("notice", "Signed out")?`). It rides
-  the `flash` middleware of the default stack; keep it if you override
-  `Hooks::middlewares`. The `flash()`, `old()` and `field_errors()` functions
+  the `flash` middleware of the default stack; do not remove it
+  in `Hooks::middleware`. The `flash()`, `old()` and `field_errors()` functions
   exist in view templates, not in mailer templates.
 - Not included: `flash.now` (render-only, no redirect) and `flash.keep`.
 
@@ -127,7 +123,7 @@ pub async fn create(
         Ok(Valid(Json(params))) => { /* create */ session.flash("notice", "Post created")? }
         Err(invalid) => invalid.flash_errors(session)?,        // the page's `errors` prop
     };
-    Ok((session, inertia.redirect("/posts")?).into_response())
+    inertia.session(session)?.redirect("/posts")
 }
 ```
 
@@ -148,31 +144,51 @@ Guide: <https://loco.rs/docs/how-to/build-an-inertia-app>.
 ```rust
 use loco_rs::prelude::*;
 
-use crate::{models::post::{CreateParams, Post}, views::post::PostResponse};
+use crate::{models::{post::Post, user::User}, views::posts::PostView};
 
-#[debug_handler]
-pub async fn index() -> Result<Response> {
-    let posts = Post::published().await?;
-    format::json(posts.iter().map(PostResponse::from).collect::<Vec<_>>())
+#[derive(Debug, Deserialize)]
+pub struct PostParams {
+    pub title: String,
+    pub body: String,
 }
 
-#[debug_handler]
-pub async fn show(Path(id): Path<i64>) -> Result<Response> {
-    let post = Post::find(id).await?;
-    format::json(PostResponse::from(&post))
+pub async fn index(Query(p): Query<PaginationQuery>) -> Result<Response> {
+    let page = Post::published().paginate(p.page, p.page_size).await?;
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 
-#[debug_handler]
-pub async fn create(Json(params): Json<CreateParams>) -> Result<Response> {
-    let post = Post::create_from(&params).await?;
-    format::json(PostResponse::from(&post))
+pub async fn show(Record(post): Record<Post>) -> Result<Response> {
+    format::json(PostView::new(&post))
+}
+
+pub async fn create(
+    CurrentUser(user): CurrentUser<User>,
+    Json(params): Json<PostParams>,
+) -> Result<Response> {
+    let post = Post::draft(&user, &params.title, &params.body).await?;
+    let location = path(show, &post)?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .header(header::LOCATION, location)
+        .json(PostView::new(&post))
+}
+
+pub async fn destroy(
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
+) -> Result<Response> {
+    post.owned_by(&user)?.destroy().await?;
+    format::render().status(StatusCode::NO_CONTENT).empty()
 }
 ```
 
 Handlers are `pub`: `src/routes.rs` names them.
 
-`#[debug_handler]` is not optional in practice — without it, a handler that
-fails Axum's trait bounds produces an unreadable error.
+`Record(post): Record<Post>` is Rails' `before_action :set_post`: it loads the
+row the path's `{id}` names, or answers `404`.
+
+When a handler does not compile and the error is about `Handler`, put
+`#[debug_handler(state = AppContext)]` on it: the error then names the argument.
 
 `State`, `Path`, `Json`, `Query`, `Form`, `Multipart`, `RouteSet`, `resources!`,
 `format`, `bad_request`, `unauthorized`, `not_found` all come
@@ -239,11 +255,11 @@ Rails names a route (`post_path(post)`):
 
 ```rust
 // in a handler: the table of the app serving this request
-let href = path(posts::show, post.id.into_inner())?;       // "/api/posts/7"
+let href = path(posts::show, &post)?;                      // "/api/posts/7"
 let href = path(comments::show, [("post_id", 7), ("id", 3)])?;
 
 // anywhere there is a ctx (a mailer, a worker, a task): no request needed
-let href = ctx.path(posts::show, post.id.into_inner())?;   // "/api/posts/7"
+let href = ctx.path(posts::show, &post)?;                  // "/api/posts/7"
 let link = ctx.url_for(passwords::edit, &token)?;          // "http://localhost:5150/passwords/…/edit"
 ```
 
@@ -254,8 +270,8 @@ let link = ctx.url_for(passwords::edit, &token)?;          // "http://localhost:
 - The handler is a Rust path, so renaming or deleting it breaks every link to
   it at compile time. The handler must be reachable from where you link
   (`pub async fn show`).
-- One param: pass the value (any integer type, `&str`, `String`, `&String`,
-  `Uuid`, `&Uuid`; a model's `Id<Post>` is `post.id.into_inner()`). Several: pass `[(name, value); N]` or a
+- One param: pass the record (`&post`), or a value (any integer type, `&str`,
+  `String`, `&String`, `Uuid`, `&Uuid`). Several: pass `[(name, value); N]` or a
   `BTreeMap<String, String>`. No params: `()`. A missing or unknown param is
   an `Err`, not a broken URL. Values are percent-encoded; a `{*rest}` param
   keeps its `/`. A value of `.` or `..` (or such a segment, or an empty one,
@@ -289,18 +305,18 @@ where `scaffold` puts them (the generated `controllers/sessions.rs` keeps its
 `UserView` beside the handlers):
 
 ```rust
-// src/views/post.rs
-use serde::{Deserialize, Serialize};
+// src/views/posts.rs
+use serde::Serialize;
 use crate::models::post::Post;
 
-#[derive(Debug, Deserialize, Serialize)]
-pub struct PostResponse {
+#[derive(Debug, Serialize)]
+pub struct PostView {
     pub id: i64,
     pub title: String,
 }
 
-impl From<&Post> for PostResponse {
-    fn from(post: &Post) -> Self {
+impl PostView {
+    pub fn new(post: &Post) -> Self {
         Self { id: post.id.into_inner(), title: post.title.clone() }
     }
 }
@@ -322,7 +338,7 @@ async fn index(Query(p): Query<PaginationQuery>) -> Result<Response> {
         .order(Post::id.desc())
         .paginate(p.page, p.page_size)
         .await?;
-    format::json(Pager::from(page.map(|post| PostResponse::from(&post))))
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 ```
 
@@ -335,8 +351,7 @@ type and `Pager::from` builds the envelope. The body is:
 ```
 
 Note it serializes as `pagination`, not `info`. To filter, paginate a filtered
-query: `Post::filter(cond).paginate(..)`. A scaffold's typed `views::common::Page`
-is built the same way, with `Page::<PostView>::from_orm(page)`.
+query: `Post::filter(cond).paginate(..)`.
 
 ### The `format` helpers
 
@@ -372,10 +387,11 @@ same body helpers:
 format::render()
     .status(StatusCode::CREATED)
     .header("x-request-id", &id)
-    .json(LinkResponse::from(&link))
+    .json(LinkView::new(&link))
 ```
 
 Available on the builder: `.status()`, `.header()`, `.etag()`, `.cookies()`,
+`.session()`,
 then a terminal `.json()`, `.text()`, `.html()`, `.empty()`, `.view()`,
 `.template()`, `.redirect()`, or `.redirect_with_header_key()`.
 
@@ -400,7 +416,7 @@ async fn create(
 ) -> Result<Response> {
     let post = Post::create_from(&params, &ctx.db).await?;
     let stream = TurboStream::prepend("posts", "")
-        .render(&v, "posts/_post.html", data!({ "post": PostResponse::from(&post) }))?;
+        .render(&v, "posts/_post.html", data!({ "post": PostView::new(&post) }))?;
     Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream.clone());
     if turbo.0 {
         return Ok(stream.into_response());
@@ -432,12 +448,11 @@ Rails' `respond_to do |format|` is `format::respond_to`. Do not write a second
 async fn show(
     Format(respond_to): Format,
     ViewEngine(v): ViewEngine<TeraView>,
-    Path(id): Path<i64>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    let post = Post::find(id).await?;
     format::respond_to(&respond_to)
-        .html(|| format::render().view(&v, "posts/show.html", data!({ "post": PostResponse::from(&post) })))
-        .json(|| format::json(PostResponse::from(&post)))
+        .html(|| format::render().view(&v, "posts/show.html", data!({ "post": PostView::new(&post) })))
+        .json(|| format::json(PostView::new(&post)))
         .render()
 }
 ```
@@ -649,7 +664,7 @@ async fn create(
     Valid(Json(params)): Valid<Json<CreatePost>>,
 ) -> Result<Response> {
     let post = Post::create_from(&params, &ctx.db).await?;
-    format::json(PostResponse::from(&post))
+    format::json(PostView::new(&post))
 }
 ```
 
@@ -737,15 +752,15 @@ async fn create(
     let Valid(Form(params)) = match form {
         Ok(valid) => valid,
         Err(invalid) => {
-            return Ok((invalid.flash(session)?, format::redirect("/posts/new")?).into_response())
+            return format::render()
+                .session(invalid.flash(session)?)?
+                .redirect(&path(new, ())?)
         }
     };
     let post = Post::create_from(&params, &ctx.db).await?;
-    Ok((
-        session.flash("notice", "Post created")?,
-        format::redirect(&format!("/posts/{}", post.id))?,
-    )
-        .into_response())
+    format::render()
+        .session(session.flash("notice", "Post created")?)?
+        .redirect(&path(show, &post)?)
 }
 ```
 

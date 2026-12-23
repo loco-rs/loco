@@ -24,7 +24,7 @@ With `--json`: `logs` (array)
 
 Start an app
 
-Alias: `s`, `server`
+Alias: `s`
 
 - `-w, --worker <WORKER>`: Start worker. Optionally provide tags to run specific jobs (e.g. --worker=tag1,tag2)
 - `-s, --server-and-worker`: Start the server and worker in the same process
@@ -67,8 +67,6 @@ With `--json`: `output` (array)
 ## `cargo loco db rollback [STEPS]`
 
 Roll back the last migration, or add a number to roll back several (i.e. `rollback 2`)
-
-Alias: `down`
 
 - `[STEPS]`: The number of migrations to rollback (default `1`)
 

@@ -6,7 +6,7 @@ use rest_api::app::App;
 async fn main() -> loco_rs::Result<()> {
     let _ctx = playground::<App>().await?;
 
-    // use rest_api::models::articles::Article;
+    // use rest_api::models::article::Article;
     //
     // let article = Article::new()
     //     .set(Article::title, "how to build apps in 3 steps")

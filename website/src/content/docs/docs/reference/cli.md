@@ -224,16 +224,16 @@ Usage: demo-cli [OPTIONS] <COMMAND>
 
 Commands:
   logs         Show the development log
-  start        Start an app
+  start        Start an app [alias: s]
   db           Perform DB operations
   app          Manage the app's own files
   routes       Describe all application endpoints
   middleware   Describe all application middlewares
-  task         Run a custom task
+  task         Run a custom task [alias: t]
   jobs         Managing jobs queue
   scheduler    Run the scheduler
-  generate     code generation creates a set of files and code templates based on a predefined set of rules
-  destroy      Undo what `generate` wrote: delete its files and take its lines out of the files it wired them into
+  generate     code generation creates a set of files and code templates based on a predefined set of rules [alias: g]
+  destroy      Undo what `generate` wrote: delete its files and take its lines out of the files it wired them into [alias: d]
   doctor       Validate and diagnose configurations
   version      Display the app version
   credentials  Encrypted credentials (`config/credentials/<env>.yml.enc`)
@@ -241,7 +241,7 @@ Commands:
   config       Inspect the configuration
   describe     Describe the app: models, columns, associations, scopes, routes, jobs and tasks
   skills       Write the generated files of the `loco` agent skill: `cli.md` from this command line, `app.md` from what `describe` prints
-  watch        Watch and restart the app
+  watch        Watch and restart the app [alias: w]
 
 Options:
       --json                       Print one JSON object on stdout instead of text

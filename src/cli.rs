@@ -103,7 +103,7 @@ enum Commands {
     },
     /// Start an app
     #[command(group(ArgGroup::new("start_mode").args(&["worker", "server_and_worker", "all"])))]
-    #[clap(aliases = ["s", "server"])]
+    #[clap(visible_alias = "s", alias = "server")]
     Start {
         /// Start worker. Optionally provide tags to run specific jobs (e.g. --worker=tag1,tag2)
         #[arg(short, long, action, value_delimiter = ',', num_args = 0.., conflicts_with_all = &["server_and_worker", "all"])]
@@ -165,7 +165,7 @@ enum Commands {
         show_config: bool,
     },
     /// Run a custom task
-    #[clap(alias("t"))]
+    #[clap(visible_alias = "t")]
     Task {
         /// Task name (identifier)
         name: Option<String>,
@@ -200,7 +200,7 @@ enum Commands {
     /// code generation creates a set of files and code templates based on a
     /// predefined set of rules.
     #[cfg(debug_assertions)]
-    #[clap(alias("g"))]
+    #[clap(visible_alias = "g")]
     Generate {
         /// What to generate
         #[command(subcommand)]
@@ -209,7 +209,7 @@ enum Commands {
     /// Undo what `generate` wrote: delete its files and take its lines out of
     /// the files it wired them into.
     #[cfg(debug_assertions)]
-    #[clap(alias("d"))]
+    #[clap(visible_alias = "d")]
     #[command(after_help = format!("{}
   - Undo `cargo loco generate scaffold post title:string`:
       $ cargo loco destroy scaffold post
@@ -280,7 +280,7 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
 
     /// Open a prompt over the app's models (Rhai: Rust-like, no compile step)
     #[cfg(all(feature = "console", loco_db))]
-    #[clap(alias("c"))]
+    #[clap(visible_alias = "c")]
     Console {
         /// Run in one transaction and roll it back on exit
         #[arg(short, long, conflicts_with_all = &["read_only", "write"])]
@@ -320,7 +320,7 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
     },
 
     /// Watch and restart the app
-    #[clap(alias("w"))]
+    #[clap(visible_alias = "w")]
     Watch {
         /// start worker
         #[arg(short, long, action, value_delimiter = ',', num_args = 0..)]

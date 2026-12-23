@@ -13,17 +13,22 @@ under `server.middlewares.<key>`.
 
 ## Two traps that account for most middleware bugs
 
-### 1. Ordering is LIFO
+### 1. The stack is ordered outermost first
 
-Middlewares are applied in config order, but Axum's `Router::layer` wraps the
-*existing* router as the **outer** layer. So:
+`cargo loco middleware` prints the stack as a request meets it: the first layer
+(`powered_by`) sees the request first and the response last, and the last one
+(`limit_payload`) sits next to the routes. Edit it by type in `src/app.rs`:
 
-> the LAST middleware is the FIRST to meet the outside world
+```rust
+fn middleware(stack: &mut MiddlewareStack) {
+    stack.insert_after::<RequestId>(Tenant::layer()); // sees requests after RequestId
+    stack.remove::<PoweredBy>();
+}
+```
 
-An inbound request traverses the stack in **reverse** of the listed order —
-`powered_by` first, `limit_payload` last (immediately before your handler) — and
-the response flows back out the other way. If you are reasoning about "which
-middleware sees the request first," invert the list.
+`push` adds next to the routes, `unshift` at the outside, `swap` replaces. A
+type that is not in the stack fails boot. For some routes only, call
+`layer(..)` on the route or in a `scope`.
 
 ### 2. Writing the key at all flips the default
 

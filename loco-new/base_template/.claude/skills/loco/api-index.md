@@ -12,7 +12,7 @@ since they restate the trait's own API.
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authenticable`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `MiddlewareStackExt`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
@@ -82,7 +82,6 @@ since they restate the trait's own API.
 - `fn` **load_config**`(env: &Environment) -> impl Trait` — Loads the configuration settings for the application based on the given environment
 - `fn` **log_layers**`(_ctx: &AppContext) -> Result<Vec<BoxedLayer>>` — More tracing layers next to Loco's own, such as an OpenTelemetry
 - `fn` **middleware**`(_stack: &mut MiddlewareStack)` — Changes the order of the middleware and adds the app's own layers, by
-- `fn` **middlewares**`(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` — Provide a list of middlewares
 - `fn` **migrations**`() -> Migrations` — The app's migrations, in order: `crate::migrations::all()` (built with
 - `fn` **models**`(_models: &mut Models)` — Lists the app's models (`models.register::<Post>()`): what `cargo loco
 - `fn` **on_shutdown**`(_ctx: &AppContext) -> impl Trait` — Called when the application is shutting down
@@ -91,7 +90,7 @@ since they restate the trait's own API.
 - `fn` **seed**`(_ctx: &AppContext, path: &Path) -> impl Trait` — Seeds the database with initial data from the fixtures under `path`
 - `fn` **serve**`(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> impl Trait` — Start serving the Axum web application on the specified address and
 - `fn` **tasks**`(_tasks: &mut Tasks)` — Lists the app's `Task`s (`tasks.register(PublishPost)`),
-- `fn` **truncate**`(ctx: &AppContext) -> impl Trait` — Empties the database. Runs when `database.dangerously_truncate` is set
+- `fn` **truncate**`(ctx: &AppContext) -> impl Trait` — Empties the database: at boot when `database.dangerously_truncate` is
 
 ### `Initializer`
 
@@ -394,6 +393,7 @@ since they restate the trait's own API.
 - `struct` **Flash** — The flash a previous request left for this one: messages, field errors and
 - `struct` **MaybeCurrentUser** — The signed-in user, or `None`. Never rejects for being signed out
 - `struct` **Session** — The session. See the module docs
+- `struct` **SessionId** — The id this request is signed in with. Rails' `Current.session`
 - `trait` **SessionUser** — How [`CurrentUser`] loads the signed-in user from the id in the session
 - `const` **USER_ID_KEY** — The session key holding the signed-in user's id
 - `fn` **encode**`(value: &str) -> String` — Percent-encodes `value` for a query string
@@ -658,7 +658,7 @@ since they restate the trait's own API.
 - `variant` **MigrationsImport** — Record in `schema_migrations` the migrations Loco 1.x applied, or only print them
 - `variant` **Prepare** — Load the schema (or migrate) and seed a database nothing has run on yet;
 - `variant` **Redo** — Roll back the last `n` migrations and apply them again
-- `variant` **Reset** — Drop all tables, then reapply all migrations
+- `variant` **Reset** — Drop all tables, reapply all migrations and seed (Rails `db:reset`)
 - `variant` **Schema** — Dump the database schema as loco-orm migration source ([`SCHEMA_DUMP_FILE`])
 - `variant` **SchemaLoad** — Empty the database and build it from [`Hooks::schema`], recording every
 - `variant` **Seed** — Seed database
@@ -1087,17 +1087,6 @@ since they restate the trait's own API.
 
 - `struct` **Service** — A service the app registered in `ctx.shared_store`, usually in
 - `struct` **Settings** — The config's `settings:` block as `T`, parsed once per process (see
-## `controller::extractor::auth`
-
-- `struct` **ApiToken**` { user: T }`
-- `struct` **JWT**` { claims: UserClaims }`
-- `struct` **JWTWithUser**` { claims: UserClaims, user: T }`
-- `fn` **extract_jwt_from_request_parts**`(parts: &Parts, state: &S) -> Result<JWT, Error> where AppContext: FromRef<S>, S: Send + Sync` — extract a [JWT] token from request parts, using a non-mutable reference to the [Parts]
-- `fn` **extract_token**`(jwt_config: &JWT, parts: &Parts) -> Result<String>` — extract token from the configured jwt location settings
-- `fn` **extract_token_from_cookie**`(name: &str, parts: &Parts) -> Result<String>` — Extract a token value from cookie
-- `fn` **extract_token_from_header**`(headers: &HeaderMap) -> Result<String>` — Function to extract a token from the authorization header
-- `fn` **extract_token_from_query**`(name: &str, parts: &Parts) -> Result<String>` — Extract a token value from query
-- `fn` **get_jwt_from_config**`(ctx: &AppContext) -> Result<&JWT>` — extract JWT token from context configuration
 ## `controller::extractor::record`
 
 - `struct` **Record** — The record whose key is in the request's path, found by primary key
@@ -1166,6 +1155,18 @@ since they restate the trait's own API.
 - `variant` **Mismatch** — The signature does not sign this body under the secret
 - `variant` **MissingHeader** — A header the scheme needs is absent
 - `variant` **NotConfigured** — No `webhooks.<name>` entry in the config
+## `controller::form`
+
+- `trait` **DateTimeInput** — A column a `datetime-local` input fills: [`Timestamp`], which reads the
+- `fn` **blank_as_none**`(deserializer: D) -> Result<Option<T>, D::Error> where D: Deserializer, T: DeserializeOwned` — `None` for an empty input, as Rails reads one for a nullable number or
+- `fn` **datetime**`(deserializer: D) -> Result<T, D::Error> where D: Deserializer, T: DateTimeInput` — A time from a `datetime-local` input
+- `fn` **datetime_or_none**`(deserializer: D) -> Result<Option<T>, D::Error> where D: Deserializer, T: DateTimeInput` — [`datetime`], with `None` for an empty input
+- `fn` **json**`(deserializer: D) -> Result<T, D::Error> where D: Deserializer, T: DeserializeOwned` — A value typed as JSON
+- `fn` **json_or_none**`(deserializer: D) -> Result<Option<T>, D::Error> where D: Deserializer, T: DeserializeOwned` — [`json()`], with `None` for an empty input
+
+### `DateTimeInput`
+
+- `fn` **from_input**`(text: &str) -> Option<Self>` — The value of the input's text, or `None` when it is not a time
 ## `controller::format`
 
 - `struct` **RenderBuilder**
@@ -1195,6 +1196,7 @@ since they restate the trait's own API.
 - `fn` **redirect**`(self: Self, to: &str) -> Result<Response>` — Finalize and redirect request
 - `fn` **redirect_with_header_key**`(self: Self, key: K, to: &str) -> Result<Response> where K: TryInto<HeaderName>, K::Error: Into<Error>` — Finalizes the HTTP response and redirects to a specified location using
 - `fn` **response**`(self: Self) -> Builder` — Get an Axum response builder (escape hatch, leaving this builder)
+- `fn` **session**`(self: Self, session: Session) -> Result<Self>` — Send `session` with the response: what the handler changed in it, and
 - `fn` **status**`(self: Self, status: T) -> Self where StatusCode: TryFrom<T>, StatusCode::Error: Into<Error>` — Add a status code
 - `fn` **template**`(self: Self, template: &str, data: S) -> Result<Response> where S: Serialize` — Render template located by `key`
 - `fn` **text**`(self: Self, content: &str) -> Result<Response>` — Finalize and return a text response
@@ -1228,6 +1230,7 @@ since they restate the trait's own API.
 - `fn` **page**`(self: &Self, component: &str, props: impl Trait) -> Result<Value>` — The page object of the protocol: `component`, `props`, `url`,
 - `fn` **redirect**`(self: &Self, to: &str) -> Result<Response>` — Send the client to `to`, inside the app: `303` after a `PUT`, `PATCH`
 - `fn` **render**`(self: &Self, component: &str, props: impl Trait) -> Result<Response>` — The page `component` with `props`, which must serialize to a JSON
+- `fn` **session**`(self: Self, session: Session) -> Result<Self>` — Send `session` with the response: what the handler changed in it, and
 - `fn` **share**`(self: Self, key: &str, value: impl Trait) -> Self` — Props every page of this request carries, besides its own (Rails'
 
 ### `InertiaConfig`
@@ -1247,12 +1250,8 @@ since they restate the trait's own API.
 - `struct` **Config**` { compression: Option<Compression>, etag: Option<Etag>, limit_payload: Option<LimitPayload>, logger: Option<Config>, catch_panic: Option<CatchPanic>, timeout_request: Option<TimeOut>, cors: Option<Cors>, static_assets: Option<StaticAssets>, spa: Option<Spa>, secure_headers: Option<SecureHeader>, remote_ip: Option<RemoteIpMiddleware>, fallback: Option<Fallback>, request_id: Option<RequestId>, method_override: Option<Config>, respond_to: Option<Config>, forgery_protection: Option<ForgeryProtection> }` — Server middleware configuration structure
 - `trait` **MiddlewareLayer** — Trait representing the behavior of middleware components in the application
 - `struct` **MiddlewareStack** — The ordered middleware of an app, outermost first. See the
-- `trait` **MiddlewareStackExt** — Ergonomic, Rails-style edits to a middleware stack
 - `fn` **build_stack**`(ctx: &AppContext) -> Result<MiddlewareStack>` — The stack `H` serves: [`default_stack`] edited by
-- `fn` **default_middleware_stack**`(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` — The layers `Hooks::middlewares` applies
 - `fn` **default_stack**`(ctx: &AppContext) -> MiddlewareStack` — The built-in middleware as a [`MiddlewareStack`], outermost first, each
-- `fn` **layers_of**`(ctx: &AppContext) -> Result<Vec<Box<dyn MiddlewareLayer>>>` — The layers `H` serves, innermost first (as the router takes them), or the
-- `fn` **take_stack_error**`(ctx: &AppContext) -> Result<()>` — Turns what the last `Hooks::middlewares`
 
 ### `MiddlewareLayer`
 
@@ -1277,13 +1276,6 @@ since they restate the trait's own API.
 - `fn` **swap**`(self: &mut Self, layer: impl Trait) -> &mut Self` — Replaces the `M` layer with `layer`, in the same place (Rails'
 - `fn` **type_names**`(self: &Self) -> Vec<&str>` — The Rust type each layer was added as, outermost first
 - `fn` **unshift**`(self: &mut Self, layer: L) -> &mut Self` — Adds `layer` at the outer end, before everything else (Rails'
-
-### `MiddlewareStackExt`
-
-- `fn` **delete**`(self: &mut Self, name: &str) -> &mut Self` — Remove the first middleware named `name`
-- `fn` **insert_after**`(self: &mut Self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self` — Insert `middleware` immediately after the first middleware named `name`
-- `fn` **insert_before**`(self: &mut Self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self` — Insert `middleware` immediately before the first middleware named `name`
-- `fn` **replace**`(self: &mut Self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self` — Replace the first middleware named `name` with `middleware`
 ## `controller::middleware::auth_session`
 
 - `struct` **AuthSession**` { enable: bool }` — The `auth_session` middleware
@@ -1848,6 +1840,9 @@ since they restate the trait's own API.
 ## `controller::views::tera_builtins::filters`
 
 - `fn` **register_filters**`(tera: &mut Tera)`
+## `controller::views::tera_builtins::filters::json`
+
+- `fn` **to_json**`(value: &Value, _: Kwargs, _: &State) -> TeraResult<Value>` — `{{ post.settings | to_json }}` renders the value as JSON text, as Rails'
 ## `controller::views::tera_builtins::filters::number`
 
 - `fn` **number_to_human**`(value: &Value, kwargs: Kwargs, _: &State) -> TeraResult<Value>` — Writes a number in words for people: `1234` → `"1.23 Thousand"`,
@@ -2313,16 +2308,10 @@ since they restate the trait's own API.
 - `fn` **render**`(mailer: &str, action: &str, layout: Option<&str>, locals: &Value) -> Result<Parts>` — Renders `<mailer>/<action>` in both parts that exist
 ## `model`
 
-- `trait` **Authenticable**
 - `enum` **ModelError**
 - `type` **ModelResult**
 - `trait` **TenantModel** — Marks a loco-orm model as tenant-owned
 - `trait` **TenantQueryExt** — Adds an explicit tenant filter to a tenant-owned model's queries
-
-### `Authenticable`
-
-- `fn` **find_by_api_key**`(api_key: &str, db: &Db) -> Pin<Box<dyn Future + Send>>`
-- `fn` **find_by_claims_key**`(claims_key: &str, db: &Db) -> Pin<Box<dyn Future + Send>>`
 
 ### `ModelError`
 
@@ -2460,7 +2449,7 @@ since they restate the trait's own API.
 ### `EmailContent`
 
 - `fn` **from_message**`(message: &Message) -> Self` — Plain email built from the message: the title as subject, then the
-- `fn` **from_template**`(dir: &Dir, locals: &impl Trait) -> Result<Self>` — Renders a mailer template directory (`subject.t`, `text.t`,
+- `fn` **from_template**`(dir: &Dir, locals: &impl Trait) -> Result<Self>` — Renders a template directory (`subject.t`, `text.t`, `html.t`) with
 ## `notifications::slack`
 
 - `fn` **escape**`(text: &str) -> String` — Escapes the three characters Slack's `mrkdwn` treats as control

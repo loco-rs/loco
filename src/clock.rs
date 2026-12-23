@@ -120,7 +120,7 @@ impl Clock {
     ///
     /// ```rust,ignore
     /// ctx.clock.travel(chrono::Duration::minutes(31));
-    /// let found = ctx.clock.scope(users::Model::find_by_reset_token(&ctx.db, token)).await;
+    /// let found = ctx.clock.scope(User::find_by_reset_token(token)).await;
     /// ```
     #[allow(clippy::future_not_send)]
     pub async fn scope<F: Future>(&self, future: F) -> F::Output {

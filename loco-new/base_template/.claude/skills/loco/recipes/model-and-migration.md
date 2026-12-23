@@ -91,7 +91,7 @@ impl Change for Migration {
 }
 ```
 
-`change` is reversible, as in Rails: `cargo loco db down` runs it backwards.
+`change` is reversible, as in Rails: `cargo loco db rollback` runs it backwards.
 A many-to-many join table is `s.create_join_table("posts", "tags", |t| ..)`.
 
 ## Where your code goes
@@ -207,8 +207,7 @@ impl Post {
 
 `transaction(..)` (in the prelude) opens it on the database of the request,
 task or job that calls it. It scopes itself: every statement inside that names
-no database runs in the transaction. `db.transaction(async |tx| ..)` does the
-same on a `Db` you hold. `Ok` commits, `Err` rolls back. See
+no database runs in the transaction. `Ok` commits, `Err` rolls back. See
 [how a query finds its database](https://loco.rs/docs/explanation/finding-the-database).
 
 ## Validation
@@ -290,13 +289,12 @@ let commented = Post::query().joins(Post::comments).filter(Comment::body.contain
 - `#[lock_version] pub lock_version: i64` makes a stale update fail with
   `orm::Error::Stale` (a 409). `Post::filter(..).lock().one()` inside
   `transaction(..)` is `FOR UPDATE` (no-op on SQLite; use
-  `db.transaction_with(TxOptions::new().immediate(), ..)` there). A
+  `transaction_with(TxOptions::new().immediate(), ..)` there). A
   transaction block returning `loco_rs::Result` infers its error type;
   `transaction_with` needs `orm::Result`. A `transaction(..)` inside a
-  transaction joins it (no savepoint); `tx.transaction(..)` on a
-  `db.transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens
-  one. Never call `db.transaction(..)` inside a transaction: it starts a
-  separate transaction on a second connection that commits on its own.
+  transaction joins it (no savepoint); `tx.transaction(..)` on the
+  `transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens
+  one, as in Rails (`requires_new: true`).
 - `Error::Validation` and `Error::Aborted` (a `before_*` callback returned
   `Err(orm::Error::aborted::<Self>(Op::Create))`) answer 422; `Stale` and
   `UniqueViolation` answer 409.
@@ -323,13 +321,13 @@ yourself. Until you do, the column exists but `Post` cannot read or write it.
 
 ```sh
 cargo loco db migrate      # apply pending migrations
-cargo loco db down         # roll back the last migration
+cargo loco db rollback     # roll back the last migration
 cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
 ```
 
-`db migrate`, `down`, `redo` and `reset` print one line per migration and no SQL;
+`db migrate`, `rollback`, `redo` and `reset` print one line per migration and no SQL;
 add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.
 
 ## Files on a record (Active Storage)
