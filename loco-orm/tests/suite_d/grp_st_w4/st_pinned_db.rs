@@ -126,11 +126,13 @@ async fn run(db: &Db) -> Result<()> {
     drop((pinned, clone, again));
     settled(db, 1).await?;
 
-    // `unpin` rolls back at once; the handle then runs on the pool again.
+    // `unpin` rolls back at once; the handle does not fall back to the pool.
     let pinned = db.pinned().await?;
     add(&pinned, "h").await?;
     assert!(pinned.unpin().await?);
     assert!(!pinned.is_pinned());
+    assert_eq!(count(db).await?, 1);
+    assert!(add(&pinned, "late").await.is_err());
     assert_eq!(count(db).await?, 1);
     assert!(pinned.unpin().await.is_err(), "nothing left to unpin");
     Ok(())

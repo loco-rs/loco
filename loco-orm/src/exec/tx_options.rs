@@ -246,6 +246,10 @@ impl TxOptions {
             || self.retry.is_some()
     }
 
+    pub(crate) const fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
     pub(crate) const fn is_joinable(&self) -> bool {
         !self.not_joinable
     }

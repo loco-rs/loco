@@ -103,7 +103,7 @@ impl RawExecute {
         let ran = db
             .__execute(Statement {
                 label: raw_label(self.name),
-                ..Statement::new(self.sql, self.binds)
+                ..Statement::raw(self.sql, self.binds)
             })
             .await?;
         if defines_type {
@@ -116,7 +116,7 @@ impl RawExecute {
 /// Rails' `reload_type_map`: PostgreSQL's types are read again, after a type was created or dropped and once for each
 /// result type the adapter does not recognize.
 async fn reload_type_map<E: Executor>(db: &E) -> Result<()> {
-    db.__fetch(Statement::new(
+    db.__fetch(Statement::raw(
         "SELECT t.oid, t.typname, t.typelem, t.typdelim, t.typtype FROM pg_type AS t",
         Vec::new(),
     ))
@@ -324,7 +324,7 @@ impl<T: FromRow> RawQuery<T> {
         if self.portable {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
-        let rows = db.__fetch(Statement::new(self.sql, self.binds)).await?;
+        let rows = db.__fetch(Statement::raw(self.sql, self.binds)).await?;
         rows.iter().map(T::__from_raw).collect()
     }
 
@@ -752,7 +752,7 @@ impl SelectAll {
             .__fetch(Statement {
                 skip_cache: self.dirties,
                 label: raw_label(self.name),
-                ..Statement::new(self.sql.clone(), self.binds.clone())
+                ..Statement::raw(self.sql.clone(), self.binds.clone())
             })
             .await?;
         let declared = rows
@@ -866,7 +866,7 @@ async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Resul
         .__fetch(Statement {
             skip_cache: true,
             internal: true,
-            ..Statement::new(sql, binds.to_vec())
+            ..Statement::raw(sql, binds.to_vec())
         })
         .await?;
     Ok(rows.first().map(Row::column_names).unwrap_or_default())
@@ -920,7 +920,7 @@ impl ExecQuery {
             let n = db
                 .__execute(Statement {
                     skip_cache: true,
-                    ..Statement::new(self.sql, self.binds)
+                    ..Statement::raw(self.sql, self.binds)
                 })
                 .await?;
             Ok(ResultSet::new(Vec::new(), Vec::new(), Vec::new())
@@ -1045,7 +1045,7 @@ impl RawInsert {
     async fn run_here<E: Primary>(mut self, db: &E) -> Result<Option<i64>> {
         let statement = |sql: String, binds: Vec<Bind>| Statement {
             label: raw_label(self.name),
-            ..Statement::new(sql, binds)
+            ..Statement::raw(sql, binds)
         };
         if self.discover_key && self.returning.is_none() {
             self.returning = discover_key(db, &self.sql).await?;
@@ -1080,7 +1080,7 @@ async fn read_back<E: Primary>(
 ) -> Result<Option<i64>> {
     let statement = |sql: String, binds: Vec<Bind>| Statement {
         label: raw_label(name),
-        ..Statement::new(sql, binds)
+        ..Statement::raw(sql, binds)
     };
     let Some((table, pk)) = sequence else {
         return Ok(None);
@@ -1123,7 +1123,7 @@ async fn discover_key<E: Primary>(db: &E, sql: &str) -> Result<Option<String>> {
             "",
             crate::ast::StatementKind::Schema,
         )),
-        ..Statement::new(sql, Vec::new())
+        ..Statement::raw(sql, Vec::new())
     };
     if db.dialect() == crate::error::Dialect::Postgres {
         let keys = crate::migrate::reflect::Reflect::schema(db)
@@ -1290,7 +1290,7 @@ impl RawInsertValues {
     /// Run it and answer the number of rows inserted.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         let (sql, binds) = self.statement(db.dialect());
-        db.__execute(Statement::new(sql, binds)).await
+        db.__execute(Statement::raw(sql, binds)).await
     }
 }
 
@@ -1410,7 +1410,7 @@ impl RawUpdate {
 
     /// Run it and answer the number of rows changed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
-        db.__execute(Statement::new(self.to_sql(), Vec::new()))
+        db.__execute(Statement::raw(self.to_sql(), Vec::new()))
             .await
     }
 }

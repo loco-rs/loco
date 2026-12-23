@@ -482,6 +482,9 @@ pub enum Tx {
     /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
     /// on the database yet (lazy transactions, SPEC §7.3). Dropping it sends nothing.
     Pending(Conn),
+    /// A savepoint on the connection of a pinned [`Db`](crate::Db), in place of a `BEGIN` on one
+    /// of its own.
+    Nested(Box<crate::exec::pinned::Nested>),
     /// A `BEGIN` that failed took the connection with it.
     Gone,
 }
@@ -966,13 +969,24 @@ impl Conn {
 impl Tx {
     /// Whether the `BEGIN` has not been sent.
     pub(crate) const fn is_pending(&self) -> bool {
-        matches!(self, Self::Pending(_))
+        match self {
+            Self::Pending(_) => true,
+            Self::Nested(tx) => tx.is_pending(),
+            _ => false,
+        }
     }
 
     /// Send the `BEGIN` of a pending transaction (`sql`: `BEGIN IMMEDIATE`, `BEGIN ISOLATION
     /// LEVEL ..`). A transaction already begun is left alone. If the `BEGIN` fails the
     /// connection goes with it.
     pub(crate) async fn materialize(&mut self, sql: String) -> Result<()> {
+        if let Self::Nested(tx) = self {
+            return if tx.is_pending() {
+                tx.open(sql).await
+            } else {
+                Ok(())
+            };
+        }
         let Self::Pending(_) = self else {
             return Ok(());
         };
@@ -1019,6 +1033,7 @@ impl Tx {
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, _) => tx.as_ref().map_or(0, opentx::PgTx::slot),
             Self::Pending(conn) => conn.slot_id(),
+            Self::Nested(tx) => tx.slot_id(),
             Self::Gone => 0,
         }
     }
@@ -1049,6 +1064,7 @@ impl Tx {
 
     async fn fetch_inner(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
+            Self::Nested(tx) => tx.fetch(statement).await,
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => {
@@ -1075,6 +1091,7 @@ impl Tx {
 
     async fn execute_inner(&mut self, statement: Statement) -> Result<u64> {
         match self {
+            Self::Nested(tx) => tx.execute(statement).await,
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => {
@@ -1115,6 +1132,7 @@ impl Tx {
     pub(crate) async fn commit_with(self, sql: String) -> Result<()> {
         match self {
             Self::Pending(_) => Ok(()),
+            Self::Nested(tx) => tx.commit(sql).await,
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => tx
@@ -1142,6 +1160,7 @@ impl Tx {
     pub(crate) async fn rollback_with(self, sql: String) -> Result<()> {
         match self {
             Self::Pending(_) => Ok(()),
+            Self::Nested(tx) => tx.rollback(sql).await,
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => tx.end(sql).await.map_err(|e| translate(e, Dialect::Sqlite)),

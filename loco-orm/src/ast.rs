@@ -1420,6 +1420,9 @@ pub struct Statement {
     /// reported to `on_statement` hooks nor tagged by query logs, as Rails' `SCHEMA`
     /// statements are left out of its query counts.
     pub internal: bool,
+    /// SQL the caller wrote (`raw::execute`): a write among them gets no savepoint in a
+    /// transactional test, as Rails' `execute` gets none.
+    pub raw: bool,
     /// What the statement is for, as the model and verb Rails puts in `payload[:name]`
     /// (`Book Load`, `Book Exists?`); `None` for statements no model owns.
     pub label: Option<&'static Label>,
@@ -1492,8 +1495,17 @@ impl Statement {
             locked: false,
             asynchronous: false,
             internal: false,
+            raw: false,
             label: None,
             local: false,
+        }
+    }
+
+    /// [`Statement::new`] for SQL the caller wrote.
+    pub(crate) fn raw(sql: impl Into<SqlText>, binds: Vec<Bind>) -> Self {
+        Self {
+            raw: true,
+            ..Self::new(sql, binds)
         }
     }
 
