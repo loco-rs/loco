@@ -464,6 +464,26 @@ fn take_message_key(meta: Meta) -> Result<(Meta, Option<Ident>)> {
     Ok((Meta::List(list), key))
 }
 
+/// The rules `= false` turns off (Rails skips the validator, once it knows it).
+const RULES: [&str; 16] = [
+    "presence",
+    "absence",
+    "length",
+    "numericality",
+    "comparison",
+    "acceptance",
+    "range",
+    "inclusion",
+    "exclusion",
+    "format",
+    "custom",
+    "confirmation",
+    "email",
+    "url",
+    "uuid",
+    "uniqueness",
+];
+
 /// Whether a regex anchors with `^` or `$` under the `m` flag: it then accepts a text with one good line
 /// among others (Rails refuses such a `format` without `multiline: true`).
 fn line_anchored(pattern: &str) -> bool {
@@ -536,7 +556,11 @@ pub fn parse_validate(
             .unwrap_or_default();
         // `presence = false` turns the rule off, `presence = true` is `presence` (Rails).
         let meta = match &meta {
-            Meta::NameValue(pair) if literal_bool(&pair.value) == Some(false) => continue,
+            Meta::NameValue(pair)
+                if literal_bool(&pair.value) == Some(false) && RULES.contains(&name.as_str()) =>
+            {
+                continue
+            }
             Meta::NameValue(pair) if literal_bool(&pair.value) == Some(true) => {
                 Meta::Path(pair.path.clone())
             }

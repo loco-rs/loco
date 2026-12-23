@@ -15,9 +15,11 @@ impl<M: loco_orm::model::Model> EachValidator<M, String> for ValidatorCheckValid
     fn validate_each(&self, _: &Validator<'_, M>, _: &'static str, _: Option<&String>) {}
 }
 
+const CHECKED: ValidatorCheckValidity = ValidatorCheckValidity::new();
+
 #[model(primary_key = none)]
 struct Topic {
-    #[validate(with = const { ValidatorCheckValidity::new() })]
+    #[validate(with = CHECKED)]
     title: Option<String>,
 }
 
