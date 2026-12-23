@@ -83,7 +83,8 @@ impl User {
 }
 
 /// What `CurrentUser<User>` loads: the user of the session whose token the
-/// request holds. Deleting the session signs that browser out.
+/// request holds, or the user holding the API key it was sent with. Deleting
+/// the session signs that browser out.
 #[async_trait]
 impl SessionUser for User {
     async fn find_by_session_id(_ctx: &AppContext, token: &str) -> Result<Option<Self>> {
@@ -92,18 +93,8 @@ impl SessionUser for User {
             .filter(Session::token.eq(token));
         Ok(owner.first().await?)
     }
-}
 
-/// What `auth::ApiToken<User>` loads: the user holding this API key.
-#[async_trait]
-impl Authenticable for User {
-    async fn find_by_api_key(api_key: &str, db: &orm::Db) -> ModelResult<Self> {
-        let user = Self::find_by(Self::api_key.eq(api_key)).on(db).await?;
-        user.ok_or(ModelError::EntityNotFound)
-    }
-
-    // API keys are this app's only token credential.
-    async fn find_by_claims_key(_claims_key: &str, _db: &orm::Db) -> ModelResult<Self> {
-        Err(ModelError::EntityNotFound)
+    async fn find_by_api_key(_ctx: &AppContext, key: &str) -> Result<Option<Self>> {
+        Ok(Self::find_by(Self::api_key.eq(key)).await?)
     }
 }

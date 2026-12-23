@@ -12,8 +12,9 @@ pub struct MachineIdentity {
     pub name: Option<String>,
 }
 
-impl From<&User> for MachineIdentity {
-    fn from(user: &User) -> Self {
+impl MachineIdentity {
+    #[must_use]
+    pub fn new(user: &User) -> Self {
         Self {
             id: user.id.into_inner(),
             name: user.name.clone(),
