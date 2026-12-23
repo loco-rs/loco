@@ -189,7 +189,8 @@ where
 
 fn to_bind(value: &AttributeInput) -> Option<Bind> {
     Some(match value.clone() {
-        AttributeInput::Nil => return None,
+        // No column type holds a fraction; an integer past 64 bits goes by the type's own cast.
+        AttributeInput::Nil | AttributeInput::BigInt(_) | AttributeInput::Ratio(..) => return None,
         AttributeInput::Bool(v) => Bind::Bool(v),
         AttributeInput::Int(v) => Bind::I64(v),
         AttributeInput::Float(v) => Bind::F64(v),
