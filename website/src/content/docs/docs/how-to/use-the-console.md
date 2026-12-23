@@ -48,7 +48,9 @@ The syntax is [Rhai](https://rhai.rs): close to Rust, but not compiled. There is
 |---|---|
 | `let post = Post::find(1);` | keep a value; `last` is the last one shown |
 | `Post::filter(#{title: "Hello"}).order("id desc").limit(5)` | a query; the prompt loads and prints it |
-| `Post::create(#{title: "Hello"})`, `post.update(#{title: "Bye"})` | writes, with validations and callbacks |
+| `Post::pluck("title")`, `Post::query().pluck(["id", "title"])` | the values of a column, or an array per row for several |
+| `Post::create(#{title: "Hello"})`, `post.update(#{title: "Bye"})`, `post.destroy()` | writes, with validations and callbacks |
+| `post.delete()` | deletes the row without callbacks |
 | `sql("SELECT 1 AS one")` | rows as maps, or the number of rows a write changed |
 | `app.get(path)`, `app.post(path, #{title: "x"})` | a request to the app in this process: `.status`, `.headers`, `.body`, `.json()`. Cookies are kept between requests |
 | `reload()` | rebuild the app and start again. History is kept, variables are not |
@@ -66,6 +68,8 @@ impl Post {
 }
 ```
 
+Ctrl-C stops the line that is running and cancels its query in the database. The prompt comes back with your variables. At the prompt it clears what you typed; leave with `exit` or Ctrl-D.
+
 What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.gitignore`; add it to yours: the file holds whatever you typed.
 
 ## 3. Choose what it may change
@@ -80,14 +84,20 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 ### What a read-only session does
 
 - The database refuses writes. On SQLite the connection is opened for reading only, on PostgreSQL the session is one read-only transaction.
-- `sql(..)` takes one statement at a time. Statements that end or change the transaction or a setting are refused, and so are functions that act outside the transaction, such as `pg_advisory_lock`, `pg_notify`, `nextval` or `dblink_exec`. A PostgreSQL function passes when it is declared stable or immutable, or is known to be harmless.
+- `sql(..)` takes one statement at a time. Statements that end or change the transaction or a setting are refused, and so are functions that act outside the transaction, such as `pg_advisory_lock`, `pg_notify`, `nextval` or `dblink_exec`. A PostgreSQL function passes when it is declared stable or immutable, or is known to be harmless. A sandbox also takes the advisory locks that end with a transaction, such as `pg_advisory_xact_lock`.
 - `app` sends only `GET`, `HEAD` and `OPTIONS` requests. Any other gets status 403 without reaching the app.
 - During a `GET`, mail is kept instead of sent. Enqueueing a job, writing to `ctx.storage` and writing to `ctx.cache` fail.
 - If the transaction ends all the same, for example because the connection is lost, the session stops.
 
+A handler that ran into this usually answers 500. The prompt prints the reason under the result, as `refused: ..`, and `eval` fails with it.
+
 Whatever is refused makes the command exit with status 3, also when your script caught the error.
 
-`--sandbox` lets you write to the database and undoes it. In production, the rules for `app`, mail, jobs, storage and the cache are those of a read-only session. In other environments they are not: a sandbox there does not undo mail, files or jobs sent to Redis.
+`--sandbox` lets you write to the database and undoes it. In production, the rules for `app`, mail, jobs, storage and the cache are those of a read-only session. In other environments they are not: a sandbox there does not undo mail, files or what is written to a cache outside the database.
+
+A transaction that a handler or model opens itself, with `ctx.db.begin()` or `transaction(..)`, becomes a part of the session's transaction. Its commit is undone with the rest. Nothing is committed, so `after_commit` callbacks do not run. `ctx.db.acquire()`, which asks for a connection of its own, is refused, also in a read-only session. Sessions and a cache kept in the database are undone too.
+
+A job started in a sandbox outside production depends on `workers.mode`. `BackgroundAsync` and `ForegroundBlocking` run it at once, inside the sandbox. With `BackgroundQueue` it is held: the call succeeds, the log says so, and no worker runs it.
 
 ### What it cannot promise
 

@@ -1513,6 +1513,7 @@ since they restate the trait's own API.
 - `struct` **Cached** — An executor with a query cache over it
 - `struct` **CachedColumn**` { name: String, sql_type: String, null: bool, default: Option<String>, primary_key: bool }` — One column of `schema_cache.columns_hash`, as `Db::columns_hash` returns it and a schema cache dump…
 - `enum` **CallbackPhase** — Which transaction event a `DynamicCallbacks` entry runs after
+- `struct` **Canceller** — Stops the statements a [`Db`] is running, from another task: what Ctrl-C needs in a console
 - `trait` **Clock** — Source of the timestamps Loco writes (`created_at`, `updated_at`)
 - `struct` **ConnectEvent**` { config: Dialect, connection_name: &str, role: &str, shard: ShardKey }` — What a connect subscriber sees (Rails' `!connection.active_record` payload: `config`…
 - `struct` **ConnectOptions** — How to open a database
@@ -1669,6 +1670,10 @@ since they restate the trait's own API.
 - `variant` **AfterCommit** — `set_callback(:commit, :after, ..)`
 - `variant` **AfterRollback** — `set_callback(:rollback, :after, ..)`
 
+### `Canceller`
+
+- `fn` **cancel**`(self: &Self)` — Asks the database to stop what runs now (Rails `cancel_any_running_query`)
+
 ### `Clock`
 
 - `fn` **now**`(self: &Self) -> Timestamp` — The current instant
@@ -1785,7 +1790,9 @@ since they restate the trait's own API.
 
 - **acquire**`(self: &Self) -> Result<Connection>`
 - **after_commit**`(self: &Self, f: F)`
+- **begin**`(self: &Self) -> Result<Transaction>`
 - **begin_with**`(self: &Self, options: TxOptions) -> Result<Transaction>`
+- **canceller**`(self: &Self) -> Result<Canceller>`
 - **clear_schema_cache**`(self: &Self)`
 - **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
 - **columns_hash**`(self: &Self, table: impl Trait) -> Result<Arc<Vec<CachedColumn>>>`
@@ -1826,7 +1833,6 @@ since they restate the trait's own API.
 - **add_all_to_schema_cache**`(self: &Self) -> Result<()>`
 - **advisory_locks_enabled**`(self: &Self) -> bool`
 - **async_destroyer**`(self: &Self) -> Option<Arc<dyn AsyncDestroyer>>`
-- **begin**`(self: &Self) -> Result<Transaction>`
 - **charset**`(self: &Self) -> Result<String>`
 - **check_schema**`(self: &Self) -> Result<Vec<Drift>>`
 - **clear_query_logs**`(self: &Self)`

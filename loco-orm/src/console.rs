@@ -43,6 +43,9 @@
 use std::cell::RefCell;
 use std::fmt::Display;
 use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 
 pub mod model;
 
@@ -50,7 +53,7 @@ pub use model::explain;
 pub use rhai;
 use rhai::{Dynamic, Engine, EvalAltResult, Position};
 
-use crate::exec::Db;
+use crate::exec::{Canceller, Db};
 use crate::types::{Bind, LogicalType, Timestamp};
 
 /// What a script function returns: a value, or the error the prompt prints.
@@ -67,7 +70,51 @@ pub trait ConsoleRegister {
 pub struct ConsoleRuntime {
     handle: tokio::runtime::Handle,
     db: Db,
+    interrupt: Interrupt,
+    canceller: Option<Canceller>,
 }
+
+/// Stops the line a console is running: set it from the task that sees Ctrl-C.
+#[derive(Clone, Default)]
+pub struct Interrupt(Arc<Interrupted>);
+
+#[derive(Default)]
+struct Interrupted {
+    now: AtomicBool,
+    wake: tokio::sync::Notify,
+}
+
+impl Interrupt {
+    /// Stops the line that runs now: its statement is cancelled in the database, and the script
+    /// ends with an error it cannot catch.
+    pub fn set(&self) {
+        self.0.now.store(true, Ordering::Release);
+        self.0.wake.notify_waiters();
+    }
+
+    /// Makes ready for the next line.
+    pub fn clear(&self) {
+        self.0.now.store(false, Ordering::Release);
+    }
+
+    fn is_set(&self) -> bool {
+        self.0.now.load(Ordering::Acquire)
+    }
+
+    /// Resolves once it is set.
+    async fn wait(&self) {
+        let woken = self.0.wake.notified();
+        tokio::pin!(woken);
+        // Registered before the look, so a `set` in between is not missed.
+        woken.as_mut().enable();
+        if !self.is_set() {
+            woken.await;
+        }
+    }
+}
+
+/// How often a statement is cancelled, half a second apart, before what waits for it is given up.
+const CANCELS: usize = 4;
 
 thread_local! {
     static HERE: RefCell<Option<ConsoleRuntime>> = const { RefCell::new(None) };
@@ -89,8 +136,51 @@ impl ConsoleRuntime {
     /// `handle` must be a runtime that is driven by other threads than the one that enters: its own
     /// workers, or a caller awaiting the console's thread.
     #[must_use]
-    pub const fn new(handle: tokio::runtime::Handle, db: Db) -> Self {
-        Self { handle, db }
+    pub fn new(handle: tokio::runtime::Handle, db: Db) -> Self {
+        Self {
+            handle,
+            db,
+            interrupt: Interrupt::default(),
+            canceller: None,
+        }
+    }
+
+    /// Lets [`Interrupt::set`] on the handle returned stop what this console runs.
+    ///
+    /// # Errors
+    /// When the database cannot be asked how to cancel its statements.
+    pub fn interruptible(&mut self) -> crate::Result<Interrupt> {
+        self.canceller = Some(self.handle.block_on(self.db.canceller())?);
+        Ok(self.interrupt.clone())
+    }
+
+    /// Runs `task` beside the console, on its runtime.
+    pub fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
+        drop(self.handle.spawn(task));
+    }
+
+    /// Runs `fut` until it ends or the line is interrupted. The statement is cancelled in the
+    /// database and `fut` left to see its error, so the connection stays usable.
+    async fn interrupted<T>(&self, fut: impl Future<Output = T>) -> Option<T> {
+        if self.interrupt.is_set() {
+            return None;
+        }
+        tokio::pin!(fut);
+        tokio::select! {
+            biased;
+            () = self.interrupt.wait() => {}
+            out = &mut fut => return Some(out),
+        }
+        for _ in 0..CANCELS {
+            if let Some(canceller) = &self.canceller {
+                canceller.cancel().await;
+            }
+            let ended = tokio::time::timeout(Duration::from_millis(500), &mut fut).await;
+            if ended.is_ok() {
+                break;
+            }
+        }
+        None
     }
 
     /// The database the console's statements run on.
@@ -124,7 +214,15 @@ pub fn wait<T, E: Display>(
     let runtime = HERE
         .with(|here| here.borrow().clone())
         .ok_or_else(|| error("no console is running on this thread"))?;
-    runtime.block_on(fut.into_future()).map_err(error)
+    let done = runtime.block_on(runtime.interrupted(fut.into_future()));
+    // Scripts cannot catch this one.
+    done.ok_or_else(|| EvalAltResult::ErrorTerminated("interrupted".into(), Position::NONE))?
+        .map_err(error)
+}
+
+/// Makes `engine` stop between two operations once `interrupt` is set.
+pub fn stop_on(engine: &mut Engine, interrupt: Interrupt) {
+    engine.on_progress(move |_| interrupt.is_set().then(|| "interrupted".into()));
 }
 
 /// A script error with `message`.

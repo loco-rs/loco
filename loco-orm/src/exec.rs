@@ -57,6 +57,7 @@ pub use instrument::{
     TransactionOutcome,
 };
 pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
+pub use pinned::Canceller;
 pub use routing::{
     Base, ConnectEvent, DatabaseSelector, On, Registry, Resolver, RoleConfig, Routed, Scope,
     SelectorContext, Session, SessionStore, ShardKey, ShardSelector,
@@ -1543,14 +1544,14 @@ impl Current {
         current
             .__pool()
             .cloned()
-            .or_else(|| Some(current.__tx_ref()?.core().pool.clone()))
+            .or_else(|| Some(current.__tx_ref()?.core().home()))
     }
 
     /// The pool this executor runs on, or the one behind its transaction.
     fn pool_behind(&self) -> Option<Db> {
         self.__pool()
             .cloned()
-            .or_else(|| Some(self.__tx_ref()?.core().pool.clone()))
+            .or_else(|| Some(self.__tx_ref()?.core().home()))
     }
 
     /// [`Transaction::after_commit`] of the transaction statements run in; with none open the
@@ -1731,6 +1732,7 @@ where
             core,
             _db: PhantomData,
             block,
+            nested: None,
         };
         return f(&view).await;
     }
@@ -2892,6 +2894,9 @@ impl Db {
         lazy: bool,
         replica: bool,
     ) -> Result<Transaction<'_>> {
+        if let Some(pin) = self.live_pin() {
+            return pin.begin(options).await;
+        }
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
         let plan = options.plan(
@@ -2915,6 +2920,7 @@ impl Db {
             core: Arc::new(TxCore {
                 tx: Mutex::new(tx),
                 guard: std::sync::OnceLock::new(),
+                pin: std::sync::OnceLock::new(),
                 plan,
                 blocks: StdMutex::new(Blocks::default()),
                 pending: StdMutex::new(Vec::new()),
@@ -2945,6 +2951,7 @@ impl Db {
             }),
             _db: PhantomData,
             block: None,
+            nested: None,
         };
         self.inner
             .hooks
@@ -3577,6 +3584,9 @@ impl Executor for Replica {
             if statement.locked || !guard::is_read_statement(statement.sql.as_str()) {
                 return Err(Error::read_only(statement.sql.as_str()));
             }
+            if let Some(tx) = self.db.pin_tx() {
+                return tx.__fetch(statement).await;
+            }
             let inner = &self.db.inner;
             inner.hooks.report(&statement.reports)?;
             inner
@@ -3593,6 +3603,9 @@ impl Executor for Replica {
             // is sent through a replica.
             if statement.locked || !guard::is_read_statement(statement.sql.as_str()) {
                 return Err(Error::read_only(statement.sql.as_str()));
+            }
+            if let Some(tx) = self.db.pin_tx() {
+                return tx.__stream(statement).await;
             }
             let inner = &self.db.inner;
             inner.hooks.report(&statement.reports)?;
@@ -4454,6 +4467,8 @@ pub(crate) struct TxCore {
     tx: Mutex<driver::Tx>,
     /// What a protected pinned transaction accepts; every statement passes it.
     guard: std::sync::OnceLock<statement_guard::StatementGuard>,
+    /// The pin whose transaction this is ([`Db::pinned`]).
+    pin: std::sync::OnceLock<std::sync::Weak<pinned::Pin>>,
     /// The `BEGIN` text, the `SET LOCAL`s after it, the isolation level, lazy or eager.
     plan: BeginPlan,
     /// The open blocks and which of them sent their `SAVEPOINT`.
@@ -4825,7 +4840,7 @@ impl TxCore {
         result
     }
 
-    async fn begin_savepoint(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'_>> {
+    async fn begin_savepoint(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'static>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         self.open_block(format!("loco_sp_{n}"), true, depth, true)
             .await
@@ -4909,7 +4924,7 @@ impl TxCore {
         explicit: bool,
         depth: u32,
         joinable: bool,
-    ) -> Result<Savepoint<'_>> {
+    ) -> Result<Savepoint<'static>> {
         {
             let mut blocks = lock(&self.blocks);
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
@@ -5129,6 +5144,8 @@ pub struct Transaction<'a> {
     /// A nested `db.transaction(..)` block joined into an open savepoint: that savepoint's
     /// rollback flag, depth and UUID (`None` for the transaction itself).
     block: Option<(Arc<AtomicBool>, u32, Arc<std::sync::OnceLock<String>>)>,
+    /// The savepoint this is when it was begun on a pinned [`Db`], and its state.
+    nested: Option<(Savepoint<'static>, Arc<AtomicU8>)>,
 }
 
 /// Where a transaction is in its life (Rails `TransactionState`).
@@ -5170,6 +5187,7 @@ impl Transaction<'_> {
                 sp.depth,
                 Arc::clone(&sp.uuid),
             )),
+            nested: None,
         }
     }
 
@@ -5179,6 +5197,7 @@ impl Transaction<'_> {
             core: Arc::clone(&self.core),
             _db: PhantomData,
             block: self.block.clone(),
+            nested: None,
         })
     }
 
@@ -5250,7 +5269,8 @@ impl Transaction<'_> {
     /// transaction.
     #[must_use]
     pub fn handle(&self) -> TransactionHandle {
-        TransactionHandle(Arc::clone(&self.core.state))
+        let nested = self.nested.as_ref().map(|(_, state)| state);
+        TransactionHandle(Arc::clone(nested.unwrap_or(&self.core.state)))
     }
 
     /// Rails `current_transaction.joinable?`: `false` for a transaction begun with
@@ -5270,14 +5290,14 @@ impl Transaction<'_> {
 
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
-        self.core.begin_savepoint(1).await
+        self.core.begin_savepoint(self.depth() + 1).await
     }
 
     /// Open a savepoint under a name (Rails `create_savepoint("first")`). The guard's
     /// [`Savepoint::rollback_to`] goes back to it and keeps it open, and
     /// [`Savepoint::release`] ends it.
     pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
-        self.core.begin_named(name, 1).await
+        self.core.begin_named(name, self.depth() + 1).await
     }
 
     /// The isolation level this transaction was begun with: the one `TxOptions` named, else
@@ -5354,7 +5374,10 @@ impl Transaction<'_> {
     /// `Error::RolledBack`. An error of a `try_before_commit` callback rolls back and is
     /// returned; an error of a `try_after_commit` callback (or of a rolled-back savepoint's
     /// `try_after_rollback`) is returned after the commit.
-    pub async fn commit(self) -> Result<()> {
+    pub async fn commit(mut self) -> Result<()> {
+        if let Some(nested) = self.nested.take() {
+            return pinned::end(nested, true).await;
+        }
         // A `Current` kept past the block still holds the transaction: fail before any callback runs.
         if Arc::strong_count(&self.core) != 1 {
             return Err(Self::outlived());
@@ -5472,7 +5495,10 @@ impl Transaction<'_> {
 
     /// Roll back. What the writes queued for a rollback runs after the `ROLLBACK`; the first
     /// error of a `try_after_rollback` callback is returned.
-    pub async fn rollback(self) -> Result<()> {
+    pub async fn rollback(mut self) -> Result<()> {
+        if let Some(nested) = self.nested.take() {
+            return pinned::end(nested, false).await;
+        }
         let TxCore {
             tx,
             open,
@@ -5532,7 +5558,11 @@ impl Transaction<'_> {
 
     /// Commit, or roll back when `set_rollback_only` was called.
     pub(crate) async fn finish(self) -> Result<()> {
-        if self.core.rollback_only.load(Ordering::Relaxed) {
+        let rollback_only = match &self.block {
+            Some((rollback_only, ..)) => rollback_only,
+            None => &self.core.rollback_only,
+        };
+        if rollback_only.load(Ordering::Relaxed) {
             self.rollback().await
         } else {
             self.commit().await
@@ -5581,6 +5611,7 @@ impl TxRef<'_> {
                 core: Arc::clone(&t.core),
                 _db: PhantomData,
                 block: t.block.clone(),
+                nested: None,
             },
             Self::Savepoint(s) => Transaction::of_savepoint(s),
         }

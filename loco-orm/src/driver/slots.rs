@@ -79,6 +79,10 @@ pub trait SlotConn: Send + 'static {
     fn backend_pid(&mut self) -> Fut<'_, Option<i64>> {
         Box::pin(async { None })
     }
+    /// What the statement running on this connection is stopped with from outside it.
+    fn cancel_key(&mut self) -> Fut<'_, Option<i64>> {
+        self.backend_pid()
+    }
 }
 
 /// How a slot opens its connection.
@@ -225,6 +229,8 @@ struct Meta<C> {
     allow_preconnect: bool,
     verified: bool,
     jitter: f64,
+    /// [`SlotConn::cancel_key`], read at checkout while the pool [tracks](SlotPool::track) them.
+    cancel_key: Option<i64>,
     /// Held while the slot is idle and connected.
     raw: Option<C>,
 }
@@ -282,6 +288,8 @@ pub enum TransactionKind {
     Savepoint,
 }
 
+/// Makes the error a sealed pool answers a checkout with.
+pub type Seal = Arc<dyn Fn() -> Error + Send + Sync>;
 pub type AfterCheckout = Arc<dyn Fn() -> Result<()> + Send + Sync>;
 pub type ConnectGate = Arc<dyn Fn() -> Fut<'static, ()> + Send + Sync>;
 pub type IdHook = Arc<dyn Fn(u64) -> Result<()> + Send + Sync>;
@@ -340,6 +348,11 @@ struct Inner<C: SlotConn> {
     reporter: Mutex<Option<Reporter>>,
     identity: Mutex<Identity>,
     closed: AtomicBool,
+    /// [`SlotPool::seal`]: `sealed` is read first, with no lock.
+    sealed: AtomicBool,
+    /// [`SlotPool::track`].
+    tracked: AtomicBool,
+    seal: Mutex<Option<Seal>>,
     /// Counts read with no lock (`SlotPool::gauge`), refreshed whenever `state` is changed.
     gauge: Gauge,
     /// Connections being closed in the background.
@@ -506,6 +519,7 @@ impl<C: SlotConn> Inner<C> {
             allow_preconnect: false,
             verified: false,
             jitter: self.random() * max_jitter.clamp(0.0, 1.0),
+            cancel_key: None,
             raw: None,
         }
     }
@@ -567,6 +581,9 @@ impl<C: SlotConn> SlotPool<C> {
                 reporter: Mutex::new(None),
                 identity: Mutex::new(Identity::default()),
                 closed: AtomicBool::new(false),
+                sealed: AtomicBool::new(false),
+                tracked: AtomicBool::new(false),
+                seal: Mutex::new(None),
                 gauge: Gauge::new(settings_max),
                 closing: std::sync::atomic::AtomicUsize::new(0),
                 next_id: AtomicU64::new(1),
@@ -627,6 +644,61 @@ impl<C: SlotConn> SlotPool<C> {
 
     pub(crate) fn now(&self) -> f64 {
         self.inner.now()
+    }
+
+    /// From now on the pool hands out no connection: every checkout is answered with `seal`'s
+    /// error. The ones already out stay with their holders. `None` takes the seal off.
+    pub(crate) fn seal(&self, seal: Option<Seal>) {
+        let on = seal.is_some();
+        *lock(&self.inner.seal) = seal;
+        self.inner.sealed.store(on, Ordering::Release);
+    }
+
+    /// From now on every checkout notes how the connection's statement can be stopped, which
+    /// costs it a query: for a console, not for a server.
+    pub(crate) fn track(&self) {
+        self.inner.tracked.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn is_tracked(&self) -> bool {
+        self.inner.tracked.load(Ordering::Acquire)
+    }
+
+    async fn note_cancel_key(&self, lease: &mut Lease<C>) {
+        if !self.is_tracked() {
+            return;
+        }
+        let Some(conn) = lease.conn.as_mut() else {
+            return;
+        };
+        let key = conn.cancel_key().await;
+        let mut state = self.inner.state();
+        if let Some(meta) = state.metas.iter_mut().find(|m| m.id == lease.id) {
+            meta.cancel_key = key;
+        }
+    }
+
+    /// The keys of the connections checked out now.
+    pub(crate) fn busy_keys(&self) -> Vec<i64> {
+        self.inner
+            .state()
+            .metas
+            .iter()
+            .filter(|m| m.in_use)
+            .filter_map(|m| m.cancel_key)
+            .collect()
+    }
+
+    pub(crate) fn is_sealed(&self) -> bool {
+        self.inner.sealed.load(Ordering::Acquire)
+    }
+
+    fn sealed(&self) -> Option<Error> {
+        if !self.is_sealed() {
+            return None;
+        }
+        let seal = lock(&self.inner.seal).clone();
+        seal.map(|error| error())
     }
 
     pub(crate) fn is_closed(&self) -> bool {
@@ -1134,7 +1206,7 @@ impl<C: SlotConn> SlotPool<C> {
     pub(crate) async fn try_checkout(&self) -> Option<Lease<C>> {
         let (id, raw) = {
             let mut state = self.inner.state();
-            if self.is_closed() {
+            if self.is_closed() || self.is_sealed() {
                 return None;
             }
             let pick = state
@@ -1179,11 +1251,14 @@ impl<C: SlotConn> SlotPool<C> {
     /// Rails `pool.checkout`.
     pub(crate) async fn checkout(&self) -> Result<Lease<C>> {
         // The common case, an idle live slot that needs no ping: no settings copy, no await.
-        if let Some(lease) = self.checkout_idle() {
-            return Ok(lease);
-        }
-        let timeout = self.inner.settings().checkout_timeout;
-        self.checkout_within(timeout).await
+        let mut lease = if let Some(lease) = self.checkout_idle() {
+            lease
+        } else {
+            let timeout = self.inner.settings().checkout_timeout;
+            self.checkout_within(timeout).await?
+        };
+        self.note_cancel_key(&mut lease).await;
+        Ok(lease)
     }
 
     /// The slot [`acquire`](Self::acquire) and `verify_raw` would hand out for an idle, connected,
@@ -1194,7 +1269,7 @@ impl<C: SlotConn> SlotPool<C> {
             let settings = lock(&self.inner.settings);
             (settings.always_verify, settings.max_age)
         };
-        if always_verify || self.is_closed() {
+        if always_verify || self.is_closed() || self.is_sealed() {
             return None;
         }
         let now = self.inner.now();
@@ -1276,6 +1351,9 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Take an idle slot, make room for a new one, or queue.
     async fn acquire(&self, timeout: Duration, started: Instant) -> Result<Grant<C>> {
+        if let Some(error) = self.sealed() {
+            return Err(error);
+        }
         let (waiter, rx) = {
             let settings = self.inner.settings();
             let mut state = self.inner.state();

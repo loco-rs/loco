@@ -119,7 +119,18 @@ macro_rules! slot_conn {
 }
 
 #[cfg(feature = "sqlite")]
-slot_conn!(sqlx::SqliteConnection, Dialect::Sqlite);
+slot_conn!(
+    sqlx::SqliteConnection,
+    Dialect::Sqlite,
+    fn cancel_key(&mut self) -> slots::Fut<'_, Option<i64>> {
+        Box::pin(async move {
+            sqlx::query_scalar("SELECT loco_orm_interrupt_token()")
+                .fetch_one(&mut *self)
+                .await
+                .ok()
+        })
+    }
+);
 
 #[cfg(feature = "postgres")]
 slot_conn!(
@@ -790,6 +801,45 @@ impl Pool {
             Self::Sqlite(pool) => pool.is_closed(),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, _) => pool.is_closed(),
+        }
+    }
+
+    /// See [`slots::SlotPool::track`].
+    pub(crate) fn track(&self) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => pool.track(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => pool.track(),
+        }
+    }
+
+    /// Stops what runs on the pool's tracked connections, and on the one `held` names.
+    pub(crate) async fn cancel_running(&self, held: Option<i64>) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => {
+                for token in pool.busy_keys().into_iter().chain(held) {
+                    // A connection that has closed since has nothing left to stop.
+                    let _ = loco_orm_sqlite_ffi::interrupt::interrupt(token);
+                }
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, o) => {
+                for pid in pool.busy_keys().into_iter().chain(held) {
+                    postgres::cancel(&o.url, pid).await;
+                }
+            }
+        }
+    }
+
+    /// See [`slots::SlotPool::seal`].
+    pub(crate) fn seal(&self, seal: Option<slots::Seal>) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => pool.seal(seal),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => pool.seal(seal),
         }
     }
 

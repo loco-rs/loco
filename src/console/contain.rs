@@ -81,6 +81,7 @@ pub(super) fn contain(mut ctx: AppContext, refusals: &Refusals) -> AppContext {
     ctx.queue_provider = Some(Arc::new(Queue::from_provider(Arc::new(ReadOnlyQueue {
         inner: ctx.queue_provider.take(),
         refusals: refusals.clone(),
+        hold: false,
     }))));
     ctx.storage = Arc::new(read_only_storage(&ctx.storage, refusals));
     ctx.cache = Arc::new(Cache::new(Box::new(ReadOnlyCache {
@@ -92,9 +93,30 @@ pub(super) fn contain(mut ctx: AppContext, refusals: &Refusals) -> AppContext {
     ctx
 }
 
+/// The jobs of a sandbox outside production. The queue has connections of its
+/// own, so a job put on it would outlive the session and be run by a worker: it
+/// is held instead. Rails gets there by rolling the job's row back. A job that
+/// would run in this process does so at once, in the session's transaction.
+pub(super) fn sandbox_jobs(mut ctx: AppContext) -> AppContext {
+    match ctx.config.workers.mode {
+        WorkerMode::BackgroundQueue => {
+            ctx.queue_provider = Some(Arc::new(Queue::from_provider(Arc::new(ReadOnlyQueue {
+                inner: ctx.queue_provider.take(),
+                refusals: Refusals::new("the session is a sandbox"),
+                hold: true,
+            }))));
+        }
+        WorkerMode::BackgroundAsync => ctx.config.workers.mode = WorkerMode::ForegroundBlocking,
+        WorkerMode::ForegroundBlocking => {}
+    }
+    ctx
+}
+
 struct ReadOnlyQueue {
     inner: Option<Arc<Queue>>,
     refusals: Refusals,
+    /// A job is accepted and goes nowhere, instead of being refused.
+    hold: bool,
 }
 
 impl ReadOnlyQueue {
@@ -102,7 +124,14 @@ impl ReadOnlyQueue {
         Err(Error::Message(self.refusals.refuse(what)))
     }
 
-    fn enqueue_refused<T>(&self, class: &str) -> Result<T> {
+    fn enqueued(&self, class: &str) -> Result<Option<String>> {
+        if self.hold {
+            tracing::warn!(
+                job = class,
+                "sandbox: the job is held, no worker will run it"
+            );
+            return Ok(Some(uuid::Uuid::new_v4().to_string()));
+        }
         self.refuse(&format!("enqueueing the job `{class}`"))
     }
 }
@@ -117,7 +146,7 @@ impl QueueProvider for ReadOnlyQueue {
         _tags: Option<Vec<String>>,
         _priority: Option<i32>,
     ) -> Result<Option<String>> {
-        self.enqueue_refused(&class)
+        self.enqueued(&class)
     }
 
     async fn enqueue_at(
@@ -129,7 +158,7 @@ impl QueueProvider for ReadOnlyQueue {
         _priority: Option<i32>,
         _run_at: DateTime<Utc>,
     ) -> Result<Option<String>> {
-        self.enqueue_refused(&class)
+        self.enqueued(&class)
     }
 
     async fn enqueue_unique(
@@ -141,7 +170,7 @@ impl QueueProvider for ReadOnlyQueue {
         _priority: Option<i32>,
         _key: String,
     ) -> Result<Option<String>> {
-        self.enqueue_refused(&class)
+        self.enqueued(&class)
     }
 
     async fn register_handler(&self, _name: String, _handler: JobHandler) -> Result<()> {
