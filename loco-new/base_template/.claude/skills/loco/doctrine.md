@@ -130,8 +130,8 @@ Rails raises and a rescue handler turns it into a 500. Loco returns
     `_or_fail` (`first_or_fail` is `first!`, `take_or_fail` is `take!`);
   - a bang that writes at once is `_now` (`increment_now` is `increment!`,
     `toggle_now` is `toggle!`);
-  - a predicate drops the `?` (`new_record()`, `persisted()`,
-    `has_changes_to_save()`, `loaded()`), and keeps `is_` only where the plain
+  - a predicate drops the `?` (`has_changes_to_save()` on a change, `new_record()`
+    on what `find_or_initialize_by` answers, `loaded()`), and keeps `is_` only where the plain
     name is already the builder (`is_strict_loading`).
 - `destroy` runs callbacks, `dependent` relations, counter caches and touches;
   `delete` is one `DELETE` with none of them, as in Rails.

@@ -58,7 +58,7 @@ creates its own, with its own unique values; where that is awkward, boot
 Behind session auth (`auth.strategies` has `session`), sign in with `sign_in`
 from the prelude (Devise's `sign_in user`) instead of posting a form:
 
-```rust no-syntax-check="test body fragment"
+```rust
 let mut app = boot_test::<App>().await?;
 let session = app.scope(Session::start(&user, RemoteIP::None, None)).await?;
 sign_in(&mut app.request, &app.ctx, session.token.clone()).await?;
@@ -77,7 +77,7 @@ With `strategies: [jwt]`, send the token of `POST /api/session` with
 One YAML file per table under `tests/fixtures/` (`users.yml`), rows keyed by
 name. `boot_test` loads them and a test asks for a row by that name:
 
-```rust no-syntax-check="test body fragment"
+```rust
 let ann = app.fixture::<User>("ann").await?;
 ```
 
@@ -86,7 +86,7 @@ let ann = app.fixture::<User>("ann").await?;
 `boot_test` swaps the configured queue for an in-memory one and stubs the
 mailer, so these work without Redis, Postgres queues or `mailer:` config:
 
-```rust no-syntax-check="test body fragment"
+```rust
 let app = boot_test::<App>().await?;
 app.request.post("/api/posts").json(&params).await.assert_status_ok();
 
@@ -133,6 +133,9 @@ rows. Read the time through `ctx.clock.now()` (or `loco_rs::clock::now()` in a
 model method that has no ctx) and the test controls it:
 
 ```rust
+use loco_rs::testing::prelude::*;
+use myapp::app::App;
+
 #[tokio::test]
 async fn reset_tokens_expire() {
     let app = boot_test::<App>().await.unwrap();
@@ -201,8 +204,8 @@ with_settings!({filters => cleanup_user_model()}, {
 });
 ```
 
-`loco_rs::testing::prelude` ships redaction helpers (`cleanup_user_model`,
-`cleanup_date`, `cleanup_email`) — use them rather than hand-writing regexes.
+`loco_rs::testing::prelude` ships redaction helpers (`cleanup_user_model`
+and `cleanup_email`) — use them rather than hand-writing regexes.
 
 Review the `.snap` diff before accepting a regenerated snapshot, and delete any
 stray `*.snap.new`.

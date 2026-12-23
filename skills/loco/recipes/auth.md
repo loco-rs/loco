@@ -71,7 +71,7 @@ pub fn draw(routes: &mut RouteSet) {
 
 `Hooks::authentication` in `src/app.rs` names the user model:
 
-```rust no-syntax-check="fragment of Hooks"
+```rust
 fn authentication() -> loco_rs::auth::Authentication {
     loco_rs::auth::Authentication::by::<crate::models::user::User>()
 }
@@ -121,7 +121,7 @@ For API keys, add a column (`generate migration AddApiKeyToUsers
 api_key:string`), a field on `User`, and the method, on the existing
 `impl SessionUser for User`:
 
-```rust no-syntax-check="one method of the generated impl"
+```rust
 async fn find_by_api_key(_ctx: &AppContext, key: &str) -> Result<Option<Self>> {
     Ok(Self::find_by(Self::api_key.eq(key)).await?)
 }
@@ -142,18 +142,19 @@ build fails with ``the trait bound `AppContext: FromRef<()>` is not satisfied``.
 
 `loco_rs::auth::jwt::JWT` is a different type: it signs and validates.
 
-```rust no-syntax-check="handler body fragment"
+```rust
 let session = Session::start(&user, ip, user_agent).await?;
 let jwt = ctx.config.get_jwt_config()?;
 let token = loco_rs::auth::jwt::JWT::new(&jwt.secret)
-    .generate_token(jwt.expiration, session.token, serde_json::Map::new())?;
+    .generate_token(jwt.expiration, session.token, serde_json::Map::new())
+    .map_err(Error::msg)?;
 ```
 
 ## Passwords
 
 `#[has_secure_password]` on a `#[model]` is Rails' `has_secure_password`:
 
-```rust no-syntax-check="the shape of the generated User"
+```rust
 #[model(crate = loco_rs::orm, timestamps)]
 #[has_secure_password]
 pub struct User {
@@ -183,7 +184,7 @@ A column that must be unreadable in the database takes `#[encrypts]`; see
 The generated sign-in and reset mail are limited to 10 requests in 3 minutes
 from one address:
 
-```rust no-syntax-check="fragment of draw()"
+```rust
 routes
     .post("/session", controllers::sessions::create)
     .rate_limit(10, std::time::Duration::from_secs(180));
@@ -219,13 +220,23 @@ default, cookie, query) is `auth.jwt.location`; see **How-to → JWT locations**
 controller does). `auth.session.store` is `cookie` (default), `database` or
 `redis`, and handler code is the same on all three.
 
-```rust no-syntax-check="handler body fragments using `?`, shown side by side"
-// sign in: renew() rotates the id (fixation); remember()? sets the long-lived cookie
-Ok((cookies.renew().set_user_id(token).remember()?, format::redirect("/")?))
-// sign out
-Ok((cookies.clear(), format::redirect("/")?))
+```rust
+use loco_rs::auth::session::Session as Cookies;
+
+// renew() rotates the id (fixation); remember()? sets the long-lived cookie
+fn sign_in(cookies: Cookies, token: String) -> Result<Response> {
+    Ok((cookies.renew().set_user_id(token).remember()?, format::redirect("/")?).into_response())
+}
+
+fn sign_out(cookies: Cookies) -> Result<Response> {
+    Ok((cookies.clear(), format::redirect("/")?).into_response())
+}
+
 // every device on a server-side store (the generated User also has sign_out_everywhere)
-loco_rs::auth::session_store::sign_out_everywhere(&ctx, &id).await?;
+async fn sign_out_devices(ctx: &AppContext, id: &str) -> Result<()> {
+    loco_rs::auth::session_store::sign_out_everywhere(ctx, id).await?;
+    Ok(())
+}
 ```
 
 - `remember_for` (seconds) with `store: cookie` is a boot error: remember-me needs the server to hold the series. So is a `remember_for` that is not longer than `ttl` (server-side idle timeout, default 1 day; the session cookie has no `Max-Age`, `max_age` is cookie-store only). `.remember()?` errors on the cookie store. Also boot errors: `ttl: 0`, `remember_for` over 400 days, `remember_cookie_name` equal to `cookie_name`. A rotated token lost to a panic or failed write looks like theft and signs the user out everywhere, by design. The series has a fixed lifetime (rotation never extends it) and a replayed old token signs the user out everywhere. The `redis` store needs a single node (no Cluster).
@@ -240,7 +251,7 @@ The `oauth` feature adds `/auth/{provider}` routes:
 `cargo loco generate oauth github`. With this authentication, `on_sign_in`
 finds or creates the user, starts a session and returns its token:
 
-```rust no-syntax-check="body of on_sign_in after finding the user"
+```rust
 let session = Session::start(&user, RemoteIP::None, None).await?;
 Ok(SignIn::new(session.token))
 ```
@@ -267,9 +278,9 @@ Do not hand-roll `Hmac<Sha256>` in a handler, and do not read the secret with
 ```yaml
 webhooks:
   github:
-    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>
+    secret: '<%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>'
   stripe:
-    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>
+    secret: '<%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>'
     scheme: timestamped        # hmac (default) | timestamped | loco
 ```
 

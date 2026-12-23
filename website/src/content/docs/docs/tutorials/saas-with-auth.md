@@ -101,7 +101,7 @@ $ curl -X POST -H "Content-Type: application/json" \
 
 To know who is calling, add `CurrentUser(user): CurrentUser<User>` to a handler. For a public resource, generate it with `--no-auth`.
 
-The generated tests in `tests/requests/notes.rs` sign a user in with `init_user_login` from `tests/requests/prepare_data.rs`, and run with `cargo test`.
+The generated tests in `tests/requests/notes.rs` sign a user in with `sign_in_ann` from `tests/requests/prepare_data.rs`, and run with `cargo test`.
 
 ## What to know
 

@@ -2130,6 +2130,166 @@ mod tests {
         );
     }
 
+    /// A generated app without a database has fewer commands; `loco new` gives it
+    /// its own copy of the reference.
+    #[cfg(all(feature = "cli", not(any(feature = "console", loco_db))))]
+    #[test]
+    fn the_skill_of_an_app_without_a_database_describes_this_command_line() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("loco-new/base_template/skills/cli.md.t");
+        let now = skills::cli_reference(Cli::command());
+        if std::env::var_os("LOCO_UPDATE_SKILLS").is_some() {
+            std::fs::write(&path, &now).expect("writes the reference");
+        }
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap_or_default(),
+            now,
+            "{} is stale: run `cargo xtask agent-skill`",
+            path.display()
+        );
+    }
+
+    /// The hand-written pages of the skill.
+    #[cfg(all(feature = "console", loco_db))]
+    fn skill_pages() -> Vec<(String, String)> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let generated = ["cli.md", "api-index.md", "orm-index.md"];
+        let mut pages: Vec<_> = ["skills/loco", "skills/loco/recipes"]
+            .iter()
+            .flat_map(|dir| std::fs::read_dir(root.join(dir)).expect("lists the skill"))
+            .map(|entry| entry.expect("reads the entry").path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+            .filter(|path| !generated.iter().any(|name| path.ends_with(name)))
+            .collect();
+        pages.push(root.join("loco-new/base_template/README.md"));
+        pages.sort();
+        pages
+            .into_iter()
+            .map(|path| {
+                let text = std::fs::read_to_string(&path).expect("reads the page");
+                (path.display().to_string(), text)
+            })
+            .collect()
+    }
+
+    /// Every `cargo loco ..` of a page: the ones in inline code, and the lines of
+    /// a code block up to a comment.
+    #[cfg(all(feature = "console", loco_db))]
+    fn commands_in(text: &str) -> Vec<(usize, String)> {
+        let inline = regex::Regex::new(r"`(cargo loco(?: [^`]*)?)`").expect("a pattern");
+        let mut found = Vec::new();
+        let mut in_block = false;
+        for (at, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with("```") {
+                in_block = !in_block;
+            } else if in_block {
+                let command = line.trim();
+                if command.starts_with("cargo loco") {
+                    let end = command.find(" #").unwrap_or(command.len());
+                    found.push((at + 1, command[..end].trim().to_string()));
+                }
+            } else {
+                found.extend(
+                    inline
+                        .captures_iter(line)
+                        .map(|command| (at + 1, command[1].to_string())),
+                );
+            }
+        }
+        found
+    }
+
+    /// The command lines a documented one stands for: `a|b` is one of each,
+    /// `<name>` is a value, `[..]` can be left out. `<thing>` is what
+    /// `generate` takes, and `<field:type>` a column.
+    #[cfg(all(feature = "console", loco_db))]
+    fn spelled_out(command: &str) -> Vec<Vec<String>> {
+        let optional = regex::Regex::new(r"\[([^\]]*)\]").expect("a pattern");
+        let placeholder = regex::Regex::new(r"<[^>]*>").expect("a pattern");
+        let command = optional.replace_all(command, "$1").replace("...", "");
+        let command = command
+            .replace("<thing>", "model")
+            .replace("<field:type>", "title:string");
+        let command = placeholder.replace_all(&command, "value");
+        let words = shlex::split(&command).expect("closed quotes");
+        let mut lines = vec![Vec::new()];
+        for word in words.into_iter().skip(1) {
+            let choices: Vec<_> = word.split('|').map(str::to_string).collect();
+            lines = lines
+                .into_iter()
+                .flat_map(|line: Vec<String>| {
+                    choices.iter().map(move |choice| {
+                        let mut line = line.clone();
+                        line.push(choice.clone());
+                        line
+                    })
+                })
+                .collect();
+        }
+        lines
+    }
+
+    /// A command an agent reads in the skill has to be one this parser takes. A
+    /// command named without its arguments (`cargo loco generate model`) is fine.
+    #[cfg(all(feature = "console", loco_db))]
+    #[test]
+    fn the_skill_names_commands_that_exist() {
+        use clap::error::ErrorKind;
+
+        let mut wrong = Vec::new();
+        let mut checked = 0;
+        for (page, text) in skill_pages() {
+            for (line, command) in commands_in(&text) {
+                for words in spelled_out(&command) {
+                    checked += 1;
+                    match Cli::try_parse_from(&words).map_err(|error| error.kind()) {
+                        Ok(_)
+                        | Err(
+                            ErrorKind::MissingRequiredArgument
+                            | ErrorKind::DisplayHelp
+                            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+                            | ErrorKind::MissingSubcommand,
+                        ) => {}
+                        Err(kind) => wrong.push(format!("{page}:{line}: `{command}`: {kind}")),
+                    }
+                }
+            }
+        }
+        assert!(checked > 100, "only {checked} commands found");
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// A flag named on its own (`--wiring`) has to be one some command takes.
+    #[cfg(all(feature = "console", loco_db))]
+    #[test]
+    fn the_skill_names_flags_that_exist() {
+        /// Flags of `loco new`, which `loco-new` checks.
+        const NEW: [&str; 5] = ["db", "bg", "assets", "embedded-assets", "name"];
+
+        fn flags(command: &clap::Command, into: &mut std::collections::BTreeSet<String>) {
+            for arg in command.get_arguments() {
+                into.extend(arg.get_long().map(str::to_string));
+            }
+            for sub in command.get_subcommands() {
+                flags(sub, into);
+            }
+        }
+        let mut known = std::collections::BTreeSet::new();
+        flags(&Cli::command(), &mut known);
+        known.extend(NEW.map(str::to_string));
+
+        let named = regex::Regex::new(r"`--([a-z][a-z-]*)[^`]*`").expect("a pattern");
+        let mut wrong = Vec::new();
+        for (page, text) in skill_pages() {
+            for flag in named.captures_iter(&text) {
+                if !known.contains(&flag[1]) {
+                    wrong.push(format!("{page}: `--{}`", &flag[1]));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
     /// Clap only validates the command tree when it is built, and nothing else
     /// in the suite builds the whole thing. Without this, a duplicated long
     /// flag or a conflicting short reaches users as a runtime panic on first

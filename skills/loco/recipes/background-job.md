@@ -84,7 +84,7 @@ goes stale.
 
 Register every job in `src/app.rs` (the generator does this for you):
 
-```rust no-syntax-check="a trait method shown outside its impl block"
+```rust
 fn jobs(jobs: &mut Jobs) {
     jobs.register::<NotifyCommentersJob>();
 }
@@ -95,7 +95,7 @@ lists any `impl Job` missing from `Hooks::jobs`.
 
 ## Enqueue it
 
-```rust no-syntax-check="call statements, not items"
+```rust
 // in a handler, after the write it depends on
 NotifyCommentersJob::perform_later(&ctx, &post).await?;
 ResizeJob::perform_later(&ctx, &Json(ResizeArgs { upload_id, width: 640 })).await?;
@@ -106,7 +106,7 @@ NotifyCommentersJob::perform_now(&ctx, post).await?;
 
 Optional trait methods:
 
-```rust no-syntax-check="trait methods shown outside their impl block"
+```rust
 fn queue() -> Option<&'static str> { Some("critical") } // default: "default"
 fn max_retries() -> u32 { 5 }                         // see Retries below
 ```
@@ -119,7 +119,9 @@ Declare tags to choose which worker processes run a job:
 
 Active Job's `set(wait:, queue:, priority:)`, chained before `perform_later`:
 
-```rust no-syntax-check="call statements, not items"
+```rust
+use std::time::Duration;
+
 ReminderJob::set().wait(Duration::from_secs(600)).perform_later(&ctx, &user).await?;
 ReminderJob::set().wait_until(invoice.due_at).perform_later(&ctx, &user).await?;
 ResizeJob::set().queue("low").priority(100).perform_later(&ctx, &args).await?;
@@ -130,7 +132,7 @@ job's id.
 
 ## Many jobs at once
 
-```rust no-syntax-check="call statements, not items"
+```rust
 // one round trip, one transaction, atomic on every backend; returns one id
 // per job, in input order
 let job_ids = ResizeJob::perform_all_later(&ctx, &args_list).await?;
@@ -151,7 +153,7 @@ leaves the queue half-populated if one of them fails. With `wait` or
 To collapse repeat enqueues of the same work (a webhook storm, a "recompute X"
 trigger), enqueue with a key:
 
-```rust no-syntax-check="a call statement, not an item"
+```rust
 OnboardingJob::set()
     .unique(format!("onboarding:{}", user.id))
     .perform_later(&ctx, &user)
@@ -201,7 +203,7 @@ is still wrong — it blocks a worker slot, loses state on restart, and silently
 swallows the failure when the counter runs out. **Return `Err` and let the queue
 retry.** The retry policy is two optional trait methods on the job:
 
-```rust no-syntax-check="trait methods shown outside their impl block"
+```rust
 fn max_retries() -> u32 { 5 }              // default 0: the first failure is final
 fn retry_backoff() -> std::time::Duration { // default 5s; doubles per retry, capped at 1h
     std::time::Duration::from_secs(10)

@@ -102,7 +102,7 @@ The generated `PasswordsMailer` shows the other shape: a `Mail` built from
 `assets/views/passwords_mailer/reset.{html,text}.tera` and sent in the
 background:
 
-```rust no-syntax-check="fragment of a handler"
+```rust
 PasswordsMailer::reset(&ctx, &user)?.deliver_later(&ctx).await?;
 ```
 
@@ -118,8 +118,8 @@ mailer:
     port: 1025
     secure: false
     # auth:
-    #   user: <%= get_env(name="SMTP_USER", default="") %>
-    #   password: <%= get_env(name="SMTP_PASSWORD", default="") %>
+    #   user: '<%= get_env(name="SMTP_USER", default="") %>'
+    #   password: '<%= get_env(name="SMTP_PASSWORD", default="") %>'
 ```
 
 Secrets reach the app through **config-level env interpolation**
