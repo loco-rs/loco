@@ -1,5 +1,5 @@
 ---
-source: tests/models/user.rs
+source: tests/models/users.rs
 expression: "non_existing_user_results.map(|user| (user.email, user.name))"
 ---
 Err(
