@@ -8,6 +8,7 @@
 
 mod convert_sqlite_values;
 mod loco_1;
+mod own_database;
 mod send_futures;
 
 use std::path::Path as FsPath;

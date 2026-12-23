@@ -11,7 +11,7 @@ it, you want a job.
 For in-process concurrency that is not a job (fanning out inside a handler, a
 loop an initializer starts), use `loco_rs::spawn`, not `tokio::spawn`. A tokio
 task does not inherit the request's database scope or clock, so the ORM calls in
-it fall back to the process default and a test's `travel_to` does not reach it;
+it fail with "no database in scope" and a test's `travel_to` does not reach it;
 `loco_rs::spawn` runs the future on the caller's database and clock. Inside a `transaction(..)` block the task gets the transaction's pool,
 not the transaction, so it does not see the block's uncommitted writes.
 `cargo loco doctor` flags a bare `tokio::spawn` whose future reaches the ORM.

@@ -516,7 +516,7 @@ impl<J: Job> ConfiguredJob<J> {
             WorkerMode::ForegroundBlocking => {
                 instrumentation::job_enqueued(described);
                 let run = || performing(J::job_name(), "inline", run_queued::<J>(ctx, data));
-                ctx.db_scope_if_unscoped(run).await?;
+                ctx.job_scope(run).await?;
             }
             WorkerMode::BackgroundAsync => {
                 instrumentation::job_enqueued(described);
@@ -528,7 +528,7 @@ impl<J: Job> ConfiguredJob<J> {
                         tokio::time::sleep(wait).await;
                     }
                     let run = || performing(J::job_name(), "async", run_queued::<J>(&ctx, data));
-                    if let Err(err) = ctx.db_scope_if_unscoped(run).await {
+                    if let Err(err) = ctx.job_scope(run).await {
                         tracing::error!(job = J::job_name(), error = %err, "job failed");
                     }
                 });
