@@ -71,14 +71,25 @@ module Oracle
 
     def on_test_start(_test)
       @assertions = []
+      @nested = []
       @statements = []
       @schema_queries = 0
       @occ = Hash.new(0)
       reset_object_labels
     end
 
+    # A test run by the test being recorded: which of the recorded assertions are its own.
+    def on_nested_test(test)
+      first = @assertions.size
+      result = yield
+      @nested << { "name" => test.name, "line" => Oracle.test_line(test), "first" => first,
+                   "count" => @assertions.size - first }
+      result
+    end
+
     def on_test_end(_test, entry)
       entry["assertions"] = @assertions || []
+      entry["nested"] = @nested unless @nested.empty?
       entry["trailing_statements"] = (@statements || []).size
       entry["schema_queries"] = @schema_queries || 0
       @assertions = nil

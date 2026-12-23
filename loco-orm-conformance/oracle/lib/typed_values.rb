@@ -50,7 +50,8 @@ module Oracle
         ->(a, _r, _p) { { "value" => bases(a[1]), "expected" => bases(a[0]) } },
       [/(change_schema_test|migration_test).*(if_exists_nothing_raised|drop_index_by_name|drop_index_from_table_named_values|create_table_with_if_not_exists_true|create_table_with_indexes_and_if_not_exists_true)/, :nothing] =>
         ->(_a, _r, _p) { { "value" => true } },
-      # A PostgreSQL sequence keeps counting over rolled back tests, so the key depends on the test order.
+      # The key column is `key_number`, whose PostgreSQL sequence is not rewound per test (only `id` columns are),
+      # so the key depends on the test order.
       [/primary_keys_test.*test_customized_primary_key_auto_assigns_on_save/, :sequence_key] =>
         ->(a, _r, _p) { { "value" => a[0] == a[1], "expected" => true } }
     }.freeze

@@ -11,7 +11,7 @@
 #                               sets ORACLE_SHIFTED_PGPORT / ORACLE_SHIFTED_PG_URL to reach it
 #   oracle_shifted_pg_stop      stops it
 #
-# Needs libfaketime (Debian/Ubuntu: apt-get install faketime) and the server's own binaries, looked up as
+# Needs libfaketime (Debian/Ubuntu: apt-get install faketime), a C compiler and the server's own binaries, looked up as
 # $ORACLE_PG_PREFIX/<major>/bin, then /usr/lib/postgresql/<major>/bin, then in `pg_config --bindir`.
 
 # 565 days, 7 hours, 13 minutes and 17 seconds, in seconds: always another year, another half of the year (so
@@ -67,11 +67,18 @@ oracle_shifted_pg() {
     collate="$(psql "$url" -XAtc "SELECT datcollate FROM pg_database WHERE datname = 'template0'")"
     preload="$(psql "$url" -XAtc 'SHOW shared_preload_libraries')"
     oracle_as_pg_owner "$bin/initdb" -U postgres -D "$dir" -E "$enc" --locale="$collate" --auth=trust -N >"$dir.log" 2>&1 || { cat "$dir.log" >&2; return 1; }
+    # PGHOST and PGPORT: a foreign server that names no address is this server, as in the first pass.
     # The lock's descriptor is closed for the server, or the lock would be held as long as it runs.
-    oracle_as_pg_owner env LD_PRELOAD="$lib" FAKETIME="$ORACLE_CLOCK_SHIFT" FAKETIME_DONT_FAKE_MONOTONIC=1 \
-      DONT_FAKE_MONOTONIC=1 "$bin/pg_ctl" -D "$dir" -w -t 60 -l "$dir/server.log" \
+    "${CC:-cc}" -shared -fPIC -O1 -o "$dir.epoll.so" "$HERE/lib/plain_epoll.c" && chmod 755 "$dir.epoll.so" || return 1
+    oracle_as_pg_owner env LD_PRELOAD="$dir.epoll.so:$lib" FAKETIME="$ORACLE_CLOCK_SHIFT" FAKETIME_DONT_FAKE_MONOTONIC=1 \
+      DONT_FAKE_MONOTONIC=1 PGHOST=localhost PGPORT="$port" "$bin/pg_ctl" -D "$dir" -w -t 60 -l "$dir/server.log" \
       -o "-p $port -k /tmp -c shared_preload_libraries='$preload' -c fsync=off" start 9>&- >>"$dir.log" 2>&1 \
       || { cat "$dir.log" "$dir/server.log" >&2; return 1; }
+    # A server whose timers do not fire would leave every deadlock and timeout test waiting for ever.
+    if oracle_as_pg_owner psql -U postgres -h /tmp -p "$port" -d postgres -Xq \
+      -c "SET statement_timeout = 200" -c "SELECT pg_sleep(2)" 9>&- >/dev/null 2>&1; then
+      echo "statement_timeout does not work on the shifted PostgreSQL server" >&2; return 1
+    fi
     oracle_as_pg_owner psql -U postgres -h /tmp -p "$port" -d postgres -Xqc "CREATE ROLE \"$user\" LOGIN SUPERUSER PASSWORD '$pass'" -c "CREATE DATABASE orm_test OWNER \"$user\"" 9>&- || return 1
   fi
   exec 9>&-
@@ -80,5 +87,6 @@ oracle_shifted_pg() {
 oracle_shifted_pg_stop() {
   [ -n "${ORACLE_SHIFTED_PGDIR:-}" ] || return 0
   oracle_as_pg_owner "$ORACLE_SHIFTED_PGBIN/pg_ctl" -D "$ORACLE_SHIFTED_PGDIR" -m fast stop >/dev/null 2>&1
-  rm -rf "$ORACLE_SHIFTED_PGDIR" "$ORACLE_SHIFTED_PGDIR.log" "$ORACLE_SHIFTED_PGDIR.lock"
+  rm -rf "$ORACLE_SHIFTED_PGDIR" "$ORACLE_SHIFTED_PGDIR.log" "$ORACLE_SHIFTED_PGDIR.lock" \
+    "$ORACLE_SHIFTED_PGDIR.epoll.so"
 }

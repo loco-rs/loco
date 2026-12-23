@@ -10,6 +10,7 @@
 # Usage: ruby bin/merge_runs.rb A.json B.json OUT.json
 
 require "json"
+require "zlib"
 
 a_path, b_path, out_path = ARGV
 abort "usage: merge_runs.rb A B OUT" unless out_path
@@ -23,8 +24,26 @@ PLACES = {
   File.expand_path("..", __dir__) => "/oracle"
 }.reject { |dir, _| dir.to_s.empty? }.freeze
 
+# The database is named after the parallel worker that recorded the file, and Rails derives the migrator's advisory
+# lock from that name. Every file is written as worker 0 would have recorded it.
+WORKER_DB = ENV["ORACLE_DB_PREFIX"]
+FIRST_DB = WORKER_DB&.sub(/_w\d+\z/, "_w0")
+
+# `ActiveRecord::Migrator::MIGRATOR_SALT` times the checksum of the database name.
+def lock_id(database)
+  (2_053_462_845 * Zlib.crc32(database)).to_s
+end
+
+# What differs between workers => what worker 0 records.
+WORKER_TEXT = WORKER_DB.to_s.empty? ? {} : {
+  lock_id("#{WORKER_DB}_1") => lock_id("#{FIRST_DB}_1"),
+  lock_id("#{WORKER_DB}_2") => lock_id("#{FIRST_DB}_2"),
+  WORKER_DB => FIRST_DB
+}.freeze
+
 def read_run(path)
   text = File.read(path, encoding: "UTF-8")
+  WORKER_TEXT.each { |own, first| text = text.gsub(own, first) }
   PLACES.each { |dir, name| text = text.gsub(dir, name) }
   JSON.parse(text)
 end
@@ -63,6 +82,8 @@ a["tests"].each do |t|
     next
   end
   t["flaky"] = true if bt["outcome"] != t["outcome"]
+  # Threads racing for one connection: how many schema queries a test runs can differ from run to run.
+  t["schema_queries_volatile"] = true if bt["schema_queries"] != t["schema_queries"]
   %w[compiles assertions].each do |field|
     next unless t[field]
     others = (bt[field] || []).to_h { |i| [item_key(i), i] }

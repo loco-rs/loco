@@ -9,7 +9,8 @@
 # Classes:
 #   volatile  the item is marked volatile where it differs (clock, random ids, order-dependent ids)
 #   marks     the recorded values agree, only the volatile marks differ
-#   detail    the same object, recorded with more (`__opaque` became `__struct`, `__object`, ...)
+#   detail    the same object, recorded with more (`__opaque` became `__struct`, `__object`, ..., or a line number)
+#   order     the same members in another order, in a test named in unordered.tsv
 #   answer    anything else: Rails gave another answer, or the test ran otherwise
 #
 # --list prints each `detail` and `answer` difference. --strict takes only the marks of OLD: a value that differs
@@ -21,7 +22,30 @@ Encoding.default_external = Encoding::UTF_8
 module TraceDiff
   MARKS = %w[volatile volatile_paths statements_volatile].freeze
   TAGS = %w[__opaque __struct __object __type __node __column __where_clause __pairs].freeze
+  UNORDERED = File.readlines(File.join(__dir__, "../unordered.tsv"), chomp: true)
+    .reject { |l| l.start_with?("#") }.to_h { |l| l.split("\t", 2) }.freeze
   module_function
+
+  # A test of unordered.tsv with every list sorted, and its assertions sorted within one line.
+  def sorted(value)
+    case value
+    when Array then value.map { |v| sorted(v) }.sort_by(&:to_json)
+    when Hash then value.transform_values { |v| sorted(v) }
+    else value
+    end
+  end
+
+  def canonical(test)
+    items = (test["assertions"] || []).group_by { |i| [i["line"], i["at"], i["kind"]] }.flat_map do |_, same|
+      same.map { |i| sorted(i.except("occurrence")) }.sort_by(&:to_json).each_with_index.map { |i, n| i.merge("occurrence" => n) }
+    end
+    test.merge("assertions" => items)
+  end
+
+  # A difference of two monotonic clock readings is rounded by the size of the readings (the machine's uptime).
+  def rounding?(x, y)
+    x.is_a?(Float) && y.is_a?(Float) && (x - y).abs < 1e-9
+  end
 
   # [path, old, new] wherever two values differ.
   def diff(x, y, path = "", out = [])
@@ -29,7 +53,7 @@ module TraceDiff
       x.each_key { |k| diff(x[k], y[k], path.empty? ? k.to_s : "#{path}.#{k}", out) }
     elsif x.is_a?(Array) && y.is_a?(Array) && x.size == y.size
       x.each_index { |i| diff(x[i], y[i], "#{path}[#{i}]", out) }
-    elsif x != y
+    elsif x != y && !rounding?(x, y)
       out << [path, x, y]
     end
     out
@@ -79,18 +103,36 @@ module TraceDiff
     (a.keys | b.keys).each do |id|
       x, y = a[id], b[id]
       next out << [:answer, id, "test", "present", !x.nil?, !y.nil?] unless x && y
+      if UNORDERED.key?(id) && x != y
+        x, y = canonical(x), canonical(y)
+        out << [:order, id, "test", "", nil, nil] if x == y
+      end
       loose = x["flaky"] || x["unstable"] || (!strict && (y["flaky"] || y["unstable"]))
       %w[line outcome message trailing_statements schema_queries flaky unstable].each do |k|
         next if x[k] == y[k]
-        out << [loose ? :volatile : :answer, id, "test", k, x[k], y[k]]
+        noisy = k == "schema_queries" && (x["schema_queries_volatile"] || (!strict && y["schema_queries_volatile"]))
+        out << [loose || noisy ? :volatile : :answer, id, "test", k, x[k], y[k]]
       end
       (x.keys | y.keys).select { |k| x[k].is_a?(Array) || y[k].is_a?(Array) }.each do |field|
         key = ->(i) { [i["line"], i["at"], i["occurrence"], i["kind"], i["node"]].join("/") }
+        if field == "nested" && x[field].nil?
+          # The old recorder did not say which assertions came from a test run inside this one.
+          next out << [:detail, id, field, "", nil, y[field]]
+        end
         if field == "subjects"
           diff(x[field], y[field], field).each { |p, v, w| out << [:answer, id, field, p, v, w] }
           next
         end
         i, j = [x, y].map { |t| n = Hash.new(0); (t[field] || []).to_h { |it| k = key.(it); ["#{k}##{n[k] += 1}", it] } }
+        # An assertion in a shared test file once had no line: pair it, in order, with the one that has it now.
+        lost = i.keys.select { |k| i[k]["line"].nil? && !j.key?(k) }
+        fresh = j.keys.reject { |k| i.key?(k) }
+        if lost.any? && lost.size == fresh.size && lost.zip(fresh).all? { |v, w| i[v]["kind"] == j[w]["kind"] }
+          lost.zip(fresh).each do |v, w|
+            out << [:detail, id, "#{field} L#{w}", "line", nil, j[w]["line"]]
+            i[w] = i.delete(v).merge(j[w].slice("line", "at", "occurrence"))
+          end
+        end
         (i.keys | j.keys).each do |k|
           if i[k] && j[k]
             compare_item(i[k], j[k], strict).each { |c| out << [c[0], id, "#{field} L#{k}", *c[1..]] }

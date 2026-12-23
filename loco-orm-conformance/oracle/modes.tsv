@@ -9,7 +9,7 @@ sqlite3	test/cases/connection_adapters/registration_test.rb	in_process	/./
 sqlite3	test/cases/reload_models_test.rb	carry	/./
 postgresql	test/cases/connection_adapters/registration_test.rb	in_process	/./
 postgresql	test/cases/reload_models_test.rb	carry	/./
-postgresql	test/cases/adapter_test.rb	isolated	/test_exec_query_queries_return_an_activerecord_result_with_affected_rows/
+postgresql	test/cases/adapter_test.rb	isolated	/exec_query_queries_return_an_ActiveRecord::Result_with_affected_rows/
 postgresql	test/cases/adapters/postgresql/postgresql_adapter_test.rb	isolated	/test_exec_insert_.*returning_disabled/
 postgresql	test/cases/adapters/postgresql/postgresql_adapter_test.rb	isolated	/test_pk_and_sequence_for_with_collision_pg_class_oid/
 postgresql	test/cases/adapters/postgresql/optimizer_hints_test.rb	pg18	/./
