@@ -1,0 +1,5 @@
+error: unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`, `numericality`, `comparison(..)`, `acceptance`, `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f`, `custom = f`, `confirmation`, `with = validator`, `email`, `url`, `uuid`, `uniqueness` or `on = context`
+ --> tests/ui/am__validations__validates__test_validates_with_disabled_unknown_validator.rs:7:16
+  |
+7 |     #[validate(unknown = false)]
+  |                ^^^^^^^
