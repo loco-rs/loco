@@ -184,9 +184,15 @@ and your tests run against rules that production does not have.
 |---|---|
 | `PkAuto`, `PkUuid` | `t.id()`, `t.uuid_id()` |
 | `String`, `StringLen(n)`, `Text` | `t.string(..)`, `t.string(..).limit(n)`, `t.text(..)` |
+| `Char`, `CharLen(n)` | `t.char(.., 1)`, `t.char(.., n)` |
 | `SmallInteger`, `Integer`, `BigInteger` | `t.small_integer(..)`, `t.integer(..)`, `t.bigint(..)` |
+| `SmallUnsigned`, `Unsigned`, `BigUnsigned` | the same three: PostgreSQL and SQLite have no unsigned type |
 | `Float`, `Double`, `DecimalLen(p, s)`, `Money` | `t.float(..)`, `t.double(..)`, `t.decimal(.., p, s)`, `t.money(..)` (PostgreSQL only; `t.decimal(.., 19, 4)` elsewhere) |
-| `Boolean`, `Uuid`, `Blob`, `Binary` | `t.boolean(..)`, `t.uuid(..)`, `t.binary(..)` |
+| `Decimal` | `t.decimal_unbounded(..)` |
+| `Boolean`, `Uuid` | `t.boolean(..)`, `t.uuid(..)` |
+| `Blob`, `Binary`, `BinaryLen(n)`, `VarBinary(n)` | `t.binary(..)` |
+| `VarBitLen(n)` | `t.bit_varying(.., n)` (PostgreSQL) |
+| `Interval(..)` | `t.interval(..)` (PostgreSQL) |
 | `Date`, `Time` | `t.date(..)`, `t.time(..)` |
 | `TimestampWithTimeZone`, `DateTime` | `t.timestamp(..)`, `t.datetime(..)` |
 | `Json`, `JsonBinary` | `t.json(..)` |
@@ -224,8 +230,9 @@ SQLite has no date, time or UUID type, and 1.x wrote them in another form than
 
 | Column | 1.x | 2.0 |
 |---|---|---|
-| timestamp | `2024-03-05T09:07:08.5+03:00` or `2024-03-05 06:07:08+00:00` | `2024-03-05 06:07:08.500000` (UTC, fraction only when there is one) |
-| time | `06:07:08` | `2000-01-01 06:07:08` |
+| timestamp with time zone | `2024-03-05T09:07:08.500+03:00` | `2024-03-05 06:07:08.500000` (UTC, fraction only when there is one) |
+| timestamp without time zone | `2024-03-05 06:07:08.500` | `2024-03-05 06:07:08.500000` |
+| time | `06:07:08`, `06:07:08.500` | `2000-01-01 06:07:08`, `2000-01-01 06:07:08.500000` |
 | UUID | 16 bytes | `67e55044-10b1-426f-9247-bb680e5fe0c8` |
 
 Until they are converted, `WHERE created_at > ..` and `ORDER BY` give **wrong
@@ -233,11 +240,27 @@ results** on old rows without an error, and a row with a UUID cannot be read
 (`cannot decode User.pid: invalid utf-8 sequence`). Dates, numbers, booleans,
 JSON and text are the same in both.
 
-Add this migration as the last one, list your own tables and columns in
-`change`, and keep only the helpers you call. It rewrites those values in
-place, keeps the instant they name to the microsecond, leaves `NULL` and
-anything it does not recognise alone, and does nothing the second time. It
-cannot be rolled back, so back the file up first.
+**The app tells you which columns are left.** Once the migration records are
+carried over (step 13), it prints a warning that names every column with such
+values: at start, after `cargo loco db migrate`, `db status` and `db migrations
+import`, and in `cargo loco doctor`:
+
+```text
+Warning: posts.published_at, users.pid hold values written by Loco 1.x. ..
+```
+
+It looks at the columns 1.x declared as a timestamp, time or UUID. A column that
+you made with raw SQL, or declared as `TEXT`, is not checked: add it to the list
+yourself.
+
+Add this migration as the last one, with a version later than every other: a new
+database runs it too, after the tables exist. List your own tables and columns in
+`change`, and keep only the helpers you call. `users` below has the columns of the 1.4 starter. A column
+listed under the wrong helper, or left out, is not converted, so run
+`cargo loco db status` afterwards: it must print no warning. The migration
+rewrites those values in place, keeps the instant they name to the microsecond,
+leaves `NULL` and anything it does not recognise alone, and does nothing the
+second time. It cannot be rolled back, so back the file up first.
 
 ```rust
 // src/migrations/m20261223_000001_convert_sqlite_values.rs
@@ -291,6 +314,12 @@ impl Change for Migration {
         s.on(Dialect::Sqlite, |s| {
             uuids(s, "users", &["pid"]);
             datetimes(s, "users", &["created_at", "updated_at", "reset_sent_at"]);
+            datetimes(
+                s,
+                "users",
+                &["email_verification_sent_at", "email_verified_at"],
+            );
+            datetimes(s, "users", &["magic_link_expiration"]);
             datetimes(s, "posts", &["created_at", "updated_at", "published_at"]);
             times(s, "shops", &["opens_at"]);
         });
@@ -356,6 +385,11 @@ pub struct User {
     pub name: String,
     pub reset_token: Option<String>,
     pub reset_sent_at: Option<Timestamp>,
+    pub email_verification_token: Option<String>,
+    pub email_verification_sent_at: Option<Timestamp>,
+    pub email_verified_at: Option<Timestamp>,
+    pub magic_link_token: Option<String>,
+    pub magic_link_expiration: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -365,7 +399,9 @@ pub struct User {
 - `created_at` and `updated_at` are set for you; delete the `before_save` that
   did it. Other callbacks are described in
   [Validations and callbacks](/docs/how-to/model-validations-callbacks).
-- `min`/`max` are now `minimum`/`maximum`, and a message goes inside the rule's
+- A key is an `Id<User>`, not an `i32` or `i64`: `Id::new(1)` makes one and
+  `id.into_inner()` gives the number. `Id<User>` and `Id<Post>` do not mix.
+- The rules have Rails' names, listed below, and a message goes inside the rule's
   own parentheses, as above. Without one the text differs from 1.x (`is
   invalid`, `is too short (minimum is 2 characters)`).
 - A `NOT NULL` text column left unset now fails validation with `can't be
@@ -375,6 +411,22 @@ pub struct User {
 - `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `Date` →
   `chrono::NaiveDate`, `Decimal` → `loco_rs::orm::Decimal`, an `i64` key →
   `Id<User>`.
+
+| `validator` rule in 1.x | `#[validate(..)]` on the `#[model]` field |
+|---|---|
+| `length(min = 2, max = 9)`, `length(equal = 4)` | `length(minimum = 2, maximum = 9)`, `length(is = 4)` |
+| `range(min = 1, max = 5)`, `email`, `url` | the same |
+| `required` | `presence` |
+| `regex(path = ..)` | `format = "^[a-z]+$"` |
+| `contains(..)`, `does_not_contain(..)`, `must_match(..)` | `format`, or a function with `custom` |
+| `custom(function = "check")` | `custom = check` |
+| `code = ".."` | not supported; the codes are Rails' (`blank`, `too_short`, `taken`) |
+| a query for a duplicate | `uniqueness` |
+
+A struct that is not a model, such as request parameters, still derives
+`validator::Validate` and keeps the names of 1.x. `ModelValidationMessage` and
+`into_db_error` are gone: a save that fails validation returns
+`ModelError::Validation`.
 
 More shapes are in [Entities are gone](#entities-are-gone-the-model-struct-is-the-model).
 
@@ -456,6 +508,10 @@ async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
     db.scope(Self::find_by_api_key(api_key)).await
 }
 ```
+
+Requests, jobs and tasks have a database in scope. Elsewhere, or to use a second
+database, name it before the `.await`: `Post::query().all().on(&db).await?`. See
+[How a query finds its database](/docs/explanation/finding-the-database).
 
 `find_by` gives an `Option`; `.required()` turns `None` into the not-found
 error. The full list is in [Query API mapping](#query-api-mapping).
@@ -555,7 +611,8 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
 
 - `loco_rs::orm::Page<T>` replaces `query::PageResponse<T>`. It has `items`,
   `page`, `page_size`, `total_pages` and `total_items`. In the starter's own
-  `Page::from_query` (`src/dtos/common.rs`), `res.page` becomes `res.items` and
+  `Page::from_query` (`src/dtos/common.rs`), import `loco_rs::orm::Page` under
+  another name (`use loco_rs::orm::Page as OrmPage;`), `res.page` becomes `res.items` and
   `res.meta.page` becomes `res.page`, and so on for the other three. `?page=0`
   now answers with `page: 1`.
 - A handler that only used `ctx` for `&ctx.db` can drop `State(ctx)`; the
@@ -566,8 +623,17 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   `Path(id): Path<Id<Post>>` works directly.
 - The prelude no longer exports SeaORM's names (`Set`, `EntityTrait`,
   `ColumnTrait`, `DatabaseConnection`, ..). It has new ones that can clash with
-  yours: `Clock`, `clock`, `Service`, `Settings`, `path`, `StatusCode`. An
-  explicit `use` of your own wins.
+  yours, such as `Clock`, `clock`, `Service`, `Settings`, `path`, `header`,
+  `StatusCode`, `Valid`, `Invalid`, `Record`, `Mail`, `Flash`, `Id`, `Db`,
+  `select` and `sql`. An explicit `use` of your own wins.
+- **A failed validation answers `422`, not `400`**, with the messages in lists:
+  `{"error": .., "description": .., "errors": {"name": ["is too short"]}}`. 1.x
+  answered `{"errors": {"name": [{"code": .., "message": ..}]}}`. Change the
+  clients that read it, or keep the old answer with
+  `errors: { validation_response: bad_request }` in `config/*.yaml`.
+- `ErrorDetail::errors` holds a box: `Some(Box::new(value))`.
+- `JsonValidate` and the other old extractors are gone
+  ([replacements](#removed-extractors)).
 - Errors that no handler shaped answer with `{"error": .., "description": ..}`,
   and a browser gets `assets/views/errors/<status>.html` when the app has that
   template. In development a server error's JSON also has a `debug` member
@@ -602,8 +668,11 @@ offset (`+03:00`) is now written in UTC. Tera templates need no change.
 
 ### Step 9: mailers
 
-The `Mailer` trait, the templates and `mail_template` are unchanged. Only the
-model type in the arguments differs:
+The templates and `mail_template` are unchanged, and so is `impl Mailer`, with its
+`#[async_trait]`. A mailer that sends an `Email` it built itself calls
+`Self::deliver_email(ctx, &email)`: that was `Self::mail(ctx, &email)`, and
+`mail(action, locals)` now starts a message from a template. The model type in
+the arguments differs too:
 
 ```rust no-syntax-check="before and after in one block"
 // before
@@ -733,6 +802,12 @@ impl Hooks for App {
 }
 ```
 
+- `truncate_table(&db, users::Entity)` is `db::truncate::<User>(&db)`, and
+  `db::seed` takes the model and a `&Path`. `reset_autoincrement`,
+  `dump_tables` and the other table helpers of `loco_rs::db` are gone.
+- `Hooks::seed` reads `db/seeds/` now: run `mkdir -p db && git mv src/fixtures
+  db/seeds`. While YAML files are left in `src/fixtures/`, `cargo loco db seed`
+  stops with an error.
 - Remove `#[async_trait]` from `impl Hooks`. `Initializer` and `Mailer` keep
   it.
 - Imports in `app.rs`: add `loco_rs::prelude::{Jobs, RouteSet}` and your own
@@ -799,12 +874,12 @@ async fn can_find_by_email() {
   same unique value wait for each other, so they pass but take longer; give each
   its own email to avoid that.
 
-Test data moves from `src/fixtures/users.yaml`, a list, to
-`tests/fixtures/users.yml`, where each row has a name. Every test starts with
-it loaded:
+Test data moves from a list, `src/fixtures/users.yaml` (now
+`db/seeds/users.yaml`), to `tests/fixtures/users.yml`, where each row has a name.
+Every test starts with it loaded, so delete the calls of `seed::<App>`:
 
 ```yaml
-# before: src/fixtures/users.yaml
+# before: db/seeds/users.yaml
 ---
 - id: 1
   email: user1@example.com
@@ -819,10 +894,8 @@ For a list whose rows start with `- id:`, this writes the new file:
 
 ```sh
 mkdir -p tests/fixtures
-sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' src/fixtures/users.yaml > tests/fixtures/users.yml
+sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' db/seeds/users.yaml > tests/fixtures/users.yml
 ```
-
-If `Hooks::seed` reads `src/fixtures/`, move that folder to `db/seeds/`.
 
 The old test database has 1.x's tables and records. Delete it once, so that it
 is built from the new migrations: remove the `*_test.sqlite*` files, or run
@@ -862,11 +935,14 @@ has no matching file, it lists it and records nothing: add the missing file, or
 correct its name.
 
 - A migration that is in the app and not in the records is listed as pending.
-  `db migrate` runs it, as it does the one from step 3.
+  `db migrate` runs it, as it does the one from step 3. Until that one has run
+  on SQLite, these commands and the app's start warn about the unconverted
+  columns; `auto_migrate: true` runs it at the next start.
 - If your 1.x migrator overrode `migration_table_name`, Loco cannot see its
   records, so nothing stops `db migrate` either. Rename that table to
   `seaql_migrations` first.
-- Once the upgrade has settled you can drop `seaql_migrations`. Rolling back
+- Once the upgrade has settled you can drop `seaql_migrations`. That also ends
+  the check for unconverted values. Rolling back
   every imported migration while it exists makes the commands ask for the
   import again.
 
@@ -880,6 +956,7 @@ changed:
 | `server.hosts` | list every public host name: production answers `403` to others ([details](#hosts-log-filtering-and-the-starters-sign-in)) |
 | `server.host` | set the public address: links in mails, OAuth callbacks and `url_for` use it |
 | `logger.filter_parameters` | personal data and secrets are now filtered from the log; extend the list if you have more |
+| `errors.validation_response` | `unprocessable_entity` (`422`) by default; `bad_request` keeps the answer of 1.x (step 7) |
 | `errors.pages` | on by default; `false` keeps JSON errors for browsers when `assets/views/errors/` has templates |
 | `.env` | read in development and test; production does not read it |
 
@@ -913,10 +990,9 @@ Outside `config/`:
 Do this by hand for the first deployment: an entrypoint that runs
 `db prepare --write`, or `auto_migrate: true`, stops with the error of step 13.
 
-A queued job whose name no registered job has is logged as `No handler
-registered for job` (`no handler found for job` on Redis) and stays
-`processing`. Register a job with that name, then put it back with
-`cargo loco jobs requeue --write`.
+A queued job whose name no registered job has is marked failed, with
+``no job named `X` is registered`` as its last error. Register a job with that
+name, then run it again with `cargo loco jobs retry --write`.
 
 To go back to 1.x, restore the backup. On PostgreSQL 1.x also runs on the
 upgraded database, as long as no new migration has run; on SQLite it does not
@@ -935,7 +1011,7 @@ This is the state of crates.io in December 2026:
 | `loco-extras` | loco-rs 0.4 | none needed |
 | `loco-keycloak-auth` | loco-rs 0.15 | the `oauth` feature |
 | `loco-inertia` | loco-rs 1.2 | `Inertia` in the prelude |
-| `loco-admin`, `muy-loco-admin`, `vein-admin` | loco-rs 0.16 to 1.4, SeaORM | none built in |
+| `activeadmin`, `loco-admin`, `muy-loco-admin`, `vein-admin` | loco-rs 0.16 to 1.4, SeaORM | none built in |
 | `loco_shrine` | loco-rs 1.4 | [Attach files](/docs/how-to/attach-files) |
 | `rhai-loco` | loco-rs 1.1 | none built in for Tera scripts |
 | `dynamic-config-loco`, `memdet-loco` | loco-rs 1.x | none built in |
@@ -993,35 +1069,6 @@ server:
 **Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default.
 
 **New apps get a different sign-in.** `loco new` now writes the output of `cargo loco generate authentication` (`User` and `Session` models, `/api/session` and `/api/passwords`, or HTML forms) in place of the `/api/auth/*` starter. An existing app keeps its own code and needs no change. Do not run the generator over it: it stops when `src/models/users.rs` exists.
-
-## loco-orm queries and writes no longer take a database argument
-
-Awaiting a loco-orm statement now runs it on the database in scope. A request, a background job and a task always have one, so in a handler, a worker's `perform` or a task's `run` you drop the argument:
-
-```rust
-// before
-let post = Post::find(id, &ctx.db).await?;
-let posts = Post::query().order(Post::id.desc()).all(&ctx.db).await?;
-let post = Post::new().set(Post::title, "Hello").create(&ctx.db).await?;
-
-// after
-let post = Post::find(id).await?;
-let posts = Post::query().order(Post::id.desc()).all().await?;
-let post = Post::new().set(Post::title, "Hello").create().await?;
-```
-
-This applies to every terminal: `find`, `find_by`, `all`, `first`, `one`, `count`, `exists`, `pluck`, `paginate`, `create`, `update`, `destroy`, `delete_all`, `update_all`, `insert_all(..).run()`, association and relation reads and writes, and raw SQL's `run`/`all`/`first`.
-
-Where the code is not scoped, or you mean one specific database, move the argument to `.on(..)` before the `.await`: a function that takes `db: &Db`, a test body, a second database from `MultiDb`, a replica, a transaction handle.
-
-```rust
-// before
-let reports = Report::query().all(third_db).await?;
-// after
-let reports = Report::query().all().on(third_db).await?;
-```
-
-Your own model methods that take `db: &Db` keep their signature, and so do their callers. Inside them, change the loco-orm calls to `.on(db)`. See [How a query finds its database](/docs/explanation/finding-the-database) for where the database comes from, transactions, spawned tasks and the error you get when there is none.
 
 ## Background work is a `Job`
 
@@ -1082,7 +1129,7 @@ DownloadJob::perform_later(&ctx, &Json(args)).await?;
 |---|---|
 | `src/fixtures/users.yaml` | `db/seeds/users.yaml` |
 
-Run `git mv src/fixtures db/seeds`. While YAML files are left in `src/fixtures`, `cargo loco db seed` fails and names the new folder. Test fixtures stay in `tests/fixtures/`.
+Run `mkdir -p db && git mv src/fixtures db/seeds`. While YAML files are left in `src/fixtures`, `cargo loco db seed` fails and names the new folder. Test data goes to `tests/fixtures/` ([step 12](#step-12-tests-and-fixtures)).
 
 ## Removed extractors
 
@@ -1213,10 +1260,6 @@ Other API changes that come with it:
 - **`Authenticable`** takes the database last:
   `find_by_api_key(key, db)` / `find_by_claims_key(key, db)`, with
   `db: &Db`.
-- **The `Db` extractor is removed.** Use `State(db): State<Db>` or `&ctx.db`.
-- **Validation rules** (`ValidateWith`) take conditions:
-  `r.unique("slug", Post::slug.eq(slug))`, `r.exists("user_id", User::id.eq(id))`,
-  `r.unique_except(field, cond, Post::id.eq(id))`.
 - **Errors**: `Error::DB(DbErr)` becomes `Error::Orm(..)`. `NotFound` answers
   404, `UniqueViolation` / `Stale` 409, the rest 500. `ModelError` converts
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,

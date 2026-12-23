@@ -54,7 +54,7 @@ cd hello_loco
 cargo loco start
 ```
 
-You'll see Loco's boot banner and, at the bottom, `listening on port 5150`. `cargo loco` is not a real cargo subcommand — it's a Cargo alias (`loco = "run --"`) baked into every generated app's `.cargo/config.toml`, so `cargo loco start` really runs your app's own binary with `start` as an argument.
+You'll see Loco's boot banner and, at the bottom, `listening on http://localhost:5150`. `cargo loco` is not a real cargo subcommand — it's a Cargo alias (`loco = "run --"`) baked into every generated app's `.cargo/config.toml`, so `cargo loco start` really runs your app's own binary with `start` as an argument.
 
 Leave this running and, in another terminal, hit the built-in liveness check — no code written yet, and it already answers:
 
