@@ -1915,7 +1915,6 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         .clone()
         .unwrap_or_else(resolve_from_env)
         .into();
-    let environment = checked_environment(&cli.command, environment);
 
     show_logs(&cli.command, &environment, cli.output);
 

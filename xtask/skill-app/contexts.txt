@@ -204,7 +204,7 @@ fn body(ctx: AppContext, post: Post, token: String) -> Result<()> {
 {{snippet}}
 Ok(())
 }
-=== recipes/endpoint.md: .paginate(p.page
+=== recipes/endpoint.md: .order(Post::id.desc())
 use crate::{models::post::Post, views::posts::PostView};
 {{snippet}}
 === recipes/endpoint.md: format::redirect(&link.url)
@@ -215,7 +215,7 @@ impl Link {
     }
 }
 {{snippet}}
-=== recipes/endpoint.md: StatusCode::CREATED
+=== recipes/endpoint.md: "x-request-id"
 use crate::{models::link::Link, views::links::LinkView};
 fn body(link: Link, id: String) -> Result<Response> {
 {{snippet}}
@@ -272,16 +272,10 @@ Ok(())
 === recipes/endpoint.md: invalid.flash(session)?
 use crate::{controllers::posts::PostParams, models::post::Post};
 {{snippet}}
-=== recipes/mailer.md: AccountMailer::send_welcome(&ctx
+=== recipes/mailer.md: AccountMailer::welcome(&ctx
 use crate::{mailers::account::AccountMailer, models::user::User};
 struct Params { email: String, password: String }
 async fn body(ctx: AppContext, params: Params) -> Result<()> {
-{{snippet}}
-Ok(())
-}
-=== recipes/mailer.md: PasswordsMailer::reset
-use crate::{mailers::passwords_mailer::PasswordsMailer, models::user::User};
-async fn body(ctx: AppContext, user: User) -> Result<()> {
 {{snippet}}
 Ok(())
 }

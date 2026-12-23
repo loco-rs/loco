@@ -179,7 +179,7 @@ Alias: `g`
 Generate a new controller with the given controller name, and test file
 
 - `<NAME>`: Name of the thing to generate
-- `--auth`: Add an `auth::JWT` extractor to every generated handler. A generated controller is public by default — the mirror of scaffold's `--no-auth`
+- `--no-auth`: Let anyone reach the routes. In an app with authentication every route needs a signed-in user by default; an app without it has only public routes
 - `[ACTIONS]...`: Actions
 
 With `--json`: `output` (array)
@@ -206,11 +206,12 @@ Generate a background job, queued with `perform_later`
 
 With `--json`: `output` (array)
 
-## `cargo loco generate mailer <NAME>`
+## `cargo loco generate mailer <NAME> [ACTIONS]...`
 
-Generate mailer
+Generate a mailer, with a method and two templates for each mail
 
 - `<NAME>`: Name of the thing to generate
+- `[ACTIONS]...`: The mails it sends, eg. welcome
 
 With `--json`: `output` (array)
 
@@ -255,13 +256,24 @@ Override templates and allows you to take control of them. You can always go bac
 
 With `--json`: `output` (array)
 
+## `cargo loco destroy <GENERATOR> [NAME]`
+
+Undo what `generate` wrote: delete its files and take its lines out of the files it wired them into
+
+Alias: `d`
+
+- `<GENERATOR>`: The generator to undo, such as `model` or `scaffold`
+- `[NAME]`: The name it was given
+- `-f, --force`: Also delete files that were edited since
+
+With `--json`: `deleted` (array), `restored` (array), `left` (array)
+
 ## `cargo loco doctor`
 
 Validate and diagnose configurations
 
 - `-c, --config`: print out the current configurations
-- `-p, --production`: Deprecated alias for `--environment production`
-- `--wiring`: Check that every file under `src/{controllers,jobs,tasks,mailers, initializers}` is declared with `mod`, and that every job and task is registered in `src/app.rs`
+- `--wiring`: Check that every file under `src/{controllers,jobs,tasks,mailers, initializers,models,migrations}` is declared with `mod`, and that every job, task, model and migration is registered
 
 With `--json`: `checks` (array), `environment` (string), `config` (object)
 

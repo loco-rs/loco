@@ -14,28 +14,29 @@ use crate::types::{
 
 /// Open a connection on a thread of its own. The password exchange (SCRAM) hands the runtime back
 /// hundreds of times; on a busy runtime each of those waits behind every ready task, and a login
-/// that takes milliseconds takes longer than a checkout may. When the caller is dropped the
-/// attempt ends at once.
+/// that takes milliseconds takes longer than a checkout may. It is not one of the runtime's
+/// blocking threads: looking up the host needs one of those, and a login holding the last would
+/// wait for itself. When the caller is dropped the attempt ends at once.
 async fn open(options: PgConnectOptions) -> std::result::Result<sqlx::PgConnection, sqlx::Error> {
     use sqlx::Connection as _;
     let runtime = tokio::runtime::Handle::current();
-    let (waiting, gone) = tokio::sync::oneshot::channel::<()>();
-    let opened = tokio::task::spawn_blocking(move || {
-        runtime.block_on(async move {
-            tokio::select! {
-                biased;
-                _ = gone => None,
-                out = sqlx::PgConnection::connect_with(&options) => Some(out),
+    let (mut done, opened) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("loco-orm-login".into())
+        .spawn(move || {
+            let out = runtime.block_on(async {
+                tokio::select! {
+                    biased;
+                    () = done.closed() => None,
+                    out = sqlx::PgConnection::connect_with(&options) => Some(out),
+                }
+            });
+            if let Some(out) = out {
+                drop(done.send(out));
             }
-        })
-    })
-    .await;
-    drop(waiting);
-    match opened {
-        Ok(Some(out)) => out,
-        // The runtime is shutting down.
-        _ => Err(sqlx::Error::PoolClosed),
-    }
+        })?;
+    // No answer: the runtime is shutting down.
+    opened.await.unwrap_or(Err(sqlx::Error::PoolClosed))
 }
 
 /// How long a cancel waits before it opens a connection: most statements left behind have ended by then.
@@ -549,7 +550,7 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(&statement)?;
+    let query = prepare(statement)?;
     let mut rejected = super::stored::Rejected::default();
     let sent = super::warnings::watch(&cfg.warnings, &sql, async {
         query
@@ -1081,7 +1082,7 @@ pub(super) fn get_numeric(row: &PgRow, index: usize) -> Result<Option<String>> {
 
 fn numeric_text(bytes: &[u8]) -> Option<String> {
     use std::fmt::Write as _;
-    let mut fields = bytes.chunks_exact(2).map(|b| [b[0], b[1]]);
+    let mut fields = bytes.as_chunks::<2>().0.iter().copied();
     let count = usize::from(u16::from_be_bytes(fields.next()?));
     let weight = i32::from(i16::from_be_bytes(fields.next()?));
     let sign = u16::from_be_bytes(fields.next()?);
