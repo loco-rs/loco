@@ -181,7 +181,10 @@ fn the_reset_mail_waits_for_the_answer(#[values("html", "inertia", "api")] kind:
     let tree = app(kind);
     run(&tree).expect("generate");
     let controller = read(&tree, "src/controllers/passwords.rs");
-    assert!(controller.contains(".wait(RESET_MAIL_DELAY)"), "{controller}");
+    assert!(
+        controller.contains(".wait(RESET_MAIL_DELAY)"),
+        "{controller}"
+    );
     assert!(!controller.contains("find_by_email"), "{controller}");
 }
 
