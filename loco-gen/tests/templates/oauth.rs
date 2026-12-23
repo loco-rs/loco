@@ -72,10 +72,15 @@ fn read(tree: &tree_fs::Tree, path: &str) -> String {
     fs::read_to_string(tree.root.join(path)).unwrap()
 }
 
-/// The config as Loco would see it, with `<%= %>` expressions stubbed out.
-fn parsed(yaml: &str) -> serde_yaml::Value {
+/// The config as Loco would see it, with every `<%= %>` expression rendered as
+/// `value`.
+fn rendered(yaml: &str, value: &str) -> serde_yaml::Value {
     let re = regex::Regex::new(r"<%=.*?%>").unwrap();
-    serde_yaml::from_str(&re.replace_all(yaml, "env-value")).expect("config stays valid YAML")
+    serde_yaml::from_str(&re.replace_all(yaml, value)).expect("config stays valid YAML")
+}
+
+fn parsed(yaml: &str) -> serde_yaml::Value {
+    rendered(yaml, "env-value")
 }
 
 #[test]
@@ -138,6 +143,23 @@ fn every_environment_gets_a_parseable_provider_and_session() {
         !production.contains("change-me"),
         "production must not ship a committed secret"
     );
+}
+
+/// Development reads the credentials with an empty default, and a client id
+/// can be all digits. Either way the setting must stay a string, or the app's
+/// config no longer loads and every command fails.
+#[test]
+fn credentials_are_strings_whatever_the_environment_holds() {
+    let tree = app();
+    run(&tree, "github").unwrap();
+    for value in ["", "123456", "null"] {
+        for env in ["development", "production"] {
+            let config = rendered(&read(&tree, &format!("config/{env}.yaml")), value);
+            let github = &config["auth"]["oauth"]["providers"]["github"];
+            assert_eq!(github["client_id"], value, "{env}");
+            assert_eq!(github["client_secret"], value, "{env}");
+        }
+    }
 }
 
 #[test]

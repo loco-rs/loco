@@ -109,8 +109,9 @@ fn provider_stanza(provider: &str, env: &str) -> Vec<String> {
     let var = provider.to_uppercase();
     let value = |name: &str| match env {
         "test" => format!("test-{}", name.to_lowercase().replace('_', "-")),
-        "production" => format!("<%= get_env(name=\"{var}_{name}\") %>"),
-        _ => format!("<%= get_env(name=\"{var}_{name}\", default=\"\") %>"),
+        // Quoted, so a value that is empty or all digits is still a string.
+        "production" => format!("'<%= get_env(name=\"{var}_{name}\") %>'"),
+        _ => format!("'<%= get_env(name=\"{var}_{name}\", default=\"\") %>'"),
     };
     let mut lines = vec![
         format!("{provider}:"),

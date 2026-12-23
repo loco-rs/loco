@@ -127,9 +127,23 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// When the strategy cannot be inferred from `name`, or a generic provider
-    /// lacks an endpoint.
+    /// When `client_id` or `client_secret` is empty, the strategy cannot be
+    /// inferred from `name`, or a generic provider lacks an endpoint.
     pub fn resolve(name: &str, config: &OAuthProviderConfig) -> Result<Self, String> {
+        for (setting, value) in [
+            ("client_id", &config.client_id),
+            ("client_secret", &config.client_secret),
+        ] {
+            if value.trim().is_empty() {
+                return Err(format!(
+                    "OAuth sign-in with {name} is not set up: auth.oauth.providers.{name}.{setting} \
+                     is empty. Set the environment variable that config/<env>.yaml reads it from \
+                     ({}_{} in a generated config)",
+                    name.to_uppercase(),
+                    setting.to_uppercase(),
+                ));
+            }
+        }
         let strategy = match config.strategy {
             Some(s) => s,
             None => match name {
@@ -604,6 +618,33 @@ mod tests {
                 .unwrap_err()
                 .contains("authorize_url")
         );
+    }
+
+    #[test]
+    fn an_empty_credential_names_the_setting_and_the_variable() {
+        for (id, secret, setting, var) in [
+            ("", "s3cret", "client_id", "GITHUB_CLIENT_ID"),
+            ("cid-1", " ", "client_secret", "GITHUB_CLIENT_SECRET"),
+        ] {
+            let error = Provider::resolve(
+                "github",
+                &OAuthProviderConfig {
+                    client_id: id.to_string(),
+                    client_secret: secret.to_string(),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+            assert!(
+                error.contains(&format!("auth.oauth.providers.github.{setting} ")),
+                "{error}"
+            );
+            assert!(error.contains(&format!("({var} ")), "{error}");
+            assert!(
+                !error.contains("s3cret") && !error.contains("cid-1"),
+                "{error}"
+            );
+        }
     }
 
     #[test]
