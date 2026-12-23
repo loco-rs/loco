@@ -17,6 +17,7 @@ use super::reflect::{
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
+use crate::render::quote::ident;
 use crate::render::reflect::{statement, Reflect};
 
 /// Fractional digits of a dumped `datetime` / `timestamp`: the six every such
@@ -390,7 +391,10 @@ impl Db {
         if versions.is_empty() {
             return Ok(String::new());
         }
-        let values: Vec<String> = versions.iter().map(|v| format!("('{v}')")).collect();
+        let values: Vec<String> = versions
+            .iter()
+            .map(|v| format!("({})", crate::render::quote::text(v)))
+            .collect();
         Ok(format!(
             "INSERT INTO \"schema_migrations\" (version) VALUES\n{};",
             values.join(",\n")
@@ -852,7 +856,7 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
         (DumpType::Varchar(_) | DumpType::Char(_) | DumpType::Text, Some(body)) => {
             DumpDefault::Literal(rust_str(&body))
         }
-        (_, Some(body)) => DumpDefault::Sql(format!("'{}'", body.replace('\'', "''"))),
+        (_, Some(body)) => DumpDefault::Sql(crate::render::quote::text(&body)),
         (_, None) => DumpDefault::Sql(text.to_owned()),
     }
 }
@@ -1650,8 +1654,9 @@ fn render_after_table(table: &DbTable, columns: &[DumpColumn], out: &mut String)
     for column in columns {
         if let DumpType::Other(ty) = &column.ty {
             let mut sql = format!(
-                "ALTER TABLE \"{}\" ADD COLUMN \"{}\" {ty}",
-                table.name, column.name
+                "ALTER TABLE {} ADD COLUMN {} {ty}",
+                ident(&table.name),
+                ident(&column.name)
             );
             if !column.null {
                 sql.push_str(" NOT NULL");
@@ -1663,25 +1668,27 @@ fn render_after_table(table: &DbTable, columns: &[DumpColumn], out: &mut String)
         }
     }
     for u in &table.uniques {
-        let cols: Vec<String> = u.columns.iter().map(|c| format!("\"{c}\"")).collect();
         let sql = format!(
-            "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" UNIQUE{} ({}){}",
-            table.name,
-            u.name,
+            "ALTER TABLE {} ADD CONSTRAINT {} UNIQUE{} ({}){}",
+            ident(&table.name),
+            ident(&u.name),
             if u.nulls_not_distinct {
                 " NULLS NOT DISTINCT"
             } else {
                 ""
             },
-            cols.join(", "),
+            crate::render::quote::ident_list(&u.columns),
             deferral(u.deferrable, u.initially_deferred)
         );
         let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
     }
     for e in &table.exclusions {
         let mut sql = format!(
-            "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" EXCLUDE USING {} ({})",
-            table.name, e.name, e.using, e.expression
+            "ALTER TABLE {} ADD CONSTRAINT {} EXCLUDE USING {} ({})",
+            ident(&table.name),
+            ident(&e.name),
+            e.using,
+            e.expression
         );
         if let Some(w) = &e.where_clause {
             let _ = write!(sql, " WHERE ({w})");

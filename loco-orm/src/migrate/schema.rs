@@ -4567,20 +4567,22 @@ impl Schema {
     /// both databases need the name). Inverse `drop_materialized_view`. The view holds the rows of
     /// the moment it was created; `Db::refresh_materialized_view::<Model>(..)` brings it up to date.
     pub fn create_materialized_view(&mut self, name: &str, sql: &str) {
+        let name = crate::render::quote::ident(name);
         self.on(Dialect::Postgres, |s| {
             s.execute_with_down(
-                &format!("CREATE MATERIALIZED VIEW \"{name}\" AS {sql}"),
-                &format!("DROP MATERIALIZED VIEW \"{name}\""),
+                &format!("CREATE MATERIALIZED VIEW {name} AS {sql}"),
+                &format!("DROP MATERIALIZED VIEW {name}"),
             );
         });
     }
 
     /// Drop a materialized view (give its SQL); inverse `create_materialized_view`. PostgreSQL only.
     pub fn drop_materialized_view(&mut self, name: &str, sql: &str) {
+        let name = crate::render::quote::ident(name);
         self.on(Dialect::Postgres, |s| {
             s.execute_with_down(
-                &format!("DROP MATERIALIZED VIEW \"{name}\""),
-                &format!("CREATE MATERIALIZED VIEW \"{name}\" AS {sql}"),
+                &format!("DROP MATERIALIZED VIEW {name}"),
+                &format!("CREATE MATERIALIZED VIEW {name} AS {sql}"),
             );
         });
     }

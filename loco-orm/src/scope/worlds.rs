@@ -223,7 +223,7 @@ pub async fn create_table<M: crate::model::Model>(db: &Db) -> Result<()> {
                 T::Bytes => "BLOB",
                 _ => "TEXT",
             };
-            let mut s = format!("\"{}\" {ty}", c.name);
+            let mut s = format!("{} {ty}", crate::render::quote::ident(c.name));
             if c.primary_key {
                 s.push_str(if ty == "INTEGER" {
                     " PRIMARY KEY"
@@ -241,7 +241,11 @@ pub async fn create_table<M: crate::model::Model>(db: &Db) -> Result<()> {
             s
         })
         .collect();
-    let sql = format!("CREATE TABLE \"{}\" ({})", M::TABLE, cols.join(", "));
+    let sql = format!(
+        "CREATE TABLE {} ({})",
+        crate::render::quote::ident(M::TABLE),
+        cols.join(", ")
+    );
     crate::raw::execute(&sql).run().on(db).await?;
     Ok(())
 }

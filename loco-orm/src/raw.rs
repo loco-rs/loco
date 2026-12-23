@@ -1052,9 +1052,9 @@ impl RawInsert {
         }
         if let Some(pk) = &self.returning {
             let sql = format!(
-                "{} RETURNING \"{}\"",
+                "{} RETURNING {}",
                 self.sql.trim_end().trim_end_matches(';'),
-                pk
+                crate::render::quote::ident(pk)
             );
             let rows = db.__fetch(statement(sql, self.binds)).await?;
             let id = match rows.first() {
@@ -1133,13 +1133,13 @@ async fn discover_key<E: Primary>(db: &E, sql: &str) -> Result<Option<String>> {
     }
     let info = db
         .__fetch(schema(format!(
-            "PRAGMA table_xinfo(\"{}\")",
-            table.replace('"', "\"\"")
+            "PRAGMA table_xinfo({})",
+            crate::render::quote::ident(&table)
         )))
         .await?;
     db.__fetch(schema(format!(
-        "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = '{}'",
-        table.replace('\'', "''")
+        "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = {}",
+        crate::render::quote::text(&table)
     )))
     .await?;
     let mut key = None;
@@ -1624,6 +1624,7 @@ impl RawSelect {
     /// The `/* comment */`, `DISTINCT`, projections and `FROM` of [`Self::to_sql_for`].
     fn push_select_from(&self, sql: &mut String) {
         if let Some(comment) = &self.comment {
+            let comment = crate::render::select::comment_text(comment);
             let _ = write!(sql, " /* {comment} */");
         }
         if let Some(on) = &self.distinct_on {

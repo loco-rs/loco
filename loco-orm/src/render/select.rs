@@ -63,6 +63,11 @@ pub fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectA
 /// before it and any after (`\A\s*/\*\+?\s?|\s?\*/\s*\Z`), then space apart any `*/` or
 /// `/*` inside.
 pub fn comment_text(note: &str) -> String {
+    if note.contains('\0') {
+        // A NUL would end the statement there; it means nothing in a comment. It goes first, so
+        // that what it kept apart (`*`, NUL, `/`) is spaced like the rest.
+        return comment_text(&note.replace('\0', ""));
+    }
     let mut text = note;
     let lead = text.trim_start();
     if let Some(rest) = lead.strip_prefix("/*") {

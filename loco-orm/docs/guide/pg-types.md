@@ -1368,6 +1368,8 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+The class is a name (`schema.name` too) with optional parameters, `gist_trgm_ops(siglen=32)`; anything else is
+`Error::Configuration`.
 
 ## 517. Building a small tracker: the pieces a Rails developer reaches for first
 

@@ -350,7 +350,7 @@ async fn explain_ast<E: Executor>(
         binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
     }
     let sql = statement.sql.to_string();
-    let prefix = options.prefix(db.dialect());
+    let prefix = options.prefix(db.dialect())?;
     // Rails' `relation.explain` runs the relation (collecting the queries it sends) and then
     // explains each: the SELECT goes out first, then the EXPLAIN.
     db.__fetch(crate::ast::Statement {
@@ -799,6 +799,9 @@ unscope_tuple!(A);
 unscope_tuple!(A, B);
 unscope_tuple!(A, B, C);
 unscope_tuple!(A, B, C, D);
+
+/// The largest `LIMIT` and `OFFSET` either database takes: no result has a row past it.
+const MAX_ROW_NUMBER: u64 = i64::MAX as u64;
 
 /// One page of rows (SPEC §4.7).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1264,7 +1267,9 @@ impl<M: Model, S, L> Query<M, S, L> {
                     crate::render::sanitize_fragment(text, binds, dialect)
                 }
                 Node::Column { table, column } => Ok(format!(
-                    "\"{table}\".\"{column}\"{}",
+                    "{}.{}{}",
+                    crate::render::quote::ident(table),
+                    crate::render::quote::ident(column),
                     if term.desc { " DESC" } else { "" }
                 )),
                 _ => Err(Error::Unsupported {
@@ -2466,7 +2471,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         if self.ast.limit.is_some_and(|limit| limit <= index) {
             return Ok(None);
         }
-        self.ast.offset = Some(self.ast.offset.unwrap_or(0) + index);
+        self.ast.offset = Some(self.ast.offset.unwrap_or(0).saturating_add(index));
         self.ast.limit = Some(1);
         Ok(self.__in_all(db).await?.into_iter().next())
     }
@@ -2619,7 +2624,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// One page of rows and the total (two statements). Pages start at 1: page 0 is
-    /// page 1 and a page size of 0 is 1 (kaminari), never an error.
+    /// page 1 and a page size of 0 is 1 (kaminari), never an error. A page past the last one, however
+    /// large its number, has no rows and still reports the total.
     pub async fn paginate<E: Executor>(
         mut self,
         page: u64,
@@ -2630,7 +2636,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let page = page.max(1);
-        let page_size = page_size.max(1);
+        let page_size = page_size.clamp(1, MAX_ROW_NUMBER);
+        let first_row = (page - 1).saturating_mul(page_size);
         // The page owns limit and offset; the total is of the query without them.
         let mut whole = self.ast.clone();
         whole.limit = None;
@@ -2638,8 +2645,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         let total_items = u64::try_from(count_rows::<E>(whole, db).await?).unwrap_or(0);
         default_order::<M>(&mut self.ast);
         self.ast.limit = Some(page_size);
-        self.ast.offset = Some((page - 1).saturating_mul(page_size));
-        let items = self.__in_all(db).await?;
+        self.ast.offset = Some(first_row);
+        let items = if first_row > MAX_ROW_NUMBER {
+            Vec::new()
+        } else {
+            self.__in_all(db).await?
+        };
         Ok(Page {
             items,
             page,
@@ -4940,7 +4951,7 @@ async fn explain_in<E: crate::exec::Executor>(
                 value.clone(),
             ));
         }
-        let prefix = options.prefix(dialect);
+        let prefix = options.prefix(dialect)?;
         let rows = db
             .__fetch(crate::ast::Statement {
                 skip_cache: true,

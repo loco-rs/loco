@@ -2266,10 +2266,11 @@ pub fn raw_expr<T: SqlType>(text: &str) -> Expr<(), T, Nullable> {
 /// A column named by a bare symbol that the model does not declare (Rails `Author.select(:status).joins(:books)`
 /// when `status` is a column of a joined table): written as the name alone, so the database resolves it. A read
 /// that carries it stays retryable, as Rails' `Arel.sql(quoted_name, retryable: true)`.
+/// The name is quoted when it has to be: `Title`, `order`, `first name`. Raw SQL is [`raw_expr`].
 #[must_use]
 pub fn unqualified_column<T: SqlType>(name: &str) -> Expr<(), T, Nullable> {
     Expr::from_node(Node::Fragment {
-        text: name.to_owned(),
+        text: crate::render::quote::bare_column(name),
         binds: Vec::new(),
         retryable: true,
     })

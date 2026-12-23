@@ -34,7 +34,8 @@ impl PkSequence {
     /// `"schema"."name"`, ready for `nextval` / `setval`.
     #[must_use]
     pub fn qualified(&self) -> String {
-        crate::render::ddl::quote_table(&format!("{}.{}", self.schema, self.name))
+        use crate::render::quote::ident;
+        format!("{}.{}", ident(&self.schema), ident(&self.name))
     }
 }
 
@@ -633,7 +634,7 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
 /// Rails' SQLite `data_source_sql` for base tables, optionally of the one named `table`.
 fn sqlite_table_list(table: Option<&str>) -> String {
     let name = table.map_or_else(String::new, |t| {
-        format!(" AND name = '{}'", t.replace('\'', "''"))
+        format!(" AND name = {}", crate::render::quote::text(t))
     });
     format!(
         "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema'){name} AND type IN ('table')"
@@ -1468,12 +1469,15 @@ impl<E: Executor> SchemaReader<'_, E> {
                 dialect: self.exec.dialect(),
             });
         }
+        // The default depends on the sequence it draws from, so its name is never read back from text.
         let sql = "SELECT a.attname::text, sn.nspname::text, sc.relname::text \
              FROM pg_index i \
              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
              JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
-             JOIN pg_class sc ON sc.oid = (regexp_match(pg_get_expr(d.adbin, d.adrelid), \
-                  'nextval\\(''(.*)''::regclass\\)'))[1]::regclass \
+                  AND pg_get_expr(d.adbin, d.adrelid) LIKE '%nextval(%' \
+             JOIN pg_depend dep ON dep.classid = 'pg_attrdef'::regclass AND dep.objid = d.oid \
+                  AND dep.refclassid = 'pg_class'::regclass \
+             JOIN pg_class sc ON sc.oid = dep.refobjid AND sc.relkind = 'S' \
              JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
              WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary";
         Ok(crate::raw::query::<(String, String, String)>(sql)
@@ -1750,8 +1754,8 @@ impl<E: Executor> SchemaReader<'_, E> {
             // Rails asks `PRAGMA index_list` first and reads nothing more for a table without indexes.
             let listed = self
                 .schema_text(format!(
-                    "PRAGMA index_list(\"{}\")",
-                    table.replace('"', "\"\"")
+                    "PRAGMA index_list({})",
+                    crate::render::quote::ident(table)
                 ))
                 .await?;
             let mut any = false;

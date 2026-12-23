@@ -325,13 +325,10 @@ fn number_type(c: &DbColumn) -> ColType {
 
 /// The table's own SQL names Loco's `loco_range_` or `loco_len_` check on the column.
 fn made_by_loco(table: &str, c: &DbColumn, sql: &str) -> bool {
-    sql.contains(&format!(
-        "\"{}\"",
-        short_name(&format!("loco_range_{table}_{}", c.name))
-    )) || sql.contains(&format!(
-        "\"{}\"",
-        short_name(&format!("loco_len_{table}_{}", c.name))
-    ))
+    ["range", "len"].iter().any(|kind| {
+        let name = short_name(&format!("loco_{kind}_{table}_{}", c.name));
+        sql.contains(&crate::render::quote::ident(&name))
+    })
 }
 
 fn column_def(

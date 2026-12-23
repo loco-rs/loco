@@ -85,18 +85,22 @@ pub(super) async fn connect(
                     .await
                     .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
                 if let Some(zone) = &local_zone {
-                    let sql = format!("SET TIME ZONE '{zone}'");
-                    sqlx::query(sqlx::AssertSqlSafe(sql))
-                        .execute(&mut conn)
-                        .await
-                        .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                    let sql = format!("SET TIME ZONE {}", crate::render::quote::text(zone));
+                    sqlx::query(
+                        super::statement_text(sql).map_err(|e| translate(e, Dialect::Postgres))?,
+                    )
+                    .execute(&mut conn)
+                    .await
+                    .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
                 }
                 for (name, rhs) in &variables {
                     let sql = format!("SET {name} TO {rhs}");
-                    sqlx::query(sqlx::AssertSqlSafe(sql))
-                        .execute(&mut conn)
-                        .await
-                        .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                    sqlx::query(
+                        super::statement_text(sql).map_err(|e| translate(e, Dialect::Postgres))?,
+                    )
+                    .execute(&mut conn)
+                    .await
+                    .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
                 }
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
@@ -178,7 +182,8 @@ fn prepare(statement: Statement) -> Result<Query> {
         statement.binds.len(),
         statement.binds.iter().map(size).sum(),
     );
-    let mut query: Query = sqlx::query_with(sqlx::AssertSqlSafe(sql), args).persistent(cached);
+    let sql = super::statement_text(sql).map_err(|e| translate(e, Dialect::Postgres))?;
+    let mut query: Query = sqlx::query_with(sql, args).persistent(cached);
     for bind in statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {
@@ -452,7 +457,8 @@ async fn copy_or_run_inner(
             .is_some_and(|(_, ty)| super::copy::accepts(bind, ty))
     });
     if matches && let Some(data) = super::copy::encode(&statement.binds, plan.width) {
-        let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
+        let command = super::statement_text(&plan.command).map_err(fail)?.0;
+        let mut copy = conn.copy_in_raw(command).await.map_err(fail)?;
         let sent = match copy.send(data).await {
             Ok(_) => copy.finish().await,
             Err(e) => Err(e),
@@ -552,8 +558,10 @@ where
     // A fixture set's batch (`Fixtures Load`, several `;\n`-joined statements with the values
     // written in) goes out as a simple query: a prepared statement holds one command.
     if statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures") {
+        let text =
+            super::statement_text(sql.clone()).map_err(|e| translate(e, Dialect::Postgres))?;
         let done = super::warnings::watch(warnings, &sql, async {
-            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone()))
+            sqlx::raw_sql(text)
                 .execute(executor)
                 .await
                 .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
