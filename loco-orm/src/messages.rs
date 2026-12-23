@@ -7,7 +7,7 @@
 //! default). It is passed explicitly (`messages.translate::<M>(&errors)`), never a global.
 //! Locale switching is `crate::locale`: [`Locales`](crate::locale::Locales) holds one `Messages` per tag.
 
-use crate::error::{ErrorKind, ValidationErrors};
+use crate::error::{ErrorKey as _, ErrorKind, ValidationErrors};
 use crate::model::{Column, Model};
 
 pub use crate::error::{humanize, interpolate};
@@ -130,12 +130,16 @@ impl Messages {
     #[must_use]
     pub fn attribute_message<C: Column>(
         mut self,
-        _column: C,
+        column: C,
         kind: &ErrorKind,
         text: impl Into<String>,
     ) -> Self {
-        self.attributes
-            .push((<C::Model as Model>::NAME, C::NAME, kind.code(), text.into()));
+        self.attributes.push((
+            <C::Model as Model>::NAME,
+            column.error_key(),
+            kind.code(),
+            text.into(),
+        ));
         self
     }
 
@@ -144,12 +148,12 @@ impl Messages {
     #[must_use]
     pub fn global_attribute_message<C: Column>(
         mut self,
-        _column: C,
+        column: C,
         kind: &ErrorKind,
         text: impl Into<String>,
     ) -> Self {
         self.any_attributes
-            .push((C::NAME, kind.code(), text.into()));
+            .push((column.error_key(), kind.code(), text.into()));
         self
     }
 
@@ -172,9 +176,12 @@ impl Messages {
 
     /// `activerecord.attributes.<model>.<column>`: the name messages and `full_messages` use.
     #[must_use]
-    pub fn attribute_name<C: Column>(mut self, _column: C, name: impl Into<String>) -> Self {
-        self.names
-            .push((<C::Model as Model>::NAME, C::NAME.to_owned(), name.into()));
+    pub fn attribute_name<C: Column>(mut self, column: C, name: impl Into<String>) -> Self {
+        self.names.push((
+            <C::Model as Model>::NAME,
+            column.error_key().to_owned(),
+            name.into(),
+        ));
         self
     }
 
@@ -217,9 +224,12 @@ impl Messages {
     /// `activerecord.errors.models.<model>.attributes.<attr>.format`; read when
     /// [`customize_full_message`](Self::customize_full_message) is on.
     #[must_use]
-    pub fn attribute_format<C: Column>(mut self, _column: C, text: impl Into<String>) -> Self {
-        self.attribute_formats
-            .push((<C::Model as Model>::NAME, C::NAME.to_owned(), text.into()));
+    pub fn attribute_format<C: Column>(mut self, column: C, text: impl Into<String>) -> Self {
+        self.attribute_formats.push((
+            <C::Model as Model>::NAME,
+            column.error_key().to_owned(),
+            text.into(),
+        ));
         self
     }
 
@@ -462,8 +472,8 @@ impl Messages {
 
     /// `human_attribute_name`: the override, else the humanised column name.
     #[must_use]
-    pub fn human_attribute_name<C: Column>(&self, _column: C) -> String {
-        self.attribute_label(<C::Model as Model>::NAME, C::NAME)
+    pub fn human_attribute_name<C: Column>(&self, column: C) -> String {
+        self.attribute_label(<C::Model as Model>::NAME, column.error_key())
     }
 
     /// `Model.human_attribute_name("author_name", default: "..")`: for a name that is not a typed
@@ -496,7 +506,7 @@ impl Messages {
         };
         let built_in = kind.message();
         let text = message
-            .or_else(|| self.pick(<C::Model as Model>::NAME, C::NAME, kind.code()))
+            .or_else(|| self.pick(<C::Model as Model>::NAME, column.error_key(), kind.code()))
             .unwrap_or(&built_in);
         let model = self.model_label(<C::Model as Model>::NAME);
         interpolate(text, Some(&attribute), kind.count().as_deref(), value)

@@ -769,6 +769,10 @@ pub fn parse_validate(
                     || quote! { __e.add_kind(#col, __k); },
                     |message| quote! { __e.add_kind_with(#col, __k, #message); },
                 );
+                let push_missing = quote! {
+                    let __k = #p::error::ErrorKind::NotANumber { value: None };
+                    #push
+                };
                 // Rails' numericality errors carry the number refused (`value:` in `errors.details`).
                 let record = quote! {
                     if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
@@ -781,7 +785,7 @@ pub fn parse_validate(
                 let missing = if allow_nil {
                     quote! {}
                 } else {
-                    quote! { __e.add_kind(#col, #p::error::ErrorKind::NotANumber { value: None }); }
+                    push_missing
                 };
                 // `in: 1..5` (`1..=5`): one error `in`, "must be in 1..5", after the others.
                 let in_check = in_range.as_ref().map(|range| {
@@ -789,10 +793,10 @@ pub fn parse_validate(
                         {
                             let __range = #range;
                             if !__range.contains(__n) {
-                                __e.add_kind(#col, #p::error::ErrorKind::In {
+                                let __k = #p::error::ErrorKind::In {
                                     count: ::std::format!("{}..{}", __range.start(), __range.end()),
-                                });
-                                #record
+                                };
+                                #push
                             }
                         }
                     }
