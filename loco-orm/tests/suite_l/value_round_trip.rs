@@ -5,7 +5,7 @@ use super::common::{self, F};
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Utc};
 use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::prelude::*;
-use loco_orm::{raw, Date, Decimal, Graph, Json, Time, Timestamp, Uuid};
+use loco_orm::{excluded, raw, Date, Decimal, Graph, Json, Time, Timestamp, Uuid};
 use rust_decimal::RoundingStrategy::MidpointAwayFromZero;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -981,4 +981,161 @@ async fn postgres_required_columns_refuse_what_they_cannot_read_back() {
         return;
     };
     required(&db).await;
+}
+
+#[model(table_name = "stock")]
+pub struct Stock {
+    pub id: Id<Self>,
+    pub code: i64,
+    pub on_hand: i32,
+    pub shelf: Option<i16>,
+}
+
+fn stock(s: &mut loco_orm::migrate::Schema) {
+    s.create_table("stock", |t| {
+        t.id();
+        t.bigint("code").not_null().unique();
+        t.integer("on_hand").not_null();
+        t.small_integer("shelf").null();
+    });
+}
+
+fn out_of_range(what: &str, result: Result<(), Error>, column: &str, db: &Db) {
+    // PostgreSQL does not say which column an expression was for.
+    let named = |c: &Option<String>| {
+        c.as_deref() == Some(column) || (c.is_none() && db.dialect() == loco_orm::Dialect::Postgres)
+    };
+    assert!(
+        matches!(&result, Err(Error::ValueOutOfRange { column, .. }) if named(column)),
+        "{what}: {result:?}"
+    );
+}
+
+/// An expression whose result does not fit the integer column is refused by every write, on both
+/// databases: SQLite alone would store it, and the row would not load again.
+async fn narrow(db: &Db) {
+    Migrator::new(db, Migrations::new().add(1, "stock", F(stock)))
+        .up()
+        .await
+        .unwrap();
+    let item = Stock::new()
+        .set(Stock::code, 1)
+        .set(Stock::on_hand, i32::MAX)
+        .set(Stock::shelf, Some(i16::MIN))
+        .create()
+        .on(db)
+        .await
+        .unwrap();
+    let all = || Stock::filter(Stock::code.eq(1)).change();
+    let up = all().set(Stock::on_hand, Stock::on_hand + 1);
+    let up = up.update_all().on(db).await.map(drop);
+    out_of_range("update_all", up, "on_hand", db);
+    let down = all().set(Stock::shelf, Stock::shelf - 1);
+    let down = down.update_all().on(db).await.map(drop);
+    out_of_range("update_all, i16", down, "shelf", db);
+    let one = item.change().set(Stock::on_hand, Stock::on_hand + 1);
+    let one = one.update().on(db).await.map(drop);
+    out_of_range("update", one, "on_hand", db);
+    let bang = item.increment_now(Stock::on_hand, 1 << 20).on(db).await;
+    out_of_range("increment_now", bang.map(drop), "on_hand", db);
+    let bang = item.decrement_now(Stock::shelf, 1).on(db).await;
+    out_of_range("decrement_now, i16", bang.map(drop), "shelf", db);
+    let counters = Stock::counters([item.id]).add(Stock::shelf, -1).update();
+    out_of_range("counters", counters.on(db).await.map(drop), "shelf", db);
+    let upsert = Stock::upsert(Stock::new().set(Stock::code, 1).set(Stock::on_hand, 1))
+        .on_conflict(Stock::code)
+        .set(Stock::on_hand, Stock::on_hand + excluded(Stock::on_hand))
+        .run()
+        .on(db)
+        .await
+        .map(drop);
+    out_of_range("upsert", upsert, "on_hand", db);
+    assert_eq!(Stock::query().all().on(db).await.unwrap(), [item]);
+    // One that fits is stored, and NULL stays NULL.
+    all()
+        .set(Stock::on_hand, Stock::on_hand - 1)
+        .set(Stock::shelf, None)
+        .update_all()
+        .on(db)
+        .await
+        .unwrap();
+    all()
+        .set(Stock::shelf, Stock::shelf + 1)
+        .update_all()
+        .on(db)
+        .await
+        .unwrap();
+    let now = Stock::query().first().on(db).await.unwrap().unwrap();
+    assert_eq!((now.on_hand, now.shelf), (i32::MAX - 1, None));
+}
+
+/// A bulk insert of several statements refuses a bad value in the last one before it sends the
+/// first, so a transaction that goes on after the error holds none of the rows.
+async fn bulk_in_a_transaction(db: &Db) {
+    Migrator::new(db, Migrations::new().add(1, "strict", F(strict)))
+        .up()
+        .await
+        .unwrap();
+    let mut rows: Vec<_> = (0..30_000)
+        .map(|_| {
+            Strict::new()
+                .set(Strict::ratio, 1.0)
+                .set(Strict::price, Decimal::ONE)
+                .set(Strict::at, NaiveTime::MIN)
+                .set(
+                    Strict::doc,
+                    Json(Score {
+                        points: 1.0,
+                        note: None,
+                    }),
+                )
+                .set(Strict::mood, Mood::Calm)
+        })
+        .collect();
+    rows.push(
+        Strict::new()
+            .set(Strict::ratio, 1.0)
+            .set(Strict::price, Decimal::ONE)
+            .set(Strict::at, NaiveTime::MIN)
+            .set(
+                Strict::doc,
+                Json(Score {
+                    points: f64::NAN,
+                    note: None,
+                }),
+            )
+            .set(Strict::mood, Mood::Calm),
+    );
+    let tx = db.begin().await.unwrap();
+    let error = Strict::insert_all(rows).run().on(&tx).await.unwrap_err();
+    assert!(
+        matches!(&error, Error::UnstorableValue { column: Some(c), .. } if c == "doc"),
+        "{error:?}"
+    );
+    assert_eq!(Strict::query().count().on(&tx).await.unwrap(), 0);
+    tx.commit().await.unwrap();
+}
+
+#[tokio::test]
+async fn sqlite_expressions_past_the_column_are_refused() {
+    narrow(&common::sqlite().await).await;
+}
+
+#[tokio::test]
+async fn postgres_expressions_past_the_column_are_refused() {
+    if let Some(db) = common::pg("value_round_trip_narrow").await {
+        narrow(&db).await;
+    }
+}
+
+#[tokio::test]
+async fn sqlite_bulk_insert_checks_every_row_first() {
+    bulk_in_a_transaction(&common::sqlite().await).await;
+}
+
+#[tokio::test]
+async fn postgres_bulk_insert_checks_every_row_first() {
+    if let Some(db) = common::pg("value_round_trip_bulk").await {
+        bulk_in_a_transaction(&db).await;
+    }
 }

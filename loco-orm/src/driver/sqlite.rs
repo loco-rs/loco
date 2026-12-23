@@ -443,6 +443,28 @@ fn prepare(mut statement: Statement) -> Result<Query> {
     Ok(query)
 }
 
+/// `error` with its statement; an expression too big for its integer column names the column.
+fn failed(error: Error, sql: &std::sync::Arc<str>) -> Error {
+    let past_the_range = matches!(&error, Error::Database(e) if e.message == "integer overflow")
+        && sql.contains(crate::render::NARROW_FAILS);
+    if !past_the_range {
+        return super::attach(error, sql);
+    }
+    let mut parts = sql.split(crate::render::NARROW_FAILS);
+    let column = match (parts.next(), parts.next(), parts.next()) {
+        // `.. "copies" = CASE WHEN (..) NOT BETWEEN ..`
+        (Some(before), Some(_), None) => before
+            .rsplit_once("\" = CASE WHEN (")
+            .and_then(|(head, _)| head.rsplit_once('"'))
+            .map(|(_, name)| name.to_owned()),
+        _ => None,
+    };
+    Error::ValueOutOfRange {
+        column,
+        message: "integer out of range".to_owned(),
+    }
+}
+
 pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
@@ -454,7 +476,7 @@ where
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| failed(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local))
@@ -509,7 +531,7 @@ where
     let row = query
         .fetch_optional(executor)
         .await
-        .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| failed(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
     Ok(row.map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)))
 }
 
@@ -522,7 +544,7 @@ where
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| super::attach(translate(e, Dialect::Sqlite), &sql))?;
+        .map_err(|e| failed(translate(e, Dialect::Sqlite), &sql))?;
     Ok(done.rows_affected())
 }
 

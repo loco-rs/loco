@@ -3230,6 +3230,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if sets.is_empty() {
             return Ok(record);
         }
+        crate::ast::narrow(&mut sets, M::COLUMNS);
         sets.sort_by_key(|(name, _)| {
             crate::model::column_index(M::COLUMNS, name).unwrap_or(usize::MAX)
         });
@@ -3671,6 +3672,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         };
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
+            .map(|(name, mut node)| {
+                // The record holds what is stored: a time without what is finer than a microsecond.
+                match &mut node {
+                    Node::Bind(Bind::Time(v)) => *v = crate::types::whole_micros(*v),
+                    Node::Bind(Bind::NaiveDateTime(v)) => *v = crate::types::whole_micros(*v),
+                    _ => {}
+                }
+                (name, node)
+            })
             .filter(|(name, node)| match node {
                 Node::Bind(bind) => {
                     let at = crate::model::column_index(M::COLUMNS, name);
@@ -3719,6 +3729,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         sets.sort_by_key(|(name, _)| {
             crate::model::column_index(M::COLUMNS, name).unwrap_or(usize::MAX)
         });
+        crate::ast::narrow(&mut sets, M::COLUMNS);
         // The lock version is bumped last, as Rails appends it (`Locking::Optimistic#_update_row`).
         let bump = if let Some((column, held)) = lock_value(&record) {
             let current = lock_expected::<M>(column, held, expect_lock);
@@ -4049,6 +4060,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             // set operation cannot turn it into `Unsupported`.
             return Ok(0);
         }
+        crate::ast::narrow(&mut sets, M::COLUMNS);
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         let moment = time.unwrap_or_else(|| db.now());
         for column in extra.iter().copied() {

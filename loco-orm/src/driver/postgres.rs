@@ -258,9 +258,9 @@ fn prepare(statement: &Statement) -> Result<Query> {
             Bind::Text(v) => query.bind(v.as_str()),
             Bind::Bytes(v) => query.bind(v.as_slice()),
             Bind::Timestamp(v) => query.bind(*v),
-            Bind::NaiveDateTime(v) => query.bind(*v),
+            Bind::NaiveDateTime(v) => query.bind(crate::types::whole_micros(*v)),
             Bind::Date(v) => query.bind(*v),
-            Bind::Time(v) => query.bind(*v),
+            Bind::Time(v) => query.bind(crate::types::whole_micros(*v)),
             Bind::Uuid(v) => query.bind(*v),
             Bind::Decimal(v) => query.bind(*v),
             Bind::Numeric(v) => query.bind(

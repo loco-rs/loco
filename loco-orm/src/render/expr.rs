@@ -1696,9 +1696,28 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::SecondsBetween => seconds_between::<D, S>(args, out),
         Func::DateTrunc(unit) => date_trunc::<D, S>(unit, args, out),
         Func::Date => date_of::<D, S>(args, out),
+        Func::Narrow { low, high } => narrow::<D, S>(low, high, args, out),
         _ => named_call::<D, S>(func, args, out),
     }
 }
+
+/// The value itself; on SQLite wrapped so that a result past `low..=high` fails the statement.
+/// `abs` of the smallest integer is SQLite's own "integer overflow" error.
+fn narrow<D: SqlDialect, S: Sink>(low: i32, high: i32, args: &[Node], out: &mut S) -> R {
+    let value = args.first().ok_or_else(missing_argument)?;
+    if D::DIALECT == Dialect::Postgres {
+        return expr::<D, S>(value, out);
+    }
+    out.push("CASE WHEN (");
+    expr::<D, S>(value, out)?;
+    out.push(&format!(") NOT BETWEEN {low} AND {high}{NARROW_FAILS}"));
+    expr::<D, S>(value, out)?;
+    out.push(" END");
+    Ok(())
+}
+
+/// What [`narrow`] writes before the value: the SQLite driver finds the column by it.
+pub const NARROW_FAILS: &str = " THEN abs(-9223372036854775808) ELSE ";
 
 /// The error for a function written without its first argument.
 fn missing_argument() -> Error {

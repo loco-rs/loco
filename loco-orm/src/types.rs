@@ -391,8 +391,8 @@ pub(crate) fn quoted_time(t: Time) -> String {
     )
 }
 
-/// `t` without what is finer than a microsecond.
-fn whole_micros<T: chrono::Timelike>(t: T) -> T {
+/// `t` without what is finer than a microsecond, which neither database stores.
+pub(crate) fn whole_micros<T: chrono::Timelike>(t: T) -> T {
     let nanos = t.nanosecond();
     if nanos.is_multiple_of(1_000) {
         return t;
@@ -550,33 +550,13 @@ simple_sql_type!(String, Text, Text, get_string);
 simple_sql_type!(Vec<u8>, Bytes, Bytes, get_bytes);
 simple_sql_type!(Date, Date, Date, get_date);
 
-/// A time of day, or a date with one: both databases keep microseconds, so that is what is sent.
-macro_rules! micros_sql_type {
-    ($t:ty, $logical:ident, $variant:ident, $getter:ident) => {
-        impl SqlType for $t {
-            const LOGICAL: LogicalType = LogicalType::$logical;
-            fn to_bind(&self) -> Bind {
-                Bind::$variant(whole_micros(*self))
-            }
-            fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-                row.$getter(index)
-            }
-            fn from_bind(bind: &Bind) -> Option<Self> {
-                match bind {
-                    Bind::$variant(value) => Some(*value),
-                    _ => None,
-                }
-            }
-        }
-    };
-}
-micros_sql_type!(
+simple_sql_type!(
     NaiveDateTime,
     NaiveDateTime,
     NaiveDateTime,
     get_naive_datetime
 );
-micros_sql_type!(Time, Time, Time, get_time);
+simple_sql_type!(Time, Time, Time, get_time);
 simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
 
 impl SqlType for Decimal {

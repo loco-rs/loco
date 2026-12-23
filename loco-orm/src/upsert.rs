@@ -484,6 +484,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             .map(|name| (*name, Node::column("excluded", name)))
             .collect();
         sets.extend(self.sets.iter().cloned());
+        crate::ast::narrow(&mut sets, M::COLUMNS);
         let action = if sets.is_empty() {
             // `ignore`, or nothing is left to write once the target and the key are set aside.
             ConflictAction::Nothing

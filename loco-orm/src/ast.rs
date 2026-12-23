@@ -117,6 +117,32 @@ pub enum Func {
     /// `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an
     /// array of ranges, because sqlx cannot describe a multirange type.
     MultirangeRead,
+    /// The value of a `SET` for a 16 or 32 bit integer column. SQLite would store a result past
+    /// the column's range, and the row would no longer load; there the statement fails instead.
+    Narrow {
+        low: i32,
+        high: i32,
+    },
+}
+
+/// [`Func::Narrow`] around every expression `sets` gives an `i16` or `i32` column. A bind has the
+/// column's own type already; raw SQL is left as written.
+pub fn narrow(sets: &mut [(&'static str, Node)], columns: &'static [crate::model::ColumnInfo]) {
+    for (name, node) in sets {
+        if matches!(
+            node,
+            Node::Bind(_) | Node::Column { .. } | Node::Fragment { .. }
+        ) {
+            continue;
+        }
+        let (low, high) = match crate::model::column_info(columns, name).map(|c| c.logical) {
+            Some(LogicalType::SmallInt) => (i32::from(i16::MIN), i32::from(i16::MAX)),
+            Some(LogicalType::Integer) => (i32::MIN, i32::MAX),
+            _ => continue,
+        };
+        let value = std::mem::replace(node, Node::NoRows);
+        *node = Node::Func(Func::Narrow { low, high }, vec![value]);
+    }
 }
 
 /// How `Func::RoundMode` settles the digits it drops.
