@@ -1481,7 +1481,7 @@ assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 `Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
 `attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and refuses `NaN` / infinity (Rails'
 `FloatDomainError`, here `Error::ValueOutOfRange`); `StringAttr` prints a float the way Ruby does (`1.0`);
-`DateTimeAttr` reads `"2020-01-01 10:00:00"`; `AttributeInput` also carries a date, JSON and bytes for custom types.
+`DateTimeAttr` reads `"2020-01-01 10:00:00"`, with an offset (`+02:00`, `Z`) or a zone name (`UTC`, `EST`) applied; `AttributeInput` also carries a date, JSON and bytes for custom types.
 
 Not built (known gap): array and range type objects. Not ported (deliberately): in-place mutation of an attribute (`<<`),
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
@@ -1937,6 +1937,7 @@ Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed stor
 | Rails | loco-orm | casts |
 |---|---|---|
 | `:decimal, precision: P, scale: S` | `Attr<DecimalAttr<P, S>>` | an integer or text is exact; a float first to `P` significant digits (at most 16); then half up to the scale (`"12.345"` is `12.35`, `"abc"` is `0`, `""` is nil) |
+| `:decimal` | `Attr<ExactDecimalAttr>` | as above, but nothing is rounded: the float `12.3` is `12.3` |
 | `:boolean` | `Attr<BooleanAttr>` | `0 f F false FALSE off OFF` and the integer 0 are false, `""` is nil, anything else true (`0.0` and `BigDecimal(0)` are true: Rails tests a Set) |
 | `:date` | `Attr<DateAttr>` | `cast::date` (ISO, `YYYY/MM/DD`, `DD/MM/YYYY`, `YYYYMMDD`, `D Mon YYYY`), a time keeps its day, an impossible date is nil |
 | `:json` over text | `Attr<JsonAttr>` | a value is the document it encodes (a string stays a string); the column holds its JSON text; text that is not JSON reads as `null`; key order is no change |
@@ -1947,6 +1948,33 @@ equal values are not a change (as before).
 
 Not mirrored: Rails' `:date` returns an Integer assigned to it unchanged (`born = 20260304`); a typed `Date` cannot hold it.
 `loco-orm/tests/xi_attr_builtin.rs` runs this on SQLite and Postgres; the corpus app `attrtypes2` (12 steps) diffs it against ActiveRecord.
+
+**Attributes declared while the program runs.** A `#[model]` fixes its attributes when it is compiled. When they are only known
+at run time (a form an administrator edits, the columns of an import), `loco_orm::attributes` has Rails'
+`ActiveModel::Attributes` without the class: `AttributeRegistration` holds the declarations, and each
+`default_attributes()` is a new `AttributeSet`.
+
+```rust
+use loco_orm::attributes::{AttributeRegistration, Typed};
+use loco_orm::types::{AttributeInput, IntegerAttr, StringAttr};
+
+# fn main() -> loco_orm::Result<()> {
+let form = AttributeRegistration::new();
+form.attribute("seats", Typed::<IntegerAttr<i64>>::new())
+    .attribute("title", Typed::<StringAttr<{ usize::MAX }>>::new())
+    .default_value("title", "Untitled");
+
+let mut answers = form.default_attributes();
+answers.write_from_user("seats", "4.4")?;                     // cast as Rails casts it
+assert_eq!(answers.fetch_value("seats")?, &AttributeInput::Int(4));
+assert_eq!(answers.fetch_value("title")?, &AttributeInput::Text("Untitled".to_owned()));
+assert!(answers.attribute("seats").changed()?);
+assert!(answers.write_from_user("color", "red").is_err());    // Error::UnknownAttribute
+# Ok(()) }
+```
+
+`form.inherit()` starts from the declarations of `form`, as a subclass does. A type of your own implements `ValueType`;
+`alias_attribute`, `decorate_attributes` and `type_for_attribute` are Rails' methods of those names.
 
 ## 566. A coded column writes NULL for its default
 

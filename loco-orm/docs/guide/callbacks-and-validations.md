@@ -134,6 +134,35 @@ impl Callbacks for Note {
 
 The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
 
+**Callbacks on a type that is not a model.** `ModelCallbacks` is Rails' `ActiveModel::Callbacks`: name a step with
+`define`, register callbacks around it, and run the step between them.
+
+```rust
+use loco_orm::model_callbacks::{Kind, ModelCallbacks, Stop};
+
+struct Import { rows: usize, log: Vec<&'static str> }
+
+# fn main() -> loco_orm::Result<()> {
+let mut callbacks = ModelCallbacks::<Import>::new();
+callbacks.define("run").define_only("load", &[Kind::After]);   // define_model_callbacks :load, only: :after
+callbacks.before("run", |i| if i.rows == 0 { Err(Stop::Abort) } else { Ok(()) })?;
+callbacks.around("run", |i, rest| {
+    i.log.push("open");
+    rest(i)?;                                                  // Ruby's `yield`
+    i.log.push("close");
+    Ok(())
+})?;
+callbacks.after("run", |i| { i.log.push("mail"); Ok(()) })?;
+
+let mut import = Import { rows: 2, log: vec![] };
+assert!(callbacks.run("run", &mut import, |i| { i.log.push("run"); Ok(true) })?);
+assert_eq!(import.log, ["open", "run", "close", "mail"]);
+# Ok(()) }
+```
+
+`Stop::Abort` is `throw :abort`: `run` answers `false`, and neither the step nor the `after` callbacks run. They are also left
+out when the step answers `false`.
+
 ## 94. Commit and rollback callbacks that fail, `BEGIN IMMEDIATE`
 
 A Rails `after_commit { raise }` is not swallowed: the exception leaves the `save!` or the
