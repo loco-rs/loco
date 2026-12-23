@@ -491,11 +491,14 @@ pub fn decrypt(key: &[u8; KEY_LEN], env: &str, text: &str) -> Result<String> {
     if parts.next() != Some(PREFIX) {
         return Err(bad());
     }
+    // Only the spelling `encrypt` writes: upper-case hex would be the same bytes,
+    // so a changed file would still open.
+    let written = |text: &str| from_hex(text).filter(|bytes| to_hex(bytes) == text);
     let nonce = parts
         .next()
-        .and_then(from_hex)
+        .and_then(written)
         .filter(|n| n.len() == NONCE_LEN);
-    let sealed = parts.next().and_then(from_hex);
+    let sealed = parts.next().and_then(written);
     let (Some(nonce), Some(sealed)) = (nonce, sealed) else {
         return Err(bad());
     };
@@ -525,7 +528,8 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 fn from_hex(s: &str) -> Option<Vec<u8>> {
-    if !s.len().is_multiple_of(2) || !s.is_ascii() {
+    // `from_str_radix` alone would take a leading `+`.
+    if !s.len().is_multiple_of(2) || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     (0..s.len())
@@ -566,6 +570,30 @@ mod tests {
         ] {
             assert!(decrypt(&KEY, "production", text).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn a_file_with_one_character_changed_does_not_open() {
+        let sealed = encrypt(&KEY, "production", "smtp:\n  password: hunter2\n").unwrap();
+        for at in 0..sealed.len() {
+            for byte in (0..128_u8).filter(|byte| *byte != sealed.as_bytes()[at]) {
+                let mut changed = sealed.clone().into_bytes();
+                changed[at] = byte;
+                let changed = String::from_utf8(changed).unwrap();
+                assert!(
+                    decrypt(&KEY, "production", &changed).is_err(),
+                    "{changed:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_key_is_read_in_either_case_but_only_as_hex() {
+        let key = "ab".repeat(KEY_LEN);
+        assert_eq!(parse_key(&key).unwrap(), [0xab; KEY_LEN]);
+        assert_eq!(parse_key(&key.to_uppercase()).unwrap(), [0xab; KEY_LEN]);
+        assert!(parse_key(&"+b".repeat(KEY_LEN)).is_err());
     }
 
     #[test]

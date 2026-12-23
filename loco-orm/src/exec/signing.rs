@@ -334,9 +334,11 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 fn hex_decode(text: &str) -> Option<Vec<u8>> {
-    // Only ASCII hex digits: `from_str_radix` would also take a leading `+`, giving one MAC
-    // several spellings.
-    if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+    // Only the lower-case digits `hex_encode` writes, so one MAC has one spelling. Rails compares
+    // the digest as text and refuses upper case too.
+    if !text.len().is_multiple_of(2)
+        || !text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
         return None;
     }
     (0..text.len())
@@ -508,7 +510,7 @@ mod tests {
         assert_eq!(hex_decode("+f"), None);
         assert_eq!(hex_decode("-f"), None);
         assert_eq!(hex_decode(" f"), None);
-        assert_eq!(hex_decode("0F"), Some(vec![0x0f]));
+        assert_eq!(hex_decode("0F"), None);
     }
 
     #[test]
@@ -529,9 +531,30 @@ mod tests {
         let verifier = MessageVerifier::new("s").unwrap();
         let token = verifier.generate(&1, None, None).unwrap();
         let now = chrono::Utc::now();
-        // an upper-case digest is the same MAC and still verifies; a `+`-prefixed one never does
         let (body, mac) = token.rsplit_once("--").unwrap();
+        let upper = format!("{body}--{}", mac.to_uppercase());
+        assert_ne!(upper, token);
+        assert!(verifier.verify::<i32>(&upper, None, now, None).is_err());
         let plus = format!("{body}--+{}", &mac[1..]);
         assert!(verifier.verify::<i32>(&plus, None, now, None).is_err());
+    }
+
+    #[test]
+    fn a_token_with_one_character_changed_is_refused() {
+        let verifier = MessageVerifier::new("s").unwrap();
+        let token = verifier.generate(&1, None, None).unwrap();
+        let now = chrono::Utc::now();
+        assert!(verifier.verify::<i32>(&token, None, now, None).is_ok());
+        for at in 0..token.len() {
+            for byte in (0..128_u8).filter(|byte| *byte != token.as_bytes()[at]) {
+                let mut changed = token.clone().into_bytes();
+                changed[at] = byte;
+                let changed = String::from_utf8(changed).unwrap();
+                assert!(
+                    verifier.verify::<i32>(&changed, None, now, None).is_err(),
+                    "{changed:?}"
+                );
+            }
+        }
     }
 }

@@ -358,7 +358,9 @@ fn strip_prefix<'a>(config: &Webhook, value: &'a str) -> Result<&'a str, Webhook
 fn decode(config: &Webhook, text: &str) -> Result<Vec<u8>, WebhookError> {
     match config.encoding {
         SignatureEncoding::Hex => {
-            if !text.len().is_multiple_of(2) || !text.is_ascii() {
+            // Either case: other services sign these, and some write upper case. Only
+            // digits, since `from_str_radix` would take a leading `+`.
+            if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
                 return Err(WebhookError::Malformed("signature is not hex"));
             }
             (0..text.len())
@@ -583,6 +585,15 @@ mod tests {
             verify(&cfg, &headers(&[(name, "v1=00".to_string())]), BODY, NOW),
             Err(WebhookError::Malformed(_))
         ));
+    }
+
+    #[test]
+    fn a_hex_signature_is_digits_in_either_case() {
+        let cfg = config(serde_json::json!({ "secret": "s", "scheme": "hmac" }));
+        assert_eq!(decode(&cfg, "0aFF"), Ok(vec![0x0a, 0xff]));
+        for text in ["+aff", "0a+f", "0af", "0ag0", "0a f"] {
+            assert!(decode(&cfg, text).is_err(), "{text}");
+        }
     }
 
     #[test]
