@@ -59,7 +59,7 @@ impl ValueType for InscribingType {
     fn cast(&self, input: AttributeInput) -> Result<AttributeInput> {
         Ok(format!("cast({})", text_of(input)).into())
     }
-    fn serialize(&self, value: AttributeInput) -> Result<AttributeInput> {
+    fn serialize_value(&self, value: AttributeInput) -> Result<AttributeInput> {
         Ok(format!("serialize({})", text_of(value)).into())
     }
     fn deserialize(&self, raw: AttributeInput) -> Result<AttributeInput> {
@@ -75,8 +75,8 @@ impl ValueType for SerializesCastValue {
     fn cast(&self, input: AttributeInput) -> Result<AttributeInput> {
         InscribingType.cast(input)
     }
-    fn serialize(&self, value: AttributeInput) -> Result<AttributeInput> {
-        InscribingType.serialize(value)
+    fn serialize_value(&self, value: AttributeInput) -> Result<AttributeInput> {
+        InscribingType.serialize_value(value)
     }
     fn serialize_cast_value(&self, value: AttributeInput) -> Result<AttributeInput> {
         Ok(format!("serialize_cast_value({})", text_of(value)).into())
@@ -108,7 +108,7 @@ struct CountsWrites {
 }
 
 impl ValueType for CountsWrites {
-    fn serialize(&self, _: AttributeInput) -> Result<AttributeInput> {
+    fn serialize_value(&self, _: AttributeInput) -> Result<AttributeInput> {
         self.count.fetch_add(1, Ordering::SeqCst);
         Ok(AttributeInput::Nil)
     }
@@ -141,7 +141,7 @@ impl ValueType for Raises {
     fn deserialize(&self, _: AttributeInput) -> Result<AttributeInput> {
         panic!("deserialize")
     }
-    fn serialize(&self, _: AttributeInput) -> Result<AttributeInput> {
+    fn serialize_value(&self, _: AttributeInput) -> Result<AttributeInput> {
         panic!("serialize")
     }
     fn changed(&self, _: &AttributeInput, _: &AttributeInput, _: &AttributeInput) -> bool {

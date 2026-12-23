@@ -1988,7 +1988,7 @@ assert!(answers.write_from_user("color", "red").is_err());    // Error::UnknownA
 | `with_value_from_user`, `with_value_from_database`, `with_cast_value`, `with_type`, `with_shared`, `with_user_default`, `forgetting_assignment` | The attribute with another value, type or default, or no longer changed. |
 | `AttributeSet`: `attribute_mut`, `fetch_value_or`, `to_hash`, `accessed`, `values_before_type_cast`, `values_for_database` | One attribute to change in place, a value or a fallback, and all names with their values. |
 | `write_from_database`, `write_cast_value` | Writes a value the database returned, or one its type does not cast. |
-| `ValueType`: `assert_valid_value`, `serialize_cast_value`, `changed_in_place`, `downcast_ref`, `equals` | Refuse a value before it is assigned, skip work for a cast value, compare with the stored value; the type as a concrete type, and the same type with the same options. |
+| `ValueType`: `serialize_value`, `assert_valid_value`, `serialize_cast_value`, `changed_in_place`, `downcast_ref`, `equals` | Make what the database stores (Rails `serialize`), refuse a value before it is assigned, skip work for a cast value, compare with the stored value; the type as a concrete type, and the same type with the same options. |
 
 ## 566. A coded column writes NULL for its default
 

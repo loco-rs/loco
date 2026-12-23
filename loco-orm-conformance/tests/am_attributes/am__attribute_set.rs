@@ -91,7 +91,7 @@ impl ValueType for MyType {
 struct MySerializedType;
 
 impl ValueType for MySerializedType {
-    fn serialize(&self, value: AttributeInput) -> Result<AttributeInput> {
+    fn serialize_value(&self, value: AttributeInput) -> Result<AttributeInput> {
         Ok(append(value, " serialized"))
     }
 }
@@ -101,7 +101,7 @@ impl ValueType for MySerializedType {
 struct CustomMutableType;
 
 impl ValueType for CustomMutableType {
-    fn serialize(&self, value: AttributeInput) -> Result<AttributeInput> {
+    fn serialize_value(&self, value: AttributeInput) -> Result<AttributeInput> {
         Ok(match value {
             AttributeInput::Json(value) => value.to_string().into(),
             other => other,

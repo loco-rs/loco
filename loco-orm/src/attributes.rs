@@ -47,13 +47,13 @@ pub trait ValueType: Any + fmt::Debug + Send + Sync {
         self.cast(raw)
     }
     /// What the database stores for a value.
-    fn serialize(&self, value: AttributeInput) -> Result<AttributeInput> {
+    fn serialize_value(&self, value: AttributeInput) -> Result<AttributeInput> {
         Ok(value)
     }
-    /// [`serialize`](Self::serialize) for a value [`cast`](Self::cast) made, for a type that can skip
+    /// [`serialize_value`](Self::serialize_value) for a value [`cast`](Self::cast) made, for a type that can skip
     /// work then.
     fn serialize_cast_value(&self, value: AttributeInput) -> Result<AttributeInput> {
-        self.serialize(value)
+        self.serialize_value(value)
     }
     /// Refuses a value before it is assigned (Rails `assert_valid_value`).
     fn assert_valid_value(&self, _input: &AttributeInput) -> Result<()> {
@@ -160,7 +160,7 @@ where
             None => self.cast(raw),
         }
     }
-    fn serialize(&self, value: AttributeInput) -> Result<AttributeInput> {
+    fn serialize_value(&self, value: AttributeInput) -> Result<AttributeInput> {
         let Some(value) = T::cast(value)? else {
             return Ok(AttributeInput::Nil);
         };
@@ -438,7 +438,7 @@ impl Attribute {
         let made = if matches!(self.kind, Kind::FromUser | Kind::UserProvidedDefault) {
             self.ty.serialize_cast_value(value.clone())?
         } else {
-            self.ty.serialize(value.clone())?
+            self.ty.serialize_value(value.clone())?
         };
         *self.serialized() = Some(made.clone());
         Ok(made)
@@ -601,7 +601,7 @@ impl Attribute {
             }
             None => self
                 .loaded_original()?
-                .map(|value| self.ty.serialize(value))
+                .map(|value| self.ty.serialize_value(value))
                 .transpose(),
         }
     }
