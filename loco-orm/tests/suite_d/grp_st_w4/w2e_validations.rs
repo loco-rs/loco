@@ -33,11 +33,11 @@ pub struct Post {
     pub id: Id<Post>,
     #[validate(presence, length(minimum = 3, maximum = 10))]
     pub title: String,
-    #[validate(format = is_slug, custom = not_reserved)]
+    #[validate(format = is_slug, custom = not_reserved, allow_nil)]
     pub slug: Option<String>,
     #[validate(range(min = 1, max = 5), allow_nil)]
     pub rating: Option<i32>,
-    #[validate(inclusion = ["draft".to_string(), "live".to_string()])]
+    #[validate(inclusion = ["draft".to_string(), "live".to_string()], allow_nil)]
     pub state: Option<String>,
     #[validate(absence)]
     pub internal: Option<String>,

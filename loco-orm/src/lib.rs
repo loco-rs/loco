@@ -149,7 +149,6 @@ pub use model::{bind_is_blank, secure_token, ByKey, SecureToken};
 pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
 pub mod messages;
-mod text_range;
 pub mod types;
 mod unprepared;
 pub mod upsert;

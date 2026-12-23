@@ -35,7 +35,7 @@ pub struct Item {
     pub name: String,
     #[validate(uniqueness)]
     pub slug: String,
-    #[validate(format = is_code)]
+    #[validate(format = is_code, allow_nil)]
     pub code: Option<String>,
     #[validate(numericality, custom = even)]
     pub qty: Option<i32>,

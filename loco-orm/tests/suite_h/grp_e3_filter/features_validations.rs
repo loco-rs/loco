@@ -41,7 +41,7 @@ pub struct Event {
     pub seats: i32,
     #[validate(inclusion = ["talk".to_string(), "workshop".to_string()])]
     pub kind: String,
-    #[validate(format = is_code)]
+    #[validate(format = is_code, allow_nil)]
     pub room: Option<String>,
     #[validate(email)]
     pub contact: String,
