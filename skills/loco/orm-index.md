@@ -1276,13 +1276,14 @@ since they restate the trait's own API.
 ### `ConnectReason`
 
 - `variant` **Authentication** — The server refused the login: user, password, or `pg_hba.conf`
+- `variant` **Interrupted** — The connection broke before the login finished
 - `variant` **NotReady** — The server is starting up, shutting down, or recovering
 - `variant` **Refused** — Nothing listens at the address: the server is down, or the host or port is wrong
 - `variant` **TimedOut** — No answer before the time to wait for a connection ran out
 - `variant` **Tls** — The encrypted connection could not be set up
 - `variant` **TooManyClients** — The server has no connection left to give (`max_connections`)
 - `variant` **UnknownDatabase** — The server has no database of this name
-- `variant` **Unreachable** — The host was not found, or the connection broke before the login finished
+- `variant` **Unreachable** — The host was not found, or there is no way to it on the network
 - `fn` **is_transient**`(self: Self) -> bool` — Whether the same connection can succeed a moment later, with nothing changed in the configuration
 
 ### `Deprecation`

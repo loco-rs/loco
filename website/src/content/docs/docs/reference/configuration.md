@@ -230,7 +230,7 @@ database:
 | `database.enable_logging` | `bool` | required | `database.rs:31` — enables SQLx statement logging |
 | `database.min_connections` | `u32` | required | `database.rs:34` |
 | `database.max_connections` | `u32` | required | `database.rs:37` |
-| `database.connect_timeout` | `u64` (ms) | required | `database.rs:40`. How long a request waits for a connection; new apps use `5000`, the five seconds of Rails' `checkout_timeout`. While the server cannot be reached, a request, and the `/_readiness` check, keeps trying for this long before it fails; lower the value if you would rather fail sooner. When it runs out the error says why: every connection was in use, or the server could not be reached, with its host, port and database name |
+| `database.connect_timeout` | `u64` (ms) | required | `database.rs:40`. How long a request waits for a connection; new apps use `5000`, the five seconds of Rails' `checkout_timeout`. A server that refuses the connection, or whose host name is not found, fails the request and the `/_readiness` check at once; one that is starting up, has no connection left or cuts the login is tried again for this long. At start the app also waits for a server that is not there yet, for this long and at least five seconds. When it runs out the error says why: every connection was in use, or the server could not be reached, with its host, port and database name |
 | `database.idle_timeout` | `u64` (ms) | required | `database.rs:43` |
 | `database.acquire_timeout` | `Option<u64>` (ms) | optional | `database.rs:46` |
 | `database.auto_migrate` | `bool` | optional — `#[serde(default)]` | `database.rs:51-52`. Runs pending migrations on boot; recommended for development, discouraged in production |

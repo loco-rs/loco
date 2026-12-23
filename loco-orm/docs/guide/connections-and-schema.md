@@ -1184,7 +1184,10 @@ db.close().await;                             // waits for borrowed connections,
   database and the reason:
   `could not connect to database "shop" at db.internal:5432: Connection refused (os error 111). Check that the
   server is running and that the host and port in the database URL are right.` `Error::PoolTimeout` means only
-  that every connection was in use for the whole `acquire_timeout`.
+  that every connection was in use for the whole `acquire_timeout`. A server that refuses, or whose
+  host is not found, fails the statement at once. One that is starting up, has no connection left or cuts the
+  login is tried again within `acquire_timeout`. `Db::connect` also waits for a server that is not there yet
+  (`acquire_timeout`, at least 5 s), so an app can start before its database.
 - **SQLite file databases** follow Rails 8: `journal_mode = WAL`, `synchronous = NORMAL`
   (with WAL a power loss can lose the last commits but never corrupts the file; a crash of the
   process loses nothing), `busy_timeout = lock_timeout` (5 s), `mmap_size`, `journal_size_limit`

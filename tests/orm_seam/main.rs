@@ -1362,3 +1362,113 @@ async fn boot_test_loads_the_fixture_folder_and_finds_rows_by_label() {
     })
     .await;
 }
+
+/// A port that leads to the PostgreSQL server until it is closed: the database, going down.
+struct Door {
+    port: u16,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Door {
+    /// The door of `uri`'s server, and the URI that goes through it.
+    async fn open(uri: &str, port: u16) -> (Self, String) {
+        let (login, tail) = uri.rsplit_once('@').expect("a login in the URI");
+        let (server, database) = tail.split_once('/').expect("a database in the URI");
+        let server = if server.contains(':') {
+            server.to_owned()
+        } else {
+            format!("{server}:5432")
+        };
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+            .await
+            .expect("bind");
+        let port = listener.local_addr().expect("an address").port();
+        let task = tokio::spawn(async move {
+            // Dropped with the task, which ends every connection.
+            let mut open = tokio::task::JoinSet::new();
+            while let Ok((mut client, _)) = listener.accept().await {
+                let server = server.clone();
+                open.spawn(async move {
+                    if let Ok(mut server) = tokio::net::TcpStream::connect(server).await {
+                        let _ = tokio::io::copy_bidirectional(&mut client, &mut server).await;
+                    }
+                });
+            }
+        });
+        let through = format!("{login}@127.0.0.1:{port}/{database}");
+        (Self { port, task }, through)
+    }
+
+    async fn close(self) -> u16 {
+        self.task.abort();
+        let _ = self.task.await;
+        self.port
+    }
+}
+
+/// With the database down a request and the readiness check fail at once, not after the five
+/// seconds a request may wait for a free connection.
+#[tokio::test]
+async fn a_database_that_is_down_fails_requests_at_once() {
+    let Some(mut test_db) = TestDb::new(Dialect::Postgres).await else {
+        eprintln!("skipping: ORM_PG_URL is not set");
+        return;
+    };
+    let direct = test_db.uri.clone();
+    let (door, through) = Door::open(&direct, 0).await;
+    test_db.uri = through;
+    let (ctx, server) = boot(&test_db).await;
+    assert_eq!(
+        server.get("/_readiness").await.status_code(),
+        StatusCode::OK
+    );
+
+    let port = door.close().await;
+    // The connections that were open are found dead first.
+    ctx.db.flush_idle(0).await;
+    for (path, status) in [
+        ("/notes/count", StatusCode::INTERNAL_SERVER_ERROR),
+        ("/_readiness", StatusCode::SERVICE_UNAVAILABLE),
+    ] {
+        let started = std::time::Instant::now();
+        assert_eq!(server.get(path).await.status_code(), status, "{path}");
+        let took = started.elapsed();
+        assert!(took < std::time::Duration::from_secs(1), "{path}: {took:?}");
+    }
+
+    // The app is well again as soon as the database is.
+    let (door, _) = Door::open(&direct, port).await;
+    assert_eq!(
+        server.get("/_readiness").await.status_code(),
+        StatusCode::OK
+    );
+    ctx.db.close().await;
+    door.close().await;
+    test_db.uri = direct;
+    test_db.drop_db().await;
+}
+
+/// Starting is different: the app waits for a database that is still coming up.
+#[tokio::test]
+async fn an_app_starts_before_its_database() {
+    let Some(mut test_db) = TestDb::new(Dialect::Postgres).await else {
+        eprintln!("skipping: ORM_PG_URL is not set");
+        return;
+    };
+    let direct = test_db.uri.clone();
+    let (door, through) = Door::open(&direct, 0).await;
+    let port = door.close().await;
+    test_db.uri = through;
+    let ((ctx, server), (door, _)) = tokio::join!(boot(&test_db), async {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        Door::open(&direct, port).await
+    });
+    assert_eq!(
+        server.get("/_readiness").await.status_code(),
+        StatusCode::OK
+    );
+    ctx.db.close().await;
+    door.close().await;
+    test_db.uri = direct;
+    test_db.drop_db().await;
+}

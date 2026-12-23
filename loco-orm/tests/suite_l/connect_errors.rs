@@ -59,12 +59,16 @@ async fn a_server_that_goes_away_is_not_a_full_pool() {
         return;
     };
     let (proxy, through) = crate::faultproxy::Proxy::start(&url).await;
-    let db = Db::connect_with(options(&through)).await.unwrap();
+    let patient = options(&through).acquire_timeout(Duration::from_secs(5));
+    let db = Db::connect_with(patient).await.unwrap();
     raw::execute("SELECT 1").run().on(&db).await.unwrap();
     proxy.stop();
     proxy.close_all();
     db.flush_idle(0).await;
+    let started = Instant::now();
     let err = raw::execute("SELECT 1").run().on(&db).await.unwrap_err();
+    // Refused is an answer: nobody waits for the acquire timeout.
+    assert!(started.elapsed() < Duration::from_secs(1), "{err}");
     let Error::ConnectionNotEstablished(failure) = &err else {
         panic!("{err:?}");
     };
@@ -72,6 +76,53 @@ async fn a_server_that_goes_away_is_not_a_full_pool() {
     assert_eq!(failure.port, proxy.port);
     proxy.restart().await;
     raw::execute("SELECT 1").run().on(&db).await.unwrap();
+}
+
+/// An app may start before its database: opening the pool waits for the server.
+#[tokio::test]
+async fn opening_a_pool_waits_for_a_server_that_comes_up() {
+    let Ok(url) = crate::common::pg_server_url() else {
+        return;
+    };
+    let (proxy, through) = crate::faultproxy::Proxy::start(&url).await;
+    proxy.stop();
+    let (db, ()) = tokio::join!(Db::connect_with(options(&through)), async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        proxy.restart().await;
+    });
+    raw::execute("SELECT 1")
+        .run()
+        .on(&db.unwrap())
+        .await
+        .unwrap();
+}
+
+/// A login the server cuts is tried again within the acquire timeout.
+#[tokio::test]
+async fn a_login_that_is_cut_is_tried_again() {
+    let Ok(url) = crate::common::pg_server_url() else {
+        return;
+    };
+    let (proxy, through) = crate::faultproxy::Proxy::start(&url).await;
+    let patient = options(&through).acquire_timeout(Duration::from_secs(5));
+    let db = Db::connect_with(patient).await.unwrap();
+    db.flush_idle(0).await;
+    proxy.mode(crate::faultproxy::Mode::CutAfter(20));
+    let before = proxy.accepted();
+    let (out, ()) = tokio::join!(raw::execute("SELECT 1").run().on(&db), async {
+        while proxy.accepted() < before + 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        proxy.pass();
+    });
+    out.unwrap();
+
+    proxy.mode(crate::faultproxy::Mode::CutAfter(20));
+    let err = Db::connect_with(options(&through)).await.err().unwrap();
+    let Error::ConnectionNotEstablished(failure) = &err else {
+        panic!("{err:?}");
+    };
+    assert_eq!(failure.reason, ConnectReason::Interrupted, "{err}");
 }
 
 #[tokio::test]

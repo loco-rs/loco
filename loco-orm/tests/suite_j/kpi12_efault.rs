@@ -801,8 +801,8 @@ async fn e_server_restart() {
 }
 
 /// `server.down`: connections are refused for longer than the 2 s acquire timeout. Every
-/// operation ends with a typed error (`PoolTimeout` once the acquire timeout runs out, or
-/// `ConnectionLost`) within the bound, stores nothing, and the pool serves again when the
+/// operation ends with a typed error (`ConnectionNotEstablished` or `ConnectionLost`) at once,
+/// without using up the acquire timeout, stores nothing, and the pool serves again when the
 /// server is back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn e_server_down() {
@@ -847,8 +847,8 @@ async fn e_server_down() {
         "bulk: {e:?}"
     );
     assert!(
-        down.elapsed() > Duration::from_secs(2),
-        "the acquire timeout never ran out: {:?}",
+        down.elapsed() < Duration::from_secs(2),
+        "a refused connection was waited for: {:?}",
         down.elapsed()
     );
     assert_eq!(
