@@ -683,6 +683,13 @@ impl<'a> Generator<'a> {
         let delimiter = x.param_delimiter.as_ref().map(|d| {
             quote! { const PARAM_DELIMITER: &'static str = #d; }
         });
+        let model_name = x.model_name.as_ref().map(|name| {
+            let value = match name {
+                syn::Expr::Path(path) => quote!(#path()),
+                text => quote!(#p::naming::ModelName::new(#text)),
+            };
+            quote! { fn __model_name() -> #p::naming::ModelName { #value } }
+        });
         let suffix = x.to_param.as_ref().map(|field| {
             quote! {
                 fn __param_suffix(&self) -> ::core::option::Option<::std::string::String> {
@@ -698,6 +705,7 @@ impl<'a> Generator<'a> {
             const IGNORED_COLUMNS: bool = #ignored;
             const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[#(#ignored_names),*];
             #delimiter
+            #model_name
             #timestamp
             #suffix
         }

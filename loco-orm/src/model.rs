@@ -16,8 +16,10 @@ use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
+pub mod access;
 pub mod hints;
-mod signed;
+pub mod naming;
+pub(crate) mod signed;
 pub use signed::{GeneratesTokens, SignedId, TokenFor};
 
 /// What Loco knows about one column.
@@ -80,6 +82,12 @@ impl<M: Model> ScopeNames for M {}
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The struct's name, used in errors.
     const NAME: &'static str;
+    /// `#[model(model_name = ..)]`, else the struct's name.
+    #[doc(hidden)]
+    #[must_use]
+    fn __model_name() -> naming::ModelName {
+        naming::ModelName::new(Self::NAME)
+    }
     /// The table name.
     const TABLE: &'static str;
     /// The plain columns as a tuple of `Rw` / `Ro` entries, indexed by `Col`'s `I`.

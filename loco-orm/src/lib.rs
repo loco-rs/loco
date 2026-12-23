@@ -145,6 +145,7 @@ pub mod serialized;
 pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
+pub use model::{access, naming};
 pub use model::{bind_is_blank, secure_token, ByKey, SecureToken};
 pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
@@ -298,7 +299,9 @@ pub mod prelude {
     pub use crate::integration::{CacheKey as _, ToParam as _};
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;
+    pub use crate::model::access::Access as _;
     pub use crate::model::hints::{QueryMethods as _, RailsMethods as _};
+    pub use crate::model::naming::{Conversion as _, ModelName};
     pub use crate::model::{
         ExecutorGuards as _, GeneratesTokens as _, Keyed as _, Model as _, Ordered as _,
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
