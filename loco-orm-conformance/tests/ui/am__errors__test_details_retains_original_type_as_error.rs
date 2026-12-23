@@ -2,7 +2,7 @@
 // the caller gave, whatever it is. An error's type is an `ErrorKind` here, so no other value and
 // no "nothing" can be given.
 
-use loco_orm::error::{ErrorKind, ValidationError, ValidationErrors};
+use loco_orm::error::{ValidationError, ValidationErrors};
 use loco_orm::prelude::*;
 
 #[model(primary_key = none)]

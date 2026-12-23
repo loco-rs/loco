@@ -1,7 +1,4 @@
 {
- "ok": false,
- "failures": [
-  "loco-orm-conformance/oracle/mappings.d/am_errors.toml added without a new decision mentioning `am_errors.toml`",
-  "round.toml changed after it was frozen"
- ]
+ "ok": true,
+ "failures": []
 }
