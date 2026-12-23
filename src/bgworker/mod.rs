@@ -13,6 +13,7 @@ use futures_util::FutureExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use serde_variant::to_variant_name;
+pub(crate) mod in_process;
 pub mod inspect;
 #[cfg(feature = "postgres")]
 pub mod pg;

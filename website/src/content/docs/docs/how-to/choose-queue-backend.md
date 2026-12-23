@@ -21,7 +21,7 @@ workers:
 |---|---|---|
 | `BackgroundQueue` (default) | yes | Enqueues to the configured provider; a separate worker process (or thread) dequeues and runs jobs. Survives restarts. |
 | `ForegroundBlocking` | no | Runs the job inline, blocking the caller until it finishes. Used in tests. |
-| `BackgroundAsync` | no | `tokio::spawn`s the job in the same process. No external store — jobs are lost on crash/restart. |
+| `BackgroundAsync` | no | `tokio::spawn`s the job in the same process. No external store — jobs are lost on crash/restart. A process that ends waits up to 5 seconds for running jobs and logs `job lost` for each one it did not finish. |
 
 If you only need `BackgroundAsync` or `ForegroundBlocking`, you can stop here — skip the `queue:` config entirely.
 

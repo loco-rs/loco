@@ -1199,7 +1199,9 @@ where
     }
     let format = cli.output.format();
     output::set_json_mode(matches!(format, OutputFormat::Json));
-    match run(cli).await {
+    let result = run(cli).await;
+    crate::bgworker::in_process::finish().await;
+    match result {
         Ok(reply) => {
             print_reply(format, &reply);
             Ok(())
