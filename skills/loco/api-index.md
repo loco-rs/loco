@@ -266,7 +266,7 @@ since they restate the trait's own API.
 ### `CookieOptions`
 
 - `fn` **cookie**`(self: &Self, name: impl Trait, value: impl Trait) -> Cookie` — A cookie carrying these attributes
-- `fn` **from_config**`(config: &Config) -> Self` — The options `config` asks for, with `max_age` from
+- `fn` **from_config**`(config: &Config, environment: &Environment) -> Self` — The options `config` asks for, with `max_age` from
 - `fn` **removal**`(self: &Self, name: impl Trait) -> Cookie` — A cookie that deletes `name` (empty value, `Max-Age=0`), with the same
 - `fn` **with_max_age**`(self: Self, max_age: Option<u64>) -> Self` — Same options with another `Max-Age`
 

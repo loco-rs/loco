@@ -426,7 +426,7 @@ fn redirect_router(to: Pattern, status: u16, verbs: Verbs) -> MethodRouter<AppCo
             });
             filled
                 .ok()
-                .and_then(|url| HeaderValue::from_str(&url).ok())
+                .and_then(|url| crate::controller::format::location(&url).ok())
                 .map_or_else(
                     || StatusCode::NOT_FOUND.into_response(),
                     |location| (status, [(header::LOCATION, location)]).into_response(),

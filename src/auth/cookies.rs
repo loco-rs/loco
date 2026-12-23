@@ -120,8 +120,35 @@ pub fn key_for(config: &Config, environment: &Environment) -> Result<Key> {
     Ok(derive_key(secret))
 }
 
+fn is_https(config: &Config) -> bool {
+    config
+        .server
+        .host
+        .get(..8)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
+}
+
+/// What to tell the owner of a production app served at an `http://` address
+/// who has not said what the cookies should be: they are `Secure`, and a
+/// browser sends those over https only.
+pub(crate) fn plain_http_warning(config: &Config, environment: &Environment) -> Option<String> {
+    let host = &config.server.host;
+    let unset = session_config(config).and_then(|s| s.secure).is_none();
+    let plain = host
+        .get(..7)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("http://"));
+    (*environment == Environment::Production && unset && plain).then(|| {
+        format!(
+            "server.host is `{host}`, but cookies are `Secure` in production and browsers send \
+             those over https only, so nobody can stay signed in over http. Use an `https://` \
+             address, or set `auth.session.secure: false`"
+        )
+    })
+}
+
 /// Cookie attributes Loco applies to the cookies it sets: `Path=/`,
-/// `HttpOnly`, `SameSite=Lax`, `Secure` on https, and a `Max-Age`.
+/// `HttpOnly`, `SameSite=Lax`, `Secure` on https and in production, and a
+/// `Max-Age`.
 ///
 /// `SameSite=Lax` (not `Strict`) is deliberate: the OAuth callback is a
 /// top-level navigation *from the provider's site*, and a `Strict` cookie is
@@ -137,12 +164,15 @@ pub struct CookieOptions {
 impl CookieOptions {
     /// The options `config` asks for, with `max_age` from
     /// `auth.session.max_age`.
+    ///
+    /// `secure` is `auth.session.secure`; without it, on in production and
+    /// wherever `server.host` starts with `https://`.
     #[must_use]
-    pub fn from_config(config: &Config) -> Self {
+    pub fn from_config(config: &Config, environment: &Environment) -> Self {
         let session = session_config(config);
         let secure = session
             .and_then(|s| s.secure)
-            .unwrap_or_else(|| config.server.host.starts_with("https://"));
+            .unwrap_or_else(|| *environment == Environment::Production || is_https(config));
         Self {
             secure,
             max_age: Some(
@@ -295,7 +325,7 @@ where
         Ok(Self::from_headers(
             &parts.headers,
             key(&ctx)?,
-            CookieOptions::from_config(&ctx.config),
+            CookieOptions::from_config(&ctx.config, &ctx.environment),
         ))
     }
 }
@@ -371,7 +401,7 @@ where
         Ok(Self::from_headers(
             &parts.headers,
             key(&ctx)?,
-            CookieOptions::from_config(&ctx.config),
+            CookieOptions::from_config(&ctx.config, &ctx.environment),
         ))
     }
 }
@@ -521,10 +551,10 @@ pub(crate) mod tests {
     fn secure_follows_an_https_host_unless_overridden() {
         let mut config = crate::tests_cfg::config::test_config();
         config.server.host = "https://example.com".to_string();
-        assert!(CookieOptions::from_config(&config).secure);
+        assert!(CookieOptions::from_config(&config, &Environment::Development).secure);
 
         config.server.host = "http://localhost".to_string();
-        assert!(!CookieOptions::from_config(&config).secure);
+        assert!(!CookieOptions::from_config(&config, &Environment::Development).secure);
 
         config.auth = Some(crate::config::Auth {
             session: Some(SessionConfig {
@@ -534,9 +564,56 @@ pub(crate) mod tests {
             }),
             ..Default::default()
         });
-        let options = CookieOptions::from_config(&config);
+        let options = CookieOptions::from_config(&config, &Environment::Development);
         assert!(options.secure);
         assert_eq!(options.max_age, Some(5));
+    }
+
+    #[test]
+    fn production_cookies_are_secure_unless_turned_off() {
+        let mut config = crate::tests_cfg::config::test_config();
+        for host in [
+            "myapp.example.com",
+            "http://example.com",
+            "HTTPS://example.com",
+        ] {
+            config.server.host = host.to_string();
+            config.auth = None;
+            let options = CookieOptions::from_config(&config, &Environment::Production);
+            assert!(options.secure, "{host}");
+
+            config.auth = Some(crate::config::Auth {
+                session: Some(SessionConfig {
+                    secure: Some(false),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            });
+            let options = CookieOptions::from_config(&config, &Environment::Production);
+            assert!(!options.secure, "{host}");
+        }
+    }
+
+    #[test]
+    fn plain_http_in_production_is_warned_about() {
+        let mut config = crate::tests_cfg::config::test_config();
+        let warning = |config: &Config, environment| plain_http_warning(config, &environment);
+        config.server.host = "https://example.com".to_string();
+        assert_eq!(warning(&config, Environment::Production), None);
+
+        config.server.host = "http://example.com".to_string();
+        assert_eq!(warning(&config, Environment::Development), None);
+        let text = warning(&config, Environment::Production).unwrap();
+        assert!(text.contains("auth.session.secure: false"), "{text}");
+
+        config.auth = Some(crate::config::Auth {
+            session: Some(SessionConfig {
+                secure: Some(false),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        assert_eq!(warning(&config, Environment::Production), None);
     }
 
     #[test]

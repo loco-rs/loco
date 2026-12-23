@@ -114,7 +114,7 @@ fails unless `auth.session.secret` is set.
 
 Token mode runs the `header` check first, the way Rails checks the origin
 as well as the token, so a cross-site post is refused even when it carries a
-token. When cookies are `Secure` (an `https://` `server.host`, or
+token. When cookies are `Secure` (in production, with an `https://` `server.host`, or
 `auth.session.secure: true`), the cookie is named `__Host-loco_csrf`, which a
 sibling subdomain cannot set.
 

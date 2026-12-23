@@ -352,7 +352,7 @@ mod token {
                 DefaultBodyLimitKind::Disable => usize::MAX,
                 DefaultBodyLimitKind::Limit(limit) => limit,
             };
-            let options = CookieOptions::from_config(&ctx.config);
+            let options = CookieOptions::from_config(&ctx.config, &ctx.environment);
             // `__Host-` cookies must be `Secure`, `Path=/` and have no
             // `Domain`, so a sibling subdomain cannot plant one.
             let cookie = if options.secure && !config.cookie.starts_with("__Host-") {

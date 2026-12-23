@@ -535,6 +535,9 @@ impl RenderBuilder {
     /// Finalizes the HTTP response and redirects to a specified location using
     /// a dynamic header key.
     ///
+    /// Characters outside ASCII are percent-encoded, as a browser does with an
+    /// address typed in.
+    ///
     /// Mirrors `axum::response::Redirect`'s behavior: if `to` is not a legal
     /// header value, this returns a `500 Internal Server Error` text response
     /// (matching `axum::response::Redirect::into_response`) instead of
@@ -548,7 +551,7 @@ impl RenderBuilder {
         K: TryInto<HeaderName>,
         <K as TryInto<HeaderName>>::Error: Into<axum::http::Error>,
     {
-        match HeaderValue::try_from(to) {
+        match location(to) {
             Ok(location) => Ok(self
                 .response
                 .status(StatusCode::SEE_OTHER)
@@ -568,6 +571,24 @@ impl Default for RenderBuilder {
 #[must_use]
 pub fn render() -> RenderBuilder {
     RenderBuilder::new()
+}
+
+/// `to` as the value of a `Location` header, which holds ASCII only: other
+/// characters are percent-encoded, and the rest is left as it is.
+pub(crate) fn location(to: &str) -> Result<HeaderValue, axum::http::header::InvalidHeaderValue> {
+    use std::fmt::Write;
+
+    let mut encoded = String::with_capacity(to.len());
+    for ch in to.chars() {
+        if ch.is_ascii() {
+            encoded.push(ch);
+        } else {
+            for byte in ch.encode_utf8(&mut [0; 4]).bytes() {
+                let _ = write!(encoded, "%{byte:02X}");
+            }
+        }
+    }
+    HeaderValue::try_from(encoded)
 }
 
 #[cfg(test)]
@@ -646,6 +667,23 @@ mod tests {
 
         assert_debug_snapshot!(response);
         assert_eq!(response_body_to_string(response).await, response_content);
+    }
+
+    #[tokio::test]
+    async fn redirect_encodes_what_a_header_cannot_hold() {
+        for (to, sent) in [
+            (
+                "/caf\u{e9}?q=\u{fc}#\u{1f600}",
+                "/caf%C3%A9?q=%C3%BC#%F0%9F%98%80",
+            ),
+            ("/a%20b?x=1&y=%C3%A9", "/a%20b?x=1&y=%C3%A9"),
+        ] {
+            let response = redirect(to).unwrap();
+            assert_eq!(response.status(), StatusCode::SEE_OTHER);
+            assert_eq!(response.headers()[header::LOCATION], sent);
+        }
+        let response = redirect("/a\r\nset-cookie: b").unwrap();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
     #[tokio::test]

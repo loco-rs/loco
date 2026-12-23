@@ -587,6 +587,14 @@ pub(crate) async fn create_context_on<H: Hooks>(
         errors,
     };
 
+    if let Some(warning) = ctx.config.server.host_warning() {
+        tracing::warn!("{warning}");
+    }
+    #[cfg(feature = "auth")]
+    if let Some(warning) = crate::auth::cookies::plain_http_warning(&ctx.config, &ctx.environment) {
+        tracing::warn!("{warning}");
+    }
+
     // Refuse a session configuration that cannot work. The server-side store
     // itself opens on first use, so commands that never touch a session
     // (migrations, tasks) need neither its table nor Redis.
