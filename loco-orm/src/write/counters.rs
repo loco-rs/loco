@@ -233,15 +233,6 @@ where
         .await
 }
 
-fn is_small<M: Writable>(column: &str) -> bool {
-    crate::model::column_info(M::COLUMNS, column)
-        .is_some_and(|c| c.logical == LogicalType::SmallInt)
-}
-
-/// An `i32` counter moved by less than this keeps Rails' plain SQL on SQLite: it would have to
-/// stand within one step of two billion to leave its range.
-const SMALL_STEP: u64 = 1 << 16;
-
 /// The `UPDATE` of counter deltas and resets; `None` when it has nothing to write.
 fn statement<M: Writable>(
     deltas: &[(&'static str, i64)],
@@ -260,12 +251,9 @@ fn statement<M: Writable>(
             vec![Node::column(M::TABLE, column), Node::Bind(zero)],
         );
         let op = if *by < 0 { BinOp::Sub } else { BinOp::Add };
-        let mut set = (*column, base.binary(op, Node::Bind(amount)));
-        if by.unsigned_abs() >= SMALL_STEP || is_small::<M>(column) {
-            crate::ast::narrow(std::slice::from_mut(&mut set), M::COLUMNS);
-        }
-        sets.push(set);
+        sets.push((column, base.binary(op, Node::Bind(amount))));
     }
+    crate::ast::narrow(&mut sets, M::COLUMNS);
     for (column, count) in resets {
         let bind = fit(wide::<M>(column), Some(*count), *count)?;
         sets.push((column, Node::Bind(bind)));

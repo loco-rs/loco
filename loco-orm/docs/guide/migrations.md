@@ -117,8 +117,8 @@ SQLite does not enforce the length or the integer range of a column, and the DSL
 databases. PostgreSQL refuses a value that does not fit with `Error::ValueTooLong` or
 `Error::ValueOutOfRange`. An expression such as `Book::copies + 1` whose result does not fit an
 `i16` or `i32` field is `Error::ValueOutOfRange` on SQLite too, and the row is unchanged. Two cases
-are not checked on SQLite: raw SQL, and an `i32` counter moved by less than 65536 at a time (it
-would have to be within that of two billion already).
+are not checked on SQLite: raw SQL, and an `i32` counter (`counters`, `increment_now`) moved by
+less than 65536, which keeps Rails' SQL: it would have to be that close to two billion already.
 
 Shorthands: `t.id()` (a `bigint` identity primary key), `t.uuid_id()` (a `uuid`
 primary key), `t.timestamps()` (`created_at` and `updated_at`; `.null()` and
