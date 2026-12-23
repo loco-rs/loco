@@ -200,7 +200,8 @@ async fn pages_false_disables() {
     assert!(ErrorPages::new(&ctx).is_enabled());
 
     // Always in the default stack, just inside `fallback`.
-    let names: Vec<&str> = middleware::default_middleware_stack(&ctx)
+    let names: Vec<&str> = middleware::default_stack(&ctx)
+        .into_layers()
         .iter()
         .map(|m| m.name())
         .collect();

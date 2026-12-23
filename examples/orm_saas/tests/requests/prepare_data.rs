@@ -1,7 +1,7 @@
 use axum::http::{HeaderName, HeaderValue};
 use loco_rs::orm::Required;
 use loco_rs::TestServer;
-use orm_saas::{models::users::User, views::auth::LoginResponse};
+use orm_saas::{models::user::User, views::auth::LoginResponse};
 
 const USER_EMAIL: &str = "test@loco.com";
 const USER_PASSWORD: &str = "1234";

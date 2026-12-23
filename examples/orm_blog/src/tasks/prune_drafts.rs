@@ -1,6 +1,6 @@
 use loco_rs::prelude::*;
 
-use crate::models::posts::Post;
+use crate::models::post::Post;
 
 /// `cargo loco task prune_drafts days:30`
 pub struct PruneDrafts;
@@ -13,7 +13,7 @@ impl Task for PruneDrafts {
         }
     }
 
-    async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         let days: i64 = vars
             .cli_arg("days")
             .ok()
@@ -21,7 +21,7 @@ impl Task for PruneDrafts {
             .transpose()
             .map_err(|_| Error::string("days must be a number"))?
             .unwrap_or(30);
-        let pruned = Post::prune_drafts(days, &ctx.db).await?;
+        let pruned = Post::prune_drafts(days).await?;
         println!("pruned {pruned} draft(s) older than {days} day(s)");
         Ok(())
     }

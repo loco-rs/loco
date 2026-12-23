@@ -29,7 +29,7 @@ export function List() {
           </tr>
         </thead>
         <tbody>
-          {data?.items.map((post) => (
+          {data?.results.map((post) => (
             <tr key={post.id}>
               <td>
                 <Link to={`/posts/${post.id}`}>{post.title}</Link>

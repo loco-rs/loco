@@ -34,7 +34,10 @@ injections:
 //! The token is a JWT that names a row in `sessions`, so ending the session
 //! ends the token too. Send it as `Authorization: Bearer <token>`.
 use axum::http::{header, HeaderMap};
-use loco_rs::{auth::jwt::JWT, prelude::*};
+use loco_rs::{
+    auth::{jwt::JWT, session::SessionId},
+    prelude::*,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
@@ -108,7 +111,7 @@ pub async fn create(
 /// # Errors
 ///
 /// When the database cannot be reached.
-pub async fn destroy(auth: auth::JWT) -> Result<Response> {
-    Session::end(&auth.claims.pid).await?;
+pub async fn destroy(SessionId(token): SessionId) -> Result<Response> {
+    Session::end(&token).await?;
     format::empty_json()
 }

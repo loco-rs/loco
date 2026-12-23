@@ -10,7 +10,7 @@ use serde_json::json;
 use crate::{
     controllers,
     jobs::auth_mail_jobs::{MagicLinkMailJob, ResetMailJob, WelcomeMailJob},
-    models::users::User,
+    models::user::User,
     settings::AppSettings,
 };
 

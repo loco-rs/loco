@@ -1,7 +1,7 @@
 use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::orm::Required;
 use loco_rs::testing::prelude::*;
-use orm_saas::{app::App, models::users::User};
+use orm_saas::{app::App, models::user::User};
 
 use super::prepare_data;
 
@@ -40,7 +40,7 @@ async fn can_register() {
             .expect("registration should have persisted a user");
 
         // Snapshot only the fields this test is about, never the whole
-        // `Model` — see the note in `tests/models/users.rs`. Anything the
+        // `Model` — see the note in `tests/models/user.rs`. Anything the
         // snapshot does not cover, assert directly:
         assert!(
             saved_user.email_verification_token.is_some(),
@@ -265,6 +265,14 @@ async fn can_reset_password() {
         assert!(user.reset_token.is_none());
         assert!(user.reset_sent_at.is_none());
 
+        // The token issued before the reset no longer signs anyone in.
+        let (auth_key, auth_value) = prepare_data::auth_header(&login_data.token);
+        let response = request
+            .get("/api/auth/current")
+            .add_header(auth_key, auth_value)
+            .await;
+        assert_eq!(response.status_code(), 401);
+
         assert_debug_snapshot!(reset_response.text());
 
         let login_response = request
@@ -315,7 +323,7 @@ async fn cannot_reset_password_with_an_expired_token() {
 
         // Travel past the reset link's lifetime: no sleeping, no back-dating rows.
         ctx.clock.travel(chrono::Duration::minutes(
-            orm_saas::models::users::RESET_TOKEN_EXPIRATION_MIN + 1,
+            orm_saas::models::user::RESET_TOKEN_EXPIRATION_MIN + 1,
         ));
 
         let reset_payload = serde_json::json!({
@@ -360,6 +368,32 @@ async fn can_get_current_user() {
         }, {
             assert_debug_snapshot!((response.status_code(), response.text()));
         });
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_signed_out_token_is_refused() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let user = prepare_data::init_user_login(&request).await;
+        let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
+        let current = || {
+            request
+                .get("/api/auth/current")
+                .add_header(auth_key.clone(), auth_value.clone())
+        };
+        assert_eq!(current().await.status_code(), 200);
+
+        let response = request
+            .delete("/api/auth/logout")
+            .add_header(auth_key.clone(), auth_value.clone())
+            .await;
+        assert_eq!(response.status_code(), 200, "{}", response.text());
+        assert_eq!(current().await.status_code(), 401);
+
+        // Signing out takes a credential.
+        let response = request.delete("/api/auth/logout").await;
+        assert_eq!(response.status_code(), 401);
     })
     .await;
 }
@@ -494,7 +528,7 @@ async fn can_resend_verification_email() {
             .required()
             .expect("User should exist");
 
-        // Narrowed on purpose — see the note in `tests/models/users.rs`.
+        // Narrowed on purpose — see the note in `tests/models/user.rs`.
         assert!(
             user.email_verification_token.is_some(),
             "resending should leave a verification token on the user"

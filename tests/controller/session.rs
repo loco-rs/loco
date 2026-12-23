@@ -31,6 +31,22 @@ async fn login(Query(p): Query<LoginParams>, session: Session) -> Result<Respons
     Ok((session, format::text("signed in")?).into_response())
 }
 
+async fn login_with_render(Query(p): Query<LoginParams>, session: Session) -> Result<Response> {
+    format::render()
+        .session(session.set_user_id(p.user))?
+        .redirect("/me")
+}
+
+async fn login_with_inertia(
+    Query(p): Query<LoginParams>,
+    session: Session,
+    inertia: Inertia,
+) -> Result<Response> {
+    inertia
+        .session(session.set_user_id(p.user))?
+        .redirect("/me")
+}
+
 async fn logout(session: Session) -> Result<Response> {
     Ok((session.clear(), format::text("signed out")?).into_response())
 }
@@ -92,6 +108,8 @@ async fn app(configure: impl FnOnce(&mut SessionConfig)) -> App {
     });
     let mut routes = RouteSet::new();
     routes.get("/login", login);
+    routes.get("/login_with_render", login_with_render);
+    routes.get("/login_with_inertia", login_with_inertia);
     routes.get("/logout", logout);
     routes.get("/me", me);
     routes.get("/maybe", maybe);
@@ -162,6 +180,16 @@ async fn what_the_session_table_holds_is_no_cookie() {
             ))
             .await;
         res.assert_text("anonymous");
+    }
+}
+
+#[tokio::test]
+async fn a_response_builder_saves_the_session_it_is_given() {
+    for path in ["/login_with_render", "/login_with_inertia"] {
+        let App { server, .. } = app(|_| {}).await;
+        let res = server.get(&format!("{path}?user=alice")).await;
+        assert!(res.status_code().is_redirection(), "{path}");
+        server.get("/me").await.assert_text("alice");
     }
 }
 

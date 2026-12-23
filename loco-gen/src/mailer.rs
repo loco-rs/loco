@@ -1,0 +1,89 @@
+//! `cargo loco generate mailer UserMailer welcome`: a mailer struct with one
+//! method and two templates per action, as Rails' generator.
+
+use std::path::Path;
+
+use heck::{ToSnakeCase, ToTitleCase, ToUpperCamelCase};
+use serde_json::json;
+
+use super::{ensure_module, render_template, AppInfo, Error, GenerateResults, RRgen, Result};
+
+/// The module and struct name: `user`, `UserMailer` and `user_mailer` are all
+/// `user_mailer` and `UserMailer`.
+fn names(name: &str) -> (String, String) {
+    let base = name.to_snake_case();
+    let base = base.strip_suffix("_mailer").unwrap_or(&base);
+    let module = format!("{base}_mailer");
+    let type_name = module.to_upper_camel_case();
+    (module, type_name)
+}
+
+/// Generates the mailer.
+///
+/// # Errors
+///
+/// When an action cannot name a function, or a file cannot be written.
+pub fn generate(
+    rrgen: &RRgen,
+    name: &str,
+    actions: &[String],
+    appinfo: &AppInfo,
+) -> Result<GenerateResults> {
+    let (module_name, struct_name) = names(name);
+    let mut methods = Vec::<(String, String)>::new();
+    for action in actions {
+        let method = action.to_snake_case();
+        let locals = method.to_upper_camel_case();
+        let starts_well = method.starts_with(|c: char| c.is_ascii_lowercase());
+        // `Mail` and `Mailer` are in scope from the prelude.
+        if !starts_well
+            || crate::is_keyword(&method)
+            || ["Mail", "Mailer", "Serialize", struct_name.as_str()].contains(&locals.as_str())
+        {
+            return Err(Error::Message(format!(
+                "`{action}` cannot be the name of a mailer action; pick another, like `welcome`"
+            )));
+        }
+        if !methods.iter().any(|(seen, _)| *seen == method) {
+            methods.push((method, locals));
+        }
+    }
+
+    ensure_module(&appinfo.working_dir, "mailers")?;
+    let vars = json!({
+        "module_name": module_name,
+        "struct_name": struct_name,
+        "actions": methods
+            .iter()
+            .map(|(name, locals)| {
+                json!({ "name": name, "locals": locals, "subject": name.to_title_case() })
+            })
+            .collect::<Vec<_>>(),
+    });
+    let mut results = render_template(rrgen, Path::new("mailer/common"), &vars)?;
+    for (action, _) in &methods {
+        let vars = json!({
+            "module_name": module_name,
+            "action": action,
+            "subject": action.to_title_case(),
+        });
+        let rendered = render_template(rrgen, Path::new("mailer/action"), &vars)?;
+        results.rrgen.extend(rendered.rrgen);
+        results.local_templates.extend(rendered.local_templates);
+    }
+    Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::names;
+
+    #[test]
+    fn the_suffix_is_written_once() {
+        for name in ["user", "User", "UserMailer", "user_mailer"] {
+            let (module, type_name) = names(name);
+            assert_eq!(module, "user_mailer", "{name}");
+            assert_eq!(type_name, "UserMailer", "{name}");
+        }
+    }
+}

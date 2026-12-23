@@ -29,7 +29,7 @@ let user = User::find_by(User::email.eq("user1@example.com")).on(&db).await?;
 
 The samples on this page run outside a request, so they name the database with `.on(&db)`. In a handler, a worker or a task, leave `.on(..)` out: the statement runs on the database in scope (see [how a query finds its database](/docs/explanation/finding-the-database)).
 
-`find_by` returns `Option<User>`: not finding a row is an ordinary outcome. Add `.required()` to turn `None` into a not-found error (a 404 in a handler). This is the pattern the starter app's `users` model uses for all of its lookups, e.g. `User::find_by_email` in `src/models/users.rs`:
+`find_by` returns `Option<User>`: not finding a row is an ordinary outcome. Add `.required()` to turn `None` into a not-found error (a 404 in a handler). This is the pattern the starter app's `users` model uses for all of its lookups, e.g. `User::find_by_email` in `src/models/user.rs`:
 
 ```rust
 impl User {
@@ -67,8 +67,7 @@ let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape
 `filter` also accepts an `Option<Cond<_>>` — `None` adds nothing — so optional query-string filters need no `if` chain:
 
 ```rust
-let posts = Post::query()
-    .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
+let posts = Post::filter(params.title.as_deref().map(|t| Post::title.contains(t)))
     .filter(params.min_views.map(|v| Post::views.ge(v)))
     .all()
     .on(&db)
@@ -147,7 +146,7 @@ impl Post {
 ```
 
 ```rust
-use crate::models::posts::PostScopes; // brings the chaining methods into scope
+use crate::models::post::PostScopes; // brings the chaining methods into scope
 
 let latest = Post::published().newest().limit(5).all().on(&db).await?;
 let mine = Post::filter(Post::user_id.eq(user.id))

@@ -20,10 +20,12 @@ pub mod app_update;
 #[cfg(feature = "with-db")]
 mod attachments;
 pub mod column;
+pub mod destroy;
 #[cfg(feature = "with-db")]
 mod infer;
 mod inflect;
 mod job;
+mod mailer;
 #[cfg(feature = "with-db")]
 mod migration;
 #[cfg(feature = "with-db")]
@@ -32,6 +34,8 @@ mod notifier;
 mod oauth;
 #[cfg(feature = "with-db")]
 mod scaffold;
+#[cfg(feature = "with-db")]
+pub mod schema;
 pub mod template;
 #[cfg(test)]
 mod testutil;
@@ -120,14 +124,12 @@ pub enum Component {
         /// Model and params fields, eg. title:string hits:int
         fields: Vec<(String, String)>,
 
-        /// Whether to also emit the React-SPA frontend (hooks + pages + routes
-        /// injection). Set when the app has a clientside `frontend/`; when
-        /// `false` only the typed backend (DTO + controller) is emitted.
+        /// Whether to also write React pages over the JSON API: set when the
+        /// app has a client-side `frontend/`.
         frontend: bool,
 
-        /// Whether the generated handlers take an `auth::JWT` extractor.
-        /// Scaffolds are authenticated by default (secure by default); the CLI
-        /// sets this to `false` for `--no-auth`, which emits public routes.
+        /// Whether the routes need a signed-in user. The CLI sets this to
+        /// `false` for `--no-auth`.
         auth: bool,
     },
     Controller {
@@ -137,9 +139,8 @@ pub enum Component {
         /// Action names
         actions: Vec<String>,
 
-        /// Whether the generated handlers take an `auth::JWT` extractor.
-        /// Unlike the scaffold, a bare controller is public by default — it has
-        /// no model or DTO to protect — and the CLI sets this via `--auth`.
+        /// Whether the routes need a signed-in user, in an app that has
+        /// authentication. The CLI sets this to `false` for `--no-auth`.
         auth: bool,
     },
     Task {
@@ -158,6 +159,8 @@ pub enum Component {
     Mailer {
         /// Name of the thing to generate
         name: String,
+        /// The mails it sends: a method and two templates each
+        actions: Vec<String>,
     },
     /// A notification type delivered to Slack, webhooks and email.
     Notifier {
@@ -264,10 +267,7 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
         Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
-        Component::Mailer { name } => {
-            let vars = json!({ "name": name });
-            render_template(rrgen, Path::new("mailer"), &vars)?
-        }
+        Component::Mailer { name, actions } => mailer::generate(rrgen, &name, &actions, appinfo)?,
         Component::Notifier { name } => notifier::generate(rrgen, &name, appinfo)?,
         #[cfg(feature = "with-db")]
         Component::Authentication {} => authentication::generate(rrgen, appinfo)?,
@@ -319,6 +319,44 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
     Ok(get_result)
 }
 
+/// The words that cannot name a module. A model called by one of them keeps
+/// its file under the plural.
+const RESERVED: [&str; 40] = [
+    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
+    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
+    "in", "let", "loop", "macro", "match", "mod", "move", "override", "priv", "pub", "ref",
+    "return", "static", "struct", "trait", "try", "type", "use",
+];
+
+/// Whether `word` cannot name a module or a variable in Rust.
+pub(crate) fn is_keyword(word: &str) -> bool {
+    RESERVED.contains(&word)
+}
+
+/// `src/<module>/mod.rs`, and the line in `src/lib.rs` that declares it.
+pub(crate) fn ensure_module(root: &Path, module: &str) -> Result<()> {
+    let file = root.join("src").join(module).join("mod.rs");
+    if !file.exists() {
+        if let Some(dir) = file.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        fs::write(&file, "")?;
+    }
+    let lib = root.join("src/lib.rs");
+    let declaration = format!("pub mod {module};");
+    if let Ok(src) = fs::read_to_string(&lib)
+        && !src.lines().any(|line| line.trim() == declaration)
+    {
+        let sep = if src.is_empty() || src.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        fs::write(&lib, format!("{src}{sep}{declaration}\n"))?;
+    }
+    Ok(())
+}
+
 /// Whether the app at `root` renders its pages with Inertia: its frontend
 /// depends on an `@inertiajs` package.
 #[must_use]
@@ -330,7 +368,11 @@ pub fn is_inertia(root: &Path) -> bool {
 /// Whether the app has what [`Component::Authentication`] writes: every route
 /// is behind a sign-in there, so a generated handler does not ask for one.
 pub(crate) fn has_authentication(rrgen: &RRgen) -> bool {
-    rrgen.exists("src/models/session.rs") && rrgen.exists("src/models/user.rs")
+    let model = |name: &str, table: &str| {
+        rrgen.exists(&format!("src/models/{name}.rs"))
+            || rrgen.exists(&format!("src/models/{table}.rs"))
+    };
+    model("session", "sessions") && model("user", "users")
 }
 
 /// The migration list: the `migrations!(..)` macro call that names every

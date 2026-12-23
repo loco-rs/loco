@@ -1,9 +1,9 @@
 ---
 source: loco-gen/tests/templates/scaffold.rs
-expression: "fs::read_to_string(tests_path.join(\"posts.rs\")).expect(\"Failed to read posts.rs\")"
+expression: "fs::read_to_string(tests_path.join(\"post.rs\")).expect(\"Failed to read post.rs\")"
 ---
 use tester::app::App;
-use tester::models::posts::Post;
+use tester::models::post::Post;
 
 use loco_rs::testing::prelude::*;
 

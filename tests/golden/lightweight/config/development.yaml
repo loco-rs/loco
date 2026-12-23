@@ -8,8 +8,9 @@ logger:
   pretty_backtrace: true
   # Log level, options: trace, debug, info, warn or error.
   level: <%= get_env(name="LOG_LEVEL", default="debug") %>
-  # Define the logging format. options: compact, pretty or json
-  format: compact
+  # Define the logging format. options: rails, compact, pretty or json
+  # `rails` prints one block per request with its SQL.
+  format: rails
   # By default the logger has filtering only logs that came from your code or logs that came from `loco` framework. to see all third party libraries
   # Uncomment the line below to override to see all third party libraries you can enable this config and override the logger filters.
   # override_filter: trace

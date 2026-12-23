@@ -39,9 +39,7 @@ const fn default_page() -> u64 {
 /// `CurrentUser<User>` is what makes this endpoint authenticated: a signed-out
 /// request is rejected with 401 before this body runs, so there is no "if not
 /// logged in" branch to forget.
-#[debug_handler]
 pub async fn search(
-    State(_ctx): State<AppContext>,
     CurrentUser(_user): CurrentUser<User>,
     Settings(settings): Settings<SearchSettings>,
     Query(params): Query<SearchParams>,

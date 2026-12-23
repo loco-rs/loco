@@ -1,7 +1,7 @@
 use loco_rs::FilteredDebug;
 use serde::{Deserialize, Serialize};
 
-use crate::models::users::User;
+use crate::models::user::User;
 
 #[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct LoginResponse {

@@ -13,5 +13,7 @@ cargo run -- start
 ```
 
 No `migration/` crate, no `_entities/`: `src/migrations/` holds the migrations
-(`loco_orm::migrations!`), `src/models/users.rs` the `#[model] User` and its finders and
-state transitions. Handlers parse, call one or two model methods, and render a DTO/view.
+(`loco_orm::migrations!`), `src/models/user.rs` the `#[model] User` and its finders and
+state transitions, `src/models/session.rs` the session a JWT names (signing out deletes
+it, and the token stops working). Handlers parse, call one or two model methods, and
+render a view.

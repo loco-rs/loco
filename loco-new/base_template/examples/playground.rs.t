@@ -6,7 +6,7 @@ use {{settings.module_name}}::app::App;
 async fn main() -> loco_rs::Result<()> {
     let _ctx = playground::<App>().await?;
 
-    // use {{settings.module_name}}::models::articles::Article;
+    // use {{settings.module_name}}::models::article::Article;
     //
     // let article = Article::new()
     //     .set(Article::title, "how to build apps in 3 steps")

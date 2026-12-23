@@ -1,24 +1,24 @@
 {% set plural_snake = name | plural | snake_case -%}
 {% set model = name | singular | pascal_case -%}
-to: "src/models/{{plural_snake}}.rs"
+to: "src/models/{{module}}.rs"
 skip_exists: true
-message: "Model `{{model}}` added in `src/models/{{plural_snake}}.rs`."
+message: "Model `{{model}}` added in `src/models/{{module}}.rs`."
 injections:
 - into: "src/models/mod.rs"
   append: true
-  skip_if: "pub mod {{plural_snake}};"
-  content: "pub mod {{plural_snake}};"
+  skip_if: "pub mod {{module}};"
+  content: "pub mod {{module}};"
 {% if lists_models -%}
 - into: "src/app.rs"
   before: "// models-inject"
-  skip_if: "models::{{plural_snake}}::{{model}}>"
-  content: "        models.register::<crate::models::{{plural_snake}}::{{model}}>();"
+  skip_if: "models::{{module}}::{{model}}>"
+  content: "        models.register::<crate::models::{{module}}::{{model}}>();"
 {% endif -%}
 {% for t in has_many_targets -%}
 - into: "src/models/{{t.module}}.rs"
   before: "^pub struct {{t.model}} \\{"
   skip_if: "has_many\\({{plural_snake}}:"
-  content: "#[has_many({{plural_snake}}: crate::models::{{plural_snake}}::{{model}}{% if t.custom_fk %}, foreign_key = {{t.fk}}{% endif %})]"
+  content: "#[has_many({{plural_snake}}: crate::models::{{module}}::{{model}}{% if t.custom_fk %}, foreign_key = {{t.fk}}{% endif %})]"
 {% endfor -%}
 ---
 {%- for i in imports %}

@@ -1,7 +1,7 @@
 use loco_rs::boot::{create_context, run_task};
 use loco_rs::testing::prelude::*;
 use loco_rs::{config::WorkerMode, environment::Environment, orm::Required, task};
-use orm_saas::{app::App, models::users::User};
+use orm_saas::{app::App, models::user::User};
 
 const VARS: [(&str, &str); 3] = [
     ("email", "test@example.com"),

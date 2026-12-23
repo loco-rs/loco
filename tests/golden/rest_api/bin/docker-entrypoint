@@ -8,5 +8,6 @@ if [ "$#" -gt 0 ]; then
   exec ./bin/rest_api-cli "$@"
 fi
 
-./bin/rest_api-cli db prepare
+# A write in production: `--write` allows it, `LOCO_ACTOR` names it in the log.
+LOCO_ACTOR="${LOCO_ACTOR:-docker-entrypoint}" ./bin/rest_api-cli db prepare --write
 exec ./bin/rest_api-cli start --all

@@ -6,7 +6,8 @@ reproduces: typed views in Rust, TypeScript bindings generated from them, and
 Query hooks and pages that consume the bindings.
 
 ## Stack
-- **Backend:** Loco/axum JSON API under `/api`; loco-orm (`loco_rs::orm`); JWT auth.
+- **Backend:** Loco/axum JSON API under `/api`; loco-orm (`loco_rs::orm`); JWT auth, where
+  each token names a row in `sessions` and signing out deletes it.
 - **Typed contract:** Rust view types (`src/views/`) `#[derive(ts_rs::TS)]` → committed TS bindings in
   `frontend/src/bindings/`. No OpenAPI; the view *is* the source of truth for both sides.
 - **Frontend:** Vite + React 19 + react-router v8 + TanStack Query v5 (`frontend/`). A typed fetch
@@ -45,22 +46,23 @@ regeneration produces no diff.
 | `DateTimeWithTimeZone` | `string` | `#[ts(type = "string")]` |
 | `Option<DateTime…>` | `string \| null` | `#[ts(type = "string \| null")]` (ts-rs replaces the type verbatim) |
 | enum (serde snake_case) | string-literal union | derived |
-| `Page<T>` | real TS generic | derived |
+| `Pager<T>` (the framework's list envelope) | real TS generic | written by hand in `frontend/src/pager.ts` |
 
 ## What the generator emits
 
 **Emitted once per app (`loco new`):**
 - `frontend/` scaffold (Vite config with `/api` proxy + `dist` outDir, router, `QueryClientProvider`).
-- `frontend/src/api/client.ts` (typed fetch: Bearer, 204, 401→login, `ApiClientError`).
+- `frontend/src/api/client.ts` (typed fetch: Bearer, 204, 401→login, `ApiClientError`) and
+  `frontend/src/pager.ts` (`Pager<T>`).
 - `frontend/src/auth/` (`token.ts`, `Login.tsx`, `RequireAuth.tsx`).
-- `src/views/common.rs` (`Page<T>`, `ApiError`), the bindings export step, `pub mod views;`.
+- `src/views/common.rs` (`ApiError`), the bindings export step, `pub mod views;`.
 
 **Emitted per resource (`generate scaffold <Name> <fields>`):**
 - `src/views/<name>.rs` — `<Name>View` with `#[derive(TS)]` + the convention attributes above +
-  `From<Model>` (one column decision drives the migration column, the entity type, the view field,
+  `<Name>View::new(&model)` (one column decision drives the migration column, the entity type, the view field,
   the `ts(type=…)` override, and the form input).
-- `src/controllers/<name>.rs` — JSON CRUD returning the view shapes, `ApiError` on failure,
-  `auth::JWT` guard.
+- `src/controllers/<name>.rs` — JSON CRUD returning the view shapes. `CurrentUser<User>`
+  refuses a signed-out caller, `Record<T>` answers 404 for a missing row.
 - `frontend/src/api/<name>.ts` — TanStack Query hooks (list/detail/create/update/remove + keys).
 - `frontend/src/pages/<name>/` — List/Show/New/Edit typed by the bindings.
 

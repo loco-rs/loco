@@ -1,0 +1,5 @@
+---
+source: loco-gen/tests/templates/migration.rs
+expression: collect_messages(&gen_result)
+---
+* Migration `create_join_table_post_tag` added! Apply it with `$ cargo loco db migrate`.

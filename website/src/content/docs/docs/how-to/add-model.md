@@ -14,27 +14,27 @@ This assumes a working Loco app with a database (the `sqlite` or `postgres` feat
 Run the model generator with a name and a list of `field:type` pairs:
 
 ```sh
-$ cargo loco generate model posts title:string! content:text user:references
+$ cargo loco generate model post title:string! content:text user:references
 ```
 
 This writes source files and wires them in — nothing else:
 
 1. A migration under `src/migrations/` that creates a `posts` table, registered in `src/migrations/mod.rs`.
-2. `src/models/posts.rs` with a `#[model(crate = loco_rs::orm)]` struct `Post` — the model *is* that struct; there is no separate generated entity to keep in sync. The `user:references` column also adds `#[belongs_to(user: User)]` here and the matching `#[has_many(posts: ...)]` on `User`.
-3. A model test in `tests/models/posts.rs`.
+2. `src/models/post.rs` with a `#[model(crate = loco_rs::orm)]` struct `Post` — the model *is* that struct; there is no separate generated entity to keep in sync. The `user:references` column also adds `#[belongs_to(user: User)]` here and the matching `#[has_many(posts: ...)]` on `User`.
+3. A model test in `tests/models/post.rs`.
 
 You end up with:
 
 ```
 src/
   models/
-    posts.rs     <-- the model: #[model] struct + your own methods
+    post.rs      <-- the model: #[model] struct + your own methods
   migrations/
-    m20240101_000002_posts.rs
+    m20240101_000002_create_posts.rs
     mod.rs       <-- lists every migration in order
 tests/
   models/
-    posts.rs
+    post.rs
 ```
 
 The generator does not touch the database. Apply the migration yourself:
@@ -86,7 +86,7 @@ To add columns to a table you already created, generate a plain migration instea
 $ cargo loco generate migration AddViewsToPosts views:int
 ```
 
-Apply it, then add the matching field to the struct in `src/models/posts.rs` yourself — nothing regenerates the model:
+Apply it, then add the matching field to the struct in `src/models/post.rs` yourself — nothing regenerates the model:
 
 ```sh
 $ cargo loco db migrate
@@ -109,7 +109,7 @@ A test that snapshots a whole model (`assert_debug_snapshot!(user)`) changes its
 A post has many tags and a tag has many posts. Generate the second model and a join table (the migration name `CreateJoinTable<A>And<B>` makes the generator write it):
 
 ```sh
-$ cargo loco generate model tags name:string^
+$ cargo loco generate model tag name:string^
 $ cargo loco generate migration CreateJoinTablePostsAndTags
 $ cargo loco db migrate
 ```
@@ -117,12 +117,12 @@ $ cargo loco db migrate
 The join table is `posts_tags` (both table names, sorted), with `post_id` and `tag_id` columns and no model of its own. Declare the relation on both models:
 
 ```rust
-// src/models/posts.rs
-#[has_and_belongs_to_many(tags: crate::models::tags::Tag, join_table = "posts_tags")]
+// src/models/post.rs
+#[has_and_belongs_to_many(tags: crate::models::tag::Tag, join_table = "posts_tags")]
 pub struct Post { /* .. */ }
 
-// src/models/tags.rs
-#[has_and_belongs_to_many(posts: crate::models::posts::Post, join_table = "posts_tags")]
+// src/models/tag.rs
+#[has_and_belongs_to_many(posts: crate::models::post::Post, join_table = "posts_tags")]
 pub struct Tag { /* .. */ }
 ```
 
@@ -208,7 +208,7 @@ Integer-backed enums, enums with custom stored names and PostgreSQL native enums
 By default every table generated through the DSL gets `created_at`/`updated_at` columns. To opt out, pass `--without-tz` to `model`, `migration`, or `scaffold`:
 
 ```sh
-$ cargo loco generate model posts title:string! content:text --without-tz
+$ cargo loco generate model post title:string! content:text --without-tz
 ```
 
 <div class="infobox">
@@ -228,7 +228,7 @@ Then write against the model directly — e.g. in a `cargo playground` script or
 ```rust
 use loco_rs::testing::prelude::*;
 use myapp::app::App;
-use myapp::models::posts::Post;
+use myapp::models::post::Post;
 
 let app = boot_test::<App>().await?;
 let post = Post::new()
@@ -240,7 +240,7 @@ let post = Post::new()
 assert_eq!(post.title, "hello");
 ```
 
-**Result:** a `posts` table exists in your database, the `Post` model compiles against it, and `src/models/posts.rs` is where you add custom methods (e.g. `Post::find_by_title`) the same way `src/models/user.rs` in a generated app adds `User::find_by_email`.
+**Result:** a `posts` table exists in your database, the `Post` model compiles against it, and `src/models/post.rs` is where you add custom methods (e.g. `Post::find_by_title`) the same way `src/models/user.rs` in a generated app adds `User::find_by_email`.
 
 ## 8. Encrypt a column
 

@@ -1,10 +1,9 @@
 ---
 source: tests/requests/posts.rs
-assertion_line: 32
 expression: body
 ---
 {
-  "items": [
+  "results": [
     {
       "id": "[id]",
       "slug": "second",
@@ -55,8 +54,10 @@ expression: body
       "updated_at": "[ts]"
     }
   ],
-  "page": 1,
-  "page_size": 25,
-  "total_pages": 1,
-  "total_items": 2
+  "pagination": {
+    "page": 1,
+    "page_size": 25,
+    "total_pages": 1,
+    "total_items": 2
+  }
 }

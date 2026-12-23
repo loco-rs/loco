@@ -1,6 +1,6 @@
 ---
 title: Protect a Route with an API Key
-description: "Authenticate requests with a per-user API key: the api_key strategy and SessionUser::find_by_api_key, or the ApiToken<T> extractor."
+description: "Authenticate requests with a per-user API key: the api_key strategy and SessionUser::find_by_api_key."
 sidebar:
   order: 41
 ---
@@ -58,38 +58,10 @@ curl --location '127.0.0.1:5150/api/session' \
      --header 'Authorization: Bearer <API_KEY>'
 ```
 
-An unknown key is `401`.
-
-## The `ApiToken<T>` extractor
-
-`auth::ApiToken<T>` takes only an API key, whatever `auth.strategies` says, for a route that must not accept a session or a JWT. It needs a database feature (`sqlite` or `postgres`) and `T: Authenticable`, in particular `find_by_api_key` (see [the `Authenticable` contract](/docs/how-to/jwt-auth#the-authenticable-contract)), and no `auth.jwt` configuration.
-
-```rust
-use loco_rs::prelude::*;
-use loco_rs::controller::extractor::auth;
-
-use crate::models::user::User;
-
-pub async fn current_by_api_key(
-    auth: auth::ApiToken<User>,
-    State(_ctx): State<AppContext>,
-) -> Result<Response> {
-    format::text(&auth.user.email)
-}
-```
-
-Draw its route in `src/routes.rs`:
-
-```rust
-pub fn draw(routes: &mut RouteSet) {
-    routes.get("/api/user/current-api", controllers::user::current_by_api_key);
-}
-```
-
-**The key is always read from the `Authorization: Bearer <key>` header**, independent of `auth.jwt.location`, which applies to JWTs only. An unknown key is `401`; a database error is `500` and is logged.
+An unknown key is `401`. The key is always read from the `Authorization: Bearer <key>` header: `auth.jwt.location` applies to JWTs only.
 
 ## Related
 
-- [Protect a route](/docs/how-to/jwt-auth) — sign-in, strategies and the `Authenticable` contract.
+- [Protect a route](/docs/how-to/jwt-auth) — sign-in and strategies.
 - [Hash and verify passwords](/docs/how-to/hash-passwords) — generate random key values.
 - [Feature flags reference](/docs/reference/feature-flags) — the `auth` and database features and what they gate.

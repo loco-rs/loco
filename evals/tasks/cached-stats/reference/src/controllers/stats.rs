@@ -16,7 +16,6 @@ pub struct UserStats {
 /// swappable by configuration. A `OnceLock<Mutex<HashMap<..>>>` would compile,
 /// lint and test clean while quietly reimplementing it — and would not survive
 /// a move to a real cache backend.
-#[debug_handler]
 pub async fn users_total(State(ctx): State<AppContext>) -> Result<Response> {
     let total = ctx
         .cache

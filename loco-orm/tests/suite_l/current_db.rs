@@ -104,6 +104,71 @@ async fn free_transaction_and_now_use_the_scope() {
     .await;
 }
 
+async fn add(n: i64) -> loco_orm::Result<()> {
+    raw::execute(&format!("INSERT INTO cur_n VALUES ({n})"))
+        .run()
+        .await?;
+    Ok(())
+}
+
+/// Rails' nested `transaction`: the inner block joins, so an error the outer block handles
+/// leaves the inner block's rows. `tx.transaction` (`requires_new: true`) undoes them.
+/// `transaction_with` runs in a transaction of its own, and joins an open one.
+async fn nested_free_transactions(db: Db) {
+    db.scope(async {
+        raw::execute("CREATE TABLE cur_n (n BIGINT)")
+            .run()
+            .await
+            .unwrap();
+        loco_orm::transaction(async |tx| {
+            let joined: Result<(), Error> = loco_orm::transaction(async |_| {
+                add(1).await?;
+                Err(Error::RolledBack)
+            })
+            .await;
+            assert!(matches!(joined, Err(Error::RolledBack)));
+            let savepoint: Result<(), Error> = tx
+                .transaction(async |_| {
+                    add(2).await?;
+                    Err(Error::RolledBack)
+                })
+                .await;
+            assert!(matches!(savepoint, Err(Error::RolledBack)));
+            loco_orm::transaction_with(loco_orm::TxOptions::new(), async |inner| {
+                assert_eq!(inner.transaction_uuid(), tx.transaction_uuid());
+                add(3).await
+            })
+            .await
+        })
+        .await
+        .unwrap();
+        assert_eq!(count("cur_n").await.unwrap(), 2);
+
+        let out: Result<(), Error> =
+            loco_orm::transaction_with(loco_orm::TxOptions::new().immediate(), async |_| {
+                add(4).await?;
+                Err(Error::RolledBack)
+            })
+            .await;
+        assert!(matches!(out, Err(Error::RolledBack)));
+        assert_eq!(count("cur_n").await.unwrap(), 2);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn nested_free_transactions_sqlite() {
+    nested_free_transactions(common::sqlite().await).await;
+}
+
+#[tokio::test]
+async fn nested_free_transactions_pg() {
+    let Some(db) = common::pg("nested_free_transactions").await else {
+        return;
+    };
+    nested_free_transactions(db).await;
+}
+
 /// Two tasks, each in its own `Db::scope`, write through the ambient calls (`transaction`,
 /// `Current`) at the same time; each row lands in its own database, and a nested block joins the
 /// transaction of its own task only.

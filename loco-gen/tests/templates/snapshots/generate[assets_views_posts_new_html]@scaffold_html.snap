@@ -1,0 +1,17 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New post</title>
+</head>
+<body>
+  <h1>New post</h1>
+  {% include "posts/_form.html" %}
+  <p><a href="/posts">Back to posts</a></p>
+</body>
+</html>

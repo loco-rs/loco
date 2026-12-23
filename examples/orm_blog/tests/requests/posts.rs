@@ -16,56 +16,56 @@ macro_rules! redacted {
 
 #[tokio::test]
 async fn index_is_published_only_newest_first_and_paginated() {
-    crate::support::request(|server, ctx| async move {
-        let ada = user(&ctx.db, "Ada").await;
-        let grace = user(&ctx.db, "Grace").await;
-        published(&ctx.db, &ada, "First", &["rust"]).await;
-        draft(&ctx.db, &ada, "Hidden", &[]).await;
-        published(&ctx.db, &grace, "Second", &["rust", "orm"]).await;
+    crate::support::request(|server, _ctx| async move {
+        let ada = user("Ada").await;
+        let grace = user("Grace").await;
+        published(&ada, "First", &["rust"]).await;
+        draft(&ada, "Hidden", &[]).await;
+        published(&grace, "Second", &["rust", "orm"]).await;
 
         let body: Value = server.get("/api/posts").await.json();
-        assert_eq!(body["total_items"], 2);
-        assert_eq!(body["items"][0]["title"], "Second");
-        assert_eq!(body["items"][1]["title"], "First");
+        assert_eq!(body["pagination"]["total_items"], 2);
+        assert_eq!(body["results"][0]["title"], "Second");
+        assert_eq!(body["results"][1]["title"], "First");
         redacted!(body, "index");
 
         // Filters.
         let body: Value = server.get("/api/posts?tag=orm").await.json();
-        assert_eq!(body["total_items"], 1);
+        assert_eq!(body["pagination"]["total_items"], 1);
         let author = ada.id.into_inner();
         let body: Value = server
             .get(&format!("/api/posts?author={author}"))
             .await
             .json();
-        assert_eq!(body["items"][0]["title"], "First");
+        assert_eq!(body["results"][0]["title"], "First");
 
         // Paging: one per page, second page, then past the end.
         let body: Value = server.get("/api/posts?page=2&page_size=1").await.json();
-        assert_eq!(body["items"][0]["title"], "First");
-        assert_eq!(body["total_pages"], 2);
+        assert_eq!(body["results"][0]["title"], "First");
+        assert_eq!(body["pagination"]["total_pages"], 2);
         let body: Value = server.get("/api/posts?page=9&page_size=1").await.json();
-        assert_eq!(body["items"].as_array().unwrap().len(), 0);
-        assert_eq!(body["total_items"], 2);
+        assert_eq!(body["results"].as_array().unwrap().len(), 0);
+        assert_eq!(body["pagination"]["total_items"], 2);
 
         // Page 0 is page 1.
         let res = server.get("/api/posts?page=0").await;
         assert_eq!(res.status_code(), 200);
-        assert_eq!(res.json::<Value>()["page"], 1);
+        assert_eq!(res.json::<Value>()["pagination"]["page"], 1);
     })
     .await;
 }
 
 #[tokio::test]
 async fn show_has_author_tags_and_approved_comments_only() {
-    crate::support::request(|server, ctx| async move {
-        let ada = user(&ctx.db, "Ada").await;
-        let bob = user(&ctx.db, "Bob").await;
-        let post = published(&ctx.db, &ada, "Typed Queries", &["rust"]).await;
-        let shown = orm_blog::models::comments::Comment::add(&post, &bob, "approved one", &ctx.db)
+    crate::support::request(|server, _ctx| async move {
+        let ada = user("Ada").await;
+        let bob = user("Bob").await;
+        let post = published(&ada, "Typed Queries", &["rust"]).await;
+        let shown = orm_blog::models::comment::Comment::add(&post, &bob, "approved one")
             .await
             .unwrap();
-        shown.approve(&ctx.db).await.unwrap();
-        orm_blog::models::comments::Comment::add(&post, &bob, "pending", &ctx.db)
+        shown.approve().await.unwrap();
+        orm_blog::models::comment::Comment::add(&post, &bob, "pending")
             .await
             .unwrap();
 
@@ -85,9 +85,9 @@ async fn show_has_author_tags_and_approved_comments_only() {
 #[tokio::test]
 async fn create_update_publish_delete() {
     crate::support::request(|server, ctx| async move {
-        let ada = user(&ctx.db, "Ada").await;
-        let bob = user(&ctx.db, "Bob").await;
-        let (n, v) = bearer(&token(&ctx, &ada));
+        let ada = user("Ada").await;
+        let bob = user("Bob").await;
+        let (n, v) = bearer(&token(&ctx, &ada).await);
 
         // Create with tags; slug comes from the title, a repeat gets a suffix.
         let res = server
@@ -131,7 +131,7 @@ async fn create_update_publish_delete() {
         assert_eq!(body["tags"][0]["slug"], "go");
 
         // Somebody else cannot.
-        let (bn, bv) = bearer(&token(&ctx, &bob));
+        let (bn, bv) = bearer(&token(&ctx, &bob).await);
         let res = server
             .patch(&format!("/api/posts/{id}"))
             .add_header(bn.clone(), bv.clone())
@@ -163,13 +163,13 @@ async fn create_update_publish_delete() {
 
 #[tokio::test]
 async fn author_stats_group_by_status() {
-    crate::support::request(|server, ctx| async move {
-        let ada = user(&ctx.db, "Ada").await;
-        let bob = user(&ctx.db, "Bob").await;
-        let one = published(&ctx.db, &ada, "One", &[]).await;
-        published(&ctx.db, &ada, "Two", &[]).await;
-        draft(&ctx.db, &ada, "Three", &[]).await;
-        orm_blog::models::comments::Comment::add(&one, &bob, "hi", &ctx.db)
+    crate::support::request(|server, _ctx| async move {
+        let ada = user("Ada").await;
+        let bob = user("Bob").await;
+        let one = published(&ada, "One", &[]).await;
+        published(&ada, "Two", &[]).await;
+        draft(&ada, "Three", &[]).await;
+        orm_blog::models::comment::Comment::add(&one, &bob, "hi")
             .await
             .unwrap();
 
@@ -191,12 +191,12 @@ async fn author_stats_group_by_status() {
 #[tokio::test]
 async fn drafts_are_visible_to_their_author_only() {
     crate::support::request(|server, ctx| async move {
-        let ada = user(&ctx.db, "Ada").await;
-        let bob = user(&ctx.db, "Bob").await;
-        draft(&ctx.db, &ada, "Secret", &[]).await;
+        let ada = user("Ada").await;
+        let bob = user("Bob").await;
+        draft(&ada, "Secret", &[]).await;
 
         assert_eq!(server.get("/api/posts/secret").await.status_code(), 404);
-        let (n, v) = bearer(&token(&ctx, &bob));
+        let (n, v) = bearer(&token(&ctx, &bob).await);
         assert_eq!(
             server
                 .get("/api/posts/secret")
@@ -205,13 +205,13 @@ async fn drafts_are_visible_to_their_author_only() {
                 .status_code(),
             404
         );
-        let (n, v) = bearer(&token(&ctx, &ada));
+        let (n, v) = bearer(&token(&ctx, &ada).await);
         let res = server.get("/api/posts/secret").add_header(n, v).await;
         assert_eq!(res.status_code(), 200);
         assert_eq!(res.json::<Value>()["status"], "draft");
         // And never in the index.
         assert_eq!(
-            server.get("/api/posts").await.json::<Value>()["total_items"],
+            server.get("/api/posts").await.json::<Value>()["pagination"]["total_items"],
             0
         );
     })

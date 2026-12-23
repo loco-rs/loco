@@ -149,9 +149,8 @@ impl TxOptions {
     }
 
     /// Rails `joinable: false`: the transaction, or the savepoint a nested block opens, is not
-    /// joinable (`is_joinable()` answers `false`). A nested block here is always its own
-    /// savepoint (Rails `requires_new: true`), so a block never joins its parent; the flag is what
-    /// code that asks `is_joinable()` sees. A test harness's fixture transaction is not joinable.
+    /// joinable (`is_joinable()` answers `false`): a `transaction(..)` inside it runs in a
+    /// savepoint instead of joining it. A test harness's fixture transaction is not joinable.
     #[must_use]
     pub const fn joinable(mut self, joinable: bool) -> Self {
         self.not_joinable = !joinable;

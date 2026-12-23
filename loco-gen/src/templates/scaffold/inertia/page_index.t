@@ -7,16 +7,17 @@ injections:
   content: "{{ inertia_nav_injection }}"
 ---
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import type { Page } from '../../bindings/Page'
+import type { Pager } from '../../pager'
 import type { {{ pascal_singular }}View } from '../../bindings/{{ pascal_singular }}View'
 
 interface Props {
-  {{ snake_plural }}: Page<{{ pascal_singular }}View>
+  {{ snake_plural }}: Pager<{{ pascal_singular }}View>
 }
 
 export default function Index({ {{ snake_plural }} }: Props) {
   const { flash } = usePage()
-  const { items, page, page_size, total_pages } = {{ snake_plural }}
+  const { results, pagination } = {{ snake_plural }}
+  const { page, page_size, total_pages } = pagination
 
   return (
     <main>
@@ -36,7 +37,7 @@ export default function Index({ {{ snake_plural }} }: Props) {
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => (
+          {results.map((item) => (
             <tr key={item.id}>
 {%- for f in fields %}
 {%- if f.field_name == title_field_name %}

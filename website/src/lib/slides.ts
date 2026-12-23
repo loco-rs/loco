@@ -72,7 +72,7 @@ export const CODE: Record<string, CodeEntry> = {
   worker:{file:'src/jobs/digest_job.rs', html:`<span class="c">// src/jobs/digest_job.rs</span>
 <span class="k">use</span> loco_rs::prelude::*;
 
-<span class="k">use</span> crate::{mailers::digest::DigestMailer, models::users::User};
+<span class="k">use</span> crate::{mailers::digest::DigestMailer, models::user::User};
 
 <span class="k">pub struct</span> <span class="t">DigestJob</span>;
 

@@ -30,6 +30,7 @@ database:
   dangerously_recreate: false
 
 auth:
+  strategies: [jwt]
   jwt:
     secret: b2NhbGxvYmxvZy1zZWNyZXQ=
     expiration: 604800

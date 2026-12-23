@@ -1,6 +1,6 @@
 pub mod app;
 #[cfg(feature = "auth")]
-pub mod auth;
+pub(crate) mod auth;
 #[cfg(loco_db)]
 pub mod record;
 pub mod valid;

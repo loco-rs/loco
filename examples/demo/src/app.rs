@@ -18,7 +18,7 @@ use crate::{
         auth_mail_jobs::{MagicLinkMailJob, ResetMailJob, WelcomeMailJob},
         download_job::DownloadJob,
     },
-    models::users::User,
+    models::{session::Session, user::User},
     routes, tasks,
 };
 
@@ -79,6 +79,7 @@ impl Hooks for App {
         crate::migrations::all()
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        db::truncate::<Session>(&ctx.db).await?;
         db::truncate::<User>(&ctx.db).await?;
         Ok(())
     }

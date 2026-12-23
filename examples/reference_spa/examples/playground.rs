@@ -6,7 +6,7 @@ use reference_spa::app::App;
 async fn main() -> loco_rs::Result<()> {
     let _ctx = playground::<App>().await?;
 
-    // let users = reference_spa::models::users::User::query().all(&_ctx.db).await?;
+    // let users = reference_spa::models::user::User::query().on(&_ctx.db).all().await?;
     // println!("{users:?}");
     println!("welcome to playground. edit me at `examples/playground.rs`");
 

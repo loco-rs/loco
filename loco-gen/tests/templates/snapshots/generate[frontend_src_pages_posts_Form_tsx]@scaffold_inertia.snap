@@ -9,7 +9,7 @@ import type { PostView } from '../../bindings/PostView'
 
 const STATUS_OPTIONS: PostStatus[] = ['draft', 'published']
 
-// What `Params` in `src/controllers/posts.rs` reads.
+// What `PostParams` in `src/controllers/posts.rs` reads.
 type Fields = Omit<PostView, 'id' | 'created_at' | 'updated_at' | 'meta' | 'user_id'> & {
   meta: any
 }

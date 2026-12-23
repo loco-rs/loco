@@ -7,12 +7,12 @@ generated from the database.
 ## Add a model
 
 ```sh
-cargo loco generate model posts title:string! slug:string^ content:text published:bool published_at:tstz user:references
+cargo loco generate model post title:string! slug:string^ content:text published:bool published_at:tstz user:references
 cargo loco db migrate
 ```
 
-That writes `src/migrations/m<ts>_posts.rs` (and registers it in
-`src/migrations/mod.rs`), creates `src/models/posts.rs` with the `#[model]`
+That writes `src/migrations/m<ts>_create_posts.rs` (and registers it in
+`src/migrations/mod.rs`), creates `src/models/post.rs` with the `#[model]`
 struct `Post`, adds `#[has_many(posts: ..)]` to `User`, and runs the migration.
 
 ### Column DSL
@@ -39,17 +39,17 @@ Foreign keys use `references`, and **invert the convention on purpose**:
 | `author:references{to_table=users}` | FK to `users`, column `author_id` |
 
 ```sh
-cargo loco generate model comments content:text! post:references user:references?
+cargo loco generate model comment content:text! post:references user:references?
 ```
 
 ## The two files, and which one you touch
 
 | File | Owner | Rule |
 |---|---|---|
-| `src/migrations/m<ts>_posts.rs` | the generator, then history | **never edit once it has run** — write a new migration |
-| `src/models/posts.rs` | you | the struct *and* all domain logic; its fields must match the columns |
+| `src/migrations/m<ts>_create_posts.rs` | the generator, then history | **never edit once it has run** — write a new migration |
+| `src/models/post.rs` | you | the struct *and* all domain logic; its fields must match the columns |
 
-`src/models/posts.rs` starts as:
+`src/models/post.rs` starts as:
 
 ```rust
 use super::user::User;
@@ -91,7 +91,7 @@ impl Change for Migration {
 }
 ```
 
-`change` is reversible, as in Rails: `cargo loco db down` runs it backwards.
+`change` is reversible, as in Rails: `cargo loco db rollback` runs it backwards.
 A many-to-many join table is `s.create_join_table("posts", "tags", |t| ..)`.
 
 ## Where your code goes
@@ -130,7 +130,7 @@ impl Post {
 ```
 
 A scope cannot reuse a column's name (`Post::published` is the column). Outside
-the model's module, `use crate::models::posts::PostScopes;` to chain.
+the model's module, `use crate::models::post::PostScopes;` to chain.
 `ModelQuery` is the prelude's name for the ORM's `Query`, because `Query` is
 the axum extractor there.
 
@@ -165,7 +165,7 @@ leaves the column alone (a nullable column is `Option<Option<T>>`, so
 validations and callbacks as the builder:
 
 ```rust
-use crate::models::posts::{NewPost, PostChanges};
+use crate::models::post::{NewPost, PostChanges};
 
 let post = Post::create(
     NewPost {
@@ -207,8 +207,7 @@ impl Post {
 
 `transaction(..)` (in the prelude) opens it on the database of the request,
 task or job that calls it. It scopes itself: every statement inside that names
-no database runs in the transaction. `db.transaction(async |tx| ..)` does the
-same on a `Db` you hold. `Ok` commits, `Err` rolls back. See
+no database runs in the transaction. `Ok` commits, `Err` rolls back. See
 [how a query finds its database](https://loco.rs/docs/explanation/finding-the-database).
 
 ## Validation
@@ -277,7 +276,7 @@ it) and read through `related` / `includes` / `joins`; nothing loads lazily:
 #[model(crate = loco_rs::orm)]
 #[belongs_to(user: User)]
 #[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
-#[has_many(attachments: Attachment, as = attachable)]
+#[has_many(attachments: crate::models::attachment::Attachment, as = attachable)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
 pub struct Post {
     pub id: Id<Post>,
@@ -306,13 +305,12 @@ let commented = Post::query().joins(Post::comments).filter(Comment::body.contain
 - `#[lock_version] pub lock_version: i64` makes a stale update fail with
   `orm::Error::Stale` (a 409). `Post::filter(..).lock().one()` inside
   `transaction(..)` is `FOR UPDATE` (no-op on SQLite; use
-  `db.transaction_with(TxOptions::new().immediate(), ..)` there). A
+  `transaction_with(TxOptions::new().immediate(), ..)` there). A
   transaction block returning `loco_rs::Result` infers its error type;
   `transaction_with` needs `orm::Result`. A `transaction(..)` inside a
-  transaction joins it (no savepoint); `tx.transaction(..)` on a
-  `db.transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens
-  one. Never call `db.transaction(..)` inside a transaction: it starts a
-  separate transaction on a second connection that commits on its own.
+  transaction joins it (no savepoint); `tx.transaction(..)` on the
+  `transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens
+  one, as in Rails (`requires_new: true`).
 - `Error::Validation` and `Error::Aborted` (a `before_*` callback returned
   `Err(orm::Error::aborted::<Self>(Op::Create))`) answer 422; `Stale` and
   `UniqueViolation` answer 409.
@@ -340,7 +338,7 @@ yourself. Until you do, the column exists but `Post` cannot read or write it.
 
 ```sh
 cargo loco db migrate      # apply pending migrations
-cargo loco db down         # roll back the last migration
+cargo loco db rollback     # roll back the last migration
 cargo loco db reset        # drop, recreate, migrate (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
@@ -357,7 +355,7 @@ builds a new database from it, then runs the migrations it does not hold. Object
 `s.execute` (functions, triggers, sequences, types) are in it as SQL; `db schema` prints
 the name of any it cannot write.
 
-`db migrate`, `down`, `redo` and `reset` print one line per migration and no SQL;
+`db migrate`, `rollback`, `redo` and `reset` print one line per migration and no SQL;
 add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.
 
 ## Files on a record (Active Storage)

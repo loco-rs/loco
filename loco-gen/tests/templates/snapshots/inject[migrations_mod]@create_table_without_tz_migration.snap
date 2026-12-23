@@ -4,6 +4,6 @@ expression: "fs::read_to_string(migration_path.join(\"mod.rs\")).expect(\"Failed
 ---
 loco_rs::orm::migrations!(crate = loco_rs::orm;
     m[TIME]_users,
-    m[TIME]_movies,
+    m[TIME]_create_movies,
     // inject-above (do not remove this comment)
 );

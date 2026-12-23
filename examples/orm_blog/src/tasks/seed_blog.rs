@@ -2,7 +2,7 @@ use std::path::Path;
 
 use loco_rs::{db, prelude::*};
 
-use crate::models::{comments::Comment, posts::Post, tags::Tag, users::User};
+use crate::models::{comment::Comment, post::Post, tag::Tag, user::User};
 
 /// Two authors, a few posts, tags and a comment, from `db/seeds/*.yaml`.
 /// `cargo loco task seed_blog`.
@@ -25,7 +25,7 @@ impl Task for SeedBlog {
 /// then links each post to its tags with the habtm writer. Safe to run twice: a seeded database is left alone.
 pub async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
     let db = &ctx.db;
-    if User::query().count().on(db).await? > 0 {
+    if User::query().count().await? > 0 {
         return Ok(());
     }
     db::seed::<User>(db, &base.join("users.yaml")).await?;
@@ -39,12 +39,11 @@ pub async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
         ("hello-from-the-orm-by-grace", &["rust", "orm"]),
         ("tags-and-transactions-by-grace", &["rust"]),
     ] {
-        let post = Post::find_by(Post::slug.eq(slug)).on(db).await.required()?;
+        let post = Post::find_by(Post::slug.eq(slug)).await.required()?;
         let tags = Tag::filter(Tag::slug.in_list(tags.iter().copied()))
             .all()
-            .on(db)
             .await?;
-        post.assoc(Post::tags).replace(&tags).on(db).await?;
+        post.assoc(Post::tags).replace(&tags).await?;
     }
     Ok(())
 }

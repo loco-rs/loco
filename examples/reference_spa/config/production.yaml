@@ -101,6 +101,8 @@ auth:
   # random characters. Generate it with `openssl rand -hex 64`.
   session:
     secret: <%= get_env(name="SESSION_SECRET") %>
+  # How a request signs in: a JWT that names a row in `sessions`.
+  strategies: [jwt]
   # JWT authentication
   jwt:
     # Secret key for token generation and verification, at least 32 characters

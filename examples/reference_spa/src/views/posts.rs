@@ -1,6 +1,6 @@
 use loco_rs::orm::{Decimal, Timestamp};
 
-use crate::models::posts::Post;
+use crate::models::post::Post;
 use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, TS)]
@@ -51,16 +51,17 @@ pub struct PostView {
     pub created_at: Timestamp,
 }
 
-impl From<Post> for PostView {
-    fn from(m: Post) -> Self {
+impl PostView {
+    #[must_use]
+    pub fn new(post: &Post) -> Self {
         Self {
-            id: m.id.into_inner(),
-            title: m.title,
-            content: m.content,
-            status: PostStatus::from(m.status),
-            price: m.price,
-            published_at: m.published_at,
-            created_at: m.created_at,
+            id: post.id.into_inner(),
+            title: post.title.clone(),
+            content: post.content.clone(),
+            status: PostStatus::from(post.status.clone()),
+            price: post.price,
+            published_at: post.published_at,
+            created_at: post.created_at,
         }
     }
 }

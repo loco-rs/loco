@@ -10,7 +10,7 @@ import type { {{ pascal_singular }}View } from '../../bindings/{{ pascal_singula
 {% for e in enums %}
 const {{ e.options_const }}: {{ e.enum_type }}[] = [{% for v in e.variants %}'{{ v.value }}'{% if not loop.last %}, {% endif %}{% endfor %}]
 {% endfor %}
-// What `Params` in `src/controllers/{{ snake_plural }}.rs` reads.
+// What `{{ pascal_singular }}Params` in `src/controllers/{{ snake_plural }}.rs` reads.
 type Fields = Omit<{{ pascal_singular }}View, 'id'{% if with_tz %} | 'created_at' | 'updated_at'{% endif %}{% for f in fields %}{% if f.owner or f.is_json %} | '{{ f.field_name }}'{% endif %}{% endfor %}>{% if has_json %} & {
 {%- for f in fields %}{% if f.is_json %}
   {{ f.field_name }}: any

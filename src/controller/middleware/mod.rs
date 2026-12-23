@@ -94,14 +94,6 @@ pub(crate) fn defaults<T: serde::de::DeserializeOwned>() -> T {
         .expect("every middleware config field has a serde default")
 }
 
-/// The layers [`Hooks::middlewares`](crate::app::Hooks::middlewares) applies
-/// by default, innermost first, as the router takes them: [`default_stack`]
-/// without the types.
-#[must_use]
-pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-    default_stack(ctx).into_layers()
-}
-
 /// The built-in middleware as a [`MiddlewareStack`], outermost first, each
 /// layer configured from `config/<env>.yaml`. The app edits it in
 /// [`Hooks::middleware`](crate::app::Hooks::middleware).
@@ -250,40 +242,6 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     stack
 }
 
-/// What the default [`Hooks::middlewares`](crate::app::Hooks::middlewares)
-/// leaves in the context's shared store when `Hooks::middleware` named an
-/// anchor that is not in the stack; read by [`take_stack_error`].
-struct StackError(String);
-
-pub(crate) fn record_stack_error(ctx: &AppContext, stack: &MiddlewareStack) {
-    if let Err(err) = stack.check() {
-        ctx.shared_store.insert(StackError(err.to_string()));
-    }
-}
-
-/// Turns what the last [`Hooks::middlewares`](crate::app::Hooks::middlewares)
-/// call recorded into an error.
-///
-/// # Errors
-/// Every missing anchor, in one error.
-pub fn take_stack_error(ctx: &AppContext) -> Result<()> {
-    match ctx.shared_store.remove::<StackError>() {
-        Some(StackError(message)) => Err(crate::Error::Message(message)),
-        None => Ok(()),
-    }
-}
-
-/// The layers `H` serves, innermost first (as the router takes them), or the
-/// stack's errors.
-///
-/// # Errors
-/// Every anchor `Hooks::middleware` named that is not in the stack.
-pub fn layers_of<H: crate::app::Hooks>(ctx: &AppContext) -> Result<Vec<Box<dyn MiddlewareLayer>>> {
-    let layers = H::middlewares(ctx);
-    take_stack_error(ctx)?;
-    Ok(layers)
-}
-
 /// The stack `H` serves: [`default_stack`] edited by
 /// [`Hooks::middleware`](crate::app::Hooks::middleware).
 ///
@@ -295,83 +253,6 @@ pub fn build_stack<H: crate::app::Hooks>(ctx: &AppContext) -> Result<MiddlewareS
     H::middleware(&mut stack);
     stack.check()?;
     Ok(stack)
-}
-
-/// Ergonomic, Rails-style edits to a middleware stack.
-///
-/// Operates on a `Vec<Box<dyn MiddlewareLayer>>`, for use inside
-/// [`crate::app::Hooks::middlewares`] when you want to tweak the default stack
-/// (from [`default_middleware_stack`]) rather than rebuild it.
-///
-/// Middlewares are matched by [`MiddlewareLayer::name`]. Positions are relative
-/// to the stack `Vec`. Note the application order: the stack is applied in `Vec`
-/// order and each middleware wraps the router, so a middleware **later** in the
-/// `Vec` runs **earlier** in request processing (tower is LIFO).
-///
-/// If no middleware matches `name`, the operation logs a warning; `insert_before`
-/// / `insert_after` still append the new middleware (so it is not silently
-/// dropped), while `replace` / `delete` leave the stack unchanged.
-pub trait MiddlewareStackExt {
-    /// Insert `middleware` immediately before the first middleware named `name`.
-    fn insert_before(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self;
-    /// Insert `middleware` immediately after the first middleware named `name`.
-    fn insert_after(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self;
-    /// Replace the first middleware named `name` with `middleware`.
-    fn replace(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self;
-    /// Remove the first middleware named `name`.
-    fn delete(&mut self, name: &str) -> &mut Self;
-}
-
-impl MiddlewareStackExt for Vec<Box<dyn MiddlewareLayer>> {
-    fn insert_before(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self {
-        if let Some(idx) = self.iter().position(|m| m.name() == name) {
-            self.insert(idx, middleware);
-        } else {
-            tracing::warn!(
-                middleware = name,
-                "insert_before: no middleware named `{name}` in the stack; appending instead"
-            );
-            self.push(middleware);
-        }
-        self
-    }
-
-    fn insert_after(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self {
-        if let Some(idx) = self.iter().position(|m| m.name() == name) {
-            self.insert(idx + 1, middleware);
-        } else {
-            tracing::warn!(
-                middleware = name,
-                "insert_after: no middleware named `{name}` in the stack; appending instead"
-            );
-            self.push(middleware);
-        }
-        self
-    }
-
-    fn replace(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self {
-        if let Some(idx) = self.iter().position(|m| m.name() == name) {
-            self[idx] = middleware;
-        } else {
-            tracing::warn!(
-                middleware = name,
-                "replace: no middleware named `{name}` in the stack; leaving stack unchanged"
-            );
-        }
-        self
-    }
-
-    fn delete(&mut self, name: &str) -> &mut Self {
-        if let Some(idx) = self.iter().position(|m| m.name() == name) {
-            self.remove(idx);
-        } else {
-            tracing::warn!(
-                middleware = name,
-                "delete: no middleware named `{name}` in the stack; leaving stack unchanged"
-            );
-        }
-        self
-    }
 }
 
 /// Server middleware configuration structure.
@@ -432,107 +313,6 @@ pub struct Config {
 }
 
 #[cfg(test)]
-mod stack_ext_tests {
-    use super::{MiddlewareLayer, MiddlewareStackExt};
-
-    struct DummyMw(&'static str);
-    impl MiddlewareLayer for DummyMw {
-        fn name(&self) -> &'static str {
-            self.0
-        }
-        fn config(&self) -> serde_json::Result<serde_json::Value> {
-            Ok(serde_json::Value::Null)
-        }
-        fn apply(
-            &self,
-            app: axum::Router<crate::app::AppContext>,
-        ) -> crate::Result<axum::Router<crate::app::AppContext>> {
-            Ok(app)
-        }
-    }
-
-    fn stack(names: &[&'static str]) -> Vec<Box<dyn MiddlewareLayer>> {
-        names
-            .iter()
-            .map(|n| Box::new(DummyMw(n)) as Box<dyn MiddlewareLayer>)
-            .collect()
-    }
-
-    fn names(stack: &[Box<dyn MiddlewareLayer>]) -> Vec<&'static str> {
-        stack.iter().map(|m| m.name()).collect()
-    }
-
-    #[test]
-    fn insert_before_hit() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_before("b", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "x", "b", "c"]);
-    }
-
-    #[test]
-    fn insert_after_hit() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_after("b", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "b", "x", "c"]);
-    }
-
-    #[test]
-    fn insert_before_miss_appends() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_before("nope", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "b", "c", "x"]);
-    }
-
-    #[test]
-    fn insert_after_miss_appends() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_after("nope", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "b", "c", "x"]);
-    }
-
-    #[test]
-    fn replace_hit() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.replace("b", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "x", "c"]);
-        assert_eq!(s.len(), 3);
-    }
-
-    #[test]
-    fn replace_miss_no_op() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.replace("nope", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "b", "c"]);
-    }
-
-    #[test]
-    fn delete_hit() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.delete("b");
-        assert_eq!(names(&s), vec!["a", "c"]);
-        assert_eq!(s.len(), 2);
-    }
-
-    #[test]
-    fn delete_miss_no_op() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.delete("nope");
-        assert_eq!(names(&s), vec!["a", "b", "c"]);
-        assert_eq!(s.len(), 3);
-    }
-
-    #[test]
-    fn chaining_returns_mut_self() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_before("a", Box::new(DummyMw("x")))
-            .insert_after("c", Box::new(DummyMw("y")))
-            .replace("b", Box::new(DummyMw("z")))
-            .delete("a");
-        assert_eq!(names(&s), vec!["x", "z", "c", "y"]);
-    }
-}
-
-#[cfg(test)]
 mod default_stack_tests {
     use super::*;
     use crate::tests_cfg::app::get_app_context;
@@ -566,7 +346,8 @@ mod default_stack_tests {
     #[tokio::test]
     async fn the_default_stack_keeps_its_order() {
         let ctx = get_app_context().await;
-        let innermost_first: Vec<&str> = default_middleware_stack(&ctx)
+        let innermost_first: Vec<&str> = default_stack(&ctx)
+            .into_layers()
             .iter()
             .map(|m| m.name())
             .collect();
@@ -590,9 +371,7 @@ mod default_stack_tests {
         assert!(!stack.names().contains(&"powered_by"));
         stack.check().unwrap();
         stack.insert_before::<Missing>(request_id::RequestId { enable: true });
-        record_stack_error(&ctx, &stack);
-        let err = take_stack_error(&ctx).unwrap_err().to_string();
+        let err = stack.check().unwrap_err().to_string();
         assert!(err.contains("insert_before"), "{err}");
-        take_stack_error(&ctx).unwrap();
     }
 }

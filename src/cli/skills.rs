@@ -132,7 +132,7 @@ fn write_command(out: &mut String, command: &Command, parent: &str, inherited: &
         let _ = write!(out, "\n{}\n", about.to_string().trim());
     }
     let aliases: Vec<_> = command
-        .get_all_aliases()
+        .get_visible_aliases()
         .map(|a| format!("`{a}`"))
         .collect();
     if !aliases.is_empty() {
@@ -357,6 +357,15 @@ mod tests {
             !text.contains("secret") && !text.contains("--help`:"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn only_visible_aliases_are_listed() {
+        let command = Command::new("app")
+            .subcommand(Command::new("greet").visible_alias("g").alias("salute"));
+        let text = cli_reference(command);
+        assert!(text.contains("Alias: `g`\n"), "{text}");
+        assert!(!text.contains("salute"), "{text}");
     }
 
     #[test]

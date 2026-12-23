@@ -1,0 +1,10 @@
+---
+source: loco-gen/tests/templates/mailer.rs
+expression: read(path)
+---
+{% extends "layouts/mailer.text.tera" %}
+{% block content %}
+Password Reset
+
+{{ greeting }},
+{% endblock content %}

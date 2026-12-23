@@ -8,6 +8,7 @@ pub fn draw(routes: &mut RouteSet) {
         auth.post("/register", controllers::auth::register);
         auth.get("/verify/{token}", controllers::auth::verify);
         auth.post("/login", controllers::auth::login);
+        auth.delete("/logout", controllers::auth::logout);
         auth.post("/forgot", controllers::auth::forgot);
         auth.post("/reset", controllers::auth::reset);
         auth.get("/current", controllers::auth::current);

@@ -1,0 +1,10 @@
+---
+source: loco-gen/tests/templates/mailer.rs
+expression: read(path)
+---
+<!DOCTYPE html>
+<html>
+  <body>
+    {% block content %}{% endblock content %}
+  </body>
+</html>

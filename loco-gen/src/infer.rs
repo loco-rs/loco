@@ -70,6 +70,45 @@ fn infer_rename(parts: &[&str]) -> MigrationType {
     }
 }
 
+/// `create_join_table_<a>_and_<b>`.
+fn infer_join_table(names: &[&str]) -> MigrationType {
+    let Some(and) = names.iter().position(|&part| part == "and") else {
+        return MigrationType::Empty;
+    };
+    let (first, second) = (&names[..and], &names[and + 1..]);
+    if first.is_empty() || second.is_empty() {
+        return MigrationType::Empty;
+    }
+    MigrationType::CreateJoinTable {
+        table_a: first.join("_").to_singular(),
+        table_b: second.join("_").to_singular(),
+    }
+}
+
+/// A join table migration that names its two tables in the arguments, as in
+/// Rails: `CreateJoinTablePostTag post tag`. Returns them and the fields left,
+/// or `None` when the first two arguments are not the tables of the name.
+pub fn join_table_from_fields<'a>(
+    migration_name: &str,
+    fields: &'a [(String, String)],
+) -> Option<(MigrationType, &'a [(String, String)])> {
+    let name = to_snake_case(migration_name).replace("_and_", "_");
+    let named = name.strip_prefix("create_join_table_")?.to_singular();
+    let ([a, b], rest) = fields.split_first_chunk::<2>()?;
+    // A table has no type; Rails lets an index option follow it.
+    let table = |(name, spec): &(String, String)| {
+        ["", "index", "uniq"]
+            .contains(&spec.as_str())
+            .then(|| to_snake_case(name).to_singular())
+    };
+    let (table_a, table_b) = (table(a)?, table(b)?);
+    // `PostTag` and `PostsTags`, in either order.
+    let is_named =
+        |x: &str, y: &str| named == format!("{x}_{y}") || named == format!("{}_{y}", x.to_plural());
+    (is_named(&table_a, &table_b) || is_named(&table_b, &table_a))
+        .then_some((MigrationType::CreateJoinTable { table_a, table_b }, rest))
+}
+
 pub fn guess_migration_type(migration_name: &str) -> MigrationType {
     let normalized_name = to_snake_case(migration_name);
     let parts: Vec<&str> = normalized_name.split('_').collect();
@@ -88,24 +127,7 @@ pub fn guess_migration_type(migration_name: &str) -> MigrationType {
             table: table_name.to_plural(),
         },
         ["rename", rest @ ..] => infer_rename(rest),
-        ["create", "join", "table", parts @ ..] => parts
-            .iter()
-            .position(|&part| part == "and")
-            .map_or(MigrationType::Empty, |and_index| {
-                let first_parts = &parts[..and_index];
-                let second_parts = &parts[and_index + 1..];
-
-                if first_parts.is_empty() || second_parts.is_empty() {
-                    return MigrationType::Empty;
-                }
-
-                let table_a = first_parts.join("_");
-                let table_b = second_parts.join("_");
-
-                let table_a = table_a.to_singular();
-                let table_b = table_b.to_singular();
-                MigrationType::CreateJoinTable { table_a, table_b }
-            }),
+        ["create", "join", "table", names @ ..] => infer_join_table(names),
         _ => MigrationType::Empty,
     }
 }
@@ -266,6 +288,48 @@ mod tests {
         assert_eq!(
             guess_migration_type("CreateJoinTableUsersGroups"),
             MigrationType::Empty
+        );
+    }
+
+    #[test]
+    fn a_join_table_takes_its_tables_from_the_arguments() {
+        let fields = |args: &[(&str, &str)]| -> Vec<(String, String)> {
+            args.iter()
+                .map(|(n, s)| ((*n).to_string(), (*s).to_string()))
+                .collect()
+        };
+        let join = |a: &str, b: &str| MigrationType::CreateJoinTable {
+            table_a: a.to_string(),
+            table_b: b.to_string(),
+        };
+
+        let args = fields(&[("post", ""), ("tag", ""), ("position", "int")]);
+        for name in [
+            "CreateJoinTablePostTag",
+            "CreateJoinTablePostsTags",
+            "CreateJoinTablePostsAndTags",
+            "create_join_table_tag_post",
+        ] {
+            let (kind, rest) = join_table_from_fields(name, &args).expect(name);
+            assert_eq!(kind, join("post", "tag"), "{name}");
+            assert_eq!(rest, &args[2..], "{name}");
+        }
+        let args = fields(&[("user_profiles", ""), ("badge", "uniq")]);
+        assert_eq!(
+            join_table_from_fields("CreateJoinTableUserProfilesBadges", &args).map(|(k, _)| k),
+            Some(join("user_profile", "badge"))
+        );
+
+        // Columns of the join table, not its tables.
+        let args = fields(&[("role", ""), ("note", "")]);
+        assert_eq!(
+            join_table_from_fields("CreateJoinTableUsersAndGroups", &args),
+            None
+        );
+        let args = fields(&[("post", "string"), ("tag", "")]);
+        assert_eq!(
+            join_table_from_fields("CreateJoinTablePostTag", &args),
+            None
         );
     }
 

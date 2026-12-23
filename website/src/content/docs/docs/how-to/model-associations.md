@@ -14,7 +14,7 @@ This assumes the models from [Add a model](/docs/how-to/add-model). The many-to-
 `user:references` in the generator already writes `#[belongs_to(user: User)]` on the child. Add the other half by hand on the parent, and import the other model so the attribute can name it:
 
 ```rust
-// src/models/posts.rs
+// src/models/post.rs
 use super::comments::Comment;
 use super::user::User;
 use loco_rs::prelude::*;
@@ -98,7 +98,7 @@ More loading options (eager loading in one joined statement, strict loading, pre
 A `comments_count` column on `posts` saves a `COUNT(*)` per row. Name it on both sides and the ORM keeps it in step when a comment is created or destroyed:
 
 ```rust
-// src/models/posts.rs
+// src/models/post.rs
 #[has_many(comments: Comment, counter_cache = comments_count)]
 pub struct Post {
     // ..
@@ -106,7 +106,7 @@ pub struct Post {
     pub comments_count: i64,
 }
 
-// src/models/comments.rs
+// src/models/comment.rs
 #[belongs_to(post: Post, counter_cache = comments_count)]
 pub struct Comment { /* .. */ }
 ```
@@ -158,7 +158,7 @@ s.create_table("attachments", |t| {
 Declare the model with `#[polymorphic(..)]` listing the possible parents, and the other side with `as = ..`:
 
 ```rust no-syntax-check="two files; the attribute lines sit on the struct above"
-// src/models/attachments.rs
+// src/models/attachment.rs
 use super::{comments::Comment, posts::Post};
 
 #[model(crate = loco_rs::orm, timestamps)]
@@ -170,8 +170,8 @@ pub struct Attachment {
     pub attachable: Attachable,
 }
 
-// src/models/posts.rs
-#[has_many(attachments: crate::models::attachments::Attachment, as = attachable)]
+// src/models/post.rs
+#[has_many(attachments: crate::models::attachment::Attachment, as = attachable)]
 ```
 
 <div class="infobox">

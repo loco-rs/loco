@@ -105,11 +105,11 @@ snippets:
   list-tasks-command:
     content: cargo loco task
     path: ./snipdoc.yml
-  migrate-down-command:
-    content: cargo loco db down
+  migrate-rollback-command:
+    content: cargo loco db rollback
     path: ./snipdoc.yml
-  migrate-down-n-command:
-    content: cargo loco db down 2
+  migrate-rollback-n-command:
+    content: cargo loco db rollback 2
     path: ./snipdoc.yml
   scheduler-generate-command:
     content: cargo loco generate scheduler

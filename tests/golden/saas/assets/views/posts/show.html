@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Post</title>
+</head>
+<body>
+  <h1>Post</h1>
+  {% for kind, message in flash() %}<p class="{{ kind }}">{{ message }}</p>{% endfor %}
+  <dl>
+    <dt>Title</dt>
+    <dd>{{ item.title }}</dd>
+    <dt>Content</dt>
+    <dd>{{ item.content }}</dd>
+    <dt>Created at</dt>
+    <dd>{{ item.created_at }}</dd>
+    <dt>Updated at</dt>
+    <dd>{{ item.updated_at }}</dd>
+  </dl>
+  <p>
+    <a href="/posts/{{ item.id }}/edit">Edit</a>
+    <a href="/posts">Back to posts</a>
+  </p>
+  <form action="/posts/{{ item.id }}" method="post">
+    <input type="hidden" name="_method" value="delete">
+    <button type="submit">Delete</button>
+  </form>
+</body>
+</html>

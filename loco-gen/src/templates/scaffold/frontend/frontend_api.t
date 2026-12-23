@@ -9,7 +9,7 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import type { Page } from "../bindings/Page";
+import type { Pager } from "../pager";
 import type { {{ pascal_singular }}View } from "../bindings/{{ pascal_singular }}View";
 import { ApiClientError, del, get, post, put } from "./client";
 
@@ -46,10 +46,10 @@ function buildQueryString(params?: List{{ pascal_plural }}Params): string {
 
 export function useList{{ pascal_plural }}(
   params?: List{{ pascal_plural }}Params,
-): UseQueryResult<Page<{{ pascal_singular }}View>, ApiClientError> {
+): UseQueryResult<Pager<{{ pascal_singular }}View>, ApiClientError> {
   return useQuery({
     queryKey: {{ camel_singular }}Keys.list(params),
-    queryFn: () => get<Page<{{ pascal_singular }}View>>(`/api/{{ snake_plural }}${buildQueryString(params)}`),
+    queryFn: () => get<Pager<{{ pascal_singular }}View>>(`/api/{{ snake_plural }}${buildQueryString(params)}`),
   });
 }
 

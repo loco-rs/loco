@@ -409,11 +409,11 @@ impl SessionStore {
 /// ```rust,ignore
 /// async fn sign_out_everywhere(
 ///     State(ctx): State<AppContext>,
-///     CurrentUser(user): CurrentUser<users::Model>,
+///     CurrentUser(user): CurrentUser<User>,
 ///     session: Session,
-/// ) -> Result<impl IntoResponse> {
+/// ) -> Result<Response> {
 ///     auth::session_store::sign_out_everywhere(&ctx, &user.pid.to_string()).await?;
-///     Ok((session.clear(), format::redirect("/")?))
+///     format::render().session(session.clear())?.redirect("/")
 /// }
 /// ```
 ///

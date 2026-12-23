@@ -53,20 +53,48 @@ async fn short_name_is_unprocessable() {
 #[tokio::test]
 async fn writes_need_a_token() {
     crate::support::request(|server, ctx| async move {
-        let ada = user(&ctx.db, "Ada").await;
+        let ada = user("Ada").await;
         let res = server
             .post("/api/posts")
             .json(&json!({"title": "x", "body": "y"}))
             .await;
         assert_eq!(res.status_code(), 401);
 
-        let (name, value) = bearer(&token(&ctx, &ada));
+        let (name, value) = bearer(&token(&ctx, &ada).await);
         let res = server
             .post("/api/posts")
             .add_header(name, value)
             .json(&json!({"title": "x", "body": "y"}))
             .await;
         assert_eq!(res.status_code(), 201);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_signed_out_token_is_refused() {
+    crate::support::request(|server, ctx| async move {
+        let ada = user("Ada").await;
+        let (name, value) = bearer(&token(&ctx, &ada).await);
+        let (other_name, other) = bearer(&token(&ctx, &ada).await);
+        let current = |n: &axum::http::HeaderName, v: &axum::http::HeaderValue| {
+            server
+                .get("/api/auth/current")
+                .add_header(n.clone(), v.clone())
+        };
+        assert_eq!(current(&name, &value).await.status_code(), 200);
+
+        let res = server
+            .delete("/api/auth/logout")
+            .add_header(name.clone(), value.clone())
+            .await;
+        assert_eq!(res.status_code(), 200);
+        assert_eq!(current(&name, &value).await.status_code(), 401);
+        // Only that session ended.
+        assert_eq!(current(&other_name, &other).await.status_code(), 200);
+
+        let res = server.delete("/api/auth/logout").await;
+        assert_eq!(res.status_code(), 401);
     })
     .await;
 }

@@ -7,6 +7,7 @@ pub fn draw(routes: &mut RouteSet) {
     routes.scope("/api", |api| {
         api.post("/auth/register", controllers::auth::register);
         api.post("/auth/login", controllers::auth::login);
+        api.delete("/auth/logout", controllers::auth::logout);
         api.get("/auth/current", controllers::auth::current);
 
         // One path, one parameter name: `show` reads it as a slug, the writes

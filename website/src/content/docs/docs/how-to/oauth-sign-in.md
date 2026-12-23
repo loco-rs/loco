@@ -371,7 +371,7 @@ A series has a fixed lifetime, `remember_for` from the sign-in that asked for it
 
 Remember me needs a server-side store. `.remember()` on the `cookie` store returns an error at the call. `?remember=1` on an OAuth link is ignored there, so the sign-in still succeeds. Setting `auth.session.remember_for` with `store: cookie`, or an explicit value that is not longer than `ttl`, or over 400 days (left unset it is 14 days, or `ttl` plus a day if that is longer), stops the app at boot with a message saying so. So do `ttl: 0` and a `remember_cookie_name` equal to `cookie_name`. A response that carries a rotated remember cookie keeps its `Set-Cookie` header, and is marked `Cache-Control: private`, even when the ETag middleware turns it into a `304`. A rotated token that never reached the browser because the request panicked or the write failed looks like a replayed one once the ten seconds pass, and signs that user out everywhere. That is by design.
 
-Server-side stores rely on the `auth_session` middleware to write the session before the response goes out. It is in the default stack; an app that builds its own `Hooks::middlewares` must keep it. If the store write fails, the client gets a `500` and no session cookie.
+Server-side stores rely on the `auth_session` middleware to write the session before the response goes out. It is in the default stack; an app must not remove it in `Hooks::middleware`. If the store write fails, the client gets a `500` and no session cookie.
 
 For single cookies use `SignedCookies` (tamper-evident) or `EncryptedCookies` (also unreadable). Both are keyed off the same `auth.session.secret`:
 

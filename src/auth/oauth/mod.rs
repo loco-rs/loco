@@ -12,7 +12,7 @@
 //! #[async_trait]
 //! impl OAuthHandler for SignInWithOAuth {
 //!     async fn on_sign_in(ctx: &AppContext, identity: &Identity) -> Result<SignIn> {
-//!         let user = users::Model::upsert_from_identity(&ctx.db, identity).await?;
+//!         let user = User::upsert_from_identity(identity).await?;
 //!         Ok(SignIn::new(user.pid.to_string()))
 //!     }
 //! }

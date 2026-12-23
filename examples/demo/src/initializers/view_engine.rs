@@ -1,9 +1,9 @@
-use async_trait::async_trait;
 use axum::{Extension, Router as AxumRouter};
 use fluent_templates::{ArcLoader, FluentLoader};
 use loco_rs::{
     app::{AppContext, Initializer},
     controller::views::{engines, ViewEngine},
+    prelude::async_trait,
     Error, Result,
 };
 use tracing::info;

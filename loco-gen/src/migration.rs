@@ -25,8 +25,9 @@ pub fn generate(
     let pkg_name: &str = &appinfo.app_name;
     let ts = next_timestamp(&appinfo.working_dir);
 
-    let res = infer::guess_migration_type(name);
-    match res {
+    let (kind, fields) = infer::join_table_from_fields(name, fields)
+        .unwrap_or_else(|| (infer::guess_migration_type(name), fields));
+    match kind {
         // NOTE: re-uses the 'new model' migration template!
         infer::MigrationType::CreateTable { table } => {
             let (columns, references) = get_columns_and_references(fields)?;

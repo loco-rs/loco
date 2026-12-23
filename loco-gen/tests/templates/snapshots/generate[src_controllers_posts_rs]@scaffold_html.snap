@@ -1,0 +1,132 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+//! The pages of `Post`, in `assets/views/posts/`.
+
+use loco_rs::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    models::{post::{self, Post}, user::User},
+    views::posts::{PostStatus, PostView},
+};
+
+/// What the form sends: the owner is never in it.
+#[derive(Clone, Deserialize, Serialize)]
+pub struct PostParams {
+    pub title: String,
+    pub status: PostStatus,
+    #[serde(default, deserialize_with = "loco_rs::controller::form::blank_as_none")]
+    pub views: Option<i64>,
+    #[serde(default)]
+    pub live: bool,
+    #[serde(default, deserialize_with = "loco_rs::controller::form::datetime_or_none")]
+    pub published_at: Option<Timestamp>,
+    #[serde(deserialize_with = "loco_rs::controller::form::json")]
+    pub meta: serde_json::Value,
+}
+
+pub async fn index(
+    CurrentUser(user): CurrentUser<User>,
+    ViewEngine(v): ViewEngine<TeraView>,
+    Query(pagination): Query<PaginationQuery>,
+) -> Result<Response> {
+    let page = Post::filter(Post::user_id.eq(user.id))
+        .order(Post::id)
+        .paginate(pagination.page, pagination.page_size)
+        .await?;
+    let page = page.map(|post| PostView::new(&post));
+    format::view(&v, "posts/index.html", data!({ "page": Pager::from(page) }))
+}
+
+pub async fn show(
+    CurrentUser(user): CurrentUser<User>,
+    ViewEngine(v): ViewEngine<TeraView>,
+    Record(post): Record<Post>,
+) -> Result<Response> {
+    let post = post.owned_by(&user)?;
+    format::view(&v, "posts/show.html", data!({ "item": PostView::new(&post) }))
+}
+
+pub async fn new(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
+    format::view(&v, "posts/new.html", data!({}))
+}
+
+/// Shows the new row, or the form again with what the model refused.
+pub async fn create(
+    CurrentUser(user): CurrentUser<User>,
+    session: Session,
+    Form(params): Form<PostParams>,
+) -> Result<Response> {
+    let input = params.clone();
+    let created = Post::new()
+        .set(Post::title, params.title)
+        .set(Post::status, post::PostStatus::from(params.status))
+        .set(Post::views, params.views)
+        .set(Post::live, params.live)
+        .set(Post::published_at, params.published_at)
+        .set(Post::meta, orm::Json(params.meta))
+        .set(Post::user_id, user.id)
+        .create()
+        .await;
+    let (session, to) = match created {
+        Ok(post) => (
+            session.flash("notice", "Post was created.")?,
+            path(show, &post)?,
+        ),
+        Err(orm::Error::Validation(errors)) => (session.flash_errors(&errors.into())?.flash_input(&input)?, path(new, ())?),
+        Err(err) => return Err(err.into()),
+    };
+    format::render().session(session)?.redirect(&to)
+}
+
+pub async fn edit(
+    CurrentUser(user): CurrentUser<User>,
+    ViewEngine(v): ViewEngine<TeraView>,
+    Record(post): Record<Post>,
+) -> Result<Response> {
+    let post = post.owned_by(&user)?;
+    format::view(&v, "posts/edit.html", data!({ "item": PostView::new(&post) }))
+}
+
+/// Shows the row, or the form again with what the model refused.
+pub async fn update(
+    CurrentUser(user): CurrentUser<User>,
+    session: Session,
+    Record(post): Record<Post>,
+    Form(params): Form<PostParams>,
+) -> Result<Response> {
+    let input = params.clone();
+    let id = post.id;
+    let updated = post
+        .owned_by(&user)?
+        .change()
+        .set(Post::title, params.title)
+        .set(Post::status, post::PostStatus::from(params.status))
+        .set(Post::views, params.views)
+        .set(Post::live, params.live)
+        .set(Post::published_at, params.published_at)
+        .set(Post::meta, orm::Json(params.meta))
+        .update()
+        .await;
+    let (session, to) = match updated {
+        Ok(_) => (
+            session.flash("notice", "Post was updated.")?,
+            path(show, id)?,
+        ),
+        Err(orm::Error::Validation(errors)) => (session.flash_errors(&errors.into())?.flash_input(&input)?, path(edit, id)?),
+        Err(err) => return Err(err.into()),
+    };
+    format::render().session(session)?.redirect(&to)
+}
+
+pub async fn destroy(
+    CurrentUser(user): CurrentUser<User>,
+    session: Session,
+    Record(post): Record<Post>,
+) -> Result<Response> {
+    post.owned_by(&user)?.destroy().await?;
+    let session = session.flash("notice", "Post was deleted.")?;
+    format::render().session(session)?.redirect(&path(index, ())?)
+}

@@ -14,6 +14,7 @@ Loco ships the Rails text helpers. Each one is a Tera filter, available in every
 | `time_ago_in_words(t)` | `t \| time_ago_in_words` | `helpers::time_ago_in_words(t, false)` |
 | `distance_of_time_in_words(a, b)` | `a \| distance_of_time_in_words(to=b)` | `helpers::distance_of_time_in_words(a, b, false)` |
 | `pluralize(n, "person")` | `n \| pluralize(word="person")` | `helpers::pluralize(n, "person", None)` |
+| `post.settings.to_json` | `post.settings \| to_json` | `serde_json::to_string(&post.settings)` |
 | `names.to_sentence` | `names \| to_sentence` | `helpers::to_sentence(&names)` |
 | `22.ordinalize` | `22 \| ordinalize` | `helpers::ordinalize(22)` |
 | `number_with_delimiter(n)` | `n \| number_with_delimiter` | `helpers::number_with_delimiter(n)` |

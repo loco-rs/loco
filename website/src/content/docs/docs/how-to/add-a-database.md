@@ -64,7 +64,7 @@ Then declare both modules in `src/lib.rs`:
 ```rust
 pub mod migrations;
 pub mod models;
-pub mod dtos;   // only if you added ts-rs in step 1
+pub mod views;
 ```
 
 ## 4. Wire `Hooks`

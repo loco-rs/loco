@@ -1150,8 +1150,10 @@ An error or a panic of a callback that runs in the background has no caller to r
 `db.finish_callbacks().await` waits for the callbacks in progress; `db.close()`, the
 shutdown of a Loco app and the end of a task do so too.
 
-Inside a block, `tx.transaction(async |sp| ..)` is a savepoint of the open
-transaction: the same verb at every depth, and it never takes a second connection.
+A `transaction(..)` or `db.transaction(..)` inside a block joins the open transaction,
+as Rails' nested `transaction` does. `tx.transaction(async |sp| ..)` on the block's
+handle is a savepoint of it (Rails `requires_new: true`). Neither takes a second
+connection.
 The block fails with your own error type (the type needs `From<loco_orm::Error>`);
 when nothing else fixes it, say it with a typed `let`: `let done: Result<()> = db.transaction(async |tx| { .. }).await;`
 (or the turbofish `transaction::<_, _, loco_orm::Error>`).

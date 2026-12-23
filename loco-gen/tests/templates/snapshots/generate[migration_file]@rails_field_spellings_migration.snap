@@ -1,0 +1,29 @@
+---
+source: loco-gen/tests/templates/migration.rs
+expression: "fs::read_to_string(&migration_file).expect(\"Failed to read the migration file\")"
+---
+use loco_rs::orm::migrate::prelude::*;
+
+pub struct Migration;
+
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.add_column("movies", "title", |c| {
+            c.string().null();
+        });
+        s.add_column("movies", "slug", |c| {
+            c.string().null().unique();
+        });
+        s.add_column("movies", "year", |c| {
+            c.bigint().null().index();
+        });
+        s.add_column("movies", "seen", |c| {
+            c.boolean();
+        });
+        s.add_column("movies", "released_at", |c| {
+            c.timestamp().null();
+        });
+        s.add_reference("movies", "studio_id", "studios").foreign_key(true).index(false);
+        s.add_index("movies", ["studio_id"]).unique();
+    }
+}

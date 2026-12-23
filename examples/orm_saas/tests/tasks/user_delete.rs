@@ -1,5 +1,5 @@
 use loco_rs::testing::prelude::*;
-use orm_saas::{app::App, models::users::User};
+use orm_saas::{app::App, models::user::User};
 
 #[tokio::test]
 async fn can_run_user_delete_by_pid() {

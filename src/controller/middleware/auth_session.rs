@@ -8,9 +8,9 @@
 //! fails the client gets a `500` and none of the session cookies, never a
 //! cookie that points at nothing.
 //!
-//! It is part of [`default_middleware_stack`](super::default_middleware_stack)
-//! and only active with a server-side store. An app that builds its own stack
-//! in [`Hooks::middlewares`](crate::app::Hooks::middlewares) must keep it.
+//! It is part of [`default_stack`](super::default_stack) and only active with
+//! a server-side store, which needs it: do not take it out in
+//! [`Hooks::middleware`](crate::app::Hooks::middleware).
 
 use std::sync::Arc;
 

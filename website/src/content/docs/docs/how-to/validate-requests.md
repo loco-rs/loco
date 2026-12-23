@@ -131,12 +131,14 @@ async fn create(
     let Valid(Form(params)) = match form {
         Ok(valid) => valid,
         Err(invalid) => {
-            return Ok((invalid.flash(session)?, format::redirect("/notes/new")?).into_response())
+            return format::render().session(invalid.flash(session)?)?.redirect("/notes/new")
         }
     };
     // ...
 }
 ```
+
+An empty input is `""`, not a missing field, so a nullable number or date in the struct needs `#[serde(default, deserialize_with = "form::blank_as_none")]` (`use loco_rs::controller::form`). The module also reads a `datetime-local` input and JSON typed in a textarea; `generate scaffold` writes the attributes for you.
 
 The next page reads the messages with `field_errors(name="title")` and the submitted values with `old(name="title")`.
 

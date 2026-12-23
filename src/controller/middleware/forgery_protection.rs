@@ -191,7 +191,7 @@ fn refuse(error: &str, description: &str) -> Response {
 }
 
 /// The configured middleware, ready to apply. Built by
-/// [`default_middleware_stack`](super::default_middleware_stack) from the
+/// [`default_stack`](super::default_stack) from the
 /// config and the app context (which holds the cookie key).
 #[derive(Debug, Clone)]
 pub struct Middleware {

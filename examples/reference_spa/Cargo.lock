@@ -2766,7 +2766,6 @@ dependencies = [
 name = "reference_spa"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "axum",
  "axum-extra",
  "chrono",

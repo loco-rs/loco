@@ -6,7 +6,7 @@ use saas::app::App;
 async fn main() -> loco_rs::Result<()> {
     let _ctx = playground::<App>().await?;
 
-    // use saas::models::articles::Article;
+    // use saas::models::article::Article;
     //
     // let article = Article::new()
     //     .set(Article::title, "how to build apps in 3 steps")

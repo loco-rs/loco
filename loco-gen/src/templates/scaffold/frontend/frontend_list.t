@@ -43,7 +43,7 @@ export function List() {
           </tr>
         </thead>
         <tbody>
-          {data?.items.map(({{ camel_singular }}) => (
+          {data?.results.map(({{ camel_singular }}) => (
             <tr key={{ "{" }}{{ camel_singular }}.id}>
 {%- for f in fields %}
 {%- if f.field_name == title_field_name %}

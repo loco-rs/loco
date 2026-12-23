@@ -18,20 +18,19 @@ pub struct UserSummary {
     pub email: String,
 }
 
-impl From<&User> for UserSummary {
-    fn from(user: &User) -> Self {
+impl UserSummary {
+    #[must_use]
+    pub fn new(user: &User) -> Self {
         Self {
             id: user.id.into_inner(),
             name: user.name.clone(),
             email: user.email.clone(),
         }
     }
-}
 
-impl UserSummary {
     /// Wraps a page of users in the framework's pager envelope.
     #[must_use]
     pub fn page(page: orm::Page<User>) -> Pager<Vec<Self>> {
-        Pager::from(page.map(|user| Self::from(&user)))
+        Pager::from(page.map(|user| Self::new(&user)))
     }
 }

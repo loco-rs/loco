@@ -2,7 +2,7 @@
 //! the token is read when the mail is built.
 use loco_rs::prelude::*;
 
-use crate::{mailers::auth::AuthMailer, models::users::User};
+use crate::{mailers::auth::AuthMailer, models::user::User};
 
 /// Mails the link that verifies an email address.
 pub struct WelcomeMailJob;

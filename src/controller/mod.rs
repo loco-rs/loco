@@ -57,6 +57,8 @@ use crate::{config::ValidationResponse, errors::Error, instrumentation::scrub, R
 mod backtrace;
 pub(crate) mod blocking;
 pub mod extractor;
+#[cfg(loco_db)]
+pub mod form;
 pub mod format;
 pub mod inertia;
 pub mod jobs_dashboard;

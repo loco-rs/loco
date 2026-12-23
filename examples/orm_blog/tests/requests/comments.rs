@@ -5,12 +5,12 @@ use crate::support::{bearer, published, token, user};
 #[tokio::test]
 async fn comment_then_approve() {
     crate::support::request(|server, ctx| async move {
-        let ada = user(&ctx.db, "Ada").await;
-        let bob = user(&ctx.db, "Bob").await;
-        let post = published(&ctx.db, &ada, "Moderation", &[]).await;
+        let ada = user("Ada").await;
+        let bob = user("Bob").await;
+        let post = published(&ada, "Moderation", &[]).await;
         let pid = post.id.into_inner();
 
-        let (bn, bv) = bearer(&token(&ctx, &bob));
+        let (bn, bv) = bearer(&token(&ctx, &bob).await);
         let res = server
             .post(&format!("/api/posts/{pid}/comments"))
             .add_header(bn.clone(), bv.clone())
@@ -32,7 +32,7 @@ async fn comment_then_approve() {
             .add_header(bn, bv)
             .await;
         assert_eq!(res.status_code(), 403);
-        let (an, av) = bearer(&token(&ctx, &ada));
+        let (an, av) = bearer(&token(&ctx, &ada).await);
         let res = server
             .post(&format!("/api/comments/{cid}/approve"))
             .add_header(an, av)
@@ -44,7 +44,7 @@ async fn comment_then_approve() {
         assert_eq!(shown["comments"][0]["body"], "first!");
 
         // A comment on nothing is a 404.
-        let (bn, bv) = bearer(&token(&ctx, &bob));
+        let (bn, bv) = bearer(&token(&ctx, &bob).await);
         let res = server
             .post("/api/posts/424242/comments")
             .add_header(bn, bv)

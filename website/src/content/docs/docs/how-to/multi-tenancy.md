@@ -18,12 +18,12 @@ The traits come with a database feature (`sqlite` or `postgres`), so a database 
 Generate a tenant table and a resource with a tenant foreign key, then apply the migrations:
 
 ```sh
-$ cargo loco generate model tenants name:string!
-$ cargo loco generate model documents title:string! tenant:references
+$ cargo loco generate model tenant name:string!
+$ cargo loco generate model document title:string! tenant:references
 $ cargo loco db migrate
 ```
 
-Implement `TenantModel` next to the `#[model]` struct in `src/models/documents.rs`:
+Implement `TenantModel` next to the `#[model]` struct in `src/models/document.rs`:
 
 ```rust
 use loco_rs::prelude::*;

@@ -58,8 +58,7 @@ impl EmailContent {
         }
     }
 
-    /// Renders a mailer template directory (`subject.t`, `text.t`,
-    /// `html.t`), the same layout `cargo loco generate mailer` creates, with
+    /// Renders a template directory (`subject.t`, `text.t`, `html.t`) with
     /// `locals` — typically the notifier itself.
     ///
     /// # Errors

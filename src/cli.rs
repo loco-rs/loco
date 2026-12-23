@@ -23,6 +23,7 @@ mod logs;
 pub mod output;
 pub mod schema;
 mod skills;
+mod spelling;
 mod tree;
 mod write_gate;
 
@@ -103,7 +104,7 @@ enum Commands {
     },
     /// Start an app
     #[command(group(ArgGroup::new("start_mode").args(&["worker", "server_and_worker", "all"])))]
-    #[clap(alias("s"))]
+    #[clap(visible_alias = "s", alias = "server")]
     Start {
         /// Start worker. Optionally provide tags to run specific jobs (e.g. --worker=tag1,tag2)
         #[arg(short, long, action, value_delimiter = ',', num_args = 0.., conflicts_with_all = &["server_and_worker", "all"])]
@@ -165,7 +166,7 @@ enum Commands {
         show_config: bool,
     },
     /// Run a custom task
-    #[clap(alias("t"))]
+    #[clap(visible_alias = "t")]
     Task {
         /// Task name (identifier)
         name: Option<String>,
@@ -200,23 +201,41 @@ enum Commands {
     /// code generation creates a set of files and code templates based on a
     /// predefined set of rules.
     #[cfg(debug_assertions)]
-    #[clap(alias("g"))]
+    #[clap(visible_alias = "g")]
     Generate {
         /// What to generate
         #[command(subcommand)]
         component: ComponentArg,
+    },
+    /// Undo what `generate` wrote: delete its files and take its lines out of
+    /// the files it wired them into.
+    #[cfg(debug_assertions)]
+    #[clap(visible_alias = "d")]
+    #[command(after_help = format!("{}
+  - Undo `cargo loco generate scaffold post title:string`:
+      $ cargo loco destroy scaffold post
+
+Every `generate` leaves a record in `.loco/generated/`; keep those in git. A file edited since
+stops the command, and nothing is deleted, unless `--force` is given. Roll back a migration
+(`cargo loco db rollback`) before destroying it.
+", "Examples:".bold().underline()))]
+    Destroy {
+        /// The generator to undo, such as `model` or `scaffold`
+        generator: String,
+        /// The name it was given
+        name: Option<String>,
+        /// The fields it was given; they are not needed
+        #[arg(hide = true)]
+        fields: Vec<String>,
+        /// Also delete files that were edited since
+        #[arg(short, long)]
+        force: bool,
     },
     /// Validate and diagnose configurations.
     Doctor {
         /// print out the current configurations.
         #[arg(short, long, action)]
         config: bool,
-        /// Deprecated alias for `--environment production`.
-        ///
-        /// Checks the production environment, skipping the ones that only make
-        /// sense on a development machine.
-        #[arg(short, long, action)]
-        production: bool,
         /// Check that every file under `src/{controllers,jobs,tasks,mailers,
         /// initializers,models,migrations}` is declared with `mod`, and that
         /// every job, task, model and migration is registered.
@@ -262,7 +281,7 @@ enum Commands {
 
     /// Open a prompt over the app's models (Rhai: Rust-like, no compile step)
     #[cfg(all(feature = "console", loco_db))]
-    #[clap(alias("c"))]
+    #[clap(visible_alias = "c")]
     Console {
         /// Run in one transaction and roll it back on exit
         #[arg(short, long, conflicts_with_all = &["read_only", "write"])]
@@ -302,7 +321,7 @@ enum Commands {
     },
 
     /// Watch and restart the app
-    #[clap(alias("w"))]
+    #[clap(visible_alias = "w")]
     Watch {
         /// start worker
         #[arg(short, long, action, value_delimiter = ',', num_args = 0..)]
@@ -347,18 +366,18 @@ enum ComponentArg {
     #[command(after_help = format!(
     "{}  
   - Generate empty model:
-      $ cargo loco g model posts
+      $ cargo loco generate model post
 
   - Generate model with fields:
-      $ cargo loco g model posts title:string! content:text
+      $ cargo loco generate model post title:string! content:text
 
   - Generate model with references:
-      $ cargo loco g model movies long_title:string director:references award:references:prize_id
+      $ cargo loco generate model movie long_title:string director:references award:references:prize_id
       # 'director:references' references the 'directors' table with 'director_id' on 'movies'
       # 'award:references:prize_id' references the 'awards' table with 'prize_id' on 'movies'
 
   - Generate model without timestamps:
-      $ cargo loco g model posts title:string content:text --without-tz
+      $ cargo loco generate model post title:string content:text --without-tz
 ",
     "Examples:".bold().underline()
 ))]
@@ -371,42 +390,42 @@ enum ComponentArg {
         without_tz: bool,
 
         /// Model fields, eg. title:string hits:int
-        #[clap(value_parser = parse_key_val::<String,String>)]
+        #[clap(value_parser = parse_field)]
         fields: Vec<(String, String)>,
     },
     #[cfg(loco_db)]
     /// Generates a new migration file
     #[command(after_help = format!("{}
   - Create a new table:
-      $ cargo loco g migration CreatePosts title:string
+      $ cargo loco generate migration CreatePosts title:string
       # Creates a migration to add a 'posts' table with a 'title' column of type string.
 
   - Add columns to an existing table:
-      $ cargo loco g migration AddNameAndAgeToUsers name:string age:int
+      $ cargo loco generate migration AddNameAndAgeToUsers name:string age:int
       # Adds 'name' (string) and 'age' (integer) columns to the 'users' table.
 
   - Remove columns from a table:
-      $ cargo loco g migration RemoveNameAndAgeFromUsers name:string age:int
+      $ cargo loco generate migration RemoveNameAndAgeFromUsers name:string age:int
       # Removes 'name' and 'age' columns from the 'users' table.
 
   - Add a foreign key reference:
-      $ cargo loco g migration AddUserRefToPosts user:references
+      $ cargo loco generate migration AddUserRefToPosts user:references
       # Adds a reference to the 'users' table in the 'posts' table.
 
   - Create a join table:
-      $ cargo loco g migration CreateJoinTableUsersAndGroups count:int
-      # Creates a join table 'users_groups' with an additional 'count' column.
+      $ cargo loco generate migration CreateJoinTablePostTag post tag position:int
+      # Creates a join table 'posts_tags' with an additional 'position' column.
 
   - Create an empty migration:
-      $ cargo loco g migration FixUsersTable
+      $ cargo loco generate migration FixUsersTable
       # Creates a blank migration file for custom edits to the 'users' table.
 
   - Create migration without timestamps:
-      $ cargo loco g migration CreatePosts title:string --without-tz
+      $ cargo loco generate migration CreatePosts title:string --without-tz
       # Creates a migration without timestamp columns
 
   - Create join table without timestamps:
-      $ cargo loco g migration CreateJoinTableUsersAndGroups count:int --without-tz
+      $ cargo loco generate migration CreateJoinTablePostTag post tag --without-tz
       # Creates a join table without timestamp columns
 
 After running the migration, follow these steps to complete the process:
@@ -422,17 +441,17 @@ After running the migration, follow these steps to complete the process:
         without_tz: bool,
 
         /// Table fields, eg. title:string hits:int
-        #[clap(value_parser = parse_key_val::<String,String>, )]
+        #[clap(value_parser = parse_field)]
         fields: Vec<(String, String)>,
     },
     #[cfg(loco_db)]
     /// Generates a CRUD scaffold, model and controller
     #[command(after_help = format!("{}
- $ cargo loco g model posts title:string! user:references
+ $ cargo loco generate model post title:string! user:references
 
- $ cargo loco g scaffold posts title:string! user:references --without-tz
+ $ cargo loco generate scaffold post title:string! user:references --without-tz
 
- $ cargo loco g scaffold posts title:string! --no-auth", "Examples:".bold().underline()))]
+ $ cargo loco generate scaffold post title:string! --no-auth", "Examples:".bold().underline()))]
     Scaffold {
         /// Name of the thing to generate
         name: String,
@@ -441,23 +460,13 @@ After running the migration, follow these steps to complete the process:
         #[arg(long, action)]
         without_tz: bool,
 
-        /// Generate public routes. Scaffolded handlers take an `auth::JWT`
-        /// extractor by default, so they answer 401 without a bearer token.
+        /// Let anyone reach the routes. By default they need a signed-in user,
+        /// which takes an app with authentication.
         #[arg(long, action)]
         no_auth: bool,
 
-        /// Deprecated in 1.0: generators are adaptive now. Accepted so existing
-        /// commands keep working — `--api` is a no-op, `--html`/`--htmx` explain
-        /// the React SPA move. Hidden to keep the new CLI surface clean.
-        #[arg(long, action, hide = true)]
-        api: bool,
-        #[arg(long, action, hide = true)]
-        html: bool,
-        #[arg(long, action, hide = true)]
-        htmx: bool,
-
         /// Model fields, eg. title:string hits:int
-        #[clap(value_parser = parse_key_val::<String,String>)]
+        #[clap(value_parser = parse_field)]
         fields: Vec<(String, String)>,
     },
     /// Generate a new controller with the given controller name, and test file.
@@ -469,8 +478,8 @@ After running the migration, follow these steps to complete the process:
   - Generate a controller with actions:
       $ cargo loco generate controller posts list remove update
 
-  - Generate a controller whose routes require a JWT:
-      $ cargo loco generate controller posts --auth
+  - Generate a controller anyone can reach, in an app with authentication:
+      $ cargo loco generate controller posts --no-auth
 ",
     "Examples:".bold().underline()
 ))]
@@ -478,21 +487,11 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
 
-        /// Add an `auth::JWT` extractor to every generated handler. A generated
-        /// controller is public by default — the mirror of scaffold's
-        /// `--no-auth`.
+        /// Let anyone reach the routes. In an app with authentication every
+        /// route needs a signed-in user by default; an app without it has only
+        /// public routes.
         #[arg(long, action)]
-        auth: bool,
-
-        /// Deprecated in 1.0: generators are adaptive now. Accepted so existing
-        /// commands keep working — `--api` is a no-op, `--html`/`--htmx` explain
-        /// the React SPA move. Hidden to keep the new CLI surface clean.
-        #[arg(long, action, hide = true)]
-        api: bool,
-        #[arg(long, action, hide = true)]
-        html: bool,
-        #[arg(long, action, hide = true)]
-        htmx: bool,
+        no_auth: bool,
 
         /// Actions
         actions: Vec<String>,
@@ -513,10 +512,17 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
     },
-    /// Generate mailer
+    /// Generate a mailer, with a method and two templates for each mail
+    #[command(after_help = format!("{}
+  - Generate `src/mailers/user_mailer.rs` with the mail `welcome`:
+      $ cargo loco generate mailer user welcome
+", "Examples:".bold().underline()))]
     Mailer {
         /// Name of the thing to generate
         name: String,
+
+        /// The mails it sends, eg. welcome
+        actions: Vec<String>,
     },
     /// Generate a notifier: one notification delivered in the background to
     /// Slack, webhooks and email
@@ -572,36 +578,6 @@ After running the migration, follow these steps to complete the process:
     },
 }
 
-/// Handle the scaffold/controller "kind" flags that 1.0's adaptive generators
-/// removed (`--api` / `--html` / `--htmx`).
-///
-/// Scaffold now auto-detects headless vs. clientside from the app's `frontend/`,
-/// and controllers are always API controllers — so no kind flag is needed. We
-/// still *accept* the old flags (rather than letting clap reject them with a
-/// cryptic `unexpected argument` error) so existing tutorials, blog posts, and
-/// muscle memory keep working: `--api` is a no-op, `--html`/`--htmx` point at
-/// the React SPA that replaced server-rendered views.
-#[cfg(debug_assertions)]
-// `html` and `htmx` are the flag names users typed; they cannot be renamed apart.
-#[allow(clippy::similar_names)]
-fn warn_legacy_scaffold_kind(api: bool, html: bool, htmx: bool) -> crate::Result<()> {
-    if html || htmx {
-        return Err(crate::Error::string(
-            "`--html`/`--htmx` view scaffolds were replaced by the React SPA frontend in 1.0. \
-             Generators are adaptive now: scaffold emits the React frontend automatically when \
-             the app has a `frontend/`, and only the typed backend otherwise — no kind flag \
-             needed. See https://loco.rs/docs/how-to/use-generators/",
-        ));
-    }
-    if api {
-        eprintln!(
-            "note: `--api` is no longer needed — generators are adaptive in 1.0 (headless by \
-             default, React frontend when the app has one)."
-        );
-    }
-    Ok(())
-}
-
 #[cfg(debug_assertions)]
 impl ComponentArg {
     fn into_gen_component(self, config: &Config) -> crate::Result<loco_gen::Component> {
@@ -631,12 +607,8 @@ impl ComponentArg {
                 name,
                 without_tz,
                 no_auth,
-                api,
-                html,
-                htmx,
                 fields,
             } => {
-                warn_legacy_scaffold_kind(api, html, htmx)?;
                 Ok(loco_gen::Component::Scaffold {
                     name,
                     with_tz: !without_tz,
@@ -650,25 +622,19 @@ impl ComponentArg {
             }
             Self::Controller {
                 name,
-                auth,
-                api,
-                html,
-                htmx,
+                no_auth,
                 actions,
-            } => {
-                warn_legacy_scaffold_kind(api, html, htmx)?;
-                Ok(loco_gen::Component::Controller {
-                    name,
-                    actions,
-                    auth,
-                })
-            }
+            } => Ok(loco_gen::Component::Controller {
+                name,
+                actions,
+                auth: !no_auth,
+            }),
             Self::Task { name } => Ok(loco_gen::Component::Task { name }),
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
             #[cfg(loco_db)]
             Self::Attachments {} => Ok(loco_gen::Component::Attachments {}),
             Self::Job { name } => Ok(loco_gen::Component::Job { name }),
-            Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
+            Self::Mailer { name, actions } => Ok(loco_gen::Component::Mailer { name, actions }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),
             Self::Data { name } => Ok(loco_gen::Component::Data { name }),
             #[cfg(loco_db)]
@@ -713,7 +679,7 @@ enum DbCommands {
         #[arg(default_value_t = 1)]
         steps: u32,
     },
-    /// Drop everything in the database, then reapply all migrations
+    /// Drop everything in the database, reapply all migrations and seed the database
     Reset,
     /// Migration status
     Status,
@@ -850,7 +816,7 @@ impl Commands {
                 command: app_update::AppCommands::Update { .. },
             } => Effect::WritesFiles,
             #[cfg(debug_assertions)]
-            Self::Generate { .. } => Effect::WritesFiles,
+            Self::Generate { .. } | Self::Destroy { .. } => Effect::WritesFiles,
             Self::Credentials { command } => match command {
                 CredentialsCommands::Edit { .. } => changes("credentials edit"),
                 CredentialsCommands::Show => Effect::Reads,
@@ -1142,21 +1108,14 @@ enum JobsCommands {
     },
 }
 
-/// Parse a single key-value pair
+/// A model field: `name:type`, or `name` alone for a string, as in Rails.
 #[cfg(all(debug_assertions, loco_db))]
-fn parse_key_val<T, U>(
-    s: &str,
-) -> std::result::Result<(T, U), Box<dyn std::error::Error + Send + Sync>>
-where
-    T: std::str::FromStr,
-    T::Err: std::error::Error + Send + Sync + 'static,
-    U: std::str::FromStr,
-    U::Err: std::error::Error + Send + Sync + 'static,
-{
-    let pos = s
-        .find(':')
-        .ok_or_else(|| format!("expected `key:value`, found no `:` in `{s}`"))?;
-    Ok((s[..pos].parse()?, s[pos + 1..].parse()?))
+fn parse_field(s: &str) -> std::result::Result<(String, String), String> {
+    let (name, spec) = s.split_once(':').unwrap_or((s, ""));
+    if name.is_empty() {
+        return Err(format!("expected `name:type`, found no name in `{s}`"));
+    }
+    Ok((name.to_string(), spec.to_string()))
 }
 
 #[cfg(loco_db)]
@@ -1246,7 +1205,11 @@ where
     F: FnOnce(Cli) -> Fut,
     Fut: std::future::Future<Output = Result<Reply, CliError>>,
 {
-    let mut cli = match Cli::try_parse() {
+    let args = spelling::split_command(
+        &<Cli as clap::CommandFactory>::command(),
+        std::env::args_os(),
+    );
+    let mut cli = match Cli::try_parse_from(args) {
         Ok(cli) => cli,
         Err(err) => usage_error(&err),
     };
@@ -1494,29 +1457,6 @@ fn console_mode(command: &Commands, environment: &Environment) -> crate::console
     }
 }
 
-/// The environment the command runs in: `doctor --production` checks the
-/// production one.
-fn checked_environment(command: &Commands, environment: Environment) -> Environment {
-    // The flag used to be a filter over which checks ran, while the config it
-    // checked stayed whatever the ambient environment resolved to —
-    // `development` unless LOCO_ENV said otherwise. On a server that had not set
-    // LOCO_ENV, it reported a clean bill of health for the development database
-    // and never opened the production config at all. Resolve it here, before
-    // anything is loaded, so the flag selects the environment it names.
-    match command {
-        Commands::Doctor {
-            production: true, ..
-        } if environment != Environment::Production => {
-            eprintln!(
-                "`doctor --production` is deprecated; use `--environment production` (or set \
-                 LOCO_ENV). Checking the production environment."
-            );
-            Environment::Production
-        }
-        _ => environment,
-    }
-}
-
 /// Refuses to `start` an unsafe production config before anything connects.
 /// For `doctor` it returns the failed check, to show if the app cannot boot:
 /// a database that is down must not hide it.
@@ -1544,7 +1484,6 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         .clone()
         .unwrap_or_else(resolve_from_env)
         .into();
-    let environment = checked_environment(&cli.command, environment);
 
     show_logs(&cli.command, &environment, cli.output);
 
@@ -1629,7 +1568,14 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             Ok(Reply::silent())
         }
         Commands::Db { command, .. } => {
-            run_db::<H>(&app_context, command.into()).await?;
+            let command = command.into();
+            #[cfg(debug_assertions)]
+            let dumped = matches!(command, RunDbCommand::Schema);
+            run_db::<H>(&app_context, command).await?;
+            #[cfg(debug_assertions)]
+            if dumped && loco_gen::schema::wire(std::path::Path::new("."))? {
+                say!("`Hooks::schema` in src/app.rs returns it, for `cargo loco db schema load`");
+            }
             Ok(Reply::said())
         }
         #[cfg(feature = "console")]
@@ -1642,6 +1588,43 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             crate::console::eval::<H>(app_context, expression, console_mode, format).await
         }
         command => dispatch_common::<H>(command, &environment, app_context).await,
+    }
+}
+
+#[cfg(debug_assertions)]
+impl ComponentArg {
+    /// The generator and the name `cargo loco destroy` finds its work by.
+    fn target(&self) -> (&'static str, Option<String>) {
+        let (generator, name) = match self {
+            #[cfg(loco_db)]
+            Self::Model { name, .. } => ("model", name),
+            #[cfg(loco_db)]
+            Self::Migration { name, .. } => ("migration", name),
+            #[cfg(loco_db)]
+            Self::Scaffold { name, .. } => ("scaffold", name),
+            Self::Controller { name, .. } => ("controller", name),
+            Self::Task { name } => ("task", name),
+            Self::Job { name } => ("job", name),
+            Self::Mailer { name, .. } => ("mailer", name),
+            Self::Notifier { name } => ("notifier", name),
+            Self::Data { name } => ("data", name),
+            Self::Oauth { provider } => ("oauth", provider),
+            Self::Deployment { kind } => {
+                let kind = match kind {
+                    DeploymentKind::Docker => "docker",
+                    DeploymentKind::Nginx => "nginx",
+                    DeploymentKind::Lambda => "lambda",
+                };
+                return ("deployment", Some(kind.to_string()));
+            }
+            Self::Scheduler {} => return ("scheduler", None),
+            #[cfg(loco_db)]
+            Self::Attachments {} => return ("attachments", None),
+            #[cfg(loco_db)]
+            Self::Authentication {} => return ("authentication", None),
+            Self::Override { .. } => return ("override", None),
+        };
+        (generator, Some(name.clone()))
     }
 }
 
@@ -1699,9 +1682,17 @@ async fn dispatch_common<H: Hooks>(
         Commands::Generate { component } => {
             handle_generate_command::<H>(component, &app_context.config)?;
         }
+        #[cfg(debug_assertions)]
+        Commands::Destroy {
+            generator,
+            name,
+            force,
+            ..
+        } => {
+            return destroy_generated::<H>(&generator, name.as_deref(), force, &app_context).await;
+        }
         Commands::Doctor {
             config: config_arg,
-            production: _,
             wiring,
         } => {
             if config_arg {
@@ -2246,6 +2237,8 @@ fn handle_generate_command<H: Hooks>(
             }
         }
     } else {
+        let (generator, name) = component.target();
+        let before = loco_gen::destroy::Snapshot::take(Path::new("."))?;
         let get_result = loco_gen::generate(
             &loco_gen::new_generator(),
             component.into_gen_component(config)?,
@@ -2259,16 +2252,90 @@ fn handle_generate_command<H: Hooks>(
         )?;
         let messages = loco_gen::collect_messages(&get_result);
         say!("{messages}");
-        format_generated_code();
+        before.record(generator, name.as_deref(), format_generated_code)?;
     }
     Ok(())
+}
+
+/// `cargo loco destroy`: takes back a recorded `generate`.
+#[cfg(debug_assertions)]
+#[cfg_attr(not(loco_db), allow(clippy::unused_async, unused_variables))]
+async fn destroy_generated<H: Hooks>(
+    generator: &str,
+    name: Option<&str>,
+    force: bool,
+    app_context: &AppContext,
+) -> Result<Reply, CliError> {
+    use loco_gen::destroy::{self, DestroyError};
+
+    let root = std::path::Path::new(".");
+    let failed = |err: DestroyError| match err {
+        DestroyError::NotGenerated { .. } => CliError::not_found("not_generated", err.to_string())
+            .hint(format!(
+                "see `{}/` for what can be undone",
+                destroy::RECORDS
+            )),
+        DestroyError::Edited(_) => CliError::new("generated_files_edited", err.to_string())
+            .hint("nothing was deleted; add `--force` to delete them all the same")
+            .exit(output::ExitCode::NeedsConfirmation),
+        DestroyError::Other(err) => CliError::from(err),
+    };
+
+    let created = destroy::created_by(root, generator, name).map_err(failed)?;
+    #[cfg(loco_db)]
+    if created
+        .iter()
+        .any(|file| file.starts_with("src/migrations/"))
+    {
+        // Without its file, an applied migration can no longer be rolled back.
+        let applied: Vec<String> = db::status::<H>(&app_context.db)
+            .await?
+            .into_iter()
+            .filter(|migration| migration.applied_at.is_some())
+            .filter(|migration| {
+                created.iter().any(|file| {
+                    // `src/migrations/m20250131_120000_create_posts.rs`
+                    let digits = file.chars().filter(char::is_ascii_digit).take(14);
+                    digits.collect::<String>() == migration.version.to_string()
+                })
+            })
+            .map(|migration| migration.name)
+            .collect();
+        if !applied.is_empty() {
+            return Err(CliError::new(
+                "migration_applied",
+                format!("the database has applied {}", applied.join(", ")),
+            )
+            .hint("roll it back first: `cargo loco db rollback`"));
+        }
+    }
+
+    let done = destroy::destroy(root, generator, name, force).map_err(failed)?;
+    let mut text = String::new();
+    for (did, files) in [
+        ("removed", &done.deleted),
+        ("restored", &done.restored),
+        ("edited by hand, check it", &done.left),
+    ] {
+        for file in files {
+            text += &["* ", file, " (", did, ")\n"].concat();
+        }
+    }
+    Ok(Reply {
+        json: serde_json::json!({
+            "deleted": done.deleted,
+            "restored": done.restored,
+            "left": done.left,
+        }),
+        text: text.trim_end().to_string(),
+    })
 }
 
 /// Best-effort `cargo fmt` over the app after a generator run.
 ///
 /// Generated Rust comes out of Tera templates, and a template cannot know where
 /// rustfmt would choose to break a line. `--no-auth` is the case that forced
-/// this: dropping the `_auth: auth::JWT` argument shortens three of the five
+/// this: dropping the `CurrentUser` argument shortens three of the five
 /// scaffolded handler signatures enough that rustfmt wants them on one line —
 /// and whether the fourth one fits depends on how long the resource name is, so
 /// no fixed template can be canonical for every resource.
@@ -2492,6 +2559,63 @@ mod tests {
 
     #[cfg(loco_db)]
     #[test]
+    fn commands_take_their_rails_spelling() {
+        let split = |args: &str| {
+            spelling::split_command(&Cli::command(), args.split(' ').map(Into::into))
+                .into_iter()
+                .map(|arg| arg.into_string().unwrap())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        for (typed, ours) in [
+            ("loco db:migrate", "loco db migrate"),
+            ("loco db:schema:load", "loco db schema load"),
+            (
+                "loco -e test db:fixtures:load",
+                "loco -e test db fixtures load",
+            ),
+            (
+                "loco --environment test jobs:list",
+                "loco --environment test jobs list",
+            ),
+            (
+                "loco --json db:rollback STEP=2",
+                "loco --json db rollback 2",
+            ),
+            ("loco db:migrate:status", "loco db status"),
+            ("loco db:migrate:redo STEP=3", "loco db redo 3"),
+            ("loco db:seed:replant", "loco db seed --reset"),
+            ("loco db:setup", "loco db prepare"),
+            ("loco generate:model post", "loco generate model post"),
+        ] {
+            assert_eq!(split(typed), ours);
+            assert!(
+                Cli::try_parse_from(split(typed).split(' ')).is_ok(),
+                "{typed} does not parse"
+            );
+        }
+        // Only the command is split: names and fields keep their colons.
+        for same in [
+            "loco task posts:publish id:1",
+            "loco posts:publish",
+            "loco generate model post title:string",
+            "loco -edb:migrate version",
+        ] {
+            assert_eq!(split(same), same);
+        }
+        let parse = |args: &str| Cli::try_parse_from(args.split(' ')).unwrap().command;
+        for start in ["loco server", "loco s"] {
+            assert!(matches!(parse(start), Commands::Start { .. }));
+        }
+        assert!(matches!(parse("loco g task x"), Commands::Generate { .. }));
+        assert!(matches!(
+            parse("loco d model post title:string"),
+            Commands::Destroy { force: false, .. }
+        ));
+    }
+
+    #[cfg(loco_db)]
+    #[test]
     fn db_commands_take_their_rails_names() {
         assert!(matches!(
             db_command(&["loco", "db", "rollback"]),
@@ -2614,71 +2738,15 @@ mod tests {
 
     #[cfg(loco_db)]
     #[test]
-    fn key_value_pairs_split_on_the_first_colon() {
+    fn a_field_is_a_name_and_a_type() {
+        let field = |s: &str| parse_field(s).unwrap();
         assert_eq!(
-            parse_key_val::<String, String>("url:http://example.com").unwrap(),
-            ("url".to_string(), "http://example.com".to_string())
+            field("award:references:prize_id"),
+            ("award".to_string(), "references:prize_id".to_string())
         );
-        assert!(parse_key_val::<String, String>("no-separator")
-            .unwrap_err()
-            .to_string()
-            .contains("key:value"));
-    }
-
-    #[test]
-    fn legacy_api_flag_is_a_noop() {
-        // `--api` is the headless default now — accepted, generation proceeds.
-        assert!(warn_legacy_scaffold_kind(true, false, false).is_ok());
-        assert!(warn_legacy_scaffold_kind(false, false, false).is_ok());
-    }
-
-    #[test]
-    fn legacy_html_htmx_flags_error_with_guidance() {
-        let html = warn_legacy_scaffold_kind(false, true, false)
-            .unwrap_err()
-            .to_string();
-        assert!(html.contains("React SPA"), "got: {html}");
-        let htmx = warn_legacy_scaffold_kind(false, false, true)
-            .unwrap_err()
-            .to_string();
-        assert!(htmx.contains("React SPA"), "got: {htmx}");
-    }
-
-    // Regression for #1790: the 1.0 adaptive rebuild removed the scaffold/
-    // controller kind flags, so `--api` (straight from the tutorials) failed
-    // clap with `error: unexpected argument '--api' found`. They must still
-    // PARSE so existing commands keep working.
-    #[test]
-    fn generate_controller_still_accepts_legacy_kind_flags() {
-        for flag in ["--api", "--html", "--htmx"] {
-            let parsed =
-                Cli::try_parse_from(["loco", "generate", "controller", "notes", "list", flag]);
-            assert!(
-                parsed.is_ok(),
-                "controller {flag} should parse, got: {:?}",
-                parsed.err()
-            );
-        }
-    }
-
-    #[cfg(loco_db)]
-    #[test]
-    fn generate_scaffold_still_accepts_legacy_kind_flags() {
-        for flag in ["--api", "--html", "--htmx"] {
-            let parsed = Cli::try_parse_from([
-                "loco",
-                "generate",
-                "scaffold",
-                "posts",
-                "title:string",
-                flag,
-            ]);
-            assert!(
-                parsed.is_ok(),
-                "scaffold {flag} should parse, got: {:?}",
-                parsed.err()
-            );
-        }
+        // As in Rails, the type may be left out.
+        assert_eq!(field("name"), ("name".to_string(), String::new()));
+        assert!(parse_field(":string").unwrap_err().contains("name:type"));
     }
 
     #[test]
@@ -2708,6 +2776,19 @@ mod tests {
             panic!("expected task command")
         };
         assert!(params.is_empty());
+    }
+
+    #[test]
+    fn removed_flags_are_usage_errors() {
+        for args in [
+            &["loco", "doctor", "--production"][..],
+            &["loco", "generate", "controller", "posts", "--api"],
+            &["loco", "generate", "controller", "posts", "--auth"],
+            &["loco", "generate", "scaffold", "post", "--html"],
+        ] {
+            let err = Cli::try_parse_from(args).err().expect("the flag is gone");
+            assert_eq!(err.exit_code(), 2, "{args:?}");
+        }
     }
 
     // ---- the CLI output contract (see `cli::output`) -------------------

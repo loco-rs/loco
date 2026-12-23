@@ -1,88 +1,64 @@
 use loco_rs::prelude::*;
 
 use crate::{
-    dtos::{
-        common::Page,
-        posts::{PostDetailDto, PostDto},
-    },
     jobs::reading_time_job::ReadingTimeJob,
     models::{
-        posts::{CreateParams, Listing, Post, UpdateParams},
-        users::User,
+        post::{CreateParams, Listing, Post, UpdateParams},
+        user::User,
     },
+    views::posts::{PostDetailView, PostView},
 };
 
-#[debug_handler]
 pub async fn index(
-    State(ctx): State<AppContext>,
-    Query(paging): Query<PaginationQuery>,
+    Query(p): Query<PaginationQuery>,
     Query(listing): Query<Listing>,
 ) -> Result<Response> {
-    let page = Post::published_page(&listing, paging.page, paging.page_size, &ctx.db).await?;
-    format::json(Page::<PostDto>::from_orm(page))
+    let page = Post::published_page(&listing, p.page, p.page_size).await?;
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 
-#[debug_handler]
 pub async fn show(
-    jwt: Option<auth::JWT>,
-    State(ctx): State<AppContext>,
+    MaybeCurrentUser(viewer): MaybeCurrentUser<User>,
     Path(slug): Path<String>,
 ) -> Result<Response> {
-    let viewer = match jwt {
-        Some(jwt) => Some(User::find_by_pid(&jwt.claims.pid, &ctx.db).await?),
-        None => None,
-    };
-    let post = Post::find_detail(&slug, viewer.as_ref(), &ctx.db)
-        .await
-        .required()?;
-    format::json(PostDetailDto::from(post))
+    let post = Post::find_detail(&slug, viewer.as_ref()).await.required()?;
+    format::json(PostDetailView::new(&post))
 }
 
-#[debug_handler]
 pub async fn create(
-    auth: auth::JWTWithUser<User>,
-    State(ctx): State<AppContext>,
+    CurrentUser(user): CurrentUser<User>,
     Json(params): Json<CreateParams>,
 ) -> Result<Response> {
-    let post = Post::create_draft(&auth.user, &params, &ctx.db).await?;
-    let listed = Post::find_listed(post.id, &ctx.db).await?;
-    Ok((StatusCode::CREATED, Json(PostDto::from(listed))).into_response())
+    let post = Post::create_draft(&user, &params).await?;
+    let post = Post::find_listed(post.id).await?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(PostView::new(&post))
 }
 
-#[debug_handler]
 pub async fn update(
-    auth: auth::JWTWithUser<User>,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
     Json(params): Json<UpdateParams>,
 ) -> Result<Response> {
-    let post = Post::find_owned(id, &auth.user, &ctx.db).await?;
-    let post = post.update_with(&params, &ctx.db).await?;
-    format::json(PostDto::from(Post::find_listed(post.id, &ctx.db).await?))
+    let post = post.owned_by(&user)?.update_with(&params).await?;
+    format::json(PostView::new(&Post::find_listed(post.id).await?))
 }
 
-#[debug_handler]
 pub async fn publish(
-    auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    let post = Post::find_owned(id, &auth.user, &ctx.db).await?;
-    let post = post.publish(&ctx.db).await?;
+    let post = post.owned_by(&user)?.publish().await?;
     ReadingTimeJob::perform_later(&ctx, &post).await?;
-    format::json(PostDto::from(Post::find_listed(post.id, &ctx.db).await?))
+    format::json(PostView::new(&Post::find_listed(post.id).await?))
 }
 
-#[debug_handler]
 pub async fn destroy(
-    auth: auth::JWTWithUser<User>,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    Post::find_owned(id, &auth.user, &ctx.db)
-        .await?
-        .destroy()
-        .on(&ctx.db)
-        .await?;
+    post.owned_by(&user)?.destroy().await?;
     format::empty()
 }
