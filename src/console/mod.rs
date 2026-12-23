@@ -5,6 +5,7 @@
 //! blocks on the ORM. `runner` is the way to full Rust: it compiles a file as
 //! an example of the app and runs it with `ctx` and `db` in scope.
 
+mod contain;
 mod http;
 mod reload;
 mod repl;
@@ -14,14 +15,14 @@ mod session;
 use loco_orm::console::rhai::EvalAltResult;
 use tokio::sync::oneshot;
 
-pub use runner::{run_script, runner};
+pub use runner::{run_script, runner, runner_source};
 pub use session::Mode;
 
 use crate::{
     app::{AppContext, Hooks},
     cli::{
-        output::{CliError, OutputFormat},
-        Reply,
+        output::{CliError, ExitCode, OutputFormat},
+        Audit, Reply,
     },
     environment::Environment,
     Error, Result,
@@ -44,10 +45,18 @@ async fn on_console_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'st
 }
 
 /// `cargo loco console`: the prompt, until `exit` or end of input.
-pub async fn console<H: Hooks>(ctx: AppContext, mode: Mode) -> Result<()> {
+///
+/// Ends with exit code 3 when the session refused anything, so a piped script
+/// does not look as if all of it ran. With `audit`, every line is recorded
+/// before it runs.
+pub async fn console<H: Hooks>(
+    ctx: AppContext,
+    mode: Mode,
+    audit: Option<Audit>,
+) -> std::result::Result<(), CliError> {
     let prepared = Prepared::new(ctx, mode).await?;
     let binary = reload::Binary::current();
-    on_console_thread(move || repl::run::<H>(prepared, binary.as_ref())).await?
+    on_console_thread(move || repl::run::<H>(prepared, binary.as_ref(), audit.as_ref())).await?
 }
 
 /// What `eval` prints.
@@ -73,8 +82,14 @@ pub async fn eval<H: Hooks>(
             OutputFormat::Json => loco_orm::console::json(engine, value),
             OutputFormat::Text => loco_orm::console::inspect(engine, value).map(Into::into),
         });
+        let lost = session.protection_lost();
         session.close();
+        if let Some(why) = lost {
+            return Err(protection_lost(&why));
+        }
         match done.value {
+            // The value would hide that part of the expression did not run.
+            _ if !done.refusals.is_empty() => Err(refused(done.refusals.join("; "), mode)),
             Ok(value) => Ok(Evaluated {
                 value,
                 sql: done.sql.into_iter().map(|s| s.sql).collect(),
@@ -108,6 +123,26 @@ fn hint(e: &EvalAltResult) -> Option<String> {
     }
 }
 
+/// The session refused something: exit code 3, as every refusal.
+fn refused(message: String, mode: Mode) -> CliError {
+    CliError::new("read_only", message)
+        .exit(ExitCode::NeedsConfirmation)
+        .hint(if mode == Mode::Sandbox {
+            "rerun without --sandbox; in production also with --write"
+        } else {
+            "rerun with --write to allow writes"
+        })
+}
+
+/// The transaction that protects the database is gone or can write.
+fn protection_lost(why: &str) -> CliError {
+    CliError::new(
+        "protection_lost",
+        format!("stopped: the database no longer protects the session: {why}"),
+    )
+    .exit(ExitCode::NeedsConfirmation)
+}
+
 fn eval_error(e: &EvalAltResult, mode: Mode) -> CliError {
     let message = message(e);
     if let Some(hint) = hint(e) {
@@ -117,7 +152,7 @@ fn eval_error(e: &EvalAltResult, mode: Mode) -> CliError {
         return CliError::new("parse_error", message);
     }
     if mode == Mode::ReadOnly && session::is_write_refusal(&message) {
-        return CliError::new("read_only", message).hint("rerun with --write to allow writes");
+        return refused(message, mode);
     }
     CliError::new("eval_failed", message)
 }

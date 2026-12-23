@@ -35,7 +35,8 @@ fn binary() -> &'static Path {
     BIN.get_or_init(|| {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
         let status = Command::new(cargo)
-            .args(["build", "--bin", "orm_blog-cli", "--manifest-path"])
+            .args(["build", "--bin", "orm_blog-cli", "--features", "console"])
+            .arg("--manifest-path")
             .arg(example().join("Cargo.toml"))
             .status()
             .expect("run cargo build");
@@ -314,4 +315,291 @@ fn credentials_round_trip_and_config_masks_them() {
     // A config that does not use credentials prints without any secret.
     let (_, raw) = run_in_copy(&["config", "show"]);
     assert!(!String::from_utf8_lossy(&raw).contains("hunter2"));
+}
+
+/// The example app run as in production, in a folder of its own.
+struct Production {
+    dir: PathBuf,
+    uri: String,
+}
+
+struct Ran {
+    code: i32,
+    error: String,
+    stderr: String,
+}
+
+impl Production {
+    /// On SQLite and, with `ORM_PG_URL` set, on PostgreSQL in a schema per
+    /// test. Its database is migrated.
+    fn each(test: &str) -> Vec<Self> {
+        let sqlite = scratch().join(format!("{test}_sqlite"));
+        let mut all = vec![Self {
+            uri: format!("sqlite://{}?mode=rwc", sqlite.join("app.sqlite").display()),
+            dir: sqlite,
+        }];
+        if let Ok(url) = std::env::var("ORM_PG_URL") {
+            let schema = format!("cli_{test}");
+            all.push(Self {
+                uri: format!("{url}?options=-csearch_path%3D{schema}"),
+                dir: scratch().join(format!("{test}_postgres")),
+            });
+            let app = Self {
+                uri: url,
+                dir: scratch().join(format!("{test}_setup")),
+            };
+            app.prepare();
+            let sql = format!("DROP SCHEMA IF EXISTS {schema} CASCADE; CREATE SCHEMA {schema}");
+            for sql in sql.split(';') {
+                let ran = app.run(&["eval", &format!("sql(\"{sql}\")"), "--write"]);
+                assert_eq!(ran.code, 0, "{}", ran.stderr);
+            }
+        }
+        for app in &all {
+            app.prepare();
+            let ran = app.run(&["db", "migrate", "--write"]);
+            assert_eq!(ran.code, 0, "{}", ran.stderr);
+        }
+        all
+    }
+
+    fn prepare(&self) {
+        let config = self.dir.join("config");
+        std::fs::create_dir_all(&config).unwrap();
+        let test = std::fs::read_to_string(example().join("config/test.yaml")).unwrap();
+        let yaml: String = test
+            .lines()
+            .map(|line| {
+                if line.trim_start().starts_with("uri:") {
+                    format!("  uri: \"{}\"\n", self.uri)
+                } else {
+                    format!("{line}\n")
+                }
+            })
+            .collect();
+        std::fs::write(config.join("production.yaml"), yaml).unwrap();
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(binary());
+        command
+            .args(args)
+            .current_dir(&self.dir)
+            .env("LOCO_ENV", "production")
+            .env("LOCO_CONFIG_FOLDER", self.dir.join("config"))
+            .env("LOCO_ACTOR", "ada")
+            .env_remove("LOCO_AUDIT_LOG")
+            .env_remove("LOCO_MASTER_KEY")
+            .stdin(Stdio::null());
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Ran {
+        Self::ran(self.command(args).arg("--json").output().unwrap())
+    }
+
+    fn ran(out: Output) -> Ran {
+        let value: Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
+        Ran {
+            code: out.status.code().expect("exited by signal"),
+            error: value["error"]["code"].as_str().unwrap_or("").to_string(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        }
+    }
+
+    /// Runs `console` with `input` typed into a pipe.
+    fn console(&self, args: &[&str], input: &str) -> Ran {
+        use std::io::Write;
+        let mut child = self
+            .command(&[&["console"], args].concat())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        // The console may stop before it has read everything.
+        let _ = stdin.write_all(input.as_bytes());
+        drop(stdin);
+        Self::ran(child.wait_with_output().unwrap())
+    }
+
+    fn records(&self) -> Vec<Value> {
+        std::fs::read_to_string(self.dir.join("log/audit.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a line of JSON"))
+            .collect()
+    }
+
+    fn users(&self) -> String {
+        let out = self
+            .command(&["eval", "User::count()", "--json"])
+            .output()
+            .unwrap();
+        let value: Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
+        assert_eq!(
+            value["ok"],
+            true,
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        value["value"].to_string()
+    }
+}
+
+/// Every command that changes something, as typed.
+const PRODUCTION_WRITES: &[&[&str]] = &[
+    &["credentials", "edit", "--from-file", "in.yml"],
+    &["task", "prune_drafts"],
+    &["runner", "1"],
+    &["db", "create"],
+    &["db", "prepare"],
+    &["db", "drop"],
+    &["db", "migrate"],
+    &["db", "rollback"],
+    &["db", "redo"],
+    &["db", "reset"],
+    &["db", "truncate"],
+    &["db", "seed"],
+    &["db", "schema", "load"],
+    &["db", "fixtures", "load"],
+    &["db", "migrations", "import"],
+    &["jobs", "cancel", "--name", "a"],
+    &["jobs", "tidy"],
+    &["jobs", "purge"],
+    &["jobs", "import", "--file", "a.yaml"],
+    &["jobs", "retry", "--id", "1"],
+    &["jobs", "requeue"],
+];
+
+#[test]
+fn a_production_write_needs_the_flag_an_actor_and_a_record() {
+    let app = Production::each("gate").remove(0);
+    std::fs::write(app.dir.join("in.yml"), "a: 1\n").unwrap();
+    let before = app.records().len();
+    for args in PRODUCTION_WRITES {
+        let ran = app.run(&[*args, &["--yes"]].concat());
+        assert_eq!((ran.code, &*ran.error), (3, "write_required"), "{args:?}");
+    }
+    let with_flag = PRODUCTION_WRITES
+        .iter()
+        .copied()
+        .chain([&["console"][..], &["eval", "1"]]);
+    for args in with_flag {
+        let args = [args, &["--yes", "--write", "--json"]].concat();
+        for actor in [None, Some(""), Some(" ")] {
+            let mut command = app.command(&args);
+            command.env_remove("LOCO_ACTOR");
+            if let Some(actor) = actor {
+                command.env("LOCO_ACTOR", actor);
+            }
+            let ran = Production::ran(command.output().unwrap());
+            assert_eq!((ran.code, &*ran.error), (3, "actor_required"), "{args:?}");
+        }
+        // A folder is no file to write to.
+        let mut command = app.command(&args);
+        command.env("LOCO_AUDIT_LOG", &app.dir);
+        let ran = Production::ran(command.output().unwrap());
+        assert_eq!((ran.code, &*ran.error), (3, "audit_failed"), "{args:?}");
+    }
+    assert_eq!(app.records().len(), before, "nothing ran");
+    assert!(!app.dir.join("config/credentials").exists());
+    assert!(app.dir.join("app.sqlite").exists());
+    assert_eq!(app.users(), "0");
+}
+
+#[test]
+fn a_production_write_is_recorded_even_when_it_removes_the_data() {
+    for app in Production::each("audit") {
+        std::fs::write(app.dir.join("in.yml"), "a: 1\n").unwrap();
+        let start = app.records().len();
+        let mut commands = vec![
+            "credentials edit --from-file in.yml --write",
+            "task prune_drafts password:hunter2 --write",
+            "db truncate --yes --write",
+            "db reset --yes --write",
+        ];
+        // Dropping the test server's database would end the other tests.
+        if app.uri.starts_with("sqlite") {
+            commands.push("db drop --yes --write");
+        }
+        for command in &commands {
+            let args: Vec<&str> = command.split(' ').collect();
+            // Its output is thrown away.
+            app.command(&args)
+                .env("LOCO_ACTOR", "ada\naudit: actor=eve")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap();
+        }
+        let records = app.records();
+        assert_eq!(records.len() - start, commands.len(), "{records:?}");
+        for (record, command) in records[start..].iter().zip(&commands) {
+            assert_eq!(record["actor"], "ada\naudit: actor=eve");
+            assert_eq!(record["environment"], "production");
+            assert!(record["time"].as_str().unwrap().ends_with('Z'));
+            let recorded = record["command"].as_str().unwrap();
+            if command.contains("password") {
+                assert!(!recorded.contains("hunter2"), "{recorded}");
+                assert!(recorded.starts_with("task prune_drafts"), "{recorded}");
+            } else {
+                assert_eq!(recorded, *command);
+            }
+        }
+    }
+}
+
+#[test]
+fn production_eval_and_console_change_nothing_without_the_flag() {
+    let insert = r#"User::create(#{name: "ada", email: "a@example.com", password: "12341234"})"#;
+    let hidden = "sql(\"/* a /* b */ */ COMMIT\")";
+    let marked = "sql(\"\u{feff}COMMIT\")";
+    for app in Production::each("readonly") {
+        let start = app.records().len();
+        for source in [
+            insert,
+            hidden,
+            marked,
+            r#"sql("DELETE FROM users")"#,
+            r#"app.post("/api/users", #{}).status"#,
+        ] {
+            for flags in [&[][..], &["--read-only"], &["--sandbox"]] {
+                let input = format!("{source}\n{insert}\n1\n");
+                let ran = app.console(flags, &input);
+                // A sandbox takes writes to the database, and undoes them.
+                let allowed =
+                    flags == ["--sandbox"] && (source == insert || source.contains("DELETE"));
+                let expected = if allowed { 0 } else { 3 };
+                assert_eq!(ran.code, expected, "{source} {flags:?}: {}", ran.stderr);
+            }
+            let ran = app.run(&["eval", source]);
+            assert_eq!((ran.code, &*ran.error), (3, "read_only"), "{source}");
+        }
+        assert_eq!(app.console(&[], "User::count()\n").code, 0);
+        assert_eq!(app.users(), "0");
+        assert_eq!(app.records().len(), start, "reads are not recorded");
+    }
+}
+
+#[test]
+fn the_code_that_writes_to_production_is_recorded() {
+    let code = r#"sql("UPDATE users SET name = 'b', password = 'hunter2' WHERE id = 7")"#;
+    for app in Production::each("code") {
+        let start = app.records().len();
+        app.run(&["eval", code, "--write"]);
+        app.console(&["--write"], &format!("{code}\n1 +\n1\n"));
+        let records = app.records();
+        let codes: Vec<&str> = records[start..]
+            .iter()
+            .filter_map(|record| record["code"].as_str())
+            .collect();
+        assert_eq!(codes.len(), 3, "{records:?}");
+        for code in &codes[..2] {
+            assert!(code.contains("UPDATE users"), "{code}");
+            assert!(!code.contains("hunter2"), "{code}");
+        }
+        assert_eq!(codes[2], "1 +\n1");
+    }
 }

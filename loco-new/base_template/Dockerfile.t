@@ -46,7 +46,7 @@ COPY assets/shared.ftl assets/shared.ftl
 {%- elif settings.asset and settings.asset.kind in ["client", "inertia"] %}
 COPY --from=frontend /app/frontend/dist frontend/dist
 {%- endif %}
-RUN mkdir -p storage && chown app:app storage
+RUN mkdir -p storage log && chown app:app storage log
 USER app
 EXPOSE 5150
 ENTRYPOINT ["/app/bin/docker-entrypoint"]

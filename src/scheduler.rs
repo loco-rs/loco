@@ -204,7 +204,7 @@ impl Job {
             Ok(shell_process(&self.run))
         } else {
             // `--write`: a configured task is meant to run, in production too;
-            // the audit line names the scheduler unless `LOCO_ACTOR` does.
+            // the audit record names the scheduler unless `LOCO_ACTOR` does.
             let write = (*environment == Environment::Production).then(|| "--write".to_string());
             let task = duct::cmd(
                 binary_path,
@@ -213,11 +213,7 @@ impl Job {
                     .chain(std::iter::once("task".to_string()))
                     .chain(self.task_arguments()?),
             );
-            Ok(if std::env::var_os(crate::env_vars::ACTOR).is_none() {
-                task.env(crate::env_vars::ACTOR, "scheduler")
-            } else {
-                task
-            })
+            Ok(task)
         }
     }
 }
@@ -237,6 +233,10 @@ impl JobDescription {
 
     fn run_process(&self, process: &duct::Expression) -> io::Result<std::process::Output> {
         let mut exec_job = process.env("LOCO_ENV", self.environment.to_string());
+        // A shell job may call the app's own commands, which ask for an actor too.
+        if needs_actor(crate::env_vars::var(crate::env_vars::ACTOR).as_deref()) {
+            exec_job = exec_job.env(crate::env_vars::ACTOR, "scheduler");
+        }
         exec_job = match self.output {
             Output::Silent => exec_job.stdout_null().stderr_null(),
             Output::STDOUT => exec_job,
@@ -244,6 +244,11 @@ impl JobDescription {
 
         exec_job.run()
     }
+}
+
+/// Whether nothing names who runs the scheduler's production writes.
+fn needs_actor(set: Option<&str>) -> bool {
+    set.is_none_or(|actor| actor.trim().is_empty())
 }
 
 fn shell_process(command: &str) -> duct::Expression {
@@ -701,6 +706,39 @@ jobs:
             Scheduler::new::<AppHook>(&config, &Environment::Test),
             Err(Error::IO(error)) if error.kind() == io::ErrorKind::InvalidInput
         ));
+    }
+
+    #[test]
+    fn an_empty_actor_is_no_actor() {
+        assert!(needs_actor(None));
+        assert!(needs_actor(Some("")));
+        assert!(needs_actor(Some(" ")));
+        assert!(!needs_actor(Some("ada")));
+    }
+
+    /// A shell job may call the app's own commands, which ask for an actor.
+    #[cfg(unix)]
+    #[test]
+    fn a_shell_job_gets_an_actor() {
+        let job = Job {
+            run: "printf %s \"$LOCO_ACTOR\"".to_string(),
+            shell: true,
+            run_on_start: false,
+            cron: "* * * * * *".to_string(),
+            tags: None,
+            output: Some(Output::STDOUT),
+        };
+        let description =
+            job.prepare_command(Path::new("unused"), &Output::STDOUT, &Environment::Test);
+        let process = job
+            .prepare_process(Path::new("unused"), &Environment::Test)
+            .unwrap();
+        let result = description.run_process(&process.stdout_capture()).unwrap();
+        let actor = String::from_utf8(result.stdout).unwrap();
+        assert!(!actor.trim().is_empty());
+        if needs_actor(crate::env_vars::var(crate::env_vars::ACTOR).as_deref()) {
+            assert_eq!(actor, "scheduler");
+        }
     }
 
     #[cfg(unix)]

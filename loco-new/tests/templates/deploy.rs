@@ -44,6 +44,8 @@ fn deploy_files(
         dockerfile.contains("COPY --from=frontend /app/frontend/dist frontend/dist"),
         matches!(asset, AssetsOption::Clientside | AssetsOption::Inertia)
     );
+    // The audit file goes into log/, and the app does not run as root.
+    assert!(dockerfile.contains("chown app:app storage log"));
     let entrypoint = read(&generator, "bin/docker-entrypoint");
     assert!(entrypoint.contains("my_app-cli start --all"));
     assert_eq!(

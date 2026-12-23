@@ -500,15 +500,29 @@ pub async fn create_context<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<AppContext> {
-    Box::pin(create_context_on::<H>(environment, config, false)).await
+    Box::pin(create_context_on::<H>(environment, config, Pinned::No)).await
 }
 
-/// [`create_context`], with `ctx.db` pinned to one transaction that is never
-/// committed when `pinned` is set (a test's database: [`loco_orm::Db::pinned`]).
+/// How the context's database is held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pinned {
+    /// A pool.
+    No,
+    /// One transaction that is never committed: a test's database
+    /// ([`loco_orm::Db::pinned`]).
+    #[cfg(all(loco_db, feature = "testing"))]
+    Yes,
+    /// One transaction that also refuses what it cannot undo, or every write: the
+    /// console's database ([`loco_orm::Db::pinned_protected`]).
+    #[cfg(all(loco_db, feature = "console"))]
+    Protected(loco_orm::Protection),
+}
+
+/// [`create_context`], with `ctx.db` held as `pinned` says.
 pub(crate) async fn create_context_on<H: Hooks>(
     environment: &Environment,
     config: Config,
-    pinned: bool,
+    pinned: Pinned,
 ) -> Result<AppContext> {
     if config.logger.pretty_backtrace {
         // SAFETY: `create_context` runs during boot, before the server or any
@@ -531,9 +545,15 @@ pub(crate) async fn create_context_on<H: Hooks>(
     #[cfg(loco_db)]
     db::encryption::install(&[&config.credentials, &db::encryption::MasterKey])?;
     // Everything built from here on (the cache, the hooks, the router) holds
-    // the pinned handle, so all of it runs inside the test's transaction.
+    // the pinned handle, so all of it runs inside its transaction.
     #[cfg(loco_db)]
-    let db = if pinned { db.pinned().await? } else { db };
+    let db = match pinned {
+        Pinned::No => db,
+        #[cfg(feature = "testing")]
+        Pinned::Yes => db.pinned().await?,
+        #[cfg(feature = "console")]
+        Pinned::Protected(protection) => db.pinned_protected(protection).await?,
+    };
     #[cfg(not(loco_db))]
     let _ = pinned;
 

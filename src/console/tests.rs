@@ -9,11 +9,12 @@ use serde_json::{json, Value};
 
 use super::{
     console_mode, on_console_thread,
-    repl::{read_lines, Input},
+    repl::{read_lines, End, Input},
     session::{Mode, Prepared, Session},
 };
 use crate::{
     app::{AppContext, Hooks},
+    cli::output::{CliError, ExitCode},
     controller::RouteSet,
     describe::Models,
     environment::Environment,
@@ -62,6 +63,40 @@ mod handlers {
         Ok(post.create().await?.title)
     }
 
+    /// Uses everything of `ctx` that a read should leave alone.
+    pub async fn report(
+        axum::extract::State(ctx): axum::extract::State<crate::app::AppContext>,
+        axum::extract::Path(what): axum::extract::Path<String>,
+    ) -> crate::Result<String> {
+        use crate::jobs::Job;
+        let path = std::path::Path::new("kept.txt");
+        match what.as_str() {
+            "mail" => {
+                ctx.mailer
+                    .mail(&crate::mailer::Email {
+                        to: "ann@example.com".to_string(),
+                        ..Default::default()
+                    })
+                    .await?;
+            }
+            "job" => {
+                super::NoteJob::perform_later(&ctx, &crate::jobs::Json(1)).await?;
+            }
+            "store" => ctx.storage.upload(path, &"new".into()).await?,
+            "unstore" => ctx.storage.delete(path).await?,
+            "cache" => ctx.cache.insert("kept", &"new").await?,
+            "uncache" => {
+                ctx.cache.remove("kept").await?;
+            }
+            _ => {
+                let stored: String = ctx.storage.download(path).await?;
+                let cached = ctx.cache.get::<String>("kept").await?;
+                return Ok(format!("{stored} {}", cached.unwrap_or_default()));
+            }
+        }
+        Ok("done".to_string())
+    }
+
     pub async fn login() -> ([(&'static str, &'static str); 1], &'static str) {
         ([("set-cookie", "sid=abc; HttpOnly; Path=/")], "in")
     }
@@ -72,6 +107,17 @@ mod handlers {
             value.unwrap_or("-").to_string()
         };
         format!("{} {}", read("cookie"), read("x-token"))
+    }
+}
+
+struct NoteJob;
+
+impl crate::jobs::Job for NoteJob {
+    type Args = crate::jobs::Json<i64>;
+
+    async fn perform(ctx: &AppContext, _: Self::Args) -> crate::Result<()> {
+        ctx.cache.insert("job", &"ran").await?;
+        Ok(())
     }
 }
 
@@ -86,6 +132,7 @@ impl Hooks for App {
     fn routes(routes: &mut RouteSet) {
         routes.get("/posts/{id}", handlers::show);
         routes.post("/posts", handlers::create);
+        routes.get("/report/{what}", handlers::report);
         routes.get("/login", handlers::login);
         routes.get("/whoami", handlers::whoami);
     }
@@ -343,6 +390,208 @@ async fn a_read_only_session_refuses_every_write() {
     }
 }
 
+/// Text in front of a statement does not change what the statement is.
+#[tokio::test]
+async fn a_disguised_statement_is_refused_too() {
+    for ctx in databases("disguised").await {
+        for mode in [Mode::ReadOnly, Mode::Sandbox] {
+            with_session(&ctx, mode, |s| {
+                for end in [
+                    "/* a /* b */ */ COMMIT",
+                    "/* a /* b */ COMMIT; --*/",
+                    "\u{feff}COMMIT",
+                    "SELECT 1; COMMIT",
+                ] {
+                    let line = format!("sql({})", json!(end));
+                    let done = s.eval(&line, console::json);
+                    assert!(done.value.is_err(), "{end:?}");
+                    let write = r#"sql("INSERT INTO console_posts (title) VALUES ('a')")"#;
+                    let _ = eval(s, write);
+                }
+                assert!(s.refused());
+                assert_eq!(s.protection_lost(), None);
+            })
+            .await;
+        }
+        with_session(&ctx, Mode::ReadWrite, |s| assert_eq!(posts(s), 1)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_function_that_acts_outside_the_transaction_is_refused() {
+    for ctx in databases("functions").await {
+        let calls: &[&str] = match ctx.db.dialect() {
+            loco_orm::Dialect::Postgres => &[
+                "SELECT pg_advisory_lock(1)",
+                "SELECT pg_notify('a', 'b')",
+                "SELECT nextval('console_posts_id_seq')",
+                "SELECT set_config('transaction_read_only', 'off', false)",
+                "COPY console_posts TO '/tmp/console_posts'",
+            ],
+            _ => &["ATTACH 'other.sqlite' AS other", "PRAGMA query_only = 0"],
+        };
+        with_session(&ctx, Mode::ReadOnly, move |s| {
+            for call in calls {
+                let done = s.eval(&format!("sql({})", json!(call)), console::json);
+                assert!(done.value.is_err(), "{call}");
+                assert!(!done.refusals.is_empty(), "{call}");
+            }
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn only_reading_requests_are_sent() {
+    for mut ctx in databases("requests").await {
+        for (mode, environment) in [
+            (Mode::ReadOnly, Environment::Test),
+            (Mode::Sandbox, Environment::Production),
+        ] {
+            ctx.environment = environment;
+            with_session(&ctx, mode, |s| {
+                for send in [
+                    r#"app.post("/posts", #{title: "b"})"#,
+                    r#"app.put("/posts/1", #{title: "b"})"#,
+                    r#"app.patch("/posts/1", #{title: "b"})"#,
+                    r#"app.delete("/posts/1")"#,
+                ] {
+                    let done = s.eval(&format!("{send}.status"), console::json);
+                    assert_eq!(done.value.unwrap(), json!(403), "{send}");
+                    assert_eq!(done.refusals.len(), 1, "{send}: {:?}", done.refusals);
+                }
+                assert_eq!(
+                    eval(s, r#"app.get("/posts/1").body"#).unwrap(),
+                    json!("first")
+                );
+                assert_eq!(posts(s), 1);
+            })
+            .await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_get_leaves_mail_jobs_files_and_the_cache_alone() {
+    for mut ctx in databases("contained").await {
+        ctx.mailer = crate::mailer::EmailSender::stub();
+        let path = std::path::Path::new("kept.txt");
+        ctx.storage.upload(path, &"old".into()).await.unwrap();
+        ctx.cache.insert("kept", &"old").await.unwrap();
+        with_session(&ctx, Mode::ReadOnly, |s| {
+            let mut get = |what: &str| {
+                let line = format!(r#"app.get("/report/{what}")"#);
+                let status = s.eval(&format!("{line}.status"), console::json);
+                (status.value.unwrap(), status.refusals)
+            };
+            assert_eq!(get("mail"), (json!(200), vec![]));
+            assert_eq!(get("read"), (json!(200), vec![]));
+            for what in ["job", "store", "unstore", "cache", "uncache"] {
+                let (status, refusals) = get(what);
+                assert_eq!(status, json!(500), "{what}");
+                assert!(!refusals.is_empty(), "{what}");
+            }
+            assert_eq!(
+                eval(s, r#"app.get("/report/read").body"#).unwrap(),
+                json!("old old")
+            );
+        })
+        .await;
+        assert_eq!(ctx.mailer.deliveries().count, 0);
+        assert_eq!(ctx.cache.get::<String>("job").await.unwrap(), None);
+        assert_eq!(
+            ctx.cache.get::<String>("kept").await.unwrap().as_deref(),
+            Some("old")
+        );
+    }
+}
+
+/// `eval` fails with status 3 for whatever it refused, also when the script
+/// caught the error or got a response for it.
+#[tokio::test]
+async fn a_refusal_of_eval_exits_3() {
+    for ctx in databases("exits").await {
+        for source in [
+            r#"ConsolePost::create(#{title: "a"})"#,
+            r#"sql("DELETE FROM console_posts")"#,
+            r#"sql("COMMIT")"#,
+            r#"try { sql("DELETE FROM console_posts") } catch { 1 }"#,
+            r#"app.post("/posts", #{title: "b"}).status"#,
+        ] {
+            let error = super::eval::<App>(
+                ctx.clone(),
+                source.to_string(),
+                Mode::ReadOnly,
+                crate::cli::output::OutputFormat::Json,
+            )
+            .await
+            .err()
+            .unwrap_or_else(|| panic!("{source} ran"));
+            assert_eq!(error.exit, ExitCode::NeedsConfirmation, "{source}");
+            assert_eq!(error.code, "read_only", "{source}");
+        }
+    }
+}
+
+/// `INSERT OR ROLLBACK` ends the transaction from inside a statement that a
+/// sandbox allows; another connection can end a PostgreSQL one.
+#[tokio::test]
+async fn a_session_without_its_transaction_stops() {
+    for ctx in databases("stops").await {
+        let postgres = ctx.db.dialect() == loco_orm::Dialect::Postgres;
+        let other = ctx.db.clone();
+        let runtime = tokio::runtime::Handle::current();
+        with_session(&ctx, Mode::Sandbox, move |s| {
+            let ends = if postgres {
+                let pid = eval(s, r#"sql("SELECT pg_backend_pid() AS pid")[0].pid"#).unwrap();
+                let sql = format!("SELECT pg_terminate_backend({pid})");
+                let ended = async { raw::execute(&sql).run().on(&other).await };
+                runtime.block_on(ended).unwrap();
+                "1"
+            } else {
+                r#"sql("INSERT OR ROLLBACK INTO console_posts (id, title) VALUES (1, 'a')")"#
+            };
+            let typed = format!("{ends}\nsql(\"SELECT 1\")\nsql(\"SELECT 2\")\n");
+            let mut input = Input::Pipe(Box::new(std::io::Cursor::new(typed)));
+            let mut out = Vec::new();
+            let end = read_lines(s, &mut input, "> ", None, &mut |_| Ok(()), &mut out).unwrap();
+            assert!(
+                matches!(end, End::ProtectionLost(_)),
+                "{end:?} {postgres} {}",
+                String::from_utf8_lossy(&out)
+            );
+        })
+        .await;
+        if !postgres {
+            with_session(&ctx, Mode::ReadWrite, |s| assert_eq!(posts(s), 1)).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_line_that_cannot_be_recorded_does_not_run() {
+    for ctx in databases("recorded").await {
+        with_session(&ctx, Mode::ReadWrite, |s| {
+            let create = r#"ConsolePost::create(#{title: "a"})"#;
+            let typed = format!("{create}\n{create}\n{create}\n");
+            let mut input = Input::Pipe(Box::new(std::io::Cursor::new(typed)));
+            let mut recorded = Vec::new();
+            let mut record = |line: &str| {
+                if recorded.len() == 1 {
+                    return Err(CliError::new("audit_failed", "full"));
+                }
+                recorded.push(line.to_string());
+                Ok(())
+            };
+            let end = read_lines(s, &mut input, "> ", None, &mut record, &mut Vec::new());
+            assert!(matches!(end, Ok(End::NotRecorded(_))), "{end:?}");
+            assert_eq!(recorded, [create]);
+            assert_eq!(posts(s), 2);
+        })
+        .await;
+    }
+}
+
 #[tokio::test]
 async fn the_prompt_reads_lines_until_exit() {
     let ctx = databases("prompt").await.remove(0);
@@ -350,7 +599,7 @@ async fn the_prompt_reads_lines_until_exit() {
         let typed = "let n = 1;\nn +\n1\nfn f() {\n  40\n}\nf() + n + 1\n\"a\"\nboom(\n\nexit\n7\n";
         let mut input = Input::Pipe(Box::new(typed.as_bytes()));
         let mut out = Vec::new();
-        read_lines(s, &mut input, "> ", None, &mut out).unwrap();
+        read_lines(s, &mut input, "> ", None, &mut |_| Ok(()), &mut out).unwrap();
         String::from_utf8(out).unwrap()
     })
     .await;

@@ -9,7 +9,8 @@ if [ "$#" -gt 0 ]; then
 fi
 {%- if settings.db %}
 
-# A write in production: `--write` allows it, `LOCO_ACTOR` names it in the log.
+# A write in production: `--write` allows it, `LOCO_ACTOR` says who runs it, and
+# it is recorded in log/audit.jsonl. Mount a volume on log/ to keep that file.
 LOCO_ACTOR="${LOCO_ACTOR:-docker-entrypoint}" ./bin/{{settings.module_name}}-cli db prepare --write
 {%- endif %}
 exec ./bin/{{settings.module_name}}-cli start --all
