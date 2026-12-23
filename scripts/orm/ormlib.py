@@ -20,7 +20,9 @@ IN_SCOPE = ("associations", "querying", "persistence", "callbacks",
             "transactions", "migrations", "validations",
             "attributes", "serialization", "misc",
             "adapters", "fixtures", "encryption")
-AREAS = ("arel",) + IN_SCOPE
+# The ActiveModel suite (activemodel/test/cases) is one area with its own shard set (D3850).
+AM_AREA = "activemodel"
+AREAS = ("arel",) + IN_SCOPE + (AM_AREA,)
 
 STATUS_RE = re.compile(
     r"^(?:untriaged|port|compile-fail|na\((?P<reason>R\d\d)\)|deferred\((?P<feature>[a-z0-9_:.-]+)\))$")
@@ -53,7 +55,7 @@ def load_toml(path):
 
 def shard_paths(manifest=MANIFEST):
     out = []
-    for sub in ("ar", "arel"):
+    for sub in ("ar", "arel", "am"):
         root = os.path.join(manifest, sub)
         for d, _, files in os.walk(root):
             out += [os.path.join(d, f) for f in files if f.endswith(".toml")]

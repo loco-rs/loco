@@ -17,10 +17,12 @@ for line in open(os.path.join(vdir, "oracle-conformance-sqlite.jsonl")):
     r = json.loads(line)
     if not r["failed"] and r.get("checks", 0) > 0:
         ok.add(r["id"])
-root = "loco-orm-conformance/manifest/ar"
+root = "loco-orm-conformance/manifest"
 per = collections.defaultdict(list)
-for f in sorted(glob.glob(f"{root}/**/*.toml", recursive=True)):
+shards = sorted(glob.glob(f"{root}/ar/**/*.toml", recursive=True)) + sorted(glob.glob(f"{root}/am/**/*.toml", recursive=True))
+for f in shards:
     rel = os.path.relpath(f, root)
+    rel = rel.removeprefix("ar/")  # ActiveRecord files keep their bare path; ActiveModel's start with am/
     for t in tomllib.load(open(f, "rb")).get("test", []):
         if t.get("status") == "port" and t["id"] not in ok:
             per[rel].append(t["id"])
