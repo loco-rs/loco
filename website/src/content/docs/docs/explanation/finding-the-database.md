@@ -90,6 +90,14 @@ let post = transaction(async |_tx| {
 
 `ctx.db.transaction(async |tx| { .. })` does the same on a database you name. Inside a transaction, `.on(&db)` on that same database joins the transaction rather than taking a second connection, so a helper that takes `db: &Db` and uses `.on(db)` is safe to call from inside one. A `transaction(..)` block inside another one joins the outer transaction.
 
+A guard from `ctx.db.begin()` is not a scope. While one is open, a statement that names no database fails:
+
+```text
+a transaction opened with `begin()` is open here, and this statement does not name it: it would run on another connection, outside the transaction. Add `.on(&tx)`, or use `db.transaction(..)`, whose block runs its statements in the transaction. To run it outside on purpose, name the database: `.on(&db)`
+```
+
+In Rails such a statement joins the transaction, because the thread owns the connection. Here several futures can share a scope (`tokio::join!`), and joining could put one future's write in another's transaction, so Loco asks which one you mean. The check ends with the guard, and other requests, jobs and `loco_rs::spawn`ed tasks are not affected.
+
 ## 4. Tasks you spawn yourself
 
 `tokio::spawn` starts the task outside the caller's scope, so its statements fail with "no database in scope". Use `loco_rs::spawn` instead. It takes the same future and carries the caller's database and [clock](/docs/how-to/request-tests#6-move-the-clock-instead-of-sleeping) into the task:
@@ -106,6 +114,8 @@ loco_rs::spawn(async move {
     }
 });
 ```
+
+A statement that fails this way is never silent: when its error is dropped with the task, it is logged with the place of the statement and sent to [`ctx.errors`](/docs/how-to/see-what-a-request-did). A new app also has a `clippy.toml` that makes clippy point at `tokio::spawn`.
 
 `loco_rs::spawn` returns tokio's `JoinHandle`, so you can also await the task's result.
 
@@ -150,10 +160,10 @@ Tests that run in parallel in one binary and each open their own database are in
 
 ## 6. When no database is found
 
-A statement outside every scope, with no `.on(..)`, fails with `Error::Configuration`:
+A statement outside every scope, with no `.on(..)`, fails with `orm::Error::Scope`:
 
 ```text
-no database in scope: run this inside db.scope(..) or name the database with .on(&db)
+no database in scope: run this inside db.scope(..) or name the database with .on(&db). A task started with `tokio::spawn` is outside the scope: start it with Loco's `spawn`
 ```
 
 In a request that becomes a `500`. The usual causes:

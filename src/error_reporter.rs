@@ -16,7 +16,8 @@
 //! ```
 //!
 //! A server error a request answers with is reported by itself, unless the
-//! request already reported one.
+//! request already reported one. So is a statement that had no database in
+//! scope and whose error nobody looked at (a dropped `tokio::spawn`).
 
 use std::{
     fmt,
@@ -155,6 +156,31 @@ impl ErrorReporter {
             context,
             handled: false,
         });
+    }
+
+    /// Report the statements that had no database to run on and whose result
+    /// was dropped, as in a fire-and-forget `tokio::spawn`: nobody else will.
+    /// Such a task belongs to no app, so the app that booted last takes them.
+    #[cfg(loco_db)]
+    pub(crate) fn take_unseen_scope_errors(&self) {
+        let errors = self.clone();
+        loco_orm::error::on_unseen_scope_error(
+            &["loco_rs::", "axum::", "tower::"],
+            move |message, place| {
+                // Logged here: the `log` sink leaves an unhandled error to its
+                // request, and there is none.
+                tracing::error!(
+                    error.msg = %message,
+                    place = place.unwrap_or("unknown"),
+                    "a statement did not run, and its error was dropped"
+                );
+                let mut context = instrumentation::request_context().unwrap_or_default();
+                if let Some(place) = place {
+                    context.insert("place".to_string(), Value::String(place.to_string()));
+                }
+                errors.report_unhandled(message, instrumentation::filtered_context(context));
+            },
+        );
     }
 
     fn send(&self, report: &ErrorReport) {

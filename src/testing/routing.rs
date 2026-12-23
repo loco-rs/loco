@@ -15,12 +15,9 @@
 
 use axum::http::Method;
 
-use crate::{
-    app::AppContext,
-    controller::{
-        routing::{HandlerTarget, RouteTable},
-        PathArgs,
-    },
+use crate::controller::{
+    routing::{HandlerTarget, RouteTable},
+    PathArgs,
 };
 
 /// Asserts that `method` at `path` runs `handler` with exactly `params` in
@@ -37,7 +34,7 @@ pub fn assert_recognizes<H, T, const N: usize>(
     handler: H,
     params: [(&str, &str); N],
 ) where
-    H: axum::handler::Handler<T, AppContext>,
+    H: crate::controller::routing::RouteHandler<T>,
     T: 'static,
 {
     let target = HandlerTarget::of(handler);
@@ -78,7 +75,7 @@ pub fn assert_generates<H, T, const N: usize>(
     handler: H,
     params: [(&str, &str); N],
 ) where
-    H: axum::handler::Handler<T, AppContext>,
+    H: crate::controller::routing::RouteHandler<T>,
     T: 'static,
 {
     let built = if N == 0 {
@@ -105,7 +102,7 @@ pub fn assert_routing<H, T, const N: usize>(
     handler: H,
     params: [(&str, &str); N],
 ) where
-    H: axum::handler::Handler<T, AppContext> + Clone,
+    H: crate::controller::routing::RouteHandler<T> + Clone,
     T: 'static,
 {
     assert_recognizes(table, (method, path), handler.clone(), params);

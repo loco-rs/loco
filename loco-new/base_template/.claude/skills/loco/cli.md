@@ -420,7 +420,7 @@ Validate and diagnose configurations
 
 - `-c, --config`: print out the current configurations
 - `-p, --production`: Deprecated alias for `--environment production`
-- `--wiring`: Check that every file under `src/{controllers,jobs,tasks,mailers, initializers}` is declared with `mod`, and that every job and task is registered in `src/app.rs`
+- `--wiring`: Check that every file under `src/{controllers,jobs,tasks,mailers, initializers,models,migrations}` is declared with `mod`, and that every job, task, model and migration is registered
 
 With `--json`: `checks` (array), `environment` (string), `config` (object)
 

@@ -296,6 +296,8 @@ impl ErrorKind {
     }
 }
 
+mod scope;
+pub use scope::{on_unseen_scope_error, ScopeError};
 mod validation;
 pub use validation::ValidationErrors;
 
@@ -715,6 +717,9 @@ pub enum Error {
     Warning(Box<Warning>),
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
+    /// A statement without `.on(..)` that had no database to run on, or that would have missed
+    /// the open [`Db::begin`](crate::Db::begin) guard. Logged when it is dropped unseen.
+    Scope(ScopeError),
     /// Rails `ConnectionNotDefined`: no database is registered for the connection name, shard and role asked for
     /// (`connected_to(role: :reading, shard: :foo)`). Carries Rails' `connection_name`, `shard` and `role`.
     ConnectionNotDefined {
@@ -1066,7 +1071,9 @@ impl Error {
             Self::PoolClosed => "pool_closed",
             Self::AsyncCanceled => "async_canceled",
             Self::Warning(_) => "warning",
-            Self::Configuration(_) | Self::ConnectionNotDefined { .. } => "configuration",
+            Self::Configuration(_) | Self::Scope(_) | Self::ConnectionNotDefined { .. } => {
+                "configuration"
+            }
             Self::Io { .. } => "io",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
@@ -1241,6 +1248,7 @@ impl fmt::Display for Error {
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::AsyncCanceled => f.write_str("the asynchronous query was canceled"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
+            Self::Scope(error) => write!(f, "configuration: {error}"),
             Self::ConnectionNotDefined {
                 connection_name,
                 shard,

@@ -20,7 +20,7 @@ use loco_orm::{raw, Current, Db, Executor, Role};
 /// Whether the current task is inside a transaction block on `db`'s pool, so
 /// that `.on(&db)` joins it. A task in no scope at all is not.
 pub fn in_block_on(db: &Db) -> bool {
-    let Ok(current) = Current::get() else {
+    let Some(current) = Current::__peek() else {
         return false;
     };
     current.transaction_uuid().is_some()

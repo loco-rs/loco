@@ -58,6 +58,16 @@ The one exception is an ORM error (`Orm`, or `Model` wrapping one): a missing ro
 
 The full variant → status table, including `Validation` (→ 422 by default, from the `validator` crate) and `JsonRejection` (→ axum's own rejection status), is in the [Error model reference](/docs/reference/errors).
 
+A response body that does not serialize is one of these. The log names the type and the reason, and the client gets the plain 500. As in Rails when a view raises, it happens after the handler's work: a row the handler saved stays saved. Where the two belong together, build the response inside the `transaction(..)` block, so that its error rolls the write back:
+
+```rust
+let response = transaction(async |_tx| {
+    let post = Post::new().set(Post::title, "Hello").create().await?;
+    format::json(PostView::from(post))
+})
+.await?;
+```
+
 ## 3. Return an arbitrary status: `Error::CustomError`
 
 When none of the built-in helpers fit — a `409 Conflict`, a `429 Too Many Requests`, a body shape the framework doesn't produce — build one directly:

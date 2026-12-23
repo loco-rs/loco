@@ -409,7 +409,9 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
     match cmd {
         // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
+            crate::doctor::check_migrations::<H>()?;
             db::cli_migrator::<H>(&app_context.db).up().await?;
+            crate::doctor::warn_of_schema::<H>(&app_context.db).await;
         }
         RunDbCommand::Down(steps) => {
             db::cli_migrator::<H>(&app_context.db).down(steps).await?;
@@ -422,6 +424,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
+            crate::doctor::check_migrations::<H>()?;
             say!("{}", db::status_table::<H>(&app_context.db).await?);
         }
         RunDbCommand::Truncate => {
@@ -597,6 +600,8 @@ pub(crate) async fn create_context_on<H: Hooks>(
     #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 
+    crate::jobs::keep_listed::<H>(&ctx);
+
     // Scoped to this app's database: there is no process default.
     #[cfg(loco_db)]
     let ctx = {
@@ -613,6 +618,9 @@ pub(crate) async fn create_context_on<H: Hooks>(
     };
     #[cfg(not(loco_db))]
     let ctx = H::after_context(ctx).await?;
+    // Last: `after_context` may have replaced the reporter.
+    #[cfg(loco_db)]
+    ctx.errors.take_unseen_scope_errors();
     Ok(ctx)
 }
 
@@ -741,6 +749,7 @@ pub async fn run_app<H: Hooks>(
         }
     };
     let result = result?;
+    crate::doctor::warn_at_boot::<H>(&result.app_context).await;
     // `/up` answers 200 from here on.
     result
         .app_context

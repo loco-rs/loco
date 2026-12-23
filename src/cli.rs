@@ -217,8 +217,8 @@ enum Commands {
         #[arg(short, long, action)]
         production: bool,
         /// Check that every file under `src/{controllers,jobs,tasks,mailers,
-        /// initializers}` is declared with `mod`, and that every job and task is
-        /// registered in `src/app.rs`.
+        /// initializers,models,migrations}` is declared with `mod`, and that
+        /// every job, task, model and migration is registered.
         ///
         /// Run from the project root.
         #[arg(long, action, conflicts_with = "config")]
@@ -1601,6 +1601,10 @@ async fn dispatch_common<H: Hooks>(
         }
         Commands::Describe {} => {
             let app = crate::describe::describe::<H>();
+            #[cfg(loco_db)]
+            for note in doctor::unlisted_model_notes::<H>() {
+                eprintln!("note: {note}");
+            }
             return Ok(Reply {
                 json: serde_json::to_value(&app).map_err(Error::from)?,
                 text: app.to_text(),

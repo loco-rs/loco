@@ -14,7 +14,7 @@ use std::{
     fmt::{Display, Write as _},
 };
 
-use crate::{app::AppContext, controller::scope, Error, Result};
+use crate::{controller::scope, Error, Result};
 
 /// The values that fill a route's `{params}`; build one with
 /// [`PathArgs::positional`] or [`PathArgs::named`] when implementing
@@ -313,7 +313,8 @@ pub(super) fn name_matches(full: &str, name: &str) -> bool {
 ///
 /// This reads the app's route table from the request, job or task that is
 /// running (a test's block too). In code that runs in none of them use
-/// [`AppContext::path`] or [`AppContext::url_for`].
+/// [`AppContext::path`](crate::app::AppContext::path) or
+/// [`AppContext::url_for`](crate::app::AppContext::url_for).
 ///
 /// # Errors
 ///
@@ -321,7 +322,7 @@ pub(super) fn name_matches(full: &str, name: &str) -> bool {
 /// [`RouteTable::path`](super::RouteTable::path).
 pub fn path<H, T>(handler: H, params: impl PathParams) -> Result<String>
 where
-    H: axum::handler::Handler<T, AppContext>,
+    H: crate::controller::routing::RouteHandler<T>,
     T: 'static,
 {
     scope::routes()

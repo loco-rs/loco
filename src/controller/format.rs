@@ -83,6 +83,29 @@ pub fn text(t: &str) -> Result<Response> {
     render().text(t)
 }
 
+/// What [`json()`] sends: any type that is [`Serialize`]. The trait is here for the error a type
+/// that is not one gets, which is most often a model.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be sent as JSON: it does not implement `serde::Serialize`",
+    label = "not a response body",
+    note = "if this is a model, do not derive `Serialize` on it: every column would go on the wire, private ones too. Write a struct in `src/views/` with the fields to show, derive `Serialize` on that, and send `format::json(PostView::from(post))`",
+    note = "if it is already a type of your own for the response, add `#[derive(serde::Serialize)]` to it"
+)]
+pub trait JsonBody: Serialize {}
+
+#[diagnostic::do_not_recommend]
+impl<T: Serialize> JsonBody for T {}
+
+/// The error of a response body that does not serialize: names the type, and says what the
+/// handler already did.
+pub(crate) fn not_serialized<T>(err: &serde_json::Error) -> crate::Error {
+    crate::Error::Message(format!(
+        "the response was not sent: `{}` does not serialize to JSON: {err}. What the handler \
+         wrote to the database before this is saved",
+        std::any::type_name::<T>()
+    ))
+}
+
 /// Returns a JSON response containing the provided data.
 ///
 /// # Example:
@@ -106,9 +129,9 @@ pub fn text(t: &str) -> Result<Response> {
 ///
 /// # Errors
 ///
-/// Currently this function doesn't return any error. this is for feature
-/// functionality
-pub fn json<T: Serialize>(t: T) -> Result<Response> {
+/// When `t` does not serialize: a `500` whose log line names the type. The
+/// handler has run by then, so its writes are saved, as in Rails.
+pub fn json<T: JsonBody>(t: T) -> Result<Response> {
     render().json(t)
 }
 
@@ -252,9 +275,9 @@ pub fn respond_to(format: &RespondTo) -> Responder<'_> {
 pub fn respond_with<V, S>(v: &V, format: &RespondTo, key: &str, data: S) -> Result<Response>
 where
     V: ViewRenderer,
-    S: Serialize,
+    S: JsonBody,
 {
-    let data = serde_json::to_value(data)?;
+    let data = serde_json::to_value(data).map_err(|err| not_serialized::<S>(&err))?;
     respond_to(format)
         .html(|| view(v, key, &data))
         .json(|| json(&data))
@@ -486,21 +509,15 @@ impl RenderBuilder {
 
     /// Finalize and return a JSON response
     ///
-    /// Mirrors `axum::Json`'s behavior: this is infallible with respect to
-    /// serialization. If `item` fails to serialize, a `500 Internal Server
-    /// Error` response with a `text/plain` body describing the error is
-    /// returned instead of propagating an `Err`, exactly like
-    /// `axum::Json::into_response` does.
-    ///
     /// # Errors
     ///
-    /// This function will return an error if IO fails while writing the
-    /// response (e.g. an invalid status/header was set earlier on this
-    /// builder). It will not return an error due to `item` failing to
-    /// serialize.
+    /// When `item` does not serialize, or an invalid status or header was set
+    /// earlier on this builder. The error names the type and what failed; it
+    /// is logged and reported like any other error a handler returns, and the
+    /// client gets a plain `500`.
     pub fn json<T>(self, item: T) -> Result<Response>
     where
-        T: Serialize,
+        T: JsonBody,
     {
         let mut buf = BytesMut::with_capacity(128).writer();
         match serde_json::to_writer(&mut buf, &item) {
@@ -511,15 +528,7 @@ impl RenderBuilder {
                     HeaderValue::from_static("application/json"),
                 )
                 .body(Body::from(buf.into_inner().freeze()))?),
-            Err(err) => Ok((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                [(
-                    header::CONTENT_TYPE,
-                    HeaderValue::from_static("text/plain; charset=utf-8"),
-                )],
-                err.to_string(),
-            )
-                .into_response()),
+            Err(err) => Err(not_serialized::<T>(&err)),
         }
     }
 
@@ -588,6 +597,33 @@ mod tests {
 
     pub fn get_header_from_response(response: &Response<Body>, header: &str) -> Option<String> {
         Some(response.headers().get(header)?.to_str().ok()?.to_string())
+    }
+
+    /// Fails to serialize, like a map whose keys are not strings.
+    #[derive(Serialize)]
+    struct PostView {
+        votes: std::collections::BTreeMap<(i32, i32), i32>,
+    }
+
+    #[tokio::test]
+    async fn a_body_that_does_not_serialize_names_its_type() {
+        let post = || PostView {
+            votes: [((1, 2), 3)].into(),
+        };
+        let wanted = "::PostView` does not serialize to JSON: key must be a string. What the \
+                      handler wrote to the database before this is saved";
+        let err = json(post()).expect_err("not serializable").to_string();
+        assert!(err.contains(wanted), "{err}");
+
+        // `Json(..)` returned as the response goes the same way, and the client sees neither the
+        // type nor the reason.
+        let response = crate::controller::Json(post()).into_response();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = response_body_to_string(response).await;
+        assert!(
+            !body.contains("PostView") && !body.contains("key must"),
+            "{body}"
+        );
     }
 
     #[tokio::test]
@@ -922,25 +958,24 @@ mod tests {
         );
     }
 
-    /// Previously-divergent path: on JSON serialization failure, the free
-    /// `json()` (backed by `axum::Json`) always returned `Ok` with an
-    /// internal 500 response, while `RenderBuilder::json` propagated a Rust
-    /// `Err` via `?` on `serde_json::to_writer`. Both are now converged onto
-    /// `axum::Json`'s infallible behavior.
+    /// A body that does not serialize is the same error, and the same 500, from
+    /// `json()`, `render().json()` and the `Json` type.
     #[tokio::test]
-    async fn json_serialization_failure_converges_on_axum_json_shape() {
-        let via_free = json(FailSerialize).unwrap();
-        let via_builder = render().json(FailSerialize).unwrap();
-        let via_axum_json = crate::controller::Json(FailSerialize).into_response();
+    async fn json_serialization_failure_is_the_same_error_everywhere() {
+        let from_free = json(FailSerialize).unwrap_err();
+        let from_builder = render().json(FailSerialize).unwrap_err();
+        assert_eq!(from_free.to_string(), from_builder.to_string());
 
-        assert_eq!(via_free.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let from_type = crate::controller::Json(FailSerialize).into_response();
+        assert_eq!(from_type.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let from_type = response_signature(from_type).await;
         assert_eq!(
-            response_signature(via_free).await,
-            response_signature(via_builder).await
+            response_signature(from_free.into_response()).await,
+            from_type
         );
         assert_eq!(
-            response_signature(json(FailSerialize).unwrap()).await,
-            response_signature(via_axum_json).await
+            response_signature(from_builder.into_response()).await,
+            from_type
         );
     }
 

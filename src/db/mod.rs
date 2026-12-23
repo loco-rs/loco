@@ -464,6 +464,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 
     if config.auto_migrate {
         tracing::info!("auto migrating");
+        crate::doctor::check_migrations::<H>()?;
         migrate::<H>(&ctx.db).await?;
     }
 

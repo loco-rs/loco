@@ -25,6 +25,8 @@ use crate::{
 pub struct Models {
     #[cfg(loco_db)]
     entries: Vec<ModelInfo>,
+    #[cfg(loco_db)]
+    schema: Vec<CheckSchema>,
     #[cfg(all(feature = "console", loco_db))]
     console: Vec<fn(&mut loco_orm::console::rhai::Engine)>,
 }
@@ -57,12 +59,14 @@ impl Models {
 
     #[cfg(loco_db)]
     fn add<M: loco_orm::Model>(&mut self) -> bool {
+        crate::doctor::record_model(std::any::type_name::<M>());
         let new = !self
             .entries
             .iter()
             .any(|m| m.name == M::NAME && m.table == M::TABLE);
         if new {
             self.entries.push(ModelInfo::of::<M>());
+            self.schema.push(check_schema::<M>);
         }
         new
     }
@@ -74,6 +78,24 @@ impl Models {
         &self.entries
     }
 
+    /// Where a model and its table disagree in a way that fails at run time: a
+    /// missing table or column, or a column that takes `NULL` under a field
+    /// that is not an `Option`. One line each, with what to change.
+    ///
+    /// Models with a database of their own are left out.
+    ///
+    /// # Errors
+    ///
+    /// When the catalog cannot be read.
+    #[cfg(loco_db)]
+    pub(crate) async fn schema_problems(&self, db: &loco_orm::Db) -> loco_orm::Result<Vec<String>> {
+        let mut problems = Vec::new();
+        for check in &self.schema {
+            problems.extend(check(db).await?);
+        }
+        Ok(problems)
+    }
+
     /// Registers every model on the console's `engine`.
     #[cfg(all(feature = "console", loco_db))]
     pub(crate) fn register_on(&self, engine: &mut loco_orm::console::rhai::Engine) {
@@ -81,6 +103,53 @@ impl Models {
             register(engine);
         }
     }
+}
+
+#[cfg(loco_db)]
+type CheckSchema = for<'a> fn(
+    &'a loco_orm::Db,
+) -> std::pin::Pin<
+    Box<dyn Future<Output = loco_orm::Result<Vec<String>>> + Send + 'a>,
+>;
+
+/// The problems of `M` for [`Models::schema_problems`].
+#[cfg(loco_db)]
+fn check_schema<M: loco_orm::Model>(
+    db: &loco_orm::Db,
+) -> std::pin::Pin<Box<dyn Future<Output = loco_orm::Result<Vec<String>>> + Send + '_>> {
+    use loco_orm::migrate::DriftKind;
+    Box::pin(async move {
+        if M::DATABASE != loco_orm::Base::ROOT {
+            return Ok(vec![]);
+        }
+        let (model, table) = (M::NAME, M::TABLE);
+        let drifts = db.check_schema::<M>().await?;
+        Ok(drifts
+            .into_iter()
+            .filter_map(|drift| {
+                let column = drift.column.unwrap_or_default();
+                let nullable = M::COLUMNS
+                    .iter()
+                    .any(|info| info.name == column && info.nullable);
+                match drift.kind {
+                    DriftKind::MissingTable => Some(format!(
+                        "`{model}`: the table `{table}` does not exist. Write the migration that \
+                         creates it, or run `cargo loco db migrate`"
+                    )),
+                    DriftKind::MissingColumn => Some(format!(
+                        "`{model}.{column}`: the table `{table}` has no such column. Write the \
+                         migration that adds it, or run `cargo loco db migrate`"
+                    )),
+                    DriftKind::NullabilityMismatch if !nullable => Some(format!(
+                        "`{model}.{column}`: the column accepts NULL, and reading one fails. \
+                         Declare the field as an `Option`, or make the column NOT NULL in a \
+                         migration"
+                    )),
+                    _ => None,
+                }
+            })
+            .collect())
+    })
 }
 
 /// One model: its table, columns, associations and scopes.

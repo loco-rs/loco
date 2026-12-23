@@ -1143,7 +1143,11 @@ outermost transaction has committed.
 When a block does not fit (a transaction that spans a stream, a test that always
 rolls back), take the guard: `db.begin()` returns a `Transaction` and
 `tx.begin_savepoint()` a `Savepoint`. Each has `commit()` and `rollback()`, and
-dropping one without either rolls it back. These two pairs are the whole surface:
+dropping one without either rolls it back. A guard is not the scope: its statements say
+`.on(&tx)`. One that names no database while the guard is open fails at once with
+`Error::Scope`, because it would run on another connection, outside the transaction; say
+`.on(&db)` to mean that. The check covers the scope the guard was opened in (a request, a task,
+a job), so the futures of one `tokio::join!` share it. These two pairs are the whole surface:
 blocks with `transaction`, guards with `begin` /
 `begin_savepoint`.
 
@@ -1174,7 +1178,8 @@ A terminal (`first`, `all`, `create`, `update`, `with_lock`, `save`, ..) takes n
 Awaited as is, it runs on the executor in scope, in this order: `.on(&e)` on the call, else the
 transaction or database of the enclosing block (`db.scope(..)`, or a `db.transaction(..)`
 block, which scopes its own transaction), else it fails with
-`Error::Configuration("no database in scope: run this inside db.scope(..) or name the database with .on(&db)")`.
+`Error::Scope`, whose message starts with "no database in scope: run this inside db.scope(..) or name the database with .on(&db)".
+An `Error::Scope` that is dropped without anyone looking at it (`let _ = ..`, or `tokio::spawn` with the handle dropped) is logged as an error.
 There is no process-wide default database, even with a single pool open.
 A Loco app runs every request, task and worker job inside `ctx.db`'s scope, so a handler,
 and any helper it calls, needs no `.on` at all. A `tokio::spawn`ed task leaves the scope and
@@ -1244,7 +1249,7 @@ db.ping().await?;
 |---|---|
 | `db.replica()` | a `Replica`: reads only; a typed write on it does not compile. Without `replica_url` it reads from the primary |
 | `db.acquire()` | a `Connection`: one pooled connection held for several statements |
-| `db.begin()` | a `Transaction` guard (§10) |
+| `db.begin()` | a `Transaction` guard (§10): run its statements with `.on(&tx)` |
 | `db.dialect()` | `Dialect::Sqlite` or `Dialect::Postgres` |
 | `db.now()` | the pool's clock, truncated to microseconds; what `created_at` is set from |
 | `db.pool_status()` | a `PoolStatus` (`size`, `idle`) for a health endpoint |

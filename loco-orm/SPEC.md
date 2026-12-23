@@ -2230,7 +2230,9 @@ let order = db.transaction(async |tx| {
   means the outcome is unknown (§8).
 - `begin()` returns a guard for the cases a closure cannot express (a transaction
   held across an `await` on something else, test barriers): `tx.commit().await?`,
-  `tx.rollback().await?`; dropping it rolls back.
+  `tx.rollback().await?`; dropping it rolls back. While it is open, a statement of the
+  same scope that names no executor fails with `Error::Scope` instead of running on another
+  connection: `.on(&tx)` puts it in the transaction, `.on(&db)` outside it.
 - A transaction is used through `&Transaction`; statements issued concurrently on one
   transaction (two futures joined) are serialised in the order they are polled.
 - An error inside a PostgreSQL transaction aborts it: later statements return

@@ -49,9 +49,9 @@ since they restate the trait's own API.
 - `fn` **builder**`(environment: Environment, db: Db, config: Config) -> AppContextBuilder` — Start building an [`AppContext`] around a database handle
 - `fn` **credential**`(self: &Self, name: &str) -> Option<String>` — A credential by dotted name (`ctx.credential("smtp.password")`) from
 - `fn` **into_builder**`(self: Self) -> AppContextBuilder` — Turn an existing context back into a builder, carrying **every**
-- `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, Self>` — The path of the route `handler` answers, with its `{params}` filled:
+- `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: RouteHandler<T>` — The path of the route `handler` answers, with its `{params}` filled:
 - `fn` **settings**`(self: &Self) -> Result<Arc<T>> where T: DeserializeOwned + Send + Sync` — The config's `settings:` block as `T`, parsed once per process and
-- `fn` **url_for**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, Self>` — The absolute URL of the route `handler` answers: the app's public URL
+- `fn` **url_for**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: RouteHandler<T>` — The absolute URL of the route `handler` answers: the app's public URL
 
 ### `AppContextBuilder`
 
@@ -1168,6 +1168,7 @@ since they restate the trait's own API.
 - `variant` **NotConfigured** — No `webhooks.<name>` entry in the config
 ## `controller::format`
 
+- `trait` **JsonBody** — What [`json()`] sends: any type that is [`Serialize`]. The trait is here for the error a type
 - `struct` **RenderBuilder**
 - `struct` **Responder** — Built by [`respond_to`]; see there
 - `fn` **empty**`() -> Result<Response>` — Returns an empty response
@@ -1177,7 +1178,7 @@ since they restate the trait's own API.
 - `fn` **redirect**`(to: &str) -> Result<Response>` — Returns an redirect response
 - `fn` **render**`() -> RenderBuilder`
 - `fn` **respond_to**`(format: &RespondTo) -> Responder` — Answers one action in the format the request asked for, like Rails'
-- `fn` **respond_with**`(v: &V, format: &RespondTo, key: &str, data: S) -> Result<Response> where V: ViewRenderer, S: Serialize` — Renders `key` with `data` for a browser, or `data` itself as JSON for a
+- `fn` **respond_with**`(v: &V, format: &RespondTo, key: &str, data: S) -> Result<Response> where V: ViewRenderer, S: JsonBody` — Renders `key` with `data` for a browser, or `data` itself as JSON for a
 - `fn` **template**`(template: &str, data: S) -> Result<Response> where S: Serialize` — Render template from string
 - `fn` **text**`(t: &str) -> Result<Response>` — Returns a response containing the provided text
 - `fn` **view**`(v: &V, key: &str, data: S) -> Result<Response> where V: ViewRenderer, S: Serialize` — Render template located by `key`
@@ -1190,7 +1191,7 @@ since they restate the trait's own API.
 - `fn` **etag**`(self: Self, etag: &str) -> Result<Self>` — Add an etag
 - `fn` **header**`(self: Self, key: K, value: V) -> Self where HeaderName: TryFrom<K>, HeaderName::Error: Into<Error>, HeaderValue: TryFrom<V>, HeaderValue::Error: Into<Error>` — Add a single header
 - `fn` **html**`(self: Self, content: &str) -> Result<Response>` — Finalize and return a HTML response
-- `fn` **json**`(self: Self, item: T) -> Result<Response> where T: Serialize` — Finalize and return a JSON response
+- `fn` **json**`(self: Self, item: T) -> Result<Response> where T: JsonBody` — Finalize and return a JSON response
 - `fn` **new**`() -> Self`
 - `fn` **redirect**`(self: Self, to: &str) -> Result<Response>` — Finalize and redirect request
 - `fn` **redirect_with_header_key**`(self: Self, key: K, to: &str) -> Result<Response> where K: TryInto<HeaderName>, K::Error: Into<Error>` — Finalizes the HTTP response and redirects to a specified location using
@@ -1521,13 +1522,14 @@ since they restate the trait's own API.
 - `struct` **Route** — One route: Rails' `get "/posts/:id", to: "posts#show", as: "post"` as
 - `struct` **RouteCheck** — What checking the routes found: errors stop the boot, warnings are
 - `struct` **RouteFilter**` { controller: Option<String>, grep: Option<String> }` — What to print: Rails' `-c` and `-g`
+- `trait` **RouteHandler** — What a route runs: an axum handler over [`AppContext`]. Every handler is one; the trait is
 - `struct` **RouteReport** — The rows to print
 - `struct` **RouteRow**` { prefix: String, verb: String, uri: String, action: String, source: String, layers: Vec<String>, constraints: Vec<String>, kind: String }` — One printed route
 - `struct` **RouteSet** — The app's routes, as Rails' `RouteSet`: every route is a value that can
 - `struct` **RouteTable** — Every route of the app, with the lookups over them. Cloning shares the
 - `enum` **Segment** — One `/`-separated piece of a [`Pattern`]
 - `struct` **Verbs** — The verbs a route answers: `GET`, `POST|PUT`, or every verb
-- `fn` **path**`(handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — The path of the route `handler` answers, with its `{params}` filled
+- `fn` **path**`(handler: H, params: impl Trait) -> Result<String> where H: RouteHandler<T>` — The path of the route `handler` answers, with its `{params}` filled
 
 ### `Constraint`
 
@@ -1542,11 +1544,11 @@ since they restate the trait's own API.
 
 ### `Extras`
 
-- `fn` **delete**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `DELETE path` runs `handler`
-- `fn` **get**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `GET path` runs `handler`
-- `fn` **patch**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `PATCH path` runs `handler`
-- `fn` **post**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `POST path` runs `handler`
-- `fn` **put**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `PUT path` runs `handler`
+- `fn` **delete**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `DELETE path` runs `handler`
+- `fn` **get**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `GET path` runs `handler`
+- `fn` **patch**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `PATCH path` runs `handler`
+- `fn` **post**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `POST path` runs `handler`
+- `fn` **put**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `PUT path` runs `handler`
 
 ### `HandlerTarget`
 
@@ -1601,24 +1603,24 @@ since they restate the trait's own API.
 - `fn` **collection**`(self: &mut Self, draw: F) -> &mut Self where F: FnOnce` — Extra routes on the whole collection: `/posts/search`, named
 - `fn` **constraint**`(self: &mut Self, param: impl Trait, regex: impl Trait) -> &mut Self` — Requires the parameter `param` of this resource's routes to match
 - `fn` **constraint_fn**`(self: &mut Self, check: F) -> &mut Self where F: Fn + Send + Sync` — Requires every request to this resource to pass `check`
-- `fn` **create**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `POST /posts`: creates one
+- `fn` **create**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `POST /posts`: creates one
 - `fn` **defaults**`(self: &mut Self, defaults: I) -> &mut Self where I: IntoIterator<Item = (&str, &str)>` — Default parameters for every route of this resource
-- `fn` **destroy**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `DELETE /posts/{id}`: removes one
-- `fn` **edit**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `GET /posts/{id}/edit`: the form to change one
-- `fn` **index**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `GET /posts`: the list
+- `fn` **destroy**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `DELETE /posts/{id}`: removes one
+- `fn` **edit**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `GET /posts/{id}/edit`: the form to change one
+- `fn` **index**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `GET /posts`: the list
 - `fn` **layer**`(self: &mut Self, layer: L) -> &mut Self where L: Layer<Route> + Clone + Send + Sync, L::Service: Service<Request> + Clone + Send + Sync, L::Service::Response: IntoResponse, L::Service::Error: Into<Infallible>, L::Service::Future: Send` — Wraps every route of this resource, nested ones included, in `layer`
 - `fn` **member**`(self: &mut Self, draw: F) -> &mut Self where F: FnOnce` — Extra routes on one record: `/posts/{id}/publish`, named
 - `fn` **name**`(self: &mut Self, name: &str) -> &mut Self` — Names the resource's routes after `name` instead of the module's:
 - `fn` **nest**`(self: &mut Self, child: impl Trait) -> &mut Self` — Draws `child` under this resource's member:
-- `fn` **new**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `GET /posts/new`: the form for a new one
+- `fn` **new**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `GET /posts/new`: the form for a new one
 - `fn` **param**`(self: &mut Self, param: &str) -> &mut Self` — Keys the member routes by `{param}` instead of `{id}`: Rails'
 - `fn` **path**`(self: &mut Self, path: impl Trait) -> &mut Self` — Serves the resource under `/{path}`: Rails' `path: "articles"`
 - `fn` **path_names**`(self: &mut Self, names: PathNames) -> &mut Self` — Renames the `new` and `edit` path segments
 - `fn` **plural**`(name: &str) -> Self` — A plural resource named `name` (`"posts"`; a path such as
 - `fn` **shallow**`(self: &mut Self) -> &mut Self` — Draws nested resources' member routes at the top (`/comments/{id}`)
-- `fn` **show**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `GET /posts/{id}`: shows one
+- `fn` **show**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `GET /posts/{id}`: shows one
 - `fn` **singular**`(name: &str) -> Self` — A singular resource named `name` (`"profile"`): one per user or per
-- `fn` **update**`(self: &mut Self, handler: H) -> &mut Self where H: Handler<T, AppContext>` — `PATCH` and `PUT /posts/{id}`: changes one
+- `fn` **update**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `PATCH` and `PUT /posts/{id}`: changes one
 - `fn` **with**`(self: &mut Self, concern: F) -> &mut Self where F: FnOnce` — Applies a reusable set of routes: Rails' `concern`. The concern is a
 
 ### `Route`
@@ -1669,16 +1671,16 @@ since they restate the trait's own API.
 ### `RouteSet`
 
 - `fn` **allow_unauthenticated**`(self: &mut Self, draw: F) -> &mut Self where F: FnOnce` — Draws `draw` with its routes open to signed-out requests, under a
-- `fn` **any**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — Every verb at `path` runs `handler`: Rails' `match via: :all`
+- `fn` **any**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — Every verb at `path` runs `handler`: Rails' `match via: :all`
 - `fn` **check**`(self: &Self) -> RouteCheck` — Runs every check the boot runs: errors (a verb and path drawn twice,
 - `fn` **constraint_fn**`(self: &mut Self, check: F) -> &mut Self where F: Fn + Send + Sync` — Requires every request to the current scope to pass `check`: Rails'
 - `fn` **defaults**`(self: &mut Self, defaults: I) -> &mut Self where I: IntoIterator<Item = (&str, &str)>` — Default parameters for every route of the current scope: Rails'
-- `fn` **delete**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `DELETE path` runs `handler`
+- `fn` **delete**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `DELETE path` runs `handler`
 - `fn` **entries**`(self: &Self) -> &[Route]` — The routes, in the order they were drawn. Names inside a scope that is
 - `fn` **find**`(self: &Self, name: &str) -> Option<&Route>` — The route named `name` (`"api_post"`)
 - `fn` **find_mut**`(self: &mut Self, name: &str) -> Option<&mut Route>` — The route named `name`, to change it
-- `fn` **get**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `GET path` (and `HEAD`) runs `handler`: Rails' `get`
-- `fn` **head**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `HEAD path` runs `handler`
+- `fn` **get**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `GET path` (and `HEAD`) runs `handler`: Rails' `get`
+- `fn` **head**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `HEAD path` runs `handler`
 - `fn` **into_router**`(self: Self, ctx: &AppContext) -> Result<Router<AppContext>>` — Checks the routes and builds the axum router that serves them, each
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether there are none
 - `fn` **iter**`(self: &Self) -> Iter<Route>` — The routes, in the order they were drawn
@@ -1689,17 +1691,17 @@ since they restate the trait's own API.
 - `fn` **name_prefix**`(self: &mut Self, name: impl Trait) -> &mut Self` — Prefixes the names of the routes in the current scope with `name_`:
 - `fn` **namespace**`(self: &mut Self, name: &str, draw: F) where F: FnOnce` — Draws `draw` under `/name`, with route names prefixed `name_`: Rails'
 - `fn` **new**`() -> Self` — An empty set
-- `fn` **on**`(self: &mut Self, verbs: impl Trait, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — The given verbs at `path` run `handler`: Rails' `match via: [:get,
-- `fn` **options**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `OPTIONS path` runs `handler`
-- `fn` **patch**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `PATCH path` runs `handler`
-- `fn` **post**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `POST path` runs `handler`
-- `fn` **put**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `PUT path` runs `handler`
+- `fn` **on**`(self: &mut Self, verbs: impl Trait, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — The given verbs at `path` run `handler`: Rails' `match via: [:get,
+- `fn` **options**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `OPTIONS path` runs `handler`
+- `fn` **patch**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `PATCH path` runs `handler`
+- `fn` **post**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `POST path` runs `handler`
+- `fn` **put**`(self: &mut Self, path: &str, handler: H) -> &mut Route where H: RouteHandler<T>` — `PUT path` runs `handler`
 - `fn` **redirect**`(self: &mut Self, path: &str, to: &str, status: u16) -> &mut Route` — `GET path` redirects to `to`, with each `{param}` of `to` filled from
 - `fn` **remove**`(self: &mut Self, name: &str) -> Result<Route>` — Removes the route named `name` and returns it
-- `fn` **replace**`(self: &mut Self, name: &str, handler: H) -> Result<&mut Route> where H: Handler<T, AppContext>` — Makes the route named `name` run `handler`, keeping its path, verbs,
+- `fn` **replace**`(self: &mut Self, name: &str, handler: H) -> Result<&mut Route> where H: RouteHandler<T>` — Makes the route named `name` run `handler`, keeping its path, verbs,
 - `fn` **resource**`(self: &mut Self, resource: impl Trait)` — Draws a singular resource (see `resource!`)
 - `fn` **resources**`(self: &mut Self, resources: impl Trait)` — Draws `resources` (see `resources!`): the
-- `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: Handler<T, AppContext>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
+- `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: RouteHandler<T>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
 - `fn` **scope**`(self: &mut Self, path: &str, draw: F) where F: FnOnce` — Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`
 
 ### `RouteTable`
@@ -1709,14 +1711,14 @@ since they restate the trait's own API.
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether no route is drawn
 - `fn` **len**`(self: &Self) -> usize` — The number of routes
 - `fn` **new**`(routes: Vec<Route>) -> Self` — The table of `routes`, in drawing order
-- `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — The path of the route `handler` answers, its `{params}` filled:
+- `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: RouteHandler<T>` — The path of the route `handler` answers, its `{params}` filled:
 - `fn` **path_by_name**`(self: &Self, name: &str, params: &BTreeMap<String, String>) -> Result<String>` — Like `path`, with the handler given by name: the full
 - `fn` **path_for**`(self: &Self, record: &M) -> Result<String>` — Where `record` lives: the route linked to its type with
 - `fn` **path_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — The path of the route named `name` (`post`, `new_post_comment`)
 - `fn` **recognize**`(self: &Self, method: &Method, path: &str) -> Option<Recognized>` — The route that answers `method` at `path`, with the values the path
-- `fn` **resolve**`(self: Self, _handler: H) -> Self where H: Handler<T, AppContext>` — Links records of type `M` to `handler`, so
+- `fn` **resolve**`(self: Self, _handler: H) -> Self where H: RouteHandler<T>` — Links records of type `M` to `handler`, so
 - `fn` **routes**`(self: &Self) -> &[Route]` — Every route, in drawing order
-- `fn` **url**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — `path` with the configured host in front
+- `fn` **url**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: RouteHandler<T>` — `path` with the configured host in front
 - `fn` **url_named**`(self: &Self, name: &str, params: impl Trait) -> Result<String>` — `path_named` with the configured host in front
 - `fn` **with_host**`(self: Self, host: impl Trait) -> Self` — The same table with `host` (`http://localhost:5150`) in front of the
 
@@ -1963,9 +1965,10 @@ since they restate the trait's own API.
 - `fn` **check_published_loco_version**`() -> Result<Check>` — Check for the latest Loco version
 - `fn` **check_queue**`(config: &Config) -> Check` — Checks the Redis connection
 - `fn` **check_routes**`() -> Check` — The boot-time route check, without booting: every conflict the router
+- `fn` **check_schema**`(db: &Db) -> Check` — Compares each model of `Hooks::models` with its table
 - `fn` **check_spawn**`(root: &Path) -> Check` — Finds each bare `tokio::spawn` whose future reaches the ORM
 - `fn` **check_unscoped**`(root: &Path) -> Check` — Finds ORM statements on a path with no database scope
-- `fn` **check_wiring**`(ctx: &AppContext, root: &Path) -> Result<Vec<Check>>` — Finds code that exists but is never reached
+- `fn` **check_wiring**`(_ctx: &AppContext, root: &Path) -> Result<Vec<Check>>` — Finds code that exists but is never reached
 - `fn` **run_all**`(app_context: &AppContext, production: bool) -> Result<BTreeMap<Resource, Check>>` — Runs checks for all configured resources
 
 ### `Check`
@@ -1990,6 +1993,7 @@ since they restate the trait's own API.
 - `variant` **PublishedLocoVersion**
 - `variant` **Queue**
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
+- `variant` **Schema** — Models whose table lacks a column, or takes `NULL` where the field is
 - `variant` **Spawn** — A bare `tokio::spawn` whose future reaches the ORM
 - `variant` **Unscoped** — ORM statements on a path with no database scope: a thread, a
 - `variant` **Wiring** — Hand-written code that exists but is never reached
@@ -2819,9 +2823,9 @@ since they restate the trait's own API.
 - `fn` **save_cookies**`(self: Self, save: bool) -> Self` — Sets whether cookies should be saved for future requests
 ## `testing::routing`
 
-- `fn` **assert_generates**`(table: &RouteTable, path: &str, handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext>` — Asserts that `handler` filled with `params` builds `path`
-- `fn` **assert_recognizes**`(table: &RouteTable, (method, path): (Method, &str), handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext>` — Asserts that `method` at `path` runs `handler` with exactly `params` in
-- `fn` **assert_routing**`(table: &RouteTable, (method, path): (Method, &str), handler: H, params: [(&str, &str); N]) where H: Handler<T, AppContext> + Clone` — Both directions: `method path` runs `handler` with `params`, and
+- `fn` **assert_generates**`(table: &RouteTable, path: &str, handler: H, params: [(&str, &str); N]) where H: RouteHandler<T>` — Asserts that `handler` filled with `params` builds `path`
+- `fn` **assert_recognizes**`(table: &RouteTable, (method, path): (Method, &str), handler: H, params: [(&str, &str); N]) where H: RouteHandler<T>` — Asserts that `method` at `path` runs `handler` with exactly `params` in
+- `fn` **assert_routing**`(table: &RouteTable, (method, path): (Method, &str), handler: H, params: [(&str, &str); N]) where H: RouteHandler<T> + Clone` — Both directions: `method path` runs `handler` with `params`, and
 ## `testing::selector`
 
 - `fn` **assert_attribute_eq**`(html: &str, selector: &str, attribute: &str, expected_value: &str)` — Asserts that the specified attribute of an element matching the given CSS

@@ -1,0 +1,38 @@
+error[E0277]: `Post` cannot be sent as JSON: it does not implement `serde::Serialize`
+  --> tests/ui/handler_returns_a_model.rs:15:18
+   |
+15 |     format::json(post)
+   |                  ^^^^ not a response body
+   |
+help: the trait `JsonBody` is not implemented for `Post`
+  --> tests/ui/handler_returns_a_model.rs:5:1
+   |
+ 5 | struct Post {
+   | ^^^^^^^^^^^
+   = note: if this is a model, do not derive `Serialize` on it: every column would go on the wire, private ones too. Write a struct in `src/views/` with the fields to show, derive `Serialize` on that, and send `format::json(PostView::from(post))`
+   = note: if it is already a type of your own for the response, add `#[derive(serde::Serialize)]` to it
+note: required by a bound in `json`
+  --> src/controller/format.rs
+   |
+   | pub fn json<T: JsonBody>(t: T) -> Result<Response> {
+   |                ^^^^^^^^ required by this bound in `json`
+
+error[E0277]: `fn(loco_rs::prelude::Path<i64>) -> impl Future<Output = std::result::Result<Post, loco_rs::Error>> {show}` is not a route handler
+  --> tests/ui/handler_returns_a_model.rs:20:12
+   |
+20 |     routes.get("/posts/{id}", show);
+   |            ^^^ this function cannot be a route's handler
+   |
+   = help: the trait `RouteHandler<_>` is not implemented for fn item `fn(loco_rs::prelude::Path<i64>) -> impl Future<Output = std::result::Result<Post, loco_rs::Error>> {show}`
+   = note: put `#[debug_handler]` on the function: the error then points at the argument or the return type that is wrong
+   = note: the extractor that reads the body (`Json`, `Form`, `Valid<Json<..>>`, `Multipart`, `Bytes`, `String`) must be the last argument, and there can be only one
+   = note: every other argument must be an extractor, such as `State(ctx): State<AppContext>` or `Path(id): Path<i64>`
+   = note: it must be `async` and return a response, `Result<Response>`: a model is not one; build a type of `src/views/` from it and return `format::json(PostView::from(post))`
+note: required by a bound in `loco_rs::prelude::RouteSet::get`
+  --> src/controller/routing/set.rs
+   |
+   |     pub fn get<H, T>(&mut self, path: &str, handler: H) -> &mut Route
+   |            --- required by a bound in this associated function
+   |     where
+   |         H: crate::controller::routing::RouteHandler<T>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RouteSet::get`

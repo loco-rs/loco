@@ -102,7 +102,7 @@ db.transaction(async |tx| {
 .await?;
 ```
 
-For a transaction that spans something a closure cannot (a stream, a test that always rolls back) take a guard instead: `db.begin().await?` returns a `Transaction` with `commit()` and `rollback()`; dropping it rolls back. A guard is not the scope, so run statements on it with `.on(&tx)`. More in `loco-orm/docs/guide/basics.md` §10.
+For a transaction that spans something a closure cannot (a stream, a test that always rolls back) take a guard instead: `db.begin().await?` returns a `Transaction` with `commit()` and `rollback()`; dropping it rolls back. A guard is not the scope, so run statements on it with `.on(&tx)`. A statement that names no database while the guard is open fails at once, because it would run on another connection and survive the rollback; write `.on(&ctx.db)` where you mean that. More in `loco-orm/docs/guide/basics.md` §10.
 
 ## 3. Lock rows while you change them (pessimistic)
 

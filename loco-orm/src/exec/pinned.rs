@@ -89,12 +89,13 @@ impl Db {
             scoped: None,
             ..self.clone()
         };
-        let begun = base.begin().await?;
+        let begun = base.begin_planned(&super::TxOptions::new(), false).await?;
         begun.__fixture();
         let tx = Transaction::<'static> {
             core: Arc::clone(&begun.core),
             _db: PhantomData,
             block: None,
+            note: None,
         };
         drop(begun);
         Ok(Self {
