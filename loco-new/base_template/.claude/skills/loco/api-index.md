@@ -453,6 +453,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `type` **JobHandler** — A boxed, type-erased job handler: takes a job's id and data and runs the
 - `type` **JobId**
 - `enum` **JobStatus**
+- `struct` **NewJob**` { id: Option<JobId>, class: String, queue: Option<String>, args: Value, tags: Option<Vec<String>>, priority: Option<i32>, run_at: Option<DateTime<Utc>>, unique_key: Option<String> }` — A job on its way to the queue
 - `struct` **Queue** — A handle to a background job queue
 - `trait` **QueueProvider** — Object-safe interface implemented by every queue backend (Postgres,
 - `struct` **RetryPolicy**` { max_retries: u32, backoff: Duration }` — How a queue provider retries a job's failed runs. Built from
@@ -472,6 +473,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Failed**
 - `variant` **Processing**
 - `variant` **Queued**
+
+### `NewJob`
+
+- `fn` **new**`(class: impl Trait, args: JsonValue) -> Self` — A job with no options
 
 ### `Queue`
 
@@ -510,10 +515,13 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **enqueue**`(self: &Self, class: String, queue: Option<String>, args: JsonValue, tags: Option<Vec<String>>, priority: Option<i32>) -> Pin<Box<dyn Future + Send>>` — Add a job to the queue. See [`Queue::enqueue`] for the full contract
 - `fn` **enqueue_at**`(self: &Self, class: String, queue: Option<String>, args: JsonValue, tags: Option<Vec<String>>, priority: Option<i32>, run_at: DateTime<Utc>) -> Pin<Box<dyn Future + Send>>` — Add a job that becomes eligible to run at `run_at`. See
 - `fn` **enqueue_batch**`(self: &Self, class: String, queue: Option<String>, jobs: Vec<(JsonValue, Option<i32>)>, tags: Option<Vec<String>>) -> Pin<Box<dyn Future + Send>>` — Add multiple jobs to the queue in one batch. See [`Queue::enqueue_batch`]
+- `fn` **enqueue_deferred**`(self: &Self, jobs: Vec<NewJob>) -> Pin<Box<dyn Future + Send>>` — Queues jobs that waited for a transaction's commit, after
+- `fn` **enqueue_in** (needs feature `postgres` or `sqlite`)`(self: &Self, _tx: &Current, _jobs: &[NewJob]) -> Pin<Box<dyn Future + Send>>` — Queues `jobs` as part of the open transaction `tx` and answers their
 - `fn` **enqueue_unique**`(self: &Self, class: String, _queue: Option<String>, _args: JsonValue, _tags: Option<Vec<String>>, _priority: Option<i32>, _key: String) -> Pin<Box<dyn Future + Send>>` — Adds a job unless a queued job with the same `class` and `key` already
 - `fn` **get_job**`(self: &Self, id: &str) -> Pin<Box<dyn Future + Send>>` — The job with this id, in any state, or `None`
 - `fn` **get_jobs**`(self: &Self, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Pin<Box<dyn Future + Send>>` — Retrieves jobs from this provider, optionally filtered
 - `fn` **ping**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Pings this provider
+- `fn` **prepare**`(self: &Self, _job: &mut NewJob) -> Result<()>` — Checks a job whose enqueue waits for the commit of the transaction it was
 - `fn` **register_handler**`(self: &Self, name: String, handler: JobHandler) -> Pin<Box<dyn Future + Send>>` — Registers a pre-erased job handler under `name`
 - `fn` **requeue**`(self: &Self, age_minutes: &i64) -> Pin<Box<dyn Future + Send>>` — Requeues jobs stuck in processing for longer than `age_minutes`
 - `fn` **retry_failed**`(self: &Self, id: Option<&str>) -> Pin<Box<dyn Future + Send>>` — Moves failed jobs back to [`JobStatus::Queued`], returning how many
@@ -537,13 +545,13 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **JobRegistry**
 - `struct` **PgDriver** — [`Driver`] implementation delegating to the Postgres-specific
 - `struct` **PgQueue**` { pool: PgPool, registry: Arc<Mutex<JobRegistry>>, run_opts: RunOpts, token: CancellationToken }` — The Postgres [`QueueProvider`]
-- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig> }`
+- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig>, process: WorkerProcessConfig, shutdown_timeout: Duration }`
 - `fn` **apply_retention**`(pool: &PgPool, config: &RetentionConfig) -> Result<u64>` — Runs one retention sweep: deletes finished jobs older than the ages in
 - `fn` **cancel_jobs_by_name**`(pool: &PgPool, name: &str) -> Result<()>` — Cancels jobs in the `pg_loco_queue` table by their name
 - `fn` **clear**`(pool: &PgPool) -> Result<()>` — Clear all jobs
 - `fn` **clear_by_status**`(pool: &PgPool, status: Vec<JobStatus>) -> Result<()>` — Deletes jobs from the `pg_loco_queue` table based on their status
 - `fn` **clear_jobs_older_than**`(pool: &PgPool, age_days: i64, status: Option<&Vec<JobStatus>>) -> Result<()>` — Deletes jobs from the `pg_loco_queue` table that are older than a specified number of days
-- `fn` **create_provider**`(qcfg: &PostgresQueueConfig) -> Result<Queue>` — Create this provider
+- `fn` **create_provider**`(qcfg: &PostgresQueueConfig, shutdown_timeout: Duration) -> Result<Queue>` — Create this provider. `shutdown_timeout` is how long running jobs may take to
 - `fn` **enqueue**`(pool: &PgPool, name: &str, data: JobData, run_at: DateTime<Utc>, interval: Option<Duration>, tags: Option<Vec<String>>, priority: Option<i32>) -> Result<JobId>` — Add a job
 - `fn` **enqueue_batch**`(pool: &PgPool, name: &str, jobs: Vec<(JobData, Option<i32>)>, run_at: DateTime<Utc>, tags: Option<Vec<String>>) -> Result<Vec<JobId>>` — Enqueue multiple jobs in a single atomic batch
 - `fn` **enqueue_unique**`(pool: &PgPool, name: &str, data: JobData, tags: Option<Vec<String>>, priority: Option<i32>, key: &str) -> Result<JobId>` — Add a job unless a queued job with the same `name` and `key` exists, and
@@ -558,7 +566,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **handlers**`(self: &Self) -> &Arc<HashMap<String, JobHandler>>` — Returns a reference to the job handlers
 - `fn` **insert_handler**`(self: &mut Self, name: String, handler: JobHandler) -> Result<()>` — Inserts a pre-erased job handler under `name` (see
 - `fn` **new**`() -> Self` — Creates a new `JobRegistry`
-- `fn` **run**`(self: &Self, pool: &D::Pool, opts: &RunOpts, token: &CancellationToken, tags: &[String]) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers
+- `fn` **run**`(self: &Self, pool: &D::Pool, opts: &RunOpts, token: &CancellationToken, tags: &[String], process: Option<&Receiver<Option<String>>>) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers. With a
 - `fn` **set_retry_policy**`(self: &mut Self, name: String, policy: RetryPolicy) -> Result<()>` — Sets the retry policy for jobs of worker `name`
 ## `bgworker::redis` (needs feature `redis`)
 
@@ -566,12 +574,12 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **JobRegistry**
 - `type` **RedisPool**
 - `struct` **RedisQueue**` { client: RedisPool, registry: Arc<Mutex<JobRegistry>>, run_opts: RunOpts, token: CancellationToken }` — Redis [`QueueProvider`]: holds the client, job registry, run options and
-- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, queues: Option<Vec<String>>, reaper: Option<ReaperConfig> }`
+- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, queues: Option<Vec<String>>, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, shutdown_timeout: Duration }`
 - `fn` **cancel_jobs_by_name**`(client: &RedisPool, job_name: &str) -> Result<()>` — Cancels jobs with the specified name in the Redis queue
 - `fn` **clear**`(client: &RedisPool) -> Result<()>` — Clear tasks
 - `fn` **clear_by_status**`(client: &RedisPool, status: Vec<JobStatus>) -> Result<()>` — Clears jobs based on their status from the Redis queue
 - `fn` **clear_jobs_older_than**`(client: &RedisPool, age_days: i64, status: Option<&Vec<JobStatus>>) -> Result<()>` — Clears jobs older than the specified number of days from the Redis queue
-- `fn` **create_provider**`(qcfg: &RedisQueueConfig) -> Result<Queue>` — Create this provider
+- `fn` **create_provider**`(qcfg: &RedisQueueConfig, shutdown_timeout: Duration) -> Result<Queue>` — Create this provider. `shutdown_timeout` is how long running jobs may take to
 - `fn` **enqueue**`(client: &RedisPool, class: String, queue: Option<String>, args: impl Trait, tags: Option<Vec<String>>, priority: Option<i32>) -> Result<JobId>` — Add a task
 - `fn` **enqueue_batch**`(client: &RedisPool, class: String, queue: Option<String>, jobs: Vec<(Value, Option<i32>)>, tags: Option<Vec<String>>) -> Result<Vec<JobId>>` — Enqueue multiple jobs in a single atomic pipeline operation
 - `fn` **get_jobs**`(client: &RedisPool, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Result<Vec<Job>>` — Retrieves a list of jobs, optionally filtered by `status` and age
@@ -585,7 +593,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **handlers**`(self: &Self) -> &Arc<HashMap<String, JobHandler>>` — Returns a reference to the job handlers
 - `fn` **insert_handler**`(self: &mut Self, name: String, handler: JobHandler) -> Result<()>` — Inserts a pre-erased job handler under `name` (see
 - `fn` **new**`() -> Self` — Creates a new [`JobRegistry`]
-- `fn` **run**`(self: &Self, client: &RedisPool, opts: &RunOpts, token: &CancellationToken, tags: &[String]) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers
+- `fn` **run**`(self: &Self, client: &RedisPool, opts: &RunOpts, token: &CancellationToken, tags: &[String], process: Option<&Receiver<Option<String>>>) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers
 ## `bgworker::sqlt` (needs feature `sqlite`)
 
 - `struct` **SqliteDriver** — [`Driver`] implementation delegating to the `SQLite`-specific
@@ -595,7 +603,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **clear**`(pool: &SqlitePool) -> Result<()>` — Clear all jobs
 - `fn` **clear_by_status**`(pool: &SqlitePool, status: Vec<JobStatus>) -> Result<()>` — Deletes jobs from the `sqlt_loco_queue` table based on their status
 - `fn` **clear_jobs_older_than**`(pool: &SqlitePool, age_days: i64, status: Option<&Vec<JobStatus>>) -> Result<()>` — Deletes jobs from the `sqlt_loco_queue` table that are older than a specified number of days
-- `fn` **create_provider**`(qcfg: &SqliteQueueConfig) -> Result<Queue>` — Create this provider
+- `fn` **create_provider**`(qcfg: &SqliteQueueConfig, shutdown_timeout: Duration) -> Result<Queue>` — Create this provider. `shutdown_timeout` is how long running jobs may take to
 - `fn` **enqueue**`(pool: &SqlitePool, name: &str, data: JobData, run_at: DateTime<Utc>, interval: Option<Duration>, tags: Option<Vec<String>>, priority: Option<i32>) -> Result<JobId>` — Add a job
 - `fn` **enqueue_batch**`(pool: &SqlitePool, name: &str, jobs: Vec<(JobData, Option<i32>)>, tags: Option<Vec<String>>) -> Result<Vec<JobId>>` — Enqueue multiple jobs in a single atomic batch
 - `fn` **enqueue_unique**`(pool: &SqlitePool, name: &str, data: JobData, tags: Option<Vec<String>>, priority: Option<i32>, key: &str) -> Result<JobId>` — Add a job unless a queued job with the same `name` and `key` exists, and
@@ -878,11 +886,11 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **OAuthProviderConfig**` { strategy: Option<OAuthStrategy>, client_id: String, client_secret: String, scopes: Option<Vec<String>>, base_url: Option<String>, api_url: Option<String>, authorize_url: Option<String>, token_url: Option<String>, userinfo_url: Option<String>, emails_url: Option<String>, redirect_uri: Option<String>, authorize_params: BTreeMap<String, String>, pkce: Option<bool>, token_auth: Option<OAuthTokenAuth> }` — One OAuth provider. Every URL is overridable, for GitHub Enterprise,
 - `enum` **OAuthStrategy** — Which provider preset a configured provider uses
 - `enum` **OAuthTokenAuth** — How the client authenticates to the token endpoint
-- `struct` **PostgresQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig> }`
+- `struct` **PostgresQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig> }`
 - `enum` **QueueConfig**
 - `struct` **ReaperConfig**` { age_minutes: i64, interval_seconds: u64 }` — Configuration for an opt-in visibility-timeout reaper
 - `struct` **RedisCacheConfig**` { uri: String, max_size: u32 }`
-- `struct` **RedisQueueConfig**` { uri: String, dangerously_flush: bool, queues: Option<Vec<String>>, num_workers: u32, reaper: Option<ReaperConfig> }`
+- `struct` **RedisQueueConfig**` { uri: String, dangerously_flush: bool, queues: Option<Vec<String>>, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig }`
 - `struct` **RetentionConfig**` { completed_days: Option<i64>, cancelled_days: Option<i64>, failed_days: Option<i64>, interval_seconds: u64 }` — Configuration for opt-in retention of finished jobs
 - `struct` **Server**` { binding: String, port: i32, host: String, ident: Option<String>, hosts: Option<Vec<String>>, csp: Option<ContentSecurityPolicy>, timeouts: Timeouts, max_connections: Option<usize>, max_page_size: u64, middlewares: Config }` — Server configuration structure
 - `struct` **SessionConfig**` { secret: Option<String>, cookie_name: Option<String>, max_age: Option<u64>, secure: Option<bool>, sign_in_path: Option<String>, return_to_param: Option<String>, navigational_formats: Option<Vec<String>>, store: SessionStoreKind, ttl: Option<u64>, remember_for: Option<u64>, remember_cookie_name: Option<String>, redis_uri: Option<String> }` — Signed cookies and the cookie session, Rails' `secret_key_base` plus its
@@ -891,7 +899,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **SlackNotifications**` { webhook_url: String }` — Default Slack destination
 - `struct` **SmtpMailer**` { enable: bool, host: String, port: u16, secure: bool, tls: Option<MailerTls>, auth: Option<MailerAuth>, hello_name: Option<String> }` — SMTP mailer configuration structure
 - `struct` **SqliteConfig**` { pragmas: BTreeMap<String, String> }` — `SQLite` settings shared by the database and the `SQLite` queue
-- `struct` **SqliteQueueConfig** (needs feature `sqlite`)` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig>, pragmas: BTreeMap<String, String> }`
+- `struct` **SqliteQueueConfig** (needs feature `sqlite`)` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig>, pragmas: BTreeMap<String, String> }`
 - `enum` **StorageConfig** — Storage configuration for the application
 - `struct` **Timeouts**` { headers: u64, body: u64, idle: u64, write: u64 }` — How long the server waits for a client before it closes the connection, in
 - `enum` **ValidationResponse** — The response to a failed validation: an
@@ -899,6 +907,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **WebhookNotifications**` { url: String, secret: Option<String>, headers: BTreeMap<String, String> }` — Default webhook destination
 - `enum` **WebhookScheme** — The signature layouts `SignedWebhook` understands
 - `enum` **WorkerMode** — Worker mode configuration
+- `struct` **WorkerProcessConfig**` { heartbeat_interval_seconds: u64, alive_threshold_seconds: u64, max_recoveries: u32 }` — How a worker process shows it is alive, and what happens to its jobs when it
 - `struct` **Workers**` { mode: WorkerMode }` — Background worker configuration
 - `fn` **db_connect_timeout**`() -> u64`
 - `fn` **db_idle_timeout**`() -> u64`
@@ -927,7 +936,6 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **masked_json**`(self: &Self) -> Result<Value>` — The merged configuration as JSON with every secret replaced by
 - `fn` **new**`(env: &Environment) -> Result<Self>` — Creates a new configuration instance based on the specified environment
 - `fn` **settings**`(self: &Self) -> Result<T>` — Deserialize the `settings:` block into your own type
-- `field` **shutdown_timeout** — How long the process may take to stop, in milliseconds, counted from
 
 ### `JWTLocation`
 

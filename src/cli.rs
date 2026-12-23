@@ -1377,6 +1377,18 @@ fn init_command_logger<H: Hooks>(cli: &Cli, app_context: &AppContext) -> Result<
     Ok(())
 }
 
+/// A job the worker stopped waiting for can still hold a thread, and the process
+/// would wait for it: end the process after a moment.
+fn exit_despite_stopped_jobs() {
+    #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+    if crate::bgworker::process::jobs_were_stopped() {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            std::process::exit(0);
+        });
+    }
+}
+
 #[cfg(loco_db)]
 async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli
@@ -1478,6 +1490,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             };
             exit_after_shutdown(&boot_result.app_context);
             start::<H>(boot_result, serve_params, no_banner).await?;
+            exit_despite_stopped_jobs();
             Ok(Reply::silent())
         }
         Commands::Db { command, .. } => {
@@ -1811,6 +1824,7 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
             };
             exit_after_shutdown(&boot_result.app_context);
             start::<H>(boot_result, serve_params, no_banner).await?;
+            exit_despite_stopped_jobs();
             Ok(Reply::silent())
         }
         command => dispatch_common::<H>(command, &environment, app_context).await,

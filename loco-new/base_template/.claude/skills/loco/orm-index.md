@@ -1946,6 +1946,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **rollback_to**`(self: &Self) -> Result<()>` — `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and keep it open (Rails…
 - `fn` **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>` — Open a nested savepoint under a name, see [`Transaction::savepoint`]
 - `fn` **savepoint_name**`(self: &Self) -> String` — The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a block savepoint…
+- `fn` **scope**`(self: &Self, fut: F) -> impl Trait` — [`Transaction::scope`]: run `fut` with this savepoint as the executor statements use when none is…
 - `fn` **set_rollback_only**`(self: &Self)` — Make the savepoint block roll back while still returning its `Ok` value
 - `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Run `f` in a nested savepoint: `Ok` releases it, `Err` rolls back to it
 - `fn` **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>` — A nested block with options, see [`Transaction::transaction_with`]
@@ -1977,26 +1978,30 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `Transaction`
 
-- `fn` **after_commit**`(self: &Self, f: F)` — Run `f` after a successful commit
-- `fn` **after_rollback**`(self: &Self, f: F)` — Run `f` after the transaction rolled back, or failed to commit
-- `fn` **begin_savepoint**`(self: &Self) -> Result<Savepoint>` — Open a savepoint and return its guard
-- `fn` **commit**`(self: Self) -> Result<()>` — Commit
-- `fn` **handle**`(self: &Self) -> TransactionHandle` — A handle that keeps reading the state after `commit` / `rollback` consumed the transaction
-- `fn` **is_invalidated**`(self: &Self) -> bool` — Whether the transaction was invalidated (Rails `Transaction#invalidated?`)
-- `fn` **is_joinable**`(self: &Self) -> bool` — Rails `current_transaction.joinable?`: `false` for a transaction begun with…
-- `fn` **isolation**`(self: &Self) -> Option<Isolation>` — The isolation level this transaction was begun with: the one `TxOptions` named, else the pool's…
-- `fn` **materialize**`(self: &Self) -> Result<()>` — Send the `BEGIN` now if it has not gone out (Rails `materialize_transactions`), and the `SAVEPOINT`…
-- `fn` **raw_connection**`(self: &Self) -> Result<RawConnection<Self>>` — The connection of this transaction (Rails `connection.raw_connection` inside a block): whatever the…
-- `fn` **rollback**`(self: Self) -> Result<()>` — Roll back
-- `fn` **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>` — Open a savepoint under a name (Rails `create_savepoint("first")`)
-- `fn` **set_rollback_only**`(self: &Self)` — Make the transaction block roll back while still returning its `Ok` value
-- `fn` **state**`(self: &Self) -> TransactionState` — The state of this transaction: always `Open` while you hold it
-- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Run `f` in a savepoint of this transaction: a transaction block inside a transaction never takes a…
-- `fn` **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>` — A savepoint block with options
-- `fn` **uuid**`(self: &Self) -> &str` — Rails `Transaction#uuid`: a random (v4) UUID naming this transaction, made the first time it is…
-- `fn` **uuid_if_computed**`(self: &Self) -> Option<&str>` — The UUID if `uuid` has already made it, `None` before (what Rails reads as the transaction's…
-- `fn` **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>` — Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this transaction: a…
-- `fn` **with_raw_connection**`(self: &Self, f: F) -> Result<T>` — [`Db::with_raw_connection`] inside this transaction
+
+#### `impl`
+
+- **after_commit**`(self: &Self, f: F)`
+- **after_rollback**`(self: &Self, f: F)`
+- **begin_savepoint**`(self: &Self) -> Result<Savepoint>`
+- **commit**`(self: Self) -> Result<()>`
+- **handle**`(self: &Self) -> TransactionHandle`
+- **is_invalidated**`(self: &Self) -> bool`
+- **is_joinable**`(self: &Self) -> bool`
+- **isolation**`(self: &Self) -> Option<Isolation>`
+- **materialize**`(self: &Self) -> Result<()>`
+- **raw_connection**`(self: &Self) -> Result<RawConnection<Self>>`
+- **rollback**`(self: Self) -> Result<()>`
+- **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>`
+- **scope**`(self: &Self, fut: F) -> impl Trait`
+- **set_rollback_only**`(self: &Self)`
+- **state**`(self: &Self) -> TransactionState`
+- **transaction**`(self: &Self, f: F) -> Result<T, Er>`
+- **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>`
+- **uuid**`(self: &Self) -> &str`
+- **uuid_if_computed**`(self: &Self) -> Option<&str>`
+- **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>`
+- **with_raw_connection**`(self: &Self, f: F) -> Result<T>`
 
 ### `TransactionHandle`
 

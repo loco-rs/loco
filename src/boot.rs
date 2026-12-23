@@ -441,6 +441,16 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         .await
 }
 
+/// Creates the queue's tables, so that jobs can be enqueued before a worker has
+/// started.
+#[cfg(loco_db)]
+async fn set_up_queue(app_context: &AppContext) -> Result<()> {
+    if let Some(queue) = &app_context.queue_provider {
+        queue.setup().await?;
+    }
+    Ok(())
+}
+
 #[cfg(loco_db)]
 #[allow(clippy::cognitive_complexity)]
 async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
@@ -449,6 +459,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         RunDbCommand::Migrate => {
             db::cli_migrator::<H>(&app_context.db).up().await?;
             db::say_unconverted_values(&app_context.db).await?;
+            set_up_queue(app_context).await?;
         }
         RunDbCommand::Down(steps) => {
             db::cli_migrator::<H>(&app_context.db).down(steps).await?;
@@ -458,6 +469,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
         }
         RunDbCommand::Reset => {
             db::cli_migrator::<H>(&app_context.db).reset().await?;
+            set_up_queue(app_context).await?;
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
@@ -479,6 +491,7 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             } else {
                 if reset {
                     db::cli_migrator::<H>(&app_context.db).reset().await?;
+                    set_up_queue(app_context).await?;
                 }
                 H::seed(app_context, &from).await?;
                 crate::attachments::finish_deletes().await;
@@ -509,11 +522,14 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             db::cli_migrator::<H>(&app_context.db)
                 .load_schema(schema)
                 .await?;
+            set_up_queue(app_context).await?;
         }
         RunDbCommand::Prepare => {
             let prepared = db::cli_migrator::<H>(&app_context.db)
                 .prepare(H::schema(), db::IGNORED_TABLES)
                 .await?;
+            // Before the seeds, which can enqueue jobs.
+            set_up_queue(app_context).await?;
             if prepared.loaded {
                 say!("Loaded the schema from `Hooks::schema`");
             }
