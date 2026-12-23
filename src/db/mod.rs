@@ -313,7 +313,7 @@ pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
     })
 }
 
-/// The line `cargo loco db migrate|down|redo|reset` prints for each migration that ran,
+/// The line `cargo loco db migrate|rollback|redo|reset` prints for each migration that ran,
 /// as Rails does: `== 20240101000001 create_posts: migrated (0.0012s)` (`reverted` when
 /// rolled back).
 pub(crate) fn progress_line(applied: &loco_orm::migrate::Applied) -> String {

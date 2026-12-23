@@ -42,19 +42,14 @@ Callbacks and counter caches run inside the transaction, and `after_commit` hook
 
 ## 2. Roll back part of a transaction (savepoints)
 
-Three calls look like "a transaction inside a transaction", and they behave differently:
+Nesting works as in Rails:
 
-- **`transaction(..)` inside a transaction joins it.** There is no savepoint: an error in the inner block is returned to you, but the writes it already made stay in the outer transaction and commit with it. This is what lets a model method open its own transaction and still be called from a bigger one.
-- **`tx.transaction(..)` on the transaction handle opens a savepoint.** If the inner block fails, only the savepoint is rolled back and the outer transaction carries on. The handle comes from `ctx.db.transaction(async |tx| ..)`.
-- **Don't call `db.transaction(..)` inside a transaction.** It starts a separate transaction on a second connection, which commits on its own even if the outer one later rolls back (on SQLite it can wait on the outer transaction's write lock and time out). Use `tx.transaction(..)` or the free `transaction(..)` instead.
-
-<div class="infobox">
-The test config <code>loco new</code> writes uses a one-connection pool. With that pool, a <code>db.transaction(..)</code> inside a transaction was observed to roll back together with the outer one; with a larger pool it commits on its own. The mistake can therefore pass its tests and only show up in production. Don't rely on either behaviour.
-</div>
+- **`transaction(..)` inside a transaction joins it.** An error in the inner block is returned to you; if you handle it, the writes the inner block already made stay and commit with the outer transaction. A model method can open its own transaction and still be called from a bigger one.
+- **`tx.transaction(..)` on the block's handle is a savepoint** (Rails' `requires_new: true`). If it fails, only its writes are undone, and the outer transaction carries on.
 
 ```rust
-async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result<()> {
-    db.transaction(async |tx| {
+async fn comment_with_fallback(post_id: Id<Post>, body: &str) -> Result<()> {
+    transaction(async |tx| {
         let attempt: orm::Result<Comment> = tx
             .transaction(async |_savepoint| {
                 Comment::new()
@@ -81,7 +76,7 @@ async fn comment_with_fallback(db: &Db, post_id: Id<Post>, body: &str) -> Result
 To roll back to a point and keep going, name the savepoint and run the statements on it with `.on(..)`:
 
 ```rust
-db.transaction(async |tx| {
+transaction(async |tx| {
     let first = tx.savepoint("first").await?;
     Comment::new()
         .set(Comment::post_id, post_id)
@@ -103,6 +98,8 @@ db.transaction(async |tx| {
 ```
 
 For a transaction that spans something a closure cannot (a stream, a test that always rolls back) take a guard instead: `db.begin().await?` returns a `Transaction` with `commit()` and `rollback()`; dropping it rolls back. A guard is not the scope, so run statements on it with `.on(&tx)`. More in `loco-orm/docs/guide/basics.md` §10.
+
+To write to a database that is not the app's, call `transaction` on it: `reports.transaction(async |tx| ..)`.
 
 ## 3. Lock rows while you change them (pessimistic)
 
@@ -144,8 +141,8 @@ async fn claim_next_draft() -> Result<Option<Post>> {
 **SQLite has no row locks.** The clause is left out of the SQL there, so the same code runs on SQLite and PostgreSQL, but SQLite serialises writers by locking the whole database. Start the transaction with `TxOptions::new().immediate()` to take that write lock up front instead of failing halfway through a read-then-write:
 
 ```rust
-async fn touch_up(db: &Db, id: Id<Post>) -> orm::Result<()> {
-    db.transaction_with(TxOptions::new().immediate(), async |_tx| {
+async fn touch_up(id: Id<Post>) -> orm::Result<()> {
+    transaction_with(TxOptions::new().immediate(), async |_tx| {
         let post = Post::find(id).await?;
         post.change()
             .set(Post::content, Some("Edited".to_string()))

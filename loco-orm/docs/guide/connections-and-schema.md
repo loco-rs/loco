@@ -332,8 +332,8 @@ db.transaction_with(
   the row `FOR UPDATE` in a transaction with those options (`record.with_lock(isolation:)`).
 - **Joinable** (`TxOptions::new().joinable(false)`, Rails `joinable: false`): `tx.is_joinable()` /
   `sp.is_joinable()` answer `true` unless the transaction or block was begun with `joinable(false)`
-  (a harness's fixture transaction is not joinable either). A nested block is always its own savepoint
-  (Rails `requires_new: true`), so nothing joins a parent; the flag is what code that asks sees.
+  (a harness's fixture transaction is not joinable either). A `transaction(..)` or
+  `db.transaction(..)` inside a joinable one joins it; inside one that is not, it is a savepoint.
   `tx.with_lock(&row, TxOptions::new().joinable(false), async |sp, locked| ..)` is the nested form of
   `db.with_lock`: a savepoint that re-reads the row `FOR UPDATE`, rolled back alone on `Err`.
 - **Retry** re-runs the block in a new transaction on `Error::is_retryable()` (a deadlock, a

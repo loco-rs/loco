@@ -88,7 +88,7 @@ let post = transaction(async |_tx| {
 .await?;
 ```
 
-`ctx.db.transaction(async |tx| { .. })` does the same on a database you name. Inside a transaction, `.on(&db)` on that same database joins the transaction rather than taking a second connection, so a helper that takes `db: &Db` and uses `.on(db)` is safe to call from inside one. A `transaction(..)` block inside another one joins the outer transaction.
+For a database that is not the app's, call it on the handle: `reports.transaction(async |tx| { .. })`. Inside a transaction, `.on(&db)` on that same database joins the transaction rather than taking a second connection, so a helper that takes `db: &Db` and uses `.on(db)` is safe to call from inside one. A `transaction(..)` block inside another one joins the outer transaction, as in Rails; `tx.transaction(..)` on the block's handle is a savepoint.
 
 ## 4. Tasks you spawn yourself
 

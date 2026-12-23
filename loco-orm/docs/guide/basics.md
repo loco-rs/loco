@@ -1130,8 +1130,10 @@ Every operation takes the executor as its last argument: the pool (`db`), a
 transaction (`tx`), a savepoint, or a replica. `Ok` commits; `Err`, a panic, or a
 cancelled request rolls back.
 
-Inside a block, `tx.transaction(async |sp| ..)` is a savepoint of the open
-transaction: the same verb at every depth, and it never takes a second connection.
+A `transaction(..)` or `db.transaction(..)` inside a block joins the open transaction,
+as Rails' nested `transaction` does. `tx.transaction(async |sp| ..)` on the block's
+handle is a savepoint of it (Rails `requires_new: true`). Neither takes a second
+connection.
 The block fails with your own error type (the type needs `From<loco_orm::Error>`);
 when nothing else fixes it, say it with a typed `let`: `let done: Result<()> = db.transaction(async |tx| { .. }).await;`
 (or the turbofish `transaction::<_, _, loco_orm::Error>`).

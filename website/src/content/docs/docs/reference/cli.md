@@ -143,7 +143,7 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 
 `enum DbCommands`, `src/cli.rs:524-566`. Each command runs the migrations the app lists in `src/migrations/mod.rs` (handed over by `Hooks::migrations`) through loco-orm's migrator.
 
-`db` takes a global `-v/--verbose` (before or after the subcommand: `db migrate --verbose`, `db -v migrate`). By default `migrate`, `down`, `redo` and `reset` print one line per migration (`== 20240101000001 create_posts: migrated (0.0012s)`) and no SQL; `--verbose` also logs every SQL statement at the configured log level. `RUST_LOG` and a `trace` log level always show the SQL.
+`db` takes a global `-v/--verbose` (before or after the subcommand: `db migrate --verbose`, `db -v migrate`). By default `migrate`, `rollback`, `redo` and `reset` print one line per migration (`== 20240101000001 create_posts: migrated (0.0012s)`) and no SQL; `--verbose` also logs every SQL statement at the configured log level. `RUST_LOG` and a `trace` log level always show the SQL.
 
 | Command | Flags | Purpose |
 |---|---|---|
@@ -151,7 +151,7 @@ Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answe
 | `prepare` | — | Create the database if it is missing, load the schema or migrate, and seed it if nothing has run on it yet; migrate it otherwise |
 | `drop` | — | Drop the database |
 | `migrate` | — | Apply all pending migrations |
-| `rollback` (alias `down`) | `[steps]` (default `1`) | Roll back the given number of migrations |
+| `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations |
 | `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
 | `reset` | — | Drop all tables, then reapply every migration |
 | `status` | — | Show migration status |

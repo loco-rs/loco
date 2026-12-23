@@ -131,7 +131,7 @@ cargo loco start                          # run the server
 cargo loco generate model post title:string content:text
 cargo loco generate scaffold post title:string   # adaptive: no --api/--html flag
 cargo loco generate controller|job|mailer|task|migration <name>
-cargo loco db migrate|down|reset|status|seed
+cargo loco db migrate|rollback|reset|status|seed
 cargo loco task <name>                    # run a task
 cargo loco scheduler --list               # inspect scheduled jobs
 cargo loco routes                         # every registered route

@@ -226,7 +226,7 @@ For `cargo loco generate migration <Name> ...`, `guess_migration_type` (`loco-ge
 | anything else | `Empty` |
 
 ```bash
-# renames movies.title to movies.name; `s.rename_column` is reversible, so `db down` renames it back
+# renames movies.title to movies.name; `s.rename_column` is reversible, so `db rollback` renames it back
 cargo loco generate migration RenameTitleToNameOnMovies
 ```
 

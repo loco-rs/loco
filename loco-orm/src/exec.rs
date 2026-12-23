@@ -1700,6 +1700,34 @@ where
     db.transaction(async |tx| enter(tx, prevent, f).await).await
 }
 
+/// [`transaction`] with `options` (Rails `transaction(isolation: ..)`): an isolation level,
+/// `immediate()`, `retry(..)`. Inside a transaction block it joins that transaction, which
+/// must already have what the options ask for.
+///
+/// # Errors
+/// As [`transaction`]; `Error::TransactionIsolation` or `Error::Configuration` when the
+/// transaction it would join cannot take `options`.
+// Whether the future is `Send` is the caller's block's to say.
+#[allow(clippy::future_not_send)]
+pub async fn transaction_with<F, T, Er>(options: TxOptions, f: F) -> Result<T, Er>
+where
+    F: AsyncFn(&Current) -> Result<T, Er>,
+    Er: From<Error> + AsDbError,
+{
+    let current = Current::get()?;
+    let prevent = current.__preventing_writes();
+    let Some(db) = current.pool_behind() else {
+        if let Some(at) = current.__tx_ref() {
+            at.core().check_nested(&options)?;
+            return f(&current).await;
+        }
+        return Err(no_pool().into());
+    };
+    drop(current);
+    db.transaction_with(options, async |tx| enter(tx, prevent, &f).await)
+        .await
+}
+
 /// `db.transaction(..)` inside a transaction block open on the same database: `f` joins that
 /// block, as Rails' nested `transaction` does, or runs in a savepoint of it when the block is
 /// not joinable (`TxOptions::joinable(false)`, a test's fixture transaction). Either way no

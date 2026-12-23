@@ -261,7 +261,7 @@ rules that need the database (`recipes/endpoint.md`, "Validating input").
 
 ### P5 — Respect the framework's contracts
 
-- A multi-statement invariant needs a transaction: `db.transaction(async |tx| { .. }).await`.
+- A multi-statement invariant needs a transaction: `transaction(async |_tx| { .. }).await`.
   A check-then-insert without one is a race, not a validation.
 - Never serialize a model straight to the client. `#[model]` does not derive
   `Serialize`, and adding it so `format::json(user)` compiles leaks the

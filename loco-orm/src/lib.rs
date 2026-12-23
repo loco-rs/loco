@@ -196,8 +196,8 @@ pub use exec::{
     TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{
-    disable_prepared_statements, now, set_disable_prepared_statements, transaction, AsDbError,
-    CreateOptions, Isolation, RawConnection, Retry, TxOptions,
+    disable_prepared_statements, now, set_disable_prepared_statements, transaction,
+    transaction_with, AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions,
 };
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
@@ -262,8 +262,8 @@ pub mod prelude {
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        now, transaction, Current, Db, Executor, InTransaction, Isolation, Primary, Transact,
-        Transaction, TransactionHandle, TransactionState, TxOptions,
+        now, transaction, transaction_with, Current, Db, Executor, InTransaction, Isolation,
+        Primary, Transact, Transaction, TransactionHandle, TransactionState, TxOptions,
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;

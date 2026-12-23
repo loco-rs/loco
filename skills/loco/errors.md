@@ -141,7 +141,7 @@ never `&AppContext`**: its queries run on the database in scope. Reaching for
 into the model layer to run one query.
 
 A caller that needs another database names it on the query with `.on(&db)`.
-Inside `db.transaction(async |tx| ..)` the model method's queries join the
+Inside `transaction(async |_tx| ..)` the model method's queries join the
 transaction. See
 [how a query finds its database](https://loco.rs/docs/explanation/finding-the-database).
 

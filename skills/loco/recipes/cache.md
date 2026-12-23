@@ -60,7 +60,7 @@ rows are deleted later, in batches. A read is a query, so keep `InMem` for
 values read on every request.
 
 Cache calls run on the app's database like a model's, as Rails runs Solid
-Cache. Inside a `db.transaction(..)` block on the same database they join it:
+Cache. Inside a `transaction(..)` block they join it:
 a cache write, a counter or a lock taken in a block that rolls back is rolled
 back too, and needs no second connection. A cache write that must outlive a
 failed block (a rate-limit counter) goes after the block. `InMem` and `Redis`
