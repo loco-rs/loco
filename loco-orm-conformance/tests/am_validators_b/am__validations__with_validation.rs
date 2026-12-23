@@ -14,7 +14,7 @@ const OTHER_ERROR_MESSAGE: &str = "Validation error from other validator";
 struct ValidatorThatAddsErrors;
 
 impl<M: Model> ModelValidator<M> for ValidatorThatAddsErrors {
-    fn run(&self, record: &Validator<'_, M>) {
+    fn validate(&self, record: &Validator<'_, M>) {
         record.add_with("base", ErrorKind::Invalid, ERROR_MESSAGE);
     }
 }
@@ -22,7 +22,7 @@ impl<M: Model> ModelValidator<M> for ValidatorThatAddsErrors {
 struct OtherValidatorThatAddsErrors;
 
 impl<M: Model> ModelValidator<M> for OtherValidatorThatAddsErrors {
-    fn run(&self, record: &Validator<'_, M>) {
+    fn validate(&self, record: &Validator<'_, M>) {
         record.add_with("base", ErrorKind::Invalid, OTHER_ERROR_MESSAGE);
     }
 }
@@ -49,7 +49,7 @@ struct ValidatorThatValidatesOptions {
 }
 
 impl<M: Model> ModelValidator<M> for ValidatorThatValidatesOptions {
-    fn run(&self, record: &Validator<'_, M>) {
+    fn validate(&self, record: &Validator<'_, M>) {
         if self.field == Some("first_name") {
             record.add_with("base", ErrorKind::Invalid, ERROR_MESSAGE);
         }

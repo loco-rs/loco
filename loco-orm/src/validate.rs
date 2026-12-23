@@ -925,11 +925,11 @@ pub const fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
 )]
 pub trait ModelValidator<M: crate::model::Model> {
     /// Check the record, filing what is wrong with [`Validator::error`] and its siblings.
-    fn run(&self, validator: &Validator<'_, M>);
+    fn validate(&self, validator: &Validator<'_, M>);
 }
 
 impl<M: crate::model::Model, F: Fn(&Validator<'_, M>)> ModelValidator<M> for F {
-    fn run(&self, validator: &Validator<'_, M>) {
+    fn validate(&self, validator: &Validator<'_, M>) {
         self(validator);
     }
 }
@@ -1026,7 +1026,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
 
     /// Run a shared validator from within another one (Rails' `validates_with` in a `validate` method).
     pub fn validates_with(&self, validator: &impl ModelValidator<M>) {
-        validator.run(self);
+        validator.validate(self);
     }
 
     /// `errors.add(:base, "message")`: not about one column.

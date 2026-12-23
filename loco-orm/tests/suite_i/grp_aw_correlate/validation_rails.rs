@@ -297,7 +297,7 @@ fn full_messages_of_nested_paths() {
 struct NeedsPrefix(&'static str);
 
 impl<M: Model> ModelValidator<M> for NeedsPrefix {
-    fn run(&self, record: &Validator<'_, M>) {
+    fn validate(&self, record: &Validator<'_, M>) {
         record.add_with("base", ErrorKind::Invalid, format!("needs {}", self.0));
     }
 }
@@ -360,8 +360,9 @@ fn messages_reach_transient_attributes_and_missing_numbers() {
         .attribute_name(Pledge::code_word, "Secret")
         .attribute_message(Pledge::code_word, &ErrorKind::Blank, "must be said");
     let errors = Pledge::new().set(Pledge::stars, 9).validate().unwrap_err();
+    // The columns' rules run first, then those of the transient attributes.
     assert_eq!(
-        messages.full_messages::<Pledge>(&errors),
-        ["Secret must be said", "Amount is odd", "Stars is off"]
+        messages.full_messages::<Pledge>(&messages.translate::<Pledge>(&errors)),
+        ["Amount is odd", "Stars is off", "Secret must be said"]
     );
 }

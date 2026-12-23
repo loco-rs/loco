@@ -1763,7 +1763,7 @@ use loco_orm::{error::ErrorKind, model::Model};
 struct Closed { reason: &'static str }
 
 impl<M: Model> ModelValidator<M> for Closed {
-    fn run(&self, record: &Validator<'_, M>) {
+    fn validate(&self, record: &Validator<'_, M>) {
         record.base(self.reason);
     }
 }

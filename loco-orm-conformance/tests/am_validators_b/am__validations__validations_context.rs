@@ -11,7 +11,7 @@ const ANOTHER_ERROR_MESSAGE: &str = "Another validation error from validator";
 struct ValidatorThatAddsErrors;
 
 impl<M: Model> ModelValidator<M> for ValidatorThatAddsErrors {
-    fn run(&self, record: &Validator<'_, M>) {
+    fn validate(&self, record: &Validator<'_, M>) {
         record.base(ERROR_MESSAGE);
     }
 }
@@ -19,7 +19,7 @@ impl<M: Model> ModelValidator<M> for ValidatorThatAddsErrors {
 struct AnotherValidatorThatAddsErrors;
 
 impl<M: Model> ModelValidator<M> for AnotherValidatorThatAddsErrors {
-    fn run(&self, record: &Validator<'_, M>) {
+    fn validate(&self, record: &Validator<'_, M>) {
         record.base(ANOTHER_ERROR_MESSAGE);
     }
 }
