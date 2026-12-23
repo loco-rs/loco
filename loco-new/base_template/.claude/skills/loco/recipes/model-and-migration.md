@@ -229,7 +229,10 @@ pub struct User {
 ```
 
 `uniqueness` queries the database inside the write. `record.validate()` runs the
-other rules without a database; `validate_with(&db)` includes `uniqueness`. Derived
+other rules without a database; `validate_with(&db)` includes `uniqueness`. The rule
+gives the message; only a unique index (`email:string^`) stops two requests at once
+from storing the same value, and the second one is then a **409**. Always add both.
+`find_or_create_by` needs the index too. Derived
 fields that Rails fills in `before_create` are `#[column(generate = Uuid::new_v4)]`
 (called on create when the field is not set) or, for logic, `#[model(callbacks)]`
 plus `impl Callbacks for Post`.

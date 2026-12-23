@@ -547,9 +547,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// Turn a virtual `password` among the values of a write into its digest
-    /// (`#[has_secure_password]`).
+    /// (`#[has_secure_password]`); without `make`, only clear the digest of a NULL password.
     #[doc(hidden)]
-    fn __assigned<V: crate::password::AssignedValues>(_values: &mut V) {}
+    fn __assigned<V: crate::password::AssignedValues>(_values: &mut V, _make: bool) {}
 
     /// The virtual attributes `__assigned` hashes (`~password`).
     #[doc(hidden)]
@@ -1055,11 +1055,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         E: Executor + Suits<Self::Write>,
         N: crate::write::NewRow<Self>,
     {
-        let given = new.__given_row();
-        async move {
-            let values = crate::password::generated::<Self>(given).await?;
-            crate::write::insert::<Self, E>(values, db).await
-        }
+        crate::write::insert::<Self, E>(new.__values(), db)
     }
 
     /// The first row whose columns equal the ones `new` was given, else the row `new` creates

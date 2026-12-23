@@ -359,6 +359,7 @@ where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
+    let given = crate::password::settled::<M, _>(given).await?;
     let names: Vec<&'static str> = given.iter().map(|(name, _)| *name).collect();
     let stored = insert::<M, E>(given, db).await?;
     Ok(saved_of_insert::<M>(&names, stored))
@@ -395,6 +396,8 @@ where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
+    // Before the transaction, so that no connection waits for the hashing.
+    let given = crate::password::settled::<M, _>(given).await?;
     match pool_of::<M, E>(db)? {
         // Nothing after the statement can fail it or wait for a commit: one statement, no
         // transaction.
@@ -1195,7 +1198,7 @@ where
 
 /// [`insert_in`], handing `kids` control at each `autosave(relation)` marker of the model's chain.
 async fn insert_in_with<M, E, K>(
-    mut given: Vec<(&'static str, Bind)>,
+    given: Vec<(&'static str, Bind)>,
     db: &E,
     kids: &mut K,
 ) -> Result<M>
@@ -1204,6 +1207,8 @@ where
     E: Executor,
     K: callbacks::Interleaved<M>,
 {
+    // For a row that reaches a transaction unhashed; the others are settled already.
+    let mut given = crate::password::settled::<M, _>(given).await?;
     let (skip, contexts) = take_marks(&mut given);
     if M::HOOKED {
         // Rails stamps `created_at` / `updated_at` before `before_create` runs, so a hook
@@ -2268,7 +2273,7 @@ where
     if M::HOOKED || M::TOUCHES || M::COUNTS || M::QUERY_RULES {
         return insert::<M, E>(given, db).await.map(|_| 1);
     }
-    let mut given = given;
+    let mut given = crate::password::settled::<M, _>(given).await?;
     let (skip, contexts) = take_marks(&mut given);
     if !skip {
         check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts))?;
@@ -2541,15 +2546,6 @@ pub trait NewRow<M: Model> {
     #[doc(hidden)]
     fn __values(self) -> Vec<(&'static str, Bind)>;
 
-    /// The same row for a write that can wait for its passwords to be hashed on another thread.
-    #[doc(hidden)]
-    fn __given_row(self) -> crate::password::Given
-    where
-        Self: Sized,
-    {
-        crate::password::Given::Ready(self.__values())
-    }
-
     /// The record `Model.new(..)` is in Rails, held as a value: every column as the
     /// shape sets it, else the table's own default, else NULL. See [`Unsaved`].
     fn unsaved<E: Executor>(self, db: &E) -> impl Future<Output = Result<Unsaved<M>>> + Send
@@ -2708,6 +2704,12 @@ impl<M: Writable> InsertMany<M> {
         self
     }
 
+    /// Hash the passwords of the rows, before a transaction holds a connection.
+    async fn hashed(mut self) -> Result<Self> {
+        self.rows = crate::password::settled_rows::<M, _>(self.rows).await?;
+        Ok(self)
+    }
+
     /// The statements to send (see [`plan_statements`]).
     fn statements(
         self,
@@ -2739,7 +2741,10 @@ impl<M: Writable> InsertMany<M> {
     {
         let dialect = db.dialect();
         let label = self.label();
-        let asts = self.statements(db.now(), bind_limit(dialect), &[])?;
+        let asts = self
+            .hashed()
+            .await?
+            .statements(db.now(), bind_limit(dialect), &[])?;
         run_asts(asts, db, label).await
     }
 
@@ -2752,7 +2757,10 @@ impl<M: Writable> InsertMany<M> {
         let dialect = db.dialect();
         let columns = column_names::<M>();
         let label = self.label();
-        let asts = self.statements(db.now(), bind_limit(dialect), &columns)?;
+        let asts = self
+            .hashed()
+            .await?
+            .statements(db.now(), bind_limit(dialect), &columns)?;
         fetch_asts(asts, db, label, |row| M::__from_row(row, 0)).await
     }
 }
@@ -2771,7 +2779,10 @@ impl<M: Writable> InsertMany<M> {
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         let label = self.label();
-        let mut asts = self.statements(db.now(), bind_limit(dialect), &[])?;
+        let mut asts = self
+            .hashed()
+            .await?
+            .statements(db.now(), bind_limit(dialect), &[])?;
         for ast in &mut asts {
             ast.returning_exprs.clone_from(&nodes);
         }
@@ -2790,7 +2801,10 @@ impl<M: Writable + Keyed> InsertMany<M> {
     {
         let dialect = db.dialect();
         let label = self.label();
-        let asts = self.statements(db.now(), bind_limit(dialect), M::KEY_COLUMNS)?;
+        let asts =
+            self.hashed()
+                .await?
+                .statements(db.now(), bind_limit(dialect), M::KEY_COLUMNS)?;
         fetch_asts(asts, db, label, |row| {
             match <M::Key as SqlType>::decode(row, 0)? {
                 Some(key) => Ok(key),
@@ -3228,19 +3242,41 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         Ok(Saved::new(record, changes))
     }
 
+    /// The digest of a password set here is made now instead of at the write (it takes tens of
+    /// milliseconds, on another thread), and a `password_challenge` is checked. A write hashes before
+    /// it takes a connection; call this before a transaction of your own, which holds one.
+    /// Nothing else changes.
+    ///
+    /// # Errors
+    /// [`Error::PasswordQueueFull`] when too many callers wait to hash a password already.
+    pub async fn hash_passwords(self) -> Result<Self> {
+        self.settled().await
+    }
+
+    /// [`hash_passwords`](Self::hash_passwords), which every write runs.
+    pub(crate) async fn settled(mut self) -> Result<Self> {
+        if let Target::Record(record) = &self.target {
+            let sets = std::mem::take(&mut self.sets);
+            self.sets = crate::password::settled_change::<M, _>(record, sets).await?;
+        }
+        Ok(self)
+    }
+
     /// The update inside its transaction or savepoint. `track` builds the saved changes; `update`
     /// drops them, so it leaves them unbuilt (they cost a copy of every changed value).
     async fn update_flow<E>(self, db: &E, track: bool) -> Result<(M, Vec<AttributeChange<M>>)>
     where
         E: Executor + Suits<M::Write>,
     {
+        // Before the transaction, so that no connection waits for the hashing.
+        let this = self.settled().await?;
         Ok(match pool_of::<M, E>(db)? {
             // Nothing after the statement can fail it or wait for a commit.
             Some(pool) if probe::bare::<M, E>(db, Op::Update).is_some() => {
-                Box::pin(self.update_in(pool, track)).await?
+                Box::pin(this.update_in(pool, track)).await?
             }
             Some(pool) => {
-                let mut body: UpdateTx<M> = (Some(self), track, None);
+                let mut body: UpdateTx<M> = (Some(this), track, None);
                 in_transaction(pool, &mut body).await?;
                 probe::probed::<M>(Op::Update);
                 committed(body.2)?
@@ -3252,7 +3288,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 Box::pin(async move {
                     match db.__savepoint().await? {
                         Some(savepoint) => {
-                            let outcome = self.update_in(&savepoint, track).await;
+                            let outcome = this.update_in(&savepoint, track).await;
                             if outcome.is_ok() {
                                 savepoint.commit().await?;
                             } else {
@@ -3260,12 +3296,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                             }
                             outcome
                         }
-                        None => self.update_in(db, track).await,
+                        None => this.update_in(db, track).await,
                     }
                 })
                 .await?
             }
-            None => self.update_in(db, track).await?,
+            None => this.update_in(db, track).await?,
         })
     }
 
@@ -3583,7 +3619,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         {
             return Err(stale(&record, "update"));
         }
-        let mut sets = crate::password::hash_ahead::<M, _>(sets).await?;
+        let mut sets = crate::password::settled_change::<M, _>(&record, sets).await?;
         if M::NORMALIZES {
             for (name, node) in &mut sets {
                 if let Node::Bind(bind) = node {

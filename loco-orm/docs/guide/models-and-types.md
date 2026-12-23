@@ -1348,6 +1348,32 @@ User::query()
 # Ok(()) }
 ```
 
+**Where the hashing runs.** A write or `authenticate_by` hashes on tokio's blocking threads, never on
+the threads that serve requests, and takes its database connection afterwards. Half the cores hash at
+once, at least 1 and at most 8, so Argon2id uses at most 8 x 19 MiB. Further callers wait: 16 for each
+one that runs, at least 64. One more gets `Error::PasswordQueueFull`, which a Loco app answers with `503`
+and `Retry-After`.
+
+Inside your own transaction the connection is already taken, and it waits with you. Hash first:
+`hash_passwords()` on a create or a change does it, and the write then hashes nothing.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table_name = "users")]
+# #[has_secure_password]
+# pub struct User { pub id: Id<User>, pub email: String }
+# fn main() {}
+# async fn run(db: &Db, user: User) -> Result<()> {
+let change = user.change().set(User::password, "a new one").hash_passwords().await?;
+db.transaction(async |tx| {
+    change.update().on(tx).await
+}).await?;
+# Ok(()) }
+```
+
+Some calls are not async and hash where they are called: `digest`, `authenticate`, `validate()` of a change with a
+`password_challenge`, and reading the digest of a record that is built but not saved.
+
 `tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
 
 ## 143. Serialized documents: `serialize :content, type: Hash`

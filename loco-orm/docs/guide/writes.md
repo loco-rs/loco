@@ -33,14 +33,15 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-// SELECT, then INSERT if nothing matched. Fine when no one else inserts.
+// SELECT, then INSERT if nothing matched, then SELECT again if a unique index
+// refused the insert. Best when the row is usually there.
 let (tag, created): (Tag, bool) = Tag::query()
     .find_or_create_by(Tag::name.eq("rust"), Tag::new().set(Tag::name, "rust")).on(db)
     .await?;
 
-// INSERT, and SELECT if a unique index refused it. Safe under concurrency;
-// needs a unique index on `name`. Inside a transaction the insert runs in a
-// savepoint, so the refused insert leaves the transaction usable.
+// INSERT, and SELECT if a unique index refused it. Best when the row is usually new.
+// Inside a transaction both run the insert in a savepoint, so a refused insert
+// leaves the transaction usable.
 let (tag, created): (Tag, bool) = Tag::query()
     .create_or_find_by(Tag::name.eq("rust"), Tag::new().set(Tag::name, "rust")).on(db)
     .await?;
@@ -49,6 +50,17 @@ let (tag, created): (Tag, bool) = Tag::query()
 ```
 
 Both return `(Tag, bool)`; the bool says whether the row is new.
+
+Both need a **unique index** on the columns of the condition. With it, two callers at once get the
+same row. Without it nothing refuses the second insert, and both callers create a row.
+
+A model that also has `#[validate(uniqueness)]` can answer a caller in a race with
+`Error::Validation` ("has already been taken"): the other row was committed after the first `SELECT`
+and before the rule looked. Rails does the same: `find_or_create_by` returns the record unsaved with
+that error, and `find_or_create_by!` raises `RecordInvalid`. Call it again to get the row, or leave
+the rule off and let the index decide.
+
+A row that is found hashes no password: `Tag::new()..` is only hashed when it is inserted.
 
 Rails `find_or_initialize_by` has no counterpart: Loco has no unsaved record. Keep
 the create shape (`Tag::new().set(Tag::name, "rust")`) in a variable instead.
@@ -656,7 +668,8 @@ reads with no implicit order (Rails `find_by`), `first_or_initialize` orders by 
 
 `find_or_create_by` is Rails' `find_by(..) || create_or_find_by(..)` (`relation.rb`): it reads first with no implicit order, and when it inserts a
 row that another transaction committed in between, the unique violation is answered by reading that
-row back, not an error. `Grouped::records()` reads a grouped query as whole records (Rails
+row back, not an error. It takes a unique index to have a violation, and a `uniqueness` rule that sees the
+other row first is a validation error (§19). `Grouped::records()` reads a grouped query as whole records (Rails
 `Post.group(:id)`: `SELECT posts.* .. GROUP BY posts.id`); on PostgreSQL the grouping must cover the key.
 
 ```rust

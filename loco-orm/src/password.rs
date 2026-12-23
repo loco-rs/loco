@@ -258,14 +258,14 @@ impl<M: Keyed, S> Query<M, S, ()> {
     /// Rails `authenticate_by`: the record the conditions find whose every password matches.
     /// A NULL or empty password answers `None` without a query. Every other refusal costs the same
     /// hash work: a record that is not found, a wrong or overlong password, a digest that is
-    /// missing, malformed or of another algorithm. The hashing runs on tokio's blocking pool, one
-    /// digest per core at once.
+    /// missing, malformed or of another algorithm. The hashing runs on tokio's blocking pool, a few
+    /// digests at once, and holds no connection.
     ///
     /// A bcrypt digest in an argon2id column is replaced by an argon2id one when its password
     /// matches; the record returned holds the new digest. `updated_at` stays, and no callback runs.
     ///
     /// # Errors
-    /// The read failed.
+    /// The read failed; `PasswordQueueFull` when too many passwords wait to be hashed already.
     pub async fn authenticate_by<C, I, E>(
         self,
         conditions: C,
@@ -391,6 +391,8 @@ pub trait AssignedValues {
     fn value(&self, name: &str) -> Option<&Bind>;
     /// Set `name`, replacing a value set before.
     fn put(&mut self, name: &'static str, value: Bind);
+    /// Where the value of `name` stands: a later one was set later.
+    fn position(&self, name: &str) -> Option<usize>;
 }
 
 impl AssignedValues for Vec<(&'static str, Bind)> {
@@ -400,6 +402,9 @@ impl AssignedValues for Vec<(&'static str, Bind)> {
     fn put(&mut self, name: &'static str, value: Bind) {
         self.retain(|(n, _)| *n != name);
         self.push((name, value));
+    }
+    fn position(&self, name: &str) -> Option<usize> {
+        self.iter().rposition(|(n, _)| *n == name)
     }
 }
 
@@ -414,82 +419,177 @@ impl AssignedValues for Vec<(&'static str, Node)> {
         self.retain(|(n, _)| *n != name);
         self.push((name, Node::Bind(value)));
     }
+    fn position(&self, name: &str) -> Option<usize> {
+        self.iter().rposition(|(n, _)| *n == name)
+    }
 }
 
 /// Rails' `password=`: the digest of the virtual `attribute` goes to `C`. NULL clears the digest
 /// (unless the write names one, as a whole row does), an empty string leaves it alone, and one
-/// longer than the column takes is left to [`check_password`], which refuses the write. Nothing
-/// happens when [`hash_ahead`] has done it.
+/// longer than the column takes is left to [`check_password`], which refuses the write. Without
+/// `make` a password is left for [`settled`] to hash. Nothing happens to values that are settled.
 #[doc(hidden)]
-pub fn assign_password<C: SecurePassword, V: AssignedValues>(values: &mut V, attribute: &str) {
-    if values.value(HASHED).is_some() {
+pub fn assign_password<C: SecurePassword, V: AssignedValues>(
+    values: &mut V,
+    attribute: &str,
+    make: bool,
+) {
+    let hashed = values.position(HASHED);
+    if hashed.is_some() && !newer(values, attribute, HASHED) {
         return;
     }
     let digest = match values.value(attribute) {
         Some(Bind::Text(plain)) if !plain.is_empty() => {
+            if !make {
+                return;
+            }
             match hash_plain(plain, C::ALGORITHM, C::COST) {
                 Some(digest) => Bind::Text(digest),
                 None => return,
             }
         }
-        Some(Bind::Null(logical)) if values.value(C::NAME).is_none() => Bind::Null(*logical),
+        // Beside the marker, a digest is one `settled` made of the password this NULL replaces.
+        Some(Bind::Null(logical)) if hashed.is_some() || values.value(C::NAME).is_none() => {
+            Bind::Null(*logical)
+        }
         _ => return,
     };
     values.put(C::NAME, digest);
 }
 
-/// Among a create's values: the passwords are already digests.
-const HASHED: &str = "~passwords_hashed";
+/// Among the values of a write: its passwords are digests already.
+pub(crate) const HASHED: &str = "~passwords_hashed";
 
-/// `M::__assigned` for a write that can wait: when a password is among `values`, its digest is made
-/// on the blocking pool, so the hashing does not hold an async worker.
+/// Among the values of an update: the attributes whose challenge was the current password, each
+/// between spaces.
+const PASSED: &str = "~password_challenges_passed";
+
+/// Whether `values` hold a password whose digest is still to be made.
+pub(crate) fn unsettled<M: Model, V: AssignedValues>(values: &V) -> bool {
+    let given = |name: &str| matches!(values.value(name), Some(Bind::Text(p)) if !p.is_empty());
+    M::PASSWORDS
+        .iter()
+        .any(|name| given(name) && newer(values, name, HASHED))
+}
+
+/// Whether `name` was set after the marker `mark`, or there is no such marker.
+fn newer<V: AssignedValues>(values: &V, name: &str, mark: &str) -> bool {
+    values
+        .position(mark)
+        .is_none_or(|marked| values.position(name).is_some_and(|at| at > marked))
+}
+
+/// `values` with the digests of their passwords, made on the blocking pool. A write calls this
+/// before it takes a connection, so that none waits for the hashing. Values without a password,
+/// and values that are settled, come back as they are.
 ///
 /// # Errors
-/// The runtime is shutting down.
-pub(crate) async fn hash_ahead<M, V>(mut values: V) -> Result<V>
+/// As [`hashing::off_the_workers`].
+pub(crate) async fn settled<M, V>(mut values: V) -> Result<V>
 where
     M: Model,
     V: AssignedValues + Send + 'static,
 {
-    let given = |name: &&str| matches!(values.value(name), Some(Bind::Text(p)) if !p.is_empty());
-    if M::PASSWORDS.iter().any(given) {
-        hashing::off_the_workers(move || {
-            M::__assigned(&mut values);
-            values
-        })
-        .await
-    } else {
-        M::__assigned(&mut values);
-        Ok(values)
+    if !unsettled::<M, V>(&values) {
+        return Ok(values);
     }
+    Box::pin(hashing::off_the_workers(move || {
+        settle_here::<M, V>(&mut values);
+        values
+    }))
+    .await
 }
 
-/// The values of a create shape before `M::__generated` ran, or a finished row.
-#[doc(hidden)]
-#[derive(Debug)]
-pub enum Given {
-    /// As the shape sets them: `M::__generated` has still to run.
-    Raw(Vec<(&'static str, Bind)>),
-    /// Ready to insert.
-    Ready(Vec<(&'static str, Bind)>),
-}
-
-/// The values to insert, with the passwords hashed off the async workers.
+/// [`settled`] for every row of a bulk write, all in one turn.
 ///
 /// # Errors
-/// The runtime is shutting down.
-pub(crate) async fn generated<M: Model>(given: Given) -> Result<Vec<(&'static str, Bind)>> {
-    match given {
-        Given::Ready(values) => Ok(values),
-        Given::Raw(values) if M::PASSWORDS.is_empty() => Ok(M::__generated(values)),
-        Given::Raw(values) => {
-            let mut values = hash_ahead::<M, _>(values).await?;
-            values.put(HASHED, Bind::Bool(true));
-            let mut values = M::__generated(values);
-            values.retain(|(name, _)| *name != HASHED);
-            Ok(values)
-        }
+/// As [`hashing::off_the_workers`].
+pub(crate) async fn settled_rows<M, V>(mut rows: Vec<V>) -> Result<Vec<V>>
+where
+    M: Model,
+    V: AssignedValues + Send + 'static,
+{
+    if !rows.iter().any(unsettled::<M, V>) {
+        return Ok(rows);
     }
+    Box::pin(hashing::off_the_workers(move || {
+        for row in &mut rows {
+            settle_here::<M, V>(row);
+        }
+        rows
+    }))
+    .await
+}
+
+/// [`settled`] on the calling thread, for the code that is not async.
+pub(crate) fn settle_here<M: Model, V: AssignedValues>(values: &mut V) {
+    if unsettled::<M, V>(values) {
+        M::__assigned(values, true);
+        values.put(HASHED, Bind::Bool(true));
+    }
+}
+
+/// [`settled`] for an update of `record`: its password challenges are checked in the same turn.
+///
+/// # Errors
+/// As [`hashing::off_the_workers`].
+pub(crate) async fn settled_change<M, V>(record: &M, mut values: V) -> Result<V>
+where
+    M: Model,
+    V: AssignedValues + Send + 'static,
+{
+    if M::PASSWORDS.is_empty() {
+        return Ok(values);
+    }
+    M::__assigned(&mut values, false);
+    let mut challenges = challenges(record, &values);
+    if !challenges
+        .iter()
+        .any(|(attribute, ..)| newer(&values, &format!("~{attribute}_challenge"), PASSED))
+    {
+        challenges.clear();
+    }
+    if challenges.is_empty() {
+        return settled::<M, V>(values).await;
+    }
+    Box::pin(hashing::off_the_workers(move || {
+        let mut passed = String::from(" ");
+        for (attribute, stored, challenge) in challenges {
+            if verify(&stored, &challenge) {
+                passed.push_str(attribute);
+                passed.push(' ');
+            }
+        }
+        values.put(PASSED, Bind::Text(passed));
+        settle_here::<M, V>(&mut values);
+        values
+    }))
+    .await
+}
+
+/// `(attribute, the stored digest, the challenge)` of each challenge among `values`.
+fn challenges<M: Model, V: AssignedValues>(
+    record: &M,
+    values: &V,
+) -> Vec<(&'static str, String, String)> {
+    let stored = |attribute: &str| {
+        let column = format!("{attribute}_digest");
+        let at = M::COLUMNS.iter().position(|c| c.name == column)?;
+        match record.__bind_at(at)? {
+            Bind::Text(digest) => Some(digest),
+            _ => None,
+        }
+    };
+    M::PASSWORDS
+        .iter()
+        .filter_map(|name| {
+            let attribute = name.trim_start_matches('~');
+            match values.value(&format!("{name}_challenge"))? {
+                Bind::Text(challenge) => Some((attribute, stored(attribute)?, challenge.clone())),
+                _ => None,
+            }
+        })
+        .collect()
 }
 
 /// `recovery_password` as Rails' `human_attribute_name` shows it: `Recovery password`.
@@ -519,12 +619,19 @@ pub fn check_password<C: SecurePassword>(
     let digest = text(&column).filter(|d| !d.is_empty());
     let plain = text(&format!("~{attribute}"));
     let too_long = plain.as_ref().is_some_and(|p| p.len() > limit);
-    if digest.is_none() && !too_long {
+    // A password whose digest is still to be made counts: `settled` makes it.
+    if digest.is_none() && plain.as_ref().is_none_or(String::is_empty) {
         errors.add_kind_named(attribute, ErrorKind::Blank);
     }
     if let Some(challenge) = text(&format!("~{attribute}_challenge")) {
-        let stored = draft.record().and_then(|record| stored_digest::<C>(record));
-        if !stored.is_some_and(|stored| verify(&stored, &challenge)) {
+        let passed = match text(PASSED) {
+            Some(passed) => passed.contains(&format!(" {attribute} ")),
+            None => draft
+                .record()
+                .and_then(|record| stored_digest::<C>(record))
+                .is_some_and(|stored| verify(&stored, &challenge)),
+        };
+        if !passed {
             errors.add_kind_named(&format!("{attribute}_challenge"), ErrorKind::Invalid);
         }
     }

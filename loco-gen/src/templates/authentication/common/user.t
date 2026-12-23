@@ -81,13 +81,15 @@ impl User {
     pub async fn reset_password(self, password: &str, confirmation: &str) -> orm::Result<Self> {
         // An empty string would leave the password as it is; none is an error.
         let password = Some(password.to_owned()).filter(|p| !p.is_empty());
+        // Hashed first: the transaction would hold its connection meanwhile.
+        let change = self
+            .change()
+            .set(Self::password, password)
+            .set(Self::password_confirmation, confirmation)
+            .hash_passwords()
+            .await?;
         orm::transaction(async |_| {
-            let user = self
-                .change()
-                .set(Self::password, password)
-                .set(Self::password_confirmation, confirmation)
-                .update()
-                .await?;
+            let user = change.update().await?;
             user.sign_out_everywhere().await?;
             Ok(user)
         })

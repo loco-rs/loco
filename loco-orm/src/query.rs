@@ -4721,9 +4721,9 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         }
     }
 
-    /// Rails `create_or_find_by`: insert first, and when the row exists (a unique index or a
-    /// `unique` validation says so) read the row matching `condition`. Race-safe where
-    /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the executor is a
+    /// Rails `create_or_find_by`: insert first, and when a unique index says the row
+    /// exists read the row matching `condition`. Like [`Query::find_or_create_by`] it needs that
+    /// index: without one, two callers at once both insert. The insert runs in a savepoint when the executor is a
     /// transaction, so the failed insert leaves it usable. The read back is `rewhere(condition)`
     /// and `take` (no implicit order); it takes no row lock, where Rails' `take!` locks the row
     /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `unique`

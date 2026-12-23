@@ -560,6 +560,12 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
         }
     }
 
+    /// Hash the passwords of the rows, before a transaction holds a connection.
+    async fn hashed(mut self) -> Result<Self> {
+        self.rows = crate::password::settled_rows::<M, _>(self.rows).await?;
+        Ok(self)
+    }
+
     fn statements(
         self,
         now: Timestamp,
@@ -599,7 +605,10 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
         E: Executor + Suits<MultiStatement>,
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
-        let asts = self.statements(db.now(), bind_limit(db.dialect()), &[])?;
+        let asts = self
+            .hashed()
+            .await?
+            .statements(db.now(), bind_limit(db.dialect()), &[])?;
         crate::write::run_asts(asts, db, (M::NAME, crate::ast::StatementKind::BulkUpsert)).await
     }
 
@@ -611,7 +620,10 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let columns = column_names::<M>();
-        let asts = self.statements(db.now(), bind_limit(db.dialect()), &columns)?;
+        let asts = self
+            .hashed()
+            .await?
+            .statements(db.now(), bind_limit(db.dialect()), &columns)?;
         crate::write::fetch_asts(
             asts,
             db,
@@ -632,7 +644,11 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let dialect = db.dialect();
         let mut written = 0;
-        for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
+        for ast in self
+            .hashed()
+            .await?
+            .statements(db.now(), bind_limit(dialect), &[])?
+        {
             written += db
                 .__execute(
                     crate::render::insert(&ast, dialect)?
@@ -653,7 +669,11 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
         let dialect = db.dialect();
         let columns = column_names::<M>();
         let mut stored = None;
-        for ast in self.statements(db.now(), bind_limit(dialect), &columns)? {
+        for ast in self
+            .hashed()
+            .await?
+            .statements(db.now(), bind_limit(dialect), &columns)?
+        {
             if let Some(row) = db
                 .__fetch(
                     crate::render::insert(&ast, dialect)?

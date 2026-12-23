@@ -37,7 +37,7 @@
 
 use axum::{
     extract::FromRequest,
-    http::StatusCode,
+    http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
 };
 use colored::Colorize;
@@ -252,7 +252,8 @@ fn validation_error_response(
 /// The response for a loco-orm error (SPEC §8): the rows the caller asked for that
 /// are not there are `404`, a unique violation or a stale write `409`, a refused
 /// write or a failed validation `422` (validation follows `errors.validation_response`,
-/// like every other validation failure), and anything else a generic `500`.
+/// like every other validation failure), a full password queue `503` with
+/// `Retry-After`, and anything else a generic `500`.
 #[cfg(loco_db)]
 fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
     use loco_orm::Error as E;
@@ -275,6 +276,10 @@ fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
         E::Aborted { .. } => (
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorDetail::new("aborted", "The change was refused"),
+        ),
+        E::PasswordQueueFull { .. } => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            ErrorDetail::new("service_unavailable", "Try again in a few seconds."),
         ),
         _ => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -338,6 +343,16 @@ impl IntoResponse for Error {
                 );
             }
         }
+
+        #[cfg(loco_db)]
+        let busy = match &self {
+            Self::Orm(e) | Self::Model(ModelError::Orm(e)) => {
+                matches!(**e, loco_orm::Error::PasswordQueueFull { .. })
+            }
+            _ => false,
+        };
+        #[cfg(not(loco_db))]
+        let busy = false;
 
         let public_facing_error = match self {
             Self::NotFound => (
@@ -485,6 +500,11 @@ impl IntoResponse for Error {
         let info = ErrorInfo::from_detail(status, &detail);
         let mut response = (status, Json(detail)).into_response();
         response.extensions_mut().insert(info);
+        if busy {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static("5"));
+        }
         response
     }
 }
@@ -519,6 +539,20 @@ mod tests {
                 "description": "Resource was not found"
             })
         );
+    }
+
+    #[cfg(loco_db)]
+    #[tokio::test]
+    async fn a_full_password_queue_maps_to_503_with_retry_after() {
+        let full = || loco_orm::Error::PasswordQueueFull { waiting: 64 };
+        for err in [
+            Error::Orm(Box::new(full())),
+            Error::Model(ModelError::Orm(Box::new(full()))),
+        ] {
+            let response = err.into_response();
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!(response.headers()[header::RETRY_AFTER], "5");
+        }
     }
 
     #[cfg(loco_db)]

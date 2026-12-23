@@ -287,3 +287,161 @@ fn passwords_are_hashed_off_the_async_workers() {
         new().create().on(&db).await.unwrap();
     });
 }
+
+mod no_connection_held {
+    //! While a password is hashed its write holds no database connection.
+    use super::*;
+    use loco_orm::Graph;
+
+    #[model(table_name = "xb_held_teams")]
+    #[has_many(players: Player, foreign_key = team_id)]
+    pub struct Team {
+        pub id: Id<Team>,
+        pub name: String,
+    }
+
+    #[model(table_name = "xb_held_players")]
+    #[has_secure_password(algorithm = argon2id, cost = 4)]
+    #[belongs_to(team: Team, optional)]
+    pub struct Player {
+        pub id: Id<Player>,
+        #[validate(uniqueness)]
+        pub email: String,
+        pub team_id: Option<Id<Team>>,
+    }
+
+    const WAITS: Duration = Duration::from_millis(150);
+
+    fn player(email: &str) -> loco_orm::write::Build<Player> {
+        Player::new()
+            .set(Player::email, email)
+            .set(Player::password, "one")
+    }
+
+    async fn tables(db: &Db) {
+        let key = if db.dialect() == loco_orm::Dialect::Postgres {
+            "bigserial primary key"
+        } else {
+            "integer primary key"
+        };
+        for sql in [
+            "drop table if exists xb_held_players".to_owned(),
+            "drop table if exists xb_held_teams".to_owned(),
+            format!("create table xb_held_teams (id {key}, name text not null)"),
+            format!(
+                "create table xb_held_players (id {key}, email text not null unique, \
+                 password_digest text not null, team_id bigint)"
+            ),
+        ] {
+            run(db, &sql).await;
+        }
+    }
+
+    async fn every_write(db: &Db) {
+        tables(db).await;
+        let team = Team::new()
+            .set(Team::name, "a")
+            .create()
+            .on(db)
+            .await
+            .unwrap();
+        let user = player("old@x.io").create().on(db).await.unwrap();
+
+        let (free, busy) = std::sync::mpsc::channel::<()>();
+        let blocker = tokio::task::spawn_blocking(move || busy.recv());
+        macro_rules! check {
+            ($($name:literal: $write:expr),+ $(,)?) => {$({
+                let write = $write;
+                let mut write = std::pin::pin!(async { write.await.map(|_| ()) });
+                let early = tokio::time::timeout(WAITS, &mut write).await;
+                assert!(early.is_err(), "{} did not wait to be hashed: {early:?}", $name);
+                assert_eq!(db.pool_status().busy(), 0, "{} holds a connection", $name);
+            })+};
+        }
+        check! {
+            "create": player("a").create().on(db),
+            "update": user.clone().change().set(Player::password, "two").update().on(db),
+            "a challenge": user.clone().change()
+                .set(Player::email, "b")
+                .set(Player::password_challenge, "one")
+                .update().on(db),
+            "insert_all": Player::insert_all([player("a"), player("b")]).run().on(db),
+            "upsert_all": Player::upsert_all([player("a")])
+                .on_conflict(Player::email).update_all_columns().run().on(db),
+            "find_or_create_by": Player::query()
+                .find_or_create_by(Player::email.eq("a"), player("a")).on(db),
+            "create_or_find_by": Player::query()
+                .create_or_find_by(Player::email.eq("a"), player("a")).on(db),
+            "an association": team.related(Team::players).create(player("a")).on(db),
+            "a graph": Graph::create(Team::new().set(Team::name, "b"))
+                .has_many(Team::players, Graph::create(player("a"))).save().on(db),
+            "authenticate_by": Player::authenticate_by(Player::email.eq("old@x.io"), "one").on(db),
+            "authenticate_by of nobody": Player::authenticate_by(Player::email.eq("no"), "one").on(db),
+        }
+        // A row that is found hashes nothing.
+        let (found, created) = Player::query()
+            .find_or_create_by(Player::email.eq("old@x.io"), player("old@x.io"))
+            .on(db)
+            .await
+            .unwrap();
+        assert!(found.id == user.id && !created);
+        free.send(()).unwrap();
+        blocker.await.unwrap().unwrap();
+    }
+
+    #[test]
+    fn while_a_password_is_hashed() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .max_blocking_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            for db in crate::common::dbs("xb_held").await {
+                every_write(&db).await;
+            }
+        });
+    }
+
+    /// What `hash_passwords` hashed, the write in the transaction does not hash again.
+    #[tokio::test]
+    async fn hashed_before_a_transaction() {
+        for db in crate::common::dbs("xb_held_before").await {
+            tables(&db).await;
+            let user = player("a").hash_passwords().await.unwrap();
+            let digest = Player::query()
+                .build(user.clone())
+                .get(Player::password_digest)
+                .unwrap();
+            let user = db
+                .transaction(async |tx| user.create().on(tx).await)
+                .await
+                .unwrap();
+            assert_eq!(user.password_digest, digest);
+            let change = user
+                .change()
+                .set(Player::password, "two")
+                .hash_passwords()
+                .await
+                .unwrap();
+            let user = db
+                .transaction(async |tx| change.update().on(tx).await)
+                .await
+                .unwrap();
+            assert!(user.authenticate("two") && !user.authenticate("one"));
+            // A password set after the hashing is hashed as well.
+            let user = user
+                .change()
+                .set(Player::password, "three")
+                .hash_passwords()
+                .await
+                .unwrap()
+                .set(Player::password, "four")
+                .update()
+                .on(&db)
+                .await
+                .unwrap();
+            assert!(user.authenticate("four") && !user.authenticate("three"));
+        }
+    }
+}

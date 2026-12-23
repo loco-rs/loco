@@ -1,6 +1,7 @@
 //! PostgreSQL through sqlx.
 
 use std::str::FromStr;
+use std::task::Poll;
 
 use sqlx::postgres::{PgConnectOptions, PgRow};
 use sqlx::Row as _;
@@ -22,6 +23,24 @@ pub(super) async fn cancel(url: &str, pid: i64) {
         .bind(pid)
         .execute(&mut conn)
         .await;
+}
+
+/// Poll `connecting` many times a turn. sqlx yields every 5 of the 4096 rounds of a SCRAM login;
+/// on a busy runtime each yield waits for all the other tasks, and a login of 819 such waits
+/// outlasts the checkout, which fails and starts another. A turn here is 320 rounds, well under a
+/// millisecond; while the socket is not ready the extra polls do nothing.
+async fn in_few_turns<T>(connecting: impl Future<Output = T>) -> T {
+    const POLLS: usize = 64;
+    let mut connecting = std::pin::pin!(connecting);
+    std::future::poll_fn(|cx| {
+        for _ in 1..POLLS {
+            if let Poll::Ready(done) = connecting.as_mut().poll(cx) {
+                return Poll::Ready(done);
+            }
+        }
+        connecting.as_mut().poll(cx)
+    })
+    .await
 }
 
 pub(super) async fn connect(
@@ -81,7 +100,7 @@ pub(super) async fn connect(
             let local_zone = local_zone.clone();
             Box::pin(async move {
                 use sqlx::Connection as _;
-                let mut conn = sqlx::PgConnection::connect_with(&options)
+                let mut conn = in_few_turns(sqlx::PgConnection::connect_with(&options))
                     .await
                     .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
                 if let Some(zone) = &local_zone {
@@ -1089,5 +1108,22 @@ mod tests {
             row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>(2)
                 .ok()
         );
+    }
+    /// A login that yields 819 times, as sqlx's does, takes 13 turns of the runtime.
+    #[tokio::test]
+    async fn a_login_takes_few_turns() {
+        let login = async {
+            for _ in 0..819 {
+                tokio::task::yield_now().await;
+            }
+        };
+        let mut login = std::pin::pin!(in_few_turns(login));
+        let mut turns = 0;
+        std::future::poll_fn(|cx| {
+            turns += 1;
+            login.as_mut().poll(cx)
+        })
+        .await;
+        assert_eq!(turns, 13);
     }
 }
