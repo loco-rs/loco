@@ -2,7 +2,7 @@
 
 The callback chain, commit and rollback callbacks, validations and their contexts, error messages.
 
-Sections keep the numbers they have always had; other pages and the SPEC cite them as `§N`.
+Section numbers run across the topic pages; [the index](index.md#numbered-sections) finds the page of a number.
 
 **Contents**
 
@@ -230,7 +230,7 @@ pub struct Propeller {
 
 ## 110. `through` in a graph, where an autosave runs, association callbacks
 
-A parent saved after children were built in memory is a `Graph` carrying the unsaved children (§51): a record is a row and an
+A parent saved after children were built in memory is a `Graph` carrying the unsaved children ([writes, section 51](writes.md#51-autosave-saving-a-record-with-what-it-owns)): a record is a row and an
 association is a query, so there is no in-memory target for `save` to discover, and the caller says which children belong to the
 save. A `has_many … through` over one plain link is attached with `Graph::through`. The target is saved as `has_many` saves it
 (a new one is inserted, a stored one is linked as it is, or saved with its changes under a new owner or an `autosave` relation), and

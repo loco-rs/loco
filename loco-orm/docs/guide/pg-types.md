@@ -2,7 +2,7 @@
 
 Ranges, hstore, geometric and network values, arrays, JSON documents, full-text search, money, intervals and the other PostgreSQL-only types, with the SQLite behaviour where there is one.
 
-Sections keep the numbers they have always had; other pages and the SPEC cite them as `§N`.
+Section numbers run across the topic pages; [the index](index.md#numbered-sections) finds the page of a number.
 
 **Contents**
 
@@ -126,7 +126,7 @@ let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count().on(db).await?;
 An array value is a `Vec<T>`, a slice `&[T]` or an array `[T; N]`; for a text array
 also the same of `&str`. The other side of `contains` and `overlaps` may be another
 array column. `eq`, `ne`, `is_null` and the setters of `new()` and `change()` work as
-for any column. On a `String` column `contains` is still the substring match of §3;
+for any column. On a `String` column `contains` is still the substring match of [querying, section 3](querying.md#3-conditions);
 which one is meant follows from the column's type. Elements are never NULL: a
 `text[]` holding a NULL element fails to load.
 
@@ -249,7 +249,7 @@ instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execu
 
 ## 186. Bit strings: text forms and the dump
 
-On top of the `BitString` type and `t.bit` / `t.bit_varying` (§182): `BitString` parses `"0101"`,
+On top of the `BitString` type and `t.bit` / `t.bit_varying` ([section 182](#182-hstore-arrays-citext-and-bit-strings)): `BitString` parses `"0101"`,
 `"0xF"` and `"xF"` (hex, four bits a digit) with `str::parse`, a character that is not a bit is a
 `ParseError`, and the schema dump keeps `t.bit(..).limit(n)` and `t.bit_varying(..).limit(n)`.
 
@@ -745,7 +745,7 @@ A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `cri
 ## 321. Full-text extras: tsquery columns and operators
 
 The typed full-text API (`to_tsvector`, the `*_tsquery` builders, `@@`, `ts_rank`, `setweight`) is
-described in §400. This section adds what it lacks: a `tsquery` column (`t.tsquery`) that reads back
+described in [section 400](#400-typed-full-text-search). This section adds what it lacks: a `tsquery` column (`t.tsquery`) that reads back
 in the server's text form (binary decode), `TsQueryOps` (`and` as `&&`, `or` as `||`, `negate` as
 `!!`, `contains` as `@>`) and `TsvectorMore` (`strip`, `lexeme_count`). PostgreSQL only; SQLite
 returns `Unsupported`.
@@ -795,7 +795,7 @@ Integer arguments are typed, so write `1i64` and `24i32`.
 
 ## 323. Interval arithmetic
 
-`PgInterval` keeps months, days and microseconds apart (§ earlier). Arithmetic and functions are
+`PgInterval` keeps months, days and microseconds apart. Arithmetic and functions are
 PostgreSQL only; SQLite returns `Unsupported`.
 
 ```rust
@@ -1229,7 +1229,7 @@ Person::filter(Person::mood.eq(Mood::Sad)).all().on(&db).await?;
 
 ## 456. The other PostgreSQL operator traits
 
-Besides `RangeOps`, `GeometricOps` and `NetOps` (§201), the prelude carries typed operator traits for the rest
+Besides `RangeOps`, `GeometricOps` and `NetOps` ([section 201](#201-postgresql-value-types)), the prelude carries typed operator traits for the rest
 of PostgreSQL's geometric, network, bit-string, multirange, XML and money functions. They are PostgreSQL
 only: `to_sql(Dialect::Postgres)` shows the SQL without a connection, and running one on SQLite is
 `Error::Unsupported`.
@@ -1253,7 +1253,7 @@ double, `divided_by` is `money / f64` as `money`.
 `RangePointOps`, on every `PgRange<T>` column, is the half of the range operators that names the
 range's *element*. `contains_value(v)` is `range @> v` (the value lies in the range), and `lower_bound()` /
 `upper_bound()` are `lower(range)` / `upper(range)`, typed as the element and nullable (an unbounded or empty
-range has no bound). `RangeOps` (§201) compares a range with a range.
+range has no bound). `RangeOps` ([section 201](#201-postgresql-value-types)) compares a range with a range.
 
 ```rust
 # use loco_orm::{prelude::*, Dialect};
@@ -1377,16 +1377,16 @@ what that app needed, in the order a Rails developer asks for it.
 
 | Rails | Loco | Where |
 |---|---|---|
-| `belongs_to :project, counter_cache: true` | `#[belongs_to(project: Project, counter_cache = issues_count)]` on the child, bare `#[has_many(issues: Issue, counter_cache)]` on the parent | basics §2.2 |
-| `enum :state, {..}` | `#[db_enum(text)]` (stored as `snake_case`: `InProgress` is `"in_progress"`), a `CHECK` from `t.enum_text(..)` | basics §2.2, §17 of this chapter |
-| `belongs_to :assignee, optional: true` | `#[belongs_to(assignee: User, optional)]`, key `Option<Id<User>>`; `assignee_id(None)` unassigns | associations §2.1 |
-| `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `t.create_join_table` in the migration | associations §2.6 |
-| `default_scope { where(deleted_at: nil) }` | `#[soft_delete] deleted_at: Option<Timestamp>`; `with_deleted()`, `only_deleted()`, `restore` | §115 |
-| `where("lower(title) like ?", ..)` | `Issue::title.ilike("%login%")`, `lower(col).contains(..)` | §3.1 |
-| `.page(2).per(20)` (kaminari) | `.order(..).paginate(2, 20).on(db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
-| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all().on(db)`; the default also stamps `updated_at` | basics §5.3 |
-| `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update().on(db)` | associations §2.7 |
-| `rename_column`, `change_column` | `s.rename_column(..)`, `s.change_table(.., \|t\| t.change(..).from(..))`, `t.change_default(col, from, to)` | migrations §3.7 |
+| `belongs_to :project, counter_cache: true` | `#[belongs_to(project: Project, counter_cache = issues_count)]` on the child, bare `#[has_many(issues: Issue, counter_cache)]` on the parent | [associations, section 8.2](associations.md#82-counter-caches-touch-dependent--and-transactions) |
+| `enum :state, {..}` | `#[db_enum(text)]` (stored as `snake_case`: `InProgress` is `"in_progress"`), a `CHECK` from `t.enum_text(..)` | [models-and-types, section 17](models-and-types.md#17-enums) |
+| `belongs_to :assignee, optional: true` | `#[belongs_to(assignee: User, optional)]`, key `Option<Id<User>>`; `assignee_id(None)` unassigns | [associations, section 2.1](associations.md#21-belongs_to) |
+| `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `t.create_join_table` in the migration | [associations, section 2.6](associations.md#26-has_and_belongs_to_many) |
+| `default_scope { where(deleted_at: nil) }` | `#[soft_delete] deleted_at: Option<Timestamp>`; `with_deleted()`, `only_deleted()`, `restore` | [writes, section 115](writes.md#115-soft-delete) |
+| `where("lower(title) like ?", ..)` | `Issue::title.ilike("%login%")`, `lower(col).contains(..)` | [querying, section 3.1](querying.md#31-comparisons) |
+| `.page(2).per(20)` (kaminari) | `.order(..).paginate(2, 20).on(db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | [basics, section 17](basics.md#17-pagination) |
+| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all().on(db)`; the default also stamps `updated_at` | [basics, section 5.3](basics.md#53-update) |
+| `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update().on(db)` | [associations, section 8.2](associations.md#82-counter-caches-touch-dependent--and-transactions) |
+| `rename_column`, `change_column` | `s.rename_column(..)`, `s.change_table(.., \|t\| t.change(..).from(..))`, `t.change_default(col, from, to)` | [migrations, section 3.7](migrations.md#37-changing-tables) |
 
 State transitions are plain methods on the model (fat model, thin controller). The table of allowed moves
 is a `match`; an illegal move is a `ValidationErrors` with a base error, so callers handle it exactly
@@ -1430,7 +1430,7 @@ impl Ticket {
 
 Things that cost the trial time, now in the text above or fixed: a field called `key` collides with a
 model verb (`#[column(name = "key")]` on a field named otherwise); a soft `delete` keeps habtm join rows so
-`restore` returns the labels; a bulk soft `delete_all` moves no counter cache (§115); `#[model(..)]`
+`restore` returns the labels; a bulk soft `delete_all` moves no counter cache ([writes, section 115](writes.md#115-soft-delete)); `#[model(..)]`
 errors now list `timestamps`, `record_timestamps`, `validate` and `implicit_order`.
 
 ## 512. Editing an array column

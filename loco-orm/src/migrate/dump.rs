@@ -1,4 +1,4 @@
-//! The schema dump (SPEC §10.9): the live database read back as typed values, and
+//! The schema dump: the live database read back as typed values, and
 //! rendered as Loco migration source (Rails' `schema.rb`).
 //!
 //! `Db::dump_schema(&DumpOptions)` reads every table through `db.schema().all_tables()`

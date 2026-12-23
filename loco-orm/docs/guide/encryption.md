@@ -630,7 +630,7 @@ because an application with its own storage format, a KMS-backed key or a blocki
 
 **Stored forms.** `Encrypted::<S>::stored_forms(plain)` is the list of texts a lookup of `plain` could
 match in the table: the ciphertext of each key and, when the scheme supports unencrypted data, the clean text.
-`candidates` (§313) is the same list for a typed filter.
+`candidates` ([section 313](#313-looking-up-legacy-plaintext-on-a-downcasing-scheme)) is the same list for a typed filter.
 
 **Text and serialized columns.** `TextCodec` is the trait a scheme names to store text some other way than
 Rails' JSON message (`Scheme::codec`, and `Scheme::previous_codecs` for the formats a table still holds).
@@ -648,7 +648,7 @@ takes key providers instead of configured secrets, and `with_compressor::<C>(com
 compressor (Rails `compressor:`).
 
 **Scopes without `async`.** `with_encryption_context_sync`, `without_encryption_sync` and
-`protecting_encrypted_data_sync` are the blocking twins of the scope functions of §311. Inside a scope
+`protecting_encrypted_data_sync` are the blocking twins of the scope functions of [section 311](#311-encryption-rows-protected-mode-and-custom-codecs). Inside a scope
 `EncryptionContext::current_mode()` answers the `Mode`: `Normal` encrypts and decrypts, `Null` passes values
 through both ways, `Protected` encrypts on write, returns stored text unread and refuses writes to encrypted
 attributes. `ensure_writable()` is the check a write makes; it returns an error in `Protected` mode.

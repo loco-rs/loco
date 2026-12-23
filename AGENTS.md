@@ -75,7 +75,7 @@ Then, by subject:
 |---|---|
 | **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the seven Rust-forced divergences from Rails, the task/job/scheduler decision table, and the ranked smell list. |
 | `cli.md` | Every `cargo loco` command and flag. Generated from the command line parser. |
-| `app.md` | This app's models, routes, jobs and tasks. Written by `cargo loco skills`, so it exists once that has run; `cargo loco skills --check` fails when it is stale. |
+| `app.md` | This app's models, routes, jobs and tasks. `loco new` writes it and `cargo loco skills` rewrites it from the compiled app; `cargo loco skills --check` fails when it is stale. It is in an app's own copy of these files, not in the published ones. |
 | `api-index.md` | You need to know whether a `loco_rs` symbol exists or what it is called. Generated from rustdoc — it cannot drift. Check here *before* guessing an API name. |
 | `orm-index.md` | **Anything touching the database.** The complete public surface of loco-orm (`loco_rs::orm`), generated from rustdoc JSON. The ORM is API you write directly, not a detail the framework hides: columns are associated constants (`Post::title`), and their operators (`eq`, `ge`, `ilike`, `in_list`) live on traits the prelude imports for you. |
 | `recipes/model-and-migration.md` | Adding or changing a model, columns, relations, migrations |
@@ -130,7 +130,7 @@ cargo loco generate scaffold posts title:string   # adaptive: no --api/--html fl
 cargo loco generate controller|job|mailer|task|migration <name>
 cargo loco db migrate|down|reset|status|seed
 cargo loco task <name>                    # run a task
-cargo loco scheduler --list               # inspect scheduled jobs
+cargo loco scheduler --list               # inspect scheduled jobs (needs `scheduler:` in config)
 cargo loco routes                         # every registered route
 cargo loco describe --json                # models, columns, associations, scopes, routes, jobs, tasks
 cargo loco eval 'Post::count()' --json    # one expression; the database refuses writes unless --write

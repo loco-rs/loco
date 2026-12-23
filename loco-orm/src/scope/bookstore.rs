@@ -1,4 +1,4 @@
-//! The bookstore of guide §3 (basics.md): the models the guide examples use.
+//! The bookstore: the models the guide examples use.
 //! Not public API; the guide's doctests import it as `loco_orm::guide::bookstore::*`.
 #![allow(missing_docs)]
 

@@ -1,4 +1,4 @@
-//! Dirty tracking (SPEC §6.3.1): what a changeset would change, and what a save did change.
+//! Dirty tracking: what a changeset would change, and what a save did change.
 //!
 //! A record is a value and never mutates, so "dirty" belongs to the changeset
 //! (`record.change().set(Post::title, "x")`), and "saved changes" to what `update_saved` returns.

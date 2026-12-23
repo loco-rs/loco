@@ -2,7 +2,7 @@
 
 Sections that run one workload through several contexts, adapters or generators and compare the answers. They show what is tested; the API itself is in the other pages.
 
-Sections keep the numbers they have always had; other pages and the SPEC cite them as `§N`.
+Section numbers run across the topic pages; [the index](index.md#numbered-sections) finds the page of a number.
 
 **Contents**
 

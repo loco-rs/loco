@@ -1,5 +1,5 @@
 //! Loco's own query representation. `render` turns it into SQL; nothing here names
-//! sea-query or sqlx (SPEC §1.3).
+//! sea-query or sqlx.
 
 use crate::types::{Bind, LogicalType};
 
@@ -226,7 +226,7 @@ pub enum Node {
     /// The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
     /// so a statement printed with `to_sql` still shows the other conditions.
     NoRows,
-    /// A raw SQL fragment with `?` placeholders and their binds (SPEC §4.12; Rails
+    /// A raw SQL fragment with `?` placeholders and their binds (Rails
     /// `where("a = ?", v)`). Rendered with the dialect's own placeholders.
     Fragment {
         text: String,

@@ -87,7 +87,7 @@ singular struct name from the plural table name, the way Rails does.
 controller in one shot. Use it when the user wants CRUD; use `model` +
 `controller` separately when the endpoints are not CRUD-shaped.
 
-There is no kind flag: generators are adaptive in 1.0. `scaffold` also emits
+There is no kind flag: the generators look at the app. `scaffold` also emits
 React pages when the app has a `frontend/` and only the backend otherwise;
 `controller` always emits a JSON controller plus a request test. `--html` and
 `--htmx` are rejected (no generator emits Tera views any more), and `--api` is
@@ -176,8 +176,8 @@ lines rather than generating a second one alongside it.
 
 ```sh
 cargo loco routes          # every registered route. Your endpoint IS here or it is not served.
-cargo loco task --list     # every registered task
-cargo loco scheduler --list # every scheduled job
+cargo loco task            # without a name: every registered task
+cargo loco scheduler --list # every scheduled job (needs a `scheduler:` block in config)
 cargo loco doctor          # config and DB reachability
 cargo loco doctor --wiring # every job, task and controller file is declared and registered
 ```

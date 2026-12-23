@@ -1,4 +1,4 @@
-//! Typed autosave graphs (SPEC §6.10): save a record together with the associated
+//! Typed autosave graphs: save a record together with the associated
 //! records the caller attached, in one transaction.
 //!
 //! Rails keeps built children in the parent's association target and `save` walks them. Here

@@ -43,8 +43,9 @@ impl Task for CleanupSessions {
     async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         // Optional CLI arguments: `cargo loco task cleanup_sessions days:30`
         let days: i64 = vars.cli_arg("days").unwrap_or("30").parse().unwrap_or(30);
+        let cutoff = ctx.clock.now() - chrono::Duration::days(days);
 
-        let removed = Session::purge_older_than(days, &ctx.db).await?;
+        let removed = Session::filter(Session::created_at.lt(cutoff)).delete_all().await?;
         tracing::info!(removed, days, "cleaned up sessions");
         Ok(())
     }

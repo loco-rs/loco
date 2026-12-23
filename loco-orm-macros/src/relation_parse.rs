@@ -58,7 +58,7 @@ pub struct RelationDecl {
     pub(crate) primary_key: Option<Ident>,
     /// The further fields of `primary_key = (a, b)`.
     pub(crate) primary_key_rest: Vec<Ident>,
-    /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
+    /// `touch`: the parent's `updated_at` moves when this record is written.
     pub(crate) touch: bool,
     /// `touch = col` (Rails `belongs_to :x, touch: :col`): the parent's `col` moves too.
     pub(crate) touch_column: Option<Ident>,
@@ -72,13 +72,13 @@ pub struct RelationDecl {
     pub(crate) strict_loading: bool,
     /// `strict_loading = false` (Rails `strict_loading: false`): the relation reads lazily on a strict row.
     pub(crate) strict_loading_off: bool,
-    /// `through = relation`: a relation of this model that leads to the join model (§5.1).
+    /// `through = relation`: a relation of this model that leads to the join model.
     pub(crate) through: Option<Ident>,
     /// `source = relation`: the join model's relation that reaches the target.
     pub(crate) source: Option<Ident>,
     /// `source_type = Model`: the model a polymorphic `source` is read as.
     pub(crate) source_type: Option<Type>,
-    /// `as = field`: the target's `#[polymorphic]` field that points back here (§5.5).
+    /// `as = field`: the target's `#[polymorphic]` field that points back here.
     pub(crate) morph_as: Option<Ident>,
     /// `as = field, foreign_type = col`: the field's kind column, checked at compile time.
     pub(crate) morph_type: Option<Ident>,
@@ -86,7 +86,7 @@ pub struct RelationDecl {
     pub(crate) morph_key: Option<Ident>,
     /// `inverse_of = relation`: the target's relation that points back here.
     pub(crate) inverse_of: Option<Ident>,
-    /// `dependent = delete | delete_all | nullify | restrict` (§6.6).
+    /// `dependent = delete | delete_all | nullify | restrict`.
     pub(crate) dependent: Option<Ident>,
     /// `ensuring_owner_was = path` (with `dependent = destroy_async`): the key it was written with and the
     /// predicate the job asks of the owner (when it still exists) before it destroys the children.
@@ -116,7 +116,7 @@ pub struct RelationDecl {
     pub(crate) callbacks: Vec<(&'static str, Expr)>,
     /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)`.
     pub(crate) nested: Option<NestedDecl>,
-    /// `counter_cache = field`: the parent's count column (§6.6).
+    /// `counter_cache = field`: the parent's count column.
     pub(crate) counter_cache: Option<Ident>,
     /// `counter_cache(active = false)`: the column is named but not read or kept by the
     /// association (Rails `counter_cache: { active: false }`).

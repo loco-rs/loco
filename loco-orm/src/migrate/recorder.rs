@@ -1,5 +1,5 @@
 //! Recorded operations built from several schema operations, each recorded and
-//! inverted as one (§10.2): join tables, timestamps and polymorphic references.
+//! inverted as one: join tables, timestamps and polymorphic references.
 //! Each is recorded on an inner `Schema` with the plain operations, then folded
 //! into one `Op` whose steps are theirs and whose inverse is theirs, reversed.
 

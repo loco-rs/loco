@@ -1,7 +1,7 @@
 # The loco-orm guide
 
 Start with [basics](basics.md), then [querying](querying.md). Every page is a doctest (`cargo test -p loco-orm --features guide --doc`).
-Sections of the topic pages keep the numbers they were first written under; the SPEC and the decision log cite them as `§N`, and the table below finds the page.
+Sections of the topic pages keep the numbers they were first written under; the table below finds the page.
 
 ## Where a new section goes
 

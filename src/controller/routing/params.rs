@@ -59,8 +59,8 @@ impl PathArgs {
 /// What [`path`] accepts as a route's parameters:
 ///
 /// - `()` for a route without `{params}`;
-/// - a single id (an integer, `&str`, `String`, `&String`, `Uuid`, `&Uuid`, a
-///   model's `Id`) for a route with exactly one;
+/// - a single id (an integer, `&str`, `String`, `Uuid`, a model's `Id`, or
+///   `&model`) for a route with exactly one;
 /// - `[("post_id", 1), ("comment_id", 9)]` (or a slice of such pairs, or a
 ///   `BTreeMap<String, String>`) by name.
 #[diagnostic::on_unimplemented(

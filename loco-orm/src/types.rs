@@ -1,4 +1,4 @@
-//! Value types: what a column can hold and how it is bound and decoded (SPEC §2.4, §9).
+//! Value types: what a column can hold and how it is bound and decoded.
 
 pub mod cast;
 pub mod registry;
@@ -159,7 +159,7 @@ pub enum Bind {
     /// reassigned; writing it fails like [`Unencodable`](Self::Unencodable) (Rails serialises at
     /// save, not at assignment).
     Held(Held),
-    /// A row value `(a, b)`: the value of a composite key (§2.2). The renderer writes one
+    /// A row value `(a, b)`: the value of a composite key. The renderer writes one
     /// placeholder per component inside parentheses, so a driver never sees it.
     Row(Vec<Self>),
 }
@@ -1013,7 +1013,7 @@ impl<'de, M, K: Deserialize<'de>> Deserialize<'de> for Id<M, K> {
     }
 }
 
-/// The key of a composite-key model (`#[model(primary_key = (a, b))]`, §2.2): the tuple of the key
+/// The key of a composite-key model (`#[model(primary_key = (a, b))]`): the tuple of the key
 /// fields' types. It is a `SqlType` only for 2–4 components and only as a key (bound as the row
 /// value `(?, ?)`, read from that many consecutive columns), so a bare tuple is still not a
 /// column type or a `scalar`. Anything that takes a key takes the plain tuple: `Book::find((1, 2)).on(&db)`.

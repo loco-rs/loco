@@ -1,4 +1,4 @@
-//! Statement cache (SPEC §7.10): Rails' `StatementCache.create(conn) { |params| .. }`.
+//! Statement cache: Rails' `StatementCache.create(conn) { |params| .. }`.
 //!
 //! The query is built once with typed [`Param`] slots, rendered once per dialect into SQL text
 //! and a bind template, and every [`StatementCache::execute`] sends the same text with the

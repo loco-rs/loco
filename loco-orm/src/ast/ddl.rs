@@ -1,9 +1,9 @@
 //! Loco's own schema representation: what `migrate` records and `render::ddl` turns
-//! into DDL (SPEC §10). Nothing here names sea-query or sqlx (§1.3).
+//! into DDL. Nothing here names sea-query or sqlx.
 
 use crate::types::Bind;
 
-/// A column's logical type, as the migration DSL names it (§10.3, §2.4).
+/// A column's logical type, as the migration DSL names it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ColType {
     /// `boolean`.
@@ -74,7 +74,7 @@ pub enum ColType {
         length: Option<u32>,
     },
     /// A declared type kept as the database spelled it. A table no migration created
-    /// is read from the live database for a SQLite rebuild (§10.6), and a column
+    /// is read from the live database for a SQLite rebuild, and a column
     /// keeps its own type text and none of the checks Loco derives from a type.
     Raw(String),
 }

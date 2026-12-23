@@ -1,4 +1,4 @@
-//! The model traits (SPEC §2.7). `#[model]` implements them; nothing here is meant
+//! The model traits. `#[model]` implements them; nothing here is meant
 //! to be implemented by hand.
 
 use std::fmt::Debug;
@@ -156,7 +156,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const COMPOSITE_ORDER: &'static [&'static str] = &[];
     /// The `#[lock_version]` column, when the model has one: writes check and bump it.
     const LOCK_VERSION: Option<&'static str>;
-    /// The `#[soft_delete]` column, when the model has one (§6.7): every query of the
+    /// The `#[soft_delete]` column, when the model has one: every query of the
     /// model carries `column IS NULL`, `delete` sets the column.
     #[doc(hidden)]
     const SOFT_DELETE: Option<&'static str> = None;
@@ -377,7 +377,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
-    /// How many statements a write on this model sends (SPEC §6.6).
+    /// How many statements a write on this model sends.
     type Write: WriteKind;
 
     /// Whether the model declared `#[model(callbacks)]` and so has an `impl Callbacks`.
@@ -417,7 +417,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const REQUIRED_RELATIONS: &'static [&'static str] = &[];
 
-    /// The `#[validate(..)]` rules over what a write sets (SPEC §6.9).
+    /// The `#[validate(..)]` rules over what a write sets.
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
 
@@ -651,7 +651,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// Whether a `belongs_to(.., touch)` relation moves a parent's `updated_at` when this
-    /// model is written (SPEC §6.6).
+    /// model is written.
     #[doc(hidden)]
     const TOUCHES: bool = false;
 
@@ -669,8 +669,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
 
-    /// Whether a `belongs_to(.., counter_cache = field)` relation keeps a count on a parent
-    /// (SPEC §6.6).
+    /// Whether a `belongs_to(.., counter_cache = field)` relation keeps a count on a parent.
     #[doc(hidden)]
     const COUNTS: bool = false;
 
@@ -705,7 +704,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
 
-    /// Whether a `has_many`/`has_one` relation has a `dependent` option (SPEC §6.6).
+    /// Whether a `has_many`/`has_one` relation has a `dependent` option.
     #[doc(hidden)]
     const DEPENDENTS: bool = false;
 
@@ -898,7 +897,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Ok(Changes::for_record(record).set_named(column, value).into())
     }
 
-    /// The record together with the relations `L` loaded (SPEC §5.3).
+    /// The record together with the relations `L` loaded.
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
     /// The relations every [`Model::query`] loads (`#[model(default_load = [rel, ..])]`):
@@ -927,7 +926,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         values: L::Values,
     ) -> <Self::ByDefault<L> as LoadSet<Self>>::Values;
 
-    /// The changeset of this model: one setter per column (SPEC §6.3).
+    /// The changeset of this model: one setter per column.
     type Changes<T>: From<Changes<Self, T>>;
 
     #[doc(hidden)]
@@ -1323,7 +1322,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 }
 
-/// The five points where application code joins a write (SPEC §6.9). `#[model(callbacks)]`
+/// The five points where application code joins a write. `#[model(callbacks)]`
 /// on the struct says the application provides `impl Callbacks for Post`; every function
 /// has a default that does nothing.
 ///
@@ -3240,7 +3239,7 @@ where
 
 impl<M: Keyed> Record for M {}
 
-/// A model with `#[soft_delete] deleted_at: Option<Timestamp>` (§6.7):
+/// A model with `#[soft_delete] deleted_at: Option<Timestamp>`:
 /// `delete` and `delete_all` set the marker instead of deleting, every query filters
 /// `deleted_at IS NULL`, and these two undo or bypass it.
 #[loco_orm_macros::terminals]

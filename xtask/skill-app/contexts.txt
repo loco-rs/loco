@@ -1,0 +1,393 @@
+What surrounds a snippet of `skills/loco/` that is not a file of its own: the
+handler a few lines sit in, the trait a method belongs to, the `use` lines of
+the app's own types. `{{snippet}}` is the snippet.
+
+A block starts with `=== <file>: <text only that snippet has>`, and `[test]`
+at its end puts the snippet in the app's tests. A snippet without a block here
+is compiled as a file that starts with `use loco_rs::prelude::*;`.
+
+Only what the page has already shown may come from here: a `use` of the app's
+own items (`crate::..`) and the values a handler holds. Anything else a reader
+has to add belongs in the snippet.
+
+=== doctrine.md: pub async fn find_by_email
+#[model(crate = loco_rs::orm)]
+pub struct User {
+    pub id: Id<User>,
+    pub email: String,
+}
+{{snippet}}
+=== doctrine.md: pub async fn verified
+#[model(crate = loco_rs::orm)]
+pub struct User {
+    pub id: Id<User>,
+    pub email_verified_at: Option<Timestamp>,
+}
+{{snippet}}
+=== doctrine.md: async fn register
+use crate::{jobs::notify_commenters::OnboardingJob, mailers::account::AccountMailer, models::user::User, views::user::UserResponse};
+#[derive(serde::Deserialize)]
+struct RegisterParams { email: String, password: String }
+impl User {
+    async fn set_onboarding_started(self) -> orm::Result<Self> { Ok(self) }
+}
+{{snippet}}
+=== errors.md: sanitize_like
+use crate::models::posts::Post;
+fn body(term: String) {
+{{snippet}}
+}
+=== errors.md: hash::hash_password
+struct Params { api_secret: String }
+fn body(params: Params) -> ModelResult<String> {
+{{snippet}}
+Ok(hash)
+}
+=== errors.md: orm::raw::query
+async fn body(db: &Db, status: &str, id: i64) -> orm::Result<()> {
+{{snippet}}
+Ok(())
+}
+=== errors.md: .portable()
+async fn body(db: &Db, status: &str, id: i64) -> orm::Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/auth.md: fn authentication()
+{{hooks}}
+{{snippet}}
+}
+=== recipes/auth.md: fn find_by_api_key
+#[model(crate = loco_rs::orm)]
+pub struct User {
+    pub id: Id<User>,
+    pub api_key: Option<String>,
+}
+#[async_trait]
+impl SessionUser for User {
+async fn find_by_session_id(_ctx: &AppContext, _id: &str) -> Result<Option<Self>> { Ok(None) }
+{{snippet}}
+}
+=== recipes/auth.md: get_jwt_config
+use crate::models::{session::Session, user::User};
+async fn body(ctx: AppContext, user: User, ip: RemoteIP, user_agent: Option<&str>) -> Result<String> {
+{{snippet}}
+Ok(token)
+}
+=== recipes/auth.md: .post("/session"
+use crate::controllers;
+fn draw(routes: &mut RouteSet) {
+{{snippet}}
+}
+=== recipes/auth.md: SignIn::new(session.token)
+use crate::models::{session::Session, user::User};
+async fn body(user: User) -> Result<SignIn> {
+{{snippet}}
+}
+=== recipes/background-job.md: jobs.register
+use crate::jobs::notify_commenters::NotifyCommentersJob;
+{{hooks}}
+{{snippet}}
+}
+=== recipes/background-job.md: perform_now
+use crate::{jobs::{notify_commenters::NotifyCommentersJob, resize::{ResizeArgs, ResizeJob}}, models::posts::Post};
+async fn body(ctx: AppContext, post: Post, upload_id: i64) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/background-job.md: fn queue()
+struct ReportJob;
+impl Job for ReportJob {
+type Args = Json<i64>;
+async fn perform(_ctx: &AppContext, _args: Json<i64>) -> Result<()> { Ok(()) }
+{{snippet}}
+}
+=== recipes/background-job.md: wait_until
+use crate::{jobs::{notify_commenters::ReminderJob, resize::{ResizeArgs, ResizeJob}}, models::user::User};
+struct Invoice { due_at: Timestamp }
+async fn body(ctx: AppContext, user: User, invoice: Invoice, args: Json<ResizeArgs>) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/background-job.md: perform_all_later
+use crate::jobs::resize::{ResizeArgs, ResizeJob};
+async fn body(ctx: AppContext, args_list: Vec<Json<ResizeArgs>>) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/background-job.md: .unique(
+use crate::{jobs::notify_commenters::OnboardingJob, models::user::User};
+async fn body(ctx: AppContext, user: User) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/background-job.md: fn retry_backoff
+struct ReportJob;
+impl Job for ReportJob {
+type Args = Json<i64>;
+async fn perform(_ctx: &AppContext, _args: Json<i64>) -> Result<()> { Ok(()) }
+{{snippet}}
+}
+=== recipes/cache.md: login-attempts
+async fn body(ctx: AppContext, email: String) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/cache.md: with_lock
+struct Report;
+impl Report {
+    async fn rebuild() -> Result<()> { Ok(()) }
+}
+async fn body(ctx: AppContext) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/cache.md: lock.extend
+async fn import(_ctx: &AppContext, _batch: Vec<String>) -> Result<()> { Ok(()) }
+async fn body(ctx: AppContext, batches: Vec<Vec<String>>) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/cache.md: get_or_refresh
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Feed;
+impl Feed {
+    async fn build() -> Result<Self> { Ok(Self) }
+}
+async fn body(ctx: AppContext) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/config.md: Settings(settings):
+use crate::settings::AppSettings;
+{{snippet}}
+=== recipes/config.md: let settings = ctx.settings
+use crate::settings::AppSettings;
+fn body(ctx: &AppContext) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/config.md: names the type and the bad field
+use crate::settings::AppSettings;
+{{hooks}}
+{{snippet}}
+}
+=== recipes/config.md: Arc::new(Pricing
+use std::sync::Arc;
+use crate::settings::AppSettings;
+struct Pricing;
+impl Pricing {
+    fn new(_ctx: &AppContext) -> Result<Self> { Ok(Self) }
+}
+{{hooks}}
+{{snippet}}
+}
+=== recipes/config.md: Service(pricing)
+struct Pricing;
+impl Pricing {
+    fn quote(&self) -> i64 { 1 }
+}
+{{snippet}}
+=== recipes/endpoint.md: flash_errors(&errors)?.flash_input
+use crate::{controllers::posts::PostParams, models::posts::Post};
+{{snippet}}
+=== recipes/endpoint.md: inertia.render
+use crate::{controllers::posts::PostParams, models::posts::Post, views::post::PostResponse};
+{{snippet}}
+=== recipes/endpoint.md: routes.root(
+#[allow(non_upper_case_globals)]
+const RequireAdmin: axum::Extension<()> = axum::Extension(());
+{{snippet}}
+=== recipes/endpoint.md: path(comments::show
+use crate::{controllers::{comments, passwords, posts}, models::posts::Post};
+fn body(ctx: AppContext, post: Post, token: String) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/endpoint.md: .paginate(p.page
+use crate::{models::posts::Post, views::post::PostResponse};
+{{snippet}}
+=== recipes/endpoint.md: format::redirect(&link.url)
+use crate::models::links::Link;
+impl Link {
+    async fn find_by_slug(slug: &str) -> Result<Self> {
+        Ok(Self::find_by(Self::slug.eq(slug)).await.required()?)
+    }
+}
+{{snippet}}
+=== recipes/endpoint.md: StatusCode::CREATED
+use crate::{models::links::Link, views::link::LinkResponse};
+fn body(link: Link, id: String) -> Result<Response> {
+{{snippet}}
+}
+=== recipes/endpoint.md: TurboStream::prepend
+use crate::{controllers::posts::PostParams, models::posts::Post, views::post::PostResponse};
+{{snippet}}
+=== recipes/endpoint.md: Format(respond_to)
+use crate::{models::posts::Post, views::post::PostResponse};
+{{snippet}}
+=== recipes/endpoint.md: unauthorized("bad token")
+fn body(title: String, token: String, expected: String, found: bool) -> Result<Response> {
+{{snippet}}
+format::empty()
+}
+=== recipes/endpoint.md: there is nothing to add
+use crate::models::user::User;
+async fn body(id: i64) -> Result<Response> {
+{{snippet}}
+format::text(&user.email)
+}
+=== recipes/endpoint.md: EntityAlreadyExists
+use crate::{controllers::posts::PostParams, models::items::Item};
+async fn body(params: PostParams) -> Result<Response> {
+{{snippet}}
+format::text(&item.name)
+}
+=== recipes/endpoint.md: maybe_user.or_404
+use crate::models::{posts::Post, user::User};
+async fn body(slug: String, maybe_user: Option<User>) -> Result<Response> {
+{{snippet}}
+format::empty()
+}
+=== recipes/endpoint.md: not_blank
+use crate::{models::{categories::Category, posts::{Attributes, Post}}, views::post::PostResponse};
+impl Attributes for CreatePost {
+    fn title(&self) -> &str { &self.title }
+}
+{{snippet}}
+=== recipes/endpoint.md: impl ValidateWith
+use crate::{models::{categories::Category, posts::{Attributes, Post}}, views::post::PostResponse};
+#[derive(serde::Deserialize, Validate)]
+pub struct CreatePost { pub title: String, pub slug: String, pub category_id: Id<Category> }
+impl Attributes for CreatePost {
+    fn title(&self) -> &str { &self.title }
+}
+{{snippet}}
+=== recipes/endpoint.md: unique_except
+use crate::{controllers::posts::CreatePost, models::posts::Post};
+async fn body(ctx: AppContext, params: CreatePost, id: i64) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/endpoint.md: invalid.flash(session)?
+use crate::{controllers::posts::PostParams, models::posts::Post};
+{{snippet}}
+=== recipes/mailer.md: AccountMailer::send_welcome(&ctx
+use crate::{mailers::account::AccountMailer, models::user::User};
+struct Params { email: String, password: String }
+async fn body(ctx: AppContext, params: Params) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/mailer.md: PasswordsMailer::reset
+use crate::{mailers::passwords_mailer::PasswordsMailer, models::user::User};
+async fn body(ctx: AppContext, user: User) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/mailer.md: ctx.mailer.deliveries
+fn body(ctx: AppContext) {
+{{snippet}}
+}
+=== recipes/middleware.md: SomeLayer::new()
+use crate::controllers;
+struct SomeLayer;
+impl SomeLayer {
+    fn new() -> axum::Extension<()> { axum::Extension(()) }
+}
+{{snippet}}
+=== recipes/middleware.md: trait MiddlewareLayer
+use loco_rs::app::AppContext;
+{{snippet}}
+=== recipes/model-and-migration.md: pub async fn find_by_slug
+use crate::models::posts::Post;
+{{snippet}}
+=== recipes/model-and-migration.md: #[scopes(
+#[model(crate = loco_rs::orm, timestamps)]
+pub struct Post { pub id: Id<Post>, pub published: Option<bool> }
+{{snippet}}
+=== recipes/model-and-migration.md: Self::new()
+use crate::models::{posts::Post, user::User};
+{{snippet}}
+=== recipes/model-and-migration.md: Some(orm::now()?)
+use crate::models::posts::Post;
+{{snippet}}
+=== recipes/model-and-migration.md: PostChanges {
+use crate::models::{posts::Post, user::User};
+async fn body(user: User) -> Result<Post> {
+{{snippet}}
+Ok(post)
+}
+=== recipes/model-and-migration.md: counter_cache
+use crate::models::{tags::Tag, user::User};
+#[model(crate = loco_rs::orm)]
+#[belongs_to(post: Post)]
+pub struct Comment { pub id: Id<Comment> }
+#[model(crate = loco_rs::orm)]
+pub struct Attachment {
+    pub id: Id<Attachment>,
+    #[polymorphic(Post, Comment)]
+    pub attachable: Attachable,
+}
+{{snippet}}
+=== recipes/model-and-migration.md: .joins(Post::comments)
+use crate::models::{comments::Comment, posts::Post};
+async fn body(post: Post) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/model-and-migration.md: user.avatar()
+#[model(crate = loco_rs::orm)]
+#[has_one_attached(avatar)]
+#[has_many_attached(photos)]
+pub struct User { pub id: Id<User> }
+async fn body(ctx: AppContext, user: User, field: axum::extract::multipart::Field<'_>) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/observability.md: ctx.errors.report
+use crate::models::posts::Post;
+async fn charge(_post: &Post) -> Result<()> { Ok(()) }
+async fn body(ctx: AppContext, post: Post) {
+{{snippet}}
+}
+=== recipes/task-and-schedule.md: fn tasks(
+use loco_rs::task::Tasks;
+use crate::tasks;
+{{hooks}}
+{{snippet}}
+}
+=== recipes/testing.md: sign_in(&mut app.request [test]
+use loco_rs::testing::prelude::*;
+use myapp::{app::App, models::{session::Session, user::User}};
+async fn body(user: User) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/testing.md: app.fixture:: [test]
+use loco_rs::testing::prelude::*;
+use myapp::{app::App, models::user::User};
+async fn body() -> Result<()> {
+let app = boot_test::<App>().await?;
+{{snippet}}
+Ok(())
+}
+=== recipes/testing.md: assert_enqueued_jobs [test]
+use loco_rs::testing::prelude::*;
+use myapp::app::App;
+async fn body(params: serde_json::Value) -> Result<()> {
+{{snippet}}
+Ok(())
+}
+=== recipes/testing.md: .post("/api/session") [test]
+{{snippet}}
+=== recipes/testing.md: async fn can_create_user [test]
+{{snippet}}
+=== recipes/testing.md: clock.travel [test]
+{{snippet}}
+=== recipes/testing.md: with_settings! [test]
+use loco_rs::testing::prelude::*;
+use myapp::models::user::User;
+fn body(user: User) {
+{{snippet}}
+}

@@ -83,7 +83,7 @@ src/
 db/seeds/users.yaml         seed data for `cargo loco db seed`
 tests/
   requests/sessions.rs      request tests for signing in
-  requests/prepare_data.rs  init_user_login and auth_header
+  requests/prepare_data.rs  sign_in_ann: creates a user and signs the test client in
   tasks/user_create.rs      task tests (and user_delete.rs)
 config/{development,test,production}.yaml
 ```
@@ -142,7 +142,7 @@ of it:
 - `CurrentUser<User>` in any handler
 - every route behind `RequireAuthentication` except the ones listed in
   `allow_unauthenticated`, so what you generate is protected
-- `init_user_login` and `auth_header` in `tests/requests/prepare_data.rs`
+- `sign_in_ann` in `tests/requests/prepare_data.rs`
 - a rate limit on sign-in and on the reset mail
 - `#[validate(..)]` rules (email format, unique email), run by every create and update
 

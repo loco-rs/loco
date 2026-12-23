@@ -1,6 +1,6 @@
-//! The schema DSL (SPEC §10.1–§10.3). `Schema` records operations; nothing here
+//! The schema DSL. `Schema` records operations; nothing here
 //! touches a database. Table and column names are strings on purpose: a migration is a
-//! frozen record of a past schema (§10.1).
+//! frozen record of a past schema.
 
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, Deferral, ExclusionDef,
@@ -127,7 +127,7 @@ impl Columns for Vec<String> {
     }
 }
 
-/// One recorded operation and how to invert it (§10.2).
+/// One recorded operation and how to invert it.
 #[derive(Clone, Debug)]
 pub struct Op {
     /// The operation with its arguments; its verb starts the description.
@@ -1971,12 +1971,12 @@ impl TableBuilder {
         &mut self.timestamps[at]
     }
 
-    /// `deleted_at`, a nullable timestamp (§6.7).
+    /// `deleted_at`, a nullable timestamp.
     pub fn soft_delete(&mut self) -> &mut ColumnBuilder {
         self.push_column("deleted_at", datetime_col()).null()
     }
 
-    /// `lock_version integer NOT NULL DEFAULT 0` (§6.4).
+    /// `lock_version integer NOT NULL DEFAULT 0`.
     pub fn lock_version(&mut self) -> &mut ColumnBuilder {
         self.push_column("lock_version", ColType::Integer)
             .default(0)
@@ -3541,7 +3541,7 @@ impl PrimaryKeyPrefix {
 }
 
 /// What a migration's `change` / `up` / `down` writes into. It records operations;
-/// nothing touches the database while a migration body runs (§10.1).
+/// nothing touches the database while a migration body runs.
 #[derive(Clone, Debug, Default)]
 pub struct Schema {
     items: Vec<Item>,
@@ -4627,7 +4627,7 @@ impl Schema {
     }
 
     /// A data step in Rust, run on the migration's own connection and inside its
-    /// transaction (§10.4): backfill rows through your models, the typed way. Rails'
+    /// transaction: backfill rows through your models, the typed way. Rails'
     /// `reversible`-less data migration; going down it fails with `Error::Irreversible`
     /// before anything runs, as `execute` does. `run_with_down` is reversible.
     ///

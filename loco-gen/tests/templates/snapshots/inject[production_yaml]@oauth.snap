@@ -18,5 +18,5 @@ auth:
   oauth:
     providers:
       github:
-        client_id: <%= get_env(name="GITHUB_CLIENT_ID") %>
-        client_secret: <%= get_env(name="GITHUB_CLIENT_SECRET") %>
+        client_id: '<%= get_env(name="GITHUB_CLIENT_ID") %>'
+        client_secret: '<%= get_env(name="GITHUB_CLIENT_SECRET") %>'

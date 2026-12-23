@@ -1,4 +1,4 @@
-//! The schema check (SPEC §7.7): a model's columns against the live catalog.
+//! The schema check: a model's columns against the live catalog.
 
 use crate::error::{Dialect, Error, Result};
 use crate::exec::Db;
@@ -50,7 +50,7 @@ struct Live {
 }
 
 impl Db {
-    /// Compare `M::COLUMNS` with the live table (§7.7). An empty list means the
+    /// Compare `M::COLUMNS` with the live table. An empty list means the
     /// model and the table agree.
     pub async fn check_schema<M: Model>(&self) -> Result<Vec<Drift>> {
         let dialect = self.dialect();

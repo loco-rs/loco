@@ -50,6 +50,68 @@ pub fn derive_http_error(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// `validator`'s `#[derive(Validate)]`, for a crate that reaches `validator`
+/// through `loco-rs`: `use loco_rs::prelude::*;` is all it needs.
+///
+/// The derive of the `validator` crate names that crate in the code it writes,
+/// so on its own it asks for `validator` in the app's `Cargo.toml` or for
+/// `#[validate(crate = "loco_rs::validator")]` on every struct. This one adds
+/// the latter. A struct that already says `crate = ".."` keeps its own.
+#[proc_macro_derive(Validate, attributes(validate))]
+pub fn derive_validate(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    expand_validate(input).into()
+}
+
+/// Hands the struct to `validator`'s derive with the crate path added.
+///
+/// The copy given to it is erased again, so the `impl` it writes for the
+/// struct's name finds the struct itself outside the block.
+fn expand_validate(mut input: DeriveInput) -> TokenStream2 {
+    // The other attributes belong to derives that are not repeated here.
+    input.attrs.retain(|attr| attr.path().is_ident("validate"));
+    if let Data::Struct(data) = &mut input.data {
+        for field in &mut data.fields {
+            field.attrs.retain(|attr| attr.path().is_ident("validate"));
+        }
+    }
+    let has_crate = input.attrs.iter().any(names_crate);
+    let krate = (!has_crate).then(|| quote!(#[validate(crate = "loco_rs::validator")]));
+    quote! {
+        const _: () = {
+            #[derive(::loco_rs::validator::__derive::Validate)]
+            #krate
+            #[::loco_rs::validator::__derive::__erase]
+            #input
+        };
+    }
+}
+
+/// Whether a `#[validate(..)]` holds `crate = ".."`.
+fn names_crate(attr: &Attribute) -> bool {
+    let mut found = false;
+    // An error here is one `validator` reports better.
+    let _ = attr.parse_nested_meta(|meta| {
+        found |= meta.path.is_ident("crate");
+        if meta.input.peek(syn::token::Paren) {
+            let inner;
+            syn::parenthesized!(inner in meta.input);
+            inner.parse::<TokenStream2>()?;
+        } else if meta.input.peek(syn::Token![=]) {
+            meta.value()?.parse::<syn::Expr>()?;
+        }
+        Ok(())
+    });
+    found
+}
+
+/// Removes the item it is on. Part of [`macro@Validate`].
+#[doc(hidden)]
+#[proc_macro_attribute]
+pub fn __erase(_args: TokenStream, _item: TokenStream) -> TokenStream {
+    TokenStream::new()
+}
+
 struct HttpAttr {
     status: u16,
     code: Option<LitStr>,

@@ -248,3 +248,32 @@ fn a_replay_is_what_loco_new_writes() {
         }
     }
 }
+
+/// `cargo loco skills` writes `app.md` from the app's own code, so a grown app
+/// is not told to put the file of a new one back.
+#[test]
+fn what_the_app_says_of_itself_is_not_a_template_change() {
+    let templates = templates();
+    let app = new_app(settings::Settings::from_wizard(
+        "demo",
+        &loco::wizard::Selections {
+            db: DBOption::Sqlite,
+            background: BackgroundOption::Async,
+            asset: AssetsOption::Serverside,
+        },
+        OS::Linux,
+    ));
+    for dir in [".claude", ".agents"] {
+        let path = app.root.join(dir).join("skills/loco/app.md");
+        assert!(path.is_file(), "{} is missing", path.display());
+        fs::write(path, "## Models\n\n### `Post`\n").unwrap();
+    }
+    let offered: Vec<String> = plan(&app.root, true, &templates)
+        .unwrap()
+        .iter()
+        .filter(|f| !f.identical())
+        .map(|f| f.path.clone())
+        .filter(|path| path.contains("skills/loco/"))
+        .collect();
+    assert_eq!(offered, Vec::<String>::new());
+}

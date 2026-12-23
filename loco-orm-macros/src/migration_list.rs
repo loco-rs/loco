@@ -1,4 +1,4 @@
-//! `migrations![m20261202_101500_create_posts, …]` (SPEC §10.1).
+//! `migrations![m20261202_101500_create_posts, …]`.
 
 use proc_macro2::TokenStream as Tokens;
 use quote::quote;

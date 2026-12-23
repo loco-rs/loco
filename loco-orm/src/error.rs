@@ -1,4 +1,4 @@
-//! The one error type (SPEC §8).
+//! The one error type.
 
 use std::fmt;
 
@@ -526,7 +526,7 @@ pub enum Error {
         /// The column the select did not name.
         column: &'static str,
     },
-    /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
+    /// A deprecated association was used while the mode is `Raise`.
     DeprecatedAssociation(AssociationUse),
     /// `reverse_order` on a query with no order, whose model has no `implicit_order_column` and no primary
     /// key (Rails `ActiveRecord::IrreversibleOrderError`).

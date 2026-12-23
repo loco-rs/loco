@@ -1,8 +1,8 @@
 # Querying
 
 Maps to the Rails guide *Active Record Query Interface*, section by section.
-Contract: `../../SPEC.md` §3–§5. Examples use the bookstore models of
-`basics.md` §3; hidden lines are explained there.
+Examples use the bookstore models of
+[basics, section 3](basics.md#3-creating-models); hidden lines are explained there.
 
 **Contents**
 
@@ -105,16 +105,16 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `joins`, `left_outer_joins` | `joins`, `left_joins`, `join_on`, `left_join_on` |
 | `includes`, `preload`, `eager_load` | `includes` |
 | `distinct` | `distinct` |
-| `lock` | `lock`, `for_no_key_update`, `for_share`, `for_key_share`, then `skip_locked` / `nowait` (§12.2) |
-| `where(id: Model.select(..))`, `where.exists` | `in_query`, `not_in_query`, `exists`, `not_exists` (§3.6) |
-| `Arel` `union`, `intersect`, `except`; `includes` (CTE) | `union`, `union_all`, `intersect`, `except`, `cte`, `recursive_cte`, `with_cte` (§24) |
-| `to_sql` | `to_sql(dialect)` (§18) |
+| `lock` | `lock`, `for_no_key_update`, `for_share`, `for_key_share`, then `skip_locked` / `nowait` ([section 12.2](#122-pessimistic-locking)) |
+| `where(id: Model.select(..))`, `where.exists` | `in_query`, `not_in_query`, `exists`, `not_exists` ([section 3.6](#36-lists-and-subqueries)) |
+| `Arel` `union`, `intersect`, `except`; `includes` (CTE) | `union`, `union_all`, `intersect`, `except`, `cte`, `recursive_cte`, `with_cte` ([section 24](#24-set-operations-and-common-table-expressions)) |
+| `to_sql` | `to_sql(dialect)` ([section 18](#18-method-chaining)) |
 | `none` | `Book::none()` |
-| `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
-| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§117); `only([Clause::Where, ..])`, `rewhere(cond)`, `regroup(keys)` (§9, §117) |
-| `readonly` | `Query::readonly()`, rows come back as `Readonly<M>` (§11, §119) |
-| `extending` | `query.extending::<Ext>()` records an `Extension` marker; the methods are an extension trait the application implements for `Query<M>` (§117) |
-| dynamic finders (`find_by_name`) | not provided (see §16) |
+| `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` ([section 2.2](#22-many-records-in-batches)) |
+| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` ([section 117](#117-default-scopes-create_with-rewhere-unscope-and-extending)); `only([Clause::Where, ..])`, `rewhere(cond)`, `regroup(keys)` ([section 9](#9-overriding-conditions), [section 117](#117-default-scopes-create_with-rewhere-unscope-and-extending)) |
+| `readonly` | `Query::readonly()`, rows come back as `Readonly<M>` ([section 11](#11-read-only-records), [writes, section 119](writes.md#119-rows-that-cannot-be-written-values-that-tidy-themselves-tokens-and-touches-that-wait)) |
+| `extending` | `query.extending::<Ext>()` records an `Extension` marker; the methods are an extension trait the application implements for `Query<M>` ([section 117](#117-default-scopes-create_with-rewhere-unscope-and-extending)) |
+| dynamic finders (`find_by_name`) | not provided (see [section 16](#16-dynamic-finders)) |
 
 ## 2. Retrieving records
 
@@ -165,8 +165,8 @@ Rails `take` (any row, no order added) is `.take().on(db)`, `LIMIT 1` with no `O
 `.take_or_fail().on(db)` (`Error::NotFound` when no row matches).
 
 Composite keys are tuples: `Tagging::find((book, tag)).on(db)` is `WHERE book_id = .. AND
-tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and
-`basics.md` §20 declare a composite-key model and run `find`, `find_many` and `filter_keys`).
+tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does ([models-and-types, section 89](models-and-types.md#89-composite-primary-keys) and
+[basics, section 20](basics.md#20-composite-keys-in-conditions) declare a composite-key model and run `find`, `find_many` and `filter_keys`).
 
 ### 2.2 Many records in batches
 
@@ -209,7 +209,7 @@ while let Some(book) = rows.next().await? {
 # Ok(()) }
 ```
 
-See §330 for what the cursor holds while it is open.
+See [section 330](#330-a-row-stream-over-a-driver-cursor-streamdb) for what the cursor holds while it is open.
 
 ## 3. Conditions
 
@@ -233,7 +233,7 @@ let q = Book::filter(Book::author_id.in_list([Id::new(1), Id::new(2)]));
 
 `eq ne lt le gt ge between in_list not_in_list is_null is_not_null` exist on every
 column and expression; `like not_like ilike starts_with ends_with contains` on text
-ones. `in_query` and `not_in_query` take a one-column subquery (§3.6). `val(x)` turns a plain value into an expression, `lower(..)`, `upper(..)`
+ones. `in_query` and `not_in_query` take a one-column subquery ([section 3.6](#36-lists-and-subqueries)). `val(x)` turns a plain value into an expression, `lower(..)`, `upper(..)`
 and `length(..)` wrap a text expression, and `coalesce(expr, fallback)` replaces
 NULL: `Book::filter(lower(Book::title).eq("dune"))`. An expression has the type
 `Expr<Scope, T, NotNull>` or `Expr<Scope, T, Nullable>`; you rarely write it, since
@@ -307,7 +307,7 @@ what they say.
 ### 3.4 Optional and dynamic filters
 
 `filter` accepts `Option<Cond<_>>`; `None` adds nothing. Two conditions are combined
-with the operators of §3.3 and nothing else. A list is folded with
+with the operators of [section 3.3](#33-and-or-not) and nothing else. A list is folded with
 `Cond::all_of(list)` (AND; an empty list is `Cond::always()`) or
 `Cond::any_of(list)` (OR; an empty list is `Cond::never()`, so the query matches
 nothing and sends no statement).
@@ -371,7 +371,7 @@ folds ASCII letters only (`É` and `é` stay different there). To match a wildca
 character literally inside a pattern you write yourself, name an escape character
 with `LikePattern`; it renders `ESCAPE`.
 
-The examples from here to the end of this section, and those of §25–§27, use the
+The examples from here to the end of this section, and those of [section 25](#25-case-and-concatenation)–[models-and-types, section 27](models-and-types.md#27-keys-as-integers), use the
 models `Shop` and `Item` of `tests/q_features.rs`, where each one is compiled and
 run on both dialects (`guide_*` functions).
 
@@ -480,7 +480,7 @@ let q = Author::query().order(Author::id).reverse_order();
 ```
 
 A fixed order of values (Rails `in_order_of`) is `Query::in_order_of(column, values)`: only
-the rows whose column is one of the values, in that order (§98).
+the rows whose column is one of the values, in that order ([writes, section 98](writes.md#98-excluding-in_order_of-and-a-composite-key-bulk-delete)).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -511,7 +511,7 @@ This is `select`, `pluck` and `pick` in one. Rails `select(:isbn)` returns `Book
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
 `Vec<String>`. For wide rows, name the shape:
 
-A named projection struct, `#[projection(Book)]` with `select_as` (§354):
+A named projection struct, `#[projection(Book)]` with `select_as` ([models-and-types, section 354](models-and-types.md#354-named-rows-deriverow-for-raw-sql-and-projection-with-select_as)):
 
 ```rust
 use loco_orm::prelude::*;
@@ -729,9 +729,9 @@ let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
 Rails offers `unscope`, `only`, `reselect`, `reorder`, `reverse_order`, `rewhere`
 and `regroup` to take a relation apart after it was built. Loco has all of them.
 
-All of them exist: `unscope(Clause::Where)` and `unscope(Book::out_of_print)` (§117),
+All of them exist: `unscope(Clause::Where)` and `unscope(Book::out_of_print)` ([section 117](#117-default-scopes-create_with-rewhere-unscope-and-extending)),
 `only([Clause::Where, Clause::Order])` keeps the named clauses and drops the rest,
-`rewhere(cond)` replaces the conditions on the columns of `cond` (§117) and
+`rewhere(cond)` replaces the conditions on the columns of `cond` ([section 117](#117-default-scopes-create_with-rewhere-unscope-and-extending)) and
 `regroup(keys)` replaces the grouping. A query is also a value built by functions, so
 the other way is to build it without the part, passing a flag or an `Option` to the
 function that builds it.
@@ -773,7 +773,7 @@ fn visible_reviews(book: &Book, may_see: bool) -> Query<Review> {
 
 `Query::readonly()` (Rails `readonly`) returns `Readonly<M>` rows: they can be read and
 have no `change()`, `delete()` or association writer, so writing one is a compile error
-(§119). A Loco model is also plain data; changing a field of your copy changes nothing
+([writes, section 119](writes.md#119-rows-that-cannot-be-written-values-that-tidy-themselves-tokens-and-touches-that-wait)). A Loco model is also plain data; changing a field of your copy changes nothing
 in the database, and a write is always an explicit `change()…update(db)`. To make
 writes impossible for a whole piece of code, hand it a replica: `db.replica()` is an
 executor on which `create`, `update` and `delete` do not compile.
@@ -1086,7 +1086,7 @@ The scope's name is still an associated item, so it cannot share a column's name
 another module imports `BookScopes` to chain (`Book::available()` alone needs nothing).
 Apps write `#[scopes(crate = loco_rs::orm)]`, as with `#[model]`.
 
-`default_scope` and `unscoped`: see §48.
+`default_scope` and `unscoped`: see [associations-loading, section 48](associations-loading.md#48-reading-the-other-side-without-a-query-inverse_of).
 
 ## 16. Dynamic finders
 
@@ -1128,8 +1128,8 @@ println!("{sql}");
 ```
 
 `to_sql_with_binds(dialect)` returns the same text and the values bound to its
-placeholders, in order: the pair a statement hook sees when the query runs (basics
-§11, "Watching statements").
+placeholders, in order: the pair a statement hook sees when the query runs
+([basics, section 11](basics.md#11-connecting), "Watching statements").
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*, Dialect, Value};
@@ -1194,7 +1194,7 @@ let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
 # Ok(()) }
 ```
 
-A typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`, is §354. The block
+A typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`, is [models-and-types, section 354](models-and-types.md#354-named-rows-deriverow-for-raw-sql-and-projection-with-select_as). The block
 below reads the same query into a struct (it shows a raw fragment as well):
 
 ```rust
@@ -1274,7 +1274,7 @@ let mean: Option<f64> = Order::query().average(Order::total).on(db).await?;
 ```
 
 `average` returns an `f64` (Rails returns a `BigDecimal` for a decimal column); for the exact
-value use `avg_decimal` (§37).
+value use `avg_decimal` ([section 37](#37-exact-averages)).
 
 `count` is a terminal because it is so common; every other aggregate is an
 expression in `select`, so several can share one round trip. An aggregate takes
@@ -1623,7 +1623,7 @@ WHERE "items"."id" IN (SELECT "items"."id" FROM "items"
 ```
 
 A limit says how many rows are meant, so a limited query needs no filter and no
-`.all_rows()`; without a limit the rule of [basics §5.4](basics.md) still holds.
+`.all_rows()`; without a limit the rule of [basics, section 5.4](basics.md#54-delete) still holds.
 Order by something unique (add the key, as above) or which rows are hit is the
 database's choice. The model needs a single-column primary key; a query that is
 grouped, `distinct`, a set operation or built on a CTE is refused with
@@ -1705,7 +1705,7 @@ The statements are `SELECT EXISTS(SELECT 1 FROM "items" WHERE "items"."price" > 
 and `SELECT COUNT(*) FROM "items" WHERE "items"."price" > (SELECT "items"."price" FROM "items" WHERE "items"."name" = ?)`.
 A select of two expressions has no `scalar`, and `select(Item::name)` does not
 compile: a column needs a table. A `f64` *value* is still a type error against an
-integer column, as it is between two columns; §33 covers the one case that widens.
+integer column, as it is between two columns; [section 33](#33-comparing-an-integer-with-a-double) covers the one case that widens.
 
 ## 33. Comparing an integer with a double
 
@@ -2194,7 +2194,7 @@ let there = Customer::query().offset(1).order(Customer::last_name.asc()).contain
 ```
 
 A string primary key is `#[primary_key]` on the field (`Subscriber::query().contains("foo".to_owned()).on(db)`). A
-composite key is declared with `#[model(primary_key = (a, b))]` (§89). A value outside `i64` cannot be bound,
+composite key is declared with `#[model(primary_key = (a, b))]` ([models-and-types, section 89](models-and-types.md#89-composite-primary-keys)). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
 
 ## 84. `relations_test` remainder
@@ -2477,7 +2477,7 @@ the thread.
 
 **`create_with`.** `q.create_with(shape)` sets the defaults of a row `q.create(..)` starts;
 equality conditions of `q` (and of a default scope) are defaults too, and `create_with` wins over
-them; `scope_for_create()` reads them back. `scoping()` (§43) keeps a relation as a value you
+them; `scope_for_create()` reads them back. `scoping()` ([associations-loading, section 43](associations-loading.md#43-association-scopes-many-to-many-dependent-through-nested-through)) keeps a relation as a value you
 pass, so `VerySpecialComment.where(post_id: 1).scoping { create }` is
 `Comment::filter(..).scoping().all().create(..)`.
 
@@ -3145,7 +3145,7 @@ let back = Author::joins(Author::books).joins(Book::author).to_sql(Dialect::Sqli
 
 Typed columns name the table the query started from, so a condition on `Employee::name` reads the
 employee, not the manager. To filter on the aliased read, join it under an alias you choose with
-`join_alias` (§5.1).
+`join_alias` ([section 31](#31-table-aliases-and-self-joins)).
 
 ## 330. A row stream over a driver cursor, `stream(db)`
 
@@ -3279,7 +3279,7 @@ What this does not do, and why:
   with `Post`'s scope joining `sj_authors`) aliases the scope's join (`authors_sj_posts`),
   and its condition still names `sj_authors`, the outer table, as Rails leaves it.
 - **A same-statement eager default** (Rails `default_scope { includes(:author).references(:author) }`)
-  is `default_eager_load = [author]`, §356. `default_load = [author]` stays the two-statement form.
+  is `default_eager_load = [author]`, [associations-loading, section 356](associations-loading.md#356-default_eager_load-the-association-comes-from-the-scopes-own-join). `default_load = [author]` stays the two-statement form.
 
 `tests/ar_scope_join.rs` runs this page on SQLite and Postgres and checks the statements.
 
@@ -3356,8 +3356,8 @@ defines it: `(day, seq) > (1, 2)` is true for `(2, 1)`, which a column-by-column
 `(a, b) > (?, ?)` on SQLite (3.15 and later) and `(a, b) > ($1, $2)` on PostgreSQL. Order by the same columns,
 in the same direction, so the pages do not overlap; an index over them is what makes any page cheap. A NULL in
 either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
-`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
-§4 is still planned; this predicate is the part of it that needs the database.
+`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. There is no cursor type
+over it: the page's last key is yours to carry.
 
 ## 411. Numeric promotion: decimal × integer, and integers of different widths
 
@@ -3404,9 +3404,9 @@ two things used to need `cast::<Decimal, _>(..)` and no longer do:
   (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` take the same promotion for
   decimals and `f64` (an integer on the right of a decimal), but not for two integer widths: a mixed-width equality
   stays a `cast`, as before.
-  The integer-first order, `on_hand * unit_cost`, is guide §412.
+  The integer-first order, `on_hand * unit_cost`, is [section 412](#412-the-three-limits-closed-integer--decimal-eqne-across-widths-decimal-against-f64).
 - **Ordering comparisons.** `gt`, `ge`, `lt` and `le` between integer columns or expressions of different widths
-  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are guide §412.
+  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are [section 412](#412-the-three-limits-closed-integer--decimal-eqne-across-widths-decimal-against-f64).
 
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
 stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column. Everything else keeps its
@@ -3437,7 +3437,7 @@ let drift = StockLevel::filter(StockLevel::on_hand.ne(ledger)).all().on(db).awai
 # Ok(()) }
 ```
 
-§411 left three `cast`s behind. They are gone, on SQLite and PostgreSQL alike, and the SQL is the bare operator:
+[section 411](#411-numeric-promotion-decimal--integer-and-integers-of-different-widths) left three `cast`s behind. They are gone, on SQLite and PostgreSQL alike, and the SQL is the bare operator:
 
 - **Integer on the left of a decimal or `f64`.** `qty * price` is a decimal and `qty * ratio` a `f64`, whichever side the
   integer is on. The result type follows one table: equal types stay as they are, an integer meets a decimal as a

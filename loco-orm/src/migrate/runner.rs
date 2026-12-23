@@ -1,4 +1,4 @@
-//! The runner (SPEC §10.4): `schema_migrations`, the lock, one transaction per
+//! The runner: `schema_migrations`, the lock, one transaction per
 //! migration, the dirty state for non-transactional ones.
 
 use std::collections::BTreeMap;
@@ -55,7 +55,7 @@ pub enum MigrationState {
     Pending,
     /// Run and recorded in `schema_migrations` (`up` in `db:migrate:status`).
     Applied,
-    /// A non-transactional migration stopped half way (§10.4).
+    /// A non-transactional migration stopped half way.
     Dirty,
     /// Recorded in the database, absent from the code.
     Missing,
@@ -576,7 +576,7 @@ impl Session {
     }
 
     /// SQLite rebuilds run with foreign keys off; violations are checked before
-    /// COMMIT (§10.6).
+    /// COMMIT.
     async fn foreign_key_check(&self) -> Result<()> {
         let rows = self.fetch("PRAGMA foreign_key_check", Vec::new()).await?;
         match rows.first() {
@@ -1350,7 +1350,7 @@ impl<'a> Migrator<'a> {
 
     /// The highest version recorded as applied in `schema_migrations` (Rails
     /// `current_version`), whether or not it is still in the code; `None` when nothing
-    /// is applied. A dirty row (§10.4) is not applied and does not count.
+    /// is applied. A dirty row is not applied and does not count.
     pub async fn current_version(&self) -> Result<Option<i64>> {
         self.with_session(async |s| {
             let rows = s.rows().await?;
@@ -1636,7 +1636,7 @@ impl<'a> Migrator<'a> {
     }
 
     /// A table no migration created (or `execute()` changed) that SQLite has to
-    /// rebuild is read from the database (§10.6).
+    /// rebuild is read from the database.
     async fn adopt_unknown_rebuilds(
         s: &Session,
         ops: &[super::schema::Op],

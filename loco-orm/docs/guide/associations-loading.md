@@ -2,7 +2,7 @@
 
 Associations beyond the basics: through and nested through, scopes on links, polymorphic references, preloading, eager loading, strict loading, collections and their writers.
 
-Sections keep the numbers they have always had; other pages and the SPEC cite them as `§N`.
+Section numbers run across the topic pages; [the index](index.md#numbered-sections) finds the page of a number.
 
 **Contents**
 
@@ -116,7 +116,7 @@ for book in &books {
 # Ok(()) }
 ```
 
-The newest `n` rows of each parent come in one statement with `limit_per_parent` (§352), and a child count loads with the parent through `with_count` (§357); a counter cache (`counter_cache`) keeps the count on the parent.
+The newest `n` rows of each parent come in one statement with `limit_per_parent` ([section 352](#352-limit_per_parent-the-first-n-rows-of-each-parent-in-one-preload)), and a child count loads with the parent through `with_count` ([section 357](#357-count_for-a-filtered-with_count-and-a-nested-with_count)); a counter cache (`counter_cache`) keeps the count on the parent.
 
 Rails has three methods — `includes`, `preload`, `eager_load` — because it can load
 either with separate queries or with one big `LEFT OUTER JOIN`, and `includes`
@@ -137,7 +137,7 @@ let authors = Author::query()
 
 Rows you already hold can be loaded after the fact. `Query::preload_onto(rows).on(db)` is Rails'
 `ActiveRecord::Associations::Preloader`: it loads what the query names onto rows already in hand
-(`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
+(`count_for`, [section 357](#357-count_for-a-filtered-with_count-and-a-nested-with_count), answers the per-parent count; a `load_for` that answers a map is not built).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -149,7 +149,7 @@ let loaded = Book::query().includes(Book::author).preload_onto(books).on(db).awa
 
 Implicit lazy loading is not provided, so the N+1 that `strict_loading` guards against cannot be
 written by accident: a relation that was not named in `includes` has no accessor. For code that still
-calls `related(..)` on a loaded row, the strict mark (§353) turns that call into an
+calls `related(..)` on a loaded row, the strict mark ([section 353](#353-strict_loading-rows-that-refuse-a-lazy-association-query)) turns that call into an
 `Error::StrictLoading`. Taking the loaded type (below) in a function's signature makes the caller load.
 
 The loaded row has a name, for function signatures: `book::With<(book::author,)>`
@@ -574,7 +574,7 @@ let mine: i64 = shop.related(Shop::own_items).count().on(db).await?;           /
 
 ## 58. Singular writers: reload, build and habtm assignment
 
-The writers of §49 are the way to change a `has_one`, a `belongs_to` or a
+The writers of [section 49](#49-association-writers) are the way to change a `has_one`, a `belongs_to` or a
 `has_one … through`. Two reads and one build complete them: `reload` answers the
 current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
 is a create shape for the target that writes nothing.
@@ -1283,7 +1283,7 @@ landlord.destroy().on(db).await;            // Err(NotFound { model: "User" })
 
 Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
 the walk is `batch_size(n).in_batches().load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
-`find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key (§89) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
+`find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key ([models-and-types, section 89](models-and-types.md#89-composite-primary-keys)) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
 
 ## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks
 
@@ -1359,7 +1359,7 @@ A `counter_cache` count (up or down) also moves the parent's lock version, and a
 
 `has_one :club, through: :current_membership` where `current_membership` is `has_one
 :current_membership, -> { where(type: 1) }` reaches one of a member's several membership
-rows. The writers of §49 (`set`, `create`, `clear`) go through the link the same way a read
+rows. The writers of [section 49](#49-association-writers) (`set`, `create`, `clear`) go through the link the same way a read
 does: `member.assoc(Member::club).set(&club).on(&db)` retargets the `kind = 1` row (or inserts one
 that carries `kind = 1`), and `clear` removes that row only; a row of another kind is never
 read, retargeted or deleted. The same holds for the `has_many … through` writers (`push`,
@@ -1588,7 +1588,7 @@ reads a composite key is not built; those rows are known gaps (`preload-grouped-
 
 ## 109. A preloader over rows you hold, and an optional polymorphic reference
 
-`Query::preload_onto` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
+`Query::preload_onto` ([section 87](#87-preloading-rows-you-already-hold)) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1728,7 +1728,7 @@ let any = Shop::query().filter(Shop::hot_items.exists()).all().on(db).await?;
 ```
 
 `tests/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
-statements. A `default_scope` that joins (`joins(..)`) is built: see §355. Only the same-statement eager default
+statements. A `default_scope` that joins (`joins(..)`) is built: see [querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model). Only the same-statement eager default
 (`includes(..).references(..)` that also loads the association) is not, for the reason given there.
 
 ## 122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates
@@ -1936,7 +1936,7 @@ post.assoc(Post::tags).clear().on(db).await?;
 # Ok(()) }
 ```
 
-`dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` are built too (§350).
+`dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` are built too ([section 350](#350-composite-through-dependent--nullify-and-a-singular-set)).
 Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64).on(db)`), a
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
@@ -2184,7 +2184,7 @@ let eager = Post::query().includes(Post::special_comments.unscoped()).all().on(d
 # Ok(()) }
 ```
 
-The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` a `LEFT` one; both also drop the scope's own joins (§355). `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` a `LEFT` one; both also drop the scope's own joins ([querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model)). `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
 
 ### 140.5 Collection counters and commit-callback dedupe
 
@@ -3013,7 +3013,7 @@ Rails lets `Firm.new.clients` hold records before the firm exists. Here the draf
 
 ## 350. Composite `through`: `dependent = nullify` and a singular `set`
 
-§133 builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
+[section 133](#133-composite-keys-end-to-end-key-order-and-through-writers) builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
 were `Error::Unsupported` for a link of several; both now use every component:
 
 - `dependent = nullify` sets every column of the link to the target NULL (`SET tag_shop = NULL, tag_code = NULL`).
@@ -3233,7 +3233,7 @@ let active = Post::query().filter(Author::active.eq(true)).all().on(db).await?;
   eager-loads **itself** is not covered (its own table would be two witnesses, an ambiguous
   filter), so keep that condition in the scope closure.
 - **Taking it off.** `unscoped()` drops it; `includes(..)` composes beside it.
-- **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of §355 (a key subselect); the
+- **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of [querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model) (a key subselect); the
   eager `LEFT JOIN` is not part of a write.
 
 `tests/ar_default_eager.rs` and `tests/ar_eager_filter.rs` run this on SQLite and Postgres and assert the statements.
@@ -3241,7 +3241,7 @@ let active = Post::query().filter(Author::active.eq(true)).all().on(db).await?;
 ## 357. `count_for`, a filtered `with_count` and a nested `with_count`
 
 **`count_for`** counts a has_many for parents you already hold, in one grouped statement per chunk of
-parents (the `with_count` statement of §351): `Post::count_for(Post::comments, &posts).on(db)` answers a
+parents (the `with_count` statement of [section 357](#357-count_for-a-filtered-with_count-and-a-nested-with_count)): `Post::count_for(Post::comments, &posts).on(db)` answers a
 `Vec<i64>` **aligned to the slice** (`counts[i]` belongs to `posts[i]`; a repeated parent repeats its
 count, a parent with no related row is `0`). The relation form is the same call, and a `through`, scoped or
 composite-key relation counts what `related` reads.
@@ -3397,7 +3397,7 @@ for a refused read.
 
 `unscope(Clause::Group)` takes the grouping off, as Rails' `unscope(:group)`; on a `Grouped` query it
 keeps the grouping and works on the rest, so `unscope(Clause::Having)` drops the `HAVING` only.
-`unscope_group()` (§95) still turns a grouped query back into plain rows.
+`unscope_group()` ([querying, section 95](querying.md#95-unscope-of-annotations-and-grouping-having-on-a-plain-query)) still turns a grouped query back into plain rows.
 
 ```rust
 # use loco_orm::guide::bookstore::*;
@@ -3561,7 +3561,7 @@ A `has_many :posts do def recent .. end` block is a trait implemented for the pr
 
 ## 556. `reload` keeps strict loading
 
-A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level mode are in §560. `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
+A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level mode are in [section 560](#560-turning-strict-loading-off-and-strict_loading_mode). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 560. Turning strict loading off, and `strict_loading_mode`
 

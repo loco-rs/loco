@@ -1,8 +1,8 @@
-//! Migration files on disk (SPEC §10.1): `Migrations::from_dir` lists a directory of
+//! Migration files on disk: `Migrations::from_dir` lists a directory of
 //! version-first files the way Rails' `MigrationContext` does, and `copy_migrations` copies a
 //! source directory's migrations into another (`ActiveRecord::Migration.copy`).
 //!
-//! A migration is a Rust type (§10.1), so a file read from disk is known by its version, name
+//! A migration is a Rust type, so a file read from disk is known by its version, name
 //! and scope only; running it does nothing. What this is for is the bookkeeping around the files:
 //! status, pending checks, versions and moving them between apps.
 

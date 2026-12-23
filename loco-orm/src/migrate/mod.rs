@@ -1,4 +1,4 @@
-//! Migrations (SPEC §10): a schema DSL that records operations, a list of
+//! Migrations: a schema DSL that records operations, a list of
 //! migrations, and the runner that applies them.
 //!
 //! ```
@@ -130,7 +130,7 @@ pub trait Change: Send + Sync + 'static {
     }
 
     /// `false` runs the migration outside a transaction, recording progress in
-    /// `schema_migrations` (the dirty state, §10.4).
+    /// `schema_migrations` (the dirty state).
     fn transactional(&self) -> bool {
         true
     }
@@ -256,7 +256,7 @@ impl Entry {
     }
 
     /// `concurrently()` forces a non-transactional migration on PostgreSQL and is
-    /// ignored on SQLite (§10.3).
+    /// ignored on SQLite.
     fn transactional(&self, ops: &[Op], dialect: Dialect) -> bool {
         self.migration.transactional()
             && !(dialect == Dialect::Postgres && ops.iter().any(Op::concurrently))
