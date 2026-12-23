@@ -60,10 +60,24 @@ let app = boot_test::<App>()
     .await?;
 ```
 
-- `isolated()` is Rails' `use_transactional_tests = false`: for `after_commit` work, or a test that reads from a second connection.
+- `isolated()` is Rails' `use_transactional_tests = false`: for a test that needs a real commit, a second connection or a transaction isolation level. Databases named in the `multi_db` initializer are then opened as configured, and what the test writes to them stays.
 - `config(config)` boots with a configuration you built instead of `config/test.yaml`.
 - On PostgreSQL all tests share the configured database, and each holds its row locks until it ends. A test that updates or destroys a row should create its own rather than change a fixture other tests change too, or it waits until they end.
 - The same goes for unique values: two tests inserting `ann@example.com` wait on each other. Give each test its own values, or boot `isolated()`.
+
+## 5. What the test's transaction covers
+
+Everything the app does in a test runs on the test's connection, as in Rails: requests, jobs, mailers, tasks, tasks started with `loco_rs::spawn`, streams, `ctx.db` and its clones, replicas, and the databases of the `multi_db` initializer.
+
+- A transaction the app opens, with `transaction(..)` or `ctx.db.begin()`, is a savepoint inside the test's. Commit, rollback and nesting work as usual, and `after_commit` and `after_rollback` run when the app's own transaction ends.
+- A create, update or destroy that fails, for example on a unique index, undoes only itself. The test goes on. A failed raw statement does not have a savepoint: on PostgreSQL the test's transaction is aborted, as in Rails. Put it in a `transaction(..)` if the test expects it to fail.
+- While one transaction is open, other tasks of the same test wait for it. A transaction that waits for such a task cannot end, so the task gets an error after 5 seconds.
+- An isolation level is checked and then ignored, because the test's transaction has already begun.
+- A task that is still running when the test ends gets an error from its next statement. It never writes to the shared database or to another test. Await its `JoinHandle` if the test needs its rows.
+- Checking a connection out of the pool yourself (`db.acquire()`, `db.connection_pool()`) is refused with an error. Use `isolated()` for that.
+- A database the app opens with `loco_rs::db::connect` is covered like the named ones. One it opens with `Db::connect` is not: call `.pinned()` on it in tests.
+
+A test run that is killed cannot drop the databases its `isolated()` tests made. The next run that uses the database server or the temporary folder removes them. It leaves those of a run still in progress.
 
 Outside `boot_test`, loco-orm's [fixtures](https://github.com/loco-rs/loco/blob/master/loco-orm/docs/guide/fixtures.md) can be built from strings and loaded into any transaction.
 

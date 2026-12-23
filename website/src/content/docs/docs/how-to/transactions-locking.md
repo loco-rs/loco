@@ -49,7 +49,7 @@ Three calls look like "a transaction inside a transaction", and they behave diff
 - **Don't call `db.transaction(..)` inside a transaction.** It starts a separate transaction on a second connection, which commits on its own even if the outer one later rolls back (on SQLite it can wait on the outer transaction's write lock and time out). Use `tx.transaction(..)` or the free `transaction(..)` instead.
 
 <div class="infobox">
-The test config <code>loco new</code> writes uses a one-connection pool. With that pool, a <code>db.transaction(..)</code> inside a transaction was observed to roll back together with the outer one; with a larger pool it commits on its own. The mistake can therefore pass its tests and only show up in production. Don't rely on either behaviour.
+A test has one connection, so there a <code>db.transaction(..)</code> inside a transaction is a savepoint and rolls back together with the outer one. Outside tests it commits on its own. The mistake can therefore pass its tests and only show up in production.
 </div>
 
 ```rust

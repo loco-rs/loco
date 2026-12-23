@@ -90,6 +90,8 @@ A query or write names no database by default (see [how a query finds its databa
 
 `multi_db.get(name)` returns an error if that key isn't configured — no silent `None`/panic.
 
+In a test each named database is rolled back when the test ends, like `ctx.db`. See [what the test's transaction covers](/docs/how-to/model-tests#5-what-the-tests-transaction-covers).
+
 ## Reads from a replica, shards and migrations
 
 A `Db` is one database, and a query names it with `.on(&db)` when it is not the app's own (see [How a query finds its database](/docs/explanation/finding-the-database)), so "which database" is always visible at the call site. The loco-orm guide (`loco-orm/docs/guide/basics.md` §14) covers what builds on that:
