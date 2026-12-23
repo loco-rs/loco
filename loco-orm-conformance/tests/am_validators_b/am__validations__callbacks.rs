@@ -38,7 +38,9 @@ struct DogWithMethodCallbacks {
 
 impl Callbacks for DogWithMethodCallbacks {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation(before_marker).after_validation(after_marker);
+        chain
+            .before_validation(before_marker)
+            .after_validation(after_marker);
     }
 }
 
@@ -50,7 +52,15 @@ struct DogValidatorsAreProc {
 
 impl Callbacks for DogValidatorsAreProc {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation(|_| { log("before_validation_marker"); Ok(()) }).after_validation(|_| { log("after_validation_marker"); Ok(()) });
+        chain
+            .before_validation(|_| {
+                log("before_validation_marker");
+                Ok(())
+            })
+            .after_validation(|_| {
+                log("after_validation_marker");
+                Ok(())
+            });
     }
 }
 
@@ -62,7 +72,15 @@ struct DogWithTwoValidators {
 
 impl Callbacks for DogWithTwoValidators {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation(|_| { log("before_validation_marker1"); Ok(()) }).before_validation(|_| { log("before_validation_marker2"); Ok(()) });
+        chain
+            .before_validation(|_| {
+                log("before_validation_marker1");
+                Ok(())
+            })
+            .before_validation(|_| {
+                log("before_validation_marker2");
+                Ok(())
+            });
     }
 }
 
@@ -75,7 +93,15 @@ struct DogBeforeValidatorReturningFalse {
 
 impl Callbacks for DogBeforeValidatorReturningFalse {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation(|_| { let _ = false; Ok(()) }).before_validation(|_| { log("before_validation_marker2"); Ok(()) });
+        chain
+            .before_validation(|_| {
+                let _ = false;
+                Ok(())
+            })
+            .before_validation(|_| {
+                log("before_validation_marker2");
+                Ok(())
+            });
     }
 }
 
@@ -87,7 +113,12 @@ struct DogBeforeValidatorThrowingAbort {
 
 impl Callbacks for DogBeforeValidatorThrowingAbort {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation(|_| Err(Error::aborted::<Self>(Op::Create))).before_validation(|_| { log("before_validation_marker2"); Ok(()) });
+        chain
+            .before_validation(|_| Err(Error::aborted::<Self>(Op::Create)))
+            .before_validation(|_| {
+                log("before_validation_marker2");
+                Ok(())
+            });
     }
 }
 
@@ -99,7 +130,15 @@ struct DogAfterValidatorReturningFalse {
 
 impl Callbacks for DogAfterValidatorReturningFalse {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.after_validation(|_| { let _ = false; Ok(()) }).after_validation(|_| { log("after_validation_marker"); Ok(()) });
+        chain
+            .after_validation(|_| {
+                let _ = false;
+                Ok(())
+            })
+            .after_validation(|_| {
+                log("after_validation_marker");
+                Ok(())
+            });
     }
 }
 
@@ -112,7 +151,10 @@ struct DogWithMissingName {
 
 impl Callbacks for DogWithMissingName {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation(|_| { log("before_validation_marker"); Ok(()) });
+        chain.before_validation(|_| {
+            log("before_validation_marker");
+            Ok(())
+        });
     }
 }
 
@@ -124,7 +166,9 @@ struct DogValidatorWithOnCondition {
 
 impl Callbacks for DogValidatorWithOnCondition {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation_on(Op::Create, before_marker).after_validation_on(Op::Create, after_marker);
+        chain
+            .before_validation_on(Op::Create, before_marker)
+            .after_validation_on(Op::Create, after_marker);
     }
 }
 
@@ -136,7 +180,37 @@ struct DogValidatorWithOnMultipleCondition {
 
 impl Callbacks for DogValidatorWithOnMultipleCondition {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation_on(DogValidatorWithOnMultipleConditionContext::ContextA, |_| { log("before_validation_marker on context_a"); Ok(()) }).before_validation_on(DogValidatorWithOnMultipleConditionContext::ContextB, |_| { log("before_validation_marker on context_b"); Ok(()) }).before_validation_except_on(DogValidatorWithOnMultipleConditionContext::ContextA, |_| { log("before_validation_marker except on context_a"); Ok(()) }).after_validation_on(DogValidatorWithOnMultipleConditionContext::ContextA, |_| { log("after_validation_marker on context_a"); Ok(()) }).after_validation_on(DogValidatorWithOnMultipleConditionContext::ContextB, |_| { log("after_validation_marker on context_b"); Ok(()) }).after_validation_except_on(DogValidatorWithOnMultipleConditionContext::ContextA, |_| { log("after_validation_marker except on context_a"); Ok(()) });
+        chain
+            .before_validation_on(DogValidatorWithOnMultipleConditionContext::ContextA, |_| {
+                log("before_validation_marker on context_a");
+                Ok(())
+            })
+            .before_validation_on(DogValidatorWithOnMultipleConditionContext::ContextB, |_| {
+                log("before_validation_marker on context_b");
+                Ok(())
+            })
+            .before_validation_except_on(
+                DogValidatorWithOnMultipleConditionContext::ContextA,
+                |_| {
+                    log("before_validation_marker except on context_a");
+                    Ok(())
+                },
+            )
+            .after_validation_on(DogValidatorWithOnMultipleConditionContext::ContextA, |_| {
+                log("after_validation_marker on context_a");
+                Ok(())
+            })
+            .after_validation_on(DogValidatorWithOnMultipleConditionContext::ContextB, |_| {
+                log("after_validation_marker on context_b");
+                Ok(())
+            })
+            .after_validation_except_on(
+                DogValidatorWithOnMultipleConditionContext::ContextA,
+                |_| {
+                    log("after_validation_marker except on context_a");
+                    Ok(())
+                },
+            );
     }
 }
 
@@ -149,7 +223,31 @@ struct DogValidatorWithIfCondition {
 
 impl Callbacks for DogValidatorWithIfCondition {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation(|_| { if true { log("before_validation_marker1"); } Ok(()) }).before_validation(|_| { if false { log("before_validation_marker2"); } Ok(()) }).after_validation(|_| { if true { log("after_validation_marker1"); } Ok(()) }).after_validation(|_| { if false { log("after_validation_marker2"); } Ok(()) });
+        chain
+            .before_validation(|_| {
+                if true {
+                    log("before_validation_marker1");
+                }
+                Ok(())
+            })
+            .before_validation(|_| {
+                if false {
+                    log("before_validation_marker2");
+                }
+                Ok(())
+            })
+            .after_validation(|_| {
+                if true {
+                    log("after_validation_marker1");
+                }
+                Ok(())
+            })
+            .after_validation(|_| {
+                if false {
+                    log("after_validation_marker2");
+                }
+                Ok(())
+            });
     }
 }
 
@@ -161,21 +259,26 @@ async fn am__validations__callbacks__test_if_condition_is_respected_for_before_v
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_on_condition_is_respected_for_validation_with_matching_context() {
+async fn am__validations__callbacks__test_on_condition_is_respected_for_validation_with_matching_context(
+) {
     let _cx = Cx::active_model().await;
     let _ = DogValidatorWithOnCondition::new().validate();
     check("L102", &history());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_on_condition_is_respected_for_validation_without_matching_context() {
+async fn am__validations__callbacks__test_on_condition_is_respected_for_validation_without_matching_context(
+) {
     let _cx = Cx::active_model().await;
-    let _ = DogValidatorWithOnCondition::new().context(DogValidatorWithOnConditionContext::Save).validate();
+    let _ = DogValidatorWithOnCondition::new()
+        .context(DogValidatorWithOnConditionContext::Save)
+        .validate();
     check("L108", &history());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_on_condition_is_respected_for_validation_without_context() {
+async fn am__validations__callbacks__test_on_condition_is_respected_for_validation_without_context()
+{
     let _cx = Cx::active_model().await;
     // A plain `validate()` of a new record is Active Record's: in the create context.
     if known_gap(OracleDialect::Sqlite, "validate-without-context")
@@ -188,64 +291,81 @@ async fn am__validations__callbacks__test_on_condition_is_respected_for_validati
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_with_matching_context() {
+async fn am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_with_matching_context(
+) {
     let _cx = Cx::active_model().await;
-    let _ = DogValidatorWithOnMultipleCondition::new().context(DogValidatorWithOnMultipleConditionContext::ContextA).validate();
+    let _ = DogValidatorWithOnMultipleCondition::new()
+        .context(DogValidatorWithOnMultipleConditionContext::ContextA)
+        .validate();
     check("L120", &history());
 
-    let _ = DogValidatorWithOnMultipleCondition::new().context(DogValidatorWithOnMultipleConditionContext::ContextB).validate();
+    let _ = DogValidatorWithOnMultipleCondition::new()
+        .context(DogValidatorWithOnMultipleConditionContext::ContextB)
+        .validate();
     check("L124", &history());
 
-    let _ = DogValidatorWithOnMultipleCondition::new().context(DogValidatorWithOnMultipleConditionContext::ContextA).context(DogValidatorWithOnMultipleConditionContext::ContextB).validate();
+    let _ = DogValidatorWithOnMultipleCondition::new()
+        .context(DogValidatorWithOnMultipleConditionContext::ContextA)
+        .context(DogValidatorWithOnMultipleConditionContext::ContextB)
+        .validate();
     check("L133", &history());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_without_matching_context() {
+async fn am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_without_matching_context(
+) {
     let _cx = Cx::active_model().await;
-    let _ = DogValidatorWithOnMultipleCondition::new().context(DogValidatorWithOnMultipleConditionContext::Save).validate();
+    let _ = DogValidatorWithOnMultipleCondition::new()
+        .context(DogValidatorWithOnMultipleConditionContext::Save)
+        .validate();
     check("L144", &history());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_without_context() {
+async fn am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_without_context(
+) {
     let _cx = Cx::active_model().await;
     let _ = DogValidatorWithOnMultipleCondition::new().validate();
     check("L150", &history());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called() {
+async fn am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called(
+) {
     let _cx = Cx::active_model().await;
     let _ = DogWithMethodCallbacks::new().validate();
     check("L156", &history());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called_with_proc() {
+async fn am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called_with_proc(
+) {
     let _cx = Cx::active_model().await;
     let _ = DogValidatorsAreProc::new().validate();
     check("L162", &history());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called_in_declared_order() {
+async fn am__validations__callbacks__test_before_validation_and_after_validation_callbacks_should_be_called_in_declared_order(
+) {
     let _cx = Cx::active_model().await;
     let _ = DogWithTwoValidators::new().validate();
     check("L168", &history());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_further_callbacks_should_not_be_called_if_before_validation_throws_abort() {
+async fn am__validations__callbacks__test_further_callbacks_should_not_be_called_if_before_validation_throws_abort(
+) {
     let _cx = Cx::active_model().await;
     let output = DogBeforeValidatorThrowingAbort::new().validate();
-    check("L174", &history());
     check_errors("L174", &output);
+    check("L174", &history());
     check("L175", &output.is_ok());
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_further_callbacks_should_be_called_if_before_validation_returns_false() {
+async fn am__validations__callbacks__test_further_callbacks_should_be_called_if_before_validation_returns_false(
+) {
     let _cx = Cx::active_model().await;
     let output = DogBeforeValidatorReturningFalse::new().validate();
     check("L181", &history());
@@ -253,7 +373,8 @@ async fn am__validations__callbacks__test_further_callbacks_should_be_called_if_
 }
 
 #[tokio::test]
-async fn am__validations__callbacks__test_further_callbacks_should_be_called_if_after_validation_returns_false() {
+async fn am__validations__callbacks__test_further_callbacks_should_be_called_if_after_validation_returns_false(
+) {
     let _cx = Cx::active_model().await;
     let _ = DogAfterValidatorReturningFalse::new().validate();
     check("L188", &history());
@@ -263,8 +384,7 @@ async fn am__validations__callbacks__test_further_callbacks_should_be_called_if_
 async fn am__validations__callbacks__test_validation_test_should_be_done() {
     let _cx = Cx::active_model().await;
     let output = DogWithMissingName::new().validate();
-    check("L194", &history());
     check_errors("L194", &output);
+    check("L194", &history());
     check("L195", &output.is_ok());
 }
-

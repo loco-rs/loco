@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use chrono::{DateTime, Days, Months, NaiveDate, Utc};
+use chrono::{DateTime, Days, Months, NaiveDate, SubsecRound, Utc};
 use loco_orm::error::ValidationErrors;
 use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
@@ -46,13 +46,17 @@ async fn am__validations__inclusion_validation__test_validates_inclusion_of_rang
     valid("L20", &topic("bbb"));
 }
 
+/// The current time, in the microseconds a timestamp column holds.
+fn now() -> DateTime<Utc> {
+    Utc::now().trunc_subsecs(6)
+}
+
 fn months_ago(months: u32) -> DateTime<Utc> {
-    Utc::now() - Months::new(months)
+    now() - Months::new(months)
 }
 
 /// `range_begin = 1.year.ago`, `range_end = Time.now`.
-static TIMES: LazyLock<(DateTime<Utc>, DateTime<Utc>)> =
-    LazyLock::new(|| (months_ago(12), Utc::now()));
+static TIMES: LazyLock<(DateTime<Utc>, DateTime<Utc>)> = LazyLock::new(|| (months_ago(12), now()));
 
 /// `Topic.validates_inclusion_of(:created_at, in: range_begin..range_end)`.
 #[model(primary_key = none)]
@@ -184,7 +188,7 @@ struct TopicOddLists {
     in_nothing: Option<String>,
 }
 
-/// `in: nil` and `in: 0` (lines 92 and 93) do not compile: `tests/ui/am_inclusion_without_a_list.rs`.
+/// `in: nil` and `in: 0` (lines 92 and 93) do not compile: `tests/ui/vb_inclusion_without_a_list.rs` of loco-orm.
 #[tokio::test]
 async fn am__validations__inclusion_validation__test_validates_inclusion_of() {
     let _cx = Cx::active_model().await;

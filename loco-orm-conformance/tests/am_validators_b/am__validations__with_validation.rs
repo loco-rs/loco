@@ -133,7 +133,8 @@ struct TopicWithMock {
 }
 
 #[tokio::test]
-async fn am__validations__with_validation__test_passes_all_configuration_options_to_the_validator_class() {
+async fn am__validations__with_validation__test_passes_all_configuration_options_to_the_validator_class(
+) {
     let _cx = Cx::active_model().await;
     valid("L88", &TopicWithMock::new().validate());
     // `validator.verify`: it was called, with its option.
@@ -181,8 +182,12 @@ async fn am__validations__with_validation__test_validates_with_preserves_validat
 
 /// `topic.validates_with(A, B, field: :first_name)`, on the record being checked.
 fn validates_with_both(record: &Validator<'_, TopicInstance>) {
-    record.validates_with(&ValidatorThatClearsOptions { field: Cell::new(Some("first_name")) });
-    record.validates_with(&ValidatorThatValidatesOptions { field: Some("first_name") });
+    record.validates_with(&ValidatorThatClearsOptions {
+        field: Cell::new(Some("first_name")),
+    });
+    record.validates_with(&ValidatorThatValidatesOptions {
+        field: Some("first_name"),
+    });
 }
 
 #[model(primary_key = none, validate = validates_with_both)]
@@ -191,7 +196,8 @@ struct TopicInstance {
 }
 
 #[tokio::test]
-async fn am__validations__with_validation__test_instance_validates_with_method_preserves_validator_options() {
+async fn am__validations__with_validation__test_instance_validates_with_method_preserves_validator_options(
+) {
     let _cx = Cx::active_model().await;
     let topic = TopicInstance::new().validate();
     check("L115", &topic.as_ref().unwrap_err().base().to_vec());
@@ -227,7 +233,8 @@ struct TopicAllowNil {
 }
 
 #[tokio::test]
-async fn am__validations__with_validation__test_each_validator_skip_nil_values_if_allow_nil_is_set_to_true() {
+async fn am__validations__with_validation__test_each_validator_skip_nil_values_if_allow_nil_is_set_to_true(
+) {
     let _cx = Cx::active_model().await;
     let topic = TopicAllowNil::new()
         .set(TopicAllowNil::content, "")
@@ -247,7 +254,8 @@ struct TopicAllowBlank {
 }
 
 #[tokio::test]
-async fn am__validations__with_validation__test_each_validator_skip_blank_values_if_allow_blank_is_set_to_true() {
+async fn am__validations__with_validation__test_each_validator_skip_blank_values_if_allow_blank_is_set_to_true(
+) {
     let _cx = Cx::active_model().await;
     let topic = TopicAllowBlank::new()
         .set(TopicAllowBlank::content, "")
@@ -259,7 +267,11 @@ async fn am__validations__with_validation__test_each_validator_skip_blank_values
 }
 
 /// `Topic#my_validation` and `Topic#my_validation_with_arg(attr)`: a function gets both the attribute and its value.
-fn my_validation<M: Model>(record: &Validator<'_, M>, attribute: &'static str, value: Option<&String>) {
+fn my_validation<M: Model>(
+    record: &Validator<'_, M>,
+    attribute: &'static str,
+    value: Option<&String>,
+) {
     if value.is_none() {
         record.add_message(attribute, "is missing");
     }
@@ -272,7 +284,8 @@ struct TopicMethod {
 }
 
 #[tokio::test]
-async fn am__validations__with_validation__test_validates_with_can_validate_with_an_instance_method() {
+async fn am__validations__with_validation__test_validates_with_can_validate_with_an_instance_method(
+) {
     let _cx = Cx::active_model().await;
     let topic = TopicMethod::new().set(TopicMethod::title, "foo").validate();
     valid("L158", &topic);
@@ -294,7 +307,8 @@ struct TopicMethodWithArg {
 }
 
 #[tokio::test]
-async fn am__validations__with_validation__test_optionally_pass_in_the_attribute_being_validated_when_validating_with_an_instance_method() {
+async fn am__validations__with_validation__test_optionally_pass_in_the_attribute_being_validated_when_validating_with_an_instance_method(
+) {
     let _cx = Cx::active_model().await;
     let topic = TopicMethodWithArg::new()
         .set(TopicMethodWithArg::title, "foo")
@@ -304,4 +318,3 @@ async fn am__validations__with_validation__test_optionally_pass_in_the_attribute
     check("L171", &errors.on(TopicMethodWithArg::title).to_vec());
     check("L172", &errors.on(TopicMethodWithArg::content).to_vec());
 }
-

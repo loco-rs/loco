@@ -90,7 +90,10 @@ async fn am__validations__validates__test_validates_with_built_in_validation() {
 async fn am__validations__validates__test_validates_with_attribute_specified_as_string() {
     let _cx = Cx::active_model().await;
     on("L36", &PersonNumber::new().validate(), PersonNumber::title);
-    valid("L40", &PersonNumber::new().set(PersonNumber::title, 123).validate());
+    valid(
+        "L40",
+        &PersonNumber::new().set(PersonNumber::title, 123).validate(),
+    );
 }
 
 #[model(primary_key = none)]
@@ -126,7 +129,11 @@ struct PersonNamespacedEmail {
 #[tokio::test]
 async fn am__validations__validates__test_validates_with_namespaced_validator_class() {
     let _cx = Cx::active_model().await;
-    on("L61", &PersonNamespacedEmail::new().validate(), PersonNamespacedEmail::karma);
+    on(
+        "L61",
+        &PersonNamespacedEmail::new().validate(),
+        PersonNamespacedEmail::karma,
+    );
 }
 
 #[model(primary_key = none)]
@@ -139,7 +146,11 @@ struct PersonLocalIf {
 #[tokio::test]
 async fn am__validations__validates__test_validates_with_if_as_local_conditions() {
     let _cx = Cx::active_model().await;
-    on("L68", &PersonLocalIf::new().validate(), PersonLocalIf::karma);
+    on(
+        "L68",
+        &PersonLocalIf::new().validate(),
+        PersonLocalIf::karma,
+    );
 }
 
 #[model(primary_key = none)]
@@ -164,7 +175,11 @@ struct PersonLocalUnless {
 #[tokio::test]
 async fn am__validations__validates__test_validates_with_unless_as_local_conditions() {
     let _cx = Cx::active_model().await;
-    on("L81", &PersonLocalUnless::new().validate(), PersonLocalUnless::karma);
+    on(
+        "L81",
+        &PersonLocalUnless::new().validate(),
+        PersonLocalUnless::karma,
+    );
 }
 
 #[model(primary_key = none)]
@@ -204,7 +219,12 @@ async fn am__validations__validates__test_validates_with_regexp() {
     invalid("L99", &person);
     let errors = person.unwrap_err();
     check("L100", &errors.on(PersonRegexp::karma).to_vec());
-    valid("L102", &PersonRegexp::new().set(PersonRegexp::karma, "positive").validate());
+    valid(
+        "L102",
+        &PersonRegexp::new()
+            .set(PersonRegexp::karma, "positive")
+            .validate(),
+    );
 }
 
 #[model(primary_key = none)]
@@ -220,7 +240,12 @@ async fn am__validations__validates__test_validates_with_array() {
     invalid("L108", &person);
     let errors = person.unwrap_err();
     check("L109", &errors.on(PersonGender::gender).to_vec());
-    valid("L111", &PersonGender::new().set(PersonGender::gender, "m").validate());
+    valid(
+        "L111",
+        &PersonGender::new()
+            .set(PersonGender::gender, "m")
+            .validate(),
+    );
 }
 
 #[model(primary_key = none)]
@@ -236,7 +261,12 @@ async fn am__validations__validates__test_validates_with_range() {
     invalid("L117", &person);
     let errors = person.unwrap_err();
     check("L118", &errors.on(PersonRange::karma).to_vec());
-    valid("L120", &PersonRange::new().set(PersonRange::karma, "something").validate());
+    valid(
+        "L120",
+        &PersonRange::new()
+            .set(PersonRange::karma, "something")
+            .validate(),
+    );
 }
 
 #[model(primary_key = none)]
@@ -248,7 +278,11 @@ struct PersonEmailMessage {
 #[tokio::test]
 async fn am__validations__validates__test_validates_with_validator_class_and_options() {
     let _cx = Cx::active_model().await;
-    on("L127", &PersonEmailMessage::new().validate(), PersonEmailMessage::karma);
+    on(
+        "L127",
+        &PersonEmailMessage::new().validate(),
+        PersonEmailMessage::karma,
+    );
 }
 
 /// `PersonWithValidator::PresenceValidator`.
@@ -312,7 +346,11 @@ struct PersonLocalCustom {
 #[tokio::test]
 async fn am__validations__validates__test_validates_with_included_validator_and_options() {
     let _cx = Cx::active_model().await;
-    on("L149", &PersonLocalCustom::new().validate(), PersonLocalCustom::title);
+    on(
+        "L149",
+        &PersonLocalCustom::new().validate(),
+        PersonLocalCustom::title,
+    );
 }
 
 #[model(primary_key = none)]
@@ -322,9 +360,16 @@ struct PersonLike {
 }
 
 #[tokio::test]
-async fn am__validations__validates__test_validates_with_included_validator_and_wildcard_shortcut() {
+async fn am__validations__validates__test_validates_with_included_validator_and_wildcard_shortcut()
+{
     let _cx = Cx::active_model().await;
-    on("L158", &PersonLike::new().set(PersonLike::title, "Ms. Pacman").validate(), PersonLike::title);
+    on(
+        "L158",
+        &PersonLike::new()
+            .set(PersonLike::title, "Ms. Pacman")
+            .validate(),
+        PersonLike::title,
+    );
 }
 
 /// `message:` belongs to the rule.
@@ -345,6 +390,8 @@ async fn am__validations__validates__test_defining_extra_default_keys_for_valida
         .validate();
     invalid("L166", &topic);
     let errors = topic.unwrap_err();
-    check("L167", &errors.on(TopicConfirm::title_confirmation).to_vec());
+    check(
+        "L167",
+        &errors.on(TopicConfirm::title_confirmation).to_vec(),
+    );
 }
-
