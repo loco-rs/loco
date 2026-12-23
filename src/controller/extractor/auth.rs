@@ -26,10 +26,7 @@ const AUTH_HEADER: &str = "authorization";
 /// # Errors
 /// Return an error when JWT token not configured, the token cannot be found in any of the
 /// configured locations, or when the token is not valid
-pub(crate) fn validate_jwt(
-    ctx: &AppContext,
-    parts: &Parts,
-) -> Result<auth::jwt::UserClaims, Error> {
+pub fn validate_jwt(ctx: &AppContext, parts: &Parts) -> Result<auth::jwt::UserClaims, Error> {
     let token = extract_token(get_jwt_from_config(ctx)?, parts)?;
 
     let jwt_secret = ctx.config.get_jwt_config()?;
@@ -103,7 +100,7 @@ fn extract_token_from_location(
 /// # Errors
 ///
 /// When token is not valid or not found
-pub(crate) fn extract_token_from_header(headers: &HeaderMap) -> LocoResult<String> {
+pub fn extract_token_from_header(headers: &HeaderMap) -> LocoResult<String> {
     let token = headers
         .get(AUTH_HEADER)
         .ok_or_else(|| Error::Unauthorized(format!("header {AUTH_HEADER} token not found")))?

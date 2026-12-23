@@ -21,7 +21,10 @@ impl Change for Migration {
             t.{{c.method}}("{{c.name}}"{% if c.args %}, {{c.args}}{% endif %}){{c.mods}};
             {%- endfor %}
             {%- for r in references %}
-            t.references("{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %};
+            t.references("{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %}{% if r.unique %}.index(false){% endif %};
+            {%- if r.unique %}
+            t.index(["{{r.fk}}"]).unique();
+            {%- endif %}
             {%- endfor %}
             {%- for m in morphs %}
             t.morph("{{m.name}}");

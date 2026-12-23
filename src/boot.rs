@@ -306,7 +306,7 @@ pub enum RunDbCommand {
     Down(u32),
     /// Roll back the last `n` migrations and apply them again.
     Redo(u32),
-    /// Drop all tables, then reapply all migrations.
+    /// Drop all tables, reapply all migrations and seed (Rails `db:reset`).
     Reset,
     /// Check the status of all migrations.
     Status,
@@ -418,7 +418,12 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             db::cli_migrator::<H>(&app_context.db).redo(steps).await?;
         }
         RunDbCommand::Reset => {
+            // Before the reset empties the database.
+            let seeds = Path::new(SEED_DIR);
+            refuse_old_seeds(Path::new(""), seeds)?;
             db::cli_migrator::<H>(&app_context.db).reset().await?;
+            unless_no_seeds(H::seed(app_context, seeds).await, seeds)?;
+            crate::attachments::finish_deletes().await;
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
@@ -456,8 +461,8 @@ async fn run_db_scoped<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) ->
             db::refuse_in_production(&app_context.environment, "db schema load")?;
             let schema = H::schema().ok_or_else(|| {
                 Error::string(&format!(
-                    "no schema to load: dump one with `cargo loco db schema dump` and \
-                     return its `schema` function from `Hooks::schema` ({SCHEMA_DUMP_FILE})"
+                    "no schema to load: write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, \
+                     which also returns it from `Hooks::schema` in src/app.rs"
                 ))
             })?;
             db::cli_migrator::<H>(&app_context.db)

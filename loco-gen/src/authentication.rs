@@ -64,7 +64,7 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     plan_features(root, &mut writes, &mut messages);
 
     for module in ["models", "mailers", "controllers"] {
-        ensure_module(root, module)?;
+        crate::ensure_module(root, module)?;
     }
     ensure_requests_module(rrgen, appinfo)?;
 
@@ -150,28 +150,4 @@ fn plan_features(root: &Path, writes: &mut Vec<(PathBuf, String)>, messages: &mu
     if changed {
         writes.push((cargo_toml, content));
     }
-}
-
-/// `src/<module>/mod.rs`, and the line in `src/lib.rs` that declares it.
-fn ensure_module(root: &Path, module: &str) -> Result<()> {
-    let file = root.join("src").join(module).join("mod.rs");
-    if !file.exists() {
-        if let Some(dir) = file.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(&file, "")?;
-    }
-    let lib = root.join("src/lib.rs");
-    let declaration = format!("pub mod {module};");
-    if let Ok(src) = fs::read_to_string(&lib)
-        && !src.lines().any(|line| line.trim() == declaration)
-    {
-        let sep = if src.is_empty() || src.ends_with('\n') {
-            ""
-        } else {
-            "\n"
-        };
-        fs::write(&lib, format!("{src}{sep}{declaration}\n"))?;
-    }
-    Ok(())
 }

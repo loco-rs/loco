@@ -1,0 +1,5 @@
+---
+source: loco-gen/tests/templates/migration.rs
+expression: collect_messages(&gen_result)
+---
+* Migration `add_details_to_movies` added! Apply it with `$ cargo loco db migrate`.

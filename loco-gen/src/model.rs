@@ -55,6 +55,7 @@ fn reference_vars(col: &column::Column, target: &str, fk_field: Option<&str>) ->
         "module": default_module(target),
         "model": target.to_singular().to_upper_camel_case(),
         "nullable": col.nullable,
+        "unique": col.unique,
     })
 }
 
@@ -149,24 +150,10 @@ fn require_morph_targets(rrgen: &RRgen, self_module: &str, morphs: &[Value]) -> 
     Ok(())
 }
 
-/// The words that cannot name a module. A model called by one of them keeps
-/// its file under the plural.
-const RESERVED: [&str; 40] = [
-    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
-    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
-    "in", "let", "loop", "macro", "match", "mod", "move", "override", "priv", "pub", "ref",
-    "return", "static", "struct", "trait", "try", "type", "use",
-];
-
-/// Whether `word` cannot name a module or a variable in Rust.
-pub fn is_keyword(word: &str) -> bool {
-    RESERVED.contains(&word)
-}
-
 /// The module a model is written to: `post` for `Post`, as in Rails.
 fn default_module(name: &str) -> String {
     let singular = to_snake_case(&name.to_singular());
-    if is_keyword(&singular) {
+    if crate::is_keyword(&singular) {
         to_snake_case(&name.to_plural())
     } else {
         singular
@@ -370,7 +357,7 @@ mod tests {
     #[test]
     fn unknown_or_malformed_types_are_rejected() {
         assert!(get_columns_and_references(&[to_field("name", "string:2")]).is_err());
-        assert!(get_columns_and_references(&[to_field("post", "")]).is_err());
+        assert!(get_columns_and_references(&[to_field("post", "strng")]).is_err());
     }
 
     #[test]

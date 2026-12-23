@@ -1,0 +1,15 @@
+---
+source: loco-gen/tests/templates/migration.rs
+expression: "fs::read_to_string(&migration_file).expect(\"Failed to read the migration file\")"
+---
+use loco_rs::orm::migrate::prelude::*;
+
+pub struct Migration;
+
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.create_join_table("posts", "tags", |t| {
+            t.index(["post_id", "tag_id"]).unique();
+        });
+    }
+}

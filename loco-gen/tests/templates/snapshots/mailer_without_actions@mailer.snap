@@ -1,0 +1,9 @@
+---
+source: loco-gen/tests/templates/mailer.rs
+expression: "read(\"src/mailers/invoice_mailer.rs\")"
+---
+use loco_rs::prelude::*;
+
+pub struct InvoiceMailer;
+
+impl Mailer for InvoiceMailer {}

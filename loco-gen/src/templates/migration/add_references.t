@@ -22,7 +22,10 @@ impl Change for Migration {
         });
         {%- endfor %}
         {%- for r in references %}
-        s.add_reference("{{plural_snake}}", "{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %};
+        s.add_reference("{{plural_snake}}", "{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %}{% if r.unique %}.index(false){% endif %};
+        {%- if r.unique %}
+        s.add_index("{{plural_snake}}", ["{{r.fk}}"]).unique();
+        {%- endif %}
         {%- endfor %}
     }
 }

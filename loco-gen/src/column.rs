@@ -64,9 +64,8 @@ pub enum ColumnKind {
 
 /// A fully-parsed column: its name, shape, and nullability/uniqueness flags.
 ///
-/// Invariant upheld by [`parse_column`]: `unique` is only ever `true`
-/// together with `nullable == false` (the DSL's `^` suffix means "unique
-/// AND not null"). Combinations that have no matching `ColType` variant
+/// The DSL's `^` suffix means "unique AND not null"; Rails' `:uniq` leaves a
+/// column nullable. Combinations that have no matching `ColType` variant
 /// (unique `bool`, unique `tstz`) are rejected at parse time so the
 /// derivation methods below never need to invent one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +74,8 @@ pub struct Column {
     pub kind: ColumnKind,
     pub nullable: bool,
     pub unique: bool,
+    /// A plain index (Rails' `:index`).
+    pub index: bool,
 }
 
 /// The web form control a column should be edited with in a generated
@@ -240,10 +241,54 @@ fn parse_morph(name: &str, spec: &str) -> Result<Option<Column>> {
         kind: ColumnKind::Morph { targets },
         nullable: false,
         unique: false,
+        index: false,
     }))
 }
 
+/// Takes Rails' index option (`:index`, `:uniq`) off a spec, and turns Rails'
+/// other spellings into ours: no type at all is a `string`, `belongs_to` is
+/// `references`, `decimal{10,2}` is `decimal_len:10:2`. Returns the spec, and
+/// whether the column is indexed and unique.
+fn rails_spelling(spec: &str) -> (String, bool, bool) {
+    let (mut spec, mut index, mut unique) = (spec, false, false);
+    loop {
+        let (head, last) = spec.rsplit_once(':').unwrap_or(("", spec));
+        match last {
+            "index" => index = true,
+            "uniq" | "unique" => unique = true,
+            _ => break,
+        }
+        spec = head;
+    }
+    let (base, not_null, uniq) = peel_flags(spec);
+    let flags = format!(
+        "{}{}",
+        if not_null { "!" } else { "" },
+        if uniq { "^" } else { "" }
+    );
+    let spec = if base.is_empty() {
+        format!("string{flags}")
+    } else if let Some(rest) = base.strip_prefix("belongs_to") {
+        format!("references{rest}")
+    } else if base.starts_with("references") {
+        // A reference is NOT NULL as it is.
+        base.to_string()
+    } else if let Some(size) = base
+        .strip_prefix("decimal{")
+        .and_then(|size| size.strip_suffix('}'))
+    {
+        format!("decimal_len:{}{flags}", size.replace([',', '.', '-'], ":"))
+    } else {
+        spec.to_string()
+    };
+    // A unique index is an index.
+    (spec, index && !unique, unique)
+}
+
 /// Parses one `name:spec` pair from a generator invocation into a [`Column`].
+///
+/// Rails' spellings are accepted beside ours: see [`rails_spelling`] and the
+/// type names in [`scalar_from_base_name`].
 ///
 /// # Errors
 ///
@@ -257,6 +302,8 @@ fn parse_morph(name: &str, spec: &str) -> Result<Option<Column>> {
 // scatter the grammar across helpers without making any single branch clearer.
 #[allow(clippy::too_many_lines)]
 pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
+    let (spec, index, uniq) = rails_spelling(spec);
+    let spec = spec.as_str();
     if let Some(col) = parse_morph(name, spec)? {
         return Ok(col);
     }
@@ -290,7 +337,9 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
                 fk_field,
             },
             nullable,
-            unique: false,
+            unique: uniq,
+            // A reference always has an index.
+            index: false,
         });
     }
 
@@ -394,6 +443,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
     // at migrate time with SQLSTATE 42704) -- use `jsonb` if you need a unique
     // JSON column. SQLite would accept all three, but the scaffold keeps one
     // portable contract across backends.
+    unique |= uniq;
     if unique {
         match &kind {
             ColumnKind::Scalar(ScalarType::Bool) => {
@@ -424,6 +474,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         kind,
         nullable,
         unique,
+        index,
     };
     // A counter (`comments_count:int`, `lock_version:int`) starts at zero and is never NULL: the
     // model layer increments it in place, which NULL would break.
@@ -436,6 +487,10 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
 /// Maps a bare scalar DSL base name to its `ScalarType`.
 ///
 /// Preserves the retired field-type-mapping JSON's semantics for every name.
+/// `integer`, `bigint`, `boolean`, `binary`, `datetime` and `timestamp` are the
+/// names Rails gives these types; a Rails `datetime` is a moment in time, so it
+/// is our `tstz`, the type of `created_at`.
+///
 /// `int` maps to a 64-bit `BigInteger`/i64 (same as `big_int`): `SQLite` has no
 /// 32-bit integer affinity -- every `INTEGER` column round-trips as `i64` via
 /// `sea-orm-cli` -- so a 32-bit `int` produces a generated model whose `i64`
@@ -452,14 +507,14 @@ fn scalar_from_base_name(name: &str) -> Result<ScalarType> {
         "string" => Ok(ScalarType::String),
         "text" => Ok(ScalarType::Text),
         "uuid" => Ok(ScalarType::Uuid),
-        "bool" => Ok(ScalarType::Bool),
+        "bool" | "boolean" => Ok(ScalarType::Bool),
         "date" => Ok(ScalarType::Date),
         "time" => Ok(ScalarType::Time),
         "date_time" => Ok(ScalarType::DateTime),
-        "tstz" => Ok(ScalarType::DateTimeTz),
+        "tstz" | "datetime" | "timestamp" => Ok(ScalarType::DateTimeTz),
         "json" => Ok(ScalarType::Json),
         "jsonb" => Ok(ScalarType::Jsonb),
-        "blob" => Ok(ScalarType::Blob),
+        "blob" | "binary" => Ok(ScalarType::Blob),
         "money" => Ok(ScalarType::Money),
         "decimal" => Ok(ScalarType::Decimal),
         "float" => Ok(ScalarType::Float),
@@ -467,8 +522,8 @@ fn scalar_from_base_name(name: &str) -> Result<ScalarType> {
         "small_int" => Ok(ScalarType::SmallInt),
         "small_unsigned" => Ok(ScalarType::SmallUnsigned),
         "unsigned" | "big_unsigned" => Ok(ScalarType::BigUnsigned),
-        "int" => Ok(ScalarType::Int),
-        "big_int" => Ok(ScalarType::BigInt),
+        "int" | "integer" => Ok(ScalarType::Int),
+        "big_int" | "bigint" => Ok(ScalarType::BigInt),
         other => Err(Error::Message(format!(
             "type: `{other}` not found. try any of: string,text,uuid,bool,date,time,date_time,\
              tstz,json,jsonb,blob,money,decimal,float,double,small_int,small_unsigned,unsigned,\
@@ -489,11 +544,11 @@ fn scalar_from_base_name(name: &str) -> Result<ScalarType> {
 fn array_inner_from_name(name: &str) -> Result<ScalarType> {
     match name {
         "string" => Ok(ScalarType::String),
-        "int" => Ok(ScalarType::Int),
-        "big_int" => Ok(ScalarType::BigInt),
+        "int" | "integer" => Ok(ScalarType::Int),
+        "big_int" | "bigint" => Ok(ScalarType::BigInt),
         "float" => Ok(ScalarType::Float),
         "double" => Ok(ScalarType::Double),
-        "bool" => Ok(ScalarType::Bool),
+        "bool" | "boolean" => Ok(ScalarType::Bool),
         other => Err(Error::Message(format!(
             "type `array:{other}` is not supported. array elements must be one of: string,int,\
              big_int,float,double,bool"
@@ -671,7 +726,7 @@ impl Column {
         }
     }
 
-    /// The modifiers chained after the type call: `.null()` and/or `.unique()`.
+    /// The modifiers chained after the type call: `.null()`, `.unique()`, `.index()`.
     #[must_use]
     pub fn orm_modifiers(&self) -> String {
         let mut out = String::new();
@@ -683,6 +738,9 @@ impl Column {
         }
         if self.unique {
             out.push_str(".unique()");
+        }
+        if self.index {
+            out.push_str(".index()");
         }
         out
     }
@@ -733,7 +791,12 @@ impl Column {
             rules.push("presence");
         }
         if self.unique {
-            rules.push("uniqueness");
+            // Many rows may be NULL in a unique column, as in the database.
+            rules.push(if self.nullable {
+                "uniqueness(allow_null)"
+            } else {
+                "uniqueness"
+            });
         }
         if rules.is_empty() {
             None
@@ -923,6 +986,64 @@ mod tests {
 
     fn col(name: &str, spec: &str) -> Column {
         parse_column(name, spec).unwrap_or_else(|e| panic!("failed to parse `{name}:{spec}`: {e}"))
+    }
+
+    // ---- parser: what a Rails developer types ---------------------------
+
+    #[test]
+    fn a_field_without_a_type_is_a_string() {
+        assert_eq!(col("name", ""), col("name", "string"));
+        assert_eq!(col("name", "!"), col("name", "string!"));
+        assert_eq!(col("name", "index"), col("name", "string:index"));
+        assert_eq!(col("name", "uniq"), col("name", "string:uniq"));
+    }
+
+    #[test]
+    fn rails_type_names_are_accepted() {
+        for (rails, ours) in [
+            ("integer", "int"),
+            ("bigint", "big_int"),
+            ("boolean!", "bool!"),
+            ("datetime", "tstz"),
+            ("timestamp", "tstz"),
+            ("binary", "blob"),
+            ("decimal{10,2}!", "decimal_len:10:2!"),
+            ("belongs_to", "references"),
+            ("references!", "references"),
+            ("belongs_to{polymorphic}", "references{polymorphic}"),
+        ] {
+            assert_eq!(col("a", rails), col("a", ours), "{rails}");
+        }
+    }
+
+    #[test]
+    fn index_and_uniq_follow_the_type() {
+        let c = col("name", "string:index");
+        assert!(c.index && !c.unique && c.nullable);
+        assert_eq!(c.orm_modifiers(), ".null().index()");
+
+        let c = col("name", "string:uniq");
+        assert!(c.unique && !c.index && c.nullable);
+        assert_eq!(c.orm_modifiers(), ".null().unique()");
+        assert_eq!(
+            c.orm_validate().as_deref(),
+            Some("#[validate(uniqueness(allow_null))]")
+        );
+
+        assert_eq!(col("name", "string!:uniq"), col("name", "string^"));
+        assert_eq!(col("s", "enum:a,b!:index").orm_modifiers(), ".index()");
+        assert_eq!(
+            col("p", "decimal{10,2}:index").kind,
+            col("p", "decimal_len:10:2").kind
+        );
+
+        // A reference has an index already; `:uniq` makes it unique.
+        assert_eq!(col("user", "references:index"), col("user", "references"));
+        assert!(col("user", "references:uniq").unique);
+        assert_eq!(
+            col("user", "references:admin_id:uniq").kind,
+            col("user", "references:admin_id").kind
+        );
     }
 
     // ---- parser: suffix flags -------------------------------------------
@@ -1784,6 +1905,7 @@ mod tests {
             kind: ColumnKind::Scalar(ScalarType::Unsigned),
             nullable: false,
             unique: false,
+            index: false,
         };
         assert_eq!(required.col_type(), "Unsigned");
         assert_eq!(required.dto_rust_type(), "u32");
@@ -1803,6 +1925,7 @@ mod tests {
             kind: ColumnKind::Scalar(ScalarType::Unsigned),
             nullable: false,
             unique: true,
+            index: false,
         };
         assert_eq!(unique.col_type(), "UnsignedUniq");
     }

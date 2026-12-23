@@ -211,10 +211,20 @@ impl Hooks for SeamApp {
         Ok(())
     }
 
-    async fn seed(_ctx: &AppContext, _path: &FsPath) -> Result<()> {
+    async fn seed(ctx: &AppContext, path: &FsPath) -> Result<()> {
+        if ctx.shared_store.contains::<SeedsANote>() {
+            Note::new()
+                .set(Note::slug, "seeded")
+                .set(Note::title, path.display().to_string())
+                .create()
+                .await?;
+        }
         Ok(())
     }
 }
+
+/// In the shared store: `SeamApp::seed` creates a note.
+struct SeedsANote;
 
 /// Creates a note with the slug it is given.
 struct MakeNoteJob;
@@ -668,6 +678,28 @@ async fn truncate_status_and_reset() {
 
         ctx.db.close().await;
         test_db.drop_db().await;
+    })
+    .await;
+}
+
+/// Rails' `db:reset` drops, builds and seeds.
+#[tokio::test]
+async fn db_reset_seeds() {
+    use loco_rs::boot::{run_db, RunDbCommand};
+
+    on_each_dialect(|test_db| async move {
+        let ctx = loco_rs::boot::create_context::<SeamApp>(&Environment::Test, test_db.config())
+            .await
+            .expect("context");
+        ctx.shared_store.insert(SeedsANote);
+        db::migrate::<SeamApp>(&ctx.db).await.unwrap();
+        for _ in 0..2 {
+            run_db::<SeamApp>(&ctx, RunDbCommand::Reset).await.unwrap();
+            let notes = Note::query().all().on(&ctx.db).await.unwrap();
+            assert_eq!(notes.len(), 1);
+            assert_eq!(notes[0].slug, "seeded");
+            assert_eq!(notes[0].title, "db/seeds");
+        }
     })
     .await;
 }

@@ -859,10 +859,13 @@ pub trait Hooks: Send + 'static {
 
     /// The schema `cargo loco db schema load` builds the database from (Rails'
     /// `db/schema.rb`): the `schema` function of the file `cargo loco db schema dump`
-    /// writes, compiled into the app.
+    /// writes, compiled into the app. The first dump adds this to `src/app.rs`:
     ///
     /// ```rust,ignore
     /// mod schema {
+    ///     #[allow(unused_imports)]
+    ///     use loco_rs::orm as loco_orm;
+    ///
     ///     include!("../db/schema.rs");
     /// }
     ///

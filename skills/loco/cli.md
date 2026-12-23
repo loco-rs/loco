@@ -24,7 +24,7 @@ With `--json`: `logs` (array)
 
 Start an app
 
-Alias: `s`
+Alias: `s`, `server`
 
 - `-w, --worker <WORKER>`: Start worker. Optionally provide tags to run specific jobs (e.g. --worker=tag1,tag2)
 - `-s, --server-and-worker`: Start the server and worker in the same process
@@ -84,7 +84,7 @@ With `--json`: `output` (array)
 
 ## `cargo loco db reset`
 
-Drop all tables, then reapply all migrations
+Drop all tables, reapply all migrations and seed the database
 
 With `--json`: `output` (array)
 
@@ -359,11 +359,12 @@ Generate a background job, queued with `perform_later`
 
 With `--json`: `output` (array)
 
-## `cargo loco generate mailer <NAME>`
+## `cargo loco generate mailer <NAME> [ACTIONS]...`
 
-Generate mailer
+Generate a mailer, with a method and two templates for each mail
 
 - `<NAME>`: Name of the thing to generate
+- `[ACTIONS]...`: The mails it sends, eg. welcome
 
 With `--json`: `output` (array)
 
@@ -413,6 +414,18 @@ Override templates and allows you to take control of them. You can always go bac
 - `--info`: Show available templates to copy under the specified directory without actually coping them
 
 With `--json`: `output` (array)
+
+## `cargo loco destroy <GENERATOR> [NAME]`
+
+Undo what `generate` wrote: delete its files and take its lines out of the files it wired them into
+
+Alias: `d`
+
+- `<GENERATOR>`: The generator to undo, such as `model` or `scaffold`
+- `[NAME]`: The name it was given
+- `-f, --force`: Also delete files that were edited since
+
+With `--json`: `deleted` (array), `restored` (array), `left` (array)
 
 ## `cargo loco doctor`
 

@@ -59,6 +59,26 @@ use std::fs;
             ("count".to_string(), "int".to_string()),
         ],
     }, "create_join_table_users_and_groups.rs")]
+#[case("create_join_table_from_arguments", Component::Migration {
+        name: "CreateJoinTablePostTag".to_string(),
+        with_tz: false,
+        fields: vec![
+            ("post".to_string(), String::new()),
+            ("tag".to_string(), String::new()),
+        ],
+    }, "create_join_table_post_tag.rs")]
+#[case("rails_field_spellings", Component::Migration {
+        name: "AddDetailsToMovies".to_string(),
+        with_tz: true,
+        fields: vec![
+            ("title".to_string(), String::new()),
+            ("slug".to_string(), "string:uniq".to_string()),
+            ("year".to_string(), "integer:index".to_string()),
+            ("seen".to_string(), "boolean!".to_string()),
+            ("released_at".to_string(), "datetime".to_string()),
+            ("studio".to_string(), "references:uniq".to_string()),
+        ],
+    }, "add_details_to_movies.rs")]
 #[case("rename_column", Component::Migration {
         name: "RenameTitleToNameOnMovies".to_string(),
         with_tz: true,

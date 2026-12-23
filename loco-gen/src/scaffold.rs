@@ -499,7 +499,7 @@ fn item_name(snake_singular: &str) -> &str {
         "format",
         "orm",
     ];
-    if taken.contains(&snake_singular) || model::is_keyword(snake_singular) {
+    if taken.contains(&snake_singular) || crate::is_keyword(snake_singular) {
         "item"
     } else {
         snake_singular
@@ -576,6 +576,7 @@ fn build_enum_field(
 /// templates: resource name forms (`cruet` for plural/singular, `heck` for
 /// case -- see `infer.rs`'s inflection note), per-column field data, enum
 /// definitions, and the `loco_rs::prelude` import line.
+#[allow(clippy::too_many_lines)]
 fn build_api_context(
     name: &str,
     model_module: &str,

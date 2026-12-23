@@ -76,6 +76,14 @@ pub const SPECS: &[Spec] = &[
     mutating("task", OUTPUT),
     mutating("jobs *", OUTPUT),
     mutating("generate *", OUTPUT),
+    mutating(
+        "destroy",
+        &[
+            ("deleted", "array"),
+            ("restored", "array"),
+            ("left", "array"),
+        ],
+    ),
     spec(
         "doctor",
         &[

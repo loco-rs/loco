@@ -20,10 +20,12 @@ pub mod app_update;
 #[cfg(feature = "with-db")]
 mod attachments;
 pub mod column;
+pub mod destroy;
 #[cfg(feature = "with-db")]
 mod infer;
 mod inflect;
 mod job;
+mod mailer;
 #[cfg(feature = "with-db")]
 mod migration;
 #[cfg(feature = "with-db")]
@@ -32,6 +34,8 @@ mod notifier;
 mod oauth;
 #[cfg(feature = "with-db")]
 mod scaffold;
+#[cfg(feature = "with-db")]
+pub mod schema;
 pub mod template;
 #[cfg(test)]
 mod testutil;
@@ -155,6 +159,8 @@ pub enum Component {
     Mailer {
         /// Name of the thing to generate
         name: String,
+        /// The mails it sends: a method and two templates each
+        actions: Vec<String>,
     },
     /// A notification type delivered to Slack, webhooks and email.
     Notifier {
@@ -261,10 +267,7 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
         Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
-        Component::Mailer { name } => {
-            let vars = json!({ "name": name });
-            render_template(rrgen, Path::new("mailer"), &vars)?
-        }
+        Component::Mailer { name, actions } => mailer::generate(rrgen, &name, &actions, appinfo)?,
         Component::Notifier { name } => notifier::generate(rrgen, &name, appinfo)?,
         #[cfg(feature = "with-db")]
         Component::Authentication {} => authentication::generate(rrgen, appinfo)?,
@@ -314,6 +317,44 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
     verify_migrations_registered(&appinfo.working_dir)?;
 
     Ok(get_result)
+}
+
+/// The words that cannot name a module. A model called by one of them keeps
+/// its file under the plural.
+const RESERVED: [&str; 40] = [
+    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
+    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
+    "in", "let", "loop", "macro", "match", "mod", "move", "override", "priv", "pub", "ref",
+    "return", "static", "struct", "trait", "try", "type", "use",
+];
+
+/// Whether `word` cannot name a module or a variable in Rust.
+pub(crate) fn is_keyword(word: &str) -> bool {
+    RESERVED.contains(&word)
+}
+
+/// `src/<module>/mod.rs`, and the line in `src/lib.rs` that declares it.
+pub(crate) fn ensure_module(root: &Path, module: &str) -> Result<()> {
+    let file = root.join("src").join(module).join("mod.rs");
+    if !file.exists() {
+        if let Some(dir) = file.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        fs::write(&file, "")?;
+    }
+    let lib = root.join("src/lib.rs");
+    let declaration = format!("pub mod {module};");
+    if let Ok(src) = fs::read_to_string(&lib)
+        && !src.lines().any(|line| line.trim() == declaration)
+    {
+        let sep = if src.is_empty() || src.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        fs::write(&lib, format!("{src}{sep}{declaration}\n"))?;
+    }
+    Ok(())
 }
 
 /// Whether the app at `root` renders its pages with Inertia: its frontend

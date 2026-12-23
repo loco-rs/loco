@@ -1150,10 +1150,10 @@ async fn by_strategy<U: SessionUser>(
     }
 }
 
-/// The id this request is signed in with: what
-/// [`SessionUser::find_by_session_id`] was given, whether the session cookie
-/// or a token carried it. Rails' `Current.session`, for ending the session on
-/// sign-out:
+/// The id this request is signed in with. Rails' `Current.session`.
+///
+/// It is what [`SessionUser::find_by_session_id`] was given, whether the
+/// session cookie or a token carried it. For ending the session on sign-out:
 ///
 /// ```rust,ignore
 /// pub async fn destroy(SessionId(token): SessionId) -> Result<Response> {
