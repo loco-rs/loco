@@ -3111,3 +3111,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3852 | ActiveModel base (23 Dec) | the 58 ActiveModel files are recorded in `oracle/traces/am/` by `oracle/record_am.sh`; TRACES.sha256 gains 58 lines, no other trace changes | [D3852](decisions/D3852.md) |
 | D3854 | ActiveModel base (23 Dec) | oracle_lint.py also rejects a literal expected value in `check_errors` | [D3854](decisions/D3854.md) |
 | D3855 | ActiveModel base (23 Dec) | one file per porting group for error mappings (`oracle/mappings.d/`), gaps (`state/gaps/`) and decisions (`state/DECISIONS.d/`); ratchet.py protects mappings.d as it does mappings.toml, ormlib.py reads both decision places | [D3855](decisions/D3855.md) |
+| D3853 | ActiveModel base (23 Dec) | scope.py writes `loco-orm-conformance/SCOPE.md` from the manifest; verify.sh fails when the file is not current | [D3853](decisions/D3853.md) |
