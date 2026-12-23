@@ -26,10 +26,7 @@ use crate::{
     cache::{self},
     clock::Clock,
     config::Config,
-    controller::{
-        middleware::{self, MiddlewareLayer},
-        PathParams, RouteSet, RouteTable,
-    },
+    controller::{PathParams, RouteSet, RouteTable},
     environment::Environment,
     storage::{self, Storage},
     task::Tasks,
@@ -771,19 +768,6 @@ pub trait Hooks: Send + 'static {
         async { Ok(vec![]) }
     }
 
-    /// Provide a list of middlewares
-    ///
-    /// The default is [`middleware::default_stack`] as edited by
-    /// [`Hooks::middleware`]. An app that overrides this method builds its
-    /// own list and `Hooks::middleware` is not called.
-    #[must_use]
-    fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-        let mut stack = middleware::default_stack(ctx);
-        Self::middleware(&mut stack);
-        middleware::record_stack_error(ctx, &stack);
-        stack.into_layers()
-    }
-
     /// Calling the function before run the app
     /// You can now code some custom loading of resources or other things before
     /// the app runs
@@ -849,7 +833,7 @@ pub trait Hooks: Send + 'static {
     /// ```
     ///
     /// An anchor that is not in the stack fails boot with every such name in
-    /// one error. Called by the default [`Hooks::middlewares`] only.
+    /// one error.
     fn middleware(_stack: &mut crate::controller::middleware::MiddlewareStack) {}
 
     /// The app's migrations, in order: `crate::migrations::all()` (built with
@@ -881,9 +865,10 @@ pub trait Hooks: Send + 'static {
         None
     }
 
-    /// Empties the database. Runs when `database.dangerously_truncate` is set
-    /// (typically in `config/test.yaml`) and from the test helpers, so every
-    /// test starts from empty tables.
+    /// Empties the database: at boot when `database.dangerously_truncate` is
+    /// set, and for `cargo loco db truncate`. The test config `loco new` writes
+    /// sets it, and the test helpers boot once per test binary, so it runs once
+    /// before the fixtures load; each test then rolls its own changes back.
     ///
     /// The default empties every table except `schema_migrations` (Rails'
     /// `truncate_all`). Override it to keep some tables, or to empty them in a

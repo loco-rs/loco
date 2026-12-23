@@ -110,7 +110,7 @@ To read a stashed value in a handler, use the `Service<T>` extractor (`controlle
 - `controller::format` — the response-builder module (`format::json`, `format::render()`, ...)
 - `controller::middleware::format::{Format, RespondTo}` — content-negotiation extractor/enum
 - `controller::middleware::remote_ip::RemoteIP` — computed-client-IP extractor
-- `controller::middleware::MiddlewareStackExt` — the `insert_before` / `insert_after` / `replace` / `delete` helpers for editing the default middleware stack inside `Hooks::middlewares` (see the [middleware catalog](/docs/reference/middleware))
+- `controller::middleware::MiddlewareStack` — the stack `Hooks::middleware` edits, with `push`, `unshift`, `insert_before`, `insert_after`, `swap` and `remove` (see the [middleware catalog](/docs/reference/middleware))
 - `controller::extractor::app::{Service, Settings}` — the DI and settings extractors (see above)
 - `controller::extractor::valid::{Valid, Invalid}` and, with a database, `{ValidWith, ValidateWith, Rules}` — validating extractors
 - `controller::views::{engines::TeraView, ViewEngine, ViewRenderer}`

@@ -102,8 +102,8 @@ pub async fn create(
   the `auth` feature), so it works on the cookie, database and
   redis stores alike. `session.clear()` / `renew()` drop a flash not yet shown;
   flash after them (`session.clear().flash("notice", "Signed out")?`). It rides
-  the `flash` middleware of the default stack; keep it if you override
-  `Hooks::middlewares`. The `flash()`, `old()` and `field_errors()` functions
+  the `flash` middleware of the default stack; do not remove it
+  in `Hooks::middleware`. The `flash()`, `old()` and `field_errors()` functions
   exist in view templates, not in mailer templates.
 - Not included: `flash.now` (render-only, no redirect) and `flash.keep`.
 

@@ -35,7 +35,7 @@
 //! ended ([`Session::clear`]) or every session of a user can be
 //! ([`session_store::sign_out_everywhere`]). The code above runs unchanged on
 //! any store. Server-side stores need the `auth_session` middleware, which
-//! [`default_middleware_stack`](crate::controller::middleware::default_middleware_stack)
+//! [`default_stack`](crate::controller::middleware::default_stack)
 //! includes.
 //!
 //! On a server-side store the session lives `auth.session.ttl` (default one
@@ -382,8 +382,8 @@ impl Session {
         let runtime = parts.extensions.get::<Arc<Runtime>>().ok_or_else(|| {
             Error::Message(
                 "auth.session.store is server-side, but the `auth_session` middleware is not \
-                 installed. It is part of the default middleware stack; if `Hooks::middlewares` \
-                 builds its own stack, add `middleware::auth_session::AuthSession`."
+                 installed. It is part of the default middleware stack; keep it in \
+                 `Hooks::middleware`."
                     .to_string(),
             )
         })?;

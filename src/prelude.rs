@@ -67,7 +67,7 @@ pub use crate::{
             powered_by::PoweredBy,
             remote_ip::RemoteIP,
             request_id::RequestId,
-            MiddlewareStack, MiddlewareStackExt,
+            MiddlewareStack,
         },
         not_found,
         rate_limit::RateLimit,

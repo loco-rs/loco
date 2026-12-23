@@ -5,17 +5,17 @@ sidebar:
   order: 7
 ---
 
-`Hooks` (`#[async_trait]`, `Send + 'static`, `src/app.rs:584-771`) is the single trait every Loco application implements — typically on a `struct App` in `src/app.rs` — to wire routing, workers, tasks, migrations, database seed/truncate, and lifecycle callbacks. `loco new` writes an `impl Hooks for App` for you; this page is the exhaustive reference for what that `impl` can and must contain.
+`Hooks` is the single trait every Loco application implements — typically on a `struct App` in `src/app.rs` — to wire routing, workers, tasks, migrations, database seed/truncate, and lifecycle callbacks. `loco new` writes an `impl Hooks for App` for you; this page is the exhaustive reference for what that `impl` can and must contain.
 
 ## Required methods
 
-No default implementation. The trait will not compile without these.
+No default implementation. The trait will not compile without these. Methods shown as `async fn` are written that way in your `impl`; no `#[async_trait]` is needed.
 
 | Method | Signature | Purpose |
 |---|---|---|
-| `app_name` | `fn app_name() -> &'static str` (`:598`) | Returns the app's crate name (conventionally `env!("CARGO_CRATE_NAME")`). |
+| `app_name` | `fn app_name() -> &'static str` | Returns the app's crate name (conventionally `env!("CARGO_CRATE_NAME")`). |
 | `routes` | `fn routes(routes: &mut RouteSet)` | Draws the application's routes. Starters call `routes::draw(routes)`, which lives in `src/routes.rs`. See [Add a controller](/docs/how-to/add-controller). |
-| `migrations` | `#[cfg(loco_db)] fn migrations() -> loco_rs::orm::migrate::Migrations` (`:720`) | The app's migrations, in order. Conventionally `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. Required whenever a database feature is on, so a missing list is a compile error rather than a database that silently never migrates. |
+| `migrations` | `#[cfg(loco_db)] fn migrations() -> loco_rs::orm::migrate::Migrations` | The app's migrations, in order. Conventionally `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. Required whenever a database feature is on, so a missing list is a compile error rather than a database that silently never migrates. |
 
 ## Provided methods
 
@@ -23,25 +23,28 @@ Have a default implementation; override to change behavior.
 
 | Method | Signature | Default behavior |
 |---|---|---|
-| `app_version` | `fn app_version() -> String` (`:587`) | Returns `"dev".to_string()`. |
-| `boot` | `async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` (`:609`) | Calls `create_app::<Self>(mode, environment, config)`, which builds the context, converges the database (migrate, truncate, seed as configured) and the queue, then runs the app. Override only to boot differently. |
-| `serve` | `async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()>` (`:627`) | Binds a `tokio::net::TcpListener` on `serve_params.binding:serve_params.port` and runs `axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())` with graceful shutdown; on shutdown, calls `Self::on_shutdown(&ctx)`. |
-| `init_logger` | `fn init_logger(_ctx: &AppContext) -> Result<bool>` (`:647`) | Returns `Ok(false)`, meaning Loco initializes its own tracing/logging stack. |
-| `load_config` | `async fn load_config(env: &Environment) -> Result<Config>` (`:655`) | Returns `env.load()` — the standard `config/{env}.yaml` (+ `.local.yaml` overlay) loading path. |
-| `before_routes` | `async fn before_routes(_ctx: &AppContext) -> Result<AxumRouter<AppContext>>` (`:665`) | Returns `Ok(AxumRouter::new())` — an empty router. |
-| `after_routes` | `async fn after_routes(router: AxumRouter, _ctx: &AppContext) -> Result<AxumRouter>` (`:675`) | Returns `Ok(router)` unchanged. |
-| `initializers` | `async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>>` (`:682`) | Returns `Ok(vec![])` — no initializers. |
-| `middlewares` | `fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` (`:688`) | Returns `middleware::default_middleware_stack(ctx)`. |
-| `before_run` | `async fn before_run(_app_context: &AppContext) -> Result<()>` (`:695`) | Returns `Ok(())` — no-op. |
-| `after_context` | `async fn after_context(ctx: AppContext) -> Result<AppContext>` (`:703`) | Returns `Ok(ctx)` unchanged. |
+| `app_version` | `fn app_version() -> String` | Returns `"dev".to_string()`. |
+| `boot` | `async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` | Calls `create_app::<Self>(mode, environment, config)`, which builds the context, converges the database (migrate, truncate, seed as configured) and the queue, then runs the app. Override only to boot differently. |
+| `serve` | `async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()>` | Binds a `tokio::net::TcpListener` on `serve_params.binding:serve_params.port` and runs `axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())` with graceful shutdown; on shutdown, calls `Self::on_shutdown(&ctx)`. |
+| `init_logger` | `fn init_logger(_ctx: &AppContext) -> Result<bool>` | Returns `Ok(false)`, meaning Loco initializes its own tracing/logging stack. |
+| `load_config` | `async fn load_config(env: &Environment) -> Result<Config>` | Returns `env.load()` — the standard `config/{env}.yaml` (+ `.local.yaml` overlay) loading path. |
+| `before_routes` | `async fn before_routes(_ctx: &AppContext) -> Result<AxumRouter<AppContext>>` | Returns `Ok(AxumRouter::new())` — an empty router. |
+| `after_routes` | `async fn after_routes(router: AxumRouter, _ctx: &AppContext) -> Result<AxumRouter>` | Returns `Ok(router)` unchanged. |
+| `initializers` | `async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>>` | Returns `Ok(vec![])` — no initializers. |
+| `middleware` | `fn middleware(stack: &mut MiddlewareStack)` | Leaves the built-in stack as it is. Edit it by type: [`middleware`](#middleware--edit-the-middleware-stack). |
+| `before_run` | `async fn before_run(_app_context: &AppContext) -> Result<()>` | Returns `Ok(())` — no-op. |
+| `after_context` | `async fn after_context(ctx: AppContext) -> Result<AppContext>` | Returns `Ok(ctx)` unchanged. |
+| `models` | `fn models(_models: &mut Models)` | Lists no models. The models `cargo loco describe` prints and the console can use. |
+| `log_layers` | `fn log_layers(_ctx: &AppContext) -> Result<Vec<BoxedLayer>>` | Adds no layers to Loco's logger. |
 | `tasks` | `fn tasks(_tasks: &mut Tasks)` | Registers no tasks. Override to add `cargo loco task` entries. |
 | `jobs` | `fn jobs(_jobs: &mut Jobs)` | Registers no jobs. List every `Job` type here so a worker can run what `perform_later` queued. |
-| `truncate` | `#[cfg(loco_db)] async fn truncate(ctx: &AppContext) -> Result<()>` (`:730`) | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Invoked when `config.database.dangerously_truncate` is `true` and by the test helpers. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
-| `seed` | `#[cfg(loco_db)] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` (`:748`) | Seeds nothing (logs that it is not overridden). Override to load the files in `path` (`db/seeds`) model by model: `db::seed::<User>(&ctx.db, &path.join("users.yaml")).await?`. Backs `cargo loco db seed` and `database.seed` at boot. |
-| `dump` | `#[cfg(loco_db)] async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()>` (`:761`) | Returns an error: there is no default dump. The counterpart to `seed`, backing `cargo loco db seed --dump`; override it to write the models you want dumped to YAML files under `base`. |
-| `on_shutdown` | `async fn on_shutdown(_ctx: &AppContext)` (`:770`) | No-op. |
+| `schema` | `#[cfg(loco_db)] fn schema() -> Option<fn(&mut Schema)>` | Returns `None`, so `cargo loco db schema load` refuses. The first `cargo loco db schema dump` writes this method, returning the schema in `db/schema.rs`. |
+| `truncate` | `#[cfg(loco_db)] async fn truncate(ctx: &AppContext) -> Result<()>` | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Runs at boot when `database.dangerously_truncate` is `true`. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
+| `seed` | `#[cfg(loco_db)] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` | Seeds nothing (logs that it is not overridden). Override to load the files in `path` (`db/seeds`) model by model: `db::seed::<User>(&ctx.db, &path.join("users.yaml")).await?`. Backs `cargo loco db seed` and `database.seed` at boot. |
+| `dump` | `#[cfg(loco_db)] async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()>` | Returns an error: there is no default dump. The counterpart to `seed`, backing `cargo loco db seed --dump`; override it to write the models you want dumped to YAML files under `base`. |
+| `on_shutdown` | `async fn on_shutdown(_ctx: &AppContext)` | No-op. |
 
-`migrations`, `truncate`, `seed` and `dump` only exist on the trait when a database feature (`sqlite` or `postgres`) is on; Loco's `build.rs` then sets the `loco_db` cfg shown above.
+`migrations`, `schema`, `truncate`, `seed` and `dump` only exist on the trait when a database feature (`sqlite` or `postgres`) is on; Loco's `build.rs` then sets the `loco_db` cfg shown above.
 
 ## Override points
 
@@ -54,6 +57,23 @@ fn authentication() -> loco_rs::auth::Authentication
 ```
 
 Used by `RequireAuthentication`; only with the `auth` feature. Return `Authentication::by::<User>()`, so signed in means that the user loads, and a deleted user or ended session is signed out. The default takes the id in the session as it is. `generate authentication` adds this method.
+
+### `middleware` — edit the middleware stack
+
+```rust no-syntax-check="signature listing — no body, by design"
+fn middleware(stack: &mut MiddlewareStack)
+```
+
+Rails' `config.middleware`. The stack arrives holding the built-in layers, outermost first, configured from `config/<env>.yaml`:
+
+```rust
+fn middleware(stack: &mut MiddlewareStack) {
+    stack.insert_after::<RequestId>(Tenant::layer());
+    stack.remove::<PoweredBy>();
+}
+```
+
+A type that is not in the stack fails boot. `cargo loco middleware` prints the result. See the [middleware catalog](/docs/reference/middleware#editing-the-stack-hooksmiddleware).
 
 ### `init_logger` — own your tracing stack
 
@@ -115,13 +135,3 @@ fn app_version() -> String
 ```
 
 Called wherever Loco reports its version (e.g. `cargo loco version`, `/_ping`/`/_health` style diagnostics). Default is the literal `"dev"`; override to compose a real version string, e.g. from `CARGO_PKG_VERSION` plus a git SHA.
-
-## `boot` signature note
-
-`boot`'s second parameter is `environment: &Environment` — a reference to the `Environment` enum, **not** `&str`:
-
-```rust no-syntax-check="signature listing — no body, by design"
-async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>
-```
-
-Some older docs and snippets in circulation show `environment: &str`; that signature is stale. The trait itself (`src/app.rs:609`) uses `&Environment`.

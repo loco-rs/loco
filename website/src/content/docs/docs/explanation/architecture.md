@@ -29,14 +29,14 @@ run_app::<App>(mode, ctx)          → BootResult
    │   ├─ Hooks::initializers(&ctx) → before_run() on each Initializer
    │   ├─ Hooks::routes(&mut routes) draws the app's routes into a RouteSet
    │   ├─ Hooks::before_routes / after_routes(router, &ctx)
-   │   ├─ Hooks::middlewares(&ctx)  → Vec<Box<dyn MiddlewareLayer>>
+   │   ├─ Hooks::middleware(&mut stack) edits the default middleware stack
    │   └─ after_routes() on each Initializer
    ▼
 start::<App>(boot, server_config)  → binds the socket, spawns the scheduler if requested,
                                       calls Hooks::serve(...), prints the banner
 ```
 
-Each `Hooks` method in that chain has a sensible default (see the reference for the exact signatures and defaults) — a minimal `App` only needs to implement `app_name`, `boot`, `routes`, and (with a database) `migrations`. Everything else — logging setup, config loading, the middleware stack, initializer wiring — is a provided method you override only when you need to change it.
+Each `Hooks` method in that chain has a sensible default (see the reference for the exact signatures and defaults) — a minimal `App` only needs to implement `app_name`, `routes`, and (with a database) `migrations`. Everything else — logging setup, config loading, the middleware stack, initializer wiring — is a provided method you override only when you need to change it.
 
 ### `StartMode`: what actually runs in this process
 
@@ -93,13 +93,11 @@ Once boot finishes, boot has compiled your routes plus the middleware stack into
     response, unwinding back out the same layers
 ```
 
-### Why the order is LIFO
+### The order is outermost first
 
-Boot builds this onion by calling `app.layer(...)` once per middleware, in the order `default_middleware_stack` lists them (`limit_payload` first, `powered_by` last). Axum's `Router::layer` wraps the *existing* router with each new layer as the new **outermost** layer. The consequence: the last middleware in the list is the first to meet an incoming request, or "LIFO" order.
+The middleware stack is a list, outermost first, as `cargo loco middleware` prints it: `powered_by` at the top meets a request first, `limit_payload` at the bottom sits next to the routes. `request_id` is near the top because every request needs its ID as early as possible. (Axum's `Router::layer` makes each new layer the outermost one, so boot applies the list from the bottom up; you don't need to think about that when editing the stack.)
 
-So the coding/config order and the runtime order are opposites: routes are added first (they become the innermost core of the onion — the thing every layer eventually wraps), and the *last* middleware added (`powered_by`, at the bottom of the default list) is the *first* thing an inbound request actually passes through. `request_id` is deliberately near the end of the list (so it's near the *outside* at runtime) precisely because every request needs its ID assigned as early in its life as possible.
-
-This matters practically whenever you call `layer(...)` in a scope to attach a `tower::Layer` to one group of routes, or override `Hooks::middlewares` to reorder the default stack — get the direction backwards and a middleware that's supposed to run before authentication ends up running after it. The full ordered list, with each middleware's config key and default-enabled state, is in the [middleware catalog reference](/docs/reference/middleware); [Add middleware § 5](/docs/how-to/add-middleware#5-write-a-custom-middleware) shows how to hand-write a `tower::Layer` middleware of your own that participates in the same onion.
+This matters practically whenever you call `layer(...)` in a scope to attach a `tower::Layer` to one group of routes, or edit the default stack in `Hooks::middleware` — get the direction backwards and a middleware that's supposed to run before authentication ends up running after it. The full ordered list, with each middleware's config key and default-enabled state, is in the [middleware catalog reference](/docs/reference/middleware); [Add middleware § 5](/docs/how-to/add-middleware#5-write-a-custom-middleware) shows how to hand-write a `tower::Layer` middleware of your own that participates in the same onion.
 
 ## Where this leaves the handler
 

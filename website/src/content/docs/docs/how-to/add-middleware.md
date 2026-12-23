@@ -113,13 +113,13 @@ use loco_rs::prelude::*;
 pub async fn list(ip: RemoteIP) -> Result<Response> {
     tracing::info!(%ip, "handling request");
     let posts = Post::query().all().await?;
-    format::json(posts.into_iter().map(PostView::from).collect::<Vec<_>>())
+    format::json(posts.into_iter().map(|post| PostView::new(&post)).collect::<Vec<_>>())
 }
 ```
 
 ## 4. Apply a middleware to a single route instead of globally
 
-Config-driven middleware always applies to every route in the app. To scope a `tower::Layer` to one controller or route, use `Routes::layer` — see [Add a controller § 7](/docs/how-to/add-controller#7-apply-a-tower-layer-to-just-one-controller-or-route).
+Config-driven middleware always applies to every route in the app. To scope a `tower::Layer` to one controller or route, call `layer(..)` on the route, or in a `scope` — see [Add a controller § 6](/docs/how-to/add-controller#6-apply-a-towerlayer-to-some-routes).
 
 ## 5. Write a custom middleware
 
@@ -173,20 +173,18 @@ async fn add_header(mut res: Response) -> Response {
 }
 ```
 
-Register it alongside (or instead of) the default stack by overriding the `middlewares` hook on `App` in `src/app.rs`:
+Add it to the stack in the `middleware` hook of `src/app.rs`:
 
 ```rust
 impl Hooks for App {
     // ...
-    fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-        let mut mids = middleware::default_middleware_stack(ctx);
-        mids.push(Box::new(middlewares::hello::HelloHeader { enable: true }));
-        mids
+    fn middleware(stack: &mut MiddlewareStack) {
+        stack.push(middlewares::hello::HelloHeader { enable: true });
     }
 }
 ```
 
-Remember the ordering rule: boot applies this `Vec` one `.layer(...)` call at a time, and each new layer wraps the router as the **outer** layer — so the middleware **last** in the vec is the **first** to see an incoming request (LIFO). Push your custom middleware onto whichever end of the vec matches where it needs to sit relative to `logger`/`catch_panic`/etc. See the [Middleware catalog § stack ordering](/docs/reference/middleware#stack-ordering-build-order-vs-request-order-lifo) for the full explanation and the built-in coding order.
+The stack is ordered outermost first: the first layer sees a request first. `push` adds at the inner end, next to the routes, and `unshift` at the outer end. To place a layer next to a built-in one, name that one by type: `stack.insert_after::<RequestId>(..)`, `insert_before`, `swap` and `remove`. See the [Middleware catalog](/docs/reference/middleware#editing-the-stack-hooksmiddleware).
 
 ## Verify
 

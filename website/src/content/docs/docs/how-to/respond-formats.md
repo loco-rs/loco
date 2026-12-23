@@ -187,7 +187,7 @@ Cookies and other headers are kept, and `304 Not Modified` passes through with i
 Pick a `prefix` none of your routes use. Requests under it are routed with the prefix removed, so with `prefix: /api` the starter app's own `/api/session` route would no longer be found. `/api/v1` does not clash with them.
 
 :::caution
-The middleware wraps the whole app. A middleware layered after it in `Hooks::middlewares` sees the path the client sent (`/admin.json`, `/api/v1/admin`), not the route that runs, so a guard there that matches on the path can be stepped around. Guard routes with `Routes::layer` or in the handler instead.
+The middleware wraps the whole app. A middleware placed outside it in `Hooks::middleware` sees the path the client sent (`/admin.json`, `/api/v1/admin`), not the route that runs, so a guard there that matches on the path can be stepped around. Guard routes with `layer(..)` on the route or its `scope`, or in the handler instead.
 :::
 
 ## Verify

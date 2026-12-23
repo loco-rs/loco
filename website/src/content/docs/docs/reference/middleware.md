@@ -6,7 +6,7 @@ sidebar:
 ---
 
 Loco's built-in middlewares all implement the `MiddlewareLayer`
-trait (`src/controller/middleware/mod.rs:46-72`). Most are configured under
+trait. Most are configured under
 `server.middlewares.<key>` in your environment YAML (`src/config/server.rs:44`)
 and is optional (`Option<T>`) — omit the key entirely to get the framework's
 own default; supply the key (even as `{}`) to take over its `serde` defaults
@@ -24,32 +24,25 @@ pub trait MiddlewareLayer {
 }
 ```
 
-`src/controller/middleware/mod.rs:46-72`.
-
 > **Config-key-present flips the default.** For every middleware below whose
 > "default enabled" is `true` (`catch_panic`, `etag`, `logger`, `request_id`,
 > and — outside Production — `fallback`), that default comes from
-> `default_middleware_stack`'s own fallback value, used only when the key is
-> **absent** from config (`Option` is `None`,
-> `src/controller/middleware/mod.rs:76-171`). If you write the key at all —
+> `default_stack`'s own fallback value, used only when the key is
+> **absent** from config (`Option` is `None`). If you write the key at all —
 > even as an empty mapping (`etag: {}`) — the struct's own `#[serde(default)]`
 > takes over, which resolves `enable` to `false` unless you set
 > `enable: true` explicitly. In short: don't write a middleware's key in
 > config unless you intend to also set `enable`.
 
-## Stack ordering: build order vs. request order (LIFO)
+## Stack order: outermost first
 
-`default_middleware_stack(ctx)` (`mod.rs:76-171`) returns middlewares as a
-`Vec` in the coding order below (limit_payload → … → powered_by).
-Boot applies them in that same order, one `app.layer(...)`
-call at a time. Axum's
-`Router::layer` wraps the *existing* router with each new layer as the
-**outer** layer, so the last middleware is the first to meet an incoming
-request ("LIFO" order).
+The stack reads in the order a request meets it: the first layer is the
+outermost, sees the request first and the response last. `cargo loco middleware`
+prints it that way, and [`Hooks::middleware`](#editing-the-stack-hooksmiddleware)
+edits it that way.
 
-So an inbound request actually passes through the stack in the **reverse**
-of the table order — `powered_by` first, `limit_payload` last (right before
-the route handler) — and the response flows back out the opposite way.
+The sections below number the built-in middlewares from the inside out:
+`limit_payload` sits next to the routes, `powered_by` is the outermost.
 
 ## Paths under a nested router
 
@@ -65,7 +58,7 @@ extension.
 
 ## Full middleware set
 
-Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
+Listed from the innermost to the outermost.
 
 ### 1. `limit_payload`
 
@@ -284,8 +277,8 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 - **Config key:** `respond_to` · **Struct:** `respond_to::Config { enable, prefix, extension, sign_in_path }` (`respond_to.rs`)
 - **Default:** **disabled**.
 - **Purpose:** answers any route as JSON when the path ends in `.json` or starts with `prefix`. It strips that part, routes the request to the same handler with `Accept: application/json` (so `Format`/`RespondTo` read `Json`), and turns browser responses into JSON: redirects become `{"ok":true,"redirect":to}`, a redirect to `sign_in_path` becomes `401`, an HTML-only success becomes `406`. See [Respond in multiple formats](/docs/how-to/respond-formats).
-- **Ordering:** it wraps the finished router, so it must stay after `fallback` and `static` in the stack.
-- **Security note:** middleware layered after it sees the path as sent (`/admin.json`, `/api/v1/admin`), not the route that runs. Do not guard routes by path in such a middleware; use `Routes::layer` or the handler.
+- **Ordering:** it wraps the finished router, so it must stay outside `fallback` and `static` in the stack.
+- **Security note:** middleware placed outside it sees the path as sent (`/admin.json`, `/api/v1/admin`), not the route that runs. Do not guard routes by path in such a middleware; use `layer(..)` on the route or its `scope`, or the handler.
 - **Prefix:** pick one no route uses. With `prefix: /api`, the starter's `/api/...` routes are no longer reachable.
 - **Knobs:**
 
@@ -347,39 +340,6 @@ server:
 </form>
 ```
 
-## Editing the stack: `MiddlewareStackExt`
-
-`Hooks::middlewares` hands you the `Vec<Box<dyn MiddlewareLayer>>` that
-`default_middleware_stack` produced. To tweak it rather than rebuild it from
-scratch, the `MiddlewareStackExt` trait
-(`src/controller/middleware/mod.rs:187-198`) adds four Rails-style edits,
-implemented for that `Vec` and re-exported from `loco_rs::prelude`
-(`src/prelude.rs:39`), so it is already in scope in generated apps:
-
-| Method | Effect |
-|---|---|
-| `insert_before(name, middleware)` | Insert immediately before the first middleware whose `name()` matches |
-| `insert_after(name, middleware)` | Insert immediately after it |
-| `replace(name, middleware)` | Swap it out in place |
-| `delete(name)` | Remove it |
-
-Each returns `&mut Self`, so calls chain. Middlewares are matched by
-`MiddlewareLayer::name()`, and positions are positions in the `Vec` — which,
-per the LIFO note above, means "before" in `Vec` order is *later* in request
-order.
-
-If nothing matches `name`, the operation logs a warning rather than failing:
-`insert_before` / `insert_after` still append the new middleware (so it isn't
-silently dropped), while `replace` / `delete` leave the stack untouched.
-
-```rust
-fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-    let mut stack = loco_rs::controller::middleware::default_middleware_stack(ctx);
-    stack.delete("powered_by").insert_after("etag", Box::new(MyMiddleware));
-    stack
-}
-```
-
 ## Introspecting the stack
 
 ```
@@ -387,9 +347,7 @@ cargo loco middleware           # list every middleware and its enabled state
 cargo loco middleware --config  # also print each middleware's JSON config
 ```
 
-`src/cli.rs:100-104`, backed by `list_middlewares` (`src/boot.rs:588-597`), which calls each middleware's `name()`, `is_enabled()`, and `config()`.
-
-## Editing the stack by type: `Hooks::middleware`
+## Editing the stack: `Hooks::middleware`
 
 `Hooks::middleware` is Rails' `config.middleware`: the stack arrives holding
 the built-in layers, **outermost first**, and you edit it by type. Per-built-in
@@ -406,8 +364,7 @@ fn middleware(stack: &mut MiddlewareStack) {
 
 `push` adds at the inner end (next to the routes, Rails' `use`), `unshift` at
 the outer end. A type that is not in the stack fails boot with every missing
-name in one error, before the database is touched. An app that overrides
-`Hooks::middlewares` builds its own list; `Hooks::middleware` is not called.
+name in one error, before the database is touched.
 
 `cargo loco middleware` prints the layers the app serves, outermost first and
 numbered; `--json` gives `{"ok":true,"middleware":[{"position":1,"name":..,..}]}`

@@ -43,7 +43,7 @@ None of this requires a plugin marketplace or a runtime registry: it's all compi
 
 "Batteries included" only works as a philosophy if it doesn't become "batteries mandatory." Every built-in in Loco has a documented seam for replacing or bypassing it:
 
-- Don't like the default middleware stack? Override `Hooks::middlewares` and return your own `Vec<Box<dyn MiddlewareLayer>>`.
+- Don't like the default middleware stack? Edit it in `Hooks::middleware`: insert, swap or remove any layer by type.
 - Want a raw Axum router mounted verbatim? `Hooks::before_routes`/`after_routes` hand you a real `axum::Router` to mutate directly — the [Coming from Axum](/docs/explanation/coming-from-axum) page shows this as the literal drop-in path for existing Axum code.
 - Need a service that isn't a first-class `AppContext` field (a third-party API client, a feature-flag SDK)? `AppContext.shared_store` is a type-keyed DI container built for exactly that — see [AppContext and dependency injection](/docs/explanation/appcontext-and-di).
 - Want to own the tracing/logging stack yourself? Return `Ok(true)` from `Hooks::init_logger` and Loco steps aside.

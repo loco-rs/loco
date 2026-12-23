@@ -638,7 +638,7 @@ pub async fn create_app<H: Hooks>(
     let app_context = Box::pin(create_context::<H>(environment, config)).await?;
     // A bad `Hooks::middleware` anchor fails here, before the database is
     // migrated, not at the first request.
-    crate::controller::middleware::layers_of::<H>(&app_context)?;
+    crate::controller::middleware::build_stack::<H>(&app_context)?;
     #[cfg(loco_db)]
     app_context
         .db_scope(|| {
@@ -866,12 +866,8 @@ fn mount_routes<H: Hooks>(
     // layer added is the first a request meets ("LIFO"). The routes are the
     // core of the onion and come first here; the request id is among the last
     // because a request gets its id before anything else happens to it.
-    let middlewares: Vec<_> = H::middlewares(&ctx)
-        .into_iter()
-        .filter(|m| m.is_enabled())
-        .collect();
-    crate::controller::middleware::take_stack_error(&ctx)?;
-    for mid in middlewares {
+    let layers = crate::controller::middleware::build_stack::<H>(&ctx)?.into_layers();
+    for mid in layers.into_iter().filter(|m| m.is_enabled()) {
         app = mid.apply(app)?;
         tracing::info!(name = mid.name(), "+middleware");
     }
@@ -927,8 +923,9 @@ pub struct MiddlewareInfo {
 /// # Errors
 /// When `Hooks::middleware` names a layer that is not in the stack.
 pub fn list_middlewares<H: Hooks>(ctx: &AppContext) -> Result<Vec<MiddlewareInfo>> {
-    // `Hooks::middlewares` is innermost first; the listing is outermost first.
-    Ok(crate::controller::middleware::layers_of::<H>(ctx)?
+    // The layers are innermost first; the listing is outermost first.
+    Ok(crate::controller::middleware::build_stack::<H>(ctx)?
+        .into_layers()
         .iter()
         .rev()
         .map(|m| MiddlewareInfo {

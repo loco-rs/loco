@@ -20,11 +20,10 @@
 //! A page that shows a flash and flashes something new in the same response
 //! carries only the new messages on; the ones it showed are not shown again.
 //!
-//! Part of [`default_middleware_stack`](super::default_middleware_stack);
+//! Part of [`default_stack`](super::default_stack);
 //! active when `auth.session` is configured and does nothing for a request
-//! without a flash cookie. An app that builds its own stack in
-//! [`Hooks::middlewares`](crate::app::Hooks::middlewares) must keep it for
-//! the extractor and the Tera functions to see anything.
+//! without a flash cookie. The extractor and the Tera functions see nothing
+//! when [`Hooks::middleware`](crate::app::Hooks::middleware) removes it.
 
 use axum::{
     extract::Request,
