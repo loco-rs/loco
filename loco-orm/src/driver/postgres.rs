@@ -869,7 +869,7 @@ pub(super) fn get_numeric(row: &PgRow, index: usize) -> Result<Option<String>> {
 
 fn numeric_text(bytes: &[u8]) -> Option<String> {
     use std::fmt::Write as _;
-    let mut fields = bytes.chunks_exact(2).map(|b| [b[0], b[1]]);
+    let mut fields = bytes.as_chunks::<2>().0.iter().copied();
     let count = usize::from(u16::from_be_bytes(fields.next()?));
     let weight = i32::from(i16::from_be_bytes(fields.next()?));
     let sign = u16::from_be_bytes(fields.next()?);
