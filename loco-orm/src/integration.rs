@@ -257,8 +257,21 @@ fn with_suffix(id: String, suffix: Option<String>) -> String {
     }
 }
 
-/// Rails `to_param` of a stored record.
+/// The parts of a key: one for an ordinary key, each column's for a composite one.
+fn key_parts(bind: Bind) -> Vec<Bind> {
+    match bind {
+        Bind::Row(parts) => parts,
+        one => vec![one],
+    }
+}
+
+/// Rails `to_key` and `to_param` of a stored record.
 pub trait ToParam: Keyed {
+    /// The key's values (Rails `to_key`): one, or each column's of a composite key.
+    fn to_key(&self) -> Vec<Bind> {
+        key_parts(self.key().to_bind())
+    }
+
     /// The key as text (a composite key joined by `#[model(param_delimiter = ..)]`, `_` by
     /// default); with `#[model(to_param = field)]`, `"<key>-<field parameterized, 20 characters>"`.
     fn to_param(&self) -> String {
@@ -270,6 +283,23 @@ pub trait ToParam: Keyed {
 impl<M: Keyed> ToParam for M {}
 
 impl<M: Keyed> Built<M> {
+    /// Rails `to_key` of a record from `new`: `None` until a key column is set; a part of a
+    /// composite key that is not set is NULL.
+    #[must_use]
+    pub fn to_key(&self) -> Option<Vec<Bind>> {
+        let part = |column: &&str| {
+            let mut values = self.values().iter().rev();
+            let bind = values.find(|(name, _)| name == column).map(|(_, b)| b)?;
+            (!matches!(bind, Bind::Null(_))).then(|| bind.clone())
+        };
+        let parts: Vec<Option<Bind>> = M::KEY_COLUMNS.iter().map(part).collect();
+        parts.iter().any(Option::is_some).then(|| {
+            let or_null =
+                |part: Option<Bind>| part.unwrap_or(Bind::Null(crate::types::LogicalType::Text));
+            parts.into_iter().map(or_null).collect()
+        })
+    }
+
     /// Rails `to_param` of a record from `new`: `None` until every key column is set.
     #[must_use]
     pub fn to_param(&self) -> Option<String> {

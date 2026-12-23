@@ -185,10 +185,7 @@ async fn argon2id_takes_1024_bytes() {
         let loco_orm::Error::Validation(errors) = error else {
             panic!("expected a validation error, got {error:?}");
         };
-        assert_eq!(
-            errors.full_messages(),
-            ["Password is too long"]
-        );
+        assert_eq!(errors.full_messages(), ["Password is too long"]);
         let user = with("x".repeat(1024)).await.unwrap();
         assert!(user.authenticate(&"x".repeat(1024)));
         // Every byte counts, not the first 72.

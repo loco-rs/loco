@@ -193,12 +193,14 @@ where
         Some(std::time::Duration::from_secs(C::RESET_EXPIRES_IN));
     type Data = Option<String>;
     fn data(record: &C::Model) -> Option<String> {
-        // `password_salt.last(10)`.
-        stored_digest::<C>(record).and_then(|digest| {
-            let salt = salt_of(&digest)?;
-            salt.get(salt.len().checked_sub(10)?..).map(str::to_owned)
-        })
+        stored_digest::<C>(record).and_then(|d| salt_end(&d).map(str::to_owned))
     }
+}
+
+/// Rails' `password_salt.last(10)`.
+fn salt_end(digest: &str) -> Option<&str> {
+    let salt = salt_of(digest)?;
+    salt.get(salt.len().checked_sub(10)?..)
 }
 
 /// The salt of a digest: a bcrypt one starts with it (its version, its cost and 22 characters), and

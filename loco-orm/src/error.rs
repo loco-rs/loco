@@ -268,7 +268,8 @@ pub trait ErrorKey {
 }
 
 /// Why a validation rule failed: Rails' error `type` (`errors.add(:title, :blank)`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The default is `Invalid`, the type Rails gives an error added without one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ErrorKind {
     /// `presence`: nil, empty or blank.
@@ -340,6 +341,7 @@ pub enum ErrorKind {
     /// `exclusion`: in the list.
     Exclusion,
     /// `format` or `custom` said no.
+    #[default]
     Invalid,
     /// `#[has_secure_password]`: a confirmation that differs from the attribute it confirms.
     Confirmation {
@@ -365,6 +367,9 @@ pub enum ErrorKind {
         /// `true` for a `has_many` (`restrict_dependent_destroy.has_many`), `false` for a `has_one`.
         many: bool,
     },
+    /// A type of the app's own (Rails `errors.add(:name, :not_enough)`). Its text comes from a message
+    /// catalog ([`Messages`](crate::messages::Messages)) or from the message given with the error.
+    Named(&'static str),
     /// A message of the caller's own (`errors.add(column, "text")`, a `custom` rule).
     Custom,
 }
@@ -421,6 +426,7 @@ impl ErrorKind {
             Self::NotANumber { .. } => "not_a_number",
             Self::Restricted { many: true, .. } => "restrict_dependent_destroy.has_many",
             Self::Restricted { many: false, .. } => "restrict_dependent_destroy.has_one",
+            Self::Named(code) => code,
             Self::Custom => "custom",
         }
     }
@@ -458,6 +464,8 @@ impl ErrorKind {
             Self::Restricted { relation, many } => {
                 Self::restricted_text(&humanize(relation).to_lowercase(), *many)
             }
+            // What I18n answers for a key no catalog has.
+            Self::Named(code) => format!("Translation missing: en.errors.messages.{code}"),
             Self::Custom => String::new(),
         }
     }
@@ -474,7 +482,9 @@ impl ErrorKind {
 
 mod scope;
 pub use scope::{on_unseen_scope_error, ScopeError};
+mod entry;
 mod validation;
+pub use entry::{ErrorFilter, ValidationError};
 pub use validation::ValidationErrors;
 
 impl Error {
@@ -973,6 +983,11 @@ pub enum Error {
         /// The association whose rows still exist (`dependent: :restrict_with_exception`).
         relation: &'static str,
     },
+    /// No message catalog has this text (Rails `I18n::MissingTranslationData`).
+    MissingTranslation {
+        /// The key that was asked for.
+        key: String,
+    },
     /// A string attribute name no column, alias or attribute of the model answers to (Rails
     /// `ActiveModel::UnknownAttributeError`: "unknown attribute 'x' for Book.").
     UnknownAttribute {
@@ -1292,6 +1307,7 @@ impl Error {
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
+            Self::MissingTranslation { .. } => "missing_translation",
             Self::UnknownAttribute { .. } => "unknown_attribute",
             Self::NoMethod { .. } => "no_method",
             Self::MultiparameterAssignment(_) => "multiparameter_assignment",
@@ -1521,6 +1537,7 @@ impl fmt::Display for Error {
                 write!(f, "Unknown primary key for table {table} in model {model}.")
             }
             Self::MultiparameterAssignment(errors) => write!(f, "{errors}"),
+            Self::MissingTranslation { key } => write!(f, "Translation missing: {key}"),
             Self::UnknownAttribute { model, name } => {
                 write!(f, "unknown attribute '{name}' for {model}.")
             }

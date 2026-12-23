@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_initialize"
 class = "ErrorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_initialize_without_type"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_initialize_without_type"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_initialize_without_type_but_with_options"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_initialize_without_type_but_with_options"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_match_handles_mixed_condition"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_match?_handles_mixed_condition"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_match_handles_attribute_match"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_match?_handles_attribute_match"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_match_handles_error_type_match"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_match?_handles_error_type_match"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_match_handles_extra_options_match"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_match?_handles_extra_options_match"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_with_type_as_a_symbol"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_message_with_type_as_a_symbol"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_with_custom_interpolation"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_message_with_custom_interpolation"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_returns_plural_interpolation"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_message_returns_plural_interpolation"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_returns_singular_interpolation"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_message_returns_singular_interpolation"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_returns_count_interpolation"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_message_returns_count_interpolation"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_handles_lambda_in_messages_and_option_values_and_i18n_interpolation"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_message_handles_lambda_in_messages_and_option_values,_and_i18n_interpolation"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_generate_message_works_without_i18n_scope"
@@ -128,7 +128,7 @@ area = "activemodel"
 ruby = "test_generate_message_works_without_i18n_scope"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_with_type_as_custom_message"
@@ -137,7 +137,7 @@ area = "activemodel"
 ruby = "test_message_with_type_as_custom_message"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_with_options_message_as_custom_message"
@@ -146,7 +146,7 @@ area = "activemodel"
 ruby = "test_message_with_options[:message]_as_custom_message"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_renders_lazily_using_current_locale"
@@ -155,7 +155,7 @@ area = "activemodel"
 ruby = "test_message_renders_lazily_using_current_locale"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_with_type_as_a_symbol_and_indexed_attribute_can_lookup_without_index_in_attribute_key"
@@ -164,7 +164,7 @@ area = "activemodel"
 ruby = "test_message_with_type_as_a_symbol_and_indexed_attribute_can_lookup_without_index_in_attribute_key"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_message_uses_current_locale"
@@ -173,7 +173,7 @@ area = "activemodel"
 ruby = "test_message_uses_current_locale"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_full_message_returns_the_given_message_when_attribute_is_base"
@@ -182,7 +182,7 @@ area = "activemodel"
 ruby = "test_full_message_returns_the_given_message_when_attribute_is_:base"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_full_message_returns_the_given_message_with_the_attribute_name_included"
@@ -191,7 +191,7 @@ area = "activemodel"
 ruby = "test_full_message_returns_the_given_message_with_the_attribute_name_included"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_full_message_uses_default_format"
@@ -200,7 +200,7 @@ area = "activemodel"
 ruby = "test_full_message_uses_default_format"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_equality_by_base_attribute_type_and_options"
@@ -209,7 +209,7 @@ area = "activemodel"
 ruby = "test_equality_by_base_attribute,_type_and_options"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_inequality"
@@ -218,7 +218,7 @@ area = "activemodel"
 ruby = "test_inequality"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_comparing_against_different_class_would_not_raise_error"
@@ -227,7 +227,7 @@ area = "activemodel"
 ruby = "test_comparing_against_different_class_would_not_raise_error"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "am__error__test_full_message_returns_the_given_message_when_the_attribute_contains_base"
@@ -236,7 +236,7 @@ area = "activemodel"
 ruby = "test_full_message_returns_the_given_message_when_the_attribute_contains_base"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_details_which_ignores_callback_and_message_options"
@@ -245,7 +245,7 @@ area = "activemodel"
 ruby = "test_details_which_ignores_callback_and_message_options"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__error__test_details_which_has_no_raw_type"
@@ -254,4 +254,4 @@ area = "activemodel"
 ruby = "test_details_which_has_no_raw_type"
 class = "ErrorTest"
 kind = "test"
-status = "untriaged"
+status = "port"

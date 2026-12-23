@@ -1321,6 +1321,26 @@ Order::query().build(Order::new().set(Order::shop_id, 1).set(Order::id, 123)).to
 # Ok(()) }
 ```
 
+`Model::model_name()` is Rails' `model_name`, with the names routes and forms use; `to_key`, `to_partial_path`, `slice` and
+`values_at` are those of `ActiveModel::Conversion` and `Access`. `#[model(model_name = "Blog::Post")]` gives the Ruby-style
+name, or a function that returns a `ModelName`:
+
+```rust
+# use loco_orm::{naming::ModelName, prelude::*};
+# fn main() {}
+#[model(table_name = "bm_blog_posts", model_name = blog_post)]
+pub struct Post { pub id: Id<Post>, pub title: String }
+
+fn blog_post() -> ModelName { ModelName::in_namespace("Blog::Post", "Blog") }   // the engine's routes leave `blog_` out
+# fn run(post: &Post) {
+Post::model_name().route_key;                         // "posts"
+post.to_partial_path();                               // "blog/posts/post"
+post.to_key();                                        // the key columns as a list
+post.values_at((Post::title, Post::id));              // the values, typed
+post.slice((Post::title, Post::id));                  // name and value pairs
+# }
+```
+
 `#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests; `secure_password(algorithm = argon2id)` for Argon2id). `digest` writes it and refuses a password over 72 bytes (1024 with Argon2id) with a `PasswordTooLong` validation error, `authenticate` is Rails'
 `authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches.
 Digests of both kinds match whatever the setting, and `authenticate_by` replaces one of another kind or cost. Every refusal does the same hashing, whatever the record, the password or the digest. A missing or

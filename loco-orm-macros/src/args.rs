@@ -97,6 +97,8 @@ pub struct Extras {
     pub(crate) ignored_names: Vec<String>,
     pub(crate) to_param: Option<Ident>,
     pub(crate) param_delimiter: Option<String>,
+    /// `model_name = "Blog::Post"`, or the path of a function that returns a `ModelName`.
+    pub(crate) model_name: Option<Expr>,
 }
 
 /// A subtype's discriminator field and the kinds it covers: its own (the first) and its
@@ -372,6 +374,19 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("param_delimiter", Meta::NameValue(pair)) => {
                 out.extras.param_delimiter = Some(string_value(&pair.value)?);
+            }
+            ("model_name", Meta::NameValue(pair)) => {
+                let named = match &pair.value {
+                    Expr::Path(_) => true,
+                    other => !string_value(other)?.trim().is_empty(),
+                };
+                if !named {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`model_name` cannot be blank: give a name (`\"Blog::Post\"`) or a function that returns a `ModelName`",
+                    ));
+                }
+                out.extras.model_name = Some(pair.value.clone());
             }
             ("to_param", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Path(path) if path.path.get_ident().is_some() => {

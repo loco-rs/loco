@@ -4,6 +4,7 @@ use crate::scratch;
 
 use crate::common;
 
+mod am_errors_objects;
 mod d1838_cast;
 mod d1838_errors_api;
 mod d1838_joinable_callbacks;

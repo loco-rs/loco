@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_to_model_default_implementation_returns_self"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_key_default_implementation_returns_nil_for_new_records"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_to_key_default_implementation_returns_nil_for_new_records"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_key_default_implementation_returns_the_id_in_an_array_for_persisted_records"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_to_key_default_implementation_returns_the_id_in_an_array_for_persisted_records"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_key_doesn_t_double_wrap_composite_id_s"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_to_key_doesn't_double-wrap_composite_`id`s"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_param_default_implementation_returns_nil_for_new_records"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_to_param_default_implementation_returns_nil_for_new_records"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_param_default_implementation_returns_a_string_of_ids_for_persisted_records"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_to_param_default_implementation_returns_a_string_of_ids_for_persisted_records"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_param_returns_the_string_joined_by"
@@ -65,7 +65,7 @@ area = "activemodel"
 ruby = "test_to_param_returns_the_string_joined_by_'-'"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_param_returns_nil_if_composite_id_is_incomplete"
@@ -74,7 +74,7 @@ area = "activemodel"
 ruby = "test_to_param_returns_nil_if_composite_id_is_incomplete"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_param_returns_nil_if_to_key_is_nil"
@@ -83,7 +83,7 @@ area = "activemodel"
 ruby = "test_to_param_returns_nil_if_to_key_is_nil"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_partial_path_default_implementation_returns_a_string_giving_a_relative_path"
@@ -92,7 +92,7 @@ area = "activemodel"
 ruby = "test_to_partial_path_default_implementation_returns_a_string_giving_a_relative_path"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_partial_path_handles_namespaced_models"
@@ -101,7 +101,7 @@ area = "activemodel"
 ruby = "test_to_partial_path_handles_namespaced_models"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_partial_path_handles_non_standard_model_name"
@@ -110,7 +110,7 @@ area = "activemodel"
 ruby = "test_to_partial_path_handles_non-standard_model_name"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_param_delimiter_allows_redefining_the_delimiter_used_in_to_param"
@@ -119,7 +119,7 @@ area = "activemodel"
 ruby = "test_#to_param_delimiter_allows_redefining_the_delimiter_used_in_#to_param"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__conversion__test_to_param_delimiter_is_defined_per_class"
@@ -128,4 +128,4 @@ area = "activemodel"
 ruby = "test_#to_param_delimiter_is_defined_per_class"
 class = "ConversionTest"
 kind = "test"
-status = "untriaged"
+status = "port"

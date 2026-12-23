@@ -11,7 +11,7 @@ area = "activemodel"
 ruby = "test_initialize_with_params"
 class = "APITest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__api__test_initialize_with_params_and_mixins_reversed"
@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_initialize_with_params_and_mixins_reversed"
 class = "APITest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__api__test_initialize_with_nil_or_empty_hash_params_does_not_explode"
@@ -29,7 +29,7 @@ area = "activemodel"
 ruby = "test_initialize_with_nil_or_empty_hash_params_does_not_explode"
 class = "APITest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__api__test_persisted_is_always_false"
@@ -38,7 +38,7 @@ area = "activemodel"
 ruby = "test_persisted_is_always_false"
 class = "APITest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__api__test_mixin_inclusion_chain"
@@ -47,7 +47,7 @@ area = "activemodel"
 ruby = "test_mixin_inclusion_chain"
 class = "APITest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__api__test_mixin_initializer_when_args_exist"
@@ -56,7 +56,7 @@ area = "activemodel"
 ruby = "test_mixin_initializer_when_args_exist"
 class = "APITest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "am__api__test_mixin_initializer_when_args_dont_exist"
@@ -65,4 +65,4 @@ area = "activemodel"
 ruby = "test_mixin_initializer_when_args_dont_exist"
 class = "APITest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
