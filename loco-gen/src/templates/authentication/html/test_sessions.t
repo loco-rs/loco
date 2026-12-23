@@ -65,3 +65,30 @@ async fn ending_a_session_signs_its_browser_out() -> Result<()> {
     assert!(user.is_none());
     Ok(())
 }
+
+#[tokio::test]
+async fn old_sessions_can_be_purged() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let ann = app.fixture::<User>("ann").await?;
+    app.scope(Session::start(&ann, RemoteIP::None, None)).await?;
+    app.ctx.clock.travel(chrono::Duration::days(20));
+    let recent = app.scope(Session::start(&ann, RemoteIP::None, None)).await?;
+    app.ctx.clock.travel(chrono::Duration::days(20));
+
+    assert_eq!(app.scope(Session::purge_older_than(30)).await?, 1);
+    let left = Session::query().all().on(&app.ctx.db).await?;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].token, recent.token);
+    Ok(())
+}
+
+#[tokio::test]
+async fn return_to_may_hold_any_character() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    app.fixture::<User>("ann").await?;
+    let form = [("email", "ann@example.com"), ("password", "password"), ("return_to", "/café")];
+    let res = app.request.post("/session").form(&form).await;
+    res.assert_status(StatusCode::SEE_OTHER);
+    assert_eq!(res.header("location"), "/caf%C3%A9");
+    Ok(())
+}

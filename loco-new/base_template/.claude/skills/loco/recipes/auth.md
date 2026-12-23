@@ -155,7 +155,7 @@ let token = loco_rs::auth::jwt::JWT::new(&jwt.secret)
 
 ```rust no-syntax-check="the shape of the generated User"
 #[model(crate = loco_rs::orm, timestamps)]
-#[has_secure_password]
+#[has_secure_password(algorithm = argon2id)]
 pub struct User {
     pub id: Id<User>,
     #[validate(email, uniqueness)]
@@ -163,9 +163,15 @@ pub struct User {
 }
 ```
 
-- It adds the `password_digest` column (bcrypt) and the never-stored
-  `password`, `password_confirmation` and `password_challenge`. A password is
-  required, at most 72 bytes, and must match the confirmation when one is set.
+- It adds the `password_digest` column and the never-stored `password`,
+  `password_confirmation` and `password_challenge`. A password is required and
+  must match the confirmation when one is set.
+- `algorithm = argon2id` is what generated apps use (passwords up to 1024
+  bytes). Without it the digest is bcrypt, as in Rails (up to 72 bytes). Both
+  kinds of digest sign in whatever the setting, and `authenticate_by` replaces
+  one of the other kind when its password is right.
+- `authenticate_by` hashes on the blocking pool and takes the same work for an
+  unknown address. Sign in with it, not with a finder and `authenticate`.
 - Set it like a column: `.set(User::password, "..")`.
 - `user.authenticate("..")`, `User::authenticate_by(User::email.eq(..), "..")`,
   `user.password_reset_token()` and `User::find_by_password_reset_token(token)`.
@@ -177,6 +183,9 @@ pub struct User {
 
 A column that must be unreadable in the database takes `#[encrypts]`; see
 `model-and-migration.md`.
+
+Rows in `sessions` stay until sign-out or a password reset. Schedule
+`Session::purge_older_than(days)`; see `task-and-schedule.md`.
 
 ## Rate limit
 

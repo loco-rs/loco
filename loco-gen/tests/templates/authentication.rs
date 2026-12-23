@@ -104,6 +104,7 @@ fn writes_the_files_and_wires_them() {
         for file in [
             "src/controllers/sessions.rs",
             "src/controllers/passwords.rs",
+            "src/jobs/password_reset_job.rs",
             "tests/requests/sessions.rs",
             "tests/requests/passwords.rs",
             "tests/requests/prepare_data.rs",
@@ -171,6 +172,18 @@ fn an_app_that_has_users_is_left_alone() {
         assert_eq!(read(&tree, "src/app.rs"), APP_RS);
         assert!(!tree.root.join("src/controllers/sessions.rs").exists());
     }
+}
+
+#[test]
+fn an_app_with_sign_in_is_told_so() {
+    let tree = app("api");
+    run(&tree).unwrap();
+    let before = read(&tree, "src/app.rs");
+
+    let err = run(&tree).unwrap_err().to_string();
+    assert!(err.contains("already has sign-in"), "{err}");
+    assert!(!err.contains("Move your users"), "{err}");
+    assert_eq!(read(&tree, "src/app.rs"), before);
 }
 
 #[test]

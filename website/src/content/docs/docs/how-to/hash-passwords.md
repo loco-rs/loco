@@ -13,7 +13,7 @@ Goal: store passwords safely, check them at sign-in, and generate random strings
 
 ```rust
 #[model(crate = loco_rs::orm, timestamps)]
-#[has_secure_password]
+#[has_secure_password(algorithm = argon2id)]
 pub struct User {
     pub id: Id<User>,
     #[validate(email, uniqueness)]
@@ -21,7 +21,7 @@ pub struct User {
 }
 ```
 
-It adds the `password_digest` column (bcrypt; your migration declares it with `t.string("password_digest")`) and three fields that are never stored: `password`, `password_confirmation` and `password_challenge`. A password is required, at most 72 bytes, and must match the confirmation when one is given.
+It adds the `password_digest` column (your migration declares it with `t.string("password_digest")`) and three fields that are never stored: `password`, `password_confirmation` and `password_challenge`. A password is required, at most 1024 bytes (72 with bcrypt), and must match the confirmation when one is given.
 
 ```rust
 let user = User::new()
@@ -40,7 +40,21 @@ let token = user.password_reset_token()?;
 let same = User::find_by_password_reset_token(&token).await?;
 ```
 
-The options are `#[has_secure_password(recovery_password, cost = 12, reset_token = false, validations = false)]`: another attribute name, the bcrypt cost, no reset token, no rules. `reset_token(expires_in = seconds)` changes how long a token lasts.
+### Which hash
+
+| | `algorithm = argon2id` | `algorithm = bcrypt`, the default |
+|---|---|---|
+| used by | generated apps | `#[has_secure_password]` alone, as in Rails |
+| cost | 19 MiB, 2 passes, 1 lane (the OWASP minimum) | `cost = 12` |
+| longest password | 1024 bytes | 72 bytes |
+
+Both kinds of digest are accepted whatever the setting, so users moved from Rails (bcrypt) or from Loco 1.x (Argon2id) keep their passwords. When a user signs in with `authenticate_by` and the stored digest is of the other kind, or of another cost, it is replaced by one of the kind set here. The replacement also ends that user's open reset links.
+
+`authenticate_by` does the same hashing whether or not the record exists, and whatever the password's length or the stored digest, so its time does not tell who has an account. It hashes on the blocking pool, at most one per CPU core at a time.
+
+Passwords are compared byte for byte, as in Rails: `é` typed as one character and as `e` plus an accent are different passwords. To accept both, normalise the text to one form (NFKC) wherever a password is set and wherever it is checked.
+
+The options are `#[has_secure_password(recovery_password, algorithm = bcrypt, cost = 12, reset_token = false, validations = false)]`: another attribute name, the hash, the bcrypt cost, no reset token, no rules. `reset_token(expires_in = seconds)` changes how long a token lasts.
 
 ## Other secrets: `loco_rs::hash`
 

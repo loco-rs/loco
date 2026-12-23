@@ -8,10 +8,11 @@ use super::session::Session;
 
 /// Someone who can sign in. `#[has_secure_password]` adds the `password_digest`
 /// column and the `password` that is set but never stored; `authenticate`
-/// checks one against the digest.
+/// checks one against the digest. A bcrypt digest from another app still
+/// signs in, and is replaced by an argon2id one then.
 #[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
-#[has_secure_password]
+#[has_secure_password(algorithm = argon2id)]
 #[has_many(sessions: Session, dependent = delete)]
 pub struct User {
     pub id: Id<User>,

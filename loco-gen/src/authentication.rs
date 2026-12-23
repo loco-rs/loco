@@ -28,6 +28,14 @@ const TAKEN: [&str; 3] = [
     "src/models/session.rs",
 ];
 
+/// What this generator writes, and a starter with sign-in has.
+const SIGN_IN: [&str; 4] = [
+    "src/models/user.rs",
+    "src/models/session.rs",
+    "src/controllers/sessions.rs",
+    "src/controllers/passwords.rs",
+];
+
 /// Generates authentication.
 ///
 /// # Errors
@@ -48,6 +56,14 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
                 .to_string(),
         ));
     }
+    if SIGN_IN.iter().all(|file| rrgen.exists(file)) {
+        return Err(Error::Message(
+            "this app already has sign-in; nothing was generated. Its users are in \
+             src/models/user.rs, their sessions in src/models/session.rs, and the pages or \
+             endpoints in src/controllers/sessions.rs and src/controllers/passwords.rs"
+                .to_string(),
+        ));
+    }
     if let Some(taken) = TAKEN.iter().find(|file| rrgen.exists(file)) {
         return Err(Error::Message(format!(
             "`{taken}` already exists; nothing was generated. Move your users aside first, or \
@@ -63,7 +79,7 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     let mut messages = Vec::new();
     plan_features(root, &mut writes, &mut messages);
 
-    for module in ["models", "mailers", "controllers"] {
+    for module in ["models", "mailers", "jobs", "controllers"] {
         ensure_module(root, module)?;
     }
     ensure_requests_module(rrgen, appinfo)?;
@@ -88,6 +104,12 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     for (path, content) in writes {
         fs::write(path, content)?;
     }
+
+    messages.extend(crate::job::register_in_app(
+        root,
+        "password_reset_job",
+        "PasswordResetJob",
+    )?);
 
     messages.push(
         "Every route now needs a signed-in user. Open the public ones with \

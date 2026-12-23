@@ -52,24 +52,8 @@ pub fn generate(rrgen: &RRgen, name: &str, appinfo: &AppInfo) -> Result<Generate
         }
     };
 
-    let app_rs = root.join("src").join("app.rs");
     let struct_name = module_name.to_upper_camel_case();
-    let registration = format!("jobs.register::<crate::jobs::{module_name}::{struct_name}>();");
-    let message = match fs::read_to_string(&app_rs) {
-        Ok(content) => match register(&content, &registration) {
-            Some(updated) => {
-                fs::write(&app_rs, updated)?;
-                None
-            }
-            None if content.contains(&registration) => None,
-            None => Some(format!(
-                "Register the job in `Hooks::jobs` in src/app.rs: {registration}"
-            )),
-        },
-        Err(_) => Some(format!(
-            "Register the job in `Hooks::jobs` in src/app.rs: {registration}"
-        )),
-    };
+    let message = register_in_app(root, &module_name, &struct_name)?;
     if let Some(message) = message {
         results.rrgen.push(crate::GenResult::Generated {
             message: Some(message),
@@ -102,6 +86,29 @@ fn module_name(name: &str) -> String {
     } else {
         format!("{snake}_job")
     }
+}
+
+/// Registers a job in `Hooks::jobs` in `src/app.rs`. Returns what to tell the
+/// user when that has to be done by hand.
+///
+/// # Errors
+///
+/// When the file cannot be written.
+pub fn register_in_app(root: &Path, module: &str, name: &str) -> Result<Option<String>> {
+    let app_rs = root.join("src").join("app.rs");
+    let registration = format!("jobs.register::<crate::jobs::{module}::{name}>();");
+    if let Ok(content) = fs::read_to_string(&app_rs) {
+        if let Some(updated) = register(&content, &registration) {
+            fs::write(&app_rs, updated)?;
+            return Ok(None);
+        }
+        if content.contains(&registration) {
+            return Ok(None);
+        }
+    }
+    Ok(Some(format!(
+        "Register the job in `Hooks::jobs` in src/app.rs: {registration}"
+    )))
 }
 
 /// Adds `registration` to `fn jobs` in the `Hooks` impl, adding the method
