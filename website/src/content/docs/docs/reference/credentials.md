@@ -23,6 +23,16 @@ cargo loco credentials show --environment production
 writes nothing when it is unchanged. Without a terminal it exits 3 rather than
 open an editor.
 
+While the editor is open, the decrypted file is in a folder only you can read,
+`loco-credentials-<16 hex digits>` in the system's temporary folder. It is
+removed when the command ends, also by Ctrl-C, a closed terminal or `kill`.
+Nothing can clean up after `kill -9`, so on Unix the next `edit` that opens an
+editor removes what a killed one left. It removes only folders the command made
+itself and that no running `edit` uses.
+
+A file that was changed in any way does not open, except for whitespace around
+it. That includes hex digits written in upper case.
+
 ## Reading a credential
 
 In `config/<env>.yaml`, next to `get_env`:

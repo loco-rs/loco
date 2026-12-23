@@ -115,51 +115,192 @@ fn read_input(path: &Path) -> Result<String, CliError> {
     Ok(text)
 }
 
-/// A private folder that is removed when dropped, even on an error path.
-struct PrivateDir(PathBuf);
+/// The start of the temporary folder's name; 16 hex digits follow.
+const TEMP_PREFIX: &str = "loco-credentials-";
+/// The decrypted file inside it.
+const TEMP_FILE: &str = "credentials.yml";
+
+/// A private folder that is removed when dropped, even on an error path, and
+/// when a signal ends the process.
+struct PrivateDir {
+    path: PathBuf,
+    /// Held locked while the folder is in use. A killed process loses the
+    /// lock, which is how the next run knows its folder is a leftover.
+    #[cfg(unix)]
+    _lock: std::fs::File,
+}
 
 impl PrivateDir {
     fn create() -> std::io::Result<Self> {
         use rand::RngCore;
         let mut bytes = [0u8; 8];
         rand::rng().fill_bytes(&mut bytes);
-        let name = bytes
-            .iter()
-            .fold(String::from("loco-credentials-"), |mut s, b| {
-                use std::fmt::Write as _;
-                let _ = write!(s, "{b:02x}");
-                s
-            });
-        let dir = std::env::temp_dir().join(name);
+        let name = bytes.iter().fold(String::from(TEMP_PREFIX), |mut s, b| {
+            use std::fmt::Write as _;
+            let _ = write!(s, "{b:02x}");
+            s
+        });
+        let path = std::env::temp_dir().join(name);
+        // Before anything is written, so no signal finds it unprotected.
+        remove_on_signal(path.clone())?;
         #[cfg(unix)]
-        let builder = {
+        {
             use std::os::unix::fs::DirBuilderExt;
-            let mut builder = std::fs::DirBuilder::new();
-            builder.mode(0o700);
-            builder
-        };
-        #[cfg(not(unix))]
-        let builder = std::fs::DirBuilder::new();
-        builder.create(&dir)?;
-        // Ctrl-C ends the process without running `Drop`: remove the
-        // decrypted file first.
-        if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            let path = dir.clone();
-            handle.spawn(async move {
-                if tokio::signal::ctrl_c().await.is_ok() {
-                    let _ = std::fs::remove_dir_all(&path);
-                    std::process::exit(130);
-                }
-            });
+            std::fs::DirBuilder::new().mode(0o700).create(&path)?;
+            // Dropped on an error, so the folder does not stay.
+            let lock = std::fs::File::open(&path)
+                .and_then(|lock| lock.try_lock().map(|()| lock).map_err(Into::into))
+                .inspect_err(|_| drop(std::fs::remove_dir(&path)))?;
+            let dir = Self { path, _lock: lock };
+            dir.remove_leftovers()?;
+            Ok(dir)
         }
-        Ok(Self(dir))
+        #[cfg(not(unix))]
+        {
+            std::fs::create_dir(&path)?;
+            Ok(Self { path })
+        }
+    }
+
+    /// Removes the folders that killed runs left behind. A folder goes only
+    /// when it is certainly one of them: the exact name, a real folder of the
+    /// same user with the same mode, no run holding its lock, and in it only
+    /// the credentials file and what editors put beside it.
+    #[cfg(unix)]
+    fn remove_leftovers(&self) -> std::io::Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let own = std::fs::symlink_metadata(&self.path)?;
+        let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
+            return Ok(());
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(found) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if path == self.path
+                || !is_temp_name(&entry.file_name())
+                || !found.is_dir()
+                || found.uid() != own.uid()
+                || found.mode() != own.mode()
+            {
+                continue;
+            }
+            let Ok(lock) = std::fs::File::open(&path) else {
+                continue;
+            };
+            if lock.try_lock().is_err() || !holds_only_credentials(&path) {
+                continue;
+            }
+            match std::fs::remove_dir_all(&path) {
+                Ok(()) => eprintln!(
+                    "removed {}, left by an earlier `credentials edit` that was killed",
+                    path.display()
+                ),
+                Err(e) => eprintln!(
+                    "warning: could not remove {}, which holds decrypted credentials: {e}",
+                    path.display()
+                ),
+            }
+        }
+        Ok(())
     }
 }
 
 impl Drop for PrivateDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        let _ = std::fs::remove_dir_all(&self.path);
     }
+}
+
+#[cfg(unix)]
+fn is_temp_name(name: &std::ffi::OsStr) -> bool {
+    name.to_str()
+        .and_then(|name| name.strip_prefix(TEMP_PREFIX))
+        .is_some_and(|id| {
+            id.len() == 16 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        })
+}
+
+/// Whether `dir` has the credentials file, or an editor's copy of it (vim's
+/// `.credentials.yml.swp`, `credentials.yml~`), and nothing else. An empty
+/// folder may be a run that has just started, and holds no secret.
+#[cfg(unix)]
+fn holds_only_credentials(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    let mut any = false;
+    for entry in entries {
+        let Ok(entry) = entry else { return false };
+        let ours = entry.file_name().to_string_lossy().contains(TEMP_FILE)
+            && entry.file_type().is_ok_and(|kind| !kind.is_dir());
+        if !ours {
+            return false;
+        }
+        any = true;
+    }
+    any
+}
+
+/// Removes `dir` when a signal is about to end the process, which would not
+/// run `Drop`. SIGKILL cannot be caught: [`PrivateDir::remove_leftovers`].
+///
+/// It has a thread of its own, since the command blocks on the editor.
+#[cfg(unix)]
+fn remove_on_signal(dir: PathBuf) -> std::io::Result<()> {
+    use tokio::signal::unix::{signal, SignalKind};
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let kinds = [
+        SignalKind::hangup(),
+        SignalKind::interrupt(),
+        SignalKind::quit(),
+        SignalKind::terminate(),
+        SignalKind::alarm(),
+        SignalKind::user_defined1(),
+        SignalKind::user_defined2(),
+    ];
+    let mut signals = {
+        let _entered = runtime.enter();
+        kinds
+            .into_iter()
+            .map(|kind| Ok((kind.as_raw_value(), signal(kind)?)))
+            .collect::<std::io::Result<Vec<_>>>()?
+    };
+    std::thread::Builder::new()
+        .name("credentials-signals".to_string())
+        .spawn(move || {
+            let number = runtime.block_on(std::future::poll_fn(|cx| {
+                for (number, signal) in &mut signals {
+                    if signal.poll_recv(cx).is_ready() {
+                        return std::task::Poll::Ready(*number);
+                    }
+                }
+                std::task::Poll::Pending
+            }));
+            let _ = std::fs::remove_dir_all(&dir);
+            // What a shell reports for a process the signal ended.
+            std::process::exit(128 + number);
+        })?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn remove_on_signal(dir: PathBuf) -> std::io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    std::thread::Builder::new()
+        .name("credentials-signals".to_string())
+        .spawn(move || {
+            if runtime.block_on(tokio::signal::ctrl_c()).is_ok() {
+                let _ = std::fs::remove_dir_all(&dir);
+                std::process::exit(130);
+            }
+        })?;
+    Ok(())
 }
 
 fn run_editor(before: &str) -> Result<String, CliError> {
@@ -181,7 +322,7 @@ fn run_editor(before: &str) -> Result<String, CliError> {
     let program = words.remove(0);
 
     let dir = PrivateDir::create().map_err(|e| CliError::new("io_error", e.to_string()))?;
-    let path = dir.0.join("credentials.yml");
+    let path = dir.path.join(TEMP_FILE);
     let template = if before.is_empty() {
         "# Credentials, read with credential(name=\"a.b\") in config/<env>.yaml\n\
          # smtp:\n#   password: change-me\n"
