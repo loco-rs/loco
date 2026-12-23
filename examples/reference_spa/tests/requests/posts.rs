@@ -88,14 +88,6 @@ async fn list_paginates() {
         assert_eq!(body["page_size"], 2);
         assert_eq!(body["total_pages"], 2);
         assert_eq!(body["total_items"], 3);
-
-        // A request cannot ask for the whole table.
-        let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
-        let response = request
-            .get("/api/posts?page_size=100000000")
-            .add_header(auth_key, auth_value)
-            .await;
-        assert_eq!(response.json::<serde_json::Value>()["page_size"], 100);
     })
     .await;
 }

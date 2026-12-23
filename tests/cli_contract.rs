@@ -301,20 +301,22 @@ fn sigterm_stops_the_server_with_status_0() {
         .spawn()
         .unwrap();
     let started = Instant::now();
-    let mut client = loop {
+    let mut half_sent = loop {
         match TcpStream::connect(("127.0.0.1", port)) {
             Ok(client) => break client,
             Err(err) => assert!(started.elapsed() < Duration::from_secs(30), "{err}"),
         }
         std::thread::sleep(Duration::from_millis(50));
     };
+    half_sent.write_all(b"GET /_ping HTTP/1.1\r\n").unwrap();
+    // The server answers a later connection, so it has accepted the first.
+    let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
     client
         .set_read_timeout(Some(Duration::from_secs(10)))
         .unwrap();
     client
-        .write_all(b"GET /_ping HTTP/1.1\r\nhost: localhost\r\n\r\nGET /_ping HTTP/1.1\r\n")
+        .write_all(b"GET /_ping HTTP/1.1\r\nhost: localhost\r\n\r\n")
         .unwrap();
-    // Answered, so the server has read the half request too.
     assert!(client.read(&mut [0; 1024]).unwrap() > 0);
 
     let status = Command::new("kill")
