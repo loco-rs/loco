@@ -3109,3 +3109,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3850 | Owner (23 Dec) | manifest.py, ormlib.py, kpi.py and port_backlog.py also cover the ActiveModel suite: `manifest/am/`, ids `am__…`, area `activemodel`, all rows `untriaged` | [D3850](decisions/D3850.md) |
 | D3851 | ActiveModel base (23 Dec) | manifest.py lint fails when a `*_test.rb` file of a covered suite is neither in the manifest nor in `manifest/files-without-tests.toml` | [D3851](decisions/D3851.md) |
 | D3852 | ActiveModel base (23 Dec) | the 58 ActiveModel files are recorded in `oracle/traces/am/` by `oracle/record_am.sh`; TRACES.sha256 gains 58 lines, no other trace changes | [D3852](decisions/D3852.md) |
+| D3854 | ActiveModel base (23 Dec) | oracle_lint.py also rejects a literal expected value in `check_errors` | [D3854](decisions/D3854.md) |
