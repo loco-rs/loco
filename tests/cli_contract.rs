@@ -270,6 +270,72 @@ fn failures_have_one_shape_and_documented_exit_codes() {
     assert!(String::from_utf8_lossy(&out.stderr).starts_with("error:"));
 }
 
+/// A stop is a success, and a client in the middle of a request does not keep
+/// the process alive.
+#[cfg(unix)]
+#[test]
+fn sigterm_stops_the_server_with_status_0() {
+    use std::{
+        io::{Read, Write},
+        net::{TcpListener, TcpStream},
+        time::{Duration, Instant},
+    };
+
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let dir = scratch().join("sigterm");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut server = Command::new(binary())
+        .args(["start", "--binding", "127.0.0.1", "--port"])
+        .arg(port.to_string())
+        .current_dir(&dir)
+        .env("LOCO_ENV", "test")
+        .env("LOCO_CONFIG_FOLDER", example().join("config"))
+        .env_remove("LOCO_MASTER_KEY")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let started = Instant::now();
+    let mut client = loop {
+        match TcpStream::connect(("127.0.0.1", port)) {
+            Ok(client) => break client,
+            Err(err) => assert!(started.elapsed() < Duration::from_secs(30), "{err}"),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    client
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    client
+        .write_all(b"GET /_ping HTTP/1.1\r\nhost: localhost\r\n\r\nGET /_ping HTTP/1.1\r\n")
+        .unwrap();
+    // Answered, so the server has read the half request too.
+    assert!(client.read(&mut [0; 1024]).unwrap() > 0);
+
+    let status = Command::new("kill")
+        .args(["-TERM", &server.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let stopping = Instant::now();
+    let status = loop {
+        if let Some(status) = server.try_wait().unwrap() {
+            break status;
+        }
+        if stopping.elapsed() > Duration::from_secs(15) {
+            server.kill().unwrap();
+            panic!("the server is still running");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(status.code(), Some(0));
+}
+
 #[test]
 fn credentials_round_trip_and_config_masks_them() {
     let dir = scratch().join("creds");

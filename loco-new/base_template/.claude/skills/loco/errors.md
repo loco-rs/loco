@@ -325,6 +325,30 @@ At run time:
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
 | `No handler registered for job` / `no handler found for job` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
 
+## 16. The log says "this request blocked a server thread", or every request is slow at once
+
+The handler ran for more than 250 ms without an `.await` (the warning is logged
+in development only; `path` names the request). While it does, other requests
+wait, also `/_ping`. Look for `std::thread::sleep`, `std::fs`, a blocking HTTP
+client or driver, hashing, image work, a long loop.
+
+| The work | Fix |
+|---|---|
+| has an async version | use it: `tokio::time::sleep`, `tokio::fs`, `reqwest::Client`, the ORM |
+| is CPU work or a blocking library, and the client needs the result | `tokio::task::spawn_blocking(move \|\| work(input)).await.map_err(Error::wrap)?` |
+| can finish after the response | a `Job` with `perform_later` |
+
+`timeout_request` does not help: it can only stop a handler at an `.await`.
+
+## 17. The client sees a closed connection, or fewer rows than it asked for
+
+| Symptom | Cause |
+|---|---|
+| `page_size` in the response is lower than asked | A request can ask for `server.max_page_size` rows (100). Use `Query<PaginationUpTo<1000>>` on the endpoint, or raise the setting |
+| reading the body fails with `the client sent no data for 30000 ms` | `server.timeouts.body`: the client stopped in the middle of the body |
+| a load balancer reports resets on reused connections | `server.timeouts.idle` (65 s) must be longer than the balancer's idle time |
+| a request is cut off at a deploy | It took longer than `shutdown_timeout` (25 s). Long work belongs in a job |
+
 ## Failures that are not your code
 
 Rule these out before debugging a generated app — all of them produce errors

@@ -25,6 +25,13 @@ server:
   binding: <%= get_env(name="BINDING", default="localhost") %>
   # The UI hostname or IP address that mailers will point to.
   host: http://localhost
+  # How long to wait for a client, in milliseconds; 0 turns one off.
+  # `headers`: all headers of a request. `body`: the next piece of a body.
+  # `idle`: the next request on an open connection; keep it above the idle
+  # time of a load balancer. `write`: the client taking more of a response.
+  # timeouts: { headers: 30000, body: 30000, idle: 65000, write: 60000 }
+  # The largest `page_size` a request can ask for.
+  max_page_size: 100
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
   {%- if settings.asset %}

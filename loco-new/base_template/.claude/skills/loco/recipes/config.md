@@ -206,6 +206,13 @@ handler keeps the knowledge of where settings come from.
 - `LOCO_MASTER_KEY` (environment, not YAML): opens the encrypted credentials, and
   keys `#[encrypts]` columns when the credentials have no `active_record_encryption`
   (`model-and-migration.md`).
+- `server.timeouts` (`headers`, `body`, `idle`, `write`, in ms, `0` = off): how
+  long the server waits for a client. Not a limit on your handler; streams and
+  websockets may be quiet.
+- `server.max_connections`: open connections at once; none without it.
+- `server.max_page_size` (100): the largest `page_size` a request gets.
+- `shutdown_timeout` (25000 ms, top level): for requests and jobs in progress
+  after the shutdown signal. Keep it below the platform's kill time.
 
 ## A missing block is not an error
 

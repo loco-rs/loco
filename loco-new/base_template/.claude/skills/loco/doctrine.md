@@ -270,6 +270,13 @@ rules that need the database (`recipes/endpoint.md`, "Validating input").
 - Use `loco_rs::prelude::*`. If you are importing `axum::` types directly in a
   controller, you are probably re-deriving something the prelude gives you.
 
+**Never block the thread in a handler.** All requests share a few threads (one
+per CPU core), and a thread is free only at an `.await`. `std::thread::sleep`,
+`std::fs` on large files, a blocking client, or heavy CPU work stops every other
+request on that thread; a few at once stop the whole server, `/_ping` included.
+Use the async version, wrap it in
+`tokio::task::spawn_blocking(move || ..).await`, or make it a `Job`.
+
 ### P6 — Generate, then edit
 
 `cargo loco generate model|scaffold|controller|job|mailer|task|migration`.
@@ -283,7 +290,7 @@ The generator writes the file *and* the wiring. Hand-written wiring is where
 If you produce any of these, the code is not idiomatic Loco:
 
 1. A model serialized directly to a response (leaks credentials).
-2. `tokio::spawn` for background work.
+2. `tokio::spawn` for background work, or blocking code in a handler (P5).
 3. A new dependency for something in the P1 table.
 4. Business logic or raw queries in a handler while the model file is empty.
 5. `std::env::var` in application code.

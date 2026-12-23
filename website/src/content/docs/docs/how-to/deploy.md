@@ -118,6 +118,8 @@ export HOST='https://myapp.example.com'
 
 In production a request for a host other than the one in `HOST` gets `403`. If the app answers to more names (an apex and `www`, an internal name), list them all in `server.hosts`; see [`host_authorization`](/docs/reference/middleware#host_authorization). The health checks answer whatever the host is.
 
+At a `SIGTERM` the app stops taking connections and gives requests and jobs in progress 25 seconds to finish. If your platform kills a process sooner than 30 seconds after the signal, lower [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) below its limit. If a load balancer keeps idle connections open for longer than 65 seconds, raise `server.timeouts.idle` above that.
+
 If you run more than one instance, or migrate as a separate release step, set `DB_AUTO_MIGRATE=false` so instances don't race to migrate the same database.
 
 See [Configure logging](/docs/how-to/configure-logging) for logging, and the [Configuration reference](/docs/reference/configuration) for every key in the file.

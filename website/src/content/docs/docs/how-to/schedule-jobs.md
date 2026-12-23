@@ -96,7 +96,7 @@ If your jobs live in a dedicated `scheduler.yaml` rather than embedded in the en
 SCHEDULER_CONFIG=config/scheduler.yaml cargo loco start --all
 ```
 
-Each firing spawns a **subprocess** (`/bin/sh -c` on Unix, `cmd.exe /C` on Windows); `LOCO_ENV` is propagated to it, so a task job resolves the same config/environment as the parent process. On shutdown (Ctrl+C), the scheduler waits for running jobs before exiting.
+Each firing spawns a **subprocess** (`/bin/sh -c` on Unix, `cmd.exe /C` on Windows); `LOCO_ENV` is propagated to it, so a task job resolves the same config/environment as the parent process. On shutdown (Ctrl+C or `SIGTERM`), the scheduler waits for running jobs, up to [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) (25 seconds by default).
 
 ## 5. Run a subset by name or tag
 

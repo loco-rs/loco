@@ -63,6 +63,11 @@ static DEFAULT_FOLDER: OnceLock<PathBuf> = OnceLock::new();
 fn get_default_folder() -> &'static PathBuf {
     DEFAULT_FOLDER.get_or_init(|| PathBuf::from("config"))
 }
+
+const fn default_shutdown_timeout() -> u64 {
+    25_000
+}
+
 /// Main application configuration structure.
 ///
 /// This struct encapsulates various configuration settings. The configuration
@@ -107,6 +112,15 @@ pub struct Config {
     pub settings: Option<serde_json::Value>,
 
     pub scheduler: Option<scheduler::Config>,
+
+    /// How long the process may take to stop, in milliseconds, counted from
+    /// the shutdown signal. Requests and background jobs in progress have
+    /// this long to finish, both at the same time; what is left is cut off
+    /// and logged. Keep it below the time the platform waits before it kills
+    /// the process, which is often 30 seconds. `0` cuts them off at once.
+    /// Default 25000.
+    #[serde(default = "default_shutdown_timeout")]
+    pub shutdown_timeout: u64,
 
     /// How errors are answered, such as `validation_response`; see
     /// [`Errors`].

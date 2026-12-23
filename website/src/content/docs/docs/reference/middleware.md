@@ -159,6 +159,8 @@ Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
 | `enable` | `bool` | `false` |
 | `timeout` | `u64` (milliseconds) | `5000` (`timeout.rs:38-40`) |
 
+This limits the app, not the client: how long the server waits for headers, a body or the next request is [`server.timeouts`](/docs/reference/configuration#server). It cannot stop a handler that [blocks its thread](/docs/how-to/add-controller#do-not-block-the-thread).
+
 ### 8. `static`
 
 - **Config key:** `static` (Rust field `static_assets`, `#[serde(rename = "static")]`, `mod.rs:197-199`) · **Struct:** `static_assets::StaticAssets` (`static_assets.rs:24-43`)

@@ -101,7 +101,7 @@ pub use crate::notifications::{self, Notifier};
 // and exporting it unconditionally broke every DB-less app at E0432. A gate on
 // the definition is not a gate on the re-export.
 #[cfg(loco_db)]
-pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
+pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery, PaginationUpTo};
 #[cfg(feature = "testing")]
 pub use crate::testing::prelude::*;
 pub use validator::Validate;

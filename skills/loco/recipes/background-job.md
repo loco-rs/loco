@@ -269,6 +269,12 @@ enqueues jobs and nothing runs them. If jobs enqueue but never execute, the
 worker process is not running — that is the usual cause, not a code bug. Put
 the right command in the README and the Procfile/Dockerfile.
 
+At shutdown, jobs in progress get `shutdown_timeout` (25 s, top level of the
+config, counted from the signal and shared with requests) to finish; then they
+are cut off. A job must not block its thread either: wrap blocking work in
+`tokio::task::spawn_blocking(..).await`, or it stops the other jobs, and with
+`--server-and-worker` the requests too.
+
 A job that opens a transaction holds one pool connection until it commits,
 including while it waits on HTTP calls or on a lock (`pg_advisory_xact_lock`).
 Each concurrently running job can hold one, so keep `database.max_connections`

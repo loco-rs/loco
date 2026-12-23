@@ -6,9 +6,9 @@ use std::path::Path;
 use std::{
     any::{Any, TypeId},
     future::Future,
-    net::SocketAddr,
     pin::Pin,
     sync::Arc,
+    time::Duration,
 };
 
 use async_trait::async_trait;
@@ -31,6 +31,7 @@ use crate::{
         PathParams, RouteSet, RouteTable,
     },
     environment::Environment,
+    server,
     storage::{self, Storage},
     task::Tasks,
     Result,
@@ -697,6 +698,7 @@ pub trait Hooks: Send + 'static {
         async move {
             serve_router(
                 app,
+                &ctx.clone(),
                 serve_params,
                 Box::pin(async move {
                     ctx.db_scope(|| Self::on_shutdown(&ctx)).await;
@@ -977,15 +979,24 @@ pub trait Initializer: Sync + Send {
 }
 // </snip>
 
-/// Serves `app` until a shutdown signal arrives, then runs `on_shutdown`.
+/// Serves `app` until a shutdown signal arrives, then runs `on_shutdown` while
+/// the requests in progress finish.
+///
+/// From the signal on, new connections are refused and connections without a
+/// request are closed. Requests in progress have the config's
+/// [`shutdown_timeout`](crate::config::Config::shutdown_timeout) to finish;
+/// what is left then is closed and logged. A second signal closes it at once.
+/// The limits on slow clients are
+/// [`server.timeouts`](crate::config::Timeouts).
 ///
 /// The default [`Hooks::serve`] calls this. It takes the hook as a boxed
 /// future so the server stack compiles once in Loco instead of once per app.
 ///
 /// # Errors
-/// Fails if the listener cannot bind or the server fails.
+/// Fails if the listener cannot bind.
 pub async fn serve_router(
     app: AxumRouter,
+    ctx: &AppContext,
     serve_params: &ServeParams,
     on_shutdown: Pin<Box<dyn Future<Output = ()> + Send>>,
 ) -> Result<()> {
@@ -993,16 +1004,20 @@ pub async fn serve_router(
         tokio::net::TcpListener::bind(&format!("{}:{}", serve_params.binding, serve_params.port))
             .await?;
 
-    axum::serve(
+    let limits = server::Limits {
+        timeouts: ctx.config.server.timeouts.clone(),
+        max_connections: ctx.config.server.max_connections.filter(|max| *max > 0),
+        shutdown: Duration::from_millis(ctx.config.shutdown_timeout),
+    };
+    server::serve(
         listener,
-        app.into_make_service_with_connect_info::<SocketAddr>(),
+        app,
+        limits,
+        shutdown_signal(),
+        on_shutdown,
+        shutdown_signal(),
     )
-    .with_graceful_shutdown(async move {
-        shutdown_signal().await;
-        tracing::info!("shutting down...");
-        on_shutdown.await;
-    })
-    .await?;
+    .await;
 
     Ok(())
 }

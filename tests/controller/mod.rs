@@ -11,6 +11,7 @@ mod into_response;
 mod middlewares;
 #[cfg(feature = "oauth")]
 mod oauth;
+mod request_limits;
 mod routes_path;
 #[cfg(all(feature = "auth", loco_db))]
 mod session;

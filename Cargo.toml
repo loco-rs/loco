@@ -104,6 +104,9 @@ auth = [
 # `Identity`. Brings an HTTP client (reqwest 0.12 on rustls + ring, so still no
 # C toolchain) for the token exchange and profile fetch.
 oauth = ["auth", "dep:reqwest"]
+# HTTP/2 without TLS (h2c), websockets over it included. Browsers only speak
+# HTTP/2 over TLS, so this is for a proxy or a client that talks it to the app.
+http2 = ["axum/http2", "hyper/http2", "hyper-util/http2"]
 # Email: the `Mailer` trait, SMTP delivery and the mailer queue worker. lettre
 # brings an SMTP parser and a rustls TLS stack.
 mailer = ["dep:lettre", "dep:include_dir"]
@@ -271,13 +274,14 @@ sha2 = { version = "0.10", optional = true }
 base64 = { version = "0.22", optional = true }
 validator = { version = "0.20.0", features = ["derive"] }
 futures-util = "0.3"
-# Not used directly. The test harness (`axum-test`) turns these features on,
-# and a feature that only `cargo test` enables makes the first test run
+# The web server (`src/server.rs`), on the crates axum's own server uses. The
+# `client` features are for the test harness (`axum-test`), which turns them
+# on: a feature that only `cargo test` enables makes the first test run
 # recompile hyper, axum, sqlx, loco-orm and loco-rs (about 25 crates) that
 # `cargo build` already built. Turning them on here keeps both builds on one
 # feature set; they add two small crates and no measurable build time.
-hyper = { version = "1", default-features = false, features = ["client"] }
-hyper-util = { version = "0.1", default-features = false, features = ["client-legacy"] }
+hyper = { version = "1", default-features = false, features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "server", "service", "tokio"] }
 futures-channel = { version = "0.3", features = ["default"] }
 # `util` is already on through axum; named here for `ServiceExt::oneshot`.
 tower = { workspace = true, features = ["util"] }
