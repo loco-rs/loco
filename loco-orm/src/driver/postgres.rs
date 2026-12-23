@@ -159,6 +159,11 @@ fn not_established(options: &PgConnectOptions, error: sqlx::Error) -> Error {
                 ConnectReason::Refused
             }
             std::io::ErrorKind::TimedOut => ConnectReason::TimedOut,
+            std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::ConnectionAborted
+            | std::io::ErrorKind::BrokenPipe
+            | std::io::ErrorKind::NotConnected
+            | std::io::ErrorKind::UnexpectedEof => ConnectReason::Interrupted,
             _ => ConnectReason::Unreachable,
         },
         sqlx::Error::Tls(_) => ConnectReason::Tls,
@@ -1427,6 +1432,32 @@ mod tests {
             get_timestamp(row, 2, false).ok(),
             row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>(2)
                 .ok()
+        );
+    }
+}
+
+#[cfg(test)]
+mod reason_tests {
+    #![allow(clippy::panic, reason = "test code")]
+    use std::io::{Error as Io, ErrorKind};
+
+    use super::*;
+
+    #[test]
+    fn a_cut_login_is_not_a_host_that_is_not_there() {
+        let reason = |e: Io| match not_established(&PgConnectOptions::new(), sqlx::Error::Io(e)) {
+            Error::ConnectionNotEstablished(failure) => failure.reason,
+            other => panic!("{other:?}"),
+        };
+        for kind in [ErrorKind::ConnectionReset, ErrorKind::UnexpectedEof] {
+            assert_eq!(reason(kind.into()), ConnectReason::Interrupted);
+        }
+        // What the resolver returns for a name it does not know.
+        let unknown = Io::other("failed to lookup address information");
+        assert_eq!(reason(unknown), ConnectReason::Unreachable);
+        assert_eq!(
+            reason(ErrorKind::ConnectionRefused.into()),
+            ConnectReason::Refused
         );
     }
 }

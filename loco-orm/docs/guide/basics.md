@@ -1360,7 +1360,7 @@ Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
 | `Error::Deadlock`, `SerializationFailure`, `LockTimeout` | lost a race; `error.is_retryable()` is true |
 | `Error::StatementTimeout { by }` | `by` is a `TimeoutSource`: the server or the client gave up, or (SQLite) `DatabaseLocked { waited }`: another connection kept the database locked for that long |
 | `Error::ConnectionLost { phase }` | `phase` is a `Phase`; `error.outcome_unknown()` is true when the write may have been applied |
-| `Error::ConnectionNotEstablished(failure)` | no connection could be opened; `failure` has the `reason` (a `ConnectReason`), `host`, `port`, `database` and the server's `message`, never the password |
+| `Error::ConnectionNotEstablished(failure)` | no connection could be opened; `failure` has the `reason` (a `ConnectReason`), `host`, `port`, `database` and the server's `message`, never the password. A server that refuses, or whose host is not found, fails the statement at once; one that is starting up, is full or cuts the login is tried again within `acquire_timeout` |
 | `Error::PoolTimeout { timeout, waited }` | every connection of the pool was in use for the whole `acquire_timeout` |
 | `Error::Database(DatabaseError)` | anything else the database said, with its `code` and `message` |
 

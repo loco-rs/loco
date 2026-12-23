@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::*;
+use crate::error::{ConnectFailure, ConnectReason};
 
 struct Fake {
     alive: Arc<AtomicBool>,
@@ -674,5 +675,70 @@ struct NotifyOnDrop(Arc<AtomicBool>);
 impl Drop for NotifyOnDrop {
     fn drop(&mut self) {
         self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// A pool whose first connections fail for the reasons in `failures`, in order.
+fn failing(settings: Settings, failures: &[ConnectReason]) -> (SlotPool<Fake>, Arc<AtomicUsize>) {
+    let tried = Arc::new(AtomicUsize::new(0));
+    let (count, failures) = (Arc::clone(&tried), failures.to_vec());
+    let connect: Connector<Fake> = Arc::new(move || {
+        let failure = failures.get(count.fetch_add(1, Ordering::SeqCst)).copied();
+        Box::pin(async move {
+            match failure {
+                Some(reason) => Err(Error::ConnectionNotEstablished(Box::new(ConnectFailure {
+                    reason,
+                    host: "db".to_owned(),
+                    port: 5432,
+                    database: "shop".to_owned(),
+                    message: String::new(),
+                }))),
+                None => Ok(Fake {
+                    alive: Arc::new(AtomicBool::new(true)),
+                    closed: Arc::default(),
+                }),
+            }
+        })
+    });
+    (SlotPool::new(settings, connect, Arc::new(|| 0.0)), tried)
+}
+
+/// Rails' `checkout_timeout` is for a free place: a server that is not there fails the checkout now.
+#[tokio::test]
+async fn a_checkout_does_not_wait_for_a_server_that_is_not_there() {
+    for reason in [ConnectReason::Refused, ConnectReason::Unreachable] {
+        let (pool, tried) = failing(
+            Settings {
+                checkout_timeout: Duration::from_secs(5),
+                ..small()
+            },
+            &[reason],
+        );
+        let err = pool.checkout().await.err().unwrap();
+        assert!(
+            matches!(&err, Error::ConnectionNotEstablished(f) if f.reason == reason),
+            "{err:?}"
+        );
+        assert_eq!(tried.load(Ordering::SeqCst), 1, "{reason:?}");
+        assert_eq!(pool.size(), 0, "the place is free again");
+    }
+}
+
+#[tokio::test]
+async fn a_checkout_tries_again_what_passes_by_itself() {
+    for reason in [
+        ConnectReason::NotReady,
+        ConnectReason::TooManyClients,
+        ConnectReason::Interrupted,
+    ] {
+        let (pool, tried) = failing(
+            Settings {
+                checkout_timeout: Duration::from_secs(5),
+                ..small()
+            },
+            &[reason],
+        );
+        pool.checkout().await.unwrap();
+        assert_eq!(tried.load(Ordering::SeqCst), 2, "{reason:?}");
     }
 }

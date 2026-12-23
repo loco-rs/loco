@@ -48,8 +48,10 @@ pub enum TimeoutSource {
 pub enum ConnectReason {
     /// Nothing listens at the address: the server is down, or the host or port is wrong.
     Refused,
-    /// The host was not found, or the connection broke before the login finished.
+    /// The host was not found, or there is no way to it on the network.
     Unreachable,
+    /// The connection broke before the login finished.
+    Interrupted,
     /// No answer before the time to wait for a connection ran out.
     TimedOut,
     /// The server refused the login: user, password, or `pg_hba.conf`.
@@ -73,9 +75,19 @@ impl ConnectReason {
             self,
             Self::Refused
                 | Self::Unreachable
+                | Self::Interrupted
                 | Self::TimedOut
                 | Self::TooManyClients
                 | Self::NotReady
+        )
+    }
+
+    /// Whether a server that is there will take the connection in a moment: a checkout tries again.
+    /// One that is not there at all fails the checkout at once.
+    pub(crate) const fn passes_by_itself(self) -> bool {
+        matches!(
+            self,
+            Self::Interrupted | Self::TimedOut | Self::TooManyClients | Self::NotReady
         )
     }
 
@@ -86,6 +98,9 @@ impl ConnectReason {
             }
             Self::Unreachable => {
                 "Check the host name in the database URL and the network between here and the server"
+            }
+            Self::Interrupted => {
+                "Check the server's log, and that the address is the database's and not another service's"
             }
             Self::TimedOut => {
                 "Check that the server is running, that no firewall drops the connection, and that the connect timeout is long enough"

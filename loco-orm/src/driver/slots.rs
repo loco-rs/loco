@@ -50,9 +50,30 @@ impl<C: SlotConn> Drop for Queued<'_, C> {
 struct Wait {
     timeout: Duration,
     started: Instant,
+    /// The pool is being opened: a server that is not there yet is waited for. A checkout does not.
+    opening: bool,
 }
 
 impl Wait {
+    const fn since(timeout: Duration, started: Instant) -> Self {
+        Self {
+            timeout,
+            started,
+            opening: false,
+        }
+    }
+
+    /// Whether to connect again after `error` while there is time left.
+    fn again(self, error: &Error) -> bool {
+        match error {
+            Error::ConnectionLost { .. } => true,
+            Error::ConnectionNotEstablished(failure) => {
+                failure.reason.passes_by_itself() || (self.opening && failure.reason.is_transient())
+            }
+            _ => false,
+        }
+    }
+
     fn left(self) -> Duration {
         self.timeout.saturating_sub(self.started.elapsed())
     }
@@ -690,7 +711,12 @@ impl<C: SlotConn> SlotPool<C> {
         let pool = Self::wired(settings, connect, wire, monotonic());
         if config.max_connections > 0 {
             let probe = config.acquire_timeout.max(Duration::from_secs(5));
-            match pool.checkout_within(probe).await {
+            // An app may start before its database: only here is a server that is down waited for.
+            let wait = Wait {
+                opening: true,
+                ..Wait::since(probe, Instant::now())
+            };
+            match pool.checkout_for(wait).await {
                 Ok(mut first) => {
                     if config.lazy && !keep_first {
                         first.discard();
@@ -1394,9 +1420,15 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     pub(crate) async fn checkout_within(&self, timeout: Duration) -> Result<Lease<C>> {
-        let started = Instant::now();
-        let mut lease = self.checkout_lazy_within(timeout, started).await?;
-        lease.connect_within(Wait { timeout, started }).await?;
+        self.checkout_for(Wait::since(timeout, Instant::now()))
+            .await
+    }
+
+    async fn checkout_for(&self, wait: Wait) -> Result<Lease<C>> {
+        let mut lease = self
+            .checkout_lazy_within(wait.timeout, wait.started)
+            .await?;
+        lease.connect_within(wait).await?;
         Ok(lease)
     }
 
@@ -1439,7 +1471,7 @@ impl<C: SlotConn> SlotPool<C> {
     /// No place came free in time. When a server that stopped answering holds one, that is the
     /// reason, not a pool whose connections are all in use.
     fn timeout_error(&self, timeout: Duration, started: Instant) -> Error {
-        let wait = Wait { timeout, started };
+        let wait = Wait::since(timeout, started);
         if lock(&self.inner.silence).explains(wait) {
             return self.no_answer(wait);
         }
@@ -1510,9 +1542,10 @@ impl<C: SlotConn> SlotPool<C> {
         m.raw.take()
     }
 
-    /// Connect, retrying a connection that fails until the checkout's time is up (sqlx's pool
-    /// did the same). A server that is down ends in the last attempt's failure once the time is up,
-    /// a login or configuration error ends at once.
+    /// Connect. What passes by itself (the server is starting, has no connection left, or cut the
+    /// login) is tried again until the time is up, and then ends in the last attempt's failure. A
+    /// server that is not there ends the checkout at once, as in Rails, whose `checkout_timeout`
+    /// is only for a free place; [`open`](Self::open) waits for it.
     async fn connect_until(&self, wait: Wait) -> Result<C> {
         let mut pause = Duration::from_millis(50);
         let mut last = None;
@@ -1525,9 +1558,7 @@ impl<C: SlotConn> SlotPool<C> {
                 Err(_) => return Err(last.unwrap_or_else(|| self.no_answer(wait))),
                 Ok(Ok(conn)) => return Ok(conn),
                 Ok(Err(e)) => {
-                    let again = matches!(e, Error::ConnectionLost { .. })
-                        || matches!(&e, Error::ConnectionNotEstablished(f) if f.reason.is_transient());
-                    if !again {
+                    if !wait.again(&e) {
                         return Err(e);
                     }
                     if wait.left() <= pause {
@@ -2516,11 +2547,8 @@ impl<C: SlotConn> Lease<C> {
     /// replace it if it is past `max_age`.
     pub(crate) async fn connect(&mut self) -> Result<()> {
         let timeout = self.pool.inner.settings().checkout_timeout;
-        self.connect_within(Wait {
-            timeout,
-            started: Instant::now(),
-        })
-        .await
+        self.connect_within(Wait::since(timeout, Instant::now()))
+            .await
     }
 
     async fn connect_within(&mut self, wait: Wait) -> Result<()> {
@@ -2547,10 +2575,7 @@ impl<C: SlotConn> Lease<C> {
         // One attempt: a failure is the caller's (Rails `reconnect!` raises), not retried until the
         // checkout times out.
         let timeout = self.pool.inner.settings().checkout_timeout;
-        let wait = Wait {
-            timeout,
-            started: Instant::now(),
-        };
+        let wait = Wait::since(timeout, Instant::now());
         let conn = match tokio::time::timeout(timeout, (self.pool.inner.connect)()).await {
             Ok(result) => result?,
             Err(_) => return Err(self.pool.no_answer(wait)),

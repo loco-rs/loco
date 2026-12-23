@@ -2179,7 +2179,7 @@ impl ConnectOptions {
     pub fn replica_url(self, url: impl Into<String>) -> Self;
     pub fn max_connections(self, n: u32) -> Self;             // default 10
     pub fn min_connections(self, n: u32) -> Self;
-    pub fn acquire_timeout(self, d: Duration) -> Self;        // default 5 s → Error::PoolTimeout, or Error::ConnectionNotEstablished when no connection could be opened
+    pub fn acquire_timeout(self, d: Duration) -> Self;        // default 5 s → Error::PoolTimeout, or Error::ConnectionNotEstablished when no connection could be opened (at once when the server refuses or its host is not found; opening the pool waits for it, at least 5 s)
     pub fn idle_timeout(self, d: Option<Duration>) -> Self;
     pub fn max_lifetime(self, d: Option<Duration>) -> Self;
     pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s; PostgreSQL startup option, SQLite: Unsupported
@@ -2632,7 +2632,7 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `TransactionAborted` | 25P02 | — | no (roll back, then the cause decides) |
 | `ReadOnly` | 25006 | 8 (READONLY) | no |
 | `ConnectionLost` | 08xxx, 57P01–03, I/O errors | I/O errors on the file | `BeforeSend`, `InTransaction`: yes; `AutocommitWrite`, `Commit`: no |
-| `ConnectionNotEstablished` | no new connection: refused, unreachable, no answer in time, login refused (28xxx), no such database (3D000), TLS, too many clients (53300), server starting (57P03) | — | refused, unreachable, no answer, too many clients, starting: yes; the others: no |
+| `ConnectionNotEstablished` | no new connection: refused, unreachable, login cut, no answer in time, login refused (28xxx), no such database (3D000), TLS, too many clients (53300), server starting (57P03) | — | refused, unreachable, login cut, no answer, too many clients, starting: yes; the others: no |
 | `PoolTimeout`, `PoolClosed` | client: every connection was in use | client | no |
 
 `Violation.constraint` is filled from the server's field on PostgreSQL and parsed
