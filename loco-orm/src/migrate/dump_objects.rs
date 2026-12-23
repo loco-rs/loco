@@ -661,9 +661,9 @@ impl Scope<'_> {
                UNION ALL SELECT 'pg_type'::regclass, t.oid, \
                                 CASE WHEN c.oid IS NULL OR c.relkind = 'c' THEN 'pg_type'::regclass ELSE 'pg_class'::regclass END, \
                                 CASE WHEN c.oid IS NULL OR c.relkind = 'c' THEN b.oid ELSE c.oid END \
-                 FROM pg_type t JOIN pg_type b ON b.oid = COALESCE( \
-                        (SELECT e.oid FROM pg_type e WHERE e.typarray = t.oid), \
-                        (SELECT r.rngtypid FROM pg_range r WHERE to_jsonb(r) ->> 'rngmultitypid' = t.oid::text), t.oid) \
+                 FROM pg_type t LEFT JOIN pg_type e ON e.typarray = t.oid \
+                 LEFT JOIN pg_range r ON to_jsonb(r) ->> 'rngmultitypid' = t.oid::text \
+                 JOIN pg_type b ON b.oid = COALESCE(e.oid, r.rngtypid, t.oid) \
                  LEFT JOIN pg_class c ON c.oid = b.typrelid \
              ), named(class, id, key) AS ( \
                SELECT p.class, p.id, CASE WHEN r.relkind IN ('r', 'p', 'v', 'm') THEN 'rel ' || {relation} \
