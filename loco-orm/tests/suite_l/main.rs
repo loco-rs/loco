@@ -43,4 +43,5 @@ mod sr_pool_preconnect;
 mod sr_role_pool_size;
 mod st_db_task_rows;
 mod st_stress_pg;
+mod tracked_dirty;
 mod xd_pool;

@@ -223,6 +223,39 @@ saved.name.clone();                                   // the record, as stored
 to the record. After a create the saved changes are the columns the row was given, its key
 and its managed timestamps.
 
+A model without a table, or any record you change in place, is wrapped in `Tracked` (Rails'
+`ActiveModel::Dirty`). It holds the record and its original values, and a `save` of your own calls
+`changes_applied`:
+
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# use loco_orm::write::tracked::Tracked;
+#[model(primary_key = none)]
+pub struct Signup { pub name: Option<String>, pub color: Option<String> }
+
+# fn main() {
+let mut signup = Tracked::new(Signup { name: None, color: None });
+signup.name = Some("Ann".to_owned());
+assert!(signup.changed());
+assert_eq!(signup.changed_names(), ["name"]);
+assert_eq!(signup.attribute_change(Signup::name), Some((None, Some("Ann".to_owned()))));
+
+signup.changes_applied();
+assert!(!signup.changed());
+assert!(signup.attribute_previously_changed(Signup::name));
+
+signup.name = Some("Bo".to_owned());
+signup.restore(Signup::name);                 // `restore_all` takes every change back
+assert_eq!(signup.name.as_deref(), Some("Ann"));
+# }
+```
+
+`will_change` marks an attribute changed whatever its value, and `clear_changes` accepts the present
+values and forgets the previous changes (Rails `clear_changes_information`).
+
 A query is also where a new row starts. Its equality conditions are the row's first values,
 `create_with` goes over them (a later call replaces earlier ones per column), and what
 `create` is given goes over both:

@@ -5,12 +5,15 @@
 //! A record stays plain data. [`Tracked`] holds the record and a snapshot of its values taken
 //! when it was wrapped; it derefs to the record (also mutably), so `tracked.name.push_str("x")`
 //! changes it in place and [`Tracked::changed`] compares every attribute with the snapshot.
-//! Values are compared as the binds the database would receive ([`Bind`]).
+//! Values are compared as the binds the database would receive ([`Bind`]), by the rules a changeset
+//! uses. It is also the `ActiveModel::Dirty` of a model without a table: `changes_applied`,
+//! `previous_changes` and `restore` work on the value alone.
 
 use std::ops::{Deref, DerefMut};
 
 use crate::model::{Column, Model};
-use crate::types::Bind;
+use crate::types::{Bind, SqlType};
+use crate::write::dirty::Change;
 
 /// The current value of every attribute of `record` by name: the columns in `COLUMNS` order,
 /// then the `#[transient]` attributes.
@@ -57,11 +60,31 @@ pub fn attribute_names<M: Model>() -> Vec<&'static str> {
     M::ATTRIBUTES.to_vec()
 }
 
-/// A record and the values it had when it was wrapped.
+/// A named value before and after a change.
+type Pair = (&'static str, Bind, Bind);
+
+/// The name of the attribute `C` reads: a `#[transient]` one is marked with `~`.
+fn attribute_name<C: Column>() -> &'static str {
+    C::NAME.strip_prefix('~').unwrap_or(C::NAME)
+}
+
+/// The typed values of `C` in a list of changes; `None` when it is not in the list.
+fn typed_change<C: Column>(changes: &[Pair]) -> Change<C::Type> {
+    changes
+        .iter()
+        .find(|(name, _, _)| *name == attribute_name::<C>())
+        .map(|(_, was, now)| (C::Type::from_bind(was), C::Type::from_bind(now)))
+}
+
+/// A record and the values it had when it was wrapped (Rails `ActiveModel::Dirty`).
 pub struct Tracked<M: Model> {
     record: M,
     original_record: M,
     original: Vec<(&'static str, Bind)>,
+    /// The attributes [`will_change`](Self::will_change) marked.
+    forced: Vec<&'static str>,
+    /// What the last [`changes_applied`](Self::changes_applied) applied.
+    previous: Vec<Pair>,
 }
 
 impl<M: Model + Clone> Tracked<M> {
@@ -73,6 +96,8 @@ impl<M: Model + Clone> Tracked<M> {
             original_record: record.clone(),
             record,
             original,
+            forced: Vec::new(),
+            previous: Vec::new(),
         }
     }
 
@@ -83,14 +108,18 @@ impl<M: Model + Clone> Tracked<M> {
         &self.original_record
     }
 
-    /// The names of the attributes that differ from the original (Rails `changed`).
+    /// Rails `changed`: the names of the attributes that differ from the original, in the model's order.
     #[must_use]
-    pub(crate) fn changed_attributes(&self) -> Vec<&'static str> {
-        values(&self.record)
+    pub fn changed_names(&self) -> Vec<&'static str> {
+        self.changes().into_iter().map(|(name, ..)| name).collect()
+    }
+
+    /// Rails `changed_attributes`: the original value of every changed attribute.
+    #[must_use]
+    pub fn changed_attributes(&self) -> Vec<(&'static str, Bind)> {
+        self.changes()
             .into_iter()
-            .zip(&self.original)
-            .filter(|((_, now), (_, was))| now != was)
-            .map(|((name, _), _)| name)
+            .map(|(name, was, _)| (name, was))
             .collect()
     }
 
@@ -110,14 +139,19 @@ impl<M: Model + Clone> Tracked<M> {
     /// Rails `changed?`.
     #[must_use]
     pub fn changed(&self) -> bool {
-        !self.changed_attributes().is_empty()
+        !self.changes().is_empty()
     }
 
     /// Rails `title_changed?` for the column `C`.
     #[must_use]
     pub fn attribute_changed<C: Column<Model = M>>(&self, _column: C) -> bool {
-        self.changed_attributes()
-            .contains(&C::NAME.strip_prefix('~').unwrap_or(C::NAME))
+        self.changed_names().contains(&attribute_name::<C>())
+    }
+
+    /// Rails `title_change`: the original and the present value of a changed attribute, `None` for an unchanged one.
+    #[must_use]
+    pub fn attribute_change<C: Column<Model = M>>(&self, _column: C) -> Change<C::Type> {
+        typed_change::<C>(&self.changes())
     }
 
     /// Rails `changes`: `(name, was, now)` of every changed attribute.
@@ -126,9 +160,39 @@ impl<M: Model + Clone> Tracked<M> {
         values(&self.record)
             .into_iter()
             .zip(&self.original)
-            .filter(|((_, now), (_, was))| now != was)
+            .filter(|((name, now), (_, was))| {
+                self.forced.contains(name) || !super::same_value::<M>(name, now, was)
+            })
             .map(|((name, now), (_, was))| (name, was.clone(), now))
             .collect()
+    }
+
+    /// Rails `previous_changes`: `(name, was, now)` of every attribute the last
+    /// [`changes_applied`](Self::changes_applied) applied. Later changes leave it alone.
+    #[must_use]
+    pub fn previous_changes(&self) -> &[(&'static str, Bind, Bind)] {
+        &self.previous
+    }
+
+    /// Rails `title_previously_changed?`.
+    #[must_use]
+    pub fn attribute_previously_changed<C: Column<Model = M>>(&self, _column: C) -> bool {
+        self.previous
+            .iter()
+            .any(|(name, ..)| *name == attribute_name::<C>())
+    }
+
+    /// Rails `title_previous_change`: the values before and after the last
+    /// [`changes_applied`](Self::changes_applied), `None` when it did not change the attribute.
+    #[must_use]
+    pub fn attribute_previous_change<C: Column<Model = M>>(&self, _column: C) -> Change<C::Type> {
+        typed_change::<C>(&self.previous)
+    }
+
+    /// Rails `title_will_change!`: the attribute counts as changed whatever its value, until
+    /// the changes are applied, cleared or restored.
+    pub fn will_change<C: Column<Model = M>>(&mut self, _column: C) {
+        self.forced.push(attribute_name::<C>());
     }
 
     /// Rails `attribute_was("name")`: the original value.
@@ -147,10 +211,39 @@ impl<M: Model + Clone> Tracked<M> {
         self.record
     }
 
-    /// Rails `changes_applied`: the current values become the original ones.
-    pub(crate) fn changes_applied(&mut self) {
+    /// Rails `changes_applied`: the current values become the original ones, and what
+    /// changed becomes [`previous_changes`](Self::previous_changes). A `save` of your own calls it.
+    pub fn changes_applied(&mut self) {
+        self.previous = self.changes();
+        self.settle();
+    }
+
+    /// Rails `clear_changes_information`: the current values become the original ones, and the
+    /// previous changes are forgotten.
+    pub fn clear_changes(&mut self) {
+        self.previous.clear();
+        self.settle();
+    }
+
+    fn settle(&mut self) {
+        self.forced.clear();
         self.original = values(&self.record);
         self.original_record = self.record.clone();
+    }
+
+    /// Rails `restore_title!`: put the original value of the column back.
+    pub fn restore<C: Column<Model = M>>(&mut self, _column: C) {
+        let name = attribute_name::<C>();
+        self.forced.retain(|forced| *forced != name);
+        if let Some(was) = self.original.iter().find(|(n, _)| *n == name) {
+            self.record = self.record.__with_binds(std::slice::from_ref(was));
+        }
+    }
+
+    /// Rails `restore_attributes`: put every original value back.
+    pub fn restore_all(&mut self) {
+        self.forced.clear();
+        self.record = self.original_record.clone();
     }
 }
 

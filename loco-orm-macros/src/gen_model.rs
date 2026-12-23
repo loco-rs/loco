@@ -941,7 +941,7 @@ impl Generator<'_> {
             })
         };
         let with_binds = {
-            let arms = self.fields.iter().filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
+            let arms = self.fields.iter().chain(self.transients.iter()).filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
                 let ident = &f.ident;
                 let column = &f.column;
                 let ty = &f.ty;
