@@ -749,3 +749,47 @@ fn an_app_without_the_models_hook_is_left_alone() {
     let app = "impl Hooks for App {}\n";
     assert_eq!(app_after_generating(app), app);
 }
+
+/// A field over a `decimal(p, s)` column names the scale, so what it is given is rounded as the
+/// column rounds it.
+#[test]
+fn a_decimal_field_names_its_scale() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
+        .create()
+        .unwrap();
+    let field = |name: &str, kind: &str| (name.to_string(), kind.to_string());
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "invoices".to_string(),
+            with_tz: true,
+            fields: vec![
+                field("price", "decimal_len!:10:2"),
+                field("fee", "money"),
+                field("rate", "decimal"),
+            ],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let model = fs::read_to_string(tree_fs.root.join("src/models/invoices.rs")).expect("model");
+    assert!(
+        model.contains(
+            "    pub id: Id<Invoice>,
+    #[column(decimal(10, 2))]
+    pub price: Decimal,
+    #[column(decimal(19, 4))]
+    pub fee: Option<Decimal>,
+    pub rate: Option<Decimal>,
+"
+        ),
+        "{model}"
+    );
+}

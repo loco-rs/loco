@@ -52,6 +52,9 @@ pub struct {{model}} {
     {%- if c.default %}
     #[column(default)]
     {%- endif %}
+    {%- if c.decimal %}
+    #[column(decimal({{c.decimal}}))]
+    {%- endif %}
     pub {{c.name}}: {{c.rust_type}},
     {%- endfor %}
     {%- for m in morphs %}

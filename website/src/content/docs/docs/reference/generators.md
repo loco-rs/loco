@@ -175,7 +175,7 @@ Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alon
 
 The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.unique()`. On text columns `!` and `^` also add `#[validate(presence)]` / `#[validate(uniqueness)]` to the model field (`Column::orm_validate`). The calls come from `Column::orm_call` and `Column::orm_rust_type` in `loco-gen/src/column.rs`.
 
-`decimal`, `money`, and `decimal_len` all resolve to the same Rust type (`rust_decimal::Decimal`); the column call distinguishes the SQL representation.
+`decimal`, `money`, and `decimal_len` all resolve to the same Rust type (`rust_decimal::Decimal`); the column call distinguishes the SQL representation. `decimal_len` and `money` also put `#[column(decimal(p, s))]` on the model field, so a value is rounded to the column's scale when it is assigned, as in Rails.
 
 `small_unsigned` deliberately emits a **signed** `small_integer` column (`loco-gen/src/column.rs`). Neither SQLite nor Postgres has native unsigned integers, so the model and view field is `i16` on both backends.
 
