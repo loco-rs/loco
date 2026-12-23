@@ -176,6 +176,7 @@ The Postgres and SQLite queues keep finished jobs forever, so the table grows wi
 ```yaml
 queue:
   kind: Postgres
+  uri: "<%= get_env(name='PGQ_URL', default='postgres://localhost:5432/mydb') %>"
   # ...
   retention:
     completed_days: 7 # delete completed jobs 7 days after they finished

@@ -75,6 +75,7 @@ queue:
 cache:
   kind: Redis
   uri: "rediss://:password@my-redis.example.com:6380"
+  max_size: 10 # required: max pool connections
 ```
 
 Provider notes:
