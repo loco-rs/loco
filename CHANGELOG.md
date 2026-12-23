@@ -157,6 +157,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `app::serve_router` takes the `AppContext`, and the queues' `create_provider` take the shutdown timeout. HTTP/2 without TLS is behind the new `http2` feature, off by default.
 - `CookieOptions::from_config` also takes the environment. Cookies are `Secure` in production unless the config turns it off.
 - `redirect` percent-encodes characters that are not ASCII.
+- Casts of numbers, dates and times match Rails; NaN and infinity cast to nil for an integer column.
+- A password is hashed when its digest is read, or else by the write, off the async workers and before it takes a connection. Past a full queue the write fails with `Error::PasswordQueueFull` (`503` in a response). `hash_passwords()` hashes before a transaction of your own.
 - The generated sign-in stores argon2id digests, takes the same time for every refusal, and mails reset links from a job. Bcrypt and argon2id digests both verify, and are upgraded at sign-in to what the model uses.
 
 ### Added
@@ -167,6 +169,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Form helpers for the views, and a `to_json` filter.
 - `#[has_secure_password(algorithm = argon2id)]`; bcrypt stays the default.
 - `Session::purge_older_than(days)` in the generated `Session` model.
+- Validation errors as objects, like Rails' `ActiveModel::Error`: `push`, `objects`, `matching(&ErrorFilter)`, `added`, `group_by_attribute`, `to_json_full`, and `ErrorKind::Named` for a type of your own. A message missing from the catalog is an error on request: `Error::MissingTranslation`.
+- `loco_orm::attributes`: attribute sets with types given at run time, like `ActiveModel::Attributes`. `loco_orm::model_callbacks`: callbacks on a type that is no model.
+- On a record: `slice`, `values_at`, `to_key`, `to_partial_path`, `serializable_hash`, `as_json` and `from_json`; on a model `model_name()`, with `#[model(model_name = "Blog::Post")]` to change it.
+- `password_salt()`, `password::set_cost` and `password::set_min_cost`. An app booted in the test environment hashes with the lowest cost.
 - `server.max_connections`, off by default, and in development a warning when a request blocks a server thread for more than 250 ms.
 - Encryption key rotation: `active_record_encryption.primary_key` takes a list; the last key encrypts and every key decrypts. See the how-to "Rotate encryption keys".
 - `#[derive(FilteredDebug)]`: `Debug` that hides the fields `logger.filter_parameters` names.
