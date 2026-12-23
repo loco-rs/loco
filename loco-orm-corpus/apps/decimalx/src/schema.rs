@@ -35,7 +35,7 @@ pub struct Line {
     pub id: Id<Line>,
     pub name: String,
     #[column(decimal(8, 2))]
-    #[validate(numericality(greater_than = Decimal::ZERO, allow_nil))]
+    #[validate(numericality(greater_than = 0, allow_nil))]
     pub price: Option<Decimal>,
     #[column(decimal(14, 6))]
     pub rate: Option<Decimal>,
