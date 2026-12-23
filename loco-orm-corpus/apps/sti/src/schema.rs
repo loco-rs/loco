@@ -85,7 +85,7 @@ pub struct Truck {
     pub r#type: Kind,
     pub name: String,
     pub doors: Option<i32>,
-    #[validate(presence, range(min = 1))]
+    #[validate(presence, range(min = 1, allow_nil))]
     pub payload: Option<i32>,
     pub speed: Option<i32>,
 }
