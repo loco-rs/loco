@@ -1092,6 +1092,10 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 `PgQueue`, `SqliteQueue` and the queue config structs have new fields; build the queues with `create_provider`. A `QueueProvider` of your own needs no change: jobs queued in a transaction reach it after the commit. Implement `prepare` to give them their ids beforehand.
 
+## Values that cannot be stored are refused
+
+A write whose value would come back changed now fails with `Error::UnstorableValue`, before anything is sent. On SQLite that includes decimals with more digits than it holds exactly: keep those as text, or as an integer number of cents. A `decimal(p, s)` field is rounded to its scale on assignment, as in Rails.
+
 ## Hosts, log filtering and the starter's sign-in
 
 **Production refuses unknown hosts.** Without `server.hosts`, an app in production now answers only for the host in `server.host`; any other `Host` gets `403` (the health checks excepted). If the app is reached by more than one name, list them:

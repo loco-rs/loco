@@ -112,7 +112,15 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `cli::main` reports a failure itself and exits the process with its status, so code after `cli::main(..).await` does not run on error. `boot::list_middlewares` returns a `Result`.
 - `cargo loco routes` prints Rails' table and `cargo loco middleware` lists the layers outermost first, so scripts that read either need changing.
 - The `method_override` middleware is on by default: a form `POST` with a `_method` field is routed as that verb.
-- In production, `cargo loco db` write commands, `jobs` write commands and `task <name>` need `--write`, and leave an audit line naming `LOCO_ACTOR`.
+- In production, commands that change something (`db`, `jobs`, `task <name>`, `runner`, `credentials edit`) need `--write`, a non-empty `LOCO_ACTOR` and an audit file they can write: `log/audit.jsonl`, or the one `LOCO_AUDIT_LOG` names. A refused command exits with status 3. Tasks the scheduler runs are recorded too.
+- `console` and `eval` without `--write` also refuse requests other than `GET`, `HEAD` and `OPTIONS`, SQL functions that act outside the transaction, enqueues, and storage and cache writes.
+- A job whose worker died is run again, by default, so a job may run twice; after 3 recoveries it is marked failed. A worker stops on `SIGTERM` and puts the jobs still running back in the queue.
+- `perform_later` and `deliver_later` inside `transaction(..)` reach the queue after the commit, and a rollback drops them.
+- `PgQueue`, `SqliteQueue`, `RunOpts` and the queue configs have new fields. After upgrading, run `cargo loco jobs requeue` once every old worker has stopped.
+- A value the database cannot give back unchanged is refused before the write, with `Error::UnstorableValue` (`400` in a response): on SQLite a decimal it cannot hold exactly; on both, NaN in JSON and JSON nested too deep.
+- A `decimal(p, s)` field is rounded to its scale when it is assigned.
+- The async closure given to `find_each`, `find_in_batches`, `each` or `each_record` cannot change a captured variable: write `|x| { n += 1; async { Ok(()) } }`. The closures given to `transaction_with` and `Connection::transaction` must be `Clone`.
+- When the connection is lost during `COMMIT`, neither `after_commit` nor `after_rollback` runs, as in Rails.
 - In production an app answers only for the host in `server.host` unless `server.hosts` says otherwise; other hosts get `403`. `hosts: ["*"]` accepts any, with a warning at start. Production does not start with `hosts: []`, or without a list when `server.host` names no public host.
 - An unknown configuration key is an error, in every environment. It names the key, its path and the closest valid name, and says what to do about a key that 1.x had. Before, a typo such as `forgery_protecton:` was ignored. `settings:` stays free-form.
 - Production does not start with an unsafe `auth.session.secret` or `auth.jwt.secret`: missing, shorter than 32 characters, a placeholder such as `changeme`, Loco's development secret, or one that `development.yaml` or `test.yaml` holds. The session secret is required, also in an app that only uses JWT. Generate one with `openssl rand -hex 64`.
@@ -127,6 +135,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Added
 
+- `queue.process` settings for worker heartbeats and recovery, `Transaction::scope`, `Savepoint::scope`, `Db::on_callback_error`, `Db::finish_callbacks` and `Db::pinned_protected`.
 - `cargo loco db migrations import [--dry-run]` carries the migration records of a Loco 1.x database over from SeaORM's `seaql_migrations` to `schema_migrations`, in one transaction and without touching any other table. A record that matches no migration of the app stops it. Until it has run, `db migrate`, `prepare`, `reset`, `truncate` and the other schema commands, and `auto_migrate` at boot, refuse such a database before changing anything and name the command. The upgrade guide has a new [Upgrade from 1.x to 2.0](https://loco.rs/docs/extras/upgrades#upgrade-from-1x-to-20) section with every step, before and after, a migration for the dates and UUIDs 1.x wrote to SQLite, and what to do about each published extension.
 - Inertia, as a starter: `loco new --assets inertia` (or "Saas App with Inertia" in the wizard) writes an app whose controllers render React pages, with a worked page, form and request tests. In such an app `generate scaffold` and `generate authentication` write Inertia pages. The guide is [Build an Inertia app](https://loco.rs/docs/how-to/build-an-inertia-app).
 - Inertia responses follow the protocol of the version 3 client: the page data is in `<script data-page="app">`, `errors` is always a prop and holds what `Invalid::flash_errors` or `Session::flash_errors` flashed, flash messages are the page's `flash`, and error bags, nested partial props and redirects to a `#fragment` work. `InertiaConfig::from_file` takes the shell and the asset version from the frontend build, `InertiaConfig::share` and `Inertia::share` add shared props, and `forgery_protection` in `token` mode accepts the client's `X-XSRF-TOKEN` header. `inertia_page(&res)` reads the page in a request test.
@@ -159,6 +168,14 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `HttpError` trait (`impl HttpError for MyError`, then `?`; 5xx text never reaches the client), `Error::Http`, `.or_404()` on `Option` and `Result<Option<_>, _>`, and the `ErrorInfo` response extension. `#[derive(HttpError)]` lives in the new `loco-macros` crate, re-exported by `loco_rs`. Browsers get negotiated HTML error pages from `assets/views/errors/<status>.html` when the file exists (new `error_pages` middleware, `errors.pages`, default on); JSON clients are unchanged, and HTML is chosen only when `text/html` ranks at least as high as `application/json` and `*/*` in `Accept`. A page that fails to render is logged and the JSON answer is sent. Server-side starters ship `errors/404.html` and `500.html`.
 - Routes are drawn in `src/routes.rs`, like Rails' `config/routes.rb`: `Hooks::routes(routes: &mut RouteSet)` with `get`/`post`/.., `resources!` and `resource!`, `namespace`, `scope`, `member`, `collection`, `nest`, constraints, defaults, redirects, mounts and per-scope layers. Every mistake in them (a verb and path drawn twice, a name taken twice, an axum 0.7 `/:id` segment) is one boot error with file and line. `cargo loco routes` prints Rails' table (Prefix, Verb, URI Pattern, Controller#Action) with `-c`, `-g`, `--expanded` and `--format json`; `cargo loco doctor` runs the check. New dependency: `matchit` (pinned to the version axum uses).
 - URLs are built from the handler, like Rails' route helpers: `path(posts::show, id)` in a handler, `ctx.path(..)` / `ctx.url_for(..)` anywhere, `ctx.routes.path_named("post", id)` by route name, and `{{ path(to='posts::show', id=post.id) }}` in Tera. A renamed handler is a compile error instead of a dead link. `ctx.routes` is filled in every process: server, workers, tasks, seeds, the scheduler and the playground. `path()` refuses `.` and `..` values.
+
+### Fixed
+
+- `after_commit` callbacks are no longer lost when the caller goes away after `COMMIT` was sent.
+- `after_rollback` callbacks also run after a panic, a client disconnect, a timeout or a dropped transaction. An error with no caller left goes to `ctx.errors`.
+- `find_each`, `find_in_batches`, `in_batches`, `transaction_with`, `cached` and `uncached` compile in handlers, jobs, tasks and `loco_rs::spawn`.
+- Jobs and tasks run on their own app's database in every worker mode.
+- Delayed jobs never start early.
 
 ### Changed
 
