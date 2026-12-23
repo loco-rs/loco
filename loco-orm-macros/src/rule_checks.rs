@@ -214,11 +214,12 @@ fn wide(value: &Expr) -> Expr {
     let mut value = value.clone();
     match &mut value {
         Expr::Lit(lit) => {
-            if let syn::Lit::Int(int) = &lit.lit {
-                if int.suffix().is_empty() && int.base10_parse::<i64>().is_ok() {
-                    let text = format!("{}i64", int.base10_digits());
-                    lit.lit = syn::Lit::Int(syn::LitInt::new(&text, int.span()));
-                }
+            if let syn::Lit::Int(int) = &lit.lit
+                && int.suffix().is_empty()
+                && int.base10_parse::<i64>().is_ok()
+            {
+                let text = format!("{}i64", int.base10_digits());
+                lit.lit = syn::Lit::Int(syn::LitInt::new(&text, int.span()));
             }
         }
         Expr::Unary(unary) => *unary.expr = wide(&unary.expr),
