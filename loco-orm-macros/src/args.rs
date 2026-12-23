@@ -332,7 +332,11 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                         .get_ident()
                         .map(std::string::ToString::to_string)
                         .unwrap_or_default();
-                    out.aliases.push((alias, string_value(&pair.value)?));
+                    let pair = (alias, string_value(&pair.value)?);
+                    // Rails: declaring the same alias again changes nothing.
+                    if !out.aliases.contains(&pair) {
+                        out.aliases.push(pair);
+                    }
                 }
             }
             ("cache_versioning", Meta::Path(_)) => out.extras.cache_versioning = true,
