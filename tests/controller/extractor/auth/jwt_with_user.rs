@@ -1,7 +1,5 @@
-use loco_rs::{controller::extractor::auth, prelude::*, tests_cfg};
+use loco_rs::{auth::session::SessionId, config::AuthStrategy, prelude::*, tests_cfg};
 use serde::{Deserialize, Serialize};
-
-use loco_rs::model::{Authenticable, ModelError};
 
 use crate::infra_cfg;
 
@@ -12,7 +10,7 @@ pub struct TestUserResponse {
     pub user_email: String,
 }
 
-// Mock user struct for testing JWTWithUser extractor
+// Mock user struct for testing the jwt strategy
 #[derive(Debug, Clone)]
 struct TestUser {
     id: i32,
@@ -20,42 +18,45 @@ struct TestUser {
 }
 
 #[async_trait::async_trait]
-impl Authenticable for TestUser {
-    async fn find_by_claims_key(pid: &str, _db: &loco_rs::orm::Db) -> Result<Self, ModelError> {
+impl SessionUser for TestUser {
+    async fn find_by_session_id(_ctx: &AppContext, pid: &str) -> Result<Option<Self>> {
         // Simple mock: return user if pid matches, otherwise not found
         if pid == "test_pid_123" {
-            Ok(Self {
+            Ok(Some(Self {
                 id: 1,
                 email: "test@example.com".to_string(),
-            })
+            }))
         } else {
-            Err(ModelError::EntityNotFound)
+            Ok(None)
         }
     }
 
-    async fn find_by_api_key(api_key: &str, _db: &loco_rs::orm::Db) -> Result<Self, ModelError> {
+    async fn find_by_api_key(_ctx: &AppContext, api_key: &str) -> Result<Option<Self>> {
         // Simple mock: return user if api_key matches, otherwise not found
         if api_key == "test_api_key_123" {
-            Ok(Self {
+            Ok(Some(Self {
                 id: 1,
                 email: "test@example.com".to_string(),
-            })
+            }))
         } else {
-            Err(ModelError::EntityNotFound)
+            Ok(None)
         }
     }
 }
 
-// Test handler for JWTWithUser extractor
-async fn jwt_with_user_handler(auth: auth::JWTWithUser<TestUser>) -> Result<Response> {
+// Test handler for the jwt strategy
+async fn jwt_with_user_handler(
+    CurrentUser(user): CurrentUser<TestUser>,
+    SessionId(pid): SessionId,
+) -> Result<Response> {
     format::json(TestUserResponse {
-        pid: auth.claims.pid,
-        user_id: auth.user.id,
-        user_email: auth.user.email,
+        pid,
+        user_id: user.id,
+        user_email: user.email,
     })
 }
 
-// Test JWTWithUser extractor with valid token
+// Test the jwt strategy with valid token
 #[tokio::test]
 async fn can_extract_jwt_with_user_valid_token() {
     let mut ctx = tests_cfg::app::get_app_context().await;
@@ -68,6 +69,7 @@ async fn can_extract_jwt_with_user_valid_token() {
             secret: secret.clone(),
             expiration: 3600,
         }),
+        strategies: Some(vec![AuthStrategy::Jwt]),
         ..Default::default()
     });
 
@@ -99,7 +101,7 @@ async fn can_extract_jwt_with_user_valid_token() {
     handle.abort();
 }
 
-// Test JWTWithUser extractor with invalid token
+// Test the jwt strategy with invalid token
 #[tokio::test]
 async fn can_handle_jwt_with_user_invalid_token() {
     let mut ctx = tests_cfg::app::get_app_context().await;
@@ -112,6 +114,7 @@ async fn can_handle_jwt_with_user_invalid_token() {
             secret: secret.clone(),
             expiration: 3600,
         }),
+        strategies: Some(vec![AuthStrategy::Jwt]),
         ..Default::default()
     });
 
@@ -132,7 +135,7 @@ async fn can_handle_jwt_with_user_invalid_token() {
     handle.abort();
 }
 
-// Test JWTWithUser extractor with non-existent user
+// Test the jwt strategy with non-existent user
 #[tokio::test]
 async fn can_handle_jwt_with_user_nonexistent_user() {
     let mut ctx = tests_cfg::app::get_app_context().await;
@@ -145,6 +148,7 @@ async fn can_handle_jwt_with_user_nonexistent_user() {
             secret: secret.clone(),
             expiration: 3600,
         }),
+        strategies: Some(vec![AuthStrategy::Jwt]),
         ..Default::default()
     });
 
@@ -171,7 +175,7 @@ async fn can_handle_jwt_with_user_nonexistent_user() {
     handle.abort();
 }
 
-// Test JWTWithUser extractor with missing token
+// Test the jwt strategy with missing token
 #[tokio::test]
 async fn can_handle_jwt_with_user_missing_token() {
     let mut ctx = tests_cfg::app::get_app_context().await;
@@ -184,6 +188,7 @@ async fn can_handle_jwt_with_user_missing_token() {
             secret: secret.clone(),
             expiration: 3600,
         }),
+        strategies: Some(vec![AuthStrategy::Jwt]),
         ..Default::default()
     });
 

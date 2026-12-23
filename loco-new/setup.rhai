@@ -77,10 +77,9 @@ if db {
     // loco-orm migrations live in the app crate: `src/migrations/mod.rs` lists them in order.
     gen.copy_template("src/migrations/mod.rs.t");                 // Migration list (`generate migration` appends here)
 
-    // Shared JSON API shapes (Page<T>, ApiError), next to the per-model views. Present for every db app —
-    // the scaffolded API controller imports `Page` and `ApiError` whatever the
-    // frontend choice — but `common.rs` is a template because `#[ts(export)]`
-    // must only appear when there is a `frontend/` to export into.
+    // The JSON API's error shape (ApiError), next to the per-model views, in every
+    // db app. `common.rs` is a template because `#[ts(export)]` must only
+    // appear when there is a `frontend/` to export into.
     gen.copy_template("src/views/common.rs.t");
 
     gen.copy_template("src/models/mod.rs.t");            // Root module for the models

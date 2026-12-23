@@ -65,58 +65,57 @@ fn can_generate() {
     );
 }
 
-/// A generated controller is public by default -- it has no model behind it
-/// yet, so there is nothing to protect. `--auth` is the opt-in, the mirror of
-/// the scaffold's `--no-auth`, and it has to reach both the handlers and the
-/// generated request test: a test that still asserts 200 against a route that
-/// now answers 401 fails the moment it is generated.
+/// In an app with authentication a generated controller's routes need a
+/// signed-in user, and its request test says so. `--no-auth` opens them.
 #[test]
-fn the_auth_flag_protects_every_generated_handler_and_its_test() {
-    let tree_fs = tree_fs::TreeBuilder::default()
-        .drop(true)
-        .add_empty("src/controllers/mod.rs")
-        .add_empty("tests/requests/mod.rs")
-        .add("src/routes.rs", ROUTES_RS)
-        .create()
-        .unwrap();
+fn a_controller_is_behind_the_apps_sign_in() {
+    let generate_in = |signed_in: bool, auth: bool| {
+        let mut tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add_empty("src/controllers/mod.rs")
+            .add_empty("tests/requests/mod.rs")
+            .add("src/routes.rs", ROUTES_RS);
+        if signed_in {
+            tree = tree
+                .add_empty("src/models/user.rs")
+                .add_empty("src/models/session.rs");
+        }
+        let tree = tree.create().unwrap();
+        generate(
+            &RRgen::with_working_dir(&tree.root),
+            Component::Controller {
+                name: "movie".to_string(),
+                actions: vec!["list".to_string()],
+                auth,
+            },
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree.root.clone(),
+            },
+        )
+        .expect("Generation failed");
+        let read = |path: &str| fs::read_to_string(tree.root.join(path)).unwrap();
+        (read("src/routes.rs"), read("tests/requests/movie.rs"))
+    };
 
-    let rrgen = RRgen::with_working_dir(&tree_fs.root);
-
-    generate(
-        &rrgen,
-        Component::Controller {
-            name: "movie".to_string(),
-            actions: vec!["list".to_string()],
-            auth: true,
-        },
-        &AppInfo {
-            app_name: "tester".to_string(),
-            working_dir: tree_fs.root.clone(),
-        },
-    )
-    .expect("Generation failed");
-
-    let controller = fs::read_to_string(tree_fs.root.join("src/controllers/movie.rs"))
-        .expect("controller file missing");
     // `index` plus the one requested action.
-    assert_eq!(
-        controller.matches("_auth: auth::JWT,").count(),
-        2,
-        "`--auth` should protect every handler, including `index`:\n{controller}"
-    );
-
-    let test = fs::read_to_string(tree_fs.root.join("tests/requests/movie.rs"))
-        .expect("test file missing");
-    assert!(
-        !test.contains("assert_status_ok"),
-        "the generated test must not assert 200 against a route that now requires a \
-         JWT:\n{test}"
-    );
+    let (routes, test) = generate_in(true, true);
+    assert!(!routes.contains("allow_unauthenticated"), "{routes}");
     assert_eq!(
         test.matches("assert_status_unauthorized").count(),
         2,
-        "both generated tests should assert the route is protected:\n{test}"
+        "{test}"
     );
+    assert!(!test.contains("assert_status_ok"), "{test}");
+
+    let (routes, test) = generate_in(true, false);
+    assert!(routes.contains("allow_unauthenticated"), "{routes}");
+    assert_eq!(test.matches("assert_status_ok").count(), 2, "{test}");
+
+    // Nothing to sign in to: the routes are public either way.
+    let (routes, test) = generate_in(false, true);
+    assert!(!routes.contains("allow_unauthenticated"), "{routes}");
+    assert_eq!(test.matches("assert_status_ok").count(), 2, "{test}");
 }
 
 /// Actions are wired to the verb their name implies.

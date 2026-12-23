@@ -253,8 +253,7 @@ fn no_root_page_controller_without_a_serverside_app(
 /// `#[ts(export)]` writes TypeScript during `cargo test`, so it must only
 /// appear when there is a frontend to write into.
 ///
-/// `src/views` ships for every db app — the scaffolded API controller imports
-/// `Page` and `ApiError` regardless of asset choice — but the unconditional
+/// `src/views` ships for every db app, whatever its assets, but the unconditional
 /// export attribute meant running the test suite in an `--assets none` app
 /// conjured a `frontend/src/bindings/` tree out of nothing.
 #[rstest]

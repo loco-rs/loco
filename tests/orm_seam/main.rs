@@ -54,19 +54,13 @@ pub struct SeamUser {
 }
 
 #[async_trait]
-impl Authenticable for SeamUser {
-    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::api_key.eq(api_key))
-            .on(db)
-            .await
-            .required()?)
+impl SessionUser for SeamUser {
+    async fn find_by_session_id(ctx: &AppContext, pid: &str) -> Result<Option<Self>> {
+        Ok(Self::find_by(Self::pid.eq(pid)).on(&ctx.db).await?)
     }
 
-    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::pid.eq(claims_key))
-            .on(db)
-            .await
-            .required()?)
+    async fn find_by_api_key(ctx: &AppContext, api_key: &str) -> Result<Option<Self>> {
+        Ok(Self::find_by(Self::api_key.eq(api_key)).on(&ctx.db).await?)
     }
 }
 
@@ -164,12 +158,8 @@ async fn page(State(ctx): State<AppContext>, Path(page): Path<u64>) -> Result<Re
     .into_response())
 }
 
-async fn me_jwt(auth::JWTWithUser { user, .. }: auth::JWTWithUser<SeamUser>) -> Result<Response> {
-    Ok(Json(serde_json::json!({ "pid": user.pid })).into_response())
-}
-
-async fn me_key(auth::ApiToken { user }: auth::ApiToken<SeamUser>) -> Result<Response> {
-    Ok(Json(serde_json::json!({ "pid": user.pid })).into_response())
+async fn me(CurrentUser(user): CurrentUser<SeamUser>) -> Result<Response> {
+    format::json(serde_json::json!({ "pid": user.pid }))
 }
 
 pub struct SeamApp;
@@ -199,8 +189,7 @@ impl Hooks for SeamApp {
             notes.get("/{id}/model", show_model);
             notes.get("/page/{page}", page);
         });
-        routes.get("/me/jwt", me_jwt);
-        routes.get("/me/key", me_key);
+        routes.get("/me", me);
     }
 
     fn tasks(tasks: &mut Tasks) {
@@ -327,7 +316,10 @@ impl TestDb {
         config.database.connect_timeout = 5000;
         config.database.auto_migrate = true;
         config.auth = Some(
-            serde_yaml::from_str("jwt:\n  secret: c2VhbS1zZWNyZXQ=\n  expiration: 3600").unwrap(),
+            serde_yaml::from_str(
+                "jwt:\n  secret: c2VhbS1zZWNyZXQ=\n  expiration: 3600\nstrategies: [jwt, api_key]",
+            )
+            .unwrap(),
         );
         config.errors.validation_response = ValidationResponse::UnprocessableEntity;
         config
@@ -1138,7 +1130,7 @@ fn bearer(pid: &str) -> String {
 }
 
 #[tokio::test]
-async fn jwt_with_user_and_api_token_run_on_the_orm() {
+async fn jwt_and_api_key_strategies_run_on_the_orm() {
     on_each_dialect(|test_db| async move {
         let (ctx, server) = boot(&test_db).await;
         SeamUser::new()
@@ -1151,13 +1143,13 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
 
         // 200 for a valid user.
         let res = server
-            .get("/me/jwt")
+            .get("/me")
             .add_header("authorization", bearer("pid-1"))
             .await;
         assert_eq!(res.status_code(), StatusCode::OK);
         assert_eq!(res.json::<serde_json::Value>()["pid"], "pid-1");
         let res = server
-            .get("/me/key")
+            .get("/me")
             .add_header("authorization", "Bearer key-1")
             .await;
         assert_eq!(res.status_code(), StatusCode::OK);
@@ -1165,12 +1157,12 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
 
         // 401 for an unknown user.
         let res = server
-            .get("/me/jwt")
+            .get("/me")
             .add_header("authorization", bearer("nobody"))
             .await;
         assert_eq!(res.status_code(), StatusCode::UNAUTHORIZED);
         let res = server
-            .get("/me/key")
+            .get("/me")
             .add_header("authorization", "Bearer nope")
             .await;
         assert_eq!(res.status_code(), StatusCode::UNAUTHORIZED);
@@ -1178,12 +1170,12 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
         // 500 when the database is gone (a closed pool).
         ctx.db.close().await;
         let res = server
-            .get("/me/jwt")
+            .get("/me")
             .add_header("authorization", bearer("pid-1"))
             .await;
         assert_eq!(res.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
         let res = server
-            .get("/me/key")
+            .get("/me")
             .add_header("authorization", "Bearer key-1")
             .await;
         assert_eq!(res.status_code(), StatusCode::INTERNAL_SERVER_ERROR);

@@ -5,6 +5,8 @@ expression: "fs::read_to_string(views_path.join(\"posts.rs\")).expect(\"view fil
 use loco_rs::prelude::{Decimal, Timestamp};
 use ts_rs::TS;
 
+use crate::models::post::{self, Post};
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
 #[serde(rename_all = "snake_case")]
@@ -14,17 +16,17 @@ pub enum PostStatus {
     Archived,
 }
 
-impl From<crate::models::post::PostStatus> for PostStatus {
-    fn from(value: crate::models::post::PostStatus) -> Self {
+impl From<post::PostStatus> for PostStatus {
+    fn from(value: post::PostStatus) -> Self {
         match value {
-            crate::models::post::PostStatus::Draft => Self::Draft,
-            crate::models::post::PostStatus::Published => Self::Published,
-            crate::models::post::PostStatus::Archived => Self::Archived,
+            post::PostStatus::Draft => Self::Draft,
+            post::PostStatus::Published => Self::Published,
+            post::PostStatus::Archived => Self::Archived,
         }
     }
 }
 
-impl From<PostStatus> for crate::models::post::PostStatus {
+impl From<PostStatus> for post::PostStatus {
     fn from(value: PostStatus) -> Self {
         match value {
             PostStatus::Draft => Self::Draft,
@@ -55,25 +57,18 @@ pub struct PostView {
 }
 
 impl PostView {
-    /// The wire shape of one `Post`.
     #[must_use]
-    pub fn new(m: &crate::models::post::Post) -> Self {
-        Self::from(m.clone())
-    }
-}
-
-impl From<crate::models::post::Post> for PostView {
-    fn from(m: crate::models::post::Post) -> Self {
+    pub fn new(post: &Post) -> Self {
         Self {
-            id: m.id.into_inner(),
-            title: m.title,
-            content: m.content,
-            status: PostStatus::from(m.status),
-            price: m.price,
-            published_at: m.published_at,
-            user_id: m.user_id.into_inner(),
-            created_at: m.created_at,
-            updated_at: m.updated_at,
+            id: post.id.into_inner(),
+            title: post.title.clone(),
+            content: post.content.clone(),
+            status: PostStatus::from(post.status),
+            price: post.price,
+            published_at: post.published_at,
+            user_id: post.user_id.into_inner(),
+            created_at: post.created_at,
+            updated_at: post.updated_at,
         }
     }
 }

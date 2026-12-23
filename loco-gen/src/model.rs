@@ -158,10 +158,15 @@ const RESERVED: [&str; 40] = [
     "return", "static", "struct", "trait", "try", "type", "use",
 ];
 
+/// Whether `word` cannot name a module or a variable in Rust.
+pub fn is_keyword(word: &str) -> bool {
+    RESERVED.contains(&word)
+}
+
 /// The module a model is written to: `post` for `Post`, as in Rails.
 fn default_module(name: &str) -> String {
     let singular = to_snake_case(&name.to_singular());
-    if RESERVED.contains(&singular.as_str()) {
+    if is_keyword(&singular) {
         to_snake_case(&name.to_plural())
     } else {
         singular

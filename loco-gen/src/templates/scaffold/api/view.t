@@ -5,9 +5,28 @@ injections:
 - into: src/views/mod.rs
   append: true
   content: "pub mod {{ snake_plural }};"
+{%- if owned_by %}
+- into: src/models/{{ model_module }}.rs
+  append: true
+  skip_if: "fn owned_by"
+  content: |2-
+
+    impl {{ pascal_singular }} {
+        /// The {{ human_singular }} if it is `user`'s; someone else's answers 404.
+        pub fn owned_by(self, user: &User) -> Result<Self> {
+            if {{ owned_by }} {
+                Ok(self)
+            } else {
+                Err(Error::NotFound)
+            }
+        }
+    }
+{%- endif %}
 ---
 {% if prelude_use %}{{ prelude_use }}
 {% endif %}use ts_rs::TS;
+
+use crate::models::{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %};
 
 {% for e in enums %}#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, TS)]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
@@ -16,15 +35,15 @@ pub enum {{ e.enum_type }} {
 {% for v in e.variants %}    {{ v.variant }},
 {% endfor %}}
 
-impl From<crate::models::{{ model_module }}::{{ e.enum_type }}> for {{ e.enum_type }} {
-    fn from(value: crate::models::{{ model_module }}::{{ e.enum_type }}) -> Self {
+impl From<{{ model_module }}::{{ e.enum_type }}> for {{ e.enum_type }} {
+    fn from(value: {{ model_module }}::{{ e.enum_type }}) -> Self {
         match value {
-{% for v in e.variants %}            crate::models::{{ model_module }}::{{ e.enum_type }}::{{ v.variant }} => Self::{{ v.variant }},
+{% for v in e.variants %}            {{ model_module }}::{{ e.enum_type }}::{{ v.variant }} => Self::{{ v.variant }},
 {% endfor %}        }
     }
 }
 
-impl From<{{ e.enum_type }}> for crate::models::{{ model_module }}::{{ e.enum_type }} {
+impl From<{{ e.enum_type }}> for {{ model_module }}::{{ e.enum_type }} {
     fn from(value: {{ e.enum_type }}) -> Self {
         match value {
 {% for v in e.variants %}            {{ e.enum_type }}::{{ v.variant }} => Self::{{ v.variant }},
@@ -47,20 +66,13 @@ impl From<{{ e.enum_type }}> for crate::models::{{ model_module }}::{{ e.enum_ty
 {% endif %}}
 
 impl {{ pascal_singular }}View {
-    /// The wire shape of one `{{ pascal_singular }}`.
     #[must_use]
-    pub fn new(m: &crate::models::{{ model_module }}::{{ pascal_singular }}) -> Self {
-        Self::from(m.clone())
-    }
-}
-
-impl From<crate::models::{{ model_module }}::{{ pascal_singular }}> for {{ pascal_singular }}View {
-    fn from(m: crate::models::{{ model_module }}::{{ pascal_singular }}) -> Self {
+    pub fn new({{ item }}: &{{ pascal_singular }}) -> Self {
         Self {
-            id: m.id.into_inner(),
+            id: {{ item }}.id.into_inner(),
 {% for f in fields %}            {{ f.field_name }}: {{ f.from_expr }},
-{% endfor -%}{% if with_tz %}            created_at: m.created_at,
-            updated_at: m.updated_at,
+{% endfor -%}{% if with_tz %}            created_at: {{ item }}.created_at,
+            updated_at: {{ item }}.updated_at,
 {% endif %}        }
     }
 }

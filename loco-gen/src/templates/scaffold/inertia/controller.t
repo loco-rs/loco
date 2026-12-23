@@ -19,123 +19,94 @@ injections:
 //! The pages of `{{ pascal_singular }}`, in `frontend/src/pages/{{ snake_plural }}/`.
 
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::{
-{%- if has_owner and model_after_users %}
-    models::{{ user_module }}::User,
-{%- endif %}
+{%- if has_owner %}
+    models::{
+{%- if model_after_users %}{{ user_module }}::User, {% endif %}{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %}{% if not model_after_users %}, {{ user_module }}::User{% endif %}},
+{%- else %}
     models::{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %},
-{%- if has_owner and not model_after_users %}
-    models::{{ user_module }}::User,
 {%- endif %}
-{%- if enums %}
-    views::{
-{%- if views_before_common %}
-        {{ snake_plural }}::{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View},
-        common::Page,
-{%- else %}
-        common::Page,
-        {{ snake_plural }}::{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View},
-{%- endif %}
-    },
-{%- elif views_before_common %}
-    views::{ {{- snake_plural }}::{{ pascal_singular }}View, common::Page},
-{%- else %}
-    views::{common::Page, {{ snake_plural }}::{{ pascal_singular }}View},
-{%- endif %}
+    views::{{ snake_plural }}::{% if enums %}{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View}{% else %}{{ pascal_singular }}View{% endif %},
 };
 
-/// What the form sends{% if has_owner %}: the owner key is never in it{% endif %}.
-#[derive(serde::Deserialize)]
-pub struct Params {
-{% for f in fields %}{% if not f.owner %}    {{ f.field_name }}: {{ f.rust_type }},
+/// What the form sends{% if has_owner %}: the owner is never in it{% endif %}.
+#[derive(Deserialize)]
+pub struct {{ pascal_singular }}Params {
+{% for f in fields %}{% if not f.owner %}    pub {{ f.field_name }}: {{ f.rust_type }},
 {% endif %}{% endfor %}}
 
-#[debug_handler(state = AppContext)]
 pub async fn index(
-{% if has_owner %}    {{ owner_param }},
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    inertia: Inertia,
     Query(pagination): Query<PaginationQuery>,
 ) -> Result<Response> {
-    let page = {{ pascal_singular }}::query()
-{%- for f in fields %}{% if f.owner %}
-        .filter({{ pascal_singular }}::{{ f.field_name }}.eq({{ owner_id }}))
-{%- endif %}{% endfor %}
+    let page = {{ list_query }}
         .order({{ pascal_singular }}::id)
         .paginate(pagination.page, pagination.page_size)
         .await?;
-
-    let {{ snake_plural }}: Page<{{ pascal_singular }}View> = Page::from_orm(page);
-    inertia.render("{{ snake_plural }}/Index", data!({ "{{ snake_plural }}": {{ snake_plural }} }))
+    let page = page.map(|{{ item }}| {{ pascal_singular }}View::new(&{{ item }}));
+    inertia.render("{{ snake_plural }}/Index", data!({ "{{ snake_plural }}": Pager::from(page) }))
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn show(
-{% if has_owner %}    {{ owner_param }},
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    inertia: Inertia,
-    Path(id): Path<Id<{{ pascal_singular }}>>,
+    Record({{ item }}): Record<{{ pascal_singular }}>,
 ) -> Result<Response> {
-    let item = {% if has_owner %}find(&user, id){% else %}{{ pascal_singular }}::find(id){% endif %}.await?;
-    inertia.render("{{ snake_plural }}/Show", data!({ "item": {{ pascal_singular }}View::new(&item) }))
+{% if has_owner %}    let {{ item }} = {{ item }}.owned_by(&user)?;
+{% endif %}    inertia.render("{{ snake_plural }}/Show", data!({ "item": {{ pascal_singular }}View::new(&{{ item }}) }))
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn new(inertia: Inertia) -> Result<Response> {
     inertia.render("{{ snake_plural }}/New", data!({}))
 }
 
 /// Shows the new row, or the form again with what the model refused.
-#[debug_handler(state = AppContext)]
 pub async fn create(
-{% if has_owner %}    {{ owner_param }},
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    inertia: Inertia,
     session: Session,
-    Json(params): Json<Params>,
+    Json(params): Json<{{ pascal_singular }}Params>,
 ) -> Result<Response> {
-    let created = {{ pascal_singular }}::create(
-        {{ pascal_singular }}::new()
+    let created = {{ pascal_singular }}::new()
         {%- for f in fields %}
-        {%- if f.owner %}
-            .set({{ pascal_singular }}::{{ f.field_name }}, {{ owner_id }})
-        {%- else %}
-            .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
-        {%- endif %}
-        {%- endfor %},
-    )
-    .await;
-
+        .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
+        {%- endfor %}
+        .create()
+        .await;
     let (session, to) = match created {
-        Ok(item) => (
-            session.flash("notice", "{{ pascal_singular }} was created.")?,
-            path(show, item.id)?,
+        Ok({{ item }}) => (
+            session.flash("notice", "{{ human_singular_title }} was created.")?,
+            path(show, &{{ item }})?,
         ),
         Err(orm::Error::Validation(errors)) => (session.flash_errors(&errors.into())?, path(new, ())?),
         Err(err) => return Err(err.into()),
     };
-    Ok((session, inertia.redirect(&to)?).into_response())
+    inertia.session(session)?.redirect(&to)
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn edit(
-{% if has_owner %}    {{ owner_param }},
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    inertia: Inertia,
-    Path(id): Path<Id<{{ pascal_singular }}>>,
+    Record({{ item }}): Record<{{ pascal_singular }}>,
 ) -> Result<Response> {
-    let item = {% if has_owner %}find(&user, id){% else %}{{ pascal_singular }}::find(id){% endif %}.await?;
-    inertia.render("{{ snake_plural }}/Edit", data!({ "item": {{ pascal_singular }}View::new(&item) }))
+{% if has_owner %}    let {{ item }} = {{ item }}.owned_by(&user)?;
+{% endif %}    inertia.render("{{ snake_plural }}/Edit", data!({ "item": {{ pascal_singular }}View::new(&{{ item }}) }))
 }
 
 /// Shows the row, or the form again with what the model refused.
-#[debug_handler(state = AppContext)]
 pub async fn update(
-{% if has_owner %}    {{ owner_param }},
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    inertia: Inertia,
     session: Session,
-    Path(id): Path<Id<{{ pascal_singular }}>>,
-    Json(params): Json<Params>,
+    Record({{ item }}): Record<{{ pascal_singular }}>,
+    Json(params): Json<{{ pascal_singular }}Params>,
 ) -> Result<Response> {
-    let item = {% if has_owner %}find(&user, id){% else %}{{ pascal_singular }}::find(id){% endif %}.await?;
-    let updated = item
+    let id = {{ item }}.id;
+    let updated = {{ item }}{% if has_owner %}
+        .owned_by(&user)?{% endif %}
         .change()
         {%- for f in fields %}
         {%- if not f.owner %}
@@ -144,38 +115,24 @@ pub async fn update(
         {%- endfor %}
         .update()
         .await;
-
     let (session, to) = match updated {
         Ok(_) => (
-            session.flash("notice", "{{ pascal_singular }} was updated.")?,
+            session.flash("notice", "{{ human_singular_title }} was updated.")?,
             path(show, id)?,
         ),
         Err(orm::Error::Validation(errors)) => (session.flash_errors(&errors.into())?, path(edit, id)?),
         Err(err) => return Err(err.into()),
     };
-    Ok((session, inertia.redirect(&to)?).into_response())
+    inertia.session(session)?.redirect(&to)
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn destroy(
-{% if has_owner %}    {{ owner_param }},
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    inertia: Inertia,
     session: Session,
-    Path(id): Path<Id<{{ pascal_singular }}>>,
+    Record({{ item }}): Record<{{ pascal_singular }}>,
 ) -> Result<Response> {
-    let item = {% if has_owner %}find(&user, id){% else %}{{ pascal_singular }}::find(id){% endif %}.await?;
-    item.destroy().await?;
-
-    let session = session.flash("notice", "{{ pascal_singular }} was deleted.")?;
-    Ok((session, inertia.redirect(&path(index, ())?)?).into_response())
+    {{ item }}{% if has_owner %}.owned_by(&user)?{% endif %}.destroy().await?;
+    let session = session.flash("notice", "{{ human_singular_title }} was deleted.")?;
+    inertia.session(session)?.redirect(&path(index, ())?)
 }
-{% if has_owner %}
-/// The row with this id. Someone else's looks the same as a missing one.
-async fn find(user: &User, id: Id<{{ pascal_singular }}>) -> Result<{{ pascal_singular }}> {
-    let item = {{ pascal_singular }}::find(id).await?;
-{% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != user.id {
-        return Err(Error::NotFound);
-    }
-{% endif %}{% endfor %}    Ok(item)
-}
-{% endif %}

@@ -16,12 +16,8 @@ use loco_rs::testing::prelude::*;
 async fn can_get_{{ name | plural | snake_case }}() -> Result<()> {
     let app = boot_test::<App>().await?;
     let res = app.request.get("/api/{{ name | plural | snake_case }}").await;
-{% if closed and not extractor %}    // every route needs a signed-in user unless `src/routes.rs` draws it in
+{% if closed %}    // every route needs a signed-in user unless `src/routes.rs` draws it in
     // `routes.allow_unauthenticated(..)`
-    res.assert_status_unauthorized();
-{% elif auth %}    // this route takes an `auth::JWT` extractor, so an anonymous request is
-    // rejected. To exercise the handler itself, sign a user in first -- see
-    // https://loco.rs/docs/how-to/jwt-auth
     res.assert_status_unauthorized();
 {% else %}    res.assert_status_ok();
 

@@ -1,7 +1,5 @@
-use loco_rs::{controller::extractor::auth, prelude::*, tests_cfg};
+use loco_rs::{config::AuthStrategy, prelude::*, tests_cfg};
 use serde::{Deserialize, Serialize};
-
-use loco_rs::model::{Authenticable, ModelError};
 
 use crate::infra_cfg;
 
@@ -12,7 +10,7 @@ pub struct TestUserResponse {
     pub user_email: String,
 }
 
-// Mock user struct for testing ApiToken extractor
+// Mock user struct for testing the api_key strategy
 #[derive(Debug, Clone)]
 struct TestUser {
     id: i32,
@@ -20,45 +18,54 @@ struct TestUser {
 }
 
 #[async_trait::async_trait]
-impl Authenticable for TestUser {
-    async fn find_by_claims_key(pid: &str, _db: &loco_rs::orm::Db) -> Result<Self, ModelError> {
+impl SessionUser for TestUser {
+    async fn find_by_session_id(_ctx: &AppContext, pid: &str) -> Result<Option<Self>> {
         // Simple mock: return user if pid matches, otherwise not found
         if pid == "test_pid_123" {
-            Ok(Self {
+            Ok(Some(Self {
                 id: 1,
                 email: "test@example.com".to_string(),
-            })
+            }))
         } else {
-            Err(ModelError::EntityNotFound)
+            Ok(None)
         }
     }
 
-    async fn find_by_api_key(api_key: &str, _db: &loco_rs::orm::Db) -> Result<Self, ModelError> {
+    async fn find_by_api_key(_ctx: &AppContext, api_key: &str) -> Result<Option<Self>> {
         // Simple mock: return user if api_key matches, otherwise not found
         if api_key == "test_api_key_123" {
-            Ok(Self {
+            Ok(Some(Self {
                 id: 1,
                 email: "test@example.com".to_string(),
-            })
+            }))
         } else {
-            Err(ModelError::EntityNotFound)
+            Ok(None)
         }
     }
 }
 
-// Test handler for ApiToken extractor
-async fn api_token_handler(auth: auth::ApiToken<TestUser>) -> Result<Response> {
+async fn ctx() -> AppContext {
+    let mut ctx = tests_cfg::app::get_app_context().await;
+    ctx.config.auth = Some(loco_rs::config::Auth {
+        strategies: Some(vec![AuthStrategy::ApiKey]),
+        ..Default::default()
+    });
+    ctx
+}
+
+// Test handler for the api_key strategy
+async fn api_token_handler(CurrentUser(user): CurrentUser<TestUser>) -> Result<Response> {
     format::json(TestUserResponse {
         pid: String::new(), // API tokens don't have PIDs
-        user_id: auth.user.id,
-        user_email: auth.user.email,
+        user_id: user.id,
+        user_email: user.email,
     })
 }
 
-// Test ApiToken extractor with valid API key
+// Test the api_key strategy with valid API key
 #[tokio::test]
 async fn can_extract_api_token_valid() {
-    let ctx = tests_cfg::app::get_app_context().await;
+    let ctx = ctx().await;
 
     let port = get_available_port().await;
     let handle =
@@ -82,10 +89,10 @@ async fn can_extract_api_token_valid() {
     handle.abort();
 }
 
-// Test ApiToken extractor with invalid API key
+// Test the api_key strategy with invalid API key
 #[tokio::test]
 async fn can_handle_api_token_invalid() {
-    let ctx = tests_cfg::app::get_app_context().await;
+    let ctx = ctx().await;
 
     let port = get_available_port().await;
     let handle =
@@ -104,10 +111,10 @@ async fn can_handle_api_token_invalid() {
     handle.abort();
 }
 
-// Test ApiToken extractor with missing Authorization header
+// Test the api_key strategy with missing Authorization header
 #[tokio::test]
 async fn can_handle_api_token_missing() {
-    let ctx = tests_cfg::app::get_app_context().await;
+    let ctx = ctx().await;
 
     let port = get_available_port().await;
     let handle =

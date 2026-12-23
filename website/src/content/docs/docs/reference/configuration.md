@@ -118,7 +118,7 @@ auth:
 
 | Key | Type | Required? | Notes |
 |---|---|---|---|
-| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning; in production cookie extractors fail and `doctor --production` reports it, and also flags secrets under 32 characters |
+| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning; in production cookie extractors fail and `doctor --environment production` reports it, and also flags secrets under 32 characters |
 | `auth.session.cookie_name` | `Option<String>` | optional, default `loco_session` | |
 | `auth.session.max_age` | `Option<u64>` | optional, default 30 days | Cookie store only: the cookie `Max-Age` and the server-enforced expiry inside the signed value. Server-side stores use `ttl`, and their session cookie has no `Max-Age` |
 | `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. It slides on use |

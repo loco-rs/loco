@@ -12,14 +12,12 @@ pub struct GreetingParams {
 }
 
 /// `GET /` renders `frontend/src/pages/Home.tsx` with these props.
-#[debug_handler(state = AppContext)]
 pub async fn index(State(ctx): State<AppContext>, inertia: Inertia) -> Result<Response> {
     inertia.render("Home", data!({ "server_time": ctx.clock.now() }))
 }
 
 /// `POST /greetings` goes back to the page, with a message for a valid name
 /// and the validation errors for any other.
-#[debug_handler(state = AppContext)]
 pub async fn create(
     inertia: Inertia,
     session: Session,
@@ -29,5 +27,5 @@ pub async fn create(
         Ok(Valid(Json(params))) => session.flash("notice", format!("Hello, {}!", params.name))?,
         Err(invalid) => invalid.flash_errors(session)?,
     };
-    Ok((session, inertia.redirect("/")?).into_response())
+    inertia.session(session)?.redirect("/")
 }

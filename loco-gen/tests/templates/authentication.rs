@@ -203,7 +203,10 @@ fn other_generators_follow_the_app_sign_in() {
 
     let notes = read(&tree, "src/controllers/notes.rs");
     assert!(notes.contains("CurrentUser(user): CurrentUser<User>"));
-    assert!(notes.contains("models::user::User"), "{notes}");
+    assert!(
+        notes.contains("models::{note::Note, user::User}"),
+        "{notes}"
+    );
     assert!(!notes.contains("JWT"), "{notes}");
     assert!(read(&tree, "src/models/note.rs").contains("use super::user::User;"));
 

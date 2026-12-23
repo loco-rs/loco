@@ -56,7 +56,7 @@ use std::{
 
 use axum::{
     extract::{FromRef, FromRequestParts, OptionalFromRequestParts, OriginalUri},
-    http::{header, request::Parts, StatusCode},
+    http::{header, request::Parts, Extensions, HeaderMap, StatusCode},
     response::{IntoResponse, IntoResponseParts, Response, ResponseParts},
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -763,6 +763,35 @@ impl Session {
         Ok((jar.add(cookie), None))
     }
 
+    /// [`finalize`](Self::finalize), with what the session middleware reads
+    /// off the response.
+    fn finish(self) -> Result<(SignedCookies, Option<Pending>, Extensions)> {
+        let mut marks = Extensions::new();
+        if self.server.is_some() {
+            marks.insert(Handled);
+        }
+        if self.flash.seeded {
+            marks.insert(FreshFlash(self.flash.fresh.clone()));
+        }
+        let (jar, pending) = self.finalize()?;
+        Ok((jar, pending, marks))
+    }
+
+    /// What this session adds to a response: its cookies, and the extensions
+    /// the session middleware reads. For the response builders.
+    pub(crate) fn into_head(self) -> Result<(HeaderMap, Extensions)> {
+        let (jar, pending, mut extensions) = self.finish()?;
+        if let Some(pending) = pending {
+            extensions.insert(pending);
+        }
+        let (parts, _) = (jar, ()).into_response().into_parts();
+        let mut headers = HeaderMap::new();
+        for cookie in parts.headers.get_all(header::SET_COOKIE) {
+            headers.append(header::SET_COOKIE, cookie.clone());
+        }
+        Ok((headers, extensions))
+    }
+
     /// The cookies to send and the store writes to make.
     fn finalize(self) -> Result<(SignedCookies, Option<Pending>)> {
         let Self {
@@ -898,22 +927,12 @@ impl IntoResponseParts for Session {
     type Error = Response;
 
     fn into_response_parts(self, res: ResponseParts) -> Result<ResponseParts, Self::Error> {
-        let server_side = self.server.is_some();
-        let fresh = self
-            .flash
-            .seeded
-            .then(|| FreshFlash(self.flash.fresh.clone()));
-        match self.finalize() {
-            Ok((jar, pending)) => {
+        match self.finish() {
+            Ok((jar, pending, marks)) => {
                 let mut res = jar
                     .into_response_parts(res)
                     .map_err(|never| match never {})?;
-                if server_side {
-                    res.extensions_mut().insert(Handled);
-                }
-                if let Some(fresh) = fresh {
-                    res.extensions_mut().insert(fresh);
-                }
+                res.extensions_mut().extend(marks);
                 if let Some(mut pending) = pending {
                     if let Some(earlier) = res.extensions_mut().remove::<Pending>() {
                         pending.ops.splice(0..0, earlier.ops);
@@ -997,16 +1016,17 @@ impl<S: Send + Sync> FromRequestParts<S> for Flash {
 /// How [`CurrentUser`] loads the signed-in user from the id in the session.
 ///
 /// ```rust,ignore
-/// use loco_rs::{auth::session::SessionUser, prelude::*};
-/// use crate::models::_entities::users;
+/// use loco_rs::prelude::*;
+///
+/// use super::session::Session;
 ///
 /// #[async_trait]
-/// impl SessionUser for users::Model {
-///     async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-///         Ok(users::Entity::find()
-///             .filter(users::Column::Pid.eq(id))
-///             .one(&ctx.db)
-///             .await?)
+/// impl SessionUser for User {
+///     async fn find_by_session_id(_ctx: &AppContext, token: &str) -> Result<Option<Self>> {
+///         let Some(session) = Session::find_by(Session::token.eq(token)).await? else {
+///             return Ok(None);
+///         };
+///         Ok(Some(Self::find(session.user_id).await?))
 ///     }
 /// }
 /// ```
@@ -1082,18 +1102,21 @@ pub struct MaybeCurrentUser<U>(pub Option<U>);
 #[derive(Clone)]
 struct Loaded<U>(Option<U>);
 
+/// `auth.strategies`, in order: the session cookie alone when not set.
+fn strategies(ctx: &AppContext) -> &[AuthStrategy] {
+    ctx.config
+        .auth
+        .as_ref()
+        .and_then(|auth| auth.strategies.as_deref())
+        .unwrap_or(&[AuthStrategy::Session])
+}
+
 pub(crate) async fn load<U: SessionUser>(parts: &mut Parts, ctx: &AppContext) -> Result<Option<U>> {
     if let Some(Loaded(user)) = parts.extensions.get::<Loaded<U>>() {
         return Ok(user.clone());
     }
-    let strategies = ctx
-        .config
-        .auth
-        .as_ref()
-        .and_then(|auth| auth.strategies.as_deref())
-        .unwrap_or(&[AuthStrategy::Session]);
     let mut user = None;
-    for strategy in strategies {
+    for strategy in strategies(ctx) {
         user = by_strategy(*strategy, parts, ctx).await?;
         if user.is_some() {
             break;
@@ -1124,6 +1147,50 @@ async fn by_strategy<U: SessionUser>(
             Ok(key) => U::find_by_api_key(ctx, &key).await,
             Err(_) => Ok(None),
         },
+    }
+}
+
+/// The id this request is signed in with: what
+/// [`SessionUser::find_by_session_id`] was given, whether the session cookie
+/// or a token carried it. Rails' `Current.session`, for ending the session on
+/// sign-out:
+///
+/// ```rust,ignore
+/// pub async fn destroy(SessionId(token): SessionId) -> Result<Response> {
+///     Session::end(&token).await?;
+///     format::render().status(StatusCode::NO_CONTENT).empty()
+/// }
+/// ```
+///
+/// It says nothing about whether the session is still good: take
+/// [`CurrentUser`] for who is signed in. A request with neither gets `401`.
+#[derive(Debug, Clone)]
+pub struct SessionId(pub String);
+
+impl<S> FromRequestParts<S> for SessionId
+where
+    AppContext: FromRef<S>,
+    S: Send + Sync,
+{
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let ctx = AppContext::from_ref(state);
+        for strategy in strategies(&ctx) {
+            let id = match strategy {
+                AuthStrategy::Session => Session::from_parts(parts, &ctx).await?.user_id(),
+                AuthStrategy::Jwt => match validate_jwt(&ctx, parts) {
+                    Ok(claims) => Some(claims.pid),
+                    Err(Error::Unauthorized(_)) => None,
+                    Err(err) => return Err(err),
+                },
+                AuthStrategy::ApiKey => None,
+            };
+            if let Some(id) = id {
+                return Ok(Self(id));
+            }
+        }
+        Err(Error::Unauthorized("sign in required".to_string()))
     }
 }
 
@@ -1669,6 +1736,30 @@ mod tests {
             opts(),
         );
         read_flash(&jar, &flash_cookie_name("s"))
+    }
+
+    #[test]
+    fn the_response_builder_sends_the_session() {
+        let signed_in = || session(&HeaderMap::new()).set_user_id("u-1");
+        let flashed = || {
+            let mut session = signed_in().flash("notice", "Saved").unwrap();
+            session.flash.seeded = true;
+            session
+        };
+
+        let res = crate::controller::format::render()
+            .session(flashed())
+            .unwrap()
+            .redirect("/")
+            .unwrap();
+
+        assert_eq!(res.status(), StatusCode::SEE_OTHER);
+        assert_eq!(res.headers()[header::LOCATION], "/");
+        assert!(res.extensions().get::<FreshFlash>().is_some());
+        let sent = |res: &Response| res.headers().get_all(header::SET_COOKIE).iter().count();
+        assert_eq!(sent(&res), sent(&respond(flashed())));
+        let back = session(&echo_cookies(&res));
+        assert_eq!(back.user_id().as_deref(), Some("u-1"));
     }
 
     #[test]

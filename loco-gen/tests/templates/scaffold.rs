@@ -6,8 +6,7 @@ use loco_gen::RRgen;
 use loco_gen::{collect_messages, generate, AppInfo, Component};
 use std::fs;
 
-/// Loco 1.0 ships a single scaffold flavor: view + controller + React-SPA
-/// frontend, built straight from `column::Column`. The field set here is the
+/// The scaffold of a React-SPA app: view, controller and frontend, built straight from `column::Column`. The field set here is the
 /// reference target from `examples/reference_spa`'s `post` resource
 /// (`title:string! content:text! status:enum:draft,published,archived!
 /// price:decimal! published_at:tstz`), so this snapshot doubles as the
@@ -49,7 +48,8 @@ fn can_generate() {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -186,7 +186,8 @@ fn can_generate_backend_only_without_frontend() {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .create()
@@ -228,7 +229,8 @@ fn scaffolding_a_second_resource_does_not_collide_on_import_names() {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -300,9 +302,9 @@ fn a_custom_foreign_key_column_name_reaches_the_dto() {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .create()
@@ -349,75 +351,21 @@ fn a_custom_foreign_key_column_name_reaches_the_dto() {
     );
 }
 
-/// The scaffold is authenticated by default: every handler takes an
-/// `auth::JWT` extractor, which is why a plain `curl` against a freshly
-/// scaffolded resource answers 401. `--no-auth` (`auth: false`) is the
-/// documented opt-out, and it has to remove the extractor from *every*
-/// handler -- leaving one behind produces a resource that is half-public,
-/// which is worse than either default.
+/// A scaffold's routes need a signed-in user, because every route of the app
+/// does. `--no-auth` (`auth: false`) draws them in `allow_unauthenticated`,
+/// and changes nothing else.
 #[test]
-fn no_auth_generates_public_handlers() {
-    // SAFETY: test-local env setup; no other thread reads the environment during this test.
-    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+fn no_auth_opens_the_routes() {
+    let fields = &[("title", "string!")];
+    let (closed, _, tree) = scaffold_with(fields, true);
+    let routes = fs::read_to_string(tree.root.join("src/routes.rs")).unwrap();
+    assert!(!routes.contains("allow_unauthenticated"), "{routes}");
 
-    let generate_with_auth = |auth: bool| {
-        let tree_fs = tree_fs::TreeBuilder::default()
-            .drop(true)
-            .add_empty("src/controllers/mod.rs")
-            .add_empty("src/views/mod.rs")
-            .add_empty("tests/models/mod.rs")
-            .add_empty("src/models/mod.rs")
-            .add("src/models/users.rs", "pub struct User {\n}\n")
-            .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
-            .add("src/routes.rs", ROUTES_RS)
-            .create()
-            .unwrap();
-
-        let rrgen = RRgen::with_working_dir(&tree_fs.root);
-        generate(
-            &rrgen,
-            Component::Scaffold {
-                name: "post".to_string(),
-                with_tz: true,
-                fields: vec![("title".to_string(), "string!".to_string())],
-                frontend: false,
-                auth,
-            },
-            &AppInfo {
-                app_name: "tester".to_string(),
-                working_dir: tree_fs.root.clone(),
-            },
-        )
-        .expect("Generation failed");
-
-        fs::read_to_string(tree_fs.root.join("src/controllers/posts.rs"))
-            .expect("controller file missing")
-    };
-
-    // Default: all five CRUD handlers are behind the JWT extractor.
-    let authenticated = generate_with_auth(true);
-    assert_eq!(
-        authenticated.matches("_auth: auth::JWT,").count(),
-        5,
-        "every scaffolded handler should be authenticated by default:\n{authenticated}"
-    );
-
-    // `--no-auth`: none of them are, and the file is otherwise unchanged.
-    let public = generate_with_auth(false);
-    assert!(
-        !public.contains("auth::JWT"),
-        "`--no-auth` should leave no JWT extractor behind:\n{public}"
-    );
-    assert_eq!(
-        public.matches("async fn ").count(),
-        5,
-        "`--no-auth` should drop the extractor, not any handler:\n{public}"
-    );
-    // Handlers query the request's own database, so none of them takes state.
-    assert!(
-        !public.contains("State("),
-        "handlers should not ask for the context:\n{public}"
-    );
+    let (public, _, tree) = scaffold_with(fields, false);
+    let routes = fs::read_to_string(tree.root.join("src/routes.rs")).unwrap();
+    assert!(routes.contains("allow_unauthenticated"), "{routes}");
+    assert_eq!(closed, public);
+    assert_eq!(public.matches("async fn ").count(), 5, "{public}");
 }
 
 /// The golden test above snapshots one field set, and a snapshot can only fail
@@ -452,7 +400,8 @@ fn boolean_columns_render_as_text_rather_than_as_an_empty_cell() {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -513,7 +462,8 @@ fn a_scaffolded_resource_is_linked_from_the_home_page() {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -569,7 +519,8 @@ fn the_list_links_on_the_same_column_the_show_page_titles_with() {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -626,9 +577,9 @@ fn a_scaffold_without_a_frontend_writes_no_typescript_bindings() {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .create()
@@ -680,7 +631,8 @@ fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
@@ -732,13 +684,13 @@ fn scaffold_leaves_validation_to_the_model() {
     }
     assert!(dto.contains("pub struct PostView"), "{dto}");
     assert!(dto.contains("pub category_id: i64"), "{dto}");
-    assert!(controller.contains("struct Params"), "{controller}");
+    assert!(controller.contains("pub struct PostParams"), "{controller}");
     assert!(
         controller.contains("Id::new(params.category_id)"),
         "{controller}"
     );
     assert!(
-        controller.contains("Json(params): Json<Params>"),
+        controller.contains("Json(params): Json<PostParams>"),
         "{controller}"
     );
 }
@@ -778,7 +730,8 @@ fn scaffold_wires_the_views_module_when_the_app_has_none() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/lib.rs", "pub mod app;\npub mod models;\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
@@ -805,7 +758,8 @@ fn scaffold_wires_the_views_module_when_the_app_has_none() {
     assert_eq!(lib.matches("pub mod views;").count(), 1, "{lib}");
 }
 
-fn scaffold_with_request_tests(fields: &[(&str, &str)], auth: bool) -> (String, String, String) {
+/// The controller, the request test and the app of a `post` scaffold.
+fn scaffold_with(fields: &[(&str, &str)], auth: bool) -> (String, String, tree_fs::Tree) {
     // SAFETY: test-local env setup; no other thread reads the environment during this test.
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
     let tree_fs = tree_fs::TreeBuilder::default()
@@ -815,7 +769,8 @@ fn scaffold_with_request_tests(fields: &[(&str, &str)], auth: bool) -> (String, 
         .add_empty("tests/models/mod.rs")
         .add("tests/requests/mod.rs", "mod auth;\n")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .create()
@@ -842,58 +797,90 @@ fn scaffold_with_request_tests(fields: &[(&str, &str)], auth: bool) -> (String, 
         fs::read_to_string(tree_fs.root.join("src/controllers/posts.rs")).unwrap(),
         fs::read_to_string(tree_fs.root.join("tests/requests/posts.rs"))
             .expect("request test missing"),
-        fs::read_to_string(tree_fs.root.join("tests/requests/mod.rs")).unwrap(),
+        tree_fs,
     )
 }
 
-/// A scaffold with a `user:references` field checks ownership on update and
-/// remove (403), and scopes reads to the owner (404), not only that a JWT is
-/// present.
+/// With a `user:references` field the rows are their owner's: the list holds
+/// only the caller's, and someone else's row answers 404 through
+/// `Post::owned_by`.
 #[test]
 fn scaffold_with_an_owner_checks_ownership() {
-    let (controller, _, _) =
-        scaffold_with_request_tests(&[("title", "string"), ("user", "references")], true);
+    let (controller, _, tree) = scaffold_with(&[("title", "string"), ("user", "references")], true);
     assert_eq!(
-        controller.matches("JWTWithUser<User>").count(),
+        controller.matches("CurrentUser<User>").count(),
         5,
         "{controller}"
     );
     assert_eq!(
-        controller.matches("StatusCode::FORBIDDEN").count(),
-        2,
-        "{controller}"
-    );
-    // Reads answer 404 for someone else's row, and the list only holds the
-    // caller's rows.
-    assert_eq!(
-        controller.matches("return not_found();").count(),
-        1,
+        controller.matches(".owned_by(&user)?").count(),
+        3,
         "{controller}"
     );
     assert!(
-        controller.contains(".filter(Post::user_id.eq(auth.user.id))"),
+        controller.contains("Post::filter(Post::user_id.eq(user.id))"),
         "{controller}"
     );
+    assert!(!controller.contains("params.user_id"), "{controller}");
+    let model = fs::read_to_string(tree.root.join("src/models/post.rs")).unwrap();
+    assert!(model.contains("if self.user_id == user.id {"), "{model}");
+    assert!(model.contains("Err(Error::NotFound)"), "{model}");
 }
 
-/// Without an owner column there is nothing to compare, so only the JWT is required.
+/// Without an owner column there is nothing to compare.
 #[test]
 fn scaffold_without_an_owner_has_no_ownership_check() {
-    let (controller, _, _) = scaffold_with_request_tests(&[("title", "string")], true);
-    assert!(!controller.contains("FORBIDDEN"), "{controller}");
+    let (controller, _, tree) = scaffold_with(&[("title", "string")], true);
+    assert!(!controller.contains("owned_by"), "{controller}");
+    let model = fs::read_to_string(tree.root.join("src/models/post.rs")).unwrap();
+    assert!(!model.contains("owned_by"), "{model}");
+}
+
+/// One way to write each part: the row comes from `Record`, the body from
+/// `PostView::new`, the list from `Pager`, and a status or a header from
+/// `format::render()`.
+#[test]
+fn scaffold_handlers_are_written_the_documented_way() {
+    let (controller, _, tree) = scaffold_with(&[("title", "string!")], true);
+    assert_eq!(
+        controller.matches("Record(post): Record<Post>").count(),
+        3,
+        "{controller}"
+    );
+    for part in [
+        "format::json(Pager::from(page.map(|post| PostView::new(&post))))",
+        ".status(StatusCode::CREATED)",
+        ".header(header::LOCATION, location)",
+        "format::render().status(StatusCode::NO_CONTENT).empty()",
+        "Json(params): Json<PostParams>",
+    ] {
+        assert!(controller.contains(part), "{part}: {controller}");
+    }
+    for old in [
+        "Post::find(",
+        "into_response",
+        "auth::JWT",
+        "PostView::from",
+    ] {
+        assert!(!controller.contains(old), "{old}: {controller}");
+    }
+    let view = fs::read_to_string(tree.root.join("src/views/posts.rs")).unwrap();
+    assert!(view.contains("pub fn new(post: &Post) -> Self"), "{view}");
+    assert!(!view.contains("impl From<Post>"), "{view}");
 }
 
 /// `generate scaffold` writes a request test for the CRUD routes and registers it.
 #[test]
 fn scaffold_writes_a_request_test() {
-    let (_, test, tests_mod) = scaffold_with_request_tests(&[("title", "string")], true);
+    let (_, test, tree) = scaffold_with(&[("title", "string")], true);
+    let tests_mod = fs::read_to_string(tree.root.join("tests/requests/mod.rs")).unwrap();
     assert!(tests_mod.contains("mod posts;"), "{tests_mod}");
     assert!(test.contains("create_show_update_and_remove"), "{test}");
-    assert!(test.contains("requires_a_token"), "{test}");
+    assert!(test.contains("requires_a_sign_in"), "{test}");
 
-    let (_, public, _) = scaffold_with_request_tests(&[("title", "string")], false);
+    let (_, public, _) = scaffold_with(&[("title", "string")], false);
     assert!(public.contains("create_show_update_and_remove"), "{public}");
-    assert!(!public.contains("requires_a_token"), "{public}");
+    assert!(!public.contains("requires_a_sign_in"), "{public}");
 }
 
 /// Scaffold `name` (singular) into a tree whose `tests/mod.rs` is `tests_mod`
@@ -911,7 +898,8 @@ fn scaffold_named(
         .add_empty("src/views/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS);
     if let Some(content) = tests_mod {
@@ -942,31 +930,18 @@ fn scaffold_named(
 }
 
 /// `cargo fmt` sorts a `use` tree, so the generated imports must already be in
-/// that order: `comments` sorts before `common`, `widgets` after `users`.
+/// that order: `post` sorts before `user`, `widget` after it.
 #[test]
 fn scaffold_imports_are_in_rustfmt_order() {
-    let (controller, _, _tree) = scaffold_named("comment", &[("user", "references")], None);
-    let dtos = controller
-        .find("comments::CommentView")
-        .expect("comments dto import");
-    let common = controller.find("common::Page").expect("common import");
-    assert!(dtos < common, "{controller}");
-
     let (controller, _, _tree) = scaffold_named("widget", &[("user", "references")], None);
-    let users = controller
-        .find("models::users::User")
-        .expect("users import");
-    let widgets = controller.find("models::widget::").expect("model import");
-    assert!(users < widgets, "{controller}");
+    assert!(
+        controller.contains("models::{user::User, widget::Widget},"),
+        "{controller}"
+    );
 
     let (controller, _, _tree) = scaffold_named("post", &[("user", "references")], None);
     assert!(
-        controller.find("common::Page").unwrap() < controller.find("posts::PostView").unwrap(),
-        "{controller}"
-    );
-    assert!(
-        controller.find("models::post::Post").unwrap()
-            < controller.find("models::users::User").unwrap(),
+        controller.contains("models::{post::Post, user::User},"),
         "{controller}"
     );
 }
@@ -1095,4 +1070,82 @@ fn an_inertia_app_without_a_sign_in_is_told_and_left_alone() {
         routes.contains("resources!(controllers::posts)"),
         "{routes}"
     );
+}
+
+/// An app that renders Tera views gets HTML pages for all seven actions.
+#[test]
+fn an_html_app_gets_pages() {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let mut settings = insta::Settings::clone_current();
+    settings.set_prepend_module_to_snapshot(false);
+    settings.set_snapshot_suffix("scaffold_html");
+    let _guard = settings.bind_to_scope();
+
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("src/views/mod.rs")
+        .add_empty("tests/models/mod.rs")
+        .add("tests/requests/mod.rs", "mod greetings;\n")
+        .add_empty("src/models/mod.rs")
+        .add_empty("src/initializers/view_engine.rs")
+        .add("src/models/user.rs", "pub struct User {\n}\n")
+        .add("src/models/session.rs", "pub struct Session {\n}\n")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/routes.rs", ROUTES_RS)
+        .create()
+        .unwrap();
+    let fields = [
+        ("title", "string!"),
+        ("status", "enum:draft,published!"),
+        ("views", "int"),
+        ("live", "bool!"),
+        ("published_at", "tstz"),
+        ("meta", "json!"),
+        ("user", "references"),
+    ];
+    generate(
+        &RRgen::with_working_dir(&tree.root),
+        Component::Scaffold {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: fields
+                .iter()
+                .map(|(n, s)| ((*n).to_string(), (*s).to_string()))
+                .collect(),
+            frontend: false,
+            auth: true,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree.root.clone(),
+        },
+    )
+    .unwrap();
+    let read = |path: &str| {
+        fs::read_to_string(tree.root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+    };
+    for file in [
+        "src/controllers/posts.rs",
+        "tests/requests/posts.rs",
+        "assets/views/posts/index.html",
+        "assets/views/posts/show.html",
+        "assets/views/posts/new.html",
+        "assets/views/posts/edit.html",
+        "assets/views/posts/_form.html",
+    ] {
+        assert_snapshot!(
+            format!("generate[{}]", file.replace(['/', '.'], "_")),
+            read(file)
+        );
+    }
+    let controller = read("src/controllers/posts.rs");
+    for action in [
+        "index", "show", "new", "create", "edit", "update", "destroy",
+    ] {
+        assert!(controller.contains(&format!("pub async fn {action}(")));
+    }
+    assert!(read("src/routes.rs").contains("routes.resources(resources!(controllers::posts));"));
+    assert!(!tree.root.join("frontend").exists());
 }

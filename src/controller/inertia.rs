@@ -226,9 +226,42 @@ pub struct Inertia {
     error_bag: Option<String>,
     flashed: Flashed,
     shared: Map<String, Value>,
+    #[cfg(feature = "auth")]
+    head: Option<(axum::http::HeaderMap, axum::http::Extensions)>,
 }
 
 impl Inertia {
+    /// Send `session` with the response: what the handler changed in it, and
+    /// its flash.
+    ///
+    /// ```rust,ignore
+    /// let session = session.flash("notice", "Post was created.")?;
+    /// inertia.session(session)?.redirect(&path(show, &post)?)
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// When the cookie key is unavailable, or the session does not fit in a
+    /// cookie.
+    #[cfg(feature = "auth")]
+    pub fn session(mut self, session: crate::auth::session::Session) -> Result<Self> {
+        self.head = Some(session.into_head()?);
+        Ok(self)
+    }
+
+    /// `res`, with the session given to [`session`](Self::session).
+    #[cfg_attr(not(feature = "auth"), allow(unused_mut, clippy::unused_self))]
+    fn finish(&self, mut res: Response) -> Response {
+        #[cfg(feature = "auth")]
+        if let Some((headers, extensions)) = &self.head {
+            for (name, value) in headers {
+                res.headers_mut().append(name, value.clone());
+            }
+            res.extensions_mut().extend(extensions.clone());
+        }
+        res
+    }
+
     /// Props every page of this request carries, besides its own (Rails'
     /// `inertia_share`). The page's own props win a clash.
     #[must_use]
@@ -268,7 +301,7 @@ impl Inertia {
             res.headers_mut().append(header::SET_COOKIE, cookie);
         }
         vary(&mut res);
-        Ok(res)
+        Ok(self.finish(res))
     }
 
     /// The page object of the protocol: `component`, `props`, `url`,
@@ -329,7 +362,7 @@ impl Inertia {
     /// When `to` is not a valid header value.
     pub fn redirect(&self, to: &str) -> Result<Response> {
         if self.is_visit && !self.is_prefetch && to.contains('#') {
-            return conflict(X_INERTIA_REDIRECT, to);
+            return Ok(self.finish(conflict(X_INERTIA_REDIRECT, to)?));
         }
         let status = if matches!(self.method, Method::PUT | Method::PATCH | Method::DELETE)
             || self.method.as_str() == "QUERY"
@@ -341,7 +374,7 @@ impl Inertia {
         let mut res = status.into_response();
         res.headers_mut().insert(header::LOCATION, address(to)?);
         vary(&mut res);
-        Ok(res)
+        Ok(self.finish(res))
     }
 
     /// Send the client to an address it must load itself, such as another
@@ -355,7 +388,7 @@ impl Inertia {
         if !self.is_visit {
             return self.redirect(to);
         }
-        conflict(X_INERTIA_LOCATION, to)
+        Ok(self.finish(conflict(X_INERTIA_LOCATION, to)?))
     }
 
     fn html(&self, page: &Value) -> Result<String> {
@@ -509,6 +542,8 @@ where
                 .map(str::to_string),
             flashed: Flashed::from_parts(parts),
             shared: Map::new(),
+            #[cfg(feature = "auth")]
+            head: None,
         })
     }
 }
@@ -734,6 +769,8 @@ mod tests {
             error_bag: None,
             flashed: Flashed::default(),
             shared: Map::new(),
+            #[cfg(feature = "auth")]
+            head: None,
         };
         assert!(inertia.page("Home", vec![1, 2]).is_err());
     }

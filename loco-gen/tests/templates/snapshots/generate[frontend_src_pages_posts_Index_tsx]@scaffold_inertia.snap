@@ -3,16 +3,17 @@ source: loco-gen/tests/templates/scaffold.rs
 expression: read(file)
 ---
 import { Head, Link, router, usePage } from '@inertiajs/react'
-import type { Page } from '../../bindings/Page'
+import type { Pager } from '../../pager'
 import type { PostView } from '../../bindings/PostView'
 
 interface Props {
-  posts: Page<PostView>
+  posts: Pager<PostView>
 }
 
 export default function Index({ posts }: Props) {
   const { flash } = usePage()
-  const { items, page, page_size, total_pages } = posts
+  const { results, pagination } = posts
+  const { page, page_size, total_pages } = pagination
 
   return (
     <main>
@@ -36,7 +37,7 @@ export default function Index({ posts }: Props) {
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => (
+          {results.map((item) => (
             <tr key={item.id}>
               <td>
                 <Link href={`/posts/${item.id}`}>{item.title}</Link>

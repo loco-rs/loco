@@ -4,13 +4,11 @@ use crate::RRgen;
 use serde_json::json;
 use std::path::Path;
 
-/// Loco 1.0 ships a single controller flavor (JSON API). `actions` names the
-/// handlers to stub out in the generated controller.
+/// A JSON controller, its routes and a request test. `actions` names the
+/// handlers to stub out.
 ///
-/// `auth` adds an `auth::JWT` extractor to every generated handler. A bare
-/// controller is public by default — it has nothing to protect until you write
-/// the body — so this is opt-in (`--auth`), the mirror of the scaffold's
-/// opt-out `--no-auth`.
+/// In an app with authentication the routes need a signed-in user, unless
+/// `auth` is off (`--no-auth`), which draws them in `allow_unauthenticated`.
 pub fn generate(
     rrgen: &RRgen,
     name: &str,
@@ -45,11 +43,14 @@ pub fn generate(
             "member": member,
         }));
     }
-    let mut vars =
-        json!({"name": name, "actions": stubs, "auth": auth, "pkg_name": appinfo.app_name});
     let protected = r#gen::has_authentication(rrgen);
-    vars["extractor"] = json!(auth && !protected);
-    vars["closed"] = json!(auth || protected);
+    let vars = json!({
+        "name": name,
+        "actions": stubs,
+        "closed": auth && protected,
+        "open": !auth && protected,
+        "pkg_name": appinfo.app_name,
+    });
     r#gen::render_template(rrgen, Path::new("controller/api"), &vars)
 }
 

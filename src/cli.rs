@@ -210,12 +210,6 @@ enum Commands {
         /// print out the current configurations.
         #[arg(short, long, action)]
         config: bool,
-        /// Deprecated alias for `--environment production`.
-        ///
-        /// Checks the production environment, skipping the ones that only make
-        /// sense on a development machine.
-        #[arg(short, long, action)]
-        production: bool,
         /// Check that every file under `src/{controllers,jobs,tasks,mailers,
         /// initializers}` is declared with `mod`, and that every job and task is
         /// registered in `src/app.rs`.
@@ -440,20 +434,10 @@ After running the migration, follow these steps to complete the process:
         #[arg(long, action)]
         without_tz: bool,
 
-        /// Generate public routes. Scaffolded handlers take an `auth::JWT`
-        /// extractor by default, so they answer 401 without a bearer token.
+        /// Let anyone reach the routes. By default they need a signed-in user,
+        /// which takes an app with authentication.
         #[arg(long, action)]
         no_auth: bool,
-
-        /// Deprecated in 1.0: generators are adaptive now. Accepted so existing
-        /// commands keep working — `--api` is a no-op, `--html`/`--htmx` explain
-        /// the React SPA move. Hidden to keep the new CLI surface clean.
-        #[arg(long, action, hide = true)]
-        api: bool,
-        #[arg(long, action, hide = true)]
-        html: bool,
-        #[arg(long, action, hide = true)]
-        htmx: bool,
 
         /// Model fields, eg. title:string hits:int
         #[clap(value_parser = parse_key_val::<String,String>)]
@@ -468,8 +452,8 @@ After running the migration, follow these steps to complete the process:
   - Generate a controller with actions:
       $ cargo loco generate controller posts list remove update
 
-  - Generate a controller whose routes require a JWT:
-      $ cargo loco generate controller posts --auth
+  - Generate a controller anyone can reach, in an app with authentication:
+      $ cargo loco generate controller posts --no-auth
 ",
     "Examples:".bold().underline()
 ))]
@@ -477,21 +461,11 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
 
-        /// Add an `auth::JWT` extractor to every generated handler. A generated
-        /// controller is public by default — the mirror of scaffold's
-        /// `--no-auth`.
+        /// Let anyone reach the routes. In an app with authentication every
+        /// route needs a signed-in user by default; an app without it has only
+        /// public routes.
         #[arg(long, action)]
-        auth: bool,
-
-        /// Deprecated in 1.0: generators are adaptive now. Accepted so existing
-        /// commands keep working — `--api` is a no-op, `--html`/`--htmx` explain
-        /// the React SPA move. Hidden to keep the new CLI surface clean.
-        #[arg(long, action, hide = true)]
-        api: bool,
-        #[arg(long, action, hide = true)]
-        html: bool,
-        #[arg(long, action, hide = true)]
-        htmx: bool,
+        no_auth: bool,
 
         /// Actions
         actions: Vec<String>,
@@ -571,36 +545,6 @@ After running the migration, follow these steps to complete the process:
     },
 }
 
-/// Handle the scaffold/controller "kind" flags that 1.0's adaptive generators
-/// removed (`--api` / `--html` / `--htmx`).
-///
-/// Scaffold now auto-detects headless vs. clientside from the app's `frontend/`,
-/// and controllers are always API controllers — so no kind flag is needed. We
-/// still *accept* the old flags (rather than letting clap reject them with a
-/// cryptic `unexpected argument` error) so existing tutorials, blog posts, and
-/// muscle memory keep working: `--api` is a no-op, `--html`/`--htmx` point at
-/// the React SPA that replaced server-rendered views.
-#[cfg(debug_assertions)]
-// `html` and `htmx` are the flag names users typed; they cannot be renamed apart.
-#[allow(clippy::similar_names)]
-fn warn_legacy_scaffold_kind(api: bool, html: bool, htmx: bool) -> crate::Result<()> {
-    if html || htmx {
-        return Err(crate::Error::string(
-            "`--html`/`--htmx` view scaffolds were replaced by the React SPA frontend in 1.0. \
-             Generators are adaptive now: scaffold emits the React frontend automatically when \
-             the app has a `frontend/`, and only the typed backend otherwise — no kind flag \
-             needed. See https://loco.rs/docs/how-to/use-generators/",
-        ));
-    }
-    if api {
-        eprintln!(
-            "note: `--api` is no longer needed — generators are adaptive in 1.0 (headless by \
-             default, React frontend when the app has one)."
-        );
-    }
-    Ok(())
-}
-
 #[cfg(debug_assertions)]
 impl ComponentArg {
     fn into_gen_component(self, config: &Config) -> crate::Result<loco_gen::Component> {
@@ -630,12 +574,8 @@ impl ComponentArg {
                 name,
                 without_tz,
                 no_auth,
-                api,
-                html,
-                htmx,
                 fields,
             } => {
-                warn_legacy_scaffold_kind(api, html, htmx)?;
                 Ok(loco_gen::Component::Scaffold {
                     name,
                     with_tz: !without_tz,
@@ -649,19 +589,13 @@ impl ComponentArg {
             }
             Self::Controller {
                 name,
-                auth,
-                api,
-                html,
-                htmx,
+                no_auth,
                 actions,
-            } => {
-                warn_legacy_scaffold_kind(api, html, htmx)?;
-                Ok(loco_gen::Component::Controller {
-                    name,
-                    actions,
-                    auth,
-                })
-            }
+            } => Ok(loco_gen::Component::Controller {
+                name,
+                actions,
+                auth: !no_auth,
+            }),
             Self::Task { name } => Ok(loco_gen::Component::Task { name }),
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
             #[cfg(loco_db)]
@@ -1368,24 +1302,6 @@ async fn main_with<H: Hooks>(mut cli: Cli) -> Result<Reply, CliError> {
         .clone()
         .unwrap_or_else(resolve_from_env)
         .into();
-    // `doctor --production` used to be a filter over which checks ran, while the
-    // config it checked stayed whatever the ambient environment resolved to —
-    // `development` unless LOCO_ENV said otherwise. On a server that had not set
-    // LOCO_ENV, it reported a clean bill of health for the development database
-    // and never opened the production config at all. Resolve it here, before
-    // anything is loaded, so the flag selects the environment it names.
-    let environment = match cli.command {
-        Commands::Doctor {
-            production: true, ..
-        } if environment != Environment::Production => {
-            eprintln!(
-                "`doctor --production` is deprecated; use `--environment production` (or set \
-                 LOCO_ENV). Checking the production environment."
-            );
-            Environment::Production
-        }
-        _ => environment,
-    };
 
     show_logs(&cli.command, &environment, cli.output);
 
@@ -1535,7 +1451,6 @@ async fn dispatch_common<H: Hooks>(
         }
         Commands::Doctor {
             config: config_arg,
-            production: _,
             wiring,
         } => {
             if config_arg {
@@ -2284,62 +2199,6 @@ mod tests {
     }
 
     #[test]
-    fn legacy_api_flag_is_a_noop() {
-        // `--api` is the headless default now — accepted, generation proceeds.
-        assert!(warn_legacy_scaffold_kind(true, false, false).is_ok());
-        assert!(warn_legacy_scaffold_kind(false, false, false).is_ok());
-    }
-
-    #[test]
-    fn legacy_html_htmx_flags_error_with_guidance() {
-        let html = warn_legacy_scaffold_kind(false, true, false)
-            .unwrap_err()
-            .to_string();
-        assert!(html.contains("React SPA"), "got: {html}");
-        let htmx = warn_legacy_scaffold_kind(false, false, true)
-            .unwrap_err()
-            .to_string();
-        assert!(htmx.contains("React SPA"), "got: {htmx}");
-    }
-
-    // Regression for #1790: the 1.0 adaptive rebuild removed the scaffold/
-    // controller kind flags, so `--api` (straight from the tutorials) failed
-    // clap with `error: unexpected argument '--api' found`. They must still
-    // PARSE so existing commands keep working.
-    #[test]
-    fn generate_controller_still_accepts_legacy_kind_flags() {
-        for flag in ["--api", "--html", "--htmx"] {
-            let parsed =
-                Cli::try_parse_from(["loco", "generate", "controller", "notes", "list", flag]);
-            assert!(
-                parsed.is_ok(),
-                "controller {flag} should parse, got: {:?}",
-                parsed.err()
-            );
-        }
-    }
-
-    #[cfg(loco_db)]
-    #[test]
-    fn generate_scaffold_still_accepts_legacy_kind_flags() {
-        for flag in ["--api", "--html", "--htmx"] {
-            let parsed = Cli::try_parse_from([
-                "loco",
-                "generate",
-                "scaffold",
-                "posts",
-                "title:string",
-                flag,
-            ]);
-            assert!(
-                parsed.is_ok(),
-                "scaffold {flag} should parse, got: {:?}",
-                parsed.err()
-            );
-        }
-    }
-
-    #[test]
     fn task_takes_raw_trailing_args() {
         let cli = Cli::try_parse_from([
             "loco",
@@ -2366,6 +2225,19 @@ mod tests {
             panic!("expected task command")
         };
         assert!(params.is_empty());
+    }
+
+    #[test]
+    fn removed_flags_are_usage_errors() {
+        for args in [
+            &["loco", "doctor", "--production"][..],
+            &["loco", "generate", "controller", "posts", "--api"],
+            &["loco", "generate", "controller", "posts", "--auth"],
+            &["loco", "generate", "scaffold", "post", "--html"],
+        ] {
+            let err = Cli::try_parse_from(args).err().expect("the flag is gone");
+            assert_eq!(err.exit_code(), 2, "{args:?}");
+        }
     }
 
     // ---- the CLI output contract (see `cli::output`) -------------------

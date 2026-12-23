@@ -32,7 +32,7 @@ async fn list_responds_ok() -> Result<()> {
 }
 {% if auth %}
 #[tokio::test]
-async fn requires_a_token() -> Result<()> {
+async fn requires_a_sign_in() -> Result<()> {
     let app = boot_test::<App>().await?;
 
     let res = app.request.get("/api/{{ snake_plural }}").await;
@@ -63,8 +63,7 @@ async fn create_show_update_and_remove() -> Result<()> {
 
     let created = app.request.post("/api/{{ snake_plural }}").json(&payload()).await;
     created.assert_status(axum::http::StatusCode::CREATED);
-    let id = created.json::<serde_json::Value>()["id"].clone();
-    let path = format!("/api/{{ snake_plural }}/{id}");
+    let path = created.header("location").to_str().unwrap().to_string();
 
     let shown = app.request.get(&path).await;
     shown.assert_status_ok();

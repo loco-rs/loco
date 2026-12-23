@@ -56,6 +56,8 @@ use crate::{config::ValidationResponse, errors::Error, Result};
 
 mod backtrace;
 pub mod extractor;
+#[cfg(feature = "with-db")]
+pub mod form;
 pub mod format;
 pub mod inertia;
 pub mod jobs_dashboard;

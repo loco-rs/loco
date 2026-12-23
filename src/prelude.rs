@@ -49,13 +49,11 @@ pub use crate::auth::{
     Authentication, RequireAuthentication,
 };
 #[cfg(feature = "auth")]
-pub use crate::controller::extractor::auth;
-#[cfg(feature = "auth")]
 pub use crate::controller::extractor::webhook::{SignedWebhook, WebhookSource};
 #[cfg(feature = "auth")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
 #[cfg(loco_db)]
-pub use crate::model::{Authenticable, ModelError, ModelResult};
+pub use crate::model::{ModelError, ModelResult};
 #[cfg(loco_db)]
 pub use crate::model::{TenantModel, TenantQueryExt};
 pub use crate::{

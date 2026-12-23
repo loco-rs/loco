@@ -5,7 +5,7 @@ expression: collect_messages(&gen_result)
 * Migration for `post` added! Apply it with `$ cargo loco db migrate`.
 * Model `Post` added in `src/models/post.rs`.
 * A test for model `Post` was added. Run with `cargo test`.
-* Controller `Post` was added successfully. Its routes require a JWT — re-run with `--no-auth` to generate public routes.
+* Controller `Post` was added successfully. Its routes require a signed-in user — re-run with `--no-auth` to generate public routes.
 * Request test for `posts` was added successfully.
 * View `PostView` was added successfully.
 * Frontend API hooks `posts.ts` were added successfully.

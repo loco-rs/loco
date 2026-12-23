@@ -80,16 +80,14 @@ pub async fn create(
     let by_email = User::email.eq(params.email.as_str());
     let Some(user) = User::authenticate_by(by_email, &params.password).await? else {
         let cookies = cookies.flash("alert", "Try another email address or password.")?;
-        return Ok((cookies, inertia.redirect(&path(new, ())?)?).into_response());
+        return inertia.session(cookies)?.redirect(&path(new, ())?);
     };
     let agent = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok());
     let session = Session::start(&user, ip, agent).await?;
     let return_to = params.return_to.as_deref().and_then(safe_return_to);
-    Ok((
-        cookies.renew().set_user_id(session.token),
-        inertia.redirect(return_to.as_deref().unwrap_or("/"))?,
-    )
-        .into_response())
+    inertia
+        .session(cookies.renew().set_user_id(session.token))?
+        .redirect(return_to.as_deref().unwrap_or("/"))
 }
 
 /// Signs out.
@@ -101,5 +99,7 @@ pub async fn destroy(inertia: Inertia, cookies: Cookies) -> Result<Response> {
     if let Some(token) = cookies.user_id() {
         Session::end(&token).await?;
     }
-    Ok((cookies.clear(), inertia.redirect(&path(new, ())?)?).into_response())
+    inertia
+        .session(cookies.clear())?
+        .redirect(&path(new, ())?)
 }

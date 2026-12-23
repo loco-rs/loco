@@ -10,22 +10,24 @@ use crate::{
     model, render_template, AppInfo, GenerateResults, Result,
 };
 
-/// Loco 1.0 ships a single scaffold flavor built straight from
-/// `column::Column` (the single source of truth for column type
-/// information) via [`build_api_context`]. It is **adaptive**: the typed
-/// backend (`src/views/<plural>.rs` + `src/controllers/<plural>.rs`) is always
-/// emitted, so a headless/REST app gets a typed resource; the React-SPA
-/// frontend (`frontend/src/api/<plural>.ts` + `frontend/src/pages/<plural>/
-/// *.tsx` + the `routes.tsx` injection) is emitted only when `frontend` is
-/// `true` -- i.e. the app has a clientside `frontend/` -- so non-SPA apps get
-/// no orphan frontend files. An app whose frontend is Inertia gets pages for
-/// all seven actions instead of the JSON API.
+/// Which pages a scaffold writes, by the app it runs in.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Flavor {
+    /// A JSON API under `/api`, and React pages over it when the app has a
+    /// client-side `frontend/`.
+    Api { frontend: bool },
+    /// All seven actions, as Inertia pages.
+    Inertia,
+    /// All seven actions, as HTML pages in `assets/views`.
+    Html,
+}
+
+/// The model, its view type and its controller, with request tests. An app
+/// that renders Tera views gets HTML pages for all seven actions, an Inertia
+/// app gets React pages for them, and any other a JSON API.
 ///
-/// `auth` controls whether the generated handlers take an `auth::JWT`
-/// extractor. It defaults to `true` at the CLI (secure by default) — `--no-auth`
-/// turns it off for a public resource. Note that the frontend templates are
-/// unaffected either way: the SPA sends the bearer token when it has one, and a
-/// public API simply ignores it.
+/// `auth` is the default: the routes need a signed-in user. `--no-auth` draws
+/// them in `allow_unauthenticated`.
 pub fn generate(
     rrgen: &RRgen,
     name: &str,
@@ -49,11 +51,18 @@ pub fn generate(
              generate the model (`generate model`) and write the controller by hand"
         )));
     }
-    let inertia = crate::is_inertia(&appinfo.working_dir);
-    if inertia && auth && !crate::has_authentication(rrgen) {
+    let flavor = if crate::is_inertia(&appinfo.working_dir) {
+        Flavor::Inertia
+    } else if !frontend && rrgen.exists("src/initializers/view_engine.rs") {
+        Flavor::Html
+    } else {
+        Flavor::Api { frontend }
+    };
+    let protected = crate::has_authentication(rrgen);
+    if auth && !protected {
         return Err(crate::Error::Message(
-            "this app has no sign-in to put the pages behind: run `cargo loco generate \
-             authentication` first, or pass `--no-auth` for pages anyone can open"
+            "this app has no sign-in to put the scaffold behind: run `cargo loco generate \
+             authentication` first, or pass `--no-auth` for one anyone can open"
                 .to_string(),
         ));
     }
@@ -70,47 +79,80 @@ pub fn generate(
     // no frontend that conjured a `frontend/` tree out of nothing every time
     // the suite ran, so the attribute has to follow the same condition the
     // frontend templates do.
-    api_vars["frontend"] = serde_json::Value::Bool(frontend || inertia);
+    api_vars["frontend"] = serde_json::Value::Bool(frontend || flavor == Flavor::Inertia);
 
-    // Behind the app's own sign-in the handlers take `CurrentUser`; an app
-    // written before that has JWT extractors on each.
-    let protected = crate::has_authentication(rrgen);
     let user_module = model::model_module(rrgen, "user");
     api_vars["model_after_users"] = json!(model_module > user_module);
     api_vars["user_module"] = json!(user_module);
-    api_vars["extractor"] = json!(auth && !protected);
     api_vars["open"] = json!(!auth && protected);
-    api_vars["owner_param"] = json!(if protected {
-        "CurrentUser(user): CurrentUser<User>"
-    } else {
-        "auth: auth::JWTWithUser<User>"
-    });
-    api_vars["owner_id"] = json!(if protected { "user.id" } else { "auth.user.id" });
 
-    if inertia {
-        // The view is the same; the controller renders pages with it.
-        for templates in ["scaffold/api/view.t", "scaffold/inertia"] {
-            let res = render_template(rrgen, Path::new(templates), &api_vars)?;
-            gen_result.rrgen.extend(res.rrgen);
-            gen_result.local_templates.extend(res.local_templates);
-        }
-        return Ok(gen_result);
+    let templates: &[&str] = match flavor {
+        Flavor::Api { frontend: false } => &["scaffold/api"],
+        Flavor::Api { frontend: true } => &["scaffold/api", "scaffold/frontend"],
+        // The view type is the same; the controller renders pages with it.
+        Flavor::Inertia => &["scaffold/api/view.t", "scaffold/inertia"],
+        Flavor::Html => &["scaffold/api/view.t", "scaffold/html"],
+    };
+    for template in templates {
+        let res = render_template(rrgen, Path::new(template), &api_vars)?;
+        gen_result.rrgen.extend(res.rrgen);
+        gen_result.local_templates.extend(res.local_templates);
     }
-
-    // Backend (view + controller) -- always emitted.
-    let res = render_template(rrgen, Path::new("scaffold/api"), &api_vars)?;
-    gen_result.rrgen.extend(res.rrgen);
-    gen_result.local_templates.extend(res.local_templates);
-
-    // Frontend (React Query hooks + pages + routes injection) -- only when the
-    // app has a clientside frontend.
-    if frontend {
-        let fres = render_template(rrgen, Path::new("scaffold/frontend"), &api_vars)?;
-        gen_result.rrgen.extend(fres.rrgen);
-        gen_result.local_templates.extend(fres.local_templates);
-    }
-
     Ok(gen_result)
+}
+
+/// What the HTML form needs to know about a column: how the submitted text is
+/// read (`form_attr`), the control's `type` and `step`, the value of an empty
+/// form (a Tera literal) and the text the generated test sends.
+fn html_form(col: &Column) -> Value {
+    let reader = |name: &str| {
+        let optional = if col.nullable { "default, " } else { "" };
+        format!("#[serde({optional}deserialize_with = \"loco_rs::controller::form::{name}\")]")
+    };
+    let is_checkbox = frontend_input_kind(col) == "checkbox";
+    let form_attr = match &col.kind {
+        _ if is_json_text(col) && col.nullable => Some(reader("json_or_none")),
+        _ if is_json_text(col) => Some(reader("json")),
+        ColumnKind::Scalar(ScalarType::DateTime | ScalarType::DateTimeTz) if col.nullable => {
+            Some(reader("datetime_or_none"))
+        }
+        ColumnKind::Scalar(ScalarType::DateTime | ScalarType::DateTimeTz) => {
+            Some(reader("datetime"))
+        }
+        _ if col.nullable => Some(reader("blank_as_none")),
+        // An unchecked box is not in the form at all.
+        _ if is_checkbox => Some("#[serde(default)]".to_string()),
+        _ => None,
+    };
+    let (html_type, html_step) = match &col.kind {
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => ("number", Value::Null),
+        ColumnKind::Scalar(ScalarType::Date) => ("date", Value::Null),
+        ColumnKind::Scalar(ScalarType::Time) => ("time", json!("1")),
+        ColumnKind::Scalar(ScalarType::DateTime | ScalarType::DateTimeTz) => {
+            ("datetime-local", json!("1"))
+        }
+        ColumnKind::Scalar(
+            ScalarType::Decimal
+            | ScalarType::DecimalLen { .. }
+            | ScalarType::Money
+            | ScalarType::Float
+            | ScalarType::Double,
+        ) => ("number", json!("any")),
+        _ if frontend_input_kind(col) == "number" => ("number", Value::Null),
+        _ => ("text", Value::Null),
+    };
+    let form_default = match &col.kind {
+        _ if is_checkbox && !col.nullable => "false",
+        ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) if !col.nullable => "{}",
+        _ if is_json_text(col) && !col.nullable => "[]",
+        _ => "\"\"",
+    };
+    json!({
+        "form_attr": form_attr,
+        "html_type": html_type,
+        "html_step": html_step,
+        "form_default": form_default,
+    })
 }
 
 /// A JSON literal the generated request test can send for this column, if one
@@ -299,6 +341,7 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
 fn build_field(
     col: &Column,
     pascal_singular: &str,
+    item: &str,
     model_module: &str,
     auth: bool,
 ) -> (Value, Option<Value>) {
@@ -324,6 +367,7 @@ fn build_field(
             &field_name,
             &label,
             pascal_singular,
+            item,
             model_module,
         );
         return (field, Some(enum_entry));
@@ -337,22 +381,29 @@ fn build_field(
     // and a json column is wrapped in `orm::Json`.
     let (from_expr, set_expr) = match &col.kind {
         ColumnKind::Reference { .. } if col.nullable => (
-            format!("m.{field_name}.map(Id::into_inner)"),
+            format!("{item}.{field_name}.map(Id::into_inner)"),
             format!("params.{field_name}.map(Id::new)"),
         ),
         ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => (
-            format!("m.{field_name}.into_inner()"),
+            format!("{item}.{field_name}.into_inner()"),
             format!("Id::new(params.{field_name})"),
         ),
         ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) if col.nullable => (
-            format!("m.{field_name}.map(|j| j.0)"),
+            format!("{item}.{field_name}.as_ref().map(|json| json.0.clone())"),
             format!("params.{field_name}.map(orm::Json)"),
         ),
         ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) => (
-            format!("m.{field_name}.0"),
+            format!("{item}.{field_name}.0.clone()"),
             format!("orm::Json(params.{field_name})"),
         ),
-        _ => (format!("m.{field_name}"), format!("params.{field_name}")),
+        _ if is_copy(col) => (
+            format!("{item}.{field_name}"),
+            format!("params.{field_name}"),
+        ),
+        _ => (
+            format!("{item}.{field_name}.clone()"),
+            format!("params.{field_name}"),
+        ),
     };
     let rust_type = match &col.kind {
         ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) => {
@@ -366,11 +417,16 @@ fn build_field(
     };
 
     // A key to the auth model is the caller's, never the client's: the controller sets it from
-    // the JWT's user, and the controller's params do not carry it.
+    // the signed-in user, and the controller's params do not carry it.
     let owner = auth
         && matches!(&col.kind, ColumnKind::Reference { target, .. }
             if matches!(target.as_str(), "user" | "users"));
-    let field = json!({
+    let set_expr = match (owner, col.nullable) {
+        (true, true) => "Some(user.id)".to_string(),
+        (true, false) => "user.id".to_string(),
+        (false, _) => set_expr,
+    };
+    let mut field = json!({
         "field_name": field_name,
         "rust_type": rust_type,
         "ts_override": col.ts_type(),
@@ -390,8 +446,64 @@ fn build_field(
         "input_kind": input_kind,
         "initial_value": initial_value,
         "json_text": is_json_text(col),
+        "form_sample": sample_json(col).as_str().map(|text| text.trim_matches('"')),
     });
+    extend(&mut field, html_form(col));
     (field, None)
+}
+
+/// Adds the keys of one JSON object to another.
+fn extend(field: &mut Value, more: Value) {
+    if let (Some(field), Value::Object(more)) = (field.as_object_mut(), more) {
+        field.extend(more);
+    }
+}
+
+/// Whether the column's Rust type is `Copy`, so the view reads it from a
+/// borrowed model without a `clone`.
+const fn is_copy(col: &Column) -> bool {
+    !is_json_text(col)
+        && !matches!(
+            &col.kind,
+            ColumnKind::Scalar(ScalarType::String | ScalarType::Text)
+        )
+}
+
+/// The name of one record in the generated code: `post`, or `item` where that
+/// is a keyword or a name the handlers already use.
+fn item_name(snake_singular: &str) -> &str {
+    let taken = [
+        "user",
+        "params",
+        "session",
+        "inertia",
+        "input",
+        "path",
+        "page",
+        "pagination",
+        "location",
+        "id",
+        "to",
+        "v",
+        "created",
+        "updated",
+        "errors",
+        "err",
+        "index",
+        "show",
+        "new",
+        "create",
+        "edit",
+        "update",
+        "destroy",
+        "format",
+        "orm",
+    ];
+    if taken.contains(&snake_singular) || model::is_keyword(snake_singular) {
+        "item"
+    } else {
+        snake_singular
+    }
 }
 
 /// The field and the enum entry of an enum column, for [`build_field`].
@@ -401,6 +513,7 @@ fn build_enum_field(
     field_name: &str,
     label: &str,
     pascal_singular: &str,
+    item: &str,
     model_module: &str,
 ) -> (Value, Value) {
     let enum_base = col.name.to_singular().to_upper_camel_case();
@@ -409,7 +522,7 @@ fn build_enum_field(
 
     let variants: Vec<Value> = values
         .iter()
-        .map(|v| json!({ "variant": v.to_upper_camel_case(), "value": v }))
+        .map(|v| json!({ "variant": v.to_upper_camel_case(), "value": v, "label": humanize_label(v) }))
         .collect();
 
     let rust_type = if col.nullable {
@@ -420,9 +533,9 @@ fn build_enum_field(
     // The model's enum (`#[db_enum]`) and the view's are two types with the
     // same variants; `From` impls in the view file convert between them.
     let from_expr = if col.nullable {
-        format!("m.{field_name}.map({enum_type}::from)")
+        format!("{item}.{field_name}.map({enum_type}::from)")
     } else {
-        format!("{enum_type}::from(m.{field_name})")
+        format!("{enum_type}::from({item}.{field_name})")
     };
     // Spelled out: a bare `.into()` leaves the setter's argument type ambiguous (E0283).
     let model_enum = format!("{model_module}::{enum_type}");
@@ -432,7 +545,7 @@ fn build_enum_field(
         format!("{model_enum}::from(params.{field_name})")
     };
 
-    let field = json!({
+    let mut field = json!({
         "field_name": field_name,
         "rust_type": rust_type,
         "ts_override": Value::Null,
@@ -447,7 +560,10 @@ fn build_enum_field(
         "options_const": options_const,
         "input_kind": "select",
         "initial_value": format!("\"{}\"", values[0]),
+        "form_sample": values[0],
+        "variants": variants,
     });
+    extend(&mut field, html_form(col));
     let enum_entry = json!({
         "enum_type": enum_type,
         "variants": variants,
@@ -484,6 +600,8 @@ fn build_api_context(
     let pascal_plural = plural_raw.to_upper_camel_case();
     let camel_singular = singular_raw.to_lower_camel_case();
 
+    let item = item_name(&snake_singular);
+
     let mut fields = Vec::new();
     let mut enums = Vec::new();
     let mut prelude_imports: BTreeSet<&'static str> = BTreeSet::new();
@@ -492,7 +610,7 @@ fn build_api_context(
         if let Some(import) = prelude_import_for(col) {
             prelude_imports.insert(import);
         }
-        let (field, enum_entry) = build_field(col, &pascal_singular, model_module, auth);
+        let (field, enum_entry) = build_field(col, &pascal_singular, item, model_module, auth);
         fields.push(field);
         if let Some(enum_entry) = enum_entry {
             enums.push(enum_entry);
@@ -586,18 +704,43 @@ fn build_api_context(
     let inertia_nav_injection =
         format!("          <li><Link href=\\\"/{snake_plural}\\\">{pascal_plural}</Link></li>");
 
-    let has_owner = fields.iter().any(|f| f["owner"] == true);
+    let owners: Vec<(&str, &str)> = fields
+        .iter()
+        .filter(|f| f["owner"] == true)
+        .filter_map(|f| Some((f["field_name"].as_str()?, f["set_expr"].as_str()?)))
+        .collect();
+    let owned_by = owners
+        .iter()
+        .map(|(field, id)| format!("self.{field} == {id}"))
+        .collect::<Vec<_>>()
+        .join(" && ");
+    let list_query = if owners.is_empty() {
+        format!("{pascal_singular}::query()")
+    } else {
+        let filters = owners
+            .iter()
+            .map(|(field, _)| format!("filter({pascal_singular}::{field}.eq(user.id))"))
+            .collect::<Vec<_>>()
+            .join(".");
+        format!("{pascal_singular}::{filters}")
+    };
+    let human_singular = snake_singular.replace('_', " ");
+    let human_plural = snake_plural.replace('_', " ");
     // The generated request test creates a row only when every field the client
     // sends has a value it can invent; a key to another table has none.
     let crud_test = fields
         .iter()
         .all(|f| f["owner"] == true || !f["sample"].is_null());
     json!({
-        "has_owner": has_owner,
+        "has_owner": !owners.is_empty(),
+        "owned_by": owned_by,
+        "list_query": list_query,
+        "item": item,
+        "human_singular_title": humanize_label(&human_singular),
+        "human_plural_title": humanize_label(&human_plural),
+        "human_singular": human_singular,
+        "human_plural": human_plural,
         "has_json": fields.iter().any(|f| f["is_json"] == true),
-        // rustfmt sorts `use` trees alphabetically, so the template has to
-        // emit them in that order or `cargo fmt --check` fails.
-        "views_before_common": snake_plural.as_str() < "common",
         "crud_test": crud_test,
         "pascal_singular": pascal_singular,
         "pascal_plural": pascal_plural,

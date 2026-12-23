@@ -1,9 +1,6 @@
 //! # Model support for loco-orm models
 //!
-//! The model error type ([`ModelError`]), the [`Authenticable`] trait the auth extractors
-//! call, and (with the `multi-tenancy` feature) explicit tenant scoping.
-
-use async_trait::async_trait;
+//! The model error type ([`ModelError`]) and (with the `multi-tenancy` feature) explicit tenant scoping.
 
 #[cfg(loco_db)]
 mod tenant;
@@ -82,15 +79,4 @@ impl ModelError {
     pub fn msg(s: &str) -> Self {
         Self::Message(s.to_string())
     }
-}
-
-#[async_trait]
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` does not implement `Authenticable`",
-    label = "the user model used for authentication must implement `Authenticable`",
-    note = "implement `find_by_api_key` and `find_by_claims_key` on your user model (see `src/models/user.rs` in the saas starter)"
-)]
-pub trait Authenticable: Clone {
-    async fn find_by_api_key(api_key: &str, db: &loco_orm::Db) -> ModelResult<Self>;
-    async fn find_by_claims_key(claims_key: &str, db: &loco_orm::Db) -> ModelResult<Self>;
 }

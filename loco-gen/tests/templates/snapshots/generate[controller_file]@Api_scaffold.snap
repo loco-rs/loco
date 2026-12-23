@@ -2,89 +2,71 @@
 source: loco-gen/tests/templates/scaffold.rs
 expression: "fs::read_to_string(controllers_path.join(\"posts.rs\")).expect(\"controller file missing\")"
 ---
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::{
-    models::post::{self, Post},
-    models::users::User,
-    views::{
-        common::Page,
-        posts::{PostStatus, PostView},
-    },
+    models::{post::{self, Post}, user::User},
+    views::posts::{PostStatus, PostView},
 };
 
-/// What a client may send: the owner key is never in it.
-#[derive(serde::Deserialize)]
-pub struct Params {
-    title: String,
-    content: String,
-    status: PostStatus,
-    price: Decimal,
-    published_at: Option<Timestamp>,
+/// What a client may send: the owner is never in it.
+#[derive(Deserialize)]
+pub struct PostParams {
+    pub title: String,
+    pub content: String,
+    pub status: PostStatus,
+    pub price: Decimal,
+    pub published_at: Option<Timestamp>,
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn index(
-    auth: auth::JWTWithUser<User>,
+    CurrentUser(user): CurrentUser<User>,
     Query(pagination): Query<PaginationQuery>,
-) -> Result<Json<Page<PostView>>> {
-    let page = Post::query()
-        .filter(Post::user_id.eq(auth.user.id))
+) -> Result<Response> {
+    let page = Post::filter(Post::user_id.eq(user.id))
         .order(Post::id)
         .paginate(pagination.page, pagination.page_size)
         .await?;
-
-    Ok(Json(Page::from_orm(page)))
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn show(
-    auth: auth::JWTWithUser<User>,
-    Path(id): Path<Id<Post>>,
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    let item = Post::find(id).await?;
-    // Someone else's row looks the same as a missing one.
-    if item.user_id != auth.user.id {
-        return not_found();
-    }
-    Ok(Json(PostView::new(&item)).into_response())
+    let post = post.owned_by(&user)?;
+    format::json(PostView::new(&post))
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn create(
-    auth: auth::JWTWithUser<User>,
-    Json(params): Json<Params>,
+    CurrentUser(user): CurrentUser<User>,
+    Json(params): Json<PostParams>,
 ) -> Result<Response> {
-    let item = Post::create(
-        Post::new()
-            .set(Post::title, params.title)
-            .set(Post::content, params.content)
-            .set(Post::status, post::PostStatus::from(params.status))
-            .set(Post::price, params.price)
-            .set(Post::published_at, params.published_at)
-            .set(Post::user_id, auth.user.id),
-    )
-    .await?;
-
-    Ok((StatusCode::CREATED, Json(PostView::new(&item))).into_response())
+    let post = Post::new()
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .set(Post::status, post::PostStatus::from(params.status))
+        .set(Post::price, params.price)
+        .set(Post::published_at, params.published_at)
+        .set(Post::user_id, user.id)
+        .create()
+        .await?;
+    let location = path(show, &post)?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .header(header::LOCATION, location)
+        .json(PostView::new(&post))
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn update(
-    auth: auth::JWTWithUser<User>,
-    Path(id): Path<Id<Post>>,
-    Json(params): Json<Params>,
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
+    Json(params): Json<PostParams>,
 ) -> Result<Response> {
-    let item = Post::find(id).await?;
-    if item.user_id != auth.user.id {
-        return Err(Error::CustomError(
-            StatusCode::FORBIDDEN,
-            loco_rs::controller::ErrorDetail::with_reason("forbidden"),
-        ));
-    }
-    let item = item
+    let post = post
+        .owned_by(&user)?
         .change()
         .set(Post::title, params.title)
         .set(Post::content, params.content)
@@ -93,23 +75,13 @@ pub async fn update(
         .set(Post::published_at, params.published_at)
         .update()
         .await?;
-
-    Ok(Json(PostView::new(&item)).into_response())
+    format::json(PostView::new(&post))
 }
 
-#[debug_handler(state = AppContext)]
 pub async fn destroy(
-    auth: auth::JWTWithUser<User>,
-    Path(id): Path<Id<Post>>,
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    let item = Post::find(id).await?;
-    if item.user_id != auth.user.id {
-        return Err(Error::CustomError(
-            StatusCode::FORBIDDEN,
-            loco_rs::controller::ErrorDetail::with_reason("forbidden"),
-        ));
-    }
-    item.destroy().await?;
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    post.owned_by(&user)?.destroy().await?;
+    format::render().status(StatusCode::NO_CONTENT).empty()
 }

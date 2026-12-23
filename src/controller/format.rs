@@ -416,6 +416,30 @@ impl RenderBuilder {
         Ok(Self { response: res })
     }
 
+    /// Send `session` with the response: what the handler changed in it, and
+    /// its flash.
+    ///
+    /// ```rust,ignore
+    /// let session = session.flash("notice", "Signed out.")?;
+    /// format::render().session(session)?.redirect("/")
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// When the cookie key is unavailable, or the session does not fit in a
+    /// cookie.
+    #[cfg(feature = "auth")]
+    pub fn session(mut self, session: crate::auth::session::Session) -> Result<Self> {
+        let (headers, extensions) = session.into_head()?;
+        for (name, value) in &headers {
+            self.response = self.response.header(name, value);
+        }
+        if let Some(own) = self.response.extensions_mut() {
+            own.extend(extensions);
+        }
+        Ok(self)
+    }
+
     /// Finalize and return a text response
     ///
     /// # Errors

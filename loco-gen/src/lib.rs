@@ -120,14 +120,12 @@ pub enum Component {
         /// Model and params fields, eg. title:string hits:int
         fields: Vec<(String, String)>,
 
-        /// Whether to also emit the React-SPA frontend (hooks + pages + routes
-        /// injection). Set when the app has a clientside `frontend/`; when
-        /// `false` only the typed backend (DTO + controller) is emitted.
+        /// Whether to also write React pages over the JSON API: set when the
+        /// app has a client-side `frontend/`.
         frontend: bool,
 
-        /// Whether the generated handlers take an `auth::JWT` extractor.
-        /// Scaffolds are authenticated by default (secure by default); the CLI
-        /// sets this to `false` for `--no-auth`, which emits public routes.
+        /// Whether the routes need a signed-in user. The CLI sets this to
+        /// `false` for `--no-auth`.
         auth: bool,
     },
     Controller {
@@ -137,9 +135,8 @@ pub enum Component {
         /// Action names
         actions: Vec<String>,
 
-        /// Whether the generated handlers take an `auth::JWT` extractor.
-        /// Unlike the scaffold, a bare controller is public by default — it has
-        /// no model or DTO to protect — and the CLI sets this via `--auth`.
+        /// Whether the routes need a signed-in user, in an app that has
+        /// authentication. The CLI sets this to `false` for `--no-auth`.
         auth: bool,
     },
     Task {
@@ -330,7 +327,11 @@ pub fn is_inertia(root: &Path) -> bool {
 /// Whether the app has what [`Component::Authentication`] writes: every route
 /// is behind a sign-in there, so a generated handler does not ask for one.
 pub(crate) fn has_authentication(rrgen: &RRgen) -> bool {
-    rrgen.exists("src/models/session.rs") && rrgen.exists("src/models/user.rs")
+    let model = |name: &str, table: &str| {
+        rrgen.exists(&format!("src/models/{name}.rs"))
+            || rrgen.exists(&format!("src/models/{table}.rs"))
+    };
+    model("session", "sessions") && model("user", "users")
 }
 
 /// The migration list: the `migrations!(..)` macro call that names every

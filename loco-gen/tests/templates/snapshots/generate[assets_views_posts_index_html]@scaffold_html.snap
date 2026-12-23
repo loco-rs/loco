@@ -1,0 +1,52 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Posts</title>
+</head>
+<body>
+  <h1>Posts</h1>
+  {% for kind, message in flash() %}<p class="{{ kind }}">{{ message }}</p>{% endfor %}
+  <p><a href="/posts/new">New post</a></p>
+  <table>
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Status</th>
+        <th>Views</th>
+        <th>Live</th>
+        <th>Published at</th>
+        <th>Meta</th>
+        <th>User id</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page.results %}
+      <tr>
+        <td><a href="/posts/{{ item.id }}">{{ item.title }}</a></td>
+        <td>{{ item.status }}</td>
+        <td>{{ item.views }}</td>
+        <td>{% if item.live %}Yes{% else %}No{% endif %}</td>
+        <td>{{ item.published_at }}</td>
+        <td>{{ item.meta }}</td>
+        <td>{{ item.user_id }}</td>
+        <td><a href="/posts/{{ item.id }}/edit">Edit</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if page.pagination.total_pages > 1 %}
+  <p>
+    {% if page.pagination.page > 1 %}<a href="?page={{ page.pagination.page - 1 }}&amp;page_size={{ page.pagination.page_size }}">Previous</a>{% endif %}
+    Page {{ page.pagination.page }} of {{ page.pagination.total_pages }}
+    {% if page.pagination.page < page.pagination.total_pages %}<a href="?page={{ page.pagination.page + 1 }}&amp;page_size={{ page.pagination.page_size }}">Next</a>{% endif %}
+  </p>
+  {% endif %}
+</body>
+</html>

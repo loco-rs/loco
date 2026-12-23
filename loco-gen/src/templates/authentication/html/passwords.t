@@ -51,7 +51,7 @@ pub async fn create(
         "notice",
         "Password reset instructions sent (if user with that email address exists).",
     )?;
-    Ok((cookies, format::redirect(&path(sessions::new, ())?)?).into_response())
+    format::render().session(cookies)?.redirect(&path(sessions::new, ())?)
 }
 
 /// The form for the new password, from the link in the mail.
@@ -89,11 +89,11 @@ pub async fn update(
     {
         Ok(_) => {
             let cookies = cookies.flash("notice", "Password has been reset.")?;
-            Ok((cookies, format::redirect(&path(sessions::new, ())?)?).into_response())
+            format::render().session(cookies)?.redirect(&path(sessions::new, ())?)
         }
         Err(orm::Error::Validation(errors)) => {
             let cookies = cookies.flash("alert", errors.full_messages().join(". "))?;
-            Ok((cookies, format::redirect(&path(edit, token)?)?).into_response())
+            format::render().session(cookies)?.redirect(&path(edit, token)?)
         }
         Err(err) => Err(err.into()),
     }
@@ -101,5 +101,5 @@ pub async fn update(
 
 fn invalid_link(cookies: Cookies) -> Result<Response> {
     let cookies = cookies.flash("alert", "Password reset link is invalid or has expired.")?;
-    Ok((cookies, format::redirect(&path(new, ())?)?).into_response())
+    format::render().session(cookies)?.redirect(&path(new, ())?)
 }

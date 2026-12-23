@@ -316,7 +316,7 @@ Generates a CRUD scaffold, model and controller
 
 - `<NAME>`: Name of the thing to generate
 - `--without-tz`: Generate scaffold without timestamps (`created_at`, `updated_at` columns)
-- `--no-auth`: Generate public routes. Scaffolded handlers take an `auth::JWT` extractor by default, so they answer 401 without a bearer token
+- `--no-auth`: Let anyone reach the routes. By default they need a signed-in user, which takes an app with authentication
 - `[FIELDS]...`: Model fields, eg. title:string hits:int
 
 With `--json`: `output` (array)
@@ -326,7 +326,7 @@ With `--json`: `output` (array)
 Generate a new controller with the given controller name, and test file
 
 - `<NAME>`: Name of the thing to generate
-- `--auth`: Add an `auth::JWT` extractor to every generated handler. A generated controller is public by default — the mirror of scaffold's `--no-auth`
+- `--no-auth`: Let anyone reach the routes. In an app with authentication every route needs a signed-in user by default; an app without it has only public routes
 - `[ACTIONS]...`: Actions
 
 With `--json`: `output` (array)
@@ -419,7 +419,6 @@ With `--json`: `output` (array)
 Validate and diagnose configurations
 
 - `-c, --config`: print out the current configurations
-- `-p, --production`: Deprecated alias for `--environment production`
 - `--wiring`: Check that every file under `src/{controllers,jobs,tasks,mailers, initializers}` is declared with `mod`, and that every job and task is registered in `src/app.rs`
 
 With `--json`: `checks` (array), `environment` (string), `config` (object)

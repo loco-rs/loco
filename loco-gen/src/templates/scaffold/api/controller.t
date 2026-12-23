@@ -1,6 +1,6 @@
 to: src/controllers/{{ snake_plural }}.rs
 skip_exists: true
-message: "Controller `{{ pascal_singular }}` was added successfully.{% if auth %} Its routes require a JWT — re-run with `--no-auth` to generate public routes.{% endif %}"
+message: "Controller `{{ pascal_singular }}` was added successfully.{% if auth %} Its routes require a signed-in user — re-run with `--no-auth` to generate public routes.{% endif %}"
 injections:
 - into: src/controllers/mod.rs
   append: true
@@ -20,108 +20,69 @@ injections:
         });
 {%- endif %}
 ---
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::{
-{%- if has_owner and model_after_users %}
-    models::{{ user_module }}::User,
-{%- endif %}
+{%- if has_owner %}
+    models::{
+{%- if model_after_users %}{{ user_module }}::User, {% endif %}{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %}{% if not model_after_users %}, {{ user_module }}::User{% endif %}},
+{%- else %}
     models::{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %},
-{%- if has_owner and not model_after_users %}
-    models::{{ user_module }}::User,
 {%- endif %}
-{%- if enums %}
-    views::{
-{%- if views_before_common %}
-        {{ snake_plural }}::{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View},
-        common::Page,
-{%- else %}
-        common::Page,
-        {{ snake_plural }}::{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View},
-{%- endif %}
-    },
-{%- elif views_before_common %}
-    views::{ {{- snake_plural }}::{{ pascal_singular }}View, common::Page},
-{%- else %}
-    views::{common::Page, {{ snake_plural }}::{{ pascal_singular }}View},
-{%- endif %}
+    views::{{ snake_plural }}::{% if enums %}{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View}{% else %}{{ pascal_singular }}View{% endif %},
 };
 
-/// What a client may send: the owner key is never in it.
-#[derive(serde::Deserialize)]
-pub struct Params {
-{% for f in fields %}{% if not f.owner %}    {{ f.field_name }}: {{ f.rust_type }},
+/// What a client may send{% if has_owner %}: the owner is never in it{% endif %}.
+#[derive(Deserialize)]
+pub struct {{ pascal_singular }}Params {
+{% for f in fields %}{% if not f.owner %}    pub {{ f.field_name }}: {{ f.rust_type }},
 {% endif %}{% endfor %}}
 
-#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn index(
-{% if has_owner %}    {{ owner_param }},
-{% elif extractor %}    _auth: auth::JWT,
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    Query(pagination): Query<PaginationQuery>,
-) -> Result<Json<Page<{{ pascal_singular }}View>>> {
-    let page = {{ pascal_singular }}::query()
-{%- for f in fields %}{% if f.owner %}
-        .filter({{ pascal_singular }}::{{ f.field_name }}.eq({{ owner_id }}))
-{%- endif %}{% endfor %}
+) -> Result<Response> {
+    let page = {{ list_query }}
         .order({{ pascal_singular }}::id)
         .paginate(pagination.page, pagination.page_size)
         .await?;
-
-    Ok(Json(Page::from_orm(page)))
+    format::json(Pager::from(page.map(|{{ item }}| {{ pascal_singular }}View::new(&{{ item }}))))
 }
 
-#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn show(
-{% if has_owner %}    {{ owner_param }},
-{% elif extractor %}    _auth: auth::JWT,
-{% endif %}    Path(id): Path<Id<{{ pascal_singular }}>>,
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Record({{ item }}): Record<{{ pascal_singular }}>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::find(id).await?;
-{% for f in fields %}{% if f.owner %}    // Someone else's row looks the same as a missing one.
-    if item.{{ f.field_name }} != {{ owner_id }} {
-        return not_found();
-    }
-{% endif %}{% endfor %}    Ok(Json({{ pascal_singular }}View::new(&item)).into_response())
+{% if has_owner %}    let {{ item }} = {{ item }}.owned_by(&user)?;
+{% endif %}    format::json({{ pascal_singular }}View::new(&{{ item }}))
 }
 
-#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn create(
-{% if has_owner %}    {{ owner_param }},
-{% elif extractor %}    _auth: auth::JWT,
-{% endif %}    Json(params): Json<Params>,
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Json(params): Json<{{ pascal_singular }}Params>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::create(
-        {{ pascal_singular }}::new()
+    let {{ item }} = {{ pascal_singular }}::new()
         {%- for f in fields %}
-        {%- if f.owner %}
-            .set({{ pascal_singular }}::{{ f.field_name }}, {{ owner_id }})
-        {%- else %}
-            .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
-        {%- endif %}
-        {%- endfor %},
-    )
-    .await?;
-
-    Ok((StatusCode::CREATED, Json({{ pascal_singular }}View::new(&item))).into_response())
+        .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
+        {%- endfor %}
+        .create()
+        .await?;
+    let location = path(show, &{{ item }})?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .header(header::LOCATION, location)
+        .json({{ pascal_singular }}View::new(&{{ item }}))
 }
 
-#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn update(
-{% if has_owner %}    {{ owner_param }},
-{% elif extractor %}    _auth: auth::JWT,
-{% endif %}    Path(id): Path<Id<{{ pascal_singular }}>>,
-    Json(params): Json<Params>,
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Record({{ item }}): Record<{{ pascal_singular }}>,
+    Json(params): Json<{{ pascal_singular }}Params>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::find(id).await?;
-{% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != {{ owner_id }} {
-        return Err(Error::CustomError(
-            StatusCode::FORBIDDEN,
-            loco_rs::controller::ErrorDetail::with_reason("forbidden"),
-        ));
-    }
-{% endif %}{% endfor %}    let item = item
+    let {{ item }} = {{ item }}{% if has_owner %}
+        .owned_by(&user)?{% endif %}
         .change()
         {%- for f in fields %}
         {%- if not f.owner %}
@@ -130,24 +91,13 @@ pub async fn update(
         {%- endfor %}
         .update()
         .await?;
-
-    Ok(Json({{ pascal_singular }}View::new(&item)).into_response())
+    format::json({{ pascal_singular }}View::new(&{{ item }}))
 }
 
-#[debug_handler{% if has_owner or extractor %}(state = AppContext){% endif %}]
 pub async fn destroy(
-{% if has_owner %}    {{ owner_param }},
-{% elif extractor %}    _auth: auth::JWT,
-{% endif %}    Path(id): Path<Id<{{ pascal_singular }}>>,
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Record({{ item }}): Record<{{ pascal_singular }}>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::find(id).await?;
-{% for f in fields %}{% if f.owner %}    if item.{{ f.field_name }} != {{ owner_id }} {
-        return Err(Error::CustomError(
-            StatusCode::FORBIDDEN,
-            loco_rs::controller::ErrorDetail::with_reason("forbidden"),
-        ));
-    }
-{% endif %}{% endfor %}    item.destroy().await?;
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    {{ item }}{% if has_owner %}.owned_by(&user)?{% endif %}.destroy().await?;
+    format::render().status(StatusCode::NO_CONTENT).empty()
 }
