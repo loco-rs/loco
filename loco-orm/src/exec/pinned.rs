@@ -116,7 +116,7 @@ impl Pin {
         self.tx.state() == TransactionState::Open
     }
 
-    fn core(&self) -> &Arc<TxCore> {
+    const fn core(&self) -> &Arc<TxCore> {
         &self.tx.core
     }
 

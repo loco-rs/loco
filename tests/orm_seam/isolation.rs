@@ -397,6 +397,10 @@ fn runtime(threads: bool) -> tokio::runtime::Runtime {
 /// A task that outlives its test gets an error, whether it was between two statements or had a
 /// transaction open, and nothing of it is written.
 #[tokio::test]
+#[allow(
+    clippy::async_yields_async,
+    reason = "the task is joined after the test ends"
+)]
 async fn a_task_still_running_when_the_test_ends_writes_nothing() {
     on_each_dialect(|test_db| async move {
         let shared = Shared::new(&test_db);

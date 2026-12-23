@@ -43,7 +43,8 @@ A request finds the test database by itself. A test that calls model code
 directly wraps the call in `app.scope(..)` (or names it: `.on(&app.ctx.db)`).
 
 Options go before the `.await`: `.fixture_path("tests/fixtures")`,
-`.isolated()` (a database of its own, for tests that need a real commit),
+`.isolated()` (a database of its own, for tests that need a real commit or a
+second connection),
 `.config(config)` and `.request_config(..)`.
 
 On Postgres all tests share one database, and two that change the same row, or
@@ -51,6 +52,16 @@ insert the same unique value (an email), run one after the other: the second
 waits until the first test ends. So a test that updates or destroys a row
 creates its own, with its own unique values; where that is awkward, boot
 `.isolated()`.
+
+Everything the app does in a test runs on the test's connection: requests, jobs,
+mailers, tasks, `loco_rs::spawn`, replicas and `multi_db` databases. A
+`transaction(..)` or `ctx.db.begin()` is a savepoint there, and `after_commit`
+runs when it commits. A failed create, update or destroy (a unique violation)
+undoes only itself, so the test can go on; a failed raw statement aborts the
+test's transaction on Postgres, unless it is in a `transaction(..)`. A spawned
+task that outlives the test gets an error and writes nothing: await its handle
+when the test needs its rows. `db.acquire()` and `db.connection_pool()` checkouts
+are refused in a test that is not `.isolated()`.
 
 (An app with server-rendered pages signs in with a form at `/session`; its
 `tests/requests/sessions.rs` shows that.)

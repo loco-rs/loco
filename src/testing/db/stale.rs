@@ -7,7 +7,6 @@
 //! databases are named, on `SQLite` a lock on a file beside the copy.
 
 use std::{
-    collections::HashSet,
     fs::{self, File},
     path::{Path, PathBuf},
     time::Duration,
@@ -75,12 +74,14 @@ fn remove_folders(parent: &Path) {
 }
 
 fn is_stale(folder: &Path) -> bool {
-    match File::open(folder.join(LOCK)) {
-        Ok(lock) => lock.try_lock().is_ok(),
-        Err(_) => fs::metadata(folder)
-            .and_then(|folder| folder.modified())
-            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > FORGOTTEN)),
-    }
+    File::open(folder.join(LOCK)).map_or_else(
+        |_| {
+            fs::metadata(folder)
+                .and_then(|folder| folder.modified())
+                .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > FORGOTTEN))
+        },
+        |lock| lock.try_lock().is_ok(),
+    )
 }
 
 #[cfg(feature = "postgres")]
@@ -89,17 +90,17 @@ pub(super) use postgres::{mark_run, run_name};
 #[cfg(feature = "postgres")]
 mod postgres {
     use std::{
-        collections::HashMap,
+        collections::{HashMap, HashSet},
         sync::{Arc, LazyLock, Mutex, PoisonError},
     };
 
     use loco_orm::{raw, Db};
 
-    use super::{HashSet, OnceCell, FORGOTTEN, PREFIX};
+    use super::{OnceCell, FORGOTTEN, PREFIX};
     use crate::{Error, Result};
 
     /// This run's number, which is also the number of its lock.
-    static RUN: LazyLock<u64> = LazyLock::new(|| rand::random());
+    static RUN: LazyLock<u64> = LazyLock::new(rand::random);
 
     /// This run, in the name of its databases.
     pub fn run_name() -> String {
@@ -120,7 +121,7 @@ mod postgres {
         );
         once.get_or_try_init(|| hold(root.to_string(), *RUN))
             .await
-            .map(|()| ())
+            .copied()
     }
 
     /// Take the lock numbered `run` and keep it. A thread of its own holds it:

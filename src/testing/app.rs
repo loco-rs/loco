@@ -547,18 +547,20 @@ pub(crate) async fn named_database(
     mut config: crate::config::Database,
     clock: &crate::clock::Clock,
 ) -> Result<loco_orm::Db> {
-    let mut made = None;
-    if let Some(sqlite) = SqliteFile::parse(&config.uri).filter(|file| !file.in_memory()) {
+    let on_file = SqliteFile::parse(&config.uri).filter(|file| !file.in_memory());
+    let made = if let Some(sqlite) = on_file {
         let support = super::db::SqliteTest::new(&config.uri)?;
         let uri = support.get_connection_str().to_string();
         if let Some(copy) = SqliteFile::parse(&uri).filter(|_| sqlite.path.exists()) {
             sqlite.copy_to(&config.uri, &copy.path).await?;
         }
         config.uri = uri;
-        made = Some(TestDb {
+        Some(TestDb {
             support: Box::new(support),
-        });
-    }
+        })
+    } else {
+        None
+    };
     let db = crate::db::open(&config, clock).await?.pinned().await?;
     let pinned = db.clone();
     if !test.__at_end(move || {
