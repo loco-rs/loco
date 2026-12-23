@@ -53,6 +53,18 @@ where
     if !in_block_on(db) {
         return f().await;
     }
+    // In a test every task shares the connection: a transaction keeps the
+    // others' statements out of the savepoint.
+    if db.is_pinned() {
+        let block = db.begin().await?;
+        let out = f().await;
+        if out.is_ok() {
+            block.commit().await?;
+        } else {
+            block.rollback().await?;
+        }
+        return out;
+    }
     let name = format!(
         "loco_fw_{name}_{}",
         SAVEPOINTS.fetch_add(1, Ordering::Relaxed)
@@ -65,4 +77,65 @@ where
     }
     run(format!("RELEASE SAVEPOINT {name}")).await?;
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A test's tasks share one connection: what another task writes while
+    /// `contained` runs is not undone with it.
+    async fn contained_undoes_only_its_own_writes_in_a_test(url: &str) {
+        let db = Db::connect(url).await.unwrap().pinned().await.unwrap();
+        let insert = async |n: i32, db: &Db| {
+            raw::execute(&format!("INSERT INTO contained_rows (n) VALUES ({n})"))
+                .run()
+                .on(db)
+                .await
+        };
+        raw::execute("CREATE TABLE contained_rows (n integer)")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        db.scope(async {
+            let mut other = None;
+            let failed: loco_orm::Result<()> = contained(&db, "test", async || {
+                insert(1, &db).await?;
+                other = Some(crate::spawn(async move {
+                    raw::execute("INSERT INTO contained_rows (n) VALUES (2)")
+                        .run()
+                        .await
+                }));
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                raw::execute("INSERT INTO no_such_table (n) VALUES (1)")
+                    .run()
+                    .on(&db)
+                    .await
+                    .map(|_| ())
+            })
+            .await;
+            assert!(failed.is_err());
+            other.unwrap().await.unwrap().unwrap();
+        })
+        .await;
+        let rows: Vec<(i32,)> = raw::query("SELECT n FROM contained_rows")
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(rows, [(2,)]);
+    }
+
+    #[tokio::test]
+    async fn contained_undoes_only_its_own_writes_in_a_test_sqlite() {
+        contained_undoes_only_its_own_writes_in_a_test("sqlite::memory:").await;
+    }
+
+    #[cfg(feature = "postgres")]
+    #[tokio::test]
+    async fn contained_undoes_only_its_own_writes_in_a_test_postgres() {
+        let (url, _guard) = crate::tests_cfg::postgres::setup_postgres_database().await;
+        contained_undoes_only_its_own_writes_in_a_test(&url).await;
+    }
 }

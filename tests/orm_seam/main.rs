@@ -7,6 +7,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod convert_sqlite_values;
+mod isolation;
 mod loco_1;
 
 use std::path::Path as FsPath;

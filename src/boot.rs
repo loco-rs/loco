@@ -524,7 +524,7 @@ pub(crate) async fn create_context_on<H: Hooks>(
     // app's clock.
     let clock = crate::clock::Clock::system();
     #[cfg(loco_db)]
-    let db = db::connect(&config.database, &clock).await?;
+    let db = db::open(&config.database, &clock).await?;
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;

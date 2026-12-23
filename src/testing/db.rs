@@ -6,9 +6,12 @@ use sqlx::{AssertSqlSafe, Pool, Postgres};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
-use tree_fs::TreeBuilder;
 #[cfg(feature = "postgres")]
 use url::Url;
+
+mod stale;
+
+pub(crate) use stale::remove_stale;
 
 /// Initializes a test database connection.
 ///
@@ -16,7 +19,7 @@ use url::Url;
 /// Returns an error if could not create a new test db.
 pub fn init_test_db_creation(conn_str: &str) -> Result<Box<dyn TestSupport>> {
     #[cfg(feature = "postgres")]
-    if conn_str.starts_with("postgres://") {
+    if is_postgres(conn_str) {
         return PostgresTest::new(conn_str).map(|test| Box::new(test) as Box<dyn TestSupport>);
     }
     if conn_str.starts_with("sqlite://") {
@@ -24,6 +27,11 @@ pub fn init_test_db_creation(conn_str: &str) -> Result<Box<dyn TestSupport>> {
     } else {
         Ok(Box::new(Any::new(conn_str)))
     }
+}
+
+#[cfg(feature = "postgres")]
+fn is_postgres(uri: &str) -> bool {
+    uri.starts_with("postgres://") || uri.starts_with("postgresql://")
 }
 
 pub trait TestSupport: Send + Sync {
@@ -57,7 +65,8 @@ impl PostgresTest {
 
         let current_timestamp = chrono::Utc::now().timestamp();
         let test_schema_name: String = hash::random_string(10).to_lowercase();
-        let test_schema_name = format!("_loco_test_{test_schema_name}_{current_timestamp}");
+        let run = stale::run_name();
+        let test_schema_name = format!("_loco_test_{run}_{test_schema_name}_{current_timestamp}");
 
         // Rewrite only the URI path (the db name) via `url::Url`, rather than a
         // naive whole-string `.replace(db_name, ..)`, which would corrupt the
@@ -95,6 +104,9 @@ impl TestSupport for PostgresTest {
         Box::pin(async move {
             #[cfg(loco_db)]
             {
+                stale::mark_run(&self.root_connection_string)
+                    .await
+                    .expect("mark the test run as in progress");
                 loco_orm::Db::create_database(&self.connection_string, None)
                     .await
                     .expect("create DB schema");
@@ -151,7 +163,7 @@ impl TestSupport for PostgresTest {
 pub struct SqliteTest {
     connection_string: String,
     db_folder: PathBuf,
-    _tree: tree_fs::Tree, // Keep the tree alive while the test runs
+    _lock: std::fs::File, // Says that the test runs
 }
 
 impl SqliteTest {
@@ -162,14 +174,11 @@ impl SqliteTest {
     pub fn new(conn_str: &str) -> Result<Self> {
         db::extract_db_name(conn_str)?;
 
-        let tree = TreeBuilder::default()
-            .add_empty_file("test.sqlite")
-            .create()
-            .map_err(|err| {
-                Error::string(&format!(
-                    "could not create test database directory. err: {err}"
-                ))
-            })?;
+        let (db_folder, lock) = stale::folder().map_err(|err| {
+            Error::string(&format!(
+                "could not create test database directory. err: {err}"
+            ))
+        })?;
 
         // Swap the whole path (not just the file name, which may also appear in
         // a directory of an absolute path) and keep the query (`?mode=rwc`).
@@ -177,10 +186,10 @@ impl SqliteTest {
         Ok(Self {
             connection_string: format!(
                 "sqlite://{}{query}",
-                tree.root.join("test.sqlite").display()
+                db_folder.join("test.sqlite").display()
             ),
-            db_folder: tree.root.clone(),
-            _tree: tree,
+            db_folder,
+            _lock: lock,
         })
     }
 }
