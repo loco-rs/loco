@@ -12,3 +12,8 @@ error[E0599]: no associated function or constant named `serialize` found for str
            candidate #1: `AttributeType`
            candidate #2: `crypto_common::hazmat::SerializableState`
            candidate #3: `serde_core::ser::Serialize`
+help: there is a method `slice` with a similar name
+   |
+13 -     Topic::serialize("content");
+13 +     Topic::slice("content");
+   |

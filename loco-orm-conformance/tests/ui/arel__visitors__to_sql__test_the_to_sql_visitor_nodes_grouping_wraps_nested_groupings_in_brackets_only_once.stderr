@@ -21,7 +21,7 @@ error[E0277]: `&str` is not a column type
   |             required by a bound introduced by this call
   |
   = note: column types are the integers, `f32`/`f64`, `bool`, `String`, `Vec<u8>`, `Uuid`, `Decimal`, the date and time types, `Json`, enums from `db_enum!`, and `Option<T>` of those
-  = note: guide: basics §1 (column types); a `&str` is accepted only where a bind is expected
+  = note: a `&str` is accepted only where a bind is expected
 help: the trait `SqlType` is implemented for `std::string::String`
  --> $WORKSPACE/loco-orm/src/types.rs
   |
