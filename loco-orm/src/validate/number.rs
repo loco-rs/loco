@@ -195,6 +195,21 @@ macro_rules! numeric {
     })*};
 }
 numeric!(i16, i32, i64, f32, f64);
+/// The rule reads the value of the attribute's own type.
+impl<T: crate::types::AttributeType> Numeric for crate::types::Attr<T>
+where
+    T::Value: Numeric,
+{
+    fn number(&self) -> Option<Number> {
+        self.0.number()
+    }
+    fn is_integer(&self) -> bool {
+        self.0.is_integer()
+    }
+    fn text(&self) -> Option<&str> {
+        self.0.text()
+    }
+}
 impl Numeric for Decimal {
     fn number(&self) -> Option<Number> {
         Some((*self).into())
