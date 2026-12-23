@@ -1,4 +1,4 @@
-//! Raw SQL (SPEC §4.12): the escape hatch for statements the typed API does not
+//! Raw SQL: the escape hatch for statements the typed API does not
 //! cover. The text is sent as written, with the dialect's own placeholders (`?` on
 //! SQLite, `$1` on PostgreSQL); values are always binds.
 //!
@@ -334,7 +334,13 @@ impl<T: FromRow> RawQuery<T> {
         Ok(self.__in_all(db).await?.into_iter().next())
     }
 
-    /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
+    /// Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
+    /// for more.
+    pub async fn sole<E: Executor>(self, db: &E) -> Result<T> {
+        self.__in_one(db).await
+    }
+
+    /// Exactly one row, like [`sole`](Self::sole).
     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
         let mut rows = self.__in_all(db).await?;
         match rows.len() {
