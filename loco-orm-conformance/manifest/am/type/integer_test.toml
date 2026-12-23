@@ -20,7 +20,7 @@ area = "activemodel"
 ruby = "test_random_objects_cast_to_nil"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
 
 [[test]]
 id = "am__type__integer__test_casting_objects_without_to_i"

@@ -32,6 +32,14 @@ async fn am__type__integer__test_simple_values() {
     check("L20", &cast(None::<i64>));
 }
 
+/// A list and a hash reach a cast as JSON. L27 is a range, which no input value is.
+#[tokio::test]
+async fn am__type__integer__test_random_objects_cast_to_nil() {
+    let _cx = Cx::active_model().await;
+    check("L25", &cast(serde_json::json!([1, 2])));
+    check("L26", &cast(serde_json::json!({ "1": 2 })));
+}
+
 #[tokio::test]
 async fn am__type__integer__test_casting_nan_and_infinity() {
     let _cx = Cx::active_model().await;
