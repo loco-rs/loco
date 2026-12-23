@@ -1,5 +1,7 @@
 use loco_rs::app::Hooks;
-use loco_rs::{controller::RouteSet, describe::Models, jobs::Jobs, orm::migrate::Migrations, task::Tasks}; // new
+use loco_rs::{
+    controller::RouteSet, describe::Models, jobs::Jobs, orm::migrate::Migrations, task::Tasks,
+}; // new
 
 use crate::{
     jobs::notify_commenters_job::NotifyCommentersJob,
@@ -12,21 +14,33 @@ use crate::{
 pub struct App;
 
 impl Hooks for App {
-    fn app_name() -> &'static str { env!("CARGO_CRATE_NAME") }
+    fn app_name() -> &'static str {
+        env!("CARGO_CRATE_NAME")
+    }
 
-    fn routes(routes: &mut RouteSet) { routes::draw(routes) } // new
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes)
+    } // new
 
-    fn jobs(jobs: &mut Jobs) { // new
+    // new
+    fn jobs(jobs: &mut Jobs) {
         jobs.register::<NotifyCommentersJob>(); // new
     }
 
-    fn models(models: &mut Models) { // new: what `cargo loco console` and `describe` see
-        models.register::<User>().register::<Post>().register::<Comment>();
+    // new: what `cargo loco console` and `describe` see
+    fn models(models: &mut Models) {
+        models
+            .register::<User>()
+            .register::<Post>()
+            .register::<Comment>();
     }
 
-    fn tasks(tasks: &mut Tasks) { // new
+    // new
+    fn tasks(tasks: &mut Tasks) {
         tasks.register(PublishPost);
     }
 
-    fn migrations() -> Migrations { migrations::all() }
+    fn migrations() -> Migrations {
+        migrations::all()
+    }
 }
