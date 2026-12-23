@@ -41,6 +41,7 @@ impl<M: Model> Unsaved<M> {
         values: Vec<(&'static str, Bind)>,
         db: &E,
     ) -> Result<Self> {
+        let values = crate::password::settled::<M, _>(values).await?;
         let defaults = defaults::<M, E>(db).await?;
         let base: Vec<Bind> = M::COLUMNS
             .iter()

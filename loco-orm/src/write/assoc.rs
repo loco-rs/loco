@@ -15,6 +15,7 @@ use crate::error::{Error, Op, Result};
 use crate::exec::{Executor, MultiStatement, Suits};
 use crate::load::{Hop, Relation};
 use crate::model::{key_filter, Keyed, Model};
+use crate::password::settled;
 use crate::query::{fetch_models, related_query, Query};
 use crate::types::{Bind, LogicalType, SqlType};
 
@@ -63,6 +64,8 @@ pub trait PartialRow<M: Model>: Sized {
 #[must_use = "a built row does nothing until `.create().on(&db)` is awaited"]
 pub struct Built<M: Model> {
     values: Vec<(&'static str, Bind)>,
+    /// `values` with the digests of its passwords, once one of them was read.
+    settled: std::sync::OnceLock<Vec<(&'static str, Bind)>>,
     _model: PhantomData<fn() -> M>,
 }
 
@@ -70,6 +73,7 @@ impl<M: Model> Clone for Built<M> {
     fn clone(&self) -> Self {
         Self {
             values: self.values.clone(),
+            settled: self.settled.clone(),
             _model: PhantomData,
         }
     }
@@ -79,15 +83,33 @@ impl<M: Model> Built<M> {
     pub(crate) fn new(values: Vec<(&'static str, Bind)>) -> Self {
         Self {
             values,
+            settled: std::sync::OnceLock::new(),
             _model: PhantomData,
         }
+    }
+
+    /// The values with every digest, made here on the first call when a password waits for one:
+    /// the row that is inserted later has the digest that was read.
+    fn with_digests(&self) -> &[(&'static str, Bind)] {
+        if !crate::password::unsettled::<M, _>(&self.values) {
+            return &self.values;
+        }
+        self.settled.get_or_init(|| {
+            let mut values = self.values.clone();
+            crate::password::settle_here::<M, _>(&mut values);
+            values
+        })
+    }
+
+    fn into_values(self) -> Vec<(&'static str, Bind)> {
+        self.settled.into_inner().unwrap_or(self.values)
     }
 }
 
 impl<M: Model> Built<M> {
     /// The columns the shape sets, in the order set (for `to_param`).
     pub(crate) fn values(&self) -> &[(&'static str, Bind)] {
-        &self.values
+        self.settled.get().unwrap_or(&self.values)
     }
 
     /// The columns the shape sets and their values, in the order set: what an unsaved record
@@ -95,14 +117,25 @@ impl<M: Model> Built<M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __set_values(&self) -> &[(&'static str, Bind)] {
-        &self.values
+        self.with_digests()
     }
 
     /// The value the unsaved row holds for the column (Rails reading an attribute of a
-    /// record from `new`); `None` when the shape gives none, or NULL.
+    /// record from `new`); `None` when the shape gives none, or NULL. The first read of a password
+    /// digest makes it, on the calling thread.
     #[must_use]
     pub fn get<C: crate::model::Column<Model = M>>(&self, column: C) -> Option<C::Type> {
-        super::graph::NewValues::<M>::of(&self.values).get(column)
+        let digest = C::NAME.strip_suffix("_digest").is_some_and(|attribute| {
+            M::PASSWORDS
+                .iter()
+                .any(|name| name.strip_prefix('~') == Some(attribute))
+        });
+        let values = if digest {
+            self.with_digests()
+        } else {
+            self.values()
+        };
+        super::graph::NewValues::<M>::of(values).get(column)
     }
 
     /// The value the unsaved row reads for the column, as Rails reads an attribute of a record
@@ -138,7 +171,7 @@ impl<M: Model> Built<M> {
     /// Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a
     /// new record); rules that need a query (`unique`) are not run.
     pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
-        super::validate_new::<M>(&self.values)
+        super::validate_new::<M>(self.values())
     }
 }
 
@@ -149,19 +182,19 @@ impl<M: Writable> Built<M> {
     where
         E: Executor + Suits<M::Write>,
     {
-        super::insert::<M, E>(self.values, db).await
+        super::insert::<M, E>(self.into_values(), db).await
     }
 }
 
 impl<M: Model> NewRow<M> for Built<M> {
     fn __values(self) -> Vec<(&'static str, Bind)> {
-        self.values
+        self.into_values()
     }
 }
 
 impl<M: Model> PartialRow<M> for Built<M> {
     fn __partial(self) -> Vec<(&'static str, Bind)> {
-        self.values
+        self.into_values()
     }
 }
 
@@ -790,7 +823,7 @@ where
     /// (`post.comments.build`): the callbacks see the record as new, nothing is written.
     pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
         let built = self.build(new);
-        let mut values = built.values.clone();
+        let mut values = built.values().to_vec();
         super::scope_defaults::<R::Target>(&mut values);
         super::graph::added_new::<R>(self.owner, &values)?;
         Ok(built)
@@ -810,7 +843,7 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            let mut values = built.values;
+            let mut values = built.into_values();
             super::scope_defaults::<R::Target>(&mut values);
             super::graph::before_add::<R>(
                 owner,
@@ -821,7 +854,7 @@ where
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
             Ok(made)
         }
-        let built = self.build(new);
+        let built = Built::new(settled::<R::Target, _>(self.build(new).into_values()).await?);
         // The add callbacks, the insert and the owner's counter are one unit: an `after_add`
         // that fails undoes the row, and the counter moves with it.
         if R::AFTER_ADD.is_empty() && owner_counter::<R>().is_none() {
@@ -1097,7 +1130,12 @@ where
         N: PartialRow<R::Target>,
         I: IntoIterator<Item = N>,
     {
-        let fresh: Vec<_> = new.into_iter().map(|row| self.build(row)).collect();
+        let fresh = new
+            .into_iter()
+            .map(|row| self.build(row).into_values())
+            .collect();
+        let fresh = crate::password::settled_rows::<R::Target, _>(fresh).await?;
+        let fresh = fresh.into_iter().map(Built::new).collect();
         Ok(self
             .replace_counting_with(children, fresh, true, db)
             .await?
@@ -1160,7 +1198,7 @@ where
         {
             let mut added = 0;
             for built in fresh {
-                let mut values = built.values.clone();
+                let mut values = built.values().to_vec();
                 super::scope_defaults::<R::Target>(&mut values);
                 super::graph::before_add::<R>(
                     owner,
@@ -1364,7 +1402,7 @@ where
         N: PartialRow<R::Target>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
-        let values = self.build(new).values;
+        let values = settled::<R::Target, _>(self.build(new).into_values()).await?;
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
         async fn run<R, E>(
             key: &R::Key,
@@ -1411,7 +1449,7 @@ where
         N: PartialRow<R::Target>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
-        let values = self.build(new).values;
+        let values = settled::<R::Target, _>(self.build(new).into_values()).await?;
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
         async fn run<R, E>(
             key: &R::Key,
@@ -1838,6 +1876,7 @@ where
             Ok((owner, target))
         }
         let values = with_scope_defaults::<R>(new.__values());
+        let values = settled::<R::Target, _>(values).await?;
         in_tx!(db, run::<R, _>; &hop, self.owner, values)
     }
 }
@@ -2353,6 +2392,7 @@ where
             &mut values,
             &related_query::<R>(&key).scope_for_create().into_values(),
         );
+        let values = settled::<R::Target, _>(values).await?;
         in_tx!(db, run::<R, _>; self.owner, &hops, &key, values)
     }
 
@@ -2411,6 +2451,7 @@ where
         if R::AFTER_ADD.is_empty() && <R::JoinRel as Relation>::AFTER_ADD.is_empty() {
             return run::<R, E>(self.owner, target, values, db).await;
         }
+        let values = settled::<R::Join, _>(values).await?;
         in_tx!(db, run::<R, _>; self.owner, target, values)
     }
 
@@ -2478,7 +2519,8 @@ where
         }
         let hops = (to_join, to_target);
         let key = self.key();
-        let (values, join) = (new.__values(), join.__partial());
+        let values = settled::<R::Target, _>(new.__values()).await?;
+        let join = settled::<R::Join, _>(join.__partial()).await?;
         in_tx!(db, run::<R, _>; self.owner, &hops, &key, values, join)
     }
 
@@ -3826,24 +3868,18 @@ where
     {
         let hops = through_hops::<R>(db.dialect())?;
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
-        async fn run<R, E, N>(
+        async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
             key: &R::Key,
-            new: N,
+            values: Vec<(&'static str, Bind)>,
             db: &E,
         ) -> Result<R::Target>
         where
             R: Relation,
             R::Target: Keyed + Writable,
             E: Executor,
-            N: PartialRow<R::Target>,
         {
-            let mut values = new.__partial();
-            extend_missing(
-                &mut values,
-                related_query::<R>(key).scope_for_create().into_values(),
-            );
             super::graph::before_add::<R>(
                 owner_row,
                 super::graph::Member::New(super::graph::NewValues::of(&values)),
@@ -3854,7 +3890,13 @@ where
             Ok(target)
         }
         let key = self.key();
-        in_tx!(db, run::<R, _, N>; self.owner, &hops, &key, new)
+        let mut values = new.__partial();
+        extend_missing(
+            &mut values,
+            related_query::<R>(&key).scope_for_create().into_values(),
+        );
+        let values = settled::<R::Target, _>(values).await?;
+        in_tx!(db, run::<R, _>; self.owner, &hops, &key, values)
     }
 
     /// Link `target` (`developer.projects << project`): one join row, as many times as asked.

@@ -199,7 +199,7 @@ impl Generator<'_> {
         let calls = self.secure.iter().map(|decl| {
             let digest = decl.digest();
             let attribute = format!("~{}", decl.attribute);
-            quote!(#p::assign_password::<#module::__col::#digest, _>(__values, #attribute);)
+            quote!(#p::assign_password::<#module::__col::#digest, _>(__values, #attribute, __make);)
         });
         let names = self
             .secure
@@ -208,7 +208,7 @@ impl Generator<'_> {
         Some(quote! {
             const PASSWORDS: &'static [&'static str] = &[#(#names),*];
 
-            fn __assigned<__V: #p::AssignedValues>(__values: &mut __V) {
+            fn __assigned<__V: #p::AssignedValues>(__values: &mut __V, __make: bool) {
                 #(#calls)*
             }
         })

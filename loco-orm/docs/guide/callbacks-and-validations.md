@@ -28,6 +28,11 @@ the scope columns, `uniqueness(case_insensitive)` compares `LOWER(..)` on both s
 ("has already been taken"). `validate()` stays synchronous and skips `uniqueness`;
 `validate_with(&db)` is the same check with the queries.
 
+The rule alone does not keep a value unique. Two writes at once can both look, both find nothing and
+both insert, as in Rails. Add a unique index on the same columns (`email:string^` in a generator, or
+`unique` in the migration): the database then refuses the second row with `Error::UniqueViolation`,
+a `409` in a Loco app. Keep the rule for its message on the field.
+
 `on = create`, `on = update` or `on = import` limits a rule to a context. A write runs the
 rules without `on`, plus the ones of its context: `create` for an insert, `update` for an
 update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)`).

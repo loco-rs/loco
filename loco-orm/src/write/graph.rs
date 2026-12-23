@@ -397,6 +397,11 @@ pub trait Pending<T: Keyed + Writable>: Send {
     ) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
     }
+    /// Hash the passwords it holds (see `password::settled`), before the graph's transaction.
+    #[doc(hidden)]
+    fn __settle(&mut self) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     /// Save it: `inject` is the key of the owner, `mode` what the relation saves. Answers the
     /// stored row when one was written.
     #[doc(hidden)]
@@ -589,6 +594,27 @@ impl<T: Keyed + Writable> Pending<T> for Shared<T> {
         if let SharedState::Waiting(Some(graph)) = &*state {
             graph.__validate(errors);
         }
+    }
+
+    async fn __settle(&mut self) -> Result<()> {
+        // Taken out of the lock, as `__persist` does.
+        let waiting = match &mut *self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
+            SharedState::Waiting(graph) => graph.take(),
+            SharedState::Saved(_) => None,
+        };
+        let Some(mut graph) = waiting else {
+            return Ok(());
+        };
+        let settled = graph.__settle().await;
+        *self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = SharedState::Waiting(Some(graph));
+        settled
     }
 
     async fn __persist<E: Executor>(
@@ -1428,7 +1454,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     }
 
     #[doc(hidden)]
-    pub async fn __in_save_saved<E>(self, db: &E) -> Result<Saved<M>>
+    pub async fn __in_save_saved<E>(mut self, db: &E) -> Result<Saved<M>>
     where
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
@@ -1437,6 +1463,8 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             // Nothing to read: a failure is known before a transaction is opened.
             self.validate().map_err(Error::Validation)?;
         }
+        // Before the transaction, so that no connection waits for the hashing.
+        Box::pin(self.__settle()).await?;
         // A transaction on a pool, a savepoint inside one: a failing child takes the parent
         // back out either way (Rails' `save` is atomic; the fixture transaction is not joinable).
         // Inside it, every rule (owner and attached, with their reads) runs before any write.
@@ -1572,6 +1600,22 @@ where
         if let Err(own) = self.check_as(!self.sizes_deferred(), !unchanged) {
             errors.nest_flat(&own);
         }
+    }
+
+    async fn __settle(&mut self) -> Result<()> {
+        if self.marked {
+            return Ok(());
+        }
+        if !M::PASSWORDS.is_empty() {
+            match &mut self.root {
+                Root::New(values) => {
+                    let given = std::mem::take(values);
+                    *values = crate::password::settled::<M, _>(given).await?;
+                }
+                Root::Existing(changes) => *changes = changes.clone().settled().await?,
+            }
+        }
+        self.kids.__settle().await
     }
 
     fn __deferred(&self) -> bool {
@@ -1816,6 +1860,11 @@ impl ValidationErrors {
 /// The provided methods [`Kids`] and [`Kid`] share: what an attachment does when it holds nothing.
 macro_rules! attachment_defaults {
     () => {
+        /// Hash the passwords of what is attached, before the graph's transaction.
+        #[doc(hidden)]
+        fn __settle(&mut self) -> impl Future<Output = Result<()>> + Send {
+            async { Ok(()) }
+        }
         /// Take the first new record attached under `name` with exactly these columns off the graph.
         #[doc(hidden)]
         fn __detach(&mut self, _name: &str, _shape: &[(&'static str, Bind)]) -> bool {
@@ -1971,6 +2020,10 @@ where
         // The list is built front to back by pushing in front: visit the older ones first.
         self.1.__validate(errors, indexed, seen);
         self.0.__validate(errors, indexed, seen);
+    }
+    async fn __settle(&mut self) -> Result<()> {
+        self.1.__settle().await?;
+        self.0.__settle().await
     }
     async fn __before<E: Executor>(
         &mut self,
@@ -2261,6 +2314,13 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    async fn __settle(&mut self) -> Result<()> {
+        if let Some(record) = &mut self.child {
+            record.__settle().await?;
+        }
+        Ok(())
+    }
+
     fn __sizes(&self, out: &mut Vec<Sized>) {
         if R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some() {
             // A record marked for destruction does not count (Rails' LengthValidator).
@@ -2510,6 +2570,13 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    async fn __settle(&mut self) -> Result<()> {
+        if let Some(record) = &mut self.parent {
+            record.__settle().await?;
+        }
+        Ok(())
+    }
+
     fn __count(&self, name: &str) -> usize {
         usize::from(self.parent.is_some() && name == R::NAME)
     }
@@ -2632,6 +2699,13 @@ where
     R1::Target: Keyed + Writable,
     G: Pending<R1::Target>,
 {
+    async fn __settle(&mut self) -> Result<()> {
+        if let Some(record) = &mut self.parent {
+            record.__settle().await?;
+        }
+        Ok(())
+    }
+
     fn __count(&self, name: &str) -> usize {
         usize::from(self.parent.is_some() && (name == R1::NAME || name == R2::NAME))
     }
@@ -2694,6 +2768,13 @@ where
     T: Keyed + Writable,
     G: Pending<T>,
 {
+    async fn __settle(&mut self) -> Result<()> {
+        if let Some(record) = &mut self.parent {
+            record.__settle().await?;
+        }
+        Ok(())
+    }
+
     fn __morph_targets<'a>(
         &'a self,
         type_column: &str,
@@ -2786,6 +2867,13 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    async fn __settle(&mut self) -> Result<()> {
+        if let Some(record) = &mut self.child {
+            record.__settle().await?;
+        }
+        Ok(())
+    }
+
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
         take_matching::<R::Target, G>(&mut self.child, shape, name == R::NAME)
     }
@@ -2896,6 +2984,15 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    async fn __settle(&mut self) -> Result<()> {
+        if let Some(record) = &mut self.child {
+            record.__settle().await?;
+        }
+        let join = std::mem::take(&mut self.join);
+        self.join = crate::password::settled::<R::Join, _>(join).await?;
+        Ok(())
+    }
+
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
         take_matching::<R::Target, G>(
             &mut self.child,

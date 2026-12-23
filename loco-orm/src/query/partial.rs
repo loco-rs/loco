@@ -28,9 +28,10 @@ impl<M: Model> Partial<M> {
     /// [`Error::MissingAttribute`], as Rails' `MissingAttributeError`.
     #[must_use]
     pub fn instantiate<R: crate::write::PartialRow<M>>(row: R) -> Self {
+        let mut values = row.__partial();
+        crate::password::settle_here::<M, _>(&mut values);
         Self {
-            cells: row
-                .__partial()
+            cells: values
                 .into_iter()
                 .map(|(name, bind)| (name, Some(bind)))
                 .collect(),

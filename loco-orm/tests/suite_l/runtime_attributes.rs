@@ -75,6 +75,7 @@ fn infinity_is_nil_for_an_integer() {
     assert_eq!(n.value().unwrap(), &AttributeInput::Nil);
 }
 
+#[derive(Debug)]
 struct Refuses;
 
 impl ValueType for Refuses {

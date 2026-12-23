@@ -53,7 +53,7 @@ impl Generator<'_> {
         let secure_assigned = self.secure_assigned();
         let assigned = secure_assigned
             .is_some()
-            .then(|| quote! { <Self as #p::Model>::__assigned(&mut values); });
+            .then(|| quote! { <Self as #p::Model>::__assigned(&mut values, false); });
         let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
         let normalized_values =
             normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
@@ -205,9 +205,6 @@ impl Generator<'_> {
             impl #p::NewRow<#model> for #name {
                 fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     <#model as #p::Model>::__generated(self.__binds())
-                }
-                fn __given_row(self) -> #p::Given {
-                    #p::Given::Raw(self.__binds())
                 }
             }
             impl #p::PartialRow<#model> for #name {

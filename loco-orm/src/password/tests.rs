@@ -233,3 +233,52 @@ async fn hashing_is_bounded_and_leaves_the_workers_free() {
         "{most} at once on {cores} cores"
     );
 }
+
+/// With one place to run and one to wait, a third caller is refused at once; the others finish.
+#[tokio::test]
+async fn a_full_queue_refuses() {
+    let gate = std::sync::Arc::new(hashing::Gate::new(1, 1));
+    let (free, busy) = std::sync::mpsc::channel::<()>();
+    let runs = {
+        let gate = gate.clone();
+        tokio::spawn(async move { gate.run(move || busy.recv().is_ok()).await })
+    };
+    let waits = {
+        let gate = gate.clone();
+        tokio::spawn(async move { gate.run(|| 2).await })
+    };
+    while !(gate.is_full()) {
+        tokio::task::yield_now().await;
+    }
+    let refused = gate.run(|| 3).await;
+    assert!(matches!(
+        refused,
+        Err(crate::Error::PasswordQueueFull { waiting: 1 })
+    ));
+    free.send(()).unwrap();
+    assert!(runs.await.unwrap().unwrap());
+    assert_eq!(waits.await.unwrap().unwrap(), 2);
+    assert_eq!(gate.run(|| 4).await.unwrap(), 4);
+}
+
+/// Memory that another password filled does not change a digest: the `argon2` crate's own hasher
+/// agrees, whichever ran before.
+#[test]
+fn argon2id_agrees_with_the_crate_in_used_memory() {
+    use argon2::password_hash::{PasswordHash, PasswordHasher as _, PasswordVerifier as _};
+    for plain in ["one", "two", "three"] {
+        let ours = hashing::hash_plain(plain, Algorithm::Argon2id, 4).unwrap();
+        let theirs = argon2::Argon2::default();
+        theirs
+            .verify_password(plain.as_bytes(), &PasswordHash::new(&ours).unwrap())
+            .unwrap();
+        let salt = argon2::password_hash::SaltString::from_b64("c29tZXNhbHRzb21l").unwrap();
+        let small = argon2::Params::new(64, 3, 1, None).unwrap();
+        let small = argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, small)
+            .hash_password(plain.as_bytes(), &salt)
+            .unwrap()
+            .to_string();
+        assert!(hashing::verify(&small, plain));
+        assert!(!hashing::verify(&small, "other"));
+    }
+}

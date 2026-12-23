@@ -5,10 +5,8 @@ use std::collections::BTreeMap;
 use std::str::FromStr as _;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use argon2::password_hash::{
-    rand_core::OsRng, Output, PasswordHash, PasswordHasher as _, SaltString,
-};
-use argon2::{Argon2, Params, Version};
+use argon2::password_hash::{rand_core::OsRng, Output, ParamsString, PasswordHash, SaltString};
+use argon2::{Argon2, Block, Params, Version};
 use tokio::sync::Semaphore;
 
 use crate::error::{Error, Result};
@@ -106,10 +104,22 @@ pub(super) fn hash_plain(plain: &str, algorithm: Algorithm, cost: u32) -> Option
         Algorithm::Bcrypt => bcrypt::hash(plain, cost).ok(),
         Algorithm::Argon2id => {
             let salt = SaltString::generate(&mut OsRng);
-            Argon2::default()
-                .hash_password(plain.as_bytes(), &salt)
-                .ok()
-                .map(|digest| digest.to_string())
+            let mut raw = [0; 64];
+            let raw = salt.decode_b64(&mut raw).ok()?;
+            let params = Params::default();
+            let mut digest = [0; Params::DEFAULT_OUTPUT_LEN];
+            let shown = ParamsString::try_from(&params).ok()?;
+            if !argon2_into(params, Version::V0x13, raw, plain.as_bytes(), &mut digest) {
+                return None;
+            }
+            let text = PasswordHash {
+                algorithm: argon2::ARGON2ID_IDENT,
+                version: Some(Version::V0x13.into()),
+                params: shown,
+                salt: Some(salt.as_salt()),
+                hash: Some(Output::new(&digest).ok()?),
+            };
+            Some(text.to_string())
         }
     }
 }
@@ -167,6 +177,37 @@ fn cut(plain: &str, limit: usize) -> &[u8] {
     bytes.get(..limit).unwrap_or(bytes)
 }
 
+/// The memory of argon2id digests that are done, for the next ones: as many as run at once.
+/// Freed instead, each blocking thread's allocator keeps 19 MiB of its own.
+static MEMORY: Mutex<Vec<Vec<Block>>> = Mutex::new(Vec::new());
+
+/// argon2id of `plain` into `out`, and whether that worked.
+fn argon2_into(
+    params: Params,
+    version: Version,
+    salt: &[u8],
+    plain: &[u8],
+    out: &mut [u8],
+) -> bool {
+    let blocks = params.block_count();
+    let kept = MEMORY.lock().unwrap_or_else(PoisonError::into_inner).pop();
+    let mut memory = kept.unwrap_or_default();
+    if memory.len() < blocks {
+        memory.resize(blocks, Block::default());
+    }
+    let done = Argon2::new(argon2::Algorithm::Argon2id, version, params)
+        .hash_password_into_with_memory(plain, salt, out, &mut memory)
+        .is_ok();
+    // A digest that asked for more than ours is rare: its memory goes back to the system.
+    if memory.len() <= Params::DEFAULT_M_COST as usize {
+        let mut kept = MEMORY.lock().unwrap_or_else(PoisonError::into_inner);
+        if kept.len() < running() {
+            kept.push(memory);
+        }
+    }
+    done
+}
+
 fn argon2_matches(
     params: Params,
     version: Version,
@@ -178,9 +219,7 @@ fn argon2_matches(
     let Some(computed) = computed.get_mut(..output.len()) else {
         return false;
     };
-    Argon2::new(argon2::Algorithm::Argon2id, version, params)
-        .hash_password_into(plain, salt, computed)
-        .is_ok()
+    argon2_into(params, version, salt, plain, computed)
         // `Output` compares in constant time.
         && Output::new(computed).is_ok_and(|computed| computed == *output)
 }
@@ -247,13 +286,13 @@ fn fill(work: &mut Work, budget: Budget, plain: &str) {
         && let Ok(params) = Params::new(memory, Params::DEFAULT_T_COST, 1, None)
     {
         let mut unused = [0; Params::DEFAULT_OUTPUT_LEN];
-        let _unused = std::hint::black_box(
-            Argon2::new(argon2::Algorithm::Argon2id, Version::V0x13, params).hash_password_into(
-                cut(plain, MAX_ARGON2_PASSWORD_BYTES),
-                &[0; 16],
-                &mut unused,
-            ),
-        );
+        let _unused = std::hint::black_box(argon2_into(
+            params,
+            Version::V0x13,
+            &[0; 16],
+            cut(plain, MAX_ARGON2_PASSWORD_BYTES),
+            &mut unused,
+        ));
         work.argon2 += u64::from(memory) * u64::from(Params::DEFAULT_T_COST);
     }
 }
@@ -312,35 +351,84 @@ pub(super) fn budget(table: &'static str, at: usize, cost: u32, stored: Option<&
     budget
 }
 
-/// One permit per core: more digests at once would take 19 MiB each and finish no sooner.
-static PERMITS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| {
-    Arc::new(Semaphore::new(
-        std::thread::available_parallelism().map_or(1, std::num::NonZero::get),
-    ))
-});
+/// How many digests run at once: half the cores, so that a wave of sign-ins leaves the other half
+/// to the rest of the app, and no more than 8 (8 x 19 MiB).
+fn running() -> usize {
+    static RUNNING: LazyLock<usize> = LazyLock::new(|| {
+        let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        (cores / 2).clamp(1, 8)
+    });
+    *RUNNING
+}
 
-/// Run hash work on the blocking pool, no more than one per core at once. The permit goes with
-/// the work, so a request that is dropped does not let another start before it ends.
+/// Where hash work waits its turn: a few digests at once, a limited number of callers waiting, and
+/// an error at once for the rest.
+pub(super) struct Gate {
+    running: Arc<Semaphore>,
+    /// One place per caller, running or waiting.
+    places: Arc<Semaphore>,
+    waiting: usize,
+}
+
+impl Gate {
+    pub(super) fn new(running: usize, waiting: usize) -> Self {
+        Self {
+            running: Arc::new(Semaphore::new(running)),
+            places: Arc::new(Semaphore::new(running + waiting)),
+            waiting,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn is_full(&self) -> bool {
+        self.places.available_permits() == 0
+    }
+
+    /// 64 callers may wait, or 16 for each digest that runs.
+    fn of_this_machine() -> Self {
+        let running = running();
+        Self::new(running, (16 * running).max(64))
+    }
+
+    /// Run `work` on the blocking pool when its turn comes. Its permits go with it, so a request
+    /// that is dropped does not let another start before the work ends.
+    pub(super) async fn run<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T> {
+        let place =
+            Arc::clone(&self.places)
+                .try_acquire_owned()
+                .map_err(|_| Error::PasswordQueueFull {
+                    waiting: self.waiting,
+                })?;
+        let permit = Arc::clone(&self.running)
+            .acquire_owned()
+            .await
+            .map_err(|_| Error::Configuration("password hashing has stopped".into()))?;
+        let done = tokio::task::spawn_blocking(move || {
+            let _permits = (permit, place);
+            work()
+        })
+        .await;
+        match done {
+            Ok(value) => Ok(value),
+            Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+            Err(_) => Err(Error::Configuration(
+                "the runtime stopped before a password was hashed".into(),
+            )),
+        }
+    }
+}
+
+static GATE: LazyLock<Gate> = LazyLock::new(Gate::of_this_machine);
+
+/// Run hash work on the blocking pool, in turn ([`Gate`]).
 ///
 /// # Errors
-/// The runtime is shutting down.
+/// `PasswordQueueFull` when too many callers wait already; the runtime is shutting down.
 pub(super) async fn off_the_workers<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T> {
-    let stopped =
-        |_| Error::Configuration("the runtime stopped before a password was hashed".into());
-    let permit = Arc::clone(&PERMITS)
-        .acquire_owned()
-        .await
-        .map_err(|_| Error::Configuration("password hashing has stopped".into()))?;
-    let done = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        work()
-    })
-    .await;
-    match done {
-        Ok(value) => Ok(value),
-        Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
-        Err(error) => Err(stopped(error)),
-    }
+    GATE.run(work).await
 }

@@ -1371,10 +1371,36 @@ User::query()
 
 `#[has_secure_password]` on the struct adds the virtual `password`. Its digest is made when
 something reads it (`record.attribute(User::password_digest)`), so a new record has it before it is saved, and else by the
-save, off the async workers. An empty password changes nothing and `None` clears the digest. `user.password_salt()` is
+save. An empty password changes nothing and `None` clears the digest. `user.password_salt()` is
 the salt of the stored digest. A column without `cost` follows `loco_orm::password::set_cost(n)` (Rails
 `BCrypt::Engine.cost =`), and `loco_orm::password::set_min_cost(true)` (Rails `ActiveModel::SecurePassword.min_cost =`) gives
 every new digest the lowest cost, whatever its column says; an app booted in the test environment has it on.
+
+**Where the hashing runs.** A write or `authenticate_by` hashes on tokio's blocking threads, never on
+the threads that serve requests, and takes its database connection afterwards. Half the cores hash at
+once, at least 1 and at most 8, so Argon2id uses at most 8 x 19 MiB. Further callers wait: 16 for each
+one that runs, at least 64. One more gets `Error::PasswordQueueFull`, which a Loco app answers with `503`
+and `Retry-After`.
+
+Inside your own transaction the connection is already taken, and it waits with you. Hash first:
+`hash_passwords()` on a create or a change does it, and the write then hashes nothing.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table_name = "users")]
+# #[has_secure_password]
+# pub struct User { pub id: Id<User>, pub email: String }
+# fn main() {}
+# async fn run(db: &Db, user: User) -> Result<()> {
+let change = user.change().set(User::password, "a new one").hash_passwords().await?;
+db.transaction(async |tx| {
+    change.update().on(tx).await
+}).await?;
+# Ok(()) }
+```
+
+Some calls are not async and hash where they are called: `digest`, `authenticate`, `validate()` of a change with a
+`password_challenge`, and reading the digest of a record that is built but not saved.
 
 `tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
 

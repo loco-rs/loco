@@ -923,6 +923,12 @@ pub enum Error {
         /// How long the caller waited.
         waited: std::time::Duration,
     },
+    /// Too many callers wait to hash or check a password already. Nothing was written; the same
+    /// call can succeed a moment later. An HTTP server answers it with 503.
+    PasswordQueueFull {
+        /// How many may wait.
+        waiting: usize,
+    },
     /// `disconnect` or `clear_reloadable_connections` could not get every connection back in time (Rails
     /// `ExclusiveConnectionTimeoutError`).
     ExclusiveConnectionTimeout {
@@ -1233,6 +1239,7 @@ impl Error {
                 | Self::SerializationFailure
                 | Self::LockTimeout
                 | Self::PoolTimeout { .. }
+                | Self::PasswordQueueFull { .. }
                 | Self::ExclusiveConnectionTimeout { .. }
                 | Self::ConnectionLost {
                     phase: Phase::BeforeSend | Phase::InTransaction
@@ -1310,6 +1317,7 @@ impl Error {
             Self::NoDatabase { .. } => "no_database",
             Self::ConnectionNotEstablished(_) => "connection_not_established",
             Self::PoolTimeout { .. } => "pool_timeout",
+            Self::PasswordQueueFull { .. } => "password_queue_full",
             Self::ExclusiveConnectionTimeout { .. } => "exclusive_connection_timeout",
             Self::PoolClosed => "pool_closed",
             Self::AsyncCanceled => "async_canceled",
@@ -1513,6 +1521,10 @@ impl fmt::Display for Error {
                 "could not obtain a connection from the pool within {:.3} seconds (waited {:.3} seconds); all pooled connections were in use",
                 timeout.as_secs_f64(),
                 waited.as_secs_f64()
+            ),
+            Self::PasswordQueueFull { waiting } => write!(
+                f,
+                "too many passwords are waiting to be hashed (at most {waiting} may wait); try again in a moment"
             ),
             Self::ExclusiveConnectionTimeout { timeout } => write!(
                 f,

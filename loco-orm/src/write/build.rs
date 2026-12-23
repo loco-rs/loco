@@ -10,7 +10,6 @@ use crate::exec::{Executor, Suits};
 use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
-use crate::password::Given;
 use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
 use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
@@ -139,12 +138,12 @@ impl<M: Model> Build<M> {
     /// The values, with the digest of an assigned password: made here on the first read, so that a
     /// create nobody read a digest from can make it off the async workers.
     fn read(&self) -> &Vec<(&'static str, Bind)> {
-        if M::PASSWORDS.is_empty() || !crate::password::pending::<M, _>(&self.values) {
+        if M::PASSWORDS.is_empty() || !crate::password::unsettled::<M, _>(&self.values) {
             return &self.values;
         }
         self.hashed.get_or_init(|| {
             let mut values = self.values.clone();
-            M::__assigned(&mut values);
+            crate::password::settle_here::<M, _>(&mut values);
             values
         })
     }
@@ -193,11 +192,23 @@ impl<M: Model> Build<M> {
 
     /// The values to insert, or `Blank` for each column the row must be given and was not.
     async fn finished(self) -> Result<Vec<(&'static str, Bind)>> {
-        let values = crate::password::generated::<M>(Given::Raw(self.into_values())).await?;
+        let values = M::__generated(self.into_values());
+        let values = crate::password::settled::<M, _>(values).await?;
         match missing::<M>(&values) {
             Some(errors) => Err(Error::Validation(errors)),
             None => Ok(values),
         }
+    }
+
+    /// The digest of a password set here is made now instead of at the write (it takes tens of
+    /// milliseconds, on another thread). A write hashes before it takes a connection; call this
+    /// before a transaction of your own, which holds one. Nothing else changes.
+    ///
+    /// # Errors
+    /// [`Error::PasswordQueueFull`] when too many callers wait to hash a password already.
+    pub async fn hash_passwords(mut self) -> Result<Self> {
+        self.values = crate::password::settled::<M, _>(std::mem::take(self.values_mut())).await?;
+        Ok(self)
     }
 
     /// Insert the row and return it as the database stored it.
@@ -234,8 +245,8 @@ impl<M: Model> Build<M> {
 
     /// Like `validate`, and also the rules that query the database (`unique`), on `db`.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
-        let given = Given::Raw(self.hashed.get().unwrap_or(&self.values).clone());
-        let values = crate::password::generated::<M>(given).await?;
+        let given = self.hashed.get().unwrap_or(&self.values).clone();
+        let values = crate::password::settled::<M, _>(M::__generated(given)).await?;
         crate::write::validate_new_with::<M, E>(&values, db).await
     }
 
@@ -389,10 +400,6 @@ fn missing<M: Model>(values: &[(&'static str, Bind)]) -> Option<ValidationErrors
 impl<M: Model> NewRow<M> for Build<M> {
     fn __values(self) -> Vec<(&'static str, Bind)> {
         M::__generated(self.into_values())
-    }
-
-    fn __given_row(self) -> Given {
-        Given::Raw(self.into_values())
     }
 }
 
