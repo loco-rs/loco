@@ -2179,7 +2179,7 @@ impl ConnectOptions {
     pub fn replica_url(self, url: impl Into<String>) -> Self;
     pub fn max_connections(self, n: u32) -> Self;             // default 10
     pub fn min_connections(self, n: u32) -> Self;
-    pub fn acquire_timeout(self, d: Duration) -> Self;        // default 5 s → Error::PoolTimeout
+    pub fn acquire_timeout(self, d: Duration) -> Self;        // default 5 s → Error::PoolTimeout, or Error::ConnectionNotEstablished when no connection could be opened
     pub fn idle_timeout(self, d: Option<Duration>) -> Self;
     pub fn max_lifetime(self, d: Option<Duration>) -> Self;
     pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s; PostgreSQL startup option, SQLite: Unsupported
@@ -2350,25 +2350,45 @@ if it rolls back (`ROLLBACK` and `BEGIN` again, or `ROLLBACK TO` the parent's sa
 
 ### 7.4 Cancellation
 
-Dropping the future of any operation is safe: a statement in flight is abandoned and
-its connection is **closed**, not returned (its protocol state is unknown); a
-transaction block that is dropped is rolled back. After cancellation the pool has the
-same number of usable connections once it reconnects, and no session setting,
-advisory lock or open transaction leaks to the next user of a connection.
+Dropping the future of any operation is safe. On PostgreSQL a statement in flight is
+**cancelled on the server** (`pg_cancel_backend`) and its connection is **closed**, not
+returned (its protocol state is unknown); a transaction block that is dropped is rolled
+back. The caller does not wait for any of it. This holds for a query, a stream dropped
+halfway, a transaction, a savepoint, and a bulk insert that goes through `COPY`.
+
+- Until the statement has ended, its connection counts towards `max_connections`: the pool
+  never has more connections than its limit, and the next caller gets the place as soon as
+  it is free.
+- A cancel that has no effect is sent again for up to `client_timeout` (5 s without one);
+  then the connection is closed anyway.
+- All cancels of a pool share one extra connection, opened when there is something to cancel.
+- Code that holds the connection itself (`Connection`, `Transaction`) and goes on after it
+  dropped a statement keeps the connection: its next statement first waits until the dropped
+  one has been cancelled.
+- A write that was running may have been applied, as with `ConnectionLost { AutocommitWrite }`.
+- Behind a proxy that shares server connections between transactions, the server process of a
+  connection is not known, and the cancel may miss. The connection is still closed.
+
+SQLite runs a statement in the process: one that has started runs to its end, and the
+connection takes the next statement after it.
+
+After cancellation the pool has the same number of usable connections once it reconnects,
+and no session setting, advisory lock or open transaction leaks to the next user of a
+connection.
 
 ### 7.5 Timeouts
 
 | Setting | PostgreSQL | SQLite | Error |
 |---|---|---|---|
 | `statement_timeout` | `statement_timeout` (server) | none on the server side | `StatementTimeout` |
-| `lock_timeout` | `lock_timeout` | `busy_timeout` (a wait that runs out is `StatementTimeout`) | `LockTimeout` (PostgreSQL) |
+| `lock_timeout` | `lock_timeout` | `busy_timeout` | `LockTimeout` (PostgreSQL), `StatementTimeout { by: DatabaseLocked { waited } }` (SQLite) |
 | client deadline | every statement: `statement_timeout` + 1 s | every statement: `statement_timeout` | `StatementTimeout { by: Client }` |
 
 Every statement has a client-side deadline; when it fires the statement future is
 dropped under §7.4 rules. Per-transaction values are set with `SET LOCAL` on
 PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Unsupported`); `Query::timeout`
 sets the deadline for one statement. After any timeout the pool remains usable.
-SQLite `SQLITE_BUSY` (and its subcodes) is `StatementTimeout { by: Server }`, as Rails maps `SQLite3::BusyException` (`sqlite3_adapter.rb:739-740`); `SQLITE_LOCKED` stays `LockTimeout` (Rails has no mapping). `StatementTimeout` is not retryable: a caller that retries a busy SQLite write says so.
+SQLite `SQLITE_BUSY` (and its subcodes) is `StatementTimeout { by: DatabaseLocked { waited } }`, with the time the statement waited for the lock, as Rails maps `SQLite3::BusyException` (`sqlite3_adapter.rb:739-740`); `SQLITE_LOCKED` stays `LockTimeout` (Rails has no mapping). `StatementTimeout` is not retryable: a caller that retries a busy SQLite write says so.
 The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied; the client-side deadline
 is `ConnectOptions::client_timeout(Duration)` (PostgreSQL; default off, SQLite `Unsupported`): it bounds each
 statement round-trip, commit and rollback, and on expiry returns `ConnectionLost { phase }` (the phase says whether the
@@ -2556,13 +2576,15 @@ pub enum Error {
     Deadlock,
     SerializationFailure,
     LockTimeout,
-    StatementTimeout { by: TimeoutSource },          // Server | Client
+    StatementTimeout { by: TimeoutSource },          // Server | Client | DatabaseLocked { waited }
     TransactionAborted,
     ReadOnly,
     RolledBack,                                      // commit() after set_rollback_only
     UnfilteredWrite { operation: &'static str },     // delete_all/update_all with no filter and no all_rows()
     // -- connection and pool
     ConnectionLost { phase: Phase },
+    ConnectionNotEstablished(Box<ConnectFailure>),   // reason, host, port, database, message; never the password
+    NoDatabase { name: String, server: String },     // `Db::connect` to a database that does not exist
     PoolTimeout,
     PoolClosed,
     Configuration(String),
@@ -2610,7 +2632,8 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `TransactionAborted` | 25P02 | — | no (roll back, then the cause decides) |
 | `ReadOnly` | 25006 | 8 (READONLY) | no |
 | `ConnectionLost` | 08xxx, 57P01–03, I/O errors | I/O errors on the file | `BeforeSend`, `InTransaction`: yes; `AutocommitWrite`, `Commit`: no |
-| `PoolTimeout`, `PoolClosed` | client | client | no |
+| `ConnectionNotEstablished` | no new connection: refused, unreachable, no answer in time, login refused (28xxx), no such database (3D000), TLS, too many clients (53300), server starting (57P03) | — | refused, unreachable, no answer, too many clients, starting: yes; the others: no |
+| `PoolTimeout`, `PoolClosed` | client: every connection was in use | client | no |
 
 `Violation.constraint` is filled from the server's field on PostgreSQL and parsed
 from the message on SQLite (`UNIQUE constraint failed: posts.slug` gives table and

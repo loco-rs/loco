@@ -250,7 +250,15 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     }
     // The first checkout opens the file now, so an unreadable one fails here.
     let started = std::time::Instant::now();
-    let pool = super::slots::SlotPool::open(settings, connect, config, in_memory, started).await?;
+    let pool = super::slots::SlotPool::open(
+        settings,
+        connect,
+        super::slots::Wire::default(),
+        config,
+        in_memory,
+        started,
+    )
+    .await?;
     // The first checkout above created the file: read connections can open it now.
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);
@@ -444,8 +452,18 @@ fn prepare(mut statement: Statement) -> Result<Query> {
     Ok(query)
 }
 
-/// `error` with its statement; an expression too big for its integer column names the column.
-fn failed(error: Error, sql: &std::sync::Arc<str>) -> Error {
+/// The error of the statement `sql` sent at `started`: a lock that never came free says how long that
+/// was, and an expression too big for its integer column names the column.
+fn failed(
+    error: sqlx::Error,
+    sql: &std::sync::Arc<str>,
+    read: bool,
+    started: std::time::Instant,
+) -> Error {
+    let error = super::locked_for(
+        super::translate_for(error, Dialect::Sqlite, read),
+        started.elapsed(),
+    );
     let past_the_range = matches!(&error, Error::Database(e) if e.message == "integer overflow")
         && sql.contains(crate::render::NARROW_FAILS);
     if !past_the_range {
@@ -474,10 +492,11 @@ where
     let local = statement.local;
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
+    let started = std::time::Instant::now();
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| failed(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| failed(e, &sql, read, started))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local))
@@ -503,14 +522,15 @@ pub(super) async fn stream_into<'c, X>(
             return;
         }
     };
+    let started = std::time::Instant::now();
     let mut rows = query.fetch(executor);
     while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
         let item = match next {
             Ok(row) => Ok(Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)),
-            Err(e) => Err(failed(super::translate_for(e, Dialect::Sqlite, read), &sql)),
+            Err(e) => Err(failed(e, &sql, read, started)),
         };
-        let failed = item.is_err();
-        if out.send(item).await.is_err() || failed {
+        let last = item.is_err();
+        if out.send(item).await.is_err() || last {
             return;
         }
     }
@@ -526,10 +546,11 @@ where
     let local = statement.local;
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
+    let started = std::time::Instant::now();
     let row = query
         .fetch_optional(executor)
         .await
-        .map_err(|e| failed(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
+        .map_err(|e| failed(e, &sql, read, started))?;
     Ok(row.map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)))
 }
 
@@ -539,10 +560,11 @@ where
 {
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
+    let started = std::time::Instant::now();
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| failed(translate(e, Dialect::Sqlite), &sql))?;
+        .map_err(|e| failed(e, &sql, false, started))?;
     Ok(done.rows_affected())
 }
 

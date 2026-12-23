@@ -7,21 +7,211 @@ use sqlx::Row as _;
 
 use super::{translate, translate_for, PoolConfig, Row, RowInner};
 use crate::ast::Statement;
-use crate::error::Dialect;
-use crate::error::{Error, Result};
+use crate::error::{ConnectFailure, ConnectReason, Dialect, Error, Result};
 use crate::types::{
     Bind, Date, Decimal, Element, LogicalType, NaiveDateTime, Time, Timestamp, Uuid,
 };
 
-/// `pg_cancel_backend(pid)` over a connection of its own (not the pool's); errors are ignored.
-pub(super) async fn cancel(url: &str, pid: i64) {
-    let Ok(mut conn) = <sqlx::PgConnection as sqlx::Connection>::connect(url).await else {
-        return;
+/// Open a connection on a thread of its own. The password exchange (SCRAM) hands the runtime back
+/// hundreds of times; on a busy runtime each of those waits behind every ready task, and a login
+/// that takes milliseconds takes longer than a checkout may. When the caller is dropped the
+/// attempt ends at once.
+async fn open(options: PgConnectOptions) -> std::result::Result<sqlx::PgConnection, sqlx::Error> {
+    use sqlx::Connection as _;
+    let runtime = tokio::runtime::Handle::current();
+    let (waiting, gone) = tokio::sync::oneshot::channel::<()>();
+    let opened = tokio::task::spawn_blocking(move || {
+        runtime.block_on(async move {
+            tokio::select! {
+                biased;
+                _ = gone => None,
+                out = sqlx::PgConnection::connect_with(&options) => Some(out),
+            }
+        })
+    })
+    .await;
+    drop(waiting);
+    match opened {
+        Ok(Some(out)) => out,
+        // The runtime is shutting down.
+        _ => Err(sqlx::Error::PoolClosed),
+    }
+}
+
+/// How long a cancel waits before it opens a connection: most statements left behind have ended by then.
+const CANCEL_GRACE: std::time::Duration = std::time::Duration::from_millis(10);
+
+/// Stops statements from outside their connection with `pg_cancel_backend`, over one connection of
+/// its own: calls that come in while it works wait for its next round, so any number of them
+/// adds at most one connection to the server.
+struct Canceller {
+    options: PgConnectOptions,
+    limit: std::time::Duration,
+    queue: std::sync::Mutex<CancelQueue>,
+}
+
+#[derive(Default)]
+struct CancelQueue {
+    running: bool,
+    calls: Vec<(i64, tokio::sync::oneshot::Sender<()>)>,
+}
+
+impl CancelQueue {
+    /// The calls still wanted, without those that were taken back. With none left the worker is
+    /// done, and the next call starts another.
+    fn take(&mut self) -> Vec<(i64, tokio::sync::oneshot::Sender<()>)> {
+        self.calls.retain(|(_, done)| !done.is_closed());
+        self.running = !self.calls.is_empty();
+        std::mem::take(&mut self.calls)
+    }
+}
+
+impl Canceller {
+    fn queue(&self) -> std::sync::MutexGuard<'_, CancelQueue> {
+        self.queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Returns once the server has signalled `pid`, or the attempt failed.
+    async fn cancel(self: std::sync::Arc<Self>, pid: i64) {
+        let (tx, done) = tokio::sync::oneshot::channel();
+        let start = {
+            let mut queue = self.queue();
+            queue.calls.push((pid, tx));
+            !std::mem::replace(&mut queue.running, true)
+        };
+        if start {
+            tokio::spawn(async move { self.work().await });
+        }
+        let _ = done.await;
+    }
+
+    async fn work(&self) {
+        use sqlx::Connection as _;
+        /// However the worker ends, the next call starts another.
+        struct Stop<'a>(&'a Canceller);
+        impl Drop for Stop<'_> {
+            fn drop(&mut self) {
+                let mut queue = self.0.queue();
+                queue.running = false;
+                queue.calls.clear();
+            }
+        }
+        let stop = Stop(self);
+        // Whoever learns meanwhile that its statement has ended takes the call back.
+        tokio::time::sleep(CANCEL_GRACE).await;
+        let mut calls = self.queue().take();
+        if calls.is_empty() {
+            std::mem::forget(stop);
+            return;
+        }
+        let opened = tokio::time::timeout(self.limit, open(self.options.clone())).await;
+        let Ok(Ok(mut conn)) = opened else {
+            return;
+        };
+        while !calls.is_empty() {
+            // Opening the connection took a while: more may have been taken back by now.
+            let pids: Vec<i64> = calls
+                .iter()
+                .filter(|(_, done)| !done.is_closed())
+                .map(|(pid, _)| *pid)
+                .collect();
+            let sent =
+                sqlx::query("SELECT pg_cancel_backend(p::integer) FROM unnest($1::bigint[]) p")
+                    .bind(pids)
+                    .execute(&mut conn);
+            if !matches!(tokio::time::timeout(self.limit, sent).await, Ok(Ok(_))) {
+                return;
+            }
+            calls = self.queue().take();
+        }
+        // `running` is already off, and another worker may have taken over.
+        std::mem::forget(stop);
+        let _ = conn.close().await;
+    }
+}
+
+/// Where `options` leads, for an error message; the password stays out of it.
+fn failure(options: &PgConnectOptions, reason: ConnectReason, message: String) -> Error {
+    let host = options.get_socket().map_or_else(
+        || options.get_host().to_owned(),
+        |dir| dir.display().to_string(),
+    );
+    let user = options.get_username();
+    Error::ConnectionNotEstablished(Box::new(ConnectFailure {
+        reason,
+        host,
+        port: options.get_port(),
+        // The server's own default is the database named like the user.
+        database: options.get_database().unwrap_or(user).to_owned(),
+        message,
+    }))
+}
+
+/// Why no connection could be opened. What is neither the network nor the server refusing the
+/// login is a plain error, as for any statement.
+fn not_established(options: &PgConnectOptions, error: sqlx::Error) -> Error {
+    let reason = match &error {
+        sqlx::Error::Io(e) => match e.kind() {
+            // A Unix socket that is not there is a server that is not there.
+            std::io::ErrorKind::ConnectionRefused | std::io::ErrorKind::NotFound => {
+                ConnectReason::Refused
+            }
+            std::io::ErrorKind::TimedOut => ConnectReason::TimedOut,
+            _ => ConnectReason::Unreachable,
+        },
+        sqlx::Error::Tls(_) => ConnectReason::Tls,
+        sqlx::Error::Database(db) => match db.code().as_deref() {
+            Some(code) if code.starts_with("28") => ConnectReason::Authentication,
+            Some("3D000") => ConnectReason::UnknownDatabase,
+            Some("53300") => ConnectReason::TooManyClients,
+            Some("57P01" | "57P02" | "57P03") => ConnectReason::NotReady,
+            _ => return translate_for(error, Dialect::Postgres, true),
+        },
+        _ => return translate_for(error, Dialect::Postgres, true),
     };
-    let _ = sqlx::query("SELECT pg_cancel_backend($1::integer)")
-        .bind(pid)
-        .execute(&mut conn)
-        .await;
+    let message = match &error {
+        sqlx::Error::Io(e) => e.to_string(),
+        sqlx::Error::Tls(e) => e.to_string(),
+        sqlx::Error::Database(db) => db.message().to_owned(),
+        other => other.to_string(),
+    };
+    failure(options, reason, message)
+}
+
+/// What the pool is told about the server behind it: how to stop a statement, and how to report
+/// that it did not answer.
+fn wire(
+    config: &PoolConfig,
+    options: PgConnectOptions,
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> super::slots::Wire {
+    let limit = config
+        .client_timeout
+        .unwrap_or(std::time::Duration::from_secs(5));
+    let canceller = std::sync::Arc::new(Canceller {
+        options: options.clone(),
+        limit,
+        queue: std::sync::Mutex::default(),
+    });
+    super::slots::Wire {
+        no_answer: Some(std::sync::Arc::new(move |waited| {
+            failure(
+                &options,
+                ConnectReason::TimedOut,
+                format!(
+                    "no connection was ready within {:.3} seconds",
+                    waited.as_secs_f64()
+                ),
+            )
+        })),
+        cancel: Some(std::sync::Arc::new(move |pid| {
+            Box::pin(std::sync::Arc::clone(&canceller).cancel(pid))
+        })),
+        cancel_limit: limit,
+        lost: config.client_timeout.map(|_| lost),
+    }
 }
 
 pub(super) async fn connect(
@@ -72,7 +262,7 @@ pub(super) async fn connect(
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
         .options(startup);
-    let connect: super::slots::Connector<sqlx::PgConnection> = {
+    let connect: super::slots::Connector<super::PgLink> = {
         let options = options.clone();
         std::sync::Arc::new(move || {
             let options = options.clone();
@@ -80,8 +270,12 @@ pub(super) async fn connect(
             let configure = configure.clone();
             let local_zone = local_zone.clone();
             Box::pin(async move {
-                use sqlx::Connection as _;
-                let mut conn = sqlx::PgConnection::connect_with(&options)
+                let mut conn = open(options.clone())
+                    .await
+                    .map_err(|e| not_established(&options, e))?;
+                let pid: i64 = sqlx::query_scalar("SELECT pg_backend_pid()::int8")
+                    .persistent(false)
+                    .fetch_one(&mut conn)
                     .await
                     .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
                 if let Some(zone) = &local_zone {
@@ -105,17 +299,19 @@ pub(super) async fn connect(
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
                 }
-                Ok(conn)
+                Ok(super::PgLink { conn, pid })
             })
         })
     };
     let settings = super::slots::Settings::for_config(config);
-    let pool = super::slots::SlotPool::open(settings, connect, config, false, started).await?;
+    let wire = wire(config, options, lost.clone());
+    let pool =
+        super::slots::SlotPool::open(settings, connect, wire, config, false, started).await?;
     // The release check starts after the probe above, which went back untested.
     // With a client deadline a connection returned mid-statement may be on a dead path; one that
     // cannot answer a ping in time is closed, not pooled.
     if let Some(d) = config.client_timeout {
-        pool.set_after_release(std::sync::Arc::new(move |conn: &mut sqlx::PgConnection| {
+        pool.set_after_release(std::sync::Arc::new(move |conn: &mut super::PgLink| {
             let lost = lost.clone();
             Box::pin(async move {
                 use sqlx::Connection as _;
@@ -457,8 +653,8 @@ pub(super) fn copy_plan(
 
 /// Run `statement` as the copy `plan` describes when every bind matches its column's type,
 /// else run the `INSERT` itself. The row count is what the server reports, as for the
-/// `INSERT` (a trigger can skip rows). Callers run this on a task of its own (see
-/// `detached` in `mod.rs`): dropping a `COPY` half way leaves the connection out of step.
+/// `INSERT` (a trigger can skip rows). Dropping a `COPY` half way leaves the connection out of
+/// step: see `copy` in `mod.rs`.
 pub(super) async fn copy_or_run(
     conn: &mut sqlx::PgConnection,
     plan: super::copy::Plan,
@@ -532,13 +728,15 @@ async fn copy_or_run_inner(
 }
 
 /// Run a read and hand its rows over one at a time: the receiver sets the pace, the
-/// connection stays with this task until the cursor is drained or dropped.
+/// connection stays with this task until the cursor is drained or dropped. `false`: it stopped with
+/// rows still to come.
 pub(super) async fn stream_into<'c, X>(
     executor: X,
     statement: Statement,
     out: tokio::sync::mpsc::Sender<Result<Row>>,
     cfg: &super::PgOpts,
-) where
+) -> bool
+where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
@@ -548,12 +746,13 @@ pub(super) async fn stream_into<'c, X>(
         Ok(query) => query,
         Err(error) => {
             out.send(Err(error)).await.ok();
-            return;
+            return true;
         }
     };
     let binds = statement.binds;
     // A warning is judged once the stream ends cleanly; it then arrives as the last item.
     let tail = out.clone();
+    let mut ended = true;
     let result = super::warnings::watch(&cfg.warnings, &sql, async {
         let mut rows = query.fetch(executor);
         while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
@@ -565,8 +764,15 @@ pub(super) async fn stream_into<'c, X>(
                     Some(&binds),
                 )),
             };
+            // A database error ends the statement; any other leaves its state unknown.
+            ended = !matches!(
+                item,
+                Err(crate::error::Error::ConnectionLost { .. } | crate::error::Error::PoolClosed)
+            );
             let failed = item.is_err();
-            if out.send(item).await.is_err() || failed {
+            let left = out.send(item).await.is_err();
+            if left || failed {
+                ended &= failed;
                 // Already reported (or nobody is listening): no warning verdict on top.
                 return Err(crate::error::Error::PoolClosed);
             }
@@ -577,6 +783,7 @@ pub(super) async fn stream_into<'c, X>(
     if let Err(e @ crate::error::Error::Warning(_)) = result {
         tail.send(Err(e)).await.ok();
     }
+    ended
 }
 
 /// The first row only (`fetch_optional`): a statement that returns at most one row does not

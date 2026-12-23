@@ -75,6 +75,10 @@ pub trait SlotConn: Send + 'static {
     fn execute<'a>(&'a mut self, _sql: &'a str) -> Fut<'a, Result<()>> {
         Box::pin(async { Ok(()) })
     }
+    /// What [`Wire::cancel`] needs to stop a statement on this connection.
+    fn cancel_key(&self) -> Option<i64> {
+        None
+    }
     /// The server's process number for this connection, where the server has one (PostgreSQL).
     fn backend_pid(&mut self) -> Fut<'_, Option<i64>> {
         Box::pin(async { None })
@@ -86,6 +90,69 @@ pub type Connector<C> = Arc<dyn Fn() -> Fut<'static, Result<C>> + Send + Sync>;
 
 /// Run when a lease is returned, on the connection: `false` closes it instead of pooling it.
 pub type AfterRelease<C> = Arc<dyn for<'a> Fn(&'a mut C) -> Fut<'a, bool> + Send + Sync>;
+
+/// The error for a connection that did not open in time: only the backend knows the address.
+pub type NoAnswer = Arc<dyn Fn(Duration) -> Error + Send + Sync>;
+
+/// Stop what the connection with this [`SlotConn::cancel_key`] is running, from outside it.
+pub type Canceller = Arc<dyn Fn(i64) -> Fut<'static, ()> + Send + Sync>;
+
+/// What a backend gives its pool besides connections.
+#[derive(Clone)]
+pub struct Wire {
+    pub no_answer: Option<NoAnswer>,
+    pub cancel: Option<Canceller>,
+    /// How long to try to stop a statement nobody waits for before its connection is given up.
+    pub cancel_limit: Duration,
+    /// Set when a connection did not answer within `cancel_limit`: the path may be dead.
+    pub lost: Option<Arc<AtomicBool>>,
+}
+
+impl Default for Wire {
+    fn default() -> Self {
+        Self {
+            no_answer: None,
+            cancel: None,
+            cancel_limit: Duration::from_secs(5),
+            lost: None,
+        }
+    }
+}
+
+/// Connections that hold a place in the pool while their server owes them an answer: a statement
+/// that missed the client deadline, or the check of a released connection.
+#[derive(Default)]
+struct Silence {
+    /// The slot and since when.
+    open: Vec<(u64, Instant)>,
+    /// From when to when the last one that never answered was waited for.
+    last: Option<(Instant, Instant)>,
+}
+
+impl Silence {
+    fn end(&mut self, id: u64, answered: bool) {
+        if let Some(at) = self.open.iter().position(|(open, _)| *open == id) {
+            let (_, since) = self.open.swap_remove(at);
+            if !answered {
+                self.last = Some((since, Instant::now()));
+            }
+        }
+    }
+
+    /// Whether such a connection is why `wait` ran out: it was silent for at least half of it. The
+    /// connection can be given up at the very moment the wait ends, so the last one counts too.
+    fn explains(&self, wait: Wait) -> bool {
+        let now = Instant::now();
+        let open = self.open.iter().map(|(_, since)| (*since, now));
+        open.chain(self.last).any(|(since, until)| {
+            until.saturating_duration_since(since.max(wait.started)) * 2 >= wait.timeout
+        })
+    }
+}
+
+/// How long a connection has to answer after a cancel before the cancel is sent again: one that
+/// arrives just before its statement does stops nothing.
+const CANCEL_AGAIN: Duration = Duration::from_millis(250);
 
 /// The clock the pool reads, in seconds from an arbitrary start (Rails' `CLOCK_MONOTONIC`).
 pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
@@ -315,6 +382,7 @@ struct Inner<C: SlotConn> {
     state: Mutex<State<C>>,
     settings: Mutex<Settings>,
     connect: Connector<C>,
+    wire: Wire,
     after_release: Mutex<Option<AfterRelease<C>>>,
     clock: Mutex<Clock>,
     /// Whether `clock` is a test's, not [`monotonic`]: the monotonic time is read with no lock.
@@ -344,6 +412,7 @@ struct Inner<C: SlotConn> {
     gauge: Gauge,
     /// Connections being closed in the background.
     closing: std::sync::atomic::AtomicUsize,
+    silence: Mutex<Silence>,
     next_id: AtomicU64,
     rng: AtomicU64,
     /// Bits the driver keeps about what the pool's connections have been asked to do
@@ -528,8 +597,18 @@ impl<C: SlotConn> Inner<C> {
 }
 
 impl<C: SlotConn> SlotPool<C> {
-    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
+    #[cfg(test)]
     pub(crate) fn new(settings: Settings, connect: Connector<C>, clock: Clock) -> Self {
+        Self::wired(settings, connect, Wire::default(), clock)
+    }
+
+    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
+    pub(crate) fn wired(
+        settings: Settings,
+        connect: Connector<C>,
+        wire: Wire,
+        clock: Clock,
+    ) -> Self {
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0x5DEE_CE66, |d| d.as_nanos() as u64);
@@ -552,6 +631,7 @@ impl<C: SlotConn> SlotPool<C> {
                 }),
                 settings: Mutex::new(settings),
                 connect,
+                wire,
                 after_release: Mutex::new(None),
                 custom_clock: AtomicBool::new(!Arc::ptr_eq(&clock, &monotonic())),
                 clock: Mutex::new(clock),
@@ -569,6 +649,7 @@ impl<C: SlotConn> SlotPool<C> {
                 closed: AtomicBool::new(false),
                 gauge: Gauge::new(settings_max),
                 closing: std::sync::atomic::AtomicUsize::new(0),
+                silence: Mutex::default(),
                 next_id: AtomicU64::new(1),
                 rng: AtomicU64::new(seed),
                 marks: std::sync::atomic::AtomicU8::new(0),
@@ -583,11 +664,12 @@ impl<C: SlotConn> SlotPool<C> {
     pub(crate) async fn open(
         settings: Settings,
         connect: Connector<C>,
+        wire: Wire,
         config: &super::PoolConfig,
         keep_first: bool,
         started: Instant,
     ) -> Result<Self> {
-        let pool = Self::new(settings, connect, monotonic());
+        let pool = Self::wired(settings, connect, wire, monotonic());
         if config.max_connections > 0 {
             let probe = config.acquire_timeout.max(Duration::from_secs(5));
             match pool.checkout_within(probe).await {
@@ -1153,6 +1235,7 @@ impl<C: SlotConn> SlotPool<C> {
             id,
             conn: raw,
             discard: false,
+            adrift: None,
         })
     }
 
@@ -1222,6 +1305,7 @@ impl<C: SlotConn> SlotPool<C> {
             id,
             conn: Some(raw),
             discard: false,
+            adrift: None,
         })
     }
 
@@ -1236,7 +1320,7 @@ impl<C: SlotConn> SlotPool<C> {
     /// checkout times out (Rails `reconnect!` raises what `configure_connection` raised).
     pub(crate) async fn checkout_once(&self) -> Result<Lease<C>> {
         let mut lease = self.checkout_lazy().await?;
-        lease.reopen().await?;
+        Box::pin(lease.reopen()).await?;
         Ok(lease)
     }
 
@@ -1264,14 +1348,18 @@ impl<C: SlotConn> SlotPool<C> {
             id,
             conn: raw,
             discard: false,
+            adrift: None,
         })
     }
 
-    fn timeout_error(timeout: Duration, started: Instant) -> Error {
-        Error::PoolTimeout {
-            timeout,
-            waited: started.elapsed(),
+    /// No place came free in time. When a server that stopped answering holds one, that is the
+    /// reason, not a pool whose connections are all in use.
+    fn timeout_error(&self, timeout: Duration, started: Instant) -> Error {
+        let wait = Wait { timeout, started };
+        if lock(&self.inner.silence).explains(wait) {
+            return self.no_answer(wait);
         }
+        wait.timeout_error()
     }
 
     /// Take an idle slot, make room for a new one, or queue.
@@ -1319,7 +1407,7 @@ impl<C: SlotConn> SlotPool<C> {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 self.inner.state().waiters.retain(|(id, _)| *id != waiter);
-                return Err(Self::timeout_error(timeout, started));
+                return Err(self.timeout_error(timeout, started));
             }
             match tokio::time::timeout(left.min(Duration::from_millis(20)), &mut queued.rx).await {
                 Ok(Ok(grant)) => return Ok(grant),
@@ -1336,31 +1424,121 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Connect, retrying a connection that fails until the checkout's time is up (sqlx's pool
-    /// did the same): a server that is down or a path that is dead ends in `PoolTimeout`, a login
-    /// or configuration error ends at once.
+    /// did the same). A server that is down ends in the last attempt's failure once the time is up,
+    /// a login or configuration error ends at once.
     async fn connect_until(&self, wait: Wait) -> Result<C> {
         let mut pause = Duration::from_millis(50);
+        let mut last = None;
         loop {
             let left = wait.left();
             if left.is_zero() {
-                return Err(wait.timeout_error());
+                return Err(last.unwrap_or_else(|| self.no_answer(wait)));
             }
             match tokio::time::timeout(left, (self.inner.connect)()).await {
-                Err(_) => return Err(wait.timeout_error()),
+                Err(_) => return Err(last.unwrap_or_else(|| self.no_answer(wait))),
                 Ok(Ok(conn)) => return Ok(conn),
-                Ok(Err(e @ Error::ConnectionLost { .. })) => {
-                    if wait.left() <= pause {
-                        // Out of time: the last failure says why.
-                        let _ = e;
-                        tokio::time::sleep(wait.left()).await;
-                        return Err(wait.timeout_error());
+                Ok(Err(e)) => {
+                    let again = matches!(e, Error::ConnectionLost { .. })
+                        || matches!(&e, Error::ConnectionNotEstablished(f) if f.reason.is_transient());
+                    if !again {
+                        return Err(e);
                     }
+                    if wait.left() <= pause {
+                        tokio::time::sleep(wait.left()).await;
+                        return Err(e);
+                    }
+                    last = Some(e);
                     tokio::time::sleep(pause).await;
                     pause = (pause * 2).min(Duration::from_secs(1));
                 }
-                Ok(Err(e)) => return Err(e),
             }
         }
+    }
+
+    /// A connection was being opened when the time ran out: not a pool whose connections are all
+    /// in use.
+    fn no_answer(&self, wait: Wait) -> Error {
+        self.inner
+            .wire
+            .no_answer
+            .as_ref()
+            .map_or_else(|| wait.timeout_error(), |f| f(wait.timeout))
+    }
+
+    /// End what `conn` is still running: `cancel` is the cancel already on its way, if any. `true`
+    /// once the connection answers again and has nothing left to read, `false` when it is dead.
+    async fn quieten(
+        &self,
+        conn: &mut C,
+        cancel: &mut Option<tokio::task::JoinHandle<()>>,
+    ) -> bool {
+        let mut stopped = false;
+        loop {
+            if let Some(sent) = cancel.as_mut() {
+                let _ = sent.await;
+                *cancel = None;
+            } else if !stopped
+                && let (Some(cancel), Some(key)) = (&self.inner.wire.cancel, conn.cancel_key())
+            {
+                cancel(key).await;
+            }
+            match tokio::time::timeout(CANCEL_AGAIN, conn.ping()).await {
+                Ok(true) => return true,
+                // The first refusal can be the stopped statement's own error, read late.
+                Ok(false) if !stopped => stopped = true,
+                Ok(false) => return false,
+                Err(_) => {}
+            }
+        }
+    }
+
+    /// Close a connection whose statement nobody waits for any more. The slot counts as in use until
+    /// the server is done with it, so the pool never has more connections than its limit; then a
+    /// waiter gets the room.
+    fn put_down(&self, handle: &tokio::runtime::Handle, id: u64, mut conn: C, adrift: Adrift) {
+        let pool = self.clone();
+        pool.inner.closing.fetch_add(1, Ordering::AcqRel);
+        if adrift.silent {
+            // It has missed one deadline already.
+            let now = Instant::now();
+            let since = now.checked_sub(pool.inner.wire.cancel_limit).unwrap_or(now);
+            lock(&pool.inner.silence).open.push((id, since));
+        }
+        handle.spawn(async move {
+            let mut limit = pool.inner.wire.cancel_limit;
+            if adrift.fatal {
+                // A server left waiting for the rest of a `COPY` ends it when the connection closes.
+                limit = limit.min(CANCEL_AGAIN * 4);
+            }
+            let mut cancel = adrift.cancel;
+            let quiet = async {
+                // Often the server had finished already and only the rows were unread: it answers at
+                // once, and the cancel is not needed.
+                if matches!(
+                    tokio::time::timeout(CANCEL_AGAIN, conn.ping()).await,
+                    Ok(true)
+                ) {
+                    if let Some(sent) = cancel.take() {
+                        sent.abort();
+                    }
+                    return true;
+                }
+                pool.quieten(&mut conn, &mut cancel).await
+            };
+            let ended = tokio::time::timeout(limit, quiet).await;
+            if ended.is_err()
+                && !adrift.fatal
+                && let Some(lost) = &pool.inner.wire.lost
+            {
+                lost.store(true, Ordering::Release);
+            }
+            let _ = tokio::time::timeout(CANCEL_AGAIN, conn.close()).await;
+            if adrift.silent {
+                lock(&pool.inner.silence).end(id, false);
+            }
+            pool.inner.closing.fetch_sub(1, Ordering::AcqRel);
+            pool.remove(id);
+        });
     }
 
     /// Rails `checkout_and_verify`: a connected slot is pinged when it was idle a while, an
@@ -1468,7 +1646,10 @@ impl<C: SlotConn> SlotPool<C> {
                 };
                 let pool = self.clone();
                 handle.spawn(async move {
-                    if hook(&mut conn).await {
+                    lock(&pool.inner.silence).open.push((id, Instant::now()));
+                    let keep = hook(&mut conn).await;
+                    lock(&pool.inner.silence).end(id, keep);
+                    if keep {
                         pool.settle(id, Some(conn));
                     } else {
                         pool.remove(id);
@@ -2105,9 +2286,133 @@ pub struct Lease<C: SlotConn> {
     id: u64,
     conn: Option<C>,
     discard: bool,
+    adrift: Option<Adrift>,
+}
+
+/// A statement whose caller went away before it finished: the connection must not run anything
+/// else until it has ended.
+struct Adrift {
+    /// The cancel sent when the caller went.
+    cancel: Option<tokio::task::JoinHandle<()>>,
+    /// The connection cannot be brought back in step, only closed (a `COPY` cut in half).
+    fatal: bool,
+    /// The server missed the client deadline.
+    silent: bool,
+}
+
+/// A statement on its way on a leased connection. Dropped before [`land`](Flight::land), as when the
+/// caller's future is dropped, it cancels the statement on the server and marks the lease, which
+/// then does not go back to the pool.
+pub struct Flight<'a, C: SlotConn> {
+    lease: &'a mut Lease<C>,
+    armed: bool,
+    fatal: bool,
+    /// The server missed the client deadline.
+    silent: bool,
+}
+
+/// How a statement ended.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    /// The server answered, with a result or an error: the connection is ready for the next one.
+    Answered,
+    /// The connection is gone.
+    Lost,
+    /// The client stopped waiting; the server may still be working on it.
+    Expired,
+}
+
+impl<C: SlotConn> Flight<'_, C> {
+    /// Dropping this statement leaves the connection out of step for good.
+    #[must_use]
+    #[cfg(any(feature = "postgres", test))]
+    pub(crate) const fn fatal(mut self) -> Self {
+        self.fatal = true;
+        self
+    }
+
+    pub(crate) fn land(mut self, end: End) {
+        self.silent = end == End::Expired;
+        self.armed &= self.silent;
+        if end != End::Answered {
+            self.lease.discard();
+        }
+    }
+}
+
+impl<C: SlotConn> std::ops::Deref for Flight<'_, C> {
+    type Target = C;
+    fn deref(&self) -> &C {
+        self.lease
+    }
+}
+
+impl<C: SlotConn> std::ops::DerefMut for Flight<'_, C> {
+    fn deref_mut(&mut self) -> &mut C {
+        self.lease
+    }
+}
+
+impl<C: SlotConn> Drop for Flight<'_, C> {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        let key = self.lease.conn.as_ref().and_then(SlotConn::cancel_key);
+        let cancel = match (
+            &self.lease.pool.inner.wire.cancel,
+            key,
+            tokio::runtime::Handle::try_current(),
+        ) {
+            (Some(cancel), Some(key), Ok(handle)) => Some(handle.spawn(cancel(key))),
+            _ => None,
+        };
+        self.lease.adrift = Some(Adrift {
+            cancel,
+            fatal: self.fatal,
+            silent: self.silent,
+        });
+    }
 }
 
 impl<C: SlotConn> Lease<C> {
+    /// Mark the connection as running a statement until the returned guard lands. A backend with
+    /// nothing to cancel by (SQLite) needs no guard.
+    pub(crate) fn flight(&mut self) -> Flight<'_, C> {
+        let armed = self.conn.as_ref().is_some_and(|c| c.cancel_key().is_some());
+        Flight {
+            lease: self,
+            armed,
+            fatal: false,
+            silent: false,
+        }
+    }
+
+    /// Whether a statement was left running on this connection.
+    pub(crate) const fn is_adrift(&self) -> bool {
+        self.adrift.is_some()
+    }
+
+    /// Wait until a statement left running has ended, so the next one can go out. `false`: the
+    /// connection cannot be used again.
+    pub(crate) async fn recover(&mut self) -> bool {
+        let (Some(adrift), Some(conn)) = (self.adrift.as_mut(), self.conn.as_mut()) else {
+            return true;
+        };
+        if self.discard || adrift.fatal {
+            return false;
+        }
+        let limit = self.pool.inner.wire.cancel_limit;
+        // On the heap: rare, and large next to the statements that hold this future.
+        let quiet = Box::pin(self.pool.quieten(conn, &mut adrift.cancel));
+        if matches!(tokio::time::timeout(limit, quiet).await, Ok(true)) {
+            self.adrift = None;
+            return true;
+        }
+        self.discard = true;
+        false
+    }
+
     /// The driver bits of the pool this lease came from ([`SlotPool::marks`]).
     #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
     pub(crate) fn marks(&self) -> &std::sync::atomic::AtomicU8 {
@@ -2132,6 +2437,9 @@ impl<C: SlotConn> Lease<C> {
     }
 
     async fn connect_within(&mut self, wait: Wait) -> Result<()> {
+        if self.is_adrift() && !self.recover().await {
+            return Box::pin(self.reopen()).await;
+        }
         let raw = self.conn.take();
         let id = self.id;
         // The pool is told the slot is checked out: a cancelled connect leaves it returned, not lost.
@@ -2142,22 +2450,23 @@ impl<C: SlotConn> Lease<C> {
     /// Close the connection and open a new one in the same slot (Rails `reconnect!`): the slot
     /// is kept, so a pool of one can reconnect. On failure the slot stays unconnected.
     pub(crate) async fn reopen(&mut self) -> Result<()> {
+        // A statement left running is stopped first: its server process would outlive the close.
+        self.recover().await;
         self.discard = false;
+        self.adrift = None;
         if let Some(old) = self.conn.take() {
             old.close().await;
         }
         // One attempt: a failure is the caller's (Rails `reconnect!` raises), not retried until the
         // checkout times out.
         let timeout = self.pool.inner.settings().checkout_timeout;
+        let wait = Wait {
+            timeout,
+            started: Instant::now(),
+        };
         let conn = match tokio::time::timeout(timeout, (self.pool.inner.connect)()).await {
             Ok(result) => result?,
-            Err(_) => {
-                return Err(Wait {
-                    timeout,
-                    started: Instant::now(),
-                }
-                .timeout_error());
-            }
+            Err(_) => return Err(self.pool.no_answer(wait)),
         };
         self.conn = Some(conn);
         Ok(())
@@ -2166,10 +2475,16 @@ impl<C: SlotConn> Lease<C> {
     /// Run one statement on the connection, connecting it first.
     pub(crate) async fn run(&mut self, sql: &str) -> Result<()> {
         self.connect().await?;
-        match self.conn.as_mut() {
-            Some(conn) => conn.execute(sql).await,
-            None => Ok(()),
+        if self.conn.is_none() {
+            return Ok(());
         }
+        let mut on = self.flight();
+        let out = on.execute(sql).await;
+        on.land(match &out {
+            Err(Error::ConnectionLost { .. }) => End::Lost,
+            _ => End::Answered,
+        });
+        out
     }
 
     /// Whether the slot holds a live connection (Rails `connected?`).
@@ -2180,6 +2495,10 @@ impl<C: SlotConn> Lease<C> {
     /// The task that leased it is gone without returning it: `stat` counts the slot as dead
     /// until `reap`.
     pub(crate) fn abandon(mut self) {
+        if self.is_adrift() {
+            // Nothing to hand back: the drop stops the statement and closes the connection.
+            return;
+        }
         if let Some(m) = self
             .pool
             .inner
@@ -2226,7 +2545,16 @@ impl<C: SlotConn> std::ops::DerefMut for Lease<C> {
 
 impl<C: SlotConn> Drop for Lease<C> {
     fn drop(&mut self) {
-        let conn = self.conn.take();
+        let mut conn = self.conn.take();
+        if let Some(adrift) = self.adrift.take() {
+            if let Ok(handle) = tokio::runtime::Handle::try_current()
+                && let Some(conn) = conn.take()
+            {
+                self.pool.put_down(&handle, self.id, conn, adrift);
+                return;
+            }
+            self.discard = true;
+        }
         if self.discard {
             self.pool.remove(self.id);
             if let Some(conn) = conn

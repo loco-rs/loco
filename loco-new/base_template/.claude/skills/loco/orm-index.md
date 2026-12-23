@@ -1241,6 +1241,8 @@ since they restate the trait's own API.
 - `struct` **AssignmentError**` { attribute: String, message: String }` — An error assigning one multiparameter attribute (Rails `AttributeAssignmentError`)
 - `struct` **AssociationUse**` { model: &str, association: &str, context: UseContext }` — One use of a deprecated association, reported to the database handle that runs the statement (or…
 - `enum` **BulkMethod** — Which bulk write a [`Deprecation`] is about (Rails' `insert_all`, `insert_all!`, `upsert_all`)
+- `struct` **ConnectFailure**` { reason: ConnectReason, host: String, port: u16, database: String, message: String }` — A connection that could not be opened: where to, and why
+- `enum` **ConnectReason** — Why a new connection to the database server could not be opened
 - `struct` **DatabaseError**` { code: Option<String>, message: String, dialect: Dialect, statement: Option<Arc<str>>, connection_pool: Option<u64> }` — An error the database returned that has no dedicated variant
 - `enum` **Deprecation** — What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the…
 - `enum` **Dialect** — The SQL dialect an executor talks
@@ -1275,6 +1277,18 @@ since they restate the trait's own API.
 - `variant` **InsertAllBang** — `insert_all!`
 - `variant` **UpsertAll** — `upsert_all`
 
+### `ConnectReason`
+
+- `variant` **Authentication** — The server refused the login: user, password, or `pg_hba.conf`
+- `variant` **NotReady** — The server is starting up, shutting down, or recovering
+- `variant` **Refused** — Nothing listens at the address: the server is down, or the host or port is wrong
+- `variant` **TimedOut** — No answer before the time to wait for a connection ran out
+- `variant` **Tls** — The encrypted connection could not be set up
+- `variant` **TooManyClients** — The server has no connection left to give (`max_connections`)
+- `variant` **UnknownDatabase** — The server has no database of this name
+- `variant` **Unreachable** — The host was not found, or the connection broke before the login finished
+- `fn` **is_transient**`(self: Self) -> bool` — Whether the same connection can succeed a moment later, with nothing changed in the configuration
+
 ### `Deprecation`
 
 - `variant` **BulkWriteWithUnpersisted** — A bulk write through a collection whose target holds unsaved records (they are kept; Rails reset…
@@ -1295,6 +1309,7 @@ since they restate the trait's own API.
 - `variant` **Configuration** — Bad URL, bad options, or misuse detected before a statement was sent
 - `variant` **ConnectionLost** — The connection was lost
 - `variant` **ConnectionNotDefined** — Rails `ConnectionNotDefined`: no database is registered for the connection name, shard and role…
+- `variant` **ConnectionNotEstablished** — A new connection could not be opened (Rails `ConnectionNotEstablished`): the server is down…
 - `variant` **Database** — Any other database error
 - `variant` **Deadlock** — The database chose this statement as a deadlock victim
 - `variant` **Decode** — A stored value could not be decoded into the declared Rust type
@@ -1450,6 +1465,7 @@ since they restate the trait's own API.
 ### `TimeoutSource`
 
 - `variant` **Client** — The client gave up waiting
+- `variant` **DatabaseLocked** — SQLite: another connection kept the database locked for the whole `busy_timeout`
 - `variant` **Server** — The database server cancelled the statement
 
 ### `UseContext`

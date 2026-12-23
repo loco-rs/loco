@@ -1356,8 +1356,10 @@ Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
 | `Error::UniqueViolation(Violation)` and `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, `ExclusionViolation` | the database refused the write |
 | `Error::UnfilteredWrite { operation }` | `update_all` / `delete_all` without a filter or `.all_rows()` |
 | `Error::Deadlock`, `SerializationFailure`, `LockTimeout` | lost a race; `error.is_retryable()` is true |
-| `Error::StatementTimeout { by }` | `by` is a `TimeoutSource`: the server or the client gave up |
+| `Error::StatementTimeout { by }` | `by` is a `TimeoutSource`: the server or the client gave up, or (SQLite) `DatabaseLocked { waited }`: another connection kept the database locked for that long |
 | `Error::ConnectionLost { phase }` | `phase` is a `Phase`; `error.outcome_unknown()` is true when the write may have been applied |
+| `Error::ConnectionNotEstablished(failure)` | no connection could be opened; `failure` has the `reason` (a `ConnectReason`), `host`, `port`, `database` and the server's `message`, never the password |
+| `Error::PoolTimeout { timeout, waited }` | every connection of the pool was in use for the whole `acquire_timeout` |
 | `Error::Database(DatabaseError)` | anything else the database said, with its `code` and `message` |
 
 A `Violation` carries what the database reported: `constraint`, `table`, `column`

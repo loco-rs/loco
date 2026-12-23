@@ -236,6 +236,7 @@ touched:
 ```yaml
 queue:
   kind: Postgres
+  uri: "<%= get_env(name='DATABASE_URL', default='postgres://localhost:5432/mydb') %>"
   retention:
     completed_days: 7
     failed_days: 30
@@ -259,6 +260,7 @@ queue. The defaults:
 ```yaml
 queue:
   kind: Postgres
+  uri: "<%= get_env(name='DATABASE_URL', default='postgres://localhost:5432/mydb') %>"
   process:
     heartbeat_interval_seconds: 60
     alive_threshold_seconds: 300

@@ -449,6 +449,15 @@ async fn only_reading_requests_are_sent() {
             (Mode::Sandbox, Environment::Production),
         ] {
             ctx.environment = environment;
+            // Production serves nothing with an unsafe config.
+            ctx.config.server.hosts = Some(vec!["*".to_string()]);
+            ctx.config.auth = Some(crate::config::Auth {
+                session: Some(crate::config::SessionConfig {
+                    secret: Some("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822c".to_string()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            });
             with_session(&ctx, mode, |s| {
                 for send in [
                     r#"app.post("/posts", #{title: "b"})"#,

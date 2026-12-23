@@ -2806,8 +2806,9 @@ the relation's `annotate` comment rides every statement of the chain. The throug
 ### A client deadline for a silent server (`ConnectOptions::client_timeout`)
 
 PostgreSQL only; off by default. When the server stops answering (a dropped route, a stalled proxy), a statement
-otherwise waits for the OS. With a deadline each statement round-trip, commit and rollback ends in `ConnectionLost`
-and the connection is discarded, so the pool serves the next query:
+otherwise waits for the OS. With a deadline each statement round-trip, commit and rollback ends in `ConnectionLost`.
+The pool then tries for at most the same time again to stop the statement on the server, and closes the
+connection. A caller that waits for its place meanwhile gets `ConnectionNotEstablished`, not `PoolTimeout`:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};

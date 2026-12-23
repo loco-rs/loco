@@ -35,6 +35,104 @@ pub enum TimeoutSource {
     Server,
     /// The client gave up waiting.
     Client,
+    /// SQLite: another connection kept the database locked for the whole `busy_timeout`.
+    DatabaseLocked {
+        /// How long the statement waited for the lock.
+        waited: std::time::Duration,
+    },
+}
+
+/// Why a new connection to the database server could not be opened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConnectReason {
+    /// Nothing listens at the address: the server is down, or the host or port is wrong.
+    Refused,
+    /// The host was not found, or the connection broke before the login finished.
+    Unreachable,
+    /// No answer before the time to wait for a connection ran out.
+    TimedOut,
+    /// The server refused the login: user, password, or `pg_hba.conf`.
+    Authentication,
+    /// The server has no database of this name.
+    UnknownDatabase,
+    /// The encrypted connection could not be set up.
+    Tls,
+    /// The server has no connection left to give (`max_connections`).
+    TooManyClients,
+    /// The server is starting up, shutting down, or recovering.
+    NotReady,
+}
+
+impl ConnectReason {
+    /// Whether the same connection can succeed a moment later, with nothing changed in the
+    /// configuration.
+    #[must_use]
+    pub const fn is_transient(self) -> bool {
+        matches!(
+            self,
+            Self::Refused
+                | Self::Unreachable
+                | Self::TimedOut
+                | Self::TooManyClients
+                | Self::NotReady
+        )
+    }
+
+    const fn check(self) -> &'static str {
+        match self {
+            Self::Refused => {
+                "Check that the server is running and that the host and port in the database URL are right"
+            }
+            Self::Unreachable => {
+                "Check the host name in the database URL and the network between here and the server"
+            }
+            Self::TimedOut => {
+                "Check that the server is running, that no firewall drops the connection, and that the connect timeout is long enough"
+            }
+            Self::Authentication => {
+                "Check the user and password in the database URL, and the server's pg_hba.conf"
+            }
+            Self::UnknownDatabase => {
+                "Check the database name in the database URL, or create the database"
+            }
+            Self::Tls => "Check `sslmode` in the database URL and the server's certificate",
+            Self::TooManyClients => {
+                "Lower the pool size of the applications that use this server, or raise its max_connections"
+            }
+            Self::NotReady => "Wait until the server has finished starting, or check its log",
+        }
+    }
+}
+
+/// A connection that could not be opened: where to, and why. It never holds the password.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ConnectFailure {
+    /// What went wrong.
+    pub reason: ConnectReason,
+    /// The server's host name or address, or the directory of its Unix socket.
+    pub host: String,
+    /// The server's port.
+    pub port: u16,
+    /// The database asked for.
+    pub database: String,
+    /// What the server or the operating system said.
+    pub message: String,
+}
+
+impl fmt::Display for ConnectFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "could not connect to database \"{}\" at {}:{}: {}. {}.",
+            self.database,
+            self.host,
+            self.port,
+            self.message,
+            self.reason.check()
+        )
+    }
 }
 
 /// What a filtered value shows as (Rails `[FILTERED]`).
@@ -772,7 +870,12 @@ pub enum Error {
     NoDatabase {
         /// The database name.
         name: String,
+        /// The server asked, as `host:port`.
+        server: String,
     },
+    /// A new connection could not be opened (Rails `ConnectionNotEstablished`): the server is down,
+    /// refuses the login, has no such database, and so on. Says which server and why.
+    ConnectionNotEstablished(Box<ConnectFailure>),
     /// No connection became free in time (Rails `ConnectionTimeoutError`).
     PoolTimeout {
         /// The acquire timeout of the pool.
@@ -1074,6 +1177,9 @@ impl Error {
     /// True when sending the same work again can succeed.
     #[must_use]
     pub const fn is_retryable(&self) -> bool {
+        if let Self::ConnectionNotEstablished(failure) = self {
+            return failure.reason.is_transient();
+        }
         matches!(
             self,
             Self::Deadlock
@@ -1154,6 +1260,7 @@ impl Error {
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
             Self::NoDatabase { .. } => "no_database",
+            Self::ConnectionNotEstablished(_) => "connection_not_established",
             Self::PoolTimeout { .. } => "pool_timeout",
             Self::ExclusiveConnectionTimeout { .. } => "exclusive_connection_timeout",
             Self::PoolClosed => "pool_closed",
@@ -1311,6 +1418,13 @@ impl fmt::Display for Error {
             Self::Deadlock => f.write_str("deadlock detected"),
             Self::SerializationFailure => f.write_str("serialization failure"),
             Self::LockTimeout => f.write_str("lock timeout"),
+            Self::StatementTimeout {
+                by: TimeoutSource::DatabaseLocked { waited },
+            } => write!(
+                f,
+                "the database is locked: waited {:.3} seconds for another connection to finish its write",
+                waited.as_secs_f64()
+            ),
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly { sql } if sql.is_empty() => f.write_str("connection is read-only"),
@@ -1339,9 +1453,10 @@ impl fmt::Display for Error {
             } => f.write_str(&strict_loading_message(model, association, target)),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
-            Self::NoDatabase { name } => write!(
+            Self::ConnectionNotEstablished(failure) => write!(f, "{failure}"),
+            Self::NoDatabase { name, server } => write!(
                 f,
-                "Database not found: {name}. Available database configurations can be found in config/<env>.yaml.\n\nTo resolve this error:\n\n- Create the database by running:\n\n    cargo loco db create\n\n- Verify that the database URL in config/<env>.yaml names the right database.\n"
+                "Database not found: {name} at {server}. Available database configurations can be found in config/<env>.yaml.\n\nTo resolve this error:\n\n- Create the database by running:\n\n    cargo loco db create\n\n- Verify that the database URL in config/<env>.yaml names the right database.\n"
             ),
             Self::PoolTimeout { timeout, waited } => write!(
                 f,

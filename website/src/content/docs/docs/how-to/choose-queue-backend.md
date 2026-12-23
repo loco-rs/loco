@@ -137,6 +137,7 @@ The times can be changed under `queue.process`:
 ```yaml
 queue:
   kind: Postgres
+  uri: "<%= get_env(name='PGQ_URL', default='postgres://localhost:5432/mydb') %>"
   # ...
   process:
     heartbeat_interval_seconds: 60 # default 60

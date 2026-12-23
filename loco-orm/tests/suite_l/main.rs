@@ -21,10 +21,14 @@ mod common;
 #[path = "../w4_support/scratch.rs"]
 mod scratch;
 
+#[path = "../faultproxy/mod.rs"]
+mod faultproxy;
+
 mod at_features_b;
 mod be_pool_stat;
 mod begin_guard;
 mod carried_callbacks;
+mod connect_errors;
 mod current_db;
 mod db_error_classes;
 mod features_pool_config;
@@ -36,6 +40,7 @@ mod kpi12_apps;
 mod kpi15_faults;
 mod p1_direct_reads;
 mod p1_direct_reads_taint;
+mod pool_dropped;
 mod proof_pg;
 mod qr_pg_unlogged;
 mod qr_pool_runtime;

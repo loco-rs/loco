@@ -139,6 +139,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `errors.pages` defaults to `true`. An app that already ships `assets/views/errors/<status>.html` now has those pages rendered for browser requests that hit an error; set `errors.pages: false` to keep JSON only. While the `fallback` middleware is on (the default outside production) it answers unmatched URLs with its own page, so `errors/404.html` shows only for a `404` a handler returns; disable `fallback` to use it for unmatched URLs.
 - Scaffolded 404 bodies are now the framework's `{error, description}`.
 - A `.env` file in the app directory now affects config rendering outside production (the real environment still wins). Scaffolded React forms need the starter's updated `frontend/src/api/client.ts` (`ApiClientError.errors`) in existing SPA apps.
+- `Error::ConnectionNotEstablished` tells you why PostgreSQL could not be reached, with host, port and database. `PoolTimeout` or `ConnectionLost` came before. `Error::NoDatabase` has a new field, `server`, and `TimeoutSource` a new variant, `DatabaseLocked`.
 
 ### Added
 
@@ -197,6 +198,9 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A response that cannot be serialized is answered like any other error, and the log names its type.
 - An empty webhook URL or OAuth client means "not configured" and no longer breaks the whole configuration.
 - `db schema` stays fast on PostgreSQL databases with thousands of types.
+- PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
+- Opening connections under load no longer causes rare pool timeouts.
+- `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
 
 ### Changed
 

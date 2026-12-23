@@ -617,7 +617,7 @@ impl DatabaseTasks {
         .await
         {
             Ok(db) => db,
-            Err(e) if e.to_string().contains("does not exist") => return Ok(()),
+            Err(Error::NoDatabase { .. }) => return Ok(()),
             Err(e) => return Err(e),
         };
         self.check_protected_environments(&db, current).await

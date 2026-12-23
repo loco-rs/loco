@@ -42,6 +42,7 @@ loco-rs = { version = "2.0", features = ["redis"] }
 cache:
   kind: Redis
   uri: <%= get_env(name="REDIS_URL", default="redis://127.0.0.1") %>
+  max_size: 10 # connections in the pool
 ```
 
 Or keep the cache in the app's own database, with no Redis and no feature to

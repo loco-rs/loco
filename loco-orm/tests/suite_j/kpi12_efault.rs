@@ -126,6 +126,11 @@ fn lost(err: &Error, phases: &[Phase]) -> bool {
     matches!(err, Error::ConnectionLost { phase } if phases.contains(phase))
 }
 
+/// No connection could be opened, and the error says so: never a full pool, which this is not.
+const fn unreachable(err: &Error) -> bool {
+    matches!(err, Error::ConnectionNotEstablished(_))
+}
+
 /// An operation under `BOUND`; its result and how long it took.
 async fn timed<T>(what: &str, op: impl IntoFuture<Output = Result<T>>) -> Result<T> {
     let started = Instant::now();
@@ -567,7 +572,7 @@ async fn e_conn_drop_during_commit() {
 
 /// `conn.blackhole`: packets are discarded, no reset. With a 2 s client deadline every
 /// operation ends within 5 s with `ConnectionLost` (a new connection into the blackhole may
-/// instead end by the acquire timeout: `PoolTimeout`), nothing is stored, and once the path
+/// instead end by the acquire timeout: `ConnectionNotEstablished`), nothing is stored, and once the path
 /// heals the pool serves again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn e_conn_blackhole() {
@@ -589,16 +594,13 @@ async fn e_conn_blackhole() {
                 Phase::InTransaction,
                 Phase::AutocommitWrite,
             ],
-        ) || matches!(e, Error::PoolTimeout { .. })
+        ) || unreachable(e)
     };
 
     // Read on the live connection, then write, then transaction, all into the blackhole.
     r.proxy.mode(Mode::Blackhole);
     let e = timed("read", names(&r.through)).await.unwrap_err();
-    assert!(
-        lost(&e, &[Phase::BeforeSend]) || matches!(e, Error::PoolTimeout { .. }),
-        "{e:?}"
-    );
+    assert!(lost(&e, &[Phase::BeforeSend]) || unreachable(&e), "{e:?}");
     let e = timed(
         "write",
         Item::new().set(Item::name, "bh-w").create().on(&r.through),
@@ -732,7 +734,7 @@ async fn e_server_restart() {
                 Phase::InTransaction,
                 Phase::AutocommitWrite,
             ],
-        ) || matches!(e, Error::PoolTimeout { .. })
+        ) || unreachable(e)
     };
 
     // In flight: the backend ends under an open transaction.
@@ -817,7 +819,7 @@ async fn e_server_down() {
 
     let e = timed("read", names(&r.through)).await.unwrap_err();
     assert!(
-        matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
+        unreachable(&e) || lost(&e, &[Phase::BeforeSend]),
         "read: {e:?}"
     );
     let e = timed(
@@ -827,21 +829,21 @@ async fn e_server_down() {
     .await
     .unwrap_err();
     assert!(
-        matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
+        unreachable(&e) || lost(&e, &[Phase::BeforeSend]),
         "write: {e:?}"
     );
     let e = timed("tx", tx_pair(&r.through, "dn-a", "dn-b"))
         .await
         .unwrap_err();
     assert!(
-        matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
+        unreachable(&e) || lost(&e, &[Phase::BeforeSend]),
         "tx: {e:?}"
     );
     let e = timed("bulk", bulk(&r.through, "dn-bulk", 20))
         .await
         .unwrap_err();
     assert!(
-        matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
+        unreachable(&e) || lost(&e, &[Phase::BeforeSend]),
         "bulk: {e:?}"
     );
     assert!(

@@ -375,6 +375,9 @@ that look like defects in what you wrote:
 |---|---|
 | A fresh app fails to compile with type errors | The installed `loco` CLI is older than the `loco-rs` version being depended on |
 | DB tests fail with a socket/connection error | No database reachable. `cargo loco doctor` says so directly. |
+| `could not connect to database "x" at host:port: ..` | The text gives the reason (refused, login, no such database, TLS, too many clients) and what to check. The pool is not too small. |
+| `all pooled connections were in use` | The pool is too small for the load, or something holds a connection for long (a transaction around an HTTP call). |
+| `the database is locked: waited 5.000 seconds ..` (SQLite) | Another connection held the write lock that long. Keep write transactions short. |
 | Build dies with `killed` / `stopped` and no error | Out of memory. Rebuild with fewer jobs. |
 | `couldn't read .../out/bindgen.rs: No such file` | A previous build was killed mid-compile, leaving a partial target directory |
 
