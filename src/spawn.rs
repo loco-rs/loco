@@ -17,6 +17,13 @@ use std::future::Future;
 /// does not see the block's uncommitted writes. Outside any scope, it is plain
 /// `tokio::spawn`, and the task's statements need `.on(&db)`.
 ///
+/// In a transactional test there is one connection, and the task uses it like
+/// everything else in the test: it sees the test's rows, and what it writes is
+/// rolled back with them. While a transaction is open the task waits for it to
+/// end, so a transaction that waits for the task fails after 5 seconds. A task
+/// that is still running when the test ends writes nothing more: its next
+/// statement is an error. Await its handle for its writes to count.
+///
 /// ```rust,ignore
 /// loco_rs::spawn(async move {
 ///     // runs on the spawning handler's database

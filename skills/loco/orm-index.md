@@ -109,7 +109,7 @@ since they restate the trait's own API.
 - `enum` **SetOp** — A set operator between two selects
 - `trait` **ShapeRelations** — Relations between two shapes of the same type, and moving a shape
 - `struct` **SqlText** — Rendered SQL text
-- `struct` **Statement**` { sql: SqlText, binds: Vec<Bind>, reports: Vec<AssociationUse>, skip_cache: bool, locked: bool, asynchronous: bool, internal: bool, label: Option<&Label>, local: bool }` — Rendered SQL and its binds
+- `struct` **Statement**` { sql: SqlText, binds: Vec<Bind>, reports: Vec<AssociationUse>, skip_cache: bool, locked: bool, asynchronous: bool, internal: bool, raw: bool, label: Option<&Label>, local: bool }` — Rendered SQL and its binds
 - `enum` **StatementKind** — The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`, `Count`…
 - `enum` **Synchronous** — SQLite `synchronous`
 - `trait` **TimestampShift** — `timestamp ± interval`

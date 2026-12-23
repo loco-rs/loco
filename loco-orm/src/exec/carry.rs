@@ -170,6 +170,7 @@ impl Ambient {
         let scope = TaskScope {
             exec: self.scope,
             caller: None,
+            over: None,
         };
         Box::pin(
             CARRYING

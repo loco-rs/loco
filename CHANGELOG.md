@@ -186,6 +186,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `find_each`, `find_in_batches`, `in_batches`, `transaction_with`, `cached` and `uncached` compile in handlers, jobs, tasks and `loco_rs::spawn`.
 - Jobs and tasks run on their own app's database in every worker mode.
 - Delayed jobs never start early.
+- An isolated test (`request`, `boot_test` and the test macros) keeps all its database work on one rolled-back connection. Work it spawns runs there too, `begin()` opens a savepoint and runs `after_commit` and `after_rollback`, and a failed write no longer aborts the test on PostgreSQL. Named databases and read replicas roll back as well, and SQLite files are copied. An isolation level is checked, then ignored. Checking a connection out of the pool is refused, and so is a query after the test ended.
+- Isolated tests with a `postgresql://` URL no longer run in the shared database, and the databases of killed test runs are removed.
 
 ### Changed
 

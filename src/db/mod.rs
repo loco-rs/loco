@@ -57,6 +57,8 @@ pub struct MultiDb {
 impl MultiDb {
     /// Open every database in `dbs_config`, on the system clock.
     ///
+    /// In a transactional test each one is part of the test (see [`connect`]).
+    ///
     /// # Errors
     ///
     /// When one of the databases cannot be opened.
@@ -151,10 +153,24 @@ pub(crate) fn install_message_verifiers(
 /// `sqlite.pragmas` go to `ConnectOptions::pragma`, run on every new SQLite connection
 /// after loco-orm's own defaults.
 ///
+/// Called by the app in a transactional test (`testing::prelude`), the database is
+/// part of the test, as in Rails: it is pinned to one connection inside a transaction
+/// that is rolled back when the test ends ([`Db::pinned`]). A `SQLite` file is copied
+/// for the test first.
+///
 /// # Errors
 ///
 /// When the URI is not usable, the pool cannot be opened, or `run_on_start` fails.
 pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
+    #[cfg(feature = "testing")]
+    if let Some(test) = loco_orm::Current::db().filter(Db::is_pinned) {
+        return crate::testing::app::named_database(&test, config.clone(), clock).await;
+    }
+    open(config, clock).await
+}
+
+/// [`connect`], in a test too.
+pub(crate) async fn open(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
     let mut options = loco_orm::ConnectOptions::new(config.uri.clone())
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)

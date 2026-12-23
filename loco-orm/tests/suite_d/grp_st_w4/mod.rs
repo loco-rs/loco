@@ -22,6 +22,7 @@ mod st_pg_bit_prepare;
 mod st_pg_point_hash;
 mod st_pg_schema_rows;
 mod st_pinned_db;
+mod st_pinned_tx;
 mod st_pool_settings;
 mod st_prepare;
 mod st_prevent_writes;

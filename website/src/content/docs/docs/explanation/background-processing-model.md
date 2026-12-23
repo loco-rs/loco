@@ -86,7 +86,7 @@ let handle = loco_rs::spawn(async move {
 });
 ```
 
-Inside a `transaction(..)` block the spawned task gets the pool behind the transaction, not the transaction itself, like a new thread checking out its own connection in Rails. It does not see the block's uncommitted writes, and its own writes are not rolled back with the block. A spawned task is still not a job: it is not durable or retried, so work that must happen goes through a worker. `cargo loco doctor` warns about a bare `tokio::spawn` whose future reaches the ORM.
+Inside a `transaction(..)` block the spawned task gets the pool behind the transaction, not the transaction itself, like a new thread checking out its own connection in Rails. It does not see the block's uncommitted writes, and its own writes are not rolled back with the block. In a test it uses the test's connection, and is rolled back with the test. A spawned task is still not a job: it is not durable or retried, so work that must happen goes through a worker. `cargo loco doctor` warns about a bare `tokio::spawn` whose future reaches the ORM.
 
 ## Choosing a backend
 

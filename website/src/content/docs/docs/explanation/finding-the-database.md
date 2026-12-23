@@ -111,6 +111,8 @@ loco_rs::spawn(async move {
 
 Inside a transaction it carries the pool, not the transaction: the spawned task may outlive the transaction. `cargo loco doctor` flags a bare `tokio::spawn` whose future reaches the ORM; see [Run doctor](/docs/how-to/run-doctor). For jobs that should survive a restart, use a [background job](/docs/how-to/add-worker) instead.
 
+In a test the task uses the test's connection, so it sees the test's rows and is rolled back with them. See [what the test's transaction covers](/docs/how-to/model-tests#5-what-the-tests-transaction-covers).
+
 ## 5. Tests
 
 A request a test sends runs in the request scope as usual, and so does a job or task the test runs. A test that calls model code directly names the database: wrap the call in `app.scope(..)`, or use `.on(&app.ctx.db)`:

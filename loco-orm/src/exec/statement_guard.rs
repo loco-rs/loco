@@ -861,13 +861,23 @@ impl StatementGuard {
         }
     }
 
+    /// Whether `state` is that of the transaction the guard was installed on. A read-only block
+    /// inside a sandbox can write less, not more, and PostgreSQL undoes it at its end.
+    fn is_ours(&self, state: &str) -> bool {
+        state == self.state
+            || self
+                .state
+                .strip_suffix(" off")
+                .is_some_and(|ours| state.strip_suffix(" on") == Some(ours))
+    }
+
     async fn verify(&self, tx: &mut driver::Tx) -> Result<()> {
         if self.broken().is_some() {
             return Ok(());
         }
         let problem = match self.dialect {
             Dialect::Postgres => match pg_state(tx).await {
-                Ok((state, _)) if state == self.state => None,
+                Ok((state, _)) if self.is_ours(&state) => None,
                 // A failed statement leaves the transaction open until its rollback.
                 Err(Error::TransactionAborted) => None,
                 Ok(_) => Some("the session's transaction has ended or changed".to_owned()),

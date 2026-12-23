@@ -23,7 +23,7 @@ pub(crate) mod carry;
 mod erased;
 mod explain;
 mod guard;
-mod pinned;
+pub(crate) mod pinned;
 mod routing;
 mod statement_guard;
 pub use explain::{
@@ -1465,7 +1465,8 @@ impl<E: Primary> RawConnection<'_, E> {
     /// is not seen by the transaction the executor tracks, and desynchronises it. Use
     /// `transaction`, `set_rollback_only` and `finish` for that.
     pub async fn execute(&self, sql: &str) -> Result<u64> {
-        self.on.__execute(plain(sql.to_owned())).await
+        let statement = Statement::raw(sql.to_owned(), Vec::new());
+        self.on.__execute(statement).await
     }
 }
 
@@ -1479,6 +1480,9 @@ pub struct TaskScope {
     exec: Option<Arc<dyn DynExec>>,
     #[allow(clippy::option_option, reason = "outer: not given; inner: value")]
     caller: Option<Option<Arc<dyn DynExec>>>,
+    /// In a callback, the executor of the statement that runs it: what a pinned `Db` tells its
+    /// own transaction from another task's by.
+    over: Option<Arc<dyn DynExec>>,
 }
 
 tokio::task_local! { static SCOPED: TaskScope; }
@@ -1493,17 +1497,18 @@ pub(crate) fn enter_scope<F: Future>(
     exec: Option<Arc<dyn DynExec>>,
     fut: F,
 ) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
-    let caller = SCOPED.try_with(|s| s.caller.clone()).ok().flatten();
-    SCOPED.scope(TaskScope { exec, caller }, fut)
+    let TaskScope { caller, over, .. } = scope_now();
+    SCOPED.scope(TaskScope { exec, caller, over }, fut)
 }
 
 /// `f` run synchronously with `exec` as the executor in scope, the caller kept.
 fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
-    let caller = SCOPED.try_with(|s| s.caller.clone()).ok().flatten();
+    let TaskScope { caller, over, .. } = scope_now();
     SCOPED.sync_scope(
         TaskScope {
             exec: Some(exec),
             caller,
+            over,
         },
         f,
     )
@@ -1529,11 +1534,14 @@ pub(crate) fn on_scope<F: Future>(
     exec: Arc<dyn DynExec>,
     fut: F,
 ) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
-    let caller = scope_now().exec;
+    let TaskScope {
+        exec: caller, over, ..
+    } = scope_now();
     SCOPED.scope(
         TaskScope {
             exec: Some(exec),
             caller: Some(caller),
+            over,
         },
         fut,
     )
@@ -1542,8 +1550,16 @@ pub(crate) fn on_scope<F: Future>(
 /// A user callback of a statement: run in its caller's scope, not in the executor `.on(&e)`
 /// named for the statement (a write in the callback without `.on` goes where the caller's do).
 pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
-    match scope_now().caller {
-        Some(exec) => SCOPED.scope(TaskScope { exec, caller: None }, fut).await,
+    let now = scope_now();
+    match now.caller {
+        Some(exec) => {
+            let scope = TaskScope {
+                exec,
+                caller: None,
+                over: now.exec,
+            };
+            SCOPED.scope(scope, fut).await
+        }
         None => fut.await,
     }
 }
@@ -2353,7 +2369,8 @@ impl Db {
             .await
             .map_err(|e| connect_error(e, &config.url))?;
         if let Some((env, role, shard)) = &options.pool_identity {
-            crate::connection_pool::PoolHandle::new(pool.share()).set_identity(env, role, shard);
+            crate::connection_pool::PoolHandle::new(pool.share(), false)
+                .set_identity(env, role, shard);
         }
         if options.preconnect {
             pool.prepopulate(config.min_connections).await?;
@@ -2440,14 +2457,11 @@ impl Db {
     /// The executor of a transaction block open around this call on this database: a
     /// `transaction(..)`, `scope(..)` or `.on(&db)` here joins it (Rails).
     fn open_block_here(&self) -> Option<Arc<dyn DynExec>> {
-        if let Some(scope) = caller_scope()
-            && scope
+        caller_scope().filter(|scope| {
+            scope
                 .dyn_tx_ref()
                 .is_some_and(|at| at.core().pool.same_pool(self))
-        {
-            return Some(scope);
-        }
-        self.live_pin().map(pinned::Pin::view)
+        })
     }
 
     fn same_pool(&self, other: &Self) -> bool {
@@ -2506,7 +2520,7 @@ impl Db {
     /// cannot, and [`Query::load_async`](crate::Query::load_async) then loads on first use.
     #[must_use]
     pub fn supports_concurrent_connections(&self) -> bool {
-        self.inner.concurrent
+        self.inner.concurrent && self.pin.is_none()
     }
 
     /// Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`]).
@@ -2788,6 +2802,7 @@ impl Db {
     /// [`Db::acquire`] from the pool `role` talks to: the replica pool for `Role::Reading` when there is one (the primary
     /// otherwise). Rails `retrieve_connection(name, role: :reading)`.
     pub async fn acquire_role(&self, role: Role) -> Result<Connection> {
+        self.refuse_pinned("`acquire`")?;
         let replica = role == Role::Reading && self.inner.replica.is_some();
         let conn = {
             let _wait = Waiting::enter(&self.inner.waiting);
@@ -2951,28 +2966,38 @@ impl Db {
         replica: bool,
     ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
+        // `begin` and `begin_with` hand out a guard; the others run a block, and say `lazy`.
+        let guard = !lazy;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
-        let plan = options.plan(
+        let mut plan = options.plan(
             inner.dialect,
             self.default_isolation,
             lazy,
             inner.shared_cache,
             inner.read_uncommitted,
         )?;
-        let tx = {
+        let (tx, under) = if let Some(pin) = &self.pin {
+            // Boxed: only tests come here, and every transaction's future would carry it.
+            let (tx, id) = Box::pin(pin.begin(&mut plan, options, guard)).await?;
+            (tx, Some(id))
+        } else {
             let _wait = Waiting::enter(&inner.waiting);
             let pool = if replica {
                 inner.replica.as_ref().unwrap_or(&inner.pool)
             } else {
                 &inner.pool
             };
-            pool.begin_pending().await?
+            (pool.begin_pending().await?, None)
         };
         let eager = !plan.lazy;
         let tx = Transaction {
             core: Arc::new(TxCore {
                 tx: Mutex::new(tx),
-                guard: std::sync::OnceLock::new(),
+                guard: self
+                    .pin
+                    .as_ref()
+                    .and_then(|pin| pin.guard())
+                    .map_or_else(std::sync::OnceLock::new, std::sync::OnceLock::from),
                 plan,
                 blocks: StdMutex::new(Blocks::default()),
                 pending: StdMutex::new(Vec::new()),
@@ -2998,6 +3023,7 @@ impl Db {
                     hooks: inner.hooks.clone(),
                     context: self.query_context.clone(),
                     dialect: inner.dialect,
+                    under,
                     open: AtomicBool::new(false),
                 },
             }),
@@ -3179,7 +3205,7 @@ impl Db {
     /// The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance.
     #[must_use]
     pub fn connection_pool(&self) -> crate::connection_pool::PoolHandle {
-        crate::connection_pool::PoolHandle::new(self.inner.pool.share())
+        crate::connection_pool::PoolHandle::new(self.inner.pool.share(), self.pin.is_some())
     }
 
     /// The pool's cached columns of `table`, if read (the schema cache).
@@ -3445,8 +3471,8 @@ impl Executor for Db {
     }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
-            if let Some(tx) = self.pin_tx() {
-                return tx.__fetch(statement).await;
+            if let Some(pin) = &self.pin {
+                return pin.fetch(statement).await;
             }
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() && writes(&statement.sql) {
@@ -3500,8 +3526,8 @@ impl Executor for Db {
         mut statement: Statement,
     ) -> impl Future<Output = Result<Option<Row>>> + Send {
         async move {
-            if let Some(tx) = self.pin_tx() {
-                return tx.__fetch_first(statement).await;
+            if let Some(pin) = &self.pin {
+                return Ok(pin.fetch(statement).await?.into_iter().next());
             }
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() {
@@ -3525,8 +3551,8 @@ impl Executor for Db {
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
-            if let Some(tx) = self.pin_tx() {
-                return tx.__execute(statement).await;
+            if let Some(pin) = &self.pin {
+                return pin.execute(statement).await;
             }
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() && writes(&statement.sql) {
@@ -3556,8 +3582,8 @@ impl Executor for Db {
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
         async move {
-            if let Some(tx) = self.pin_tx() {
-                return tx.__stream(statement).await;
+            if let Some(pin) = &self.pin {
+                return Ok(RowCursor::buffered(pin.fetch(statement).await?));
             }
             if self.default_isolation.is_some() && writes(&statement.sql) {
                 return Ok(RowCursor::buffered(self.__fetch(statement).await?));
@@ -3569,54 +3595,21 @@ impl Executor for Db {
             self.inner.pool.stream(statement).await
         }
     }
-    // A pinned handle answers as its transaction: no pool of its own to open another on.
+    // A pinned handle answers as a pool: its transactions are savepoints (`exec/pinned.rs`).
     fn __pool(&self) -> Option<&Db> {
-        self.pin_tx().is_none().then_some(self)
+        Some(self)
     }
     fn __as_db(&self) -> Option<&Db> {
-        self.pin_tx().is_none().then_some(self)
+        Some(self)
     }
     fn __defer(&self, deferred: Deferred) -> Result<()> {
-        match self.pin_tx() {
-            Some(tx) => tx.__defer(deferred),
-            None => deferred.committed(),
-        }
-    }
-    fn __deleting(&self) -> Option<&DeletingRows> {
-        self.pin_tx().and_then(Executor::__deleting)
-    }
-    fn __destroyed(&self) -> Option<&DeletingRows> {
-        self.pin_tx().and_then(Executor::__destroyed)
-    }
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.pin_tx()
-            .is_some_and(|tx| tx.__later(key, columns, statement))
-    }
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.pin_tx().and_then(|tx| tx.__take_later(key))
-    }
-    fn __in_transaction(&self) -> bool {
-        self.pin_tx().is_some()
+        deferred.committed()
     }
     fn transaction_uuid(&self) -> Option<String> {
         self.pin_tx().and_then(Executor::transaction_uuid)
     }
     fn transaction_isolation(&self) -> Option<Isolation> {
         self.pin_tx().and_then(Executor::transaction_isolation)
-    }
-    fn __tx_ref(&self) -> Option<TxRef<'_>> {
-        self.pin_tx().map(TxRef::Tx)
-    }
-    fn __in_block(&self) -> bool {
-        self.pin_tx().is_some_and(Executor::__in_block)
-    }
-    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-        async move {
-            match self.pin_tx() {
-                Some(tx) => tx.__savepoint().await,
-                None => Ok(None),
-            }
-        }
     }
 }
 impl Primary for Db {}
@@ -3654,6 +3647,10 @@ impl Executor for Replica {
             if statement.locked || !guard::is_read_statement(statement.sql.as_str()) {
                 return Err(Error::read_only(statement.sql.as_str()));
             }
+            // Rails' tests use the writing pool for every role.
+            if self.db.pin.is_some() {
+                return self.db.__fetch(statement).await;
+            }
             let inner = &self.db.inner;
             inner.hooks.report(&statement.reports)?;
             inner
@@ -3670,6 +3667,9 @@ impl Executor for Replica {
             // is sent through a replica.
             if statement.locked || !guard::is_read_statement(statement.sql.as_str()) {
                 return Err(Error::read_only(statement.sql.as_str()));
+            }
+            if self.db.pin.is_some() {
+                return self.db.__stream(statement).await;
             }
             let inner = &self.db.inner;
             inner.hooks.report(&statement.reports)?;
@@ -4538,7 +4538,7 @@ struct Later {
 pub(crate) struct TxCore {
     tx: Mutex<driver::Tx>,
     /// What a protected pinned transaction accepts; every statement passes it.
-    guard: std::sync::OnceLock<statement_guard::StatementGuard>,
+    guard: std::sync::OnceLock<Arc<statement_guard::StatementGuard>>,
     /// The `BEGIN` text, the `SET LOCAL`s after it, the isolation level, lazy or eager.
     plan: BeginPlan,
     /// The open blocks and which of them sent their `SAVEPOINT`.
@@ -4724,6 +4724,8 @@ struct TxOpen {
     hooks: Arc<Hooks>,
     context: Option<Arc<crate::query_logs::ContextSlot>>,
     dialect: Dialect,
+    /// Its savepoint, when it was begun on a pinned `Db`.
+    under: Option<u64>,
     open: AtomicBool,
 }
 
@@ -4731,7 +4733,7 @@ impl TxOpen {
     /// `COMMIT` or `ROLLBACK` with the query-log comment, as Rails tags every statement of a
     /// transaction.
     fn control_text(&self, sql: &str) -> String {
-        let mut statement = plain(sql.to_owned());
+        let mut statement = plain(pinned::control(sql, self.under));
         self.hooks.tag(&mut statement, self.context.as_deref());
         statement.sql.as_str().to_owned()
     }
@@ -4746,7 +4748,9 @@ impl TxOpen {
 
 impl Drop for TxOpen {
     fn drop(&mut self) {
+        // A savepoint's `ROLLBACK TO` is reported when it is sent.
         if self.open.load(Ordering::Relaxed)
+            && self.under.is_none()
             && let Some(p) = self.hooks.start_control("ROLLBACK", self.dialect)
         {
             let _ = p.finished(&Ok(()));
@@ -5128,7 +5132,10 @@ impl TxCore {
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
             blocks.stack.push(Block {
                 name: name.clone(),
-                restart: !explicit && !parent_dirty && !self.fixture.load(Ordering::Relaxed),
+                restart: !explicit
+                    && !parent_dirty
+                    && self.open.under.is_none()
+                    && !self.fixture.load(Ordering::Relaxed),
                 sent: false,
                 dirty: false,
             });

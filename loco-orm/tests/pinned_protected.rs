@@ -12,7 +12,7 @@
 #[path = "w4_support/common.rs"]
 mod common;
 
-use loco_orm::{raw, ConnectOptions, Db, Error, Protection, SessionValue};
+use loco_orm::{raw, ConnectOptions, Db, Error, Protection, SessionValue, TxOptions};
 
 /// A directory of its own, removed at the end.
 struct Dir(std::path::PathBuf);
@@ -476,6 +476,84 @@ async fn blocks_of_the_orm_work_in_a_protected_session() {
             run(&pinned, "RELEASE line").await.expect_err("sent as SQL");
             pinned.unpin().await.unwrap();
         }
+    }
+}
+
+/// A transaction begun on a protected session is a savepoint of it, and as protected.
+#[tokio::test]
+async fn a_transaction_inside_a_protected_session_is_as_protected() {
+    for site in sites("nested").await {
+        let mut refused = vec!["COMMIT", "ROLLBACK", "END", "SAVEPOINT mine", "BEGIN"];
+        if site.postgres {
+            refused.push("SELECT setval('guarded_id', 9)");
+            refused.push("SELECT pg_advisory_lock(1)");
+            refused.push("SET default_transaction_read_only = off");
+            refused.push("DO $$ BEGIN END $$");
+        } else {
+            refused.push("PRAGMA query_only = 0");
+            refused.push("ATTACH ':memory:' AS other");
+        }
+        for protection in BOTH {
+            for sql in &refused {
+                let pinned = site.db.pinned_protected(protection).await.unwrap();
+                let tx = pinned.begin().await.unwrap();
+                let error = raw::execute(sql).run().on(&tx).await.expect_err(sql);
+                assert!(matches!(error, Error::Refused(_)), "{sql}: {error:?}");
+                assert_eq!(pinned.take_refusals().len(), 1, "{sql}");
+                tx.commit().await.unwrap();
+
+                let tx = pinned.begin().await.unwrap();
+                let inner = tx.begin_savepoint().await.unwrap();
+                let error = raw::execute(sql).run().on(&inner).await.expect_err(sql);
+                assert!(matches!(error, Error::Refused(_)), "{sql}: {error:?}");
+                inner.rollback().await.unwrap();
+                drop(tx);
+
+                assert_eq!(pinned.protection_lost(), None, "{sql}");
+                assert_eq!(count(&pinned).await, 1, "{sql}");
+                pinned.unpin().await.unwrap();
+            }
+        }
+
+        let pinned = site
+            .db
+            .pinned_protected(Protection::ReadOnly)
+            .await
+            .unwrap();
+        let tx = pinned.begin().await.unwrap();
+        raw::execute("DELETE FROM guarded")
+            .run()
+            .on(&tx)
+            .await
+            .expect_err("a write");
+        tx.commit().await.ok();
+        pinned.unpin().await.unwrap();
+        assert_eq!(count(&site.db).await, 1);
+
+        let pinned = site.db.pinned_protected(Protection::Sandbox).await.unwrap();
+        let tx = pinned.begin().await.unwrap();
+        raw::execute("DELETE FROM guarded")
+            .run()
+            .on(&tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(count(&pinned).await, 0);
+        // A read-only block ends with its savepoint; the session goes on.
+        if site.postgres {
+            let tx = pinned
+                .begin_with(TxOptions::new().read_only())
+                .await
+                .unwrap();
+            raw::execute("SELECT 1").run().on(&tx).await.unwrap();
+            tx.commit().await.unwrap();
+        }
+        run(&pinned, "INSERT INTO guarded VALUES (7, 'seven')")
+            .await
+            .unwrap();
+        assert_eq!(pinned.protection_lost(), None);
+        pinned.unpin().await.unwrap();
+        assert_eq!(count(&site.db).await, 1);
     }
 }
 

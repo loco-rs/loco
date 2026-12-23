@@ -73,11 +73,20 @@ pub struct TestApp {
 /// Drops the queue's job handlers with the app. Each handler holds the app's
 /// context and the context holds the queue, so without this the context, and
 /// with it the test's open transaction, would outlive the test.
-struct ReleaseHandlers(std::sync::Arc<TestQueue>);
+///
+/// It also ends the test's transaction, whoever still has a handle on it: a
+/// task the test left running gets an error from its next statement.
+struct ReleaseHandlers {
+    queue: std::sync::Arc<TestQueue>,
+    #[cfg(loco_db)]
+    db: loco_orm::Db,
+}
 
 impl Drop for ReleaseHandlers {
     fn drop(&mut self) {
-        self.0.release_handlers();
+        self.queue.release_handlers();
+        #[cfg(loco_db)]
+        self.db.__end_pin();
     }
 }
 
@@ -412,7 +421,11 @@ impl<H: Hooks> BootTest<H> {
         {
             ctx.mailer = crate::mailer::EmailSender::stub();
         }
-        let handlers = ReleaseHandlers(queue.clone());
+        let handlers = ReleaseHandlers {
+            queue: queue.clone(),
+            #[cfg(loco_db)]
+            db: ctx.db.clone(),
+        };
         Box::pin(boot::register_workers::<H>(&ctx)).await?;
         let mut tasks = Tasks::default();
         H::tasks(&mut tasks);
@@ -485,6 +498,7 @@ async fn test_database<H: Hooks>(
     fixtures: &Path,
 ) -> Result<Database> {
     let uri = config.database.uri.clone();
+    super::db::remove_stale(&uri).await;
     if let Some(sqlite) = SqliteFile::parse(&uri) {
         if sqlite.in_memory() {
             // Every boot opens a new, empty database: nothing to roll back.
@@ -524,6 +538,39 @@ async fn test_database<H: Hooks>(
         pinned: false,
         fresh: true,
     })
+}
+
+/// A database the app opens besides its own, for the test that runs on `test`:
+/// pinned until `test` is unpinned.
+#[cfg(loco_db)]
+pub(crate) async fn named_database(
+    test: &loco_orm::Db,
+    mut config: crate::config::Database,
+    clock: &crate::clock::Clock,
+) -> Result<loco_orm::Db> {
+    let on_file = SqliteFile::parse(&config.uri).filter(|file| !file.in_memory());
+    let made = if let Some(sqlite) = on_file {
+        let support = super::db::SqliteTest::new(&config.uri)?;
+        let uri = support.get_connection_str().to_string();
+        if let Some(copy) = SqliteFile::parse(&uri).filter(|_| sqlite.path.exists()) {
+            sqlite.copy_to(&config.uri, &copy.path).await?;
+        }
+        config.uri = uri;
+        Some(TestDb {
+            support: Box::new(support),
+        })
+    } else {
+        None
+    };
+    let db = crate::db::open(&config, clock).await?.pinned().await?;
+    let pinned = db.clone();
+    if !test.__at_end(move || {
+        pinned.__end_pin();
+        drop(made);
+    }) {
+        db.__end_pin();
+    }
+    Ok(db)
 }
 
 /// The configured test databases this binary prepared, by URI and fixture

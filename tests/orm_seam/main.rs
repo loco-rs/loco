@@ -8,6 +8,7 @@
 
 mod convert_sqlite_values;
 mod cut_short;
+mod isolation;
 mod key_rotation;
 mod loco_1;
 mod own_database;
