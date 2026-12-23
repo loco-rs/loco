@@ -1,0 +1,1 @@
+//! `attribute_test.rb`.

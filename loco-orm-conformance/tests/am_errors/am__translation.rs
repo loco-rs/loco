@@ -1,0 +1,1 @@
+//! `translation_test.rb`.

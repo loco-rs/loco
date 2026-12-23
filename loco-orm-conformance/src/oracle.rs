@@ -112,11 +112,11 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct Row {
     /// Manifest id (= the Rust test name).
     pub id: String,
-    /// Rails file relative to `activerecord/test/cases/`.
+    /// Rails file relative to `activerecord/test/cases/` (area `activemodel`: `activemodel/test/cases/`).
     pub file: String,
     /// The line of the Rails test definition.
     pub line: u64,
-    /// Area (= the test binary).
+    /// Area (= the test binary; `activemodel` has five, `am_*`).
     pub area: String,
     /// Rails method / `it` name as the manifest spells it.
     pub ruby: String,
@@ -225,33 +225,54 @@ fn trace_file(path: &Path) -> Arc<Value> {
         .clone()
 }
 
-/// Rails exception class -> loco-orm error label, from `oracle/mappings.toml`.
+/// Rails exception class -> loco-orm error label, from `oracle/mappings.toml` and then every
+/// `oracle/mappings.d/*.toml` (one file per porting group; the directory may be missing).
 fn exceptions() -> &'static HashMap<String, Vec<String>> {
     static M: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
     M.get_or_init(|| {
-        let path = root().join("oracle/mappings.toml");
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
-        let doc: toml::Table = text
-            .parse()
-            .unwrap_or_else(|e| panic!("oracle: bad {}: {e}", path.display()));
-        doc.get("exceptions")
-            .and_then(toml::Value::as_table)
-            .map(|t| {
-                t.iter()
-                    // A value may name alternatives, `"Error::Database | Error::NotFound"`: a catch-all
-                    // Rails class (`StandardError`) is any of them (D2008).
-                    .filter_map(|(k, v)| {
-                        let labels: Vec<String> = v
-                            .as_str()?
-                            .split('|')
-                            .map(|alt| variant_label(alt.trim()))
-                            .collect();
-                        Some((k.clone(), labels))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        let oracle = root().join("oracle");
+        let mut paths = vec![oracle.join("mappings.toml")];
+        paths.extend(toml_files(&oracle.join("mappings.d")));
+        let mut out = HashMap::new();
+        for path in paths {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let doc: toml::Table = text
+                .parse()
+                .unwrap_or_else(|e| panic!("oracle: bad {}: {e}", path.display()));
+            merge_exceptions(&doc, &path, &mut out);
+        }
+        out
     })
+}
+
+/// The `.toml` files of `dir`, sorted by name; none when the directory is missing.
+fn toml_files(dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+        .collect();
+    files.sort();
+    files
+}
+
+/// Add the `[exceptions]` of one mappings file. Two files may both map a class, but only to the
+/// same error, so no file changes what another one says.
+fn merge_exceptions(doc: &toml::Table, path: &Path, out: &mut HashMap<String, Vec<String>>) {
+    let table = doc.get("exceptions").and_then(toml::Value::as_table);
+    for (class, v) in table.into_iter().flatten() {
+        let Some(v) = v.as_str() else { continue };
+        // A value may name alternatives, `"Error::Database | Error::NotFound"`: a catch-all
+        // Rails class (`StandardError`) is any of them (D2008).
+        let labels: Vec<String> = v.split('|').map(|alt| variant_label(alt.trim())).collect();
+        let held = out.entry(class.clone()).or_insert_with(|| labels.clone());
+        assert!(
+            *held == labels,
+            "oracle: {}: `{class}` is mapped to another error in an earlier file",
+            path.display()
+        );
+    }
 }
 
 /// `"Error::NotFound"` -> `"not_found"` (the variant's `Error::label`).
@@ -288,14 +309,7 @@ fn equivalences() -> &'static [Equivalence] {
         // (one file per unit, sorted by name; the directory may be missing).
         let manifest = root().join("manifest");
         let mut paths = vec![manifest.join("sql-equivalences.toml")];
-        let mut extra: Vec<_> = std::fs::read_dir(manifest.join("sql-equivalences.d"))
-            .into_iter()
-            .flatten()
-            .filter_map(|e| Some(e.ok()?.path()))
-            .filter(|p| p.extension().is_some_and(|x| x == "toml"))
-            .collect();
-        extra.sort();
-        paths.extend(extra);
+        paths.extend(toml_files(&manifest.join("sql-equivalences.d")));
         let mut rows: Vec<toml::Value> = Vec::new();
         for path in paths {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
@@ -507,7 +521,7 @@ pub fn pg18_missing() -> bool {
 /// loco-orm cannot yet pass it there.
 ///
 /// On that dialect the port stops, and the report records it as a gap (no check,
-/// so the KPIs count it as not passing). `gap` names its GAPS-PP.md row.
+/// so the KPIs count it as not passing). `gap` names its row in GAPS-PP.md or `gaps/<group>.md`.
 /// Remove the call when the gap is built.
 #[must_use]
 pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
@@ -562,17 +576,28 @@ fn trace_path(rel: &str, dialect: Dialect) -> PathBuf {
     root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
 }
 
+/// The trace file serving `row` on `dialect`. Arel and `ActiveModel` do not touch the database, so
+/// each has one set of traces for both dialects.
+fn trace_of(row: &Row, dialect: Dialect) -> PathBuf {
+    let rel = trace_rel(row, dialect);
+    match row.area.as_str() {
+        "arel" => {
+            let rel = rel.strip_prefix("arel/").unwrap_or(&rel);
+            root().join(format!("oracle/traces/arel/{rel}.json"))
+        }
+        "activemodel" => root().join(format!("oracle/traces/am/{rel}.json")),
+        _ => trace_path(&rel, dialect),
+    }
+}
+
 /// Whether the Rails file of test `id` has a trace on `dialect` (the test itself may be absent).
 fn trace_exists(id: &str, dialect: Dialect) -> bool {
-    let row = row(id);
-    let rel = trace_rel(row, dialect);
-    trace_path(&rel, dialect).exists()
+    trace_of(row(id), dialect).exists()
 }
 
 fn recorded_on(id: &str, dialect: Dialect) -> Option<String> {
     let row = row(id);
-    let rel = trace_rel(row, dialect);
-    let file = trace_path(&rel, dialect);
+    let file = trace_of(row, dialect);
     if !file.exists() {
         return None;
     }
@@ -628,23 +653,18 @@ fn write_report(line: &Value) {
 fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let row = row(id);
     let arel = row.area == "arel";
-    let rel = trace_rel(row, dialect);
+    // An ActiveModel `#{…}` template serves the assertions of every expansion too.
+    let every = arel || row.area == "activemodel";
+    let file = trace_of(row, dialect);
     // A row the manifest declares for other dialects only (`dialects = ["postgres"]`) has no
     // trace here: it is served as Rails' skip, so the port's `rails_skipped()` returns early.
     if !row.dialects.is_empty() && !row.dialects.iter().any(|d| d == dialect.trace_dir()) {
-        let file = trace_path(&rel, dialect);
         return (
             arel,
             json!({ "outcome": "skip", "line": row.line, "assertions": [] }),
             file,
         );
     }
-    let file = if arel {
-        let rel = rel.strip_prefix("arel/").unwrap_or(&rel);
-        root().join(format!("oracle/traces/arel/{rel}.json"))
-    } else {
-        trace_path(&rel, dialect)
-    };
     let doc = trace_file(&file);
     let tests = doc["tests"].as_array().map_or(&[][..], Vec::as_slice);
     let at_line: Vec<&Value> = tests
@@ -675,7 +695,7 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
                 // to one Rails test per value, all declared on this line: the row
                 // serves their compiles in order, so `"L25"` is the first value's
                 // and the next `"L25"` the second's.
-                [] if arel && row.ruby.contains("#{") => {
+                [] if every && row.ruby.contains("#{") => {
                     let compiles: Vec<Value> = many
                         .iter()
                         .flat_map(|t| t["compiles"].as_array().cloned().unwrap_or_default())
@@ -697,7 +717,7 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
                     json!({ "line": row.line, "compiles": compiles, "assertions": assertions })
                 }
                 // A `define_method("test_…_#{fmt}")` template: the first expansion serves the row.
-                [] if !arel && row.ruby.contains("#{") => (*many[0]).clone(),
+                [] if row.ruby.contains("#{") => (*many[0]).clone(),
                 // An inherited test (`ForeignKeyChangeColumnWithPrefixTest <
                 // ForeignKeyChangeColumnTest`) is recorded once per class on the
                 // declaring line: the base class, recorded first, serves the row.
@@ -2170,6 +2190,119 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
     verify(key, &actual, "error");
 }
 
+/// Anything [`check_errors`] can read: a list of failures, or what `validate()` returned.
+pub trait Failures {
+    /// The failures in order: attribute, type, message.
+    fn failures(&self) -> Vec<Value>;
+}
+
+impl Failures for loco_orm::error::ValidationErrors {
+    fn failures(&self) -> Vec<Value> {
+        self.details()
+            .map(|(attribute, kind, message)| failure(attribute, kind.code(), message))
+            .collect()
+    }
+}
+
+impl<T> Failures for Result<T, loco_orm::error::ValidationErrors> {
+    fn failures(&self) -> Vec<Value> {
+        self.as_ref()
+            .err()
+            .map(Failures::failures)
+            .unwrap_or_default()
+    }
+}
+
+fn failure(attribute: &str, kind: &str, message: &str) -> Value {
+    json!({ "attribute": attribute, "type": kind, "message": message })
+}
+
+/// The failures an assertion record holds: its `errors` (the asserted value was an
+/// `ActiveModel::Errors`), else those of the last validation run for it. `None` when neither
+/// was recorded.
+fn recorded_failures(a: &Value) -> Option<Value> {
+    let mut a = a.clone();
+    let paths = a["volatile_paths"].as_array().cloned().unwrap_or_default();
+    for p in paths.iter().filter_map(Value::as_str) {
+        if p.starts_with("errors") || p.starts_with("validations") {
+            mask(&mut a, p);
+        }
+    }
+    let list = match a.get("errors") {
+        Some(e) => e.clone(),
+        None => a["validations"].as_array()?.last()?["errors"].clone(),
+    };
+    let Value::Array(items) = list else {
+        return Some(list); // masked as a whole
+    };
+    Some(
+        items
+            .iter()
+            .map(|e| {
+                let mut e = e.clone();
+                if let Some(o) = e.as_object_mut() {
+                    o.remove("full_message");
+                    // A symbol is Rails' error type; a text is a message of the caller's own
+                    // (`errors.add(:name, "is odd")`), loco-orm's `ErrorKind::Custom`.
+                    let kind = match o.get("type") {
+                        Some(Value::String(_)) => Some(json!("custom")),
+                        Some(t) => t.get("__sym").cloned(),
+                        None => None,
+                    };
+                    if let Some(kind) = kind {
+                        o.insert("type".into(), kind);
+                    }
+                }
+                e
+            })
+            .collect(),
+    )
+}
+
+/// The failures (attribute, type and message, in order) must be those Rails held at `key`: the
+/// `ActiveModel::Errors` the assertion looked at, or the result of the `valid?` it called (an
+/// empty list when the record was valid). It does not advance the occurrence that [`check`]
+/// counts, so both can name the same line: call it before `check`, or write `#n`.
+///
+/// # Panics
+/// When no failures are recorded at `key`, or on a mismatch, with both lists.
+#[track_caller]
+pub fn check_errors(key: &str, errors: &impl Failures) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let seen = st.seen.clone();
+    let a = lookup(st, key, false);
+    st.seen = seen;
+    let expected = recorded_failures(&a).unwrap_or_else(|| {
+        panic!(
+            "oracle: `{}`: no validation errors are recorded at {key} in {}",
+            st.id,
+            st.file.display()
+        )
+    });
+    let expected = if perturb_on() {
+        perturb(&expected)
+    } else {
+        expected
+    };
+    let actual = Value::Array(errors.failures());
+    match compare(&expected, &actual, "") {
+        Ok(()) => st.tally.checks += 1,
+        Err(at) => {
+            let id = st.id.clone();
+            drop(guard);
+            panic!(
+                "oracle: errors mismatch in `{id}` at {key}, first difference at {at}\n\
+                 --- Rails recorded\n{}\n+++ loco-orm produced\n{}",
+                pretty(&expected),
+                pretty(&actual)
+            );
+        }
+    }
+}
+
 /// An Arel `assert_raises`: the trace's `raises` list records the exception class and message Rails raised at `key`
 /// (a line, `#n` for a repeat). `result` must be an error whose label is one the class maps to
 /// (`oracle/mappings.toml`) and whose message is Rails'. Perturbed, the requirement flips.
@@ -2772,6 +2905,57 @@ mod tests {
         )
         .is_ok());
         assert!(compare(&json!(5), &json!(5.0), "").is_ok());
+    }
+
+    #[test]
+    fn active_model_rows_have_one_trace_for_both_dialects() {
+        // Every manifest row of the area resolves to a recorded test, on either dialect.
+        let ids: Vec<&Row> = manifest()
+            .values()
+            .filter(|r| r.area == "activemodel")
+            .collect();
+        assert!(!ids.is_empty());
+        for r in ids {
+            assert!(r.id.starts_with("am__"), "{}", r.id);
+            for d in [Dialect::Sqlite, Dialect::Postgres] {
+                assert!(trace_exists(&r.id, d) && recorded_on(&r.id, d).is_some());
+                let (arel, trace, file) = served(&r.id, d);
+                assert!(!arel && trace["assertions"].is_array(), "{}", r.id);
+                assert!(file.starts_with(root().join("oracle/traces/am")));
+            }
+        }
+    }
+
+    #[test]
+    fn failures_read_errors_or_the_last_validation() {
+        let entry = |t: Value| json!([{ "attribute": "title", "type": t, "message": "m", "full_message": "Title m" }]);
+        let run = |t: Value| json!({ "model": "Topic", "valid": false, "errors": entry(t) });
+        let a = json!({ "validations": [run(json!({"__sym": "blank"})), run(json!({"__sym": "too_short"}))] });
+        let want = |t: &str| json!([failure("title", t, "m")]);
+        assert_eq!(recorded_failures(&a), Some(want("too_short")));
+        let a =
+            json!({ "errors": entry(json!("m")), "validations": [run(json!({"__sym": "blank"}))] });
+        assert_eq!(recorded_failures(&a), Some(want("custom")));
+        assert_eq!(recorded_failures(&json!({ "value": 1 })), None);
+        let mut masked = a;
+        masked["volatile_paths"] = json!(["errors[0].message"]);
+        let got = recorded_failures(&masked).unwrap();
+        assert!(compare(&got, &json!([failure("title", "custom", "other")]), "").is_ok());
+        assert!(compare(&got, &json!([failure("name", "custom", "m")]), "").is_err());
+    }
+
+    #[test]
+    fn two_files_map_a_class_to_one_error() {
+        let doc =
+            |v: &str| -> toml::Table { format!("[exceptions]\nX = \"{v}\"").parse().unwrap() };
+        let mut out = HashMap::new();
+        merge_exceptions(&doc("Error::NotFound"), Path::new("a.toml"), &mut out);
+        merge_exceptions(&doc("Error::NotFound"), Path::new("b.toml"), &mut out);
+        assert_eq!(out["X"], ["not_found"]);
+        let other = std::panic::catch_unwind(move || {
+            merge_exceptions(&doc("Error::Stale"), Path::new("c.toml"), &mut out);
+        });
+        assert!(other.is_err());
     }
 
     fn block() -> Value {
