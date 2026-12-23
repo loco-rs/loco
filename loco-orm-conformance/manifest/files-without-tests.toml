@@ -1,0 +1,10 @@
+# Rails test files that define no test of their own, so they have no shard and no rows.
+# `manifest.py lint` fails when a `*_test.rb` file of a covered suite is in neither place.
+
+[[file]]
+path = "activerecord/test/cases/adapters/abstract_mysql_adapter/json_test.rb"
+reason = "Includes JSONSharedTestCases, whose rows are in ar/json_shared_test_cases.toml, and runs them on MySQL, which loco-orm does not support."
+
+[[file]]
+path = "activemodel/test/cases/lint_test.rb"
+reason = "Includes ActiveModel::Lint::Tests, which Rails defines in activemodel/lib/active_model/lint.rb, outside the test suite."
