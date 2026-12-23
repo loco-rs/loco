@@ -740,6 +740,9 @@ pub fn on_encrypted_attribute_declared(listener: fn(&'static str, &'static str))
 
 /// Register `M`'s encrypted columns: each one not seen before is announced to the listeners.
 pub fn declare_encrypted_attributes<M: crate::model::Model>() {
+    if M::COLUMNS.iter().all(|c| c.encryption.is_none()) {
+        return;
+    }
     if !LISTENING.load(std::sync::atomic::Ordering::Acquire) {
         return;
     }
@@ -756,6 +759,59 @@ pub fn declare_encrypted_attributes<M: crate::model::Model>() {
             listener(M::TABLE, column.name);
         }
     }
+}
+
+/// How many of the oldest and of the newest rows [`undecryptable_columns`] reads.
+const SAMPLE: usize = 20;
+
+/// The encrypted text columns of `M` that hold a value the configured keys do not decrypt. A
+/// lookup by such a column finds nothing and reports nothing, so a wrong key is looked for in
+/// the stored values: those of the first and the last rows by primary key, at most two
+/// statements on an index.
+#[doc(hidden)]
+pub async fn undecryptable_columns<M: crate::model::Model, E: crate::exec::Executor>(
+    db: &E,
+) -> Result<Vec<&'static str>> {
+    let columns: Vec<_> = M::COLUMNS
+        .iter()
+        .filter(|c| c.logical == LogicalType::Text)
+        .filter_map(|c| c.encryption.as_ref().map(|e| (c.name, e.open)))
+        .collect();
+    let keys: Vec<_> = M::COLUMNS.iter().filter(|c| c.primary_key).collect();
+    if columns.is_empty() || keys.is_empty() {
+        return Ok(Vec::new());
+    }
+    let list = |names: Vec<&str>, end: &str| {
+        names
+            .iter()
+            .map(|name| format!("{}{end}", crate::raw::quoting::quote_column_name(name)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let selected = list(columns.iter().map(|(name, _)| *name).collect(), "");
+    let mut found = Vec::new();
+    for direction in [" ASC", " DESC"] {
+        let sql = format!(
+            "SELECT {selected} FROM {} ORDER BY {} LIMIT {SAMPLE}",
+            crate::raw::quoting::quote_table_name(M::TABLE),
+            list(keys.iter().map(|c| c.name).collect(), direction),
+        );
+        let rows = crate::raw::select_all(&sql).run().on(db).await?;
+        for (index, (name, open)) in columns.iter().enumerate() {
+            let unreadable = rows
+                .rows()
+                .iter()
+                .any(|row| matches!(row.get(index), Some(crate::raw::Cast::Text(stored)) if open(stored).is_none()));
+            if unreadable && !found.contains(name) {
+                found.push(*name);
+            }
+        }
+        // Every row was in the first statement.
+        if rows.len() < SAMPLE {
+            break;
+        }
+    }
+    Ok(found)
 }
 
 impl<S: Scheme> SqlType for Encrypted<S> {
@@ -822,6 +878,13 @@ macro_rules! text_operand {
     )*};
 }
 text_operand!(&str, String, &String);
+
+/// `Some(clear text)` for a nullable `#[encrypts]` column.
+impl<S: Scheme> crate::expr::Given<Encrypted<S>> for String {
+    fn given_bind(self) -> Bind {
+        Encrypted::<S>::new(self).to_bind()
+    }
+}
 
 // ---- record-level API (Rails `encrypt` / `decrypt` / `ciphertext_for` on a record) --------------
 

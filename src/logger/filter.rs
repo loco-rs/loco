@@ -211,6 +211,9 @@ fn value_after(line: &[u8], start: usize, end: usize, listed: bool) -> Option<Fo
             balanced_end(line, word)
         } else if equals || quote.is_some() {
             bare_end(line, at)
+        } else if is_member(line, start) {
+            // `Params { otp: 1234, token: Token { value: ".." } }`
+            member_end(line, at)
         } else if listed {
             listed_end(line, at)
         } else {
@@ -232,6 +235,33 @@ fn value_after(line: &[u8], start: usize, end: usize, listed: bool) -> Option<Fo
         end: value_end,
         replacement: format!("{marks}{FILTERED}{marks}"),
     })
+}
+
+/// Whether the name at `start` is a field in the `Debug` form of a struct, on
+/// one line or, as `{:#?}` writes it, on a line of its own.
+fn is_member(line: &[u8], start: usize) -> bool {
+    let before = line[..start].trim_ascii_end();
+    before.len() < start
+        && (matches!(before.last(), Some(b'{' | b','))
+            || line[before.len()..start].contains(&b'\n')
+            // The same line break inside a JSON string.
+            || before.ends_with(b"\\n"))
+}
+
+/// The end of a field's value in the `Debug` form of a struct.
+fn member_end(line: &[u8], at: usize) -> usize {
+    let mut i = at;
+    while i < line.len() {
+        match line[i] {
+            b'[' | b'{' | b'(' => i = balanced_end(line, i),
+            b',' | b']' | b'}' | b')' | b'"' | b'\n' | b'\\' | b'\x1b' => break,
+            _ => i += 1,
+        }
+    }
+    while i > at && line[i - 1] == b' ' {
+        i -= 1;
+    }
+    i
 }
 
 /// Past the color codes at `at`.
@@ -280,8 +310,14 @@ fn balanced_end(line: &[u8], at: usize) -> usize {
     let mut i = at;
     while i < line.len() {
         match line[i] {
-            b'"' => {
-                i = string_end(line, i);
+            // The quote, or `\"` inside a string that holds this text.
+            b'"' | b'\\' => {
+                let slashes = line[i..].iter().take_while(|b| **b == b'\\').count();
+                i = if line.get(i + slashes) == Some(&b'"') {
+                    string_end(line, i)
+                } else {
+                    i + slashes
+                };
                 continue;
             }
             b'[' | b'{' | b'(' => depth += 1,
@@ -347,17 +383,27 @@ pub fn current() -> Arc<ParameterFilter> {
         .clone()
 }
 
+/// The names [`add`] was given: part of every filter installed later.
+static ADDED: RwLock<Vec<String>> = RwLock::new(Vec::new());
+
 /// Makes `parameters` (`logger.filter_parameters`), or the defaults, the
-/// filter of this process. The SQL log shows the same columns' values as
-/// `[FILTERED]`.
+/// filter of this process, with the names [`add`]ed before. The SQL log shows
+/// the same columns' values as `[FILTERED]`.
 pub fn install(parameters: Option<&[String]>) {
-    let filter = parameters.map_or_else(ParameterFilter::default, ParameterFilter::new);
+    let mut filter = parameters.map_or_else(ParameterFilter::default, ParameterFilter::new);
+    filter.parts.extend(
+        ADDED
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .cloned(),
+    );
     #[cfg(loco_db)]
     {
         static LISTENING: std::sync::Once = std::sync::Once::new();
         LISTENING.call_once(|| {
             loco_orm::exec::set_bind_mask(Some(Arc::new(|name| current().matches(name))));
-            loco_orm::encryption::on_encrypted_attribute_declared(|_, column| add(column));
+            loco_orm::encryption::on_encrypted_attribute_declared(declared);
         });
     }
     set(filter);
@@ -370,12 +416,100 @@ fn set(filter: ParameterFilter) {
 }
 
 /// Adds `name` to the filter, as Rails does for an `encrypts` column.
+// Held to the end: two calls at once would otherwise each build a filter
+// without the other's name, and the last one set would win.
+#[allow(clippy::significant_drop_tightening)]
 pub fn add(name: &str) {
+    let name = name.to_ascii_lowercase();
+    let mut added = ADDED
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !added.contains(&name) {
+        added.push(name.clone());
+    }
     let mut filter = (*current()).clone();
-    if !filter.matches(name) {
-        filter.parts.push(name.to_ascii_lowercase());
+    if !filter.matches(&name) {
+        filter.parts.push(name);
         set(filter);
     }
+}
+
+/// Adds the name of every encrypted column of the app `H`, before anything is
+/// logged about a request: those `migrations!` read from the app's source and
+/// those of the models in `Hooks::models`.
+#[cfg(loco_db)]
+pub(crate) fn add_encrypted_columns<H: crate::app::Hooks>() {
+    let mut models = crate::describe::Models::new();
+    H::models(&mut models);
+    H::migrations()
+        .__encrypted()
+        .iter()
+        .copied()
+        .chain(models.list().iter().flat_map(|model| {
+            model
+                .columns
+                .iter()
+                .filter(|column| column.encrypted)
+                .map(|column| column.name)
+        }))
+        .for_each(add);
+    COMPLETE.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// Whether [`add_encrypted_columns`] ran.
+#[cfg(loco_db)]
+static COMPLETE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The first use of a model with an encrypted column. Its name is in the
+/// filter since boot, unless the model is in a crate whose source
+/// `migrations!` does not read.
+#[cfg(loco_db)]
+fn declared(table: &'static str, column: &'static str) {
+    if current().matches(column) {
+        return;
+    }
+    add(column);
+    if COMPLETE.load(std::sync::atomic::Ordering::Acquire) {
+        tracing::warn!(
+            table,
+            column,
+            "an encrypted column was not filtered from the log until now; list its model in \
+             `Hooks::models`, or its name in `logger.filter_parameters`"
+        );
+    }
+}
+
+/// Prints one field for `#[derive(FilteredDebug)]`.
+#[doc(hidden)]
+pub fn debug_field(
+    out: &mut std::fmt::DebugStruct<'_, '_>,
+    name: &str,
+    sent_as: &str,
+    value: &dyn std::fmt::Debug,
+) {
+    let filter = current();
+    if filter.matches(name) || filter.matches(sent_as) {
+        out.field(name, &format_args!("{FILTERED}"));
+    } else {
+        out.field(name, value);
+    }
+}
+
+/// A wrapper's `Debug`: `name(value)`, with the values of filtered names that
+/// `value` prints hidden, whichever `Debug` it has.
+pub(crate) fn debug_wrapper(
+    f: &mut std::fmt::Formatter<'_>,
+    name: &str,
+    value: &dyn std::fmt::Debug,
+) -> std::fmt::Result {
+    let text = if f.alternate() {
+        format!("{value:#?}")
+    } else {
+        format!("{value:?}")
+    };
+    f.debug_tuple(name)
+        .field(&format_args!("{}", current().line(&text)))
+        .finish()
 }
 
 /// A [`MakeWriter`] whose lines go through the filter before `W` gets them.

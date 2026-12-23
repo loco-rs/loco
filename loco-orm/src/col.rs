@@ -39,9 +39,11 @@ impl<M, L, const G: usize, const J: usize> core::fmt::Debug for Col<M, L, G, J> 
     }
 }
 
-/// `Cols` entry: a settable column of Rust type `T` and nullability `N`.
+/// `Cols` entry: a settable column of Rust type `T` and nullability `N`. `G` is what `Some(..)`
+/// holds when it is set: the clear text of an `#[encrypts]` column, `T` for every other.
 #[doc(hidden)]
-pub struct Rw<T, N>(PhantomData<fn() -> (T, N)>);
+#[allow(clippy::type_complexity, reason = "a marker, never named by a user")]
+pub struct Rw<T, N, G = T>(PhantomData<fn() -> (T, N, G)>);
 /// `Cols` entry: a read-only column (the key, a lock version, `readonly`).
 #[doc(hidden)]
 pub struct Ro<T, N>(PhantomData<fn() -> (T, N)>);
@@ -56,16 +58,19 @@ pub struct No;
 #[doc(hidden)]
 pub trait ColSpec {
     type Type: SqlType;
+    type Given: crate::expr::Given<Self::Type>;
     type Null: Nullability;
     type Perm;
 }
-impl<T: SqlType, N: Nullability> ColSpec for Rw<T, N> {
+impl<T: SqlType, N: Nullability, G: crate::expr::Given<T>> ColSpec for Rw<T, N, G> {
     type Type = T;
+    type Given = G;
     type Null = N;
     type Perm = Yes;
 }
 impl<T: SqlType, N: Nullability> ColSpec for Ro<T, N> {
     type Type = T;
+    type Given = T;
     type Null = N;
     type Perm = No;
 }
@@ -77,7 +82,7 @@ impl<T: SqlType, N: Nullability> ColSpec for Ro<T, N> {
     label = "the key and the lock version have no setter"
 )]
 pub trait WriteOk<M, L> {}
-impl<M, L, T: SqlType, N: Nullability> WriteOk<M, L> for Rw<T, N> {}
+impl<M, L, T: SqlType, N: Nullability, G> WriteOk<M, L> for Rw<T, N, G> {}
 
 /// A tuple of at most 32 entries; `Nth<I>` picks its `I`-th entry.
 #[doc(hidden)]
@@ -109,6 +114,7 @@ where
 {
     type Model = M;
     type Type = <<M::Cols as Spec<G, J>>::Is as ColSpec>::Type;
+    type Given = <<M::Cols as Spec<G, J>>::Is as ColSpec>::Given;
     type Null = <<M::Cols as Spec<G, J>>::Is as ColSpec>::Null;
     type Label = L;
     const NAME: &'static str = M::COLUMN_NAMES[G * 32 + J];

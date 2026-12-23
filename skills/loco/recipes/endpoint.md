@@ -635,7 +635,7 @@ Define a params struct, derive `Deserialize`, and extract it.
 ```rust
 use serde::Deserialize;
 
-#[derive(Debug, Deserialize)]
+#[derive(FilteredDebug, Deserialize)]
 pub struct ListParams {
     pub page: Option<u64>,
 }
@@ -650,7 +650,7 @@ run, and the handler only sees a value that passed. Rails' strong params plus
 ```rust
 use serde::Deserialize;
 
-#[derive(Debug, Deserialize, Validate)]
+#[derive(FilteredDebug, Deserialize, Validate)]
 pub struct CreatePost {
     #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,

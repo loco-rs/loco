@@ -52,7 +52,7 @@ use serde::Serialize;
 
 #[cfg(loco_db)]
 use crate::model::ModelError;
-use crate::{config::ValidationResponse, errors::Error, Result};
+use crate::{config::ValidationResponse, errors::Error, instrumentation::scrub, Result};
 
 mod backtrace;
 pub mod extractor;
@@ -205,9 +205,16 @@ impl ErrorInfo {
     }
 }
 
-#[derive(Debug, FromRequest)]
+#[derive(FromRequest)]
 #[from_request(via(axum::Json), rejection(Error))]
 pub struct Json<T>(pub T);
+
+impl<T: std::fmt::Debug> std::fmt::Debug for Json<T> {
+    /// `Json(..)`, without the values of the names in `logger.filter_parameters`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::logger::filter::debug_wrapper(f, "Json", &self.0)
+    }
+}
 
 impl<T: Serialize> IntoResponse for Json<T> {
     fn into_response(self) -> axum::response::Response {
@@ -321,9 +328,9 @@ impl IntoResponse for Error {
                 backtrace: _,
             } => {
                 tracing::error!(
-                error.msg = %inner,
-                error.details = ?inner,
-                "controller_error"
+                    error.msg = scrub::text(&inner.to_string()),
+                    error.details = scrub::text(&format!("{inner:?}")),
+                    "controller_error"
                 );
             }
             // An app's `HttpError` usually wraps the real failure (`#[from]
@@ -331,19 +338,19 @@ impl IntoResponse for Error {
             // chain of sources goes in a field of its own.
             Self::Http(inner) => {
                 let err: &dyn std::error::Error = inner.as_ref();
-                let causes = source_chain(err);
+                let causes = source_chain(err).map(|causes| scrub::text(&causes));
                 tracing::error!(
-                    error.msg = %err,
-                    error.details = ?err,
+                    error.msg = scrub::text(&err.to_string()),
+                    error.details = scrub::text(&format!("{err:?}")),
                     error.causes = causes.as_deref(),
                     "controller_error"
                 );
             }
             err => {
                 tracing::error!(
-                error.msg = %err,
-                error.details = ?err,
-                "controller_error"
+                    error.msg = scrub::text(&err.to_string()),
+                    error.details = scrub::text(&format!("{err:?}")),
+                    "controller_error"
                 );
             }
         }

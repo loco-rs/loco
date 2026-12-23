@@ -449,7 +449,7 @@ fn failed(error: Error, sql: &std::sync::Arc<str>) -> Error {
     let past_the_range = matches!(&error, Error::Database(e) if e.message == "integer overflow")
         && sql.contains(crate::render::NARROW_FAILS);
     if !past_the_range {
-        return super::attach(error, sql);
+        return super::attach(error, sql, None);
     }
     let mut parts = sql.split(crate::render::NARROW_FAILS);
     let column = match (parts.next(), parts.next(), parts.next()) {
@@ -507,10 +507,7 @@ pub(super) async fn stream_into<'c, X>(
     while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
         let item = match next {
             Ok(row) => Ok(Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)),
-            Err(e) => Err(super::attach(
-                super::translate_for(e, Dialect::Sqlite, read),
-                &sql,
-            )),
+            Err(e) => Err(failed(super::translate_for(e, Dialect::Sqlite, read), &sql)),
         };
         let failed = item.is_err();
         if out.send(item).await.is_err() || failed {

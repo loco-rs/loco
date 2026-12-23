@@ -6,7 +6,7 @@ use chrono::Timelike as _;
 
 use super::sqlite_decimal;
 use crate::ast::Statement;
-use crate::error::{Dialect, Error, Result, Violation};
+use crate::error::{hides_values_of, Dialect, Error, Result, Violation, MASK};
 use crate::types::Bind;
 
 /// Refuse `statement` when it stores a value that would not read back. A value that is only
@@ -47,6 +47,14 @@ enum Refusal {
 
 impl Refusal {
     fn of_column(self, column: &str, table: &str) -> Error {
+        // These messages quote the value.
+        let shown = |message: String, hidden: &str| {
+            if hides_values_of(column) {
+                format!("{MASK} {hidden}")
+            } else {
+                message
+            }
+        };
         match self {
             Self::NotANumber => Error::NotNullViolation(Violation {
                 constraint: None,
@@ -56,11 +64,11 @@ impl Refusal {
             }),
             Self::OutOfRange(message) => Error::ValueOutOfRange {
                 column: Some(column.to_owned()),
-                message,
+                message: shown(message, "is out of range"),
             },
             Self::Value(message) => Error::UnstorableValue {
                 column: Some(column.to_owned()),
-                message,
+                message: shown(message, "cannot be stored unchanged"),
             },
         }
     }
@@ -151,7 +159,10 @@ impl Rejected {
         statement: &'a Statement,
         cfg: &'a super::PgOpts,
     ) -> std::pin::Pin<Box<dyn Future<Output = Error> + Send + 'a>> {
-        Box::pin(self.look_up(error, statement, cfg))
+        Box::pin(async move {
+            let error = self.look_up(error, statement, cfg).await;
+            super::bind_names::hide_values(error, &statement.sql, &statement.binds)
+        })
     }
 
     async fn look_up(self, error: Error, statement: &Statement, cfg: &super::PgOpts) -> Error {

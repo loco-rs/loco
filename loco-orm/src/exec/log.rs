@@ -3,185 +3,15 @@
 
 use super::instrument::StatementEvent;
 use crate::ast::StatementKind;
-use crate::error::Dialect;
+use crate::driver::bind_names::bind_names;
+use crate::error::{hides_values_of, Dialect};
 use crate::types::Value;
 use std::fmt::Write as _;
 
 /// The tracing target of the SQL log; enable it with `loco_orm::sql=debug`.
 pub const LOG_TARGET: &str = "loco_orm::sql";
 
-/// What a filtered value shows as (Rails `[FILTERED]`).
-pub const MASK: &str = "[FILTERED]";
-
-type BindMask = std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>;
-
-static BIND_MASK: std::sync::RwLock<Option<BindMask>> = std::sync::RwLock::new(None);
-
-/// Install (or clear) the predicate saying which bind names the log hides: `filter` sets it
-/// from the process-wide default filters, so the log needs no upward import.
-pub fn set_bind_mask(mask: Option<BindMask>) {
-    *BIND_MASK
-        .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = mask;
-}
-
-fn masks_bind(name: &str) -> bool {
-    BIND_MASK
-        .read()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .as_ref()
-        .is_some_and(|m| m(name))
-}
-
-#[derive(Debug, PartialEq)]
-enum Tok {
-    Ident(String),
-    Word(String),
-    Placeholder,
-    Open,
-    Close,
-    Comma,
-    Other,
-}
-
-/// A quoted name starting at `i` (the quote is `chars[i]`): the identifier and where the scan goes on.
-fn quoted_ident(chars: &[char], i: usize) -> (Tok, usize) {
-    let quote = chars[i];
-    let mut j = i + 1;
-    let mut name = String::new();
-    while j < chars.len() && chars[j] != quote {
-        name.push(chars[j]);
-        j += 1;
-    }
-    (Tok::Ident(name), j + 1)
-}
-
-/// A string literal starting at `i`: where the scan goes on after its closing quote.
-const fn skip_string(chars: &[char], i: usize) -> usize {
-    let mut j = i + 1;
-    while j < chars.len() && chars[j] != '\'' {
-        j += 1;
-    }
-    j + 1
-}
-
-/// A numbered placeholder (`$1`) starting at `i`: where the scan goes on after its digits.
-fn skip_numbered(chars: &[char], i: usize) -> usize {
-    let mut j = i + 1;
-    while chars.get(j).is_some_and(char::is_ascii_digit) {
-        j += 1;
-    }
-    j
-}
-
-/// A word starting at `i`, upper-cased, and where the scan goes on.
-fn word(chars: &[char], i: usize) -> (Tok, usize) {
-    let mut j = i;
-    let mut w = String::new();
-    while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_') {
-        w.push(chars[j]);
-        j += 1;
-    }
-    (Tok::Word(w.to_ascii_uppercase()), j)
-}
-
-fn tokenize(sql: &str) -> Vec<Tok> {
-    let chars: Vec<char> = sql.chars().collect();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        let (tok, next) = match c {
-            '"' | '`' => quoted_ident(&chars, i),
-            '\'' => (Tok::Other, skip_string(&chars, i)),
-            '?' => (Tok::Placeholder, i + 1),
-            '$' if chars.get(i + 1).is_some_and(char::is_ascii_digit) => {
-                (Tok::Placeholder, skip_numbered(&chars, i))
-            }
-            '(' => (Tok::Open, i + 1),
-            ')' => (Tok::Close, i + 1),
-            ',' => (Tok::Comma, i + 1),
-            c if c.is_alphanumeric() || c == '_' => word(&chars, i),
-            _ => (Tok::Other, i + 1),
-        };
-        out.push(tok);
-        i = next;
-    }
-    out
-}
-
-/// The column each bind belongs to, in bind order: `"col" = ?`, `"col" IN (?, ?)`,
-/// `INSERT (cols) VALUES (?, ?)`, `LIMIT ?`; `None` where the SQL does not say.
-pub fn bind_names(sql: &str) -> Vec<Option<String>> {
-    let toks = tokenize(sql);
-    let (values_at, insert_cols) = insert_columns(&toks);
-    let mut names = Vec::new();
-    let mut in_values = 0usize;
-    for (i, t) in toks.iter().enumerate() {
-        if *t != Tok::Placeholder {
-            continue;
-        }
-        if values_at.is_some_and(|v| i > v) && !insert_cols.is_empty() {
-            names.push(Some(insert_cols[in_values % insert_cols.len()].clone()));
-            in_values += 1;
-            continue;
-        }
-        names.push(column_before(&toks[..i]));
-    }
-    names
-}
-
-/// For an `INSERT`: where `VALUES` is, and the column names listed before it.
-fn insert_columns(toks: &[Tok]) -> (Option<usize>, Vec<String>) {
-    let mut insert_cols: Vec<String> = Vec::new();
-    if !matches!(toks.first(), Some(Tok::Word(w)) if w == "INSERT") {
-        return (None, insert_cols);
-    }
-    let values_at = toks
-        .iter()
-        .position(|t| matches!(t, Tok::Word(w) if w == "VALUES"));
-    if let Some(v) = values_at {
-        let mut in_list = false;
-        for t in &toks[..v] {
-            match t {
-                Tok::Open => in_list = true,
-                Tok::Close => in_list = false,
-                Tok::Ident(n) if in_list => insert_cols.push(n.clone()),
-                _ => {}
-            }
-        }
-    }
-    (values_at, insert_cols)
-}
-
-/// Words that sit before a placeholder without naming its column.
-const NOT_A_COLUMN: [&str; 23] = [
-    "WHERE", "AND", "OR", "ON", "SET", "SELECT", "FROM", "WHEN", "THEN", "ELSE", "NOT", "IN",
-    "BETWEEN", "LIKE", "ILIKE", "LIMIT", "OFFSET", "VALUES", "AS", "CAST", "IS", "NULL", "HAVING",
-];
-
-/// The column a placeholder belongs to, from the tokens before it: the nearest quoted name, `LIMIT` / `OFFSET`, or a
-/// bare column of raw SQL (`id = ?`).
-fn column_before(before: &[Tok]) -> Option<String> {
-    let mut crossed_operator = false;
-    for back in before.iter().rev() {
-        match back {
-            Tok::Ident(n) => return Some(n.clone()),
-            // Raw SQL writes a bare column: `id = ?`. A word in front of an operator and the
-            // placeholder is that column, unless it is a keyword.
-            Tok::Word(w) if crossed_operator && !NOT_A_COLUMN.contains(&w.as_str()) => {
-                return Some(w.to_ascii_lowercase());
-            }
-            Tok::Word(w) if w == "LIMIT" || w == "OFFSET" => return Some(w.clone()),
-            Tok::Word(w)
-                if ["IN", "NOT", "AND", "BETWEEN", "LIKE", "ILIKE"].contains(&w.as_str()) => {}
-            Tok::Other => crossed_operator = true,
-            Tok::Placeholder | Tok::Open | Tok::Comma => {}
-            _ => break,
-        }
-    }
-    None
-}
+pub use crate::error::MASK;
 
 /// A bind as Rails' log shows it (`type_casted_binds`): text, dates and times as quoted strings
 /// (`"2026-03-02"`, `"2026-03-01 12:00:00"`, a fraction only when it is not zero), a decimal without
@@ -341,7 +171,7 @@ impl StatementEvent<'_> {
                     .map_or_else(|| "nil".to_string(), |n| format!("{n:?}"));
                 let column = names.get(i).and_then(Option::as_deref);
                 let shown = if !matches!(value, Value::Null)
-                    && (column.is_some_and(masks_bind) || hide(column))
+                    && (column.is_some_and(hides_values_of) || hide(column))
                 {
                     format!("{MASK:?}")
                 } else {
@@ -563,41 +393,6 @@ pub fn log_event(event: &StatementEvent<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn names(sql: &str) -> Vec<String> {
-        bind_names(sql)
-            .into_iter()
-            .map(Option::unwrap_or_default)
-            .collect()
-    }
-
-    #[test]
-    fn where_and_limit_binds_are_named() {
-        let sql = r#"SELECT "books".* FROM "books" WHERE "books"."id" = ? AND "books"."status" = ? LIMIT ?"#;
-        assert_eq!(names(sql), ["id", "status", "LIMIT"]);
-    }
-
-    #[test]
-    fn a_bare_column_of_raw_sql_names_its_bind() {
-        assert_eq!(names("select * from topics where id = ?"), ["id"]);
-        assert_eq!(
-            names("select * from users where auth_token = ? and age > ?"),
-            ["auth_token", "age"]
-        );
-        assert_eq!(names("select cast(? as text)"), [""]);
-    }
-
-    #[test]
-    fn in_list_binds_share_the_column() {
-        let sql = r#"SELECT "developers".* FROM "developers" WHERE "developers"."id" IN (?, ?, ?)"#;
-        assert_eq!(names(sql), vec!["id", "id", "id"]);
-    }
-
-    #[test]
-    fn insert_binds_follow_the_column_list() {
-        let sql = r#"INSERT INTO "binaries" ("data", "name") VALUES (?, ?)"#;
-        assert_eq!(names(sql), vec!["data", "name"]);
-    }
 
     #[test]
     fn binary_values_show_their_size_only() {

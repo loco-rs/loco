@@ -29,7 +29,7 @@ Started POST /api/posts for 127.0.0.1 [req 5b0c..]
 Completed 201 Created in 4ms (DB: 0.8ms, 1 query)
 ```
 
-`json` writes the same facts as one object per line, for a log aggregator. Names in [`logger.filter_parameters`](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log) are written as `[FILTERED]`.
+`json` writes the same facts as one object per line, for a log aggregator. Names in [`logger.filter_parameters`](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log) are written as `[FILTERED]`. In the path, only the parts that a route names are filtered; a path no route takes is logged as it came, as in Rails.
 
 ## 2. Find a statement's caller in the database
 

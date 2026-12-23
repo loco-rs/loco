@@ -397,6 +397,13 @@ sqlx = { version = "0.9", default-features = false, features = [
 testcontainers = { version = "0.27" }
 serial_test = { version = "3.5.0" }
 
+# Starts itself as an app process, so it has a `main` of its own.
+[[test]]
+name = "redaction"
+path = "tests/redaction/main.rs"
+harness = false
+required-features = ["sqlite", "postgres", "auth", "cli", "testing"]
+
 [profile.dev]
 debug = "line-tables-only"
 

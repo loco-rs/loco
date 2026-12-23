@@ -52,10 +52,21 @@ pub fn generate(rrgen: &RRgen, name: &str, appinfo: &AppInfo) -> Result<Generate
         }
     };
 
+    if let Some(message) = register_in_app(root, &module_name)? {
+        results.rrgen.push(crate::GenResult::Generated {
+            message: Some(message),
+        });
+    }
+    Ok(results)
+}
+
+/// Registers the job of `src/jobs/<module_name>.rs` in `Hooks::jobs`. What to
+/// tell the user when `src/app.rs` has no place for it.
+pub fn register_in_app(root: &Path, module_name: &str) -> Result<Option<String>> {
     let app_rs = root.join("src").join("app.rs");
     let struct_name = module_name.to_upper_camel_case();
     let registration = format!("jobs.register::<crate::jobs::{module_name}::{struct_name}>();");
-    let message = match fs::read_to_string(&app_rs) {
+    Ok(match fs::read_to_string(&app_rs) {
         Ok(content) => match register(&content, &registration) {
             Some(updated) => {
                 fs::write(&app_rs, updated)?;
@@ -69,13 +80,7 @@ pub fn generate(rrgen: &RRgen, name: &str, appinfo: &AppInfo) -> Result<Generate
         Err(_) => Some(format!(
             "Register the job in `Hooks::jobs` in src/app.rs: {registration}"
         )),
-    };
-    if let Some(message) = message {
-        results.rrgen.push(crate::GenResult::Generated {
-            message: Some(message),
-        });
-    }
-    Ok(results)
+    })
 }
 
 /// Writes each file in `files` that does not exist yet with its initial

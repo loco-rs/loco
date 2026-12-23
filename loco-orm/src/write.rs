@@ -1245,6 +1245,7 @@ where
     M: Model,
     E: Executor,
 {
+    crate::encryption::declare_encrypted_attributes::<M>();
     if db.__suppressed(M::TABLE) {
         return Err(Error::Suppressed { model: M::NAME });
     }
@@ -2327,6 +2328,7 @@ where
     if M::HOOKED || M::TOUCHES || M::COUNTS || M::QUERY_RULES {
         return insert::<M, E>(given, db).await.map(|_| 1);
     }
+    crate::encryption::declare_encrypted_attributes::<M>();
     let mut given = given;
     let (skip, contexts) = take_marks(&mut given);
     if !skip {

@@ -183,8 +183,13 @@ impl sqlx::Encode<'_, sqlx::Postgres> for Document<'_> {
     }
 }
 
-#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 fn prepare(statement: &Statement) -> Result<Query> {
+    encode(statement)
+        .map_err(|e| super::bind_names::hide_values(e, &statement.sql, &statement.binds))
+}
+
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
+fn encode(statement: &Statement) -> Result<Query> {
     let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
     let sql = statement.sql.shared();
     // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
@@ -349,7 +354,7 @@ where
         query
             .fetch_all(executor)
             .await
-            .map_err(|e| super::attach(rejected.note(e, read), &sql))
+            .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
     })
     .await;
     let rows = match sent {
@@ -481,7 +486,10 @@ async fn copy_or_run_inner(
     cfg: &super::PgOpts,
     rejected: &mut super::stored::Rejected,
 ) -> Result<u64> {
-    let mut fail = |e| rejected.note(e, false);
+    let mut fail = |e| {
+        let error = rejected.note(e, false);
+        super::bind_names::hide_values(error, &statement.sql, &statement.binds)
+    };
     let cached = cfg.types.get(&plan.table);
     let types: std::sync::Arc<Vec<(String, String)>> = if let Some(types) = cached {
         types
@@ -516,7 +524,7 @@ async fn copy_or_run_inner(
         }
         return sent.map_err(fail);
     }
-    let done = prepare(statement)?
+    let done = prepare(&statement)?
         .execute(&mut *conn)
         .await
         .map_err(fail)?;
@@ -543,6 +551,7 @@ pub(super) async fn stream_into<'c, X>(
             return;
         }
     };
+    let binds = statement.binds;
     // A warning is judged once the stream ends cleanly; it then arrives as the last item.
     let tail = out.clone();
     let result = super::warnings::watch(&cfg.warnings, &sql, async {
@@ -553,6 +562,7 @@ pub(super) async fn stream_into<'c, X>(
                 Err(e) => Err(super::attach(
                     super::translate_for(e, Dialect::Postgres, read),
                     &sql,
+                    Some(&binds),
                 )),
             };
             let failed = item.is_err();
@@ -588,7 +598,7 @@ where
         query
             .fetch_optional(executor)
             .await
-            .map_err(|e| super::attach(rejected.note(e, read), &sql))
+            .map_err(|e| super::attach(rejected.note(e, read), &sql, Some(&statement.binds)))
     })
     .await;
     let row = match sent {
@@ -616,7 +626,7 @@ where
             sqlx::raw_sql(text)
                 .execute(executor)
                 .await
-                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql, Some(&[])))
         })
         .await?;
         return Ok(done.rows_affected());
@@ -627,7 +637,7 @@ where
         query
             .execute(executor)
             .await
-            .map_err(|e| super::attach(rejected.note(e, false), &sql))
+            .map_err(|e| super::attach(rejected.note(e, false), &sql, Some(&statement.binds)))
     })
     .await;
     let done = match sent {

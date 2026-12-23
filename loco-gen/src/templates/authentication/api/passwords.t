@@ -11,14 +11,14 @@ injections:
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
-use crate::{mailers::passwords_mailer::PasswordsMailer, models::user::User};
+use crate::{jobs::password_reset_mail_job::PasswordResetMailJob, models::user::User};
 
-#[derive(Debug, Deserialize)]
+#[derive(FilteredDebug, Deserialize)]
 pub struct EmailParams {
     pub email: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(FilteredDebug, Deserialize)]
 pub struct PasswordParams {
     pub password: String,
     pub password_confirmation: String,
@@ -34,7 +34,7 @@ pub async fn create(
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
     if let Some(user) = User::find_by_email(&params.email).await? {
-        PasswordsMailer::reset(&ctx, &user)?.deliver_later(&ctx).await?;
+        PasswordResetMailJob::perform_later(&ctx, &user).await?;
     }
     format::empty_json()
 }

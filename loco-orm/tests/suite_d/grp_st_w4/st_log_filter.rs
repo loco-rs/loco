@@ -53,3 +53,43 @@ async fn bind_is_masked_only_while_the_filter_is_set() {
         lines[1]
     );
 }
+
+/// A refused value of a filtered column is not in the error, whether this side refuses it or the
+/// server does; that of another column is.
+#[tokio::test]
+async fn a_refused_value_of_a_filtered_column_is_not_in_the_error() {
+    async fn refuse<T: loco_orm::types::SqlType + Clone>(
+        db: &Db,
+        cast: &str,
+        value: T,
+        digits: &str,
+    ) {
+        for sql in [
+            "DROP TABLE IF EXISTS refused",
+            "CREATE TABLE refused (pin_code decimal, shown_code decimal)",
+        ] {
+            raw::execute(sql).run().on(db).await.unwrap();
+        }
+        for (column, shown) in [("pin_code", false), ("shown_code", true)] {
+            let sql = format!(r#"INSERT INTO "refused" ("{column}") VALUES ({cast})"#);
+            let error = raw::execute(&sql)
+                .bind(value.clone())
+                .run()
+                .on(db)
+                .await
+                .unwrap_err();
+            for text in [error.to_string(), format!("{error:?}")] {
+                assert_eq!(text.contains(digits), shown, "{column}: {text}");
+            }
+        }
+    }
+    let _filters = set_default([AttrFilter::name_contains("pin_code")]);
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    let precise: loco_orm::Decimal = "12345678901234567.891234".parse().unwrap();
+    refuse(&db, "?", precise, "12345678901234567").await;
+    if let Ok(url) = crate::common::pg_url() {
+        let db = Db::connect(&url).await.unwrap();
+        let long = "98765432109".to_owned();
+        refuse(&db, "$1::text::int", long, "98765432109").await;
+    }
+}

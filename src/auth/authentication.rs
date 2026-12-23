@@ -358,6 +358,25 @@ mod tests {
         }
     }
 
+    /// What a session row or a session record holds is not a credential: it
+    /// works only inside the signed cookie or a signed JWT.
+    #[tokio::test]
+    async fn the_stored_session_value_alone_signs_nobody_in() {
+        use AuthStrategy::{ApiKey, Jwt, Session};
+        let ctx = ctx(Some(vec![Session, Jwt, ApiKey])).await;
+        let signed = cookie(&ctx, "ann").await;
+        assert_eq!(get(&ctx, "/me", &signed).await.status(), StatusCode::OK);
+        let name = signed[0].1.split_once('=').unwrap().0.to_string();
+        for headers in [
+            bearer("ann"),
+            vec![(header::COOKIE, format!("{name}=ann"))],
+            vec![(header::COOKIE, format!("{name}={{\"user_id\":\"ann\"}}"))],
+        ] {
+            let status = get(&ctx, "/me", &headers).await.status();
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{headers:?}");
+        }
+    }
+
     #[tokio::test]
     async fn outside_an_app_everything_is_refused() {
         let app: axum::Router = axum::Router::new()

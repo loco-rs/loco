@@ -14,7 +14,7 @@ cargo loco generate authentication
 cargo loco db migrate
 ```
 
-A new app with a database already has this. It is Rails 8's generator: sign-in with an email address and a password, and a password reset. It writes the `User` and `Session` models, their migration, the `sessions` and `passwords` controllers, `PasswordsMailer` and request tests, and wires `app.rs` and `config/`.
+A new app with a database already has this. It is Rails 8's generator: sign-in with an email address and a password, and a password reset. It writes the `User` and `Session` models, their migration, the `sessions` and `passwords` controllers, `PasswordsMailer` (sent by `PasswordResetMailJob`) and request tests, and wires `app.rs` and `config/`.
 
 | The app | Sign-in | `auth.strategies` |
 |---|---|---|

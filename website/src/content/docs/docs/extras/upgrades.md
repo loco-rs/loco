@@ -1133,7 +1133,9 @@ auth:
 
 **`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. Errors about the config no longer quote such values either.
 
-**Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default.
+**Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default. The list also applies to panic text, database errors and `cargo loco jobs`; see [Filter secrets out of the log](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).
+
+**A reset link is not queued.** A mail sent with `deliver_later` is queued as rendered text, link included. The generated authentication now queues `PasswordResetMailJob` with the user, and the token is made when the job runs. An app generated earlier keeps its code; to change it, copy the job from [Send an email](/docs/how-to/send-email#a-mail-with-a-secret-in-it).
 
 **New apps get a different sign-in.** `loco new` now writes the output of `cargo loco generate authentication` (`User` and `Session` models, `/api/session` and `/api/passwords`, or HTML forms) in place of the `/api/auth/*` starter. An existing app keeps its own code and needs no change. Do not run the generator over it: it stops when `src/models/users.rs` exists.
 

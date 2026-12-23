@@ -10,9 +10,10 @@
 //! `process_action.controller`, `sql.orm`, `perform.job` and `deliver.mailer`.
 
 mod debug_page;
-mod filter;
+pub mod filter;
 pub mod format;
 mod record;
+pub mod scrub;
 #[cfg(loco_db)]
 pub mod sql;
 #[cfg(all(test, feature = "testing", loco_db))]
@@ -67,6 +68,8 @@ struct State {
     /// Whether SQL, jobs and parameters are recorded, or only the error.
     collect: bool,
     record: Mutex<RequestRecord>,
+    /// The values of the filtered parameters, for [`scrub::text`].
+    secrets: Mutex<Vec<String>>,
     /// The app already called `errors.report` while handling the request.
     reported: std::sync::atomic::AtomicBool,
 }
@@ -228,7 +231,7 @@ pub fn error_answered(message: &str) {
             .as_deref()
             .is_some_and(|e| e.starts_with("panic: "))
         {
-            record.error = Some(message.to_string());
+            record.error = Some(scrub::text(message));
         }
     });
 }
@@ -303,11 +306,7 @@ fn record_panic_locations() {
         std::panic::set_hook(Box::new(move |info| {
             if let Some(at) = info.location() {
                 let source = format!("{}:{}", at.file(), at.line());
-                let message = info
-                    .payload()
-                    .downcast_ref::<&str>()
-                    .map(|s| (*s).to_string())
-                    .or_else(|| info.payload().downcast_ref::<String>().cloned());
+                let message = scrub::panic_message(info.payload()).map(scrub::text);
                 let _ = CURRENT.try_with(|state| {
                     // The hook may run while the record is locked.
                     if let Ok(mut record) = state.record.try_lock() {
@@ -405,6 +404,7 @@ where
     let state = Arc::new(State {
         collect,
         record: Mutex::new(record),
+        secrets: Mutex::default(),
         reported: std::sync::atomic::AtomicBool::new(false),
     });
     let mut finish = Finish {
@@ -517,6 +517,15 @@ async fn record_request(mut req: Request, info: Option<&RouteInfo>) -> Result<Re
         .extensions()
         .get::<LocoRequestId>()
         .map(|id| id.get().to_string());
+    let params = (!params.is_empty()).then_some(Value::Object(params));
+    if let Some(params) = &params {
+        let _ = CURRENT.try_with(|state| {
+            *state
+                .secrets
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = scrub::secrets(params);
+        });
+    }
     collecting(|record| {
         if let Some(info) = info {
             record.controller = Some(info.controller().to_string());
@@ -527,8 +536,8 @@ async fn record_request(mut req: Request, info: Option<&RouteInfo>) -> Result<Re
         }
         record.request_id = request_id;
         record.format = request_format(&req).to_string();
-        if !params.is_empty() {
-            record.params = Some(filter::filtered(Value::Object(params)));
+        if let Some(params) = params {
+            record.params = Some(filter::filtered(params));
         }
     });
     Ok(req)

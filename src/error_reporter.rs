@@ -141,8 +141,8 @@ impl ErrorReporter {
         all.extend(context);
         instrumentation::mark_reported();
         self.send(&ErrorReport {
-            message: error.to_string(),
-            details: format!("{error:?}"),
+            message: instrumentation::scrub::text(&error.to_string()),
+            details: instrumentation::scrub::text(&format!("{error:?}")),
             context: instrumentation::filtered_context(all),
             handled: true,
         });
@@ -150,7 +150,7 @@ impl ErrorReporter {
 
     pub(crate) fn report_unhandled(&self, message: &str, context: Context) {
         self.send(&ErrorReport {
-            message: message.to_string(),
+            message: instrumentation::scrub::text(message),
             details: String::new(),
             context,
             handled: false,

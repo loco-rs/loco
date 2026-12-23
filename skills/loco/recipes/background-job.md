@@ -63,7 +63,7 @@ use serde::{Deserialize, Serialize};
 
 pub struct ResizeJob;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct ResizeArgs {
     pub upload_id: i64,
     pub width: u32,

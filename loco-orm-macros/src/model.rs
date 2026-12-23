@@ -66,8 +66,10 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         // `id: Id<Self>` reads as the model's own key.
         replace_self_type(&mut field.ty, &item.ident);
         let krate = crate_tokens(args.krate.as_ref());
-        apply_encrypts(field, &krate)?;
-        parsed.push(parse_field(field, &krate)?);
+        let encrypts = apply_encrypts(field, &krate)?;
+        let mut info = parse_field(field, &krate)?;
+        info.encrypts = encrypts;
+        parsed.push(info);
     }
     let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =
         parsed.into_iter().partition(|f| !f.transient);

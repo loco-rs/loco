@@ -25,7 +25,7 @@ impl Generator<'_> {
         let mut decoys = Vec::new();
         let mut col_aliases = Vec::new();
         let column_impl = |field: &FieldInfo, column: &str, post_read: Option<Tokens>| {
-            let (ident, ty) = (&field.ident, &field.ty);
+            let (ident, ty, given) = (&field.ident, &field.ty, field.given());
             let null = if field.nullable {
                 quote!(#p::Nullable)
             } else {
@@ -37,6 +37,7 @@ impl Generator<'_> {
                 impl #p::Column for #ident {
                     type Model = #model;
                     type Type = #ty;
+                    type Given = #given;
                     type Null = #null;
                     type Label = Self;
                     const NAME: &'static str = #column;

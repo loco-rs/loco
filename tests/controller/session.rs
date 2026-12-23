@@ -137,6 +137,34 @@ async fn the_cookie_holds_an_opaque_id_and_the_data_lives_on_the_server() {
     assert_eq!(scalar(&ctx, "SELECT count(*) FROM loco_sessions").await, 1);
 }
 
+/// A copy of the table signs nobody in: neither the stored id, a digest, nor
+/// anything in `data` is accepted as the cookie.
+#[tokio::test]
+async fn what_the_session_table_holds_is_no_cookie() {
+    let App { server, ctx } = app(|_| {}).await;
+    server.get("/login?user=stored-token").await;
+    let (id, data) =
+        loco_rs::orm::raw::query::<(String, String)>("SELECT id_hash, data FROM loco_sessions")
+            .one()
+            .on(&ctx.db)
+            .await
+            .unwrap();
+    assert!(data.contains("stored-token"), "{data}");
+    server.get("/me").await.assert_text("stored-token");
+
+    for value in [id.as_str(), "stored-token"] {
+        let res = server
+            .get("/maybe")
+            .clear_cookies()
+            .add_cookie(axum_extra::extract::cookie::Cookie::new(
+                "loco_session",
+                value.to_string(),
+            ))
+            .await;
+        res.assert_text("anonymous");
+    }
+}
+
 #[tokio::test]
 async fn signing_in_rotates_the_session_id() {
     let App { mut server, ctx } = app(|_| {}).await;

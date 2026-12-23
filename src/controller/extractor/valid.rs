@@ -244,7 +244,6 @@ impl<T: DeserializeOwned> ValidPayload for axum::extract::Query<T> {
 /// "errors": {"title": ["can't be blank"]}}` by default, and the 1.x `400`
 /// body when `errors.validation_response` is `bad_request`. To handle it yourself, take
 /// `Result<Valid<Form<T>>, Invalid>` in the handler.
-#[derive(Debug)]
 #[non_exhaustive]
 pub enum Invalid {
     /// The input parsed, and one or more rules failed.
@@ -269,6 +268,34 @@ pub enum Invalid {
     /// `Err` so that `?` surfaces the failure instead of redirecting back to a
     /// form that would fail the same way.
     Failed(Error),
+}
+
+impl std::fmt::Debug for Invalid {
+    /// Without the values of the names in `logger.filter_parameters`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use crate::instrumentation::{filter::filtered, scrub::text_about};
+        match self {
+            Self::Fields { errors, input } => {
+                let errors = text_about(&format!("{errors:?}"), input);
+                f.debug_struct("Fields")
+                    .field("errors", &format_args!("{errors}"))
+                    .field("input", &filtered(input.clone()))
+                    .finish()
+            }
+            Self::Body(error) => {
+                let error = crate::instrumentation::scrub::text(&format!("{error:?}"));
+                f.debug_tuple("Body")
+                    .field(&format_args!("{error}"))
+                    .finish()
+            }
+            Self::Failed(error) => {
+                let error = crate::instrumentation::scrub::text(&format!("{error:?}"));
+                f.debug_tuple("Failed")
+                    .field(&format_args!("{error}"))
+                    .finish()
+            }
+        }
+    }
 }
 
 impl Invalid {
@@ -375,8 +402,15 @@ impl IntoResponse for Invalid {
 ///
 /// A request that fails is rejected with [`Invalid`]. For rules that need
 /// the database, use [`ValidWith`].
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Clone, Copy, Default)]
 pub struct Valid<E>(pub E);
+
+impl<E: std::fmt::Debug> std::fmt::Debug for Valid<E> {
+    /// `Valid(..)`, without the values of the names in `logger.filter_parameters`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::logger::filter::debug_wrapper(f, "Valid", &self.0)
+    }
+}
 
 impl<S, E> FromRequest<S> for Valid<E>
 where
@@ -614,8 +648,16 @@ fn taken() -> crate::validation::ValidationError {
 /// ) -> Result<Response> { /* .. */ }
 /// ```
 #[cfg(loco_db)]
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Clone, Copy, Default)]
 pub struct ValidWith<E>(pub E);
+
+#[cfg(loco_db)]
+impl<E: std::fmt::Debug> std::fmt::Debug for ValidWith<E> {
+    /// `ValidWith(..)`, without the values of the names in `logger.filter_parameters`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::logger::filter::debug_wrapper(f, "ValidWith", &self.0)
+    }
+}
 
 #[cfg(loco_db)]
 impl<S, E> FromRequest<S> for ValidWith<E>

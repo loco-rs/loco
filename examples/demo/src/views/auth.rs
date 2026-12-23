@@ -1,8 +1,9 @@
+use loco_rs::FilteredDebug;
 use serde::{Deserialize, Serialize};
 
 use crate::models::users::User;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct LoginResponse {
     pub token: String,
     pub pid: String,
@@ -22,7 +23,7 @@ impl LoginResponse {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct CurrentResponse {
     pub pid: String,
     pub name: String,

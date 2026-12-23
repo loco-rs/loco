@@ -143,6 +143,27 @@ impl Mailer for NotificationsMailer {
 
 Mailer jobs enqueue at priority `100` by default (`DEFAULT_MAILER_PRIORITY`) — see [Choose a queue backend](/docs/how-to/choose-queue-backend#priority-queues) for what priority means across queue backends. Raise it if a particular mailer's messages (e.g. password resets) should jump ahead of lower-priority background work.
 
+### A mail with a secret in it
+
+`deliver_later` renders the mail and queues the text. A reset link or a one-time code would sit in the queue table until the mail is sent, and after that until the job is purged. Queue the record instead and make the token in the job, as `cargo loco generate authentication` does:
+
+```rust
+use loco_rs::prelude::*;
+
+pub struct PasswordResetMailJob;
+
+impl Job for PasswordResetMailJob {
+    type Args = User; // queued as the user's id
+
+    async fn perform(ctx: &AppContext, user: User) -> Result<()> {
+        PasswordsMailer::reset(ctx, &user)?.deliver_now(ctx).await
+    }
+}
+
+// in a handler:
+PasswordResetMailJob::perform_later(&ctx, &user).await?;
+```
+
 ## 5. CC, BCC, and threading headers
 
 `Args` (passed to `mail_template`) and `Email` (passed to `mail`) both support `cc`, `bcc`, and a `headers` field for threading:
