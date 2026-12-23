@@ -1,37 +1,59 @@
-use loco_rs::prelude::*;
+use axum::http::HeaderMap;
+use loco_rs::{auth::session::SessionId, prelude::*};
 
 use crate::{
-    dtos::users::{CurrentResponse, LoginResponse},
-    models::users::{LoginParams, RegisterParams, User},
+    models::{
+        session::Session,
+        user::{LoginParams, RegisterParams, User},
+    },
+    views::users::{CurrentView, LoginView},
 };
 
-#[debug_handler]
 pub async fn register(
     State(ctx): State<AppContext>,
+    ip: RemoteIP,
+    headers: HeaderMap,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
-    let user = User::create_with_password(&params, &ctx.db).await?;
-    let jwt = ctx.config.get_jwt_config()?;
-    let token = user.generate_jwt(&jwt.secret, jwt.expiration)?;
-    Ok((StatusCode::CREATED, Json(LoginResponse::new(&user, &token))).into_response())
+    let user = User::create_with_password(&params).await?;
+    let token = Session::start(&user, ip, user_agent(&headers))
+        .await?
+        .jwt(&ctx)?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(LoginView::new(&user, &token))
 }
 
-#[debug_handler]
 pub async fn login(
     State(ctx): State<AppContext>,
+    ip: RemoteIP,
+    headers: HeaderMap,
     Json(params): Json<LoginParams>,
 ) -> Result<Response> {
-    let Some(user) = User::find_by_email(&params.email, &ctx.db).await? else {
+    let Some(user) = User::find_by_email(&params.email).await? else {
         return unauthorized("Invalid credentials!");
     };
     if !user.verify_password(&params.password) {
         return unauthorized("Invalid credentials!");
     }
-    let jwt = ctx.config.get_jwt_config()?;
-    let token = user.generate_jwt(&jwt.secret, jwt.expiration)?;
-    format::json(LoginResponse::new(&user, &token))
+    let token = Session::start(&user, ip, user_agent(&headers))
+        .await?
+        .jwt(&ctx)?;
+    format::json(LoginView::new(&user, &token))
 }
 
-pub async fn current(auth::JWTWithUser { user, .. }: auth::JWTWithUser<User>) -> Result<Response> {
-    format::json(CurrentResponse::from(&user))
+/// Ends the session the token names: the token stops working.
+pub async fn logout(SessionId(token): SessionId) -> Result<Response> {
+    Session::end(&token).await?;
+    format::empty_json()
+}
+
+pub async fn current(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
+    format::json(CurrentView::new(&user))
+}
+
+fn user_agent(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
 }

@@ -1,33 +1,24 @@
 use loco_rs::prelude::*;
 
 use crate::{
-    dtos::{
-        common::Page,
-        posts::{PostDto, TagDto},
-    },
     models::{
-        posts::{Listing, Post},
-        tags::Tag,
+        post::{Listing, Post},
+        tag::Tag,
     },
+    views::posts::{PostView, TagView},
 };
 
-#[debug_handler]
-pub async fn index(State(ctx): State<AppContext>) -> Result<Response> {
-    let tags = Tag::query().order(Tag::name).all().on(&ctx.db).await?;
-    format::json(tags.iter().map(TagDto::from).collect::<Vec<_>>())
+pub async fn index() -> Result<Response> {
+    let tags = Tag::query().order(Tag::name).all().await?;
+    format::json(tags.iter().map(TagView::new).collect::<Vec<_>>())
 }
 
-#[debug_handler]
-pub async fn posts(
-    State(ctx): State<AppContext>,
-    Path(slug): Path<String>,
-    Query(paging): Query<PaginationQuery>,
-) -> Result<Response> {
-    let tag = Tag::find_by_slug(&slug, &ctx.db).await.required()?;
+pub async fn posts(Path(slug): Path<String>, Query(p): Query<PaginationQuery>) -> Result<Response> {
+    let tag = Tag::find_by_slug(&slug).await.required()?;
     let listing = Listing {
         tag: Some(tag.slug),
         author: None,
     };
-    let page = Post::published_page(&listing, paging.page, paging.page_size, &ctx.db).await?;
-    format::json(Page::<PostDto>::from_orm(page))
+    let page = Post::published_page(&listing, p.page, p.page_size).await?;
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }

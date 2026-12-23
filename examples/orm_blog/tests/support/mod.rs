@@ -1,4 +1,4 @@
-//! Shared by the test binaries: sample data through the models, a JWT per user.
+//! Shared by the test binaries: sample data through the models, a session and its JWT per user.
 #![allow(dead_code)]
 
 use loco_rs::{
@@ -9,26 +9,24 @@ use loco_rs::{
 use orm_blog::{
     app::App,
     models::{
-        posts::{CreateParams, Post},
-        users::{RegisterParams, User},
+        post::{CreateParams, Post},
+        session::Session,
+        user::{RegisterParams, User},
     },
 };
 use std::future::Future;
 
-pub async fn user(db: &Db, name: &str) -> User {
-    User::create_with_password(
-        &RegisterParams {
-            email: format!("{}@example.com", name.to_lowercase()),
-            password: "password".to_string(),
-            name: name.to_string(),
-        },
-        db,
-    )
+pub async fn user(name: &str) -> User {
+    User::create_with_password(&RegisterParams {
+        email: format!("{}@example.com", name.to_lowercase()),
+        password: "password".to_string(),
+        name: name.to_string(),
+    })
     .await
     .expect("create a user")
 }
 
-pub async fn draft(db: &Db, author: &User, title: &str, tags: &[&str]) -> Post {
+pub async fn draft(author: &User, title: &str, tags: &[&str]) -> Post {
     Post::create_draft(
         author,
         &CreateParams {
@@ -36,24 +34,25 @@ pub async fn draft(db: &Db, author: &User, title: &str, tags: &[&str]) -> Post {
             body: "one two three".to_string(),
             tags: tags.iter().map(|t| (*t).to_string()).collect(),
         },
-        db,
     )
     .await
     .expect("create a post")
 }
 
-pub async fn published(db: &Db, author: &User, title: &str, tags: &[&str]) -> Post {
-    draft(db, author, title, tags)
+pub async fn published(author: &User, title: &str, tags: &[&str]) -> Post {
+    draft(author, title, tags)
         .await
-        .publish(db)
+        .publish()
         .await
         .expect("publish")
 }
 
-pub fn token(ctx: &AppContext, user: &User) -> String {
-    let jwt = ctx.config.get_jwt_config().expect("jwt config");
-    user.generate_jwt(&jwt.secret, jwt.expiration)
-        .expect("a token")
+/// Signs `user` in and gives the token.
+pub async fn token(ctx: &AppContext, user: &User) -> String {
+    let session = Session::start(user, RemoteIP::None, None)
+        .await
+        .expect("a session");
+    session.jwt(ctx).expect("a token")
 }
 
 pub fn bearer(token: &str) -> (axum::http::HeaderName, axum::http::HeaderValue) {
@@ -76,5 +75,14 @@ where
 {
     let app = boot().await;
     let ctx = app.ctx.clone();
-    callback(app.request, ctx).await;
+    ctx.db.clone().scope(callback(app.request, ctx)).await;
+}
+
+/// Runs a test body on the app's database, for tests that make no requests.
+pub async fn with_app<F>(body: F)
+where
+    F: AsyncFnOnce(&AppContext),
+{
+    let app = boot().await;
+    app.scope(body(&app.ctx)).await;
 }

@@ -1,22 +1,23 @@
 use loco_rs::orm::Timestamp;
 use serde::Serialize;
 
-use super::users::AuthorDto;
+use super::users::AuthorView;
 use crate::models::{
-    comments::Comment,
-    posts::{Detail, Listed, Post},
-    tags::Tag,
+    comment::Comment,
+    post::{Detail, Listed, Post},
+    tag::Tag,
+    user::User,
 };
 
 #[derive(Debug, Serialize)]
-pub struct TagDto {
+pub struct TagView {
     pub id: i64,
     pub name: String,
     pub slug: String,
 }
 
-impl From<&Tag> for TagDto {
-    fn from(tag: &Tag) -> Self {
+impl TagView {
+    pub fn new(tag: &Tag) -> Self {
         Self {
             id: tag.id.into_inner(),
             name: tag.name.clone(),
@@ -26,7 +27,7 @@ impl From<&Tag> for TagDto {
 }
 
 #[derive(Debug, Serialize)]
-pub struct PostDto {
+pub struct PostView {
     pub id: i64,
     pub slug: String,
     pub title: String,
@@ -34,14 +35,14 @@ pub struct PostDto {
     pub published_at: Option<Timestamp>,
     pub comments_count: i32,
     pub reading_minutes: Option<i32>,
-    pub author: AuthorDto,
-    pub tags: Vec<TagDto>,
+    pub author: AuthorView,
+    pub tags: Vec<TagView>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
-impl PostDto {
-    fn base(post: &Post, author: AuthorDto, tags: Vec<TagDto>) -> Self {
+impl PostView {
+    fn base(post: &Post, author: AuthorView, tags: Vec<TagView>) -> Self {
         Self {
             id: post.id.into_inner(),
             slug: post.slug.clone(),
@@ -61,58 +62,54 @@ impl PostDto {
             updated_at: post.updated_at,
         }
     }
-}
 
-impl From<Listed> for PostDto {
-    fn from(post: Listed) -> Self {
-        let author = AuthorDto::from(post.author());
-        let tags = post.tags().iter().map(TagDto::from).collect();
-        Self::base(&post, author, tags)
+    pub fn new(post: &Listed) -> Self {
+        let author = AuthorView::new(post.author());
+        let tags = post.tags().iter().map(TagView::new).collect();
+        Self::base(post, author, tags)
     }
 }
 
 #[derive(Debug, Serialize)]
-pub struct CommentDto {
+pub struct CommentView {
     pub id: i64,
     pub body: String,
     pub approved: bool,
-    pub author: AuthorDto,
+    pub author: AuthorView,
     pub created_at: Timestamp,
 }
 
-impl CommentDto {
-    /// A comment without its loaded author (the one just written).
-    #[must_use]
-    pub fn new(comment: &Comment, author: AuthorDto) -> Self {
+impl CommentView {
+    pub fn new(comment: &Comment, author: &User) -> Self {
         Self {
             id: comment.id.into_inner(),
             body: comment.body.clone(),
             approved: comment.approved,
-            author,
+            author: AuthorView::new(author),
             created_at: comment.created_at,
         }
     }
 }
 
 #[derive(Debug, Serialize)]
-pub struct PostDetailDto {
+pub struct PostDetailView {
     #[serde(flatten)]
-    pub post: PostDto,
+    pub post: PostView,
     pub body: String,
-    pub comments: Vec<CommentDto>,
+    pub comments: Vec<CommentView>,
 }
 
-impl From<Detail> for PostDetailDto {
-    fn from(post: Detail) -> Self {
-        let author = AuthorDto::from(post.author());
-        let tags = post.tags().iter().map(TagDto::from).collect();
+impl PostDetailView {
+    pub fn new(post: &Detail) -> Self {
+        let author = AuthorView::new(post.author());
+        let tags = post.tags().iter().map(TagView::new).collect();
         let comments = post
             .comments()
             .iter()
-            .map(|c| CommentDto::new(c, AuthorDto::from(c.author())))
+            .map(|c| CommentView::new(c, c.author()))
             .collect();
         Self {
-            post: PostDto::base(&post, author, tags),
+            post: PostView::base(post, author, tags),
             body: post.body.clone(),
             comments,
         }

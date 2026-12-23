@@ -2,8 +2,8 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    dtos::{posts::CommentDto, users::AuthorDto},
-    models::{comments::Comment, posts::Post, users::User},
+    models::{comment::Comment, post::Post, user::User},
+    views::posts::CommentView,
 };
 
 #[derive(Debug, Deserialize)]
@@ -11,27 +11,23 @@ pub struct CommentParams {
     pub body: String,
 }
 
-#[debug_handler]
 pub async fn create(
-    auth: auth::JWTWithUser<User>,
-    State(ctx): State<AppContext>,
-    Path(post_id): Path<i64>,
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
     Json(params): Json<CommentParams>,
 ) -> Result<Response> {
-    let post = Post::find(Id::new(post_id)).on(&ctx.db).await?;
-    let comment = Comment::add(&post, &auth.user, &params.body, &ctx.db).await?;
-    let dto = CommentDto::new(&comment, AuthorDto::from(&auth.user));
-    Ok((StatusCode::CREATED, Json(dto)).into_response())
+    let comment = Comment::add(&post, &user, &params.body).await?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(CommentView::new(&comment, &user))
 }
 
 /// The post's author moderates.
-#[debug_handler]
 pub async fn approve(
-    auth: auth::JWTWithUser<User>,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    CurrentUser(user): CurrentUser<User>,
+    Record(comment): Record<Comment>,
 ) -> Result<Response> {
-    let comment = Comment::approve_as(Id::new(id), &auth.user, &ctx.db).await?;
-    let author = User::find(comment.author_id).on(&ctx.db).await?;
-    format::json(CommentDto::new(&comment, AuthorDto::from(&author)))
+    let comment = comment.approve_as(&user).await?;
+    let author = User::find(comment.author_id).await?;
+    format::json(CommentView::new(&comment, &author))
 }

@@ -16,7 +16,7 @@ use loco_rs::{
 use crate::{
     jobs::reading_time_job::ReadingTimeJob,
     migrations,
-    models::{comments::Comment, posts::Post, tags::Tag, users::User},
+    models::{comment::Comment, post::Post, session::Session, tag::Tag, user::User},
     routes, tasks,
 };
 
@@ -55,6 +55,7 @@ impl Hooks for App {
     fn models(models: &mut Models) {
         models
             .register::<User>()
+            .register::<Session>()
             .register::<Post>()
             .register::<Comment>()
             .register::<Tag>();
@@ -69,6 +70,7 @@ impl Hooks for App {
         db::truncate::<Comment>(&ctx.db).await?;
         db::truncate::<Post>(&ctx.db).await?;
         db::truncate::<Tag>(&ctx.db).await?;
+        db::truncate::<Session>(&ctx.db).await?;
         db::truncate::<User>(&ctx.db).await?;
         Ok(())
     }

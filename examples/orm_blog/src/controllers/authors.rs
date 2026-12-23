@@ -1,9 +1,7 @@
 use loco_rs::prelude::*;
 
-use crate::{dtos::users::StatsDto, models::users::User};
+use crate::{models::user::User, views::users::StatsView};
 
-#[debug_handler]
-pub async fn stats(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
-    let author = User::find(Id::new(id)).on(&ctx.db).await?;
-    format::json(StatsDto::from(author.stats(&ctx.db).await?))
+pub async fn stats(Record(author): Record<User>) -> Result<Response> {
+    format::json(StatsView::new(&author.stats().await?))
 }
