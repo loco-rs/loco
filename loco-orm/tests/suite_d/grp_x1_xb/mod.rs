@@ -25,6 +25,7 @@ mod xb_exists_polymorphic;
 mod xb_fixtures;
 mod xb_has_secure_password;
 mod xb_loading_then;
+mod xb_password_cost;
 mod xb_reset_token;
 mod xb_sqlite_config;
 mod xb_transient_validate;

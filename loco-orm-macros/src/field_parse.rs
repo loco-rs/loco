@@ -310,7 +310,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
     // `#[column(decimal(p, s))]`: the scale Rails rounds an assigned decimal to.
     let mut decimal_scale: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
-    let mut secure_password: Option<u32> = None;
+    let mut secure_password: Option<Option<u32>> = None;
     let mut secure_reset_expires: Option<u64> = Some(900);
     let mut secure_initialize = false;
     let mut initial: Option<syn::Path> = None;
@@ -375,21 +375,22 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                         )?);
                     }
                     ("apply_to_nil", Meta::Path(_)) => normalize_nil = true,
-                    ("secure_password", Meta::Path(_)) => secure_password = Some(12),
+                    ("secure_password", Meta::Path(_)) => secure_password = Some(None),
                     ("secure_password", Meta::List(list)) => {
-                        let mut cost = 12u32;
+                        let mut declared = None;
                         for inner in
                             list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
                         {
                             match &inner {
                                 Meta::NameValue(pair) if pair.path.is_ident("cost") => {
-                                    cost = int_value(&pair.value, "the cost is an integer")?;
+                                    let cost = int_value(&pair.value, "the cost is an integer")?;
                                     if !(4..=31).contains(&cost) {
                                         return Err(Error::new(
                                             pair.value.span(),
                                             "a bcrypt cost is 4 to 31",
                                         ));
                                     }
+                                    declared = Some(cost);
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("reset_token") => {
                                     let Expr::Lit(syn::ExprLit {
@@ -434,7 +435,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                                 }
                             }
                         }
-                        secure_password = Some(cost);
+                        secure_password = Some(declared);
                     }
                     ("initial", Meta::NameValue(pair)) => {
                         initial = Some(path_value(

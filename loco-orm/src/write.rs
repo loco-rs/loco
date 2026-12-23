@@ -2951,6 +2951,9 @@ impl<M: Model, T> Changes<M, T> {
     fn put_node(mut self, column: &'static str, node: Node) -> Self {
         self.sets.retain(|(name, _)| *name != column);
         self.sets.push((column, node));
+        if column.starts_with('~') {
+            M::__assigned(&mut self.sets);
+        }
         self
     }
 

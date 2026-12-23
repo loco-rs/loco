@@ -121,7 +121,15 @@ impl<M: Model> Build<M> {
     where
         K: SetKey<M, V, W>,
     {
+        let before = self.values.len();
         key.__put(value, &mut self.values);
+        // A virtual password becomes its digest at once, as in Rails.
+        if self.values[before..]
+            .iter()
+            .any(|(name, _)| name.starts_with('~'))
+        {
+            M::__assigned(&mut self.values);
+        }
         self
     }
 

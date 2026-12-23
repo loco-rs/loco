@@ -265,7 +265,7 @@ pub struct FieldInfo {
     pub(crate) secure_token: Option<usize>,
     /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`):
     /// the digest column; the cost is the bcrypt cost.
-    pub(crate) secure_password: Option<u32>,
+    pub(crate) secure_password: Option<Option<u32>>,
     /// `secure_password(reset_token(expires_in = secs))`: the password-reset token's life; `None` for
     /// `reset_token = false` (Rails `has_secure_password reset_token: ..`, default 15 minutes).
     pub(crate) secure_reset_expires: Option<u64>,

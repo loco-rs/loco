@@ -581,7 +581,13 @@ impl Generator<'_> {
             })
             .collect();
         tokens.extend(self.fields.iter().filter_map(|f| {
-            let cost = f.secure_password?;
+            let declared = f.secure_password?;
+            let cost = declared.unwrap_or(12);
+            let undeclared = declared.is_none().then(|| {
+                quote!(
+                    const COST_DECLARED: bool = false;
+                )
+            });
             let ident = &f.ident;
             let attribute = ident.unraw().to_string();
             let attribute = attribute.strip_suffix("_digest").unwrap_or(&attribute);
@@ -597,6 +603,7 @@ impl Generator<'_> {
             Some(quote! {
                 impl #p::SecurePassword for #module::__col::#ident {
                     const COST: u32 = #cost;
+                    #undeclared
                 }
                 #reset
             })
