@@ -6,6 +6,12 @@
 
 use crate::error::ErrorKind;
 
+mod args;
+pub use args::{
+    with_draft, with_message_data, BlankKnown, BlankNever, Bound, BoundCall, BoundDraft,
+    BoundValue, MessageData,
+};
+
 /// What Rails calls `blank?`.
 pub trait Blank {
     /// Nil-like or whitespace only.
@@ -33,6 +39,19 @@ macro_rules! never_blank {
 }
 never_blank!(i16, i32, i64, f32, f64);
 
+never_blank!(
+    rust_decimal::Decimal,
+    uuid::Uuid,
+    chrono::NaiveDate,
+    chrono::NaiveTime,
+    chrono::NaiveDateTime
+);
+impl<Tz: chrono::TimeZone> Blank for chrono::DateTime<Tz> {
+    fn is_blank(&self) -> bool {
+        false
+    }
+}
+
 /// A key is never blank (`validates_presence_of :human` on the key of a `belongs_to`: only a
 /// missing key fails).
 impl<M, K> Blank for crate::types::Id<M, K> {
@@ -57,6 +76,13 @@ impl<T> Measure for Vec<T> {
         self.len()
     }
 }
+macro_rules! measure_text {
+    ($($t:ty),*) => {$(
+        /// The characters it is written with, as Rails measures a number.
+        impl Measure for $t { fn measure(&self) -> usize { self.to_string().len() } }
+    )*};
+}
+measure_text!(i16, i32, i64);
 
 /// `presence`: not NULL, not blank.
 #[must_use]
@@ -186,33 +212,67 @@ pub fn absence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
         .then_some(ErrorKind::Present)
 }
 
-/// `length(min, max, is)`; a NULL value passes (Rails `allow_nil`).
-#[must_use]
-pub fn length<T: Measure>(
-    value: Option<&T>,
-    min: Option<usize>,
-    max: Option<usize>,
-    is: Option<usize>,
-) -> Option<ErrorKind> {
-    let n = value?.measure();
-    if let Some(count) = is.filter(|c| n != *c) {
-        return Some(ErrorKind::WrongLength { count });
-    }
-    if let Some(count) = min.filter(|c| n < *c) {
-        return Some(ErrorKind::TooShort { count });
-    }
-    max.filter(|c| n > *c)
-        .map(|count| ErrorKind::TooLong { count })
+/// The bounds of a `length(..)` rule, resolved.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LengthBounds {
+    pub is: Option<usize>,
+    pub minimum: Option<usize>,
+    pub maximum: Option<usize>,
+    /// Neither `allow_nil` nor `allow_blank` was given, `false` included: Rails lets NULL pass
+    /// `maximum` only then.
+    pub null_fits_maximum: bool,
 }
 
-/// `range(min, max)` on any ordered value; a NULL value passes.
+/// The bounds of `length(within = range)`, as Rails reads a `Range`.
+#[doc(hidden)]
+pub fn length_range(range: &impl std::ops::RangeBounds<usize>) -> (Option<usize>, Option<usize>) {
+    use std::ops::Bound::{Excluded, Included, Unbounded};
+    let minimum = match range.start_bound() {
+        Included(n) => Some(*n),
+        Excluded(n) => Some(n + 1),
+        Unbounded => None,
+    };
+    let maximum = match range.end_bound() {
+        Included(n) => Some(*n),
+        Excluded(n) => Some(n.saturating_sub(1)),
+        Unbounded => None,
+    };
+    (minimum, maximum)
+}
+
+/// `length(is, minimum, maximum)`: each bound the value breaks, in that order. NULL breaks `is`
+/// and `minimum` whatever they are (Rails).
+#[doc(hidden)]
+#[must_use]
+pub fn length<T: Measure>(value: Option<&T>, bounds: LengthBounds) -> Vec<ErrorKind> {
+    let n = value.map(Measure::measure);
+    let mut broken = Vec::new();
+    if let Some(count) = bounds.is.filter(|c| n != Some(*c)) {
+        broken.push(ErrorKind::WrongLength { count });
+    }
+    if let Some(count) = bounds.minimum.filter(|c| n.is_none_or(|n| n < *c)) {
+        broken.push(ErrorKind::TooShort { count });
+    }
+    if let Some(count) = bounds
+        .maximum
+        .filter(|c| n.map_or(!bounds.null_fits_maximum, |n| n > *c))
+    {
+        broken.push(ErrorKind::TooLong { count });
+    }
+    broken
+}
+
+/// `range(min, max)` on any ordered value. NULL is `blank`, as in Rails' comparison.
 #[must_use]
 pub fn range<T: PartialOrd + ToString>(
     value: Option<&T>,
     min: Option<&T>,
     max: Option<&T>,
 ) -> Option<ErrorKind> {
-    let v = value?;
+    let Some(v) = value else {
+        return Some(ErrorKind::Blank);
+    };
     if let Some(bound) = min.filter(|b| v < *b) {
         return Some(ErrorKind::GreaterThanOrEqualTo {
             count: bound.to_string(),
@@ -470,7 +530,7 @@ pub fn round_digits(value: rust_decimal::Decimal, digits: u32) -> rust_decimal::
 
 /// `range(min, max, digits = n)` on a decimal: Rails' numericality compares the value and the
 /// bounds each rounded to `digits` significant digits (`Float::DIG`, 15, unless the column says
-/// less); a NULL value passes.
+/// less). NULL is `blank`.
 #[doc(hidden)]
 #[must_use]
 pub fn range_digits(
@@ -479,7 +539,10 @@ pub fn range_digits(
     max: Option<&rust_decimal::Decimal>,
     digits: u32,
 ) -> Option<ErrorKind> {
-    let v = round_digits(*value?, digits);
+    let Some(value) = value else {
+        return Some(ErrorKind::Blank);
+    };
+    let v = round_digits(*value, digits);
     if let Some(bound) = min.filter(|b| v < round_digits(**b, digits)) {
         return Some(ErrorKind::GreaterThanOrEqualTo {
             count: bound.to_string(),
@@ -979,23 +1042,13 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
 /// under `attribute`. `value` is `None` for NULL.
 pub trait EachValidator<M: crate::model::Model, T> {
     /// Check one attribute of the record.
-    fn validate_each(
-        &self,
-        record: &Validator<'_, M>,
-        attribute: &'static str,
-        value: Option<&T>,
-    );
+    fn validate_each(&self, record: &Validator<'_, M>, attribute: &'static str, value: Option<&T>);
 }
 
 impl<M: crate::model::Model, T, F: Fn(&Validator<'_, M>, &'static str, Option<&T>)>
     EachValidator<M, T> for F
 {
-    fn validate_each(
-        &self,
-        record: &Validator<'_, M>,
-        attribute: &'static str,
-        value: Option<&T>,
-    ) {
+    fn validate_each(&self, record: &Validator<'_, M>, attribute: &'static str, value: Option<&T>) {
         self(record, attribute, value);
     }
 }

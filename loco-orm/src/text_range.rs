@@ -135,7 +135,11 @@ mod tests {
             (("b", "a"), "a", true),
             (("bb", "aa"), "aa", false),
         ] {
-            assert_eq!(includes(range.0, range.1, value, false), wanted, "{range:?} {value}");
+            assert_eq!(
+                includes(range.0, range.1, value, false),
+                wanted,
+                "{range:?} {value}"
+            );
         }
         assert!(!includes("a", "g", "g", true));
         assert!(!includes("aaa", "bbb", "bbb", true));

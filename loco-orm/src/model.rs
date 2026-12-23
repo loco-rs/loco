@@ -1670,8 +1670,8 @@ impl<'a, M: Model> Draft<'a, M> {
         self.full || self.record.is_none() || self.is_set(column)
     }
 
-    /// Whether the value the record will hold cannot be told here: the write computes it in SQL
-    /// (`views + 1`), or a create leaves it to the column's default.
+    /// Whether only the database knows the column's value: an SQL expression, or the column's own
+    /// default on a create that leaves it unset. A rule that refuses NULL leaves it alone.
     #[doc(hidden)]
     #[must_use]
     pub fn __unknown<C: Column<Model = M>>(&self, _column: C) -> bool {

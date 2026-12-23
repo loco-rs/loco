@@ -116,24 +116,11 @@ impl Generator<'_> {
                         let also: Vec<&Ident> =
                             f.rules.iter().filter_map(|r| r.also.as_ref()).collect();
                         let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
-                            let gated;
-                            let stmt = if !also.is_empty() && r.also.is_none() && !query {
-                                let stmt = &r.stmt;
-                                gated = quote! { if __d.__applies(Self::#ident) { #stmt } };
-                                &gated
+                            let stmt = r.in_context(&p, &ctx_enum);
+                            if !also.is_empty() && r.also.is_none() && !query {
+                                quote! { if __d.__applies(Self::#ident) { #stmt } }
                             } else {
-                                &r.stmt
-                            };
-                            if r.contexts.is_empty() {
-                                stmt.clone()
-                            } else {
-                                let masks = r
-                                    .contexts
-                                    .iter()
-                                    .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
-                                quote! {
-                                    if __d.__in_context(0u64 #(#masks)*) { #stmt }
-                                }
+                                stmt
                             }
                         });
                         // A query rule gates itself: `unique` also looks at its scope columns
@@ -164,16 +151,7 @@ impl Generator<'_> {
                 .map(|f| {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
-                        let stmt = &r.stmt;
-                        let body = if r.contexts.is_empty() {
-                            stmt.clone()
-                        } else {
-                            let masks = r
-                                .contexts
-                                .iter()
-                                .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
-                            quote! { if __d.__in_context(0u64 #(#masks)*) { #stmt } }
-                        };
+                        let body = r.in_context(&p, &ctx_enum);
                         if r.query {
                             body
                         } else {
@@ -214,7 +192,7 @@ impl Generator<'_> {
                     gates.push(quote!(__d.__in_context(0u64 #(#masks)*)));
                 }
                 for (negate, value) in &check.gates {
-                    match crate::field_info::condition_calls(value, &p) {
+                    match crate::rule_options::conditions(&quote!(#krate), value) {
                         Ok(calls) if *negate => {
                             gates.extend(calls.iter().map(|call| quote!(!#call)));
                         }

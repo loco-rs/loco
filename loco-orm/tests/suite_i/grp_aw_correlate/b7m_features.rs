@@ -742,7 +742,10 @@ fn validators_by_themselves() {
         format_str(Some("x"), looks_like_code, true),
         Some(ErrorKind::Invalid)
     );
-    assert_eq!(format_str(None, looks_like_code, true), Some(ErrorKind::Invalid));
+    assert_eq!(
+        format_str(None, looks_like_code, true),
+        Some(ErrorKind::Invalid)
+    );
 }
 
 #[tokio::test]

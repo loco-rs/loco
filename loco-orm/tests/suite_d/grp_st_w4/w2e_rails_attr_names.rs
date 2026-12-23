@@ -12,7 +12,10 @@ pub struct Code {
     #[primary_key]
     pub code_id: Id<Code>,
     // Two regex rules on one field: each keeps its own compiled pattern.
-    #[validate(length(minimum = 2, maximum = 8), format(with = r"^[a-z]+(-[a-z]+)*$"))]
+    #[validate(
+        length(minimum = 2, maximum = 8, allow_nil),
+        format(with = r"^[a-z]+(-[a-z]+)*$")
+    )]
     #[validate(format(with = "^[^x]*$", message = "has an x"))]
     pub slug: Option<String>,
 }

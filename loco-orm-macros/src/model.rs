@@ -796,7 +796,7 @@ impl<'a> Generator<'a> {
             .iter()
             .chain(self.transients.iter())
             .flat_map(|f| f.rules.iter())
-            .flat_map(|r| r.contexts.iter());
+            .flat_map(|r| r.contexts.iter().chain(&r.except));
         for c in rule_contexts
             .chain(validator_contexts)
             .chain(self.contexts.iter())

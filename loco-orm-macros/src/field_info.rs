@@ -1,9 +1,10 @@
 //! What `#[model]` knows about a field (`FieldInfo`, `MorphInfo`) and the `#[validate(..)]` rules.
 
+use crate::rule_checks::{self, RuleCx};
+use crate::rule_options::{literal_bool, message_value, Shared};
 use crate::{
-    context_variants, format_ident, last_ident, option_inner, path_value, quote, string_value,
-    Attribute, Error, Expr, Ident, Meta, Punctuated, Result, Spanned, ToTokens, Token, Tokens,
-    Type,
+    format_ident, last_ident, option_inner, path_value, quote, string_value, Attribute, Error,
+    Expr, Ident, Meta, Punctuated, Result, Spanned, ToTokens, Token, Tokens, Type,
 };
 use quote::quote_spanned;
 use syn::ext::IdentExt;
@@ -321,6 +322,35 @@ pub struct Rule {
     pub(crate) contexts: Vec<Ident>,
     /// Another attribute whose change also runs it (`confirmation`: `title_confirmation`).
     pub(crate) also: Option<Ident>,
+    /// The contexts it does not run in (`except_on = ..`).
+    pub(crate) except: Vec<Ident>,
+}
+
+impl Rule {
+    /// The rule's statement under its `on` and `except_on`.
+    pub(crate) fn in_context(&self, p: &Tokens, ctx_enum: &Ident) -> Tokens {
+        let within = |names: &[Ident]| {
+            quote! {
+                __d.__in_context(0u64 #(| #p::ValidationContext::mask(#ctx_enum::#names))*)
+            }
+        };
+        let stmt = &self.stmt;
+        match (self.contexts.is_empty(), self.except.is_empty()) {
+            (true, true) => stmt.clone(),
+            (false, true) => {
+                let on = within(&self.contexts);
+                quote! { if #on { #stmt } }
+            }
+            (true, false) => {
+                let except = within(&self.except);
+                quote! { if !#except { #stmt } }
+            }
+            (false, false) => {
+                let (on, except) = (within(&self.contexts), within(&self.except));
+                quote! { if #on && !#except { #stmt } }
+            }
+        }
+    }
 }
 
 impl FieldInfo {
@@ -354,7 +384,7 @@ impl FieldInfo {
 
 /// `add` with a message of the rule's own when it has one (Rails' `message:`): the kind
 /// stays typed, only the text changes.
-pub fn add_with(col: &Tokens, add: &Tokens, message: Option<String>) -> Tokens {
+pub fn add_with(col: &Tokens, add: &Tokens, message: Option<Tokens>) -> Tokens {
     message.map_or_else(
         || add.clone(),
         |message| {
@@ -382,7 +412,7 @@ pub fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
 }
 
 /// The `message = ".."` of a rule that takes nothing else (`email(message = "..")`).
-pub fn message_only(meta: &Meta) -> Result<Option<String>> {
+pub fn message_only(p: &Tokens, col: &Tokens, meta: &Meta) -> Result<Option<Tokens>> {
     let Meta::List(list) = meta else {
         return Ok(None);
     };
@@ -390,7 +420,7 @@ pub fn message_only(meta: &Meta) -> Result<Option<String>> {
     for pair in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
         match &pair {
             Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                message = Some(string_value(&pair.value)?);
+                message = Some(message_value(p, col, &pair.value)?);
             }
             _ => return Err(Error::new(pair.span(), "expected `message = \"..\"`")),
         }
@@ -398,8 +428,8 @@ pub fn message_only(meta: &Meta) -> Result<Option<String>> {
     Ok(message)
 }
 
-/// Take `message = custom_error` (a name, not a text) out of a rule's options: Rails' `message: :custom_error`,
-/// the key the catalogue is asked for instead of the rule's own kind.
+/// Take `message_key = custom_error` out of a rule's options: Rails' `message: :custom_error`, the key
+/// the catalogue is asked for instead of the rule's own kind.
 fn take_message_key(meta: Meta) -> Result<(Meta, Option<Ident>)> {
     let Meta::List(mut list) = meta else {
         return Ok((meta, None));
@@ -413,7 +443,7 @@ fn take_message_key(meta: Meta) -> Result<(Meta, Option<Ident>)> {
     let mut rest: Vec<&Meta> = Vec::new();
     for pair in &pairs {
         if let Meta::NameValue(one) = pair
-            && one.path.is_ident("message")
+            && one.path.is_ident("message_key")
             && let Expr::Path(path) = &one.value
             && let Some(name) = path.path.get_ident()
         {
@@ -430,28 +460,6 @@ fn take_message_key(meta: Meta) -> Result<(Meta, Option<Ident>)> {
     }
     list.tokens = quote!(#(#rest),*);
     Ok((Meta::List(list), key))
-}
-
-/// `when = f` / `when = [f, g]`: each one a path or a closure over the draft.
-pub fn condition_calls(value: &Expr, p: &Tokens) -> Result<Vec<Tokens>> {
-    let items: Vec<&Expr> = match value {
-        Expr::Array(array) => array.elems.iter().collect(),
-        one => vec![one],
-    };
-    items
-        .into_iter()
-        .map(|f| match f {
-            Expr::Path(_) => Ok(quote! { (#f)(__d) }),
-            Expr::Closure(_) => Ok(quote! {{
-                let __f: fn(&#p::Draft<'_, Self>) -> bool = #f;
-                __f(__d)
-            }}),
-            other => Err(Error::new(
-                other.span(),
-                "`when` and `unless` take a `fn(&Draft<Self>) -> bool` (a path or a closure), or a list of them",
-            )),
-        })
-        .collect()
 }
 
 /// Whether a regex anchors with `^` or `$` under the `m` flag: it then accepts a text with one good line
@@ -491,65 +499,14 @@ pub fn parse_validate(
     let p = krate.clone();
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-    let mut out: Vec<(Tokens, bool, String, Option<Ident>)> = Vec::new();
-    // `on = create`, `on = [create, special_case]`: the contexts of every rule of this
-    // attribute (Rails' `validates :a, x, y, on: :create`).
-    let mut contexts = Vec::new();
-    for meta in &metas {
-        if let Meta::NameValue(pair) = meta
-            && pair.path.is_ident("on")
-        {
-            contexts.extend(context_variants(&pair.value)?);
-        }
-    }
-    // `when = f` / `unless = f`: Rails' `if:` / `unless:` (`if` is a keyword, so it cannot be an attribute
-    // key): `f: fn(&Draft<Self>) -> bool` gates every rule of this attribute.
-    let mut gate: Option<Tokens> = None;
-    for meta in &metas {
-        if let Meta::NameValue(pair) = meta {
-            let negate = pair.path.is_ident("unless");
-            if pair.path.is_ident("when") || negate {
-                for call in condition_calls(&pair.value, &p)? {
-                    let one = if negate { quote! { !#call } } else { call };
-                    gate = Some(match gate {
-                        Some(prev) => quote! { (#prev) && (#one) },
-                        None => one,
-                    });
-                }
-            }
-        }
-    }
-    // `allow_nil` / `allow_blank` / `strict` beside the rules (Rails `validates :a, length: .., allow_blank: true, strict: true`):
-    // a NULL (or a blank) value is not checked by any rule of the attribute; a failing rule raises instead of collecting.
-    let mut strict = false;
-    for meta in &metas {
-        if let Meta::Path(path) = meta {
-            let skip = if path.is_ident("allow_nil") {
-                Some(quote! { __v.is_some() })
-            } else if path.is_ident("allow_blank") {
-                Some(quote! { __v.is_some_and(|__x| !#p::validate::Blank::is_blank(__x)) })
-            } else {
-                if path.is_ident("strict") {
-                    strict = true;
-                }
-                None
-            };
-            if let Some(skip) = skip {
-                gate = Some(match gate {
-                    Some(prev) => quote! { (#prev) && (#skip) },
-                    None => skip,
-                });
-            }
-        }
-    }
     // `options(extra = "..")` beside the rules: values of your own a message reads as `%{extra}`.
     let mut options: Vec<(String, Expr)> = Vec::new();
     for meta in &metas {
         if let Meta::List(list) = meta
             && list.path.is_ident("options")
         {
-            let pairs =
-                list.parse_args_with(Punctuated::<syn::MetaNameValue, Token![,]>::parse_terminated)?;
+            let pairs = list
+                .parse_args_with(Punctuated::<syn::MetaNameValue, Token![,]>::parse_terminated)?;
             for pair in pairs {
                 let Some(name) = pair.path.get_ident() else {
                     return Err(Error::new(pair.path.span(), "expected `name = value`"));
@@ -558,6 +515,10 @@ pub fn parse_validate(
             }
         }
     }
+    // The options beside the rules (Rails `validates :a, length: .., on: :create, allow_blank: true`)
+    // are the default of every rule of this attribute; a rule's own list may repeat one.
+    let (beside, metas) = Shared::split(&p, metas.into_iter().collect())?;
+    let mut out: Vec<Rule> = Vec::new();
     for meta in metas {
         let (meta, message_key) = take_message_key(meta)?;
         let name = meta
@@ -565,15 +526,27 @@ pub fn parse_validate(
             .get_ident()
             .map(std::string::ToString::to_string)
             .unwrap_or_default();
+        // `presence = false` turns the rule off, `presence = true` is `presence` (Rails).
+        let meta = match &meta {
+            Meta::NameValue(pair) if literal_bool(&pair.value) == Some(false) => continue,
+            Meta::NameValue(pair) if literal_bool(&pair.value) == Some(true) => {
+                Meta::Path(pair.path.clone())
+            }
+            _ => meta,
+        };
+        let (shared, meta) = beside.for_rule(&p, meta)?;
+        let cx = RuleCx {
+            p: &p,
+            col: &col,
+            shared: &shared,
+        };
         let add =
             quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
         let mut query = false;
         // The attribute the errors are filed under, when it is not the rule's own.
-        let mut target: Option<Ident> = None;
+        let mut also: Option<Ident> = None;
         let rule = match (name.as_str(), &meta) {
-            ("on" | "when" | "unless", Meta::NameValue(_))
-            | ("options", Meta::List(_))
-            | ("allow_nil" | "allow_blank" | "strict", Meta::Path(_)) => continue,
+            ("options", Meta::List(_)) => continue,
             ("uniqueness", Meta::Path(_) | Meta::List(_)) => {
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
@@ -595,7 +568,7 @@ pub fn parse_validate(
                             }
                             Meta::Path(path) if path.is_ident("allow_null") => allow_null = true,
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                message = Some(string_value(&pair.value)?);
+                                message = Some(message_value(&p, &col, &pair.value)?);
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("conditions") => {
                                 conditions = Some(path_value(
@@ -678,7 +651,7 @@ pub fn parse_validate(
                     for pair in pairs {
                         match &pair {
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                message = Some(string_value(&pair.value)?);
+                                message = Some(message_value(&p, &col, &pair.value)?);
                             }
                             _ => {
                                 return Err(Error::new(pair.span(), "expected `message = \"..\"`"))
@@ -695,28 +668,12 @@ pub fn parse_validate(
                 quote! { let __r = #call; #add }
             }
             ("acceptance", Meta::Path(_) | Meta::List(_)) => {
-                // `acceptance(allow_nil = false, message = "..")`: Rails lets a NULL pass unless told
-                // otherwise.
-                let (mut nil_passes, mut message) = (quote!(true), None);
-                if let Meta::List(list) = &meta {
-                    for pair in
-                        list.parse_args_with(Punctuated::<syn::MetaNameValue, Token![,]>::parse_terminated)?
-                    {
-                        if pair.path.is_ident("allow_nil") {
-                            nil_passes = pair.value.to_token_stream();
-                        } else if pair.path.is_ident("message") {
-                            message = Some(string_value(&pair.value)?);
-                        } else {
-                            return Err(Error::new(
-                                pair.span(),
-                                "expected `allow_nil = false` or `message = \"..\"`",
-                            ));
-                        }
-                    }
-                }
+                // Rails lets a NULL pass unless told `allow_nil = false`.
+                let message = message_only(&p, &col, &meta)?;
+                let nil_passes = shared.allow_nil != Some(false);
                 let add = add_with(&col, &add, message);
                 quote! {
-                    let __r = if __v.is_none() && !(#nil_passes) {
+                    let __r = if __v.is_none() && !#nil_passes {
                         ::core::option::Option::Some(#p::error::ErrorKind::Accepted)
                     } else {
                         #p::validate::acceptance(__v)
@@ -754,7 +711,7 @@ pub fn parse_validate(
                             in_range = Some(pair.value.clone());
                         }
                         Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                            message = Some(string_value(&pair.value)?);
+                            message = Some(message_value(&p, &col, &pair.value)?);
                         }
                         Meta::NameValue(pair) => {
                             let which = [
@@ -856,90 +813,18 @@ pub fn parse_validate(
                     }
                 }
             }
-            ("length", Meta::List(list)) => {
-                let mut bounds = [quote!(None), quote!(None), quote!(None)];
-                let mut message = None;
-                let pairs =
-                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-                for pair in pairs {
-                    let Meta::NameValue(pair) = &pair else {
-                        return Err(Error::new(
-                            pair.span(),
-                            "expected `minimum = n`, `maximum = n`, `is = n` or `message = \"..\"`",
-                        ));
-                    };
-                    let value = &pair.value;
-                    let at = if pair.path.is_ident("minimum") {
-                        0
-                    } else if pair.path.is_ident("maximum") {
-                        1
-                    } else if pair.path.is_ident("is") {
-                        2
-                    } else if pair.path.is_ident("message") {
-                        message = Some(string_value(value)?);
-                        continue;
-                    } else {
-                        return Err(Error::new(
-                            pair.span(),
-                            "expected `minimum`, `maximum`, `is` or `message`",
-                        ));
-                    };
-                    bounds[at] = quote!(::core::option::Option::Some((#value) as usize));
-                }
-                let [min, max, is] = bounds;
-                let add = add_with(&col, &add, message);
-                quote! { let __r = #p::validate::length(__v, #min, #max, #is); #add }
-            }
+            ("length", Meta::Path(_) | Meta::List(_)) => rule_checks::length(&cx, &meta)?,
             ("range", Meta::List(list)) => {
-                let mut bounds = [quote!(None), quote!(None)];
-                let mut message = None;
-                let mut digits: Option<Expr> = None;
-                let pairs =
-                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-                for pair in pairs {
-                    let Meta::NameValue(pair) = &pair else {
-                        return Err(Error::new(
-                            pair.span(),
-                            "expected `min = v`, `max = v` or `message = \"..\"`",
-                        ));
-                    };
-                    let value = &pair.value;
-                    let at = if pair.path.is_ident("min") {
-                        0
-                    } else if pair.path.is_ident("max") {
-                        1
-                    } else if pair.path.is_ident("message") {
-                        message = Some(string_value(value)?);
-                        continue;
-                    } else if pair.path.is_ident("digits") {
-                        digits = Some(value.clone());
-                        continue;
-                    } else {
-                        return Err(Error::new(
-                            pair.span(),
-                            "expected `min`, `max`, `digits` or `message`",
-                        ));
-                    };
-                    bounds[at] = quote!(::core::option::Option::Some(&(#value)));
-                }
-                let [min, max] = bounds;
-                let add = add_valued(&p, &col, &add_with(&col, &add, message));
-                match digits {
-                    Some(d) if text => {
-                        let ty_text = ty.to_token_stream().to_string().replace(' ', "");
-                        return Err(Error::new(
-                            d.span(),
-                            format!(
-                                "column `{ident}` is `{ty_text}`; `range(.., digits = n)` rounds a \
-                                 Decimal to significant digits, so it needs a Decimal column"
-                            ),
-                        ));
-                    }
-                    Some(d) => {
-                        quote! { let __r = #p::validate::range_digits(__v, #min, #max, #d); #add }
-                    }
-                    None => quote! { let __r = #p::validate::range(__v, #min, #max); #add },
-                }
+                let decimal = if text {
+                    let ty_text = ty.to_token_stream().to_string().replace(' ', "");
+                    Err(format!(
+                        "column `{ident}` is `{ty_text}`; `range(.., digits = n)` rounds a \
+                         Decimal to significant digits, so it needs a Decimal column"
+                    ))
+                } else {
+                    Ok(())
+                };
+                rule_checks::range(&cx, list, decimal)?
             }
             ("email" | "url" | "uuid", Meta::Path(_) | Meta::List(_)) => {
                 if !text {
@@ -948,7 +833,7 @@ pub fn parse_validate(
                         format!("`#[validate({name})]` checks a `String` column"),
                     ));
                 }
-                let message = message_only(&meta)?;
+                let message = message_only(&p, &col, &meta)?;
                 let add = add_valued(&p, &col, &add_with(&col, &add, message));
                 let func = format_ident!("{}", name);
                 quote! { let __r = #p::validate::#func(__v.map(::std::string::String::as_str)); #add }
@@ -966,7 +851,7 @@ pub fn parse_validate(
                                 sensitive = pair.value.to_token_stream();
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                message = Some(string_value(&pair.value)?);
+                                message = Some(message_value(&p, &col, &pair.value)?);
                             }
                             _ => {
                                 return Err(Error::new(
@@ -985,7 +870,7 @@ pub fn parse_validate(
                     &quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#other_col, __k); } },
                     message,
                 );
-                target = Some(other);
+                also = Some(other);
                 quote! {
                     let __given = __d.get(#other_col);
                     let __r = #p::validate::confirmation(#raw, __d.current(#col).as_ref(), __given.as_ref(), #sensitive);
@@ -1017,7 +902,8 @@ pub fn parse_validate(
                         {
                             match &pair {
                                 Meta::NameValue(pair)
-                                    if pair.path.is_ident("list") || pair.path.is_ident("within") =>
+                                    if pair.path.is_ident("list")
+                                        || pair.path.is_ident("within") =>
                                 {
                                     list = Some(pair.value.clone());
                                 }
@@ -1025,7 +911,7 @@ pub fn parse_validate(
                                     by = Some(pair.value.clone());
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                    message = Some(string_value(&pair.value)?);
+                                    message = Some(message_value(&p, &col, &pair.value)?);
                                 }
                                 _ => return Err(Error::new(pair.span(), expected)),
                             }
@@ -1048,9 +934,7 @@ pub fn parse_validate(
                 };
                 let add = add_valued(&p, &col, &add_with(&col, &add, message));
                 let func = format_ident!("{}", name);
-                quote! {
-                    if !__d.__unknown(#col) { #list let __r = #p::validate::#func(__v, __list); #add }
-                }
+                quote! { #list let __r = #p::validate::#func(__v, __list); #add }
             }
             ("format", Meta::NameValue(_) | Meta::List(_)) => {
                 // `format = f`, `format(with = "regex", message = "..")`, `format(without = "regex")`;
@@ -1075,7 +959,7 @@ pub fn parse_validate(
                                     Meta::NameValue(pair),
                                 ) => given.push((key, pair.value.clone())),
                                 ("message", Meta::NameValue(pair)) => {
-                                    message = Some(string_value(&pair.value)?);
+                                    message = Some(message_value(&p, &col, &pair.value)?);
                                 }
                                 ("multiline", Meta::Path(_)) => multiline = true,
                                 _ => {
@@ -1108,7 +992,7 @@ pub fn parse_validate(
                     ));
                 }
                 let as_str = quote!(__v.map(::std::string::String::as_str));
-                let rule = if by {
+                if by {
                     quote! {
                         let __by: fn(&#p::Draft<'_, Self>) -> _ = #value;
                         let __re = __by(__d);
@@ -1145,9 +1029,7 @@ pub fn parse_validate(
                     quote! { let __r = #p::validate::format(__v, #value); #add }
                 } else {
                     quote! { let __r = #p::validate::format_without(__v, #value); #add }
-                };
-                // A value the database computes is not known here.
-                quote! { if !__d.__unknown(#col) { #rule } }
+                }
             }
             ("custom", Meta::NameValue(_) | Meta::List(_)) => {
                 // `custom = f`, or `custom(with = f, message = "..")`.
@@ -1164,7 +1046,7 @@ pub fn parse_validate(
                                     value = Some(pair.value.clone());
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("message") => {
-                                    message = Some(string_value(&pair.value)?);
+                                    message = Some(message_value(&p, &col, &pair.value)?);
                                 }
                                 _ => {
                                     return Err(Error::new(
@@ -1216,62 +1098,43 @@ pub fn parse_validate(
             }
             None => rule,
         };
-        out.push((rule, query, name.clone(), target));
-    }
-    Ok(out
-        .into_iter()
-        .map(|(stmt, query, name, also)| Rule {
-            // What `%{value}` reads in a message: the attribute's value, for every entry the rule adds.
-            stmt: {
-                let col = also.as_ref().map_or_else(|| col.clone(), |also| quote!(Self::#also));
-                let extras = (!options.is_empty()).then(|| {
-                    let (names, values): (Vec<_>, Vec<_>) = options.iter().cloned().unzip();
-                    quote! { __e.options_since(__from, &[#((#names, ::std::string::ToString::to_string(&(#values)))),*]); }
-                });
-                let stmt = quote! {
-                    {
-                        let __from = __e.len();
-                        #stmt
-                        if __e.len() > __from {
-                            #extras
-                            if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
-                                __e.attempted_since(__from, &__val);
-                            }
-                        }
+        // What `%{value}` reads in a message: the attribute's value, for every entry the rule adds.
+        let filed = also
+            .as_ref()
+            .map_or_else(|| col.clone(), |also| quote!(Self::#also));
+        let extras = (!options.is_empty()).then(|| {
+            let (names, values): (Vec<_>, Vec<_>) = options.iter().cloned().unzip();
+            quote! { __e.options_since(__from, &[#((#names, ::std::string::ToString::to_string(&(#values)))),*]); }
+        });
+        let stmt = quote! {
+            {
+                let __from = __e.len();
+                #rule
+                if __e.len() > __from {
+                    #extras
+                    if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#filed)) {
+                        __e.attempted_since(__from, &__val);
                     }
-                };
-                stmt
-            },
+                }
+            }
+        };
+        // A value only the database knows (an expression, a column default) is not NULL.
+        let stmt = if matches!(
+            name.as_str(),
+            "length" | "range" | "numericality" | "inclusion" | "exclusion" | "format"
+        ) {
+            quote! { if !__d.__unknown(#col) { #stmt } }
+        } else {
+            stmt
+        };
+        out.push(Rule {
+            stmt: shared.wrap(&p, stmt),
             query,
             name,
-            contexts: contexts.clone(),
+            contexts: shared.on.clone().unwrap_or_default(),
             also,
-        })
-        .map(|rule: Rule| Rule {
-            stmt: {
-                let stmt = if strict {
-                    let inner = &rule.stmt;
-                    quote! {
-                        {
-                            let __strict_from = __e.len();
-                            #inner
-                            if __e.len() > __strict_from {
-                                __e.mark_strict(__strict_from);
-                            }
-                        }
-                    }
-                } else {
-                    rule.stmt.clone()
-                };
-                match &gate {
-                    Some(gate) => quote! { if #gate { #stmt } },
-                    None => stmt,
-                }
-            },
-            query: rule.query,
-            name: rule.name,
-            contexts: rule.contexts,
-            also: rule.also,
-        })
-        .collect())
+            except: shared.except_on.clone().unwrap_or_default(),
+        });
+    }
+    Ok(out)
 }

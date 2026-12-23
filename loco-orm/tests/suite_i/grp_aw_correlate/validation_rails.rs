@@ -111,7 +111,10 @@ fn confirmation_compares_with_the_confirmation_attribute() {
         .unwrap_err();
     let messages = Messages::new().attribute_name(Signup::name, "Full name");
     assert_eq!(
-        messages.translate::<Signup>(&errors).on(Signup::name_confirmation).to_vec(),
+        messages
+            .translate::<Signup>(&errors)
+            .on(Signup::name_confirmation)
+            .to_vec(),
         ["doesn't match Full name"]
     );
 }
@@ -137,13 +140,27 @@ fn lists_and_ranges_read_as_in_rails() {
     let errors = Listed::new().validate().unwrap_err();
     assert_eq!(errors.full_messages(), ["List is not included in the list"]);
     let listed = || Listed::new().set(Listed::list, "a");
-    for (text, valid) in [("aaa", true), ("bbb", true), ("aaab", false), ("abc", false)] {
-        assert_eq!(listed().set(Listed::range, text).validate().is_ok(), valid, "{text}");
+    for (text, valid) in [
+        ("aaa", true),
+        ("bbb", true),
+        ("aaab", false),
+        ("abc", false),
+    ] {
+        assert_eq!(
+            listed().set(Listed::range, text).validate().is_ok(),
+            valid,
+            "{text}"
+        );
     }
     for (number, valid) in [(-1, false), (5, false), (6, true)] {
-        assert_eq!(listed().set(Listed::number, number).validate().is_ok(), valid);
+        assert_eq!(
+            listed().set(Listed::number, number).validate().is_ok(),
+            valid
+        );
     }
-    let of_record = listed().set(Listed::optional, "b").set(Listed::of_record, "b");
+    let of_record = listed()
+        .set(Listed::optional, "b")
+        .set(Listed::of_record, "b");
     of_record.validate().unwrap();
     assert!(listed().set(Listed::of_record, "b").validate().is_err());
 }
@@ -183,14 +200,23 @@ struct StartsWith {
 }
 
 impl<M: Model> EachValidator<M, String> for StartsWith {
-    fn validate_each(&self, record: &Validator<'_, M>, attribute: &'static str, value: Option<&String>) {
+    fn validate_each(
+        &self,
+        record: &Validator<'_, M>,
+        attribute: &'static str,
+        value: Option<&String>,
+    ) {
         if !value.is_some_and(|v| v.starts_with(self.prefix)) {
             record.add_message(attribute, format!("does not start with {}", self.prefix));
         }
     }
 }
 
-fn no_shouting<M: Model>(record: &Validator<'_, M>, attribute: &'static str, value: Option<&String>) {
+fn no_shouting<M: Model>(
+    record: &Validator<'_, M>,
+    attribute: &'static str,
+    value: Option<&String>,
+) {
     if value.is_some_and(|v| v.ends_with('!')) {
         record.add(attribute, ErrorKind::Named { code: "too_loud" });
     }
@@ -202,7 +228,7 @@ pub struct Checked {
     name: Option<String>,
     #[validate(with = no_shouting)]
     motto: Option<String>,
-    #[validate(presence(message = too_quiet), options(unit = "dB"))]
+    #[validate(presence(message_key = too_quiet), options(unit = "dB"))]
     #[validate(acceptance(allow_nil = false, message = "say yes"))]
     terms: Option<bool>,
 }
@@ -228,21 +254,30 @@ fn validators_of_your_own_and_message_keys() {
         .model_message::<Checked>(&ErrorKind::Named { code: "too_quiet" }, "below 10 %{unit}");
     let translated = messages.translate::<Checked>(&errors);
     assert_eq!(translated.on(Checked::motto).to_vec(), ["is too loud"]);
-    assert_eq!(translated.on(Checked::terms).to_vec(), ["below 10 dB", "say yes"]);
+    assert_eq!(
+        translated.on(Checked::terms).to_vec(),
+        ["below 10 dB", "say yes"]
+    );
     assert!(errors.has_kind(Checked::terms, &ErrorKind::Blank));
 }
 
 #[test]
 fn full_messages_of_nested_paths() {
     let mut errors = ValidationErrors::new();
-    for name in ["contacts[0].addresses[12].street", "contacts[0].addresses[12].country"] {
+    for name in [
+        "contacts[0].addresses[12].street",
+        "contacts[0].addresses[12].country",
+    ] {
         errors.add_kind_named(name, ErrorKind::Blank);
     }
     let messages = Messages::new()
         .path_name::<Checked>("contacts/addresses.country", "Country")
         .path_format::<Checked>("contacts/addresses.street", "%{message}!");
     assert_eq!(
-        messages.clone().customize_full_message().full_messages::<Checked>(&errors),
+        messages
+            .clone()
+            .customize_full_message()
+            .full_messages::<Checked>(&errors),
         ["can't be blank!", "Country can't be blank"]
     );
     assert_eq!(
@@ -255,5 +290,55 @@ fn full_messages_of_nested_paths() {
             .customize_full_message()
             .full_messages::<Checked>(&errors)[0],
         "Contacts addresses street: can't be blank"
+    );
+}
+
+/// Rails' `validates_with NeedsPrefix, prefix: "x"`: options in the fields, any model.
+struct NeedsPrefix(&'static str);
+
+impl<M: Model> ModelValidator<M> for NeedsPrefix {
+    fn run(&self, record: &Validator<'_, M>) {
+        record.add_with("base", ErrorKind::Invalid, format!("needs {}", self.0));
+    }
+}
+
+fn runs_another(record: &Validator<'_, Shared>) {
+    record.validates_with(&NeedsPrefix("inner"));
+}
+
+fn is_long<M: Model>(_: &Draft<'_, M>) -> bool {
+    false
+}
+
+#[model(
+    primary_key = none,
+    validate(with = NeedsPrefix("outer")),
+    validate(with = NeedsPrefix("skipped"), when = is_long),
+    validate(with = NeedsPrefix("kept"), unless = [is_long, |_| false]),
+    validate = runs_another
+)]
+pub struct Shared {
+    #[validate(inclusion = "abcde")]
+    letters: Option<String>,
+}
+
+#[test]
+fn shared_model_validators_and_text_as_a_list() {
+    let errors = Shared::new()
+        .set(Shared::letters, "bcd")
+        .validate()
+        .unwrap_err();
+    assert_eq!(
+        errors.base().to_vec(),
+        ["needs outer", "needs kept", "needs inner"]
+    );
+    assert_eq!(errors.len(), 3);
+    let errors = Shared::new()
+        .set(Shared::letters, "bd")
+        .validate()
+        .unwrap_err();
+    assert_eq!(
+        errors.on(Shared::letters).to_vec(),
+        ["is not included in the list"]
     );
 }

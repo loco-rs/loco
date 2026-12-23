@@ -23,6 +23,8 @@ mod inline_fns;
 mod model;
 mod relation_parse;
 mod row;
+mod rule_checks;
+mod rule_options;
 mod secure;
 mod static_sql;
 mod terminals;

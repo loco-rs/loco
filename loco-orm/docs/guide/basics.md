@@ -1666,7 +1666,7 @@ match Checked::new().set(Checked::title, "ab").create().on(db).await {
 |---|---|---|
 | `presence` | `#[validate(presence)]` | not NULL, and not blank for a `String` |
 | `absence` | `#[validate(absence)]` | the opposite |
-| `length` | `length(minimum = .., maximum = .., is = ..)` | counts characters, not bytes |
+| `length` | `length(minimum = .., maximum = .., is = .., within = a..=b)` | counts characters, not bytes; NULL fails `minimum` and `is` |
 | `numericality` | the column's number type, plus `numericality` on a number column | a NULL in a number column is `NotANumber` |
 | `comparison`, `numericality: { greater_than: }` | `range(min = .., max = ..)` for constants; a `chain.validate` rule for another column | `range` bounds are inclusive |
 | `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]` | the list is typed like the column; `#[db_enum]` columns need neither |
@@ -1695,19 +1695,22 @@ pub struct Subdomain {
 
 ### 18.3 Options
 
-- `:allow_nil` / `:allow_blank`. Every rule except `presence` passes a NULL: a nullable
-  column (`Option<T>`) is "allow nil" by its type. A blank-but-present `String` is
-  checked; to allow it, test it in a `custom` rule.
+- `:allow_nil` / `:allow_blank`. `allow_nil` beside the rules, or in one rule's list, skips
+  a NULL; `allow_blank` skips a blank value too. Without them `length`, `range` and
+  `numericality` refuse a NULL as Rails does, so a nullable column (`Option<T>`) that may
+  stay empty says `allow_nil`.
 - `:message`. `message = ".."` on any rule; the text changes, the kind stays typed
   (`errors.kinds_on(Event::slug)` still says `Taken`). Rails' default texts are the defaults.
+- `:except_on`. `except_on = create`: the contexts a rule does not run in.
 - `:on`. `on = create`, `on = update`, or a name of your own: `#[validate(presence, on = import)]`
   and `new.context(EventContext::Import)` (Rails `valid?(:import)`). A write runs the
   rules without `on` plus those of its own context, `create` or `update`.
 
 ### 18.4 Conditional validations
 
-There is no `if:` / `unless:` option and no symbol or proc to pass: the condition is Rust,
-written where it is needed.
+`when = f` and `unless = f` are Rails' `if:` and `unless:` (`if` is a keyword): the path of a
+`fn(&Draft<Self>) -> bool` or a closure, beside the rules or in one rule's list
+([allow_nil, allow_blank and strict](callbacks-and-validations.md#570-allow_nil-allow_blank-and-strict-beside-the-rules-of-a-field)).
 
 - A condition on the *operation* is `on = ..` (above).
 - A condition on *other columns* is a `chain.validate` rule: `if draft.get(Event::kind).as_deref() == Some("workshop") && .. { errors.add(..) }`.
@@ -1717,11 +1720,9 @@ written where it is needed.
 
 ### 18.5 Strict validations
 
-Rails' `strict: true` raises `ActiveModel::StrictValidationFailed` instead of filling
-`errors`. A write here has one failure path already, `Error::Validation(errors)` returned
-through `?`; nothing is stored in a record that you can forget to check. A rule you want to
-be fatal rather than user-facing is a callback that returns `Err`
-(`Error::aborted::<Event>(Op::Create)`, [section 7](#7-callbacks)).
+Rails' `strict: true` is `strict` beside the rules or in one rule's list: the write answers
+`Error::StrictValidation` with the full message of the first strict failure, not
+`Error::Validation`.
 
 ### 18.6 Custom validations
 

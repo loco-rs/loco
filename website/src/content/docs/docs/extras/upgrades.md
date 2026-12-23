@@ -406,6 +406,9 @@ pub struct User {
   invalid`, `is too short (minimum is 2 characters)`).
 - A `NOT NULL` text column left unset now fails validation with `can't be
   blank`, and the other rules do not run; in 1.x the database refused it.
+- `length`, `range` and `numericality` refuse a `NULL`, as in Rails; 1.x skipped
+  it. A nullable column that may stay empty adds `allow_nil`:
+  `#[validate(range(min = 1, max = 5), allow_nil)]`.
 - A table whose name is not the plural of the struct's needs
   `#[model(crate = loco_rs::orm, table_name = "..")]`.
 - `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `Date` →

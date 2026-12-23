@@ -201,7 +201,9 @@ impl ValidationErrors {
         if let Some(marks) = &mut self.marks {
             let to = |at: usize| map.get(at).copied().flatten();
             marks.strict = marks.strict.iter().filter_map(|at| to(*at)).collect();
-            marks.keys.retain_mut(|(at, _)| to(*at).map(|n| *at = n).is_some());
+            marks
+                .keys
+                .retain_mut(|(at, _)| to(*at).map(|n| *at = n).is_some());
             marks
                 .options
                 .retain_mut(|(at, _, _)| to(*at).map(|n| *at = n).is_some());
@@ -522,6 +524,16 @@ impl ValidationErrors {
     /// list (`is_empty`, `len`, `first`, `contains`, `to_vec`) and iterates as `&str`.
     pub fn on<C: ErrorKey>(&self, column: C) -> Messages<'_> {
         let key = column.error_key();
+        self.on_name(key)
+    }
+
+    /// The messages about the record as a whole (Rails `errors[:base]`).
+    #[must_use]
+    pub fn base(&self) -> Messages<'_> {
+        self.on_name("base")
+    }
+
+    fn on_name(&self, key: &str) -> Messages<'_> {
         let items = self
             .errors
             .iter()
