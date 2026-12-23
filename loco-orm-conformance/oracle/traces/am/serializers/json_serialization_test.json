@@ -1,0 +1,2550 @@
+{
+  "file": "test/cases/serializers/json_serialization_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_Class.model_name_should_be_JSON_encodable",
+      "class": "JsonSerializationTest",
+      "name": "test_Class.model_name_should_be_JSON_encodable",
+      "line": 279,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 280,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"Contact\""
+          },
+          "value": "\"Contact\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_allow_attribute_filtering_with_except",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_allow_attribute_filtering_with_except",
+      "line": 170,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "Konata Izumi"
+          },
+          "value": {
+            "name": "Konata Izumi"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_allow_attribute_filtering_with_only",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_allow_attribute_filtering_with_only",
+      "line": 177,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "Konata Izumi"
+          },
+          "value": {
+            "name": "Konata Izumi"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_return_a_hash_if_include_root_in_json_is_true",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_return_a_hash_if_include_root_in_json_is_true",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 143,
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 144,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 143,
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 144,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 143,
+          "expected": "2006-08-01T00:00:00.000Z",
+          "value": "2006-08-01T00:00:00.000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 144,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 143,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 144,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 143,
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_serialize_timestamps",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_serialize_timestamps",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2006-08-01T00:00:00.000Z",
+          "value": "2006-08-01T00:00:00.000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_work_with_include_option",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_work_with_include_option",
+      "line": 193,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 198,
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 199,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 198,
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 199,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 198,
+          "expected": "2006-08-01T00:00:00.000Z",
+          "value": "2006-08-01T00:00:00.000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 199,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 198,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 199,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 198,
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 201,
+          "expected": "Cantonment Road",
+          "value": "Cantonment Road",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 202,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 201,
+          "expected": "Trichy",
+          "value": "Trichy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 202,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 201,
+          "expected": "Tamil Nadu",
+          "value": "Tamil Nadu",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 202,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 201,
+          "expected": "India",
+          "value": "India",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_work_with_include_option_paired_with_except_filter",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_work_with_include_option_paired_with_except_filter",
+      "line": 216,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 219,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 221,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 221,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 221,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": "2006-08-01T00:00:00.000Z",
+          "value": "2006-08-01T00:00:00.000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 221,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 221,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 220,
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "city": "Trichy"
+          },
+          "value": {
+            "city": "Trichy"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_work_with_include_option_paired_with_only_filter",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_work_with_include_option_paired_with_only_filter",
+      "line": 206,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 210,
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 211,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 210,
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 211,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 210,
+          "expected": "2006-08-01T00:00:00.000Z",
+          "value": "2006-08-01T00:00:00.000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 211,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 210,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 211,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 210,
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 213,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "city": "Trichy"
+          },
+          "value": {
+            "city": "Trichy"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_work_with_methods_options",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_work_with_methods_options",
+      "line": 184,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 188,
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 189,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 188,
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 189,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 188,
+          "expected": "2006-08-01T00:00:00.000Z",
+          "value": "2006-08-01T00:00:00.000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 189,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 188,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 189,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 188,
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 189,
+          "occurrence": 5,
+          "kind": "assert_equal",
+          "at": 188,
+          "expected": [
+            "twitter",
+            "github"
+          ],
+          "value": [
+            "twitter",
+            "github"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_work_with_root_option_set_to_string",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_work_with_root_option_set_to_string",
+      "line": 160,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 165,
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 166,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 165,
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 166,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 165,
+          "expected": "2006-08-01T00:00:00.000Z",
+          "value": "2006-08-01T00:00:00.000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 166,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 165,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 166,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 165,
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_as_json_should_work_with_root_option_set_to_true",
+      "class": "JsonSerializationTest",
+      "name": "test_as_json_should_work_with_root_option_set_to_true",
+      "line": 150,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Hash"
+          },
+          "value": {
+            "__class": "Hash"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 155,
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 156,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 155,
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 156,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 155,
+          "expected": "2006-08-01T00:00:00.000Z",
+          "value": "2006-08-01T00:00:00.000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 156,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 155,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 156,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 155,
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_custom_as_json_options_should_be_extensible",
+      "class": "JsonSerializationTest",
+      "name": "test_custom_as_json_options_should_be_extensible",
+      "line": 269,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"created_at\":\"2006-08-01T00:00:00.000Z\""
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"awesome\":"
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"awesome\":",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"preferences\":"
+          },
+          "value": "{\"name\":\"Konata Izumi\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"preferences\":",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_custom_as_json_should_be_honored_when_generating_json",
+      "class": "JsonSerializationTest",
+      "name": "test_custom_as_json_should_be_honored_when_generating_json",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"created_at\":\"2006-08-01T00:00:00.000Z\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 264,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"created_at\":\"2006-08-01T00:00:00.000Z\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"created_at\":\"2006-08-01T00:00:00.000Z\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 265,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"awesome\":"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"created_at\":\"2006-08-01T00:00:00.000Z\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"awesome\":",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 266,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"preferences\":"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"created_at\":\"2006-08-01T00:00:00.000Z\"}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"preferences\":",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_from_json_should_work_with_a_root_(method_parameter)",
+      "class": "JsonSerializationTest",
+      "name": "test_from_json_should_work_with_a_root_(method_parameter)",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 252,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 253,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2006-08-01T00:00:00.000000Z",
+          "value": "2006-08-01T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 256,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_from_json_should_work_without_a_root_(class_attribute)",
+      "class": "JsonSerializationTest",
+      "name": "test_from_json_should_work_without_a_root_(class_attribute)",
+      "line": 226,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 232,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2006-08-01T00:00:00.000000Z",
+          "value": "2006-08-01T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 233,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_from_json_should_work_without_a_root_(method_parameter)",
+      "class": "JsonSerializationTest",
+      "name": "test_from_json_should_work_without_a_root_(method_parameter)",
+      "line": 237,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 241,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Konata Izumi",
+          "value": "Konata Izumi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 16,
+          "value": 16,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2006-08-01T00:00:00.000000Z",
+          "value": "2006-08-01T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "shows": "anime"
+          },
+          "value": {
+            "shows": "anime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_methods_are_called_on_object",
+      "class": "JsonSerializationTest",
+      "name": "test_methods_are_called_on_object",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"label\":\"Has cheezburger\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"label\":\"Has cheezburger\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"label\":\"Has cheezburger\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"label\":\"Has cheezburger\",\"favorite_quote\":\"Constraints are liberating\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"favorite_quote\":\"Constraints are liberating\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"label\":\"Has cheezburger\",\"favorite_quote\":\"Constraints are liberating\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 49
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_serializable_hash_should_not_modify_options_passed_in_argument",
+      "class": "JsonSerializationTest",
+      "name": "test_serializable_hash_should_not_modify_options_passed_in_argument",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "name"
+          },
+          "value": {
+            "__sym": "name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_allow_attribute_filtering_with_except",
+      "class": "JsonSerializationTest",
+      "name": "test_should_allow_attribute_filtering_with_except",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"name\":\"Konata Izumi\"",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"age\":16",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 41
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "{\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "{\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 56
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_allow_attribute_filtering_with_only",
+      "class": "JsonSerializationTest",
+      "name": "test_should_allow_attribute_filtering_with_only",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"awesome\":true",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": "{\"name\":\"Konata Izumi\",\"age\":16}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_encode_all_encodable_attributes",
+      "class": "JsonSerializationTest",
+      "name": "test_should_encode_all_encodable_attributes",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 72
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 87
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_include_custom_root_in_JSON",
+      "class": "JsonSerializationTest",
+      "name": "test_should_include_custom_root_in_JSON",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^\\{\"json_contact\":\\{"
+          },
+          "value": "{\"json_contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"json_contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 17
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"json_contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 39
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "{\"json_contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "{\"json_contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"json_contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 88
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"json_contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 103
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_include_root_in_JSON_(option)_even_if_the_default_is_set_to_false",
+      "class": "JsonSerializationTest",
+      "name": "test_should_include_root_in_JSON_(option)_even_if_the_default_is_set_to_false",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^\\{\"contact\":\\{"
+          },
+          "value": "{\"contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_include_root_in_JSON_if_include_root_in_json_is_true",
+      "class": "JsonSerializationTest",
+      "name": "test_should_include_root_in_JSON_if_include_root_in_json_is_true",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^\\{\"contact\":\\{"
+          },
+          "value": "{\"contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 12
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 34
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "{\"contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "{\"contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 83
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"contact\":{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 98
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_not_include_root_in_JSON_(class_method)",
+      "class": "JsonSerializationTest",
+      "name": "test_should_not_include_root_in_JSON_(class_method)",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "^\\{\"contact\":\\{"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "^\\{\"contact\":\\{",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"name\":\"Konata Izumi\""
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"age\":16"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 23
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "expected": "\"created_at\":\"2006-08-01T00:00:00.000Z\"",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"awesome\":true"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 72
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"preferences\":\\{\"shows\":\"anime\"\\}"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 87
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_not_include_root_in_JSON_(option)",
+      "class": "JsonSerializationTest",
+      "name": "test_should_not_include_root_in_JSON_(option)",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "^\\{\"contact\":\\{"
+          },
+          "value": "{\"name\":\"Konata Izumi\",\"age\":16,\"created_at\":\"2006-08-01T00:00:00.000Z\",\"awesome\":true,\"preferences\":{\"shows\":\"anime\"}}",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "^\\{\"contact\":\\{",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serializers/json_serialization_test.rb::JsonSerializationTest#test_should_return_Hash_for_errors",
+      "class": "JsonSerializationTest",
+      "name": "test_should_return_Hash_for_errors",
+      "line": 112,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{\"name\":[\"can't be blank\",\"is too short (minimum is 2 characters)\"],\"age\":[\"must be 16 or over\"]}",
+          "value": "{\"name\":[\"can't be blank\",\"is too short (minimum is 2 characters)\"],\"age\":[\"must be 16 or over\"]}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

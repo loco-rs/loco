@@ -1,0 +1,144 @@
+{
+  "file": "test/cases/type/date_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/date_test.rb::ActiveModel::Type::DateTest#test_returns_correct_year",
+      "class": "ActiveModel::Type::DateTest",
+      "name": "test_returns_correct_year",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0001-01-01",
+          "value": "0001-01-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/date_test.rb::ActiveModel::Type::DateTest#test_type_cast_date",
+      "class": "ActiveModel::Type::DateTest",
+      "name": "test_type_cast_date",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-23",
+          "value": "2026-12-23",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-23",
+          "value": "2026-12-23",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

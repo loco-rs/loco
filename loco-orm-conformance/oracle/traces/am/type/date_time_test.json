@@ -1,0 +1,233 @@
+{
+  "file": "test/cases/type/date_time_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/date_time_test.rb::ActiveModel::Type::DateTimeTest#test_hash_to_time",
+      "class": "ActiveModel::Type::DateTimeTest",
+      "name": "test_hash_to_time",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2018-10-15T00:00:00.000000Z",
+          "value": "2018-10-15T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/date_time_test.rb::ActiveModel::Type::DateTimeTest#test_hash_with_wrong_keys",
+      "class": "ActiveModel::Type::DateTimeTest",
+      "name": "test_hash_with_wrong_keys",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Provided hash {:a=>1} doesn't contain necessary keys: [1, 2, 3]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Provided hash {:a=>1} doesn't contain necessary keys: [1, 2, 3]",
+          "value": "Provided hash {:a=>1} doesn't contain necessary keys: [1, 2, 3]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/date_time_test.rb::ActiveModel::Type::DateTimeTest#test_serialize_cast_value_is_equivalent_to_serialize_after_cast",
+      "class": "ActiveModel::Type::DateTimeTest",
+      "name": "test_serialize_cast_value_is_equivalent_to_serialize_after_cast",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1999-12-31T22:34:56.700000Z",
+          "value": "1999-12-31T22:34:56.700000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/date_time_test.rb::ActiveModel::Type::DateTimeTest#test_string_to_time_with_timezone",
+      "class": "ActiveModel::Type::DateTimeTest",
+      "name": "test_string_to_time_with_timezone",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 21,
+          "expected": "2013-09-04T00:00:00.000000Z",
+          "value": "2013-09-04T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 24,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 21,
+          "expected": "2013-09-04T00:00:00.000000Z",
+          "value": "2013-09-04T00:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/date_time_test.rb::ActiveModel::Type::DateTimeTest#test_type_cast_datetime_and_timestamp",
+      "class": "ActiveModel::Type::DateTimeTest",
+      "name": "test_type_cast_datetime_and_timestamp",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-23T13:22:07",
+          "value": "2026-12-23T13:22:07",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

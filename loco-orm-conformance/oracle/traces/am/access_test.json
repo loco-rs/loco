@@ -1,0 +1,225 @@
+{
+  "file": "test/cases/access_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/access_test.rb::AccessTest#test_slice",
+      "class": "AccessTest",
+      "name": "test_slice",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "z",
+            "x"
+          ],
+          "value": [
+            "z",
+            "x"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 37,
+          "expected": 789,
+          "value": 789,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 37,
+          "expected": 789,
+          "value": 789,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 38,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 37,
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 39,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 37,
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/access_test.rb::AccessTest#test_slice_with_array",
+      "class": "AccessTest",
+      "name": "test_slice_with_array",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "z": 789,
+            "x": 123
+          },
+          "value": {
+            "z": 789,
+            "x": 123
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/access_test.rb::AccessTest#test_values_at",
+      "class": "AccessTest",
+      "name": "test_values_at",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            123,
+            789
+          ],
+          "value": [
+            123,
+            789
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            789,
+            123
+          ],
+          "value": [
+            789,
+            123
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/access_test.rb::AccessTest#test_values_at_with_array",
+      "class": "AccessTest",
+      "name": "test_values_at_with_array",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            123,
+            789
+          ],
+          "value": [
+            123,
+            789
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            789,
+            123
+          ],
+          "value": [
+            789,
+            123
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

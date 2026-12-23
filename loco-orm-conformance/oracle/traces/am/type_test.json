@@ -1,0 +1,70 @@
+{
+  "file": "test/cases/type_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type_test.rb::ActiveModel::TypeTest#test_registering_a_new_type",
+      "class": "ActiveModel::TypeTest",
+      "name": "test_registering_a_new_type",
+      "line": 16,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__struct": "anonymous#1",
+            "members": {
+              "args": {
+                "__sym": "arg"
+              }
+            }
+          },
+          "value": {
+            "__struct": "anonymous#1",
+            "members": {
+              "args": {
+                "__sym": "arg"
+              }
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__struct": "anonymous#1",
+            "members": {
+              "args": {}
+            }
+          },
+          "value": {
+            "__struct": "anonymous#1",
+            "members": {
+              "args": {}
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

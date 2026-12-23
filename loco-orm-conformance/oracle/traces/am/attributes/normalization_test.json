@@ -1,0 +1,394 @@
+{
+  "file": "test/cases/attributes/normalization_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_can_stack_normalizations",
+      "class": "NormalizedAttributeTest",
+      "name": "test_can_stack_normalizations",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "esreveR nehT esaceltiT",
+          "value": "esreveR nehT esaceltiT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Only Titlecase",
+          "value": "Only Titlecase",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_casts_value_before_applying_normalization",
+      "class": "NormalizedAttributeTest",
+      "name": "test_casts_value_before_applying_normalization",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1999-12-31T12:00:00.000000Z",
+          "value": "1999-12-31T12:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_casts_value_when_no_normalization_is_declared",
+      "class": "NormalizedAttributeTest",
+      "name": "test_casts_value_when_no_normalization_is_declared",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 6,
+          "value": 6,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_does_not_re-apply_normalization_on_repeated_validation",
+      "class": "NormalizedAttributeTest",
+      "name": "test_does_not_re-apply_normalization_on_repeated_validation",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "b",
+          "value": "b",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "b",
+          "value": "b",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "anonymous#1",
+              "valid": true,
+              "errors": []
+            },
+            {
+              "model": "anonymous#1",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_ignores_nil_by_default",
+      "class": "NormalizedAttributeTest",
+      "name": "test_ignores_nil_by_default",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_minimizes_number_of_times_normalization_is_applied",
+      "class": "NormalizedAttributeTest",
+      "name": "test_minimizes_number_of_times_normalization_is_applied",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0",
+          "value": "0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_normalizes_changed-in-place_value_before_validation",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_changed-in-place_value_before_validation",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "fly high",
+          "value": "fly high",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Fly High",
+          "value": "Fly High",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "NormalizedAttributeTest::NormalizedAircraft",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_normalizes_nil_if_apply_to_nil",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_nil_if_apply_to_nil",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Untitled",
+          "value": "Untitled",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_normalizes_value_from_assignment",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_value_from_assignment",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Fly Higher",
+          "value": "Fly Higher",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_normalizes_value_from_validation",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_value_from_validation",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Fly High",
+          "value": "Fly High",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "NormalizedAttributeTest::NormalizedAircraft",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_normalizes_value_on_demand",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_value_on_demand",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "fly high",
+          "value": "fly high",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Fly High",
+          "value": "Fly High",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes/normalization_test.rb::NormalizedAttributeTest#test_normalizes_value_without_model",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_value_without_model",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Titlecase Me",
+          "value": "Titlecase Me",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

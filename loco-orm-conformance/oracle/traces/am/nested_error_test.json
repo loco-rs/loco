@@ -1,0 +1,221 @@
+{
+  "file": "test/cases/nested_error_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/nested_error_test.rb::NestedErrorTest#test_full_message",
+      "class": "NestedErrorTest",
+      "name": "test_full_message",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Title not good enough for Bruce",
+          "value": "Title not good enough for Bruce",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/nested_error_test.rb::NestedErrorTest#test_initialize",
+      "class": "NestedErrorTest",
+      "name": "test_initialize",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__model": "Reply",
+            "attributes": {}
+          },
+          "value": {
+            "__model": "Reply",
+            "attributes": {}
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "title"
+          },
+          "value": {
+            "__sym": "title"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "not_enough"
+          },
+          "value": {
+            "__sym": "not_enough"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":count": 2
+          },
+          "value": {
+            ":count": 2
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/nested_error_test.rb::NestedErrorTest#test_initialize_with_overriding_attribute_and_type",
+      "class": "NestedErrorTest",
+      "name": "test_initialize_with_overriding_attribute_and_type",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__model": "Reply",
+            "attributes": {}
+          },
+          "value": {
+            "__model": "Reply",
+            "attributes": {}
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "parent"
+          },
+          "value": {
+            "__sym": "parent"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "foo"
+          },
+          "value": {
+            "__sym": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":count": 2
+          },
+          "value": {
+            ":count": 2
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/nested_error_test.rb::NestedErrorTest#test_message",
+      "class": "NestedErrorTest",
+      "name": "test_message",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "not good enough for Bruce",
+          "value": "not good enough for Bruce",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

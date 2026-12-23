@@ -1,0 +1,273 @@
+{
+  "file": "test/cases/type/registry_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/registry_test.rb::ActiveModel::Type::RegistryTest#test_a_block_can_be_registered",
+      "class": "ActiveModel::Type::RegistryTest",
+      "name": "test_a_block_can_be_registered",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "foo"
+            },
+            [
+              1
+            ],
+            "block for foo"
+          ],
+          "value": [
+            {
+              "__sym": "foo"
+            },
+            [
+              1
+            ],
+            "block for foo"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "foo"
+            },
+            [
+              2
+            ],
+            "block for foo"
+          ],
+          "value": [
+            {
+              "__sym": "foo"
+            },
+            [
+              2
+            ],
+            "block for foo"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "bar"
+            },
+            [
+              1,
+              2,
+              3
+            ],
+            "block for bar"
+          ],
+          "value": [
+            {
+              "__sym": "bar"
+            },
+            [
+              1,
+              2,
+              3
+            ],
+            "block for bar"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "baz"
+            },
+            {
+              ":kw": 1
+            },
+            "block for baz"
+          ],
+          "value": [
+            {
+              "__sym": "baz"
+            },
+            {
+              ":kw": 1
+            },
+            "block for baz"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/registry_test.rb::ActiveModel::Type::RegistryTest#test_a_class_can_be_registered_for_a_symbol",
+      "class": "ActiveModel::Type::RegistryTest",
+      "name": "test_a_class_can_be_registered_for_a_symbol",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "a"
+            },
+            {
+              "__sym": "a"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "a"
+            },
+            {
+              "__sym": "a"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {},
+            {}
+          ],
+          "value": [
+            {},
+            {}
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/registry_test.rb::ActiveModel::Type::RegistryTest#test_a_reasonable_error_is_given_when_no_type_is_found",
+      "class": "ActiveModel::Type::RegistryTest",
+      "name": "test_a_reasonable_error_is_given_when_no_type_is_found",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown type :foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Unknown type :foo",
+          "value": "Unknown type :foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

@@ -1,0 +1,654 @@
+{
+  "file": "test/cases/validations/callbacks_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_after_validation_does_not_mutate_the_if_options_array",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_after_validation_does_not_mutate_the_if_options_array",
+      "line": 208,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_before_validation_and_after_validation_callbacks_should_be_called",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_before_validation_and_after_validation_callbacks_should_be_called",
+      "line": 153,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker",
+            "after_validation_marker"
+          ],
+          "value": [
+            "before_validation_marker",
+            "after_validation_marker"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogWithMethodCallbacks",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_before_validation_and_after_validation_callbacks_should_be_called_in_declared_order",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_before_validation_and_after_validation_callbacks_should_be_called_in_declared_order",
+      "line": 165,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker1",
+            "before_validation_marker2"
+          ],
+          "value": [
+            "before_validation_marker1",
+            "before_validation_marker2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogWithTwoValidators",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_before_validation_and_after_validation_callbacks_should_be_called_with_proc",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_before_validation_and_after_validation_callbacks_should_be_called_with_proc",
+      "line": 159,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker",
+            "after_validation_marker"
+          ],
+          "value": [
+            "before_validation_marker",
+            "after_validation_marker"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorsAreProc",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_before_validation_does_not_mutate_the_if_options_array",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_before_validation_does_not_mutate_the_if_options_array",
+      "line": 198,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_further_callbacks_should_be_called_if_after_validation_returns_false",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_further_callbacks_should_be_called_if_after_validation_returns_false",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "after_validation_marker"
+          ],
+          "value": [
+            "after_validation_marker"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogAfterValidatorReturningFalse",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_further_callbacks_should_be_called_if_before_validation_returns_false",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_further_callbacks_should_be_called_if_before_validation_returns_false",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker2"
+          ],
+          "value": [
+            "before_validation_marker2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogBeforeValidatorReturningFalse",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_further_callbacks_should_not_be_called_if_before_validation_throws_abort",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_further_callbacks_should_not_be_called_if_before_validation_throws_abort",
+      "line": 171,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogBeforeValidatorThrowingAbort",
+              "valid": false,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_if_condition_is_respected_for_before_validation",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_if_condition_is_respected_for_before_validation",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker1",
+            "after_validation_marker1"
+          ],
+          "value": [
+            "before_validation_marker1",
+            "after_validation_marker1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithIfCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_on_condition_is_respected_for_validation_with_matching_context",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_on_condition_is_respected_for_validation_with_matching_context",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker",
+            "after_validation_marker"
+          ],
+          "value": [
+            "before_validation_marker",
+            "after_validation_marker"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithOnCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_on_condition_is_respected_for_validation_without_context",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_on_condition_is_respected_for_validation_without_context",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithOnCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_on_condition_is_respected_for_validation_without_matching_context",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_on_condition_is_respected_for_validation_without_matching_context",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithOnCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_on_multiple_condition_is_respected_for_validation_with_matching_context",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_on_multiple_condition_is_respected_for_validation_with_matching_context",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker on context_a",
+            "after_validation_marker on context_a"
+          ],
+          "value": [
+            "before_validation_marker on context_a",
+            "after_validation_marker on context_a"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithOnMultipleCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker on context_b",
+            "before_validation_marker except on context_a",
+            "after_validation_marker on context_b",
+            "after_validation_marker except on context_a"
+          ],
+          "value": [
+            "before_validation_marker on context_b",
+            "before_validation_marker except on context_a",
+            "after_validation_marker on context_b",
+            "after_validation_marker except on context_a"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithOnMultipleCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker on context_a",
+            "before_validation_marker on context_b",
+            "after_validation_marker on context_a",
+            "after_validation_marker on context_b"
+          ],
+          "value": [
+            "before_validation_marker on context_a",
+            "before_validation_marker on context_b",
+            "after_validation_marker on context_a",
+            "after_validation_marker on context_b"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithOnMultipleCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_on_multiple_condition_is_respected_for_validation_without_context",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_on_multiple_condition_is_respected_for_validation_without_context",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker except on context_a",
+            "after_validation_marker except on context_a"
+          ],
+          "value": [
+            "before_validation_marker except on context_a",
+            "after_validation_marker except on context_a"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithOnMultipleCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_on_multiple_condition_is_respected_for_validation_without_matching_context",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_on_multiple_condition_is_respected_for_validation_without_matching_context",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker except on context_a",
+            "after_validation_marker except on context_a"
+          ],
+          "value": [
+            "before_validation_marker except on context_a",
+            "after_validation_marker except on context_a"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogValidatorWithOnMultipleCondition",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/callbacks_test.rb::CallbacksWithMethodNamesShouldBeCalled#test_validation_test_should_be_done",
+      "class": "CallbacksWithMethodNamesShouldBeCalled",
+      "name": "test_validation_test_should_be_done",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_validation_marker"
+          ],
+          "value": [
+            "before_validation_marker"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "DogWithMissingName",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "name",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Name can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

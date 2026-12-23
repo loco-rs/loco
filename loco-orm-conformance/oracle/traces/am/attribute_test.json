@@ -1,0 +1,1115 @@
+{
+  "file": "test/cases/attribute_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_#forgetting_assignment_on_an_unchanged_.from_database_attribute_re-deserializes_its_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_#forgetting_assignment_on_an_unchanged_.from_database_attribute_re-deserializes_its_value",
+      "line": 288,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 301,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 306,
+          "occurrence": 0,
+          "kind": "refute_same",
+          "expected": {
+            "__struct": "anonymous#1",
+            "members": {
+              "id": 123
+            }
+          },
+          "value": {
+            "__struct": "anonymous#1",
+            "members": {
+              "id": 123
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_an_attribute_can_forget_its_changes",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_an_attribute_can_forget_its_changes",
+      "line": 279,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 284,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_an_attribute_cannot_be_mutated_if_it_has_not_been_read,_and_skips_expensive_calculations",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_an_attribute_cannot_be_mutated_if_it_has_not_been_read,_and_skips_expensive_calculations",
+      "line": 263,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 268,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed_in_place?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_an_attribute_has_been_read_when_its_value_is_calculated",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_an_attribute_has_been_read_when_its_value_is_calculated",
+      "line": 237,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "has_been_read?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": "instance-variable"
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_an_attribute_has_not_been_read_by_default",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_an_attribute_has_not_been_read_by_default",
+      "line": 232,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "has_been_read?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_an_attribute_is_changed_if_it's_been_assigned_a_new_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_an_attribute_is_changed_if_it's_been_assigned_a_new_value",
+      "line": 249,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 253,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_an_attribute_is_changed_if_it_has_been_mutated",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_an_attribute_is_changed_if_it_has_been_mutated",
+      "line": 271,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed_in_place?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_an_attribute_is_not_changed_if_it's_assigned_the_same_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_an_attribute_is_not_changed_if_it's_assigned_the_same_value",
+      "line": 256,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 260,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_an_attribute_is_not_changed_if_it_hasn't_been_assigned_or_mutated",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_an_attribute_is_not_changed_if_it_hasn't_been_assigned_or_mutated",
+      "line": 243,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_attributes_do_not_equal_attributes_of_other_classes",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_attributes_do_not_equal_attributes_of_other_classes",
+      "line": 226,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "value": {
+            "__object": "ActiveModel::Attribute::FromUser",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_attributes_do_not_equal_attributes_with_different_names",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_attributes_do_not_equal_attributes_with_different_names",
+      "line": 208,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "value": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "bar"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_attributes_do_not_equal_attributes_with_different_types",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_attributes_do_not_equal_attributes_with_different_types",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "value": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Float"
+              },
+              "@original_attribute": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_attributes_do_not_equal_attributes_with_different_values",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_attributes_do_not_equal_attributes_with_different_values",
+      "line": 220,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "value": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 2,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_attributes_equal_other_attributes_with_the_same_constructor_arguments",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_attributes_equal_other_attributes_with_the_same_constructor_arguments",
+      "line": 202,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "value": {
+            "__object": "ActiveModel::Attribute::FromDatabase",
+            "ivars": {
+              "@name": {
+                "__sym": "foo"
+              },
+              "@value_before_type_cast": 1,
+              "@type": {
+                "__type": "ActiveModel::Type::Integer"
+              },
+              "@original_attribute": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_duping_does_not_dup_the_value_if_it_is_not_dupable",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_duping_does_not_dup_the_value_if_it_is_not_dupable",
+      "line": 140,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_duping_does_not_eagerly_type_cast_if_we_have_not_yet_type_cast",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_duping_does_not_eagerly_type_cast_if_we_have_not_yet_type_cast",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_duping_dups_the_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_duping_dups_the_value",
+      "line": 134,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "refute_same",
+          "expected": "deserialize(a value)",
+          "value": "deserialize(a value)",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_from_database_+_read_type_casts_from_database",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_from_database_+_read_type_casts_from_database",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "deserialize(a value)",
+          "value": "deserialize(a value)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_from_database_+_value_for_database_type_casts_to_and_from_database",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_from_database_+_value_for_database_type_casts_to_and_from_database",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "serialize(deserialize(whatever))",
+          "value": "serialize(deserialize(whatever))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_from_user_+_read_type_casts_from_user",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_from_user_+_read_type_casts_from_user",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cast(a value)",
+          "value": "cast(a value)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_from_user_+_value_for_database_type_casts_from_the_user_to_the_database",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_from_user_+_value_for_database_type_casts_from_the_user_to_the_database",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "serialize(cast(whatever))",
+          "value": "serialize(cast(whatever))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_from_user_+_value_for_database_uses_serialize_cast_value_when_possible",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_from_user_+_value_for_database_uses_serialize_cast_value_when_possible",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "serialize_cast_value(cast(whatever))",
+          "value": "serialize_cast_value(cast(whatever))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_reading_memoizes_falsy_values",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_reading_memoizes_falsy_values",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_reading_memoizes_the_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_reading_memoizes_the_value",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_uninitialized_attributes_have_no_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_uninitialized_attributes_have_no_value",
+      "line": 198,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_uninitialized_attributes_yield_their_name_if_a_block_is_given_to_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_uninitialized_attributes_yield_their_name_if_a_block_is_given_to_value",
+      "line": 189,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo!",
+          "value": "foo!",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar!",
+          "value": "bar!",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_value_before_type_cast_returns_the_given_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_value_before_type_cast_returns_the_given_value",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "raw value",
+          "value": "raw value",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_value_for_database_is_memoized",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_value_for_database_is_memoized",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_value_for_database_is_recomputed_when_value_changes_in_place",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_value_for_database_is_recomputed_when_value_changes_in_place",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_with_type_preserves_mutations",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_with_type_preserves_mutations",
+      "line": 325,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 329,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_with_value_from_database_returns_a_new_attribute_with_the_value_from_the_database",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_with_value_from_database_returns_a_new_attribute_with_the_value_from_the_database",
+      "line": 181,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "old from user",
+          "value": "old from user",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "new from database",
+          "value": "new from database",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_with_value_from_user_returns_a_new_attribute_with_the_value_from_the_user",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_with_value_from_user_returns_a_new_attribute_with_the_value_from_the_user",
+      "line": 173,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "old from database",
+          "value": "old from database",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 178,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "new from user",
+          "value": "new from user",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_test.rb::ActiveModel::AttributeTest#test_with_value_from_user_validates_the_value",
+      "class": "ActiveModel::AttributeTest",
+      "name": "test_with_value_from_user_validates_the_value",
+      "line": 309,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 320,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "ArgumentError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}
