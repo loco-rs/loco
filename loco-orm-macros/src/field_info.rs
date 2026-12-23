@@ -748,8 +748,10 @@ pub fn parse_validate(
             ("with", Meta::NameValue(pair)) => {
                 // `with = validator`: Rails' `EachValidator` (`validates :a, email: true`).
                 let value = &pair.value;
+                // Not of the expression's span: written inside a macro, that one does not see them.
+                let (each, seen) = (quote!(&__each), quote!(__v));
                 let run = quote_spanned! { value.span() =>
-                    #p::validate::EachValidator::validate_each(&(#value), &__each, #p::validate::column_name(#col), __v);
+                    #p::validate::EachValidator::validate_each(&(#value), #each, #p::validate::column_name(#col), #seen);
                 };
                 quote! {
                     let __each = #p::validate::Validator::new(__d);
