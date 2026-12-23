@@ -1320,6 +1320,7 @@ since they restate the trait's own API.
 - `variant` **NotDestroyed** — Replacing a collection could not destroy a member that leaves it: its `before_destroy` hook stopped…
 - `variant` **NotFound** — A row that had to exist does not
 - `variant` **NotNullViolation** — NOT NULL violation
+- `variant` **PasswordQueueFull** — Too many callers wait to hash or check a password already
 - `variant` **PendingMigrations** — `Migrator::check_pending` found migrations that are not applied (Rails `PendingMigrationError`)…
 - `variant` **PoolClosed** — The pool was closed
 - `variant` **PoolTimeout** — No connection became free in time (Rails `ConnectionTimeoutError`)
@@ -6134,6 +6135,7 @@ since they restate the trait's own API.
 - **context**`(self: Self, context: impl Trait) -> Self`
 - **create**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **create_saved**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
+- **hash_passwords**`(self: Self) -> Result<Self>`
 - **insert**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
 - **predicate**`(self: &Self, column: C) -> bool`
 - **present**`(self: &Self, column: C) -> bool`
@@ -6193,6 +6195,7 @@ since they restate the trait's own API.
 - **clear_changes**`(self: Self) -> Self`
 - **composed**`(self: &Self) -> Option<V>`
 - **has_changes_to_save**`(self: &Self) -> bool`
+- **hash_passwords**`(self: Self) -> impl Trait`
 - **morph_changed**`(self: &Self, field: P) -> bool`
 - **rekey**`(self: Self, key: impl Trait) -> Self`
 - **restore**`(self: Self, column: C) -> Self`
