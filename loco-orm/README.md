@@ -18,5 +18,13 @@ directly. The guide is in
 
 All but `console` are on by default. MySQL is not supported.
 
+## Benchmark
+
+The benchmark in
+[`loco-orm-bench`](https://github.com/loco-rs/loco/tree/master/loco-orm-bench)
+compares loco-orm with SeaORM, Diesel and plain sqlx, so it depends on them. It is
+a separate workspace that is not published: nothing you install depends on SeaORM
+or Diesel.
+
 Parts of this crate are ported from other projects; see
 `THIRD-PARTY-NOTICES.md`.

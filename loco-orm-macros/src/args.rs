@@ -618,7 +618,6 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("validate", Meta::List(list)) => out.validators.push(parse_model_validator(list)?),
             ("schema", _) => {
-                // TODO(spec §2.2): schema.
                 return Err(Error::new(
                     meta.span(),
                     format!("`#[model({name})]` is not supported yet"),

@@ -189,6 +189,15 @@ if settings.asset?.is_inertia ?? false {
    gen.copy_template("tests/requests/greetings.rs.t"); // Request tests for the root page
 }
 
+// =====================
+// Licences
+// =====================
+// The error pages (`assets/`) and the sign-in pages (`frontend/`) have text from
+// Rails. `gen.authentication()` writes the same file for the rest of the sign-in.
+if (settings.asset?.is_server_side ?? false) || (settings.asset?.is_client_side ?? false) {
+   gen.copy_file("licenses/ruby-on-rails.txt");
+}
+
 if run_authentication {
    gen.authentication(settings.module_name);
 }

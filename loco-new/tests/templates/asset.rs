@@ -195,6 +195,17 @@ fn serverside_ships_the_assets_the_config_points_at() {
     }
 }
 
+/// The error pages and the React sign-in pages have text from Rails; an app
+/// with neither does not carry its notice.
+#[rstest]
+#[case(AssetsOption::Serverside, true)]
+#[case(AssetsOption::Clientside, true)]
+#[case(AssetsOption::None, false)]
+fn an_app_with_text_from_rails_has_its_notice(#[case] asset: AssetsOption, #[case] has: bool) {
+    let generator = run_generator(asset);
+    assert_eq!(generator.path("licenses/ruby-on-rails.txt").exists(), has);
+}
+
 #[rstest]
 fn no_asset_tree_without_a_serverside_app(
     #[values(AssetsOption::None, AssetsOption::Clientside, AssetsOption::Inertia)]

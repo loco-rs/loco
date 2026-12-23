@@ -1976,8 +1976,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `GROUP BY` one expression or a tuple of expressions.
-    // TODO(spec §4.6): the type does not yet check that every selected plain column
-    // is grouped; the database reports it.
+    // The type does not check that every selected plain column is grouped: the database
+    // reports it.
     pub fn group<G, I>(self, keys: G) -> Grouped<S, M, G::Output>
     where
         G: Projection<S, I>,
@@ -3559,7 +3559,7 @@ pub fn __projection_read<S, I, X: Projection<S, I>>(
 /// Something that can be selected: an expression or a tuple of expressions. The
 /// output is the Rust type of the row: `T`, `Option<T>` where the expression can be
 /// NULL (a nullable column, or a column of a left-joined table), or a tuple of those.
-// TODO(spec §4.6): whole records inside a projection (`(Post, User)`).
+// A whole record cannot be part of a projection: `(Post, User)` does not implement this.
 #[doc(hidden)]
 pub trait Projection<S, I> {
     /// The Rust type of one result row.

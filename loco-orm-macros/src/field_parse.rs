@@ -489,8 +489,8 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                         secure_token = Some(length);
                     }
                     ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
-                    // TODO(spec §2.3, §9): char(n), max_len and decimal(p, s) are accepted
-                    // and not yet checked before send.
+                    // The width of char(n) and max_len goes into the schema only: a value that
+                    // is too long is the database's to refuse.
                     ("char", Meta::NameValue(pair)) => {
                         let width: u32 =
                             int_value(&pair.value, "`char` takes the column width, `char = 8`")?;

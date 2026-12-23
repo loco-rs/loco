@@ -1301,7 +1301,7 @@ impl WriteKind for MultiStatement {
     message = "`{Self}` cannot run this write",
     label = "writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)",
     note = "a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`",
-    note = "a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)"
+    note = "a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy"
 )]
 #[doc(hidden)]
 pub trait Suits<W>: Primary {}

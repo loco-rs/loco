@@ -86,8 +86,7 @@ pub struct DatabaseError {
 /// `Column` is one; nothing else is.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a column constant",
-    note = "pass a typed column such as `Article::title`, not a string",
-    note = "guide: basics §18 (validations, section by section)"
+    note = "pass a typed column such as `Article::title`, not a string"
 )]
 #[doc(hidden)]
 pub trait ErrorKey {

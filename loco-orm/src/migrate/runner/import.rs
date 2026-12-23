@@ -1,5 +1,6 @@
 //! Carrying over the migrations `SeaORM` recorded in `seaql_migrations`, and refusing to run
-//! on a database whose records were not carried over.
+//! on a database whose records were not carried over. On `SQLite`, also finding the values Loco 1.x
+//! wrote in another form than this version compares and reads.
 
 use std::collections::BTreeMap;
 
@@ -10,6 +11,46 @@ use crate::types::{Bind, NaiveDateTime, Timestamp};
 
 /// The table `SeaORM` records applied migrations in.
 const SEAORM_LEDGER: &str = "seaql_migrations";
+
+/// What a `SQLite` column declared as `ty` holds, when Loco 1.x wrote it in another form.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OldForm {
+    Datetime,
+    Time,
+    Uuid,
+}
+
+impl OldForm {
+    /// By declared type: `timestamp_with_timezone_text`, `datetime_text`, `time_text` and
+    /// `uuid_text` are what 1.x declared; a table rebuilt since has the types of this version.
+    fn of(ty: &str) -> Option<Self> {
+        let ty = ty.to_ascii_lowercase();
+        if ty.contains("timestamp") || ty.contains("datetime") {
+            Some(Self::Datetime)
+        } else if ty.starts_with("time") {
+            Some(Self::Time)
+        } else if ty.contains("uuid") {
+            Some(Self::Uuid)
+        } else {
+            None
+        }
+    }
+
+    /// The condition that holds for a value of the old form, with `c` the quoted column. A value
+    /// that is neither form is not matched: converting would leave it alone too.
+    fn condition(self, c: &str) -> String {
+        match self {
+            Self::Datetime => format!(
+                "typeof({c}) = 'text' AND {c} GLOB '????-??-??[T ]??:??:??*' \
+                 AND strftime('%s', substr({c}, 1, 19) || ltrim(substr({c}, 20), '.0123456789')) IS NOT NULL \
+                 AND NOT (substr({c}, 11, 1) = ' ' AND (length({c}) = 19 OR (length({c}) = 26 \
+                 AND substr({c}, 20) GLOB '.[0-9][0-9][0-9][0-9][0-9][0-9]' AND substr({c}, 20) <> '.000000')))"
+            ),
+            Self::Time => format!("typeof({c}) = 'text' AND {c} GLOB '??:??:??*'"),
+            Self::Uuid => format!("typeof({c}) = 'blob' AND length({c}) = 16"),
+        }
+    }
+}
 
 /// One row of `seaql_migrations` and the migration in the code it stands for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -212,6 +253,49 @@ impl Session {
         }
     }
 
+    /// The columns, as `table.column`, that hold a value of an [`OldForm`]. One read per table.
+    async fn old_values(&self) -> Result<Vec<String>> {
+        if self.dialect != Dialect::Sqlite || !self.has_table(SEAORM_LEDGER).await? {
+            return Ok(Vec::new());
+        }
+        let columns = self
+            .fetch(
+                "SELECT t.name, c.name, c.type FROM sqlite_master t, pragma_table_info(t.name) c \
+                 WHERE t.type = 'table' AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
+                 ORDER BY t.name, c.cid",
+                Vec::new(),
+            )
+            .await?;
+        let mut tables: BTreeMap<String, Vec<(String, OldForm)>> = BTreeMap::new();
+        for row in &columns {
+            let (table, column) = (row.get_string(0)?, row.get_string(1)?);
+            let form = OldForm::of(&row.get_string(2)?.unwrap_or_default());
+            if let (Some(table), Some(column), Some(form)) = (table, column, form)
+                && table != self.table
+            {
+                tables.entry(table).or_default().push((column, form));
+            }
+        }
+        let mut found = Vec::new();
+        for (table, columns) in tables {
+            let any: Vec<String> = columns
+                .iter()
+                .map(|(column, form)| {
+                    format!("coalesce(max({}), 0)", form.condition(&quote(column)))
+                })
+                .collect();
+            let sql = format!("SELECT {} FROM {}", any.join(", "), quote(&table));
+            for row in &self.fetch(sql, Vec::new()).await? {
+                for (i, (column, _)) in columns.iter().enumerate() {
+                    if row.get_i64(i)? == Some(1) {
+                        found.push(format!("{table}.{column}"));
+                    }
+                }
+            }
+        }
+        Ok(found)
+    }
+
     /// `Error::UnimportedMigrations` when `SeaORM` migrated this database and the ledger records
     /// none of what it applied. Only reads.
     pub(super) async fn refuse_unimported(&self) -> Result<()> {
@@ -241,6 +325,17 @@ impl Migrator<'_> {
     /// database checks this first, before it changes anything; this one changes nothing at all.
     pub async fn check_imported(&self) -> Result<()> {
         self.with_unchecked_session(async |s| s.refuse_unimported().await)
+            .await
+    }
+
+    /// The `SQLite` columns, as `table.column`, that still hold dates, times or UUIDs in the form
+    /// Loco 1.x wrote. Such a value cannot be read, or compares and sorts wrongly without an
+    /// error. Changes nothing.
+    ///
+    /// Looks at columns declared with a date, time or UUID type, so not at one declared `TEXT`.
+    /// Always empty on `PostgreSQL`, and on a database without a `seaql_migrations` table.
+    pub async fn unconverted_columns(&self) -> Result<Vec<String>> {
+        self.with_unchecked_session(async |s| s.old_values().await)
             .await
     }
 

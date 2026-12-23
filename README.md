@@ -57,6 +57,8 @@ CI tests the framework on Linux, against SQLite and PostgreSQL 16. The tests of 
 
 Coming from Loco 1.x? 2.0 replaces `SeaORM` with loco-orm and has other breaking changes: see the [changelog](https://github.com/loco-rs/loco/blob/master/CHANGELOG.md).
 
+The benchmark in [`loco-orm-bench`](https://github.com/loco-rs/loco/tree/master/loco-orm-bench) compares loco-orm with `SeaORM`, Diesel and plain sqlx, so it depends on them. It is a separate workspace that is not published: nothing you install with Loco depends on `SeaORM` or Diesel.
+
 ## Getting Started
 <!-- <snip id="quick-installation-command" inject_from="yaml" template="sh"> -->
 ```sh
@@ -106,7 +108,7 @@ $ cargo loco start
       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
                 https://loco.rs
 
-listening on port 5150
+listening on http://localhost:5150
 ```
 <!-- </snip> -->
 

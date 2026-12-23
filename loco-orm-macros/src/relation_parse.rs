@@ -649,7 +649,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
             "polymorphic" => {
                 return Err(Error::new(
                     key.span(),
-                    "a polymorphic reference is a field: write `#[polymorphic(A, B)]` on it (§5.5)",
+                    "a polymorphic reference is a field: write `#[polymorphic(A, B)]` on it",
                 ));
             }
             "query_constraints" => {
@@ -663,7 +663,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
             _ => {
                 return Err(Error::new(
                     key.span(),
-                    format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+                    format!("relation option `{key}` is not supported here"),
                 ));
             }
         }
@@ -673,7 +673,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
     {
         return Err(Error::new(
             key.span(),
-            format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+            format!("relation option `{key}` is not supported here"),
         ));
     }
     if decl.through.is_some() {

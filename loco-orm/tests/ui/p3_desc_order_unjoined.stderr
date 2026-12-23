@@ -7,7 +7,6 @@ error[E0277]: `Sort<User, (std::string::String, NotNull)>` cannot order a `Post`
   |                           required by a bound introduced by this call
   |
   = note: `order` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those
-  = note: guide: querying §4 (ordering)
 help: the trait `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>` is conditionally implemented for `Sort<T, K>`
  --> src/expr.rs
   |
