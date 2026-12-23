@@ -246,8 +246,8 @@ const fn message_of(error: &Error) -> Option<&String> {
         Error::Database(e) => Some(&e.message),
         Error::ValueOutOfRange { message, .. }
         | Error::ValueTooLong { message, .. }
-        | Error::UnstorableValue { message, .. } => Some(message),
-        Error::Configuration(message) => Some(message),
+        | Error::UnstorableValue { message, .. }
+        | Error::Configuration(message) => Some(message),
         _ => None,
     }
 }

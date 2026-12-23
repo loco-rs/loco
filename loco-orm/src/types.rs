@@ -1871,6 +1871,7 @@ pub trait AttributeType: 'static {
     /// Whether an assignment changes the attribute, told by what was assigned too (Rails
     /// `Type::Value#changed?(old, new, value_before_type_cast)`): over a number that is `0`, `"0"` is no
     /// change and `"wibble"` is one, though both cast to `0`.
+    #[must_use]
     fn changed_by(
         old: Option<&Self::Value>,
         new: Option<&Self::Value>,
@@ -2141,6 +2142,7 @@ impl AttributeType for FloatAttr {
         })
     }
     /// `NaN` over `NaN` is no change (Rails `equal_nan?`).
+    #[allow(clippy::float_cmp, reason = "a change is any other value")]
     fn changed(old: &f64, new: &f64) -> bool {
         old != new && !(old.is_nan() && new.is_nan())
     }
